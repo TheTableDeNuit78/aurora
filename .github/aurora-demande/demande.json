@@ -1,129 +1,68 @@
 {
- "source": "64972ca1223f4a9971dd459e024772cb4db8bfdc",
+ "source": "531966eda02416c9728873d6eb8b95f61d048759",
  "lots": [
   "commit",
-  "main.entry.spec.ts",
-  "fausses-cachee.cjs",
-  "cachee.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 1,
    "images": [
-    "cachee-revenue.png"
-   ],
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "cachee-ancien",
-   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "cachee-revenue.png"
-   ],
-   "machine": 2,
-   "nom": "l’ancien code : le second programme charge tout avant de demander",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-    "de": 84,
-    "a": 85
-   }
+    "ab-films-fiche-quitter.png",
+    "ab-panne.png"
+   ]
   },
   {
-   "id": "cachee-focus",
-   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-preuve-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [
-    "cachee-revenue.png"
-   ],
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-preuve-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
    "machine": 3,
-   "nom": "Playwright garde la page visible : la fenêtre cachée ne se voit jamais",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-    "de": 76,
-    "a": 77
-   }
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-films-retour-autre-langue.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": []
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/main.entry.spec.ts",
-   "tools/aurora-speed/measure-cachee.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "cachee-1",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "a pass gives the first reopening alone, then the middle of the others",
-    "dit": "la première réouverture mêlée aux autres"
-   },
-   {
-    "id": "cachee-2",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "a pass cut short is an error on both steps, never a time",
-    "dit": "un passage coupé lu comme un temps"
-   },
-   {
-    "id": "cachee-3",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "a reopening counts from the second program, and only one that did its work",
-    "dit": "le second programme raté passe pour bon"
-   },
-   {
-    "id": "cachee-4",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "a reopening counts from the second program, and only one that did its work",
-    "dit": "une fenêtre revenue seule passe pour rouverte"
-   },
-   {
-    "id": "cachee-5",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the launcher starts the program with its arguments, says when it left and with what code, then leaves",
-    "dit": "le lanceur oublie les arguments du programme"
-   },
-   {
-    "id": "cachee-6",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured",
-    "dit": "la partie « cachee » ne dit pas l’exe à sa sonde"
-   },
-   {
-    "id": "cachee-7",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured",
-    "dit": "le verdict de la partie « cachee » se perd"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-   "tools/aurora-speed/cachee-lanceur.cjs",
-   "tools/aurora-speed/measure-cachee.cjs",
-   "tools/aurora-speed/measure-cachee.test.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
