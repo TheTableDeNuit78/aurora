@@ -1,0 +1,238 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index fcb13da87d..a6b228efac 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -253,59 +253,31 @@ export function guideBlocksCutLeft(
+         .map(({ key }) => key);
+ }
+ 
+-/** The words held at an edge of the visible lane: 12px in it. */
++/** The words of a programme begun before the visible lane: 12px in it. */
+ const GUIDE_HELD_WORDS_PX = 12;
+-/** What a compact chip leaves on each side of its words (the row's sheet). */
+-const GUIDE_COMPACT_CHIP_PAD_PX = 9;
+-
+-/** How far the words of a chip across an edge go, from their own place. */
+-export interface GuideHeldWords {
+-    /** Beside the channel column. */
+-    readonly start: number;
+-    /** Before the lane's end: compact rows, once the lane is measured. */
+-    readonly end?: number;
+-}
+ 
+ /**
+  * 5-GUIDE-MOLETTE-PAS-MESUREE-F4 — how far those words go to stay beside the
+  * channel column, by key: from their chip's start, or from its middle in
+  * compact rows, which centre them. The row's sheet takes the chip's padding
+  * or half the words off, and never moves them back (below 0).
+- *
+- * 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 — centred, the words of a long
+- * programme could lie past the lane's end, and its chip showed none: compact
+- * rows hold them before that end too, never past their chip's start.
+  */
+ export function guideWordsHeld(
+     blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
+     laneStartPx: number,
+-    laneEndPx: number,
+     density: EpgGuideDensity
+-): ReadonlyMap<string, GuideHeldWords> {
+-    const from = laneStartPx + GUIDE_HELD_WORDS_PX;
+-    const compact = density === 'compact';
+-    const to =
+-        compact && laneEndPx > 0 ? laneEndPx - GUIDE_HELD_WORDS_PX : null;
++): ReadonlyMap<string, number> {
++    const heldPx = laneStartPx + GUIDE_HELD_WORDS_PX;
+     return new Map(
+         blocks
+-            .filter(({ leftPx, widthPx }) => {
+-                const rightPx = leftPx + widthPx;
+-                return (
+-                    rightPx > laneStartPx &&
+-                    (leftPx < from ||
+-                        (to !== null && rightPx > to && leftPx < laneEndPx))
+-                );
+-            })
+-            .map(({ key, leftPx, widthPx }): [string, GuideHeldWords] => {
+-                if (!compact) return [key, { start: from - leftPx }];
+-                const middle = leftPx + widthPx / 2;
+-                const start =
+-                    Math.max(from, leftPx + GUIDE_COMPACT_CHIP_PAD_PX) - middle;
+-                return [
+-                    key,
+-                    to === null ? { start } : { start, end: to - middle },
+-                ];
+-            })
++            .filter(
++                ({ leftPx, widthPx }) =>
++                    leftPx < heldPx && leftPx + widthPx > laneStartPx
++            )
++            .map(({ key, leftPx, widthPx }) => [
++                key,
++                heldPx - leftPx - (density === 'compact' ? widthPx / 2 : 0),
++            ])
+     );
+ }
+ 
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index ad8d9690cf..79aa12a6f7 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -85,7 +85,6 @@
+         @let item = near.item;
+         @let index = near.index;
+         @let replay = item.canCatchUp && item.block.when === 'past';
+-        @let words = held().get(item.key);
+         <div
+             #card
+             class="epg-guide-row__block"
+@@ -102,8 +101,7 @@
+             [class.is-focused]="focusedBlock() === index"
+             [style.left.px]="item.leftPx"
+             [style.width.px]="item.widthPx"
+-            [style.--epg-guide-held.px]="words?.start ?? null"
+-            [style.--epg-guide-held-end.px]="words?.end ?? null"
++            [style.--epg-guide-held.px]="held().get(item.key) ?? null"
+             [matTooltip]="
+                 item.tier === 'micro' || item.tier === 'narrow'
+                     ? item.block.program.title
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index e22f57e462..73eed1fbc6 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -352,18 +352,10 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ 
+     // Compact rows centre the words (`justify-content: center`): the same
+     // margin on both sides keeps them in the middle, and they are held from
+-    // there, half their width further. Before the lane's end as well: the
+-    // middle of a long programme may lie past it, and its chip showed no
+-    // title (5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8). Where the two edges
+-    // leave less room than the words, their first letters stay.
++    // there, half their width further.
+     :host(.is-compact) & {
+         left: auto;
+-        transform: translateX(
+-            max(
+-                calc(var(--epg-guide-held) + 50%),
+-                min(0px, calc(var(--epg-guide-held-end, 100%) - 50%))
+-            )
+-        );
++        transform: translateX(max(0px, calc(var(--epg-guide-held) + 50%)));
+         flex-direction: row;
+         align-items: center;
+         align-self: center;
+@@ -373,28 +365,13 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ }
+ 
+ // The lane slid sideways (`EpgGuideSlide`): the browser holds them, on the
+-// very frame it moves, at the same two edges. After the two rules above, as
+-// heavy as this one. No margin at their start: going back from the lane's end,
+-// they stop at their chip's start (comfortable rows never leave it).
++// very frame it moves. After the two rules above, as heavy as this one.
+ :host-context(.is-sliding) .epg-guide-row__words {
+     position: sticky;
+     left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+-    right: 12px;
+-    margin-left: 0;
+     transform: none;
+ }
+ 
+-// Compact words without that margin would leave the middle of their chip: this
+-// gives back what the other one takes (100%, and the row's 8px gap). Only while
+-// the lane slides: nothing more to draw for the wheel.
+-:host(.is-compact) {
+-    --epg-guide-slide-room: '';
+-}
+-:host-context(.is-sliding) .epg-guide-row__block::after {
+-    content: var(--epg-guide-slide-room, none);
+-    margin-left: calc(100% - 8px);
+-}
+-
+ // The replay button of a past programme stands at the chip's end: the words
+ // end before it (it lay on the last letters of a long title). Compact rows
+ // centre the words: the same room on both sides.
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 07a267b6e3..8654c7403d 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -27,7 +27,6 @@ import {
+     guideBlocksCutLeft,
+     guideBlocksCutRight,
+     guideBlocksNear,
+-    type GuideHeldWords,
+     guideTrackWidthPx,
+     guideWordsHeld,
+ } from './epg-guide-layout.util';
+@@ -38,16 +37,12 @@ const sameKeys = (a: readonly string[], b: readonly string[]) =>
+     a.length === b.length && a.every((key, i) => key === b[i]);
+ 
+ /** An opening guide says where it will be, then where it is: a hair apart. */
+-const nearPx = (a = NaN, b = NaN) => Object.is(a, b) || Math.abs(a - b) <= 0.5;
+ const sameWords = (
+-    a: ReadonlyMap<string, GuideHeldWords>,
+-    b: ReadonlyMap<string, GuideHeldWords>
++    a: ReadonlyMap<string, number>,
++    b: ReadonlyMap<string, number>
+ ) =>
+     a.size === b.size &&
+-    [...a].every(([key, { start, end }]) => {
+-        const other = b.get(key);
+-        return nearPx(start, other?.start) && nearPx(end, other?.end);
+-    });
++    [...a].every(([key, px]) => Math.abs(px - (b.get(key) ?? NaN)) <= 0.5);
+ 
+ /**
+  * One channel row: the sticky channel cell and the lane with positioned
+@@ -100,8 +95,6 @@ export class EpgGuideRowComponent {
+     readonly visibleStart = input<Signal<number>>();
+     /** Where it started when it last rested, the signal too (`held`). */
+     readonly restStart = input<Signal<number>>();
+-    /** And where it ended then (`held`). */
+-    readonly restEnd = input<Signal<number>>();
+     /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
+     readonly shown = input<Signal<boolean>>();
+     /**
+@@ -184,16 +177,12 @@ export class EpgGuideRowComponent {
+             ),
+         { equal: sameKeys }
+     );
+-    /**
+-     * Their words, beside the channel column while the lane rests; in compact
+-     * rows, those of the programmes across its end too, before that end.
+-     */
++    /** Their words, beside the channel column while the lane rests. */
+     readonly held = computed(
+         () =>
+             guideWordsHeld(
+                 this.blocks(),
+                 this.restStart()?.() ?? 0,
+-                this.restEnd()?.() ?? 0,
+                 this.density()
+             ),
+         { equal: sameWords }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index c4bc5a4488..9a6faa2cc0 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -154,10 +154,6 @@ export class EpgGuideViewState {
+     readonly visibleEndPx = computed(() =>
+         this.laneWidthPx() > 0 ? this.scrollLeft() + this.laneWidthPx() : 0
+     );
+-    /** Where it ended when it last rested (`restLeft`). */
+-    readonly restEndPx = computed(() =>
+-        this.laneWidthPx() > 0 ? this.restLeft() + this.laneWidthPx() : 0
+-    );
+     readonly rowHeightPx = computed(
+         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]
+     );
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+index 94f51e1226..db99dda659 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+@@ -176,7 +176,6 @@
+             [tabbable]="tabbableRow() === index"
+             [visibleStart]="view.scrollLeft"
+             [restStart]="view.restLeft"
+-            [restEnd]="view.restEndPx"
+             [visibleEnd]="view.visibleEndPx"
+             [shown]="shown"
+             [style.height.px]="rowHeightPx()"
