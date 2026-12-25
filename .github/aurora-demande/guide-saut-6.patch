@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+index 0e872b9..ff24fb5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+@@ -72,7 +72,6 @@ export class EpgGuideKnownReading {
+     reset(): void {
+         this.due.clear();
+         this.current = null;
+-        this.showHeld = undefined;
+         this.isScrolling = false;
+         clearTimeout(this.still);
+         this.still = undefined;

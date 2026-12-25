@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+index 0e872b9..1d08355 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+@@ -82,7 +82,7 @@ export class EpgGuideKnownReading {
+         read: (channels: readonly EpgGuideChannel[]) => Promise<void>,
+         show: (channels: readonly EpgGuideChannel[]) => void
+     ): Promise<void> {
+-        if (this.current) return;
++        
+         const rows = this.take();
+         if (!rows.length) return;
+         const reading = (this.current = {});

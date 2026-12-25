@@ -107,6 +107,33 @@ const accountOf = (task: DownloadTask): StreamAccount | null =>
     });
 
 /**
+ * DEFAUT-TELECHARGEMENT-EN-FILE-ANCIENNE-ADRESSE: a download holds its address
+ * in memory from its click on, and may wait for hours. When he changes his
+ * account meanwhile, its row follows (`moveDownloadAddresses`): here the task
+ * follows its row, or a whole season asks the former account, one failure
+ * after the other. The validator spoke for the former address, and so did the
+ * place. A row that cannot be read leaves the task as it is.
+ */
+export async function followRowAddress(
+    db: DownloadsDatabase,
+    task: DownloadTask
+): Promise<void> {
+    try {
+        const [row] = await db
+            .select({ url: schema.downloads.url })
+            .from(schema.downloads)
+            .where(eq(schema.downloads.id, task.id))
+            .limit(1);
+        if (!row?.url || row.url === task.url) return;
+        leavePlace(task);
+        task.url = row.url;
+        task.resumeValidator = null;
+    } catch {
+        // As without an order to read (`takeNextQueued`): it goes on.
+    }
+}
+
+/**
  * Cut or refused, until it is back, the row waits like a queued one. Still
  * « downloading », a film he starts meanwhile would take the place of whoever
  * cut it for this download's, and cut them without « Compte plein ». The page
@@ -130,11 +157,8 @@ export async function waitForHisFilm(
     db: DownloadsDatabase,
     task: DownloadTask
 ): Promise<void> {
-    const account = accountOf(task);
-    if (!account) return;
-
     let told = false;
-    while (!isStopped(task) && (await hisFilmHasThePlace(task, account))) {
+    while (!isStopped(task) && (await hisFilmHasThePlace(db, task))) {
         if (isStopped(task)) return;
         if (!told) {
             console.warn(
@@ -155,13 +179,16 @@ export async function waitForHisFilm(
 /**
  * Nothing of his plays there: no, and nothing is asked. Otherwise the plan says
  * whether it has another place; without an answer, his film is not risked. A
- * plan that does not say its places never makes a download wait.
+ * plan that does not say its places never makes a download wait. The account is
+ * the one of now, at each look: he may have changed it during the wait.
  */
 async function hisFilmHasThePlace(
-    task: DownloadTask,
-    account: StreamAccount
+    db: DownloadsDatabase,
+    task: DownloadTask
 ): Promise<boolean> {
-    if (streamsReading(account) === 0) return false;
+    await followRowAddress(db, task);
+    const account = accountOf(task);
+    if (!account || streamsReading(account) === 0) return false;
     const places = await askPlaces(task, account);
     // Counted once it answered, which may take 10 s.
     return streamsReading(account) >= places;

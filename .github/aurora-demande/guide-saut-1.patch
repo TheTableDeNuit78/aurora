@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 82af334..5f59799 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -202,7 +202,6 @@ export class EpgGuideProgramsService {
+         const pending = channels.filter(isDue);
+         if (!pending.length) return;
+         this.rows.reading(pending.map(({ id }) => id));
+-        this.readKnown(pending, range);
+         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
+         for (let start = 0; start < pending.length; start += batchSize) {
+             const chunk = pending.slice(start, start + batchSize);

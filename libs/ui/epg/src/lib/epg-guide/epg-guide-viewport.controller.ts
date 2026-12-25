@@ -6,6 +6,7 @@ import { afterTheImage } from '@iptvnator/pipes';
 import { filter, Subscription, take } from 'rxjs';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EpgGuideFocus } from './epg-guide-keyboard.controller';
+import type { EpgGuideRowPrograms } from './epg-guide-known-reading';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
 import {
     drawGuideRows,
@@ -42,11 +43,7 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
     /** The time it opens on (now, or that programme's), on the track; null
      * when the day shown is another. */
     openingLeftPx(): number | null;
-    /** Asked for the rows drawn, and told where the list scrolled. */
-    readonly programs: {
-        ensureLoaded(channels: readonly EpgGuideChannel[]): void;
-        readonly knownReading: { moved(top: number): void };
-    };
+    readonly programs: EpgGuideRowPrograms;
     /** Reports the visible lane right of the channel column (C65 A (1)). */
     setLaneWidth(px: number): void;
     /** Whether the rows around those on screen are drawn too. */
@@ -121,6 +118,7 @@ export class EpgGuideViewportController {
             if (!top || !this.fitSpacer(element)) return;
             this.arriving = true;
             element.scrollTop = top;
+            this.host.programs.knownReading.placed(element);
         });
     }
 
@@ -165,6 +163,7 @@ export class EpgGuideViewportController {
             this.loadRenderedRange();
         });
         element.scrollTop = top;
+        this.host.programs.knownReading.placed(element);
         // The window may have changed size while the guide was off the page.
         if (viewport.getViewportSize() !== height) viewport.checkViewportSize();
         this.holdNearRows();
@@ -265,7 +264,7 @@ export class EpgGuideViewportController {
                 if (this.arriving || this.away) return;
                 this.placed = true;
                 this.slide.scrolled(element.scrollLeft);
-                this.host.programs.knownReading.moved(element.scrollTop);
+                this.host.programs.knownReading.moved(element);
             });
         this.slide.watch(element, destroyRef);
         this.reportLaneWidth(element);

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+index 0e872b9..1b89d23 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+@@ -93,7 +93,7 @@ export class EpgGuideKnownReading {
+         if (reading !== this.current) return;
+         this.current = null;
+         if (this.isScrolling) {
+-            if (isRead) this.showHeld = () => show(rows);
++            if (isRead) show(rows);
+             return;
+         }
+         if (isRead) show(rows);

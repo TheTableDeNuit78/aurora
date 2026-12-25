@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 82af334..c164181 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -228,7 +228,7 @@ export class EpgGuideProgramsService {
+     ): void {
+         const known: EpgGuideRowEntry[] = [];
+         for (const { id } of channels) {
+-            if (this.statusFor(id) === 'loaded') continue;
++            
+             const programs = this.source.knownPrograms?.(id, range);
+             if (programs) known.push([id, programs]);
+         }

@@ -132,7 +132,7 @@ index 365acb6fc..bb9c82eb5 100644
      }
  
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
-index a1eb7843d..cfadd1de5 100644
+index e0dc124bb..cfadd1de5 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
 @@ -6,12 +6,7 @@ import type { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
@@ -149,15 +149,6 @@ index a1eb7843d..cfadd1de5 100644
  /** What schedules are read from: the account, its catalogue, the guides here. */
  export type XtreamGuideOrigin = readonly unknown[];
  
-@@ -51,8 +46,6 @@ export class XtreamGuideScheduleMemory {
-     );
- 
-     constructor() {
--        // THROWAWAY, never on master: every gesture starts knowing nothing.
--        Object.assign(globalThis, { __f5vider: () => this.cache.clear() });
-         const { imported$, edited$ } = inject(EpgSourceSettingsService);
-         merge(imported$, edited$)
-             .pipe(takeUntilDestroyed())
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
 index e4b56055b..42e6e68d1 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
@@ -194,7 +185,7 @@ index e4b56055b..42e6e68d1 100644
              channels: EpgGuideWindow['channels'],
              window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-index c1158f2cd..1858cbd29 100644
+index 1a8136ee3..1858cbd29 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
 @@ -695,11 +695,11 @@ describe('EpgGuideProgramsService', () => {
@@ -212,11 +203,11 @@ index c1158f2cd..1858cbd29 100644
                              resolve();
                              return flush();
                          })
-@@ -708,68 +708,37 @@ describe('EpgGuideProgramsService', () => {
+@@ -708,93 +708,37 @@ describe('EpgGuideProgramsService', () => {
              Object.assign(source, { readKnownPrograms });
              const answer = { ...programFor('f'), title: 'Answered first' };
              served.set('f', [answer]);
--            channels.set([...'efghijk'].map((id) => channel(id)));
+-            channels.set([...'efghijkl'].map((id) => channel(id)));
 +            channels.set(['e', 'f', 'g', 'h'].map((id) => channel(id)));
              TestBed.flushEffects();
              loadPrograms.mockClear();
@@ -235,33 +226,50 @@ index c1158f2cd..1858cbd29 100644
                  ['idle', []],
              ]);
 -
--            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: a jump, one step, and
--            // what the host has of its rows is read at once.
+-            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: a jump, half a screen
+-            // in one step, and what the host has of its rows is read at once.
 -            const { knownReading } = service;
--            knownReading.moved(50);
+-            const list = (scrollTop: number) => ({
+-                clientHeight: 400,
+-                scrollTop,
+-            });
+-            const isRead = (times: number) =>
+-                expect(readKnownPrograms).toHaveBeenCalledTimes(times);
+-            knownReading.moved(list(200));
 -            service.ensureLoaded(at(0, 4));
--            // Soon after it another one, the wheel: nothing on the way, not
--            // even once that reading is over.
--            await jest.advanceTimersByTimeAsync(99);
--            knownReading.moved(100);
+-            isRead(2);
+-            // Soon after it the wheel: nothing on the way, neither read nor
+-            // shown, not even that reading once it is over.
+-            await jest.advanceTimersByTimeAsync(199);
+-            knownReading.moved(list(300));
 -            service.ensureLoaded(at(3, 5));
 -            await finish[1]();
--            expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
--            await jest.advanceTimersByTimeAsync(99);
--            knownReading.moved(150);
--            service.ensureLoaded(at(5, 7));
--            // Sideways is no step. Still again: the rows there alone.
--            await jest.advanceTimersByTimeAsync(99);
--            knownReading.moved(150);
--            expect(readKnownPrograms).toHaveBeenCalledTimes(2);
+-            await jest.advanceTimersByTimeAsync(199);
+-            knownReading.moved(list(400));
+-            service.ensureLoaded([...at(3, 4), ...at(5, 7)]);
+-            // Sideways is no step, nor is a place the guide gives its list.
+-            await jest.advanceTimersByTimeAsync(199);
+-            knownReading.moved(list(400.4));
+-            knownReading.placed(list(90));
+-            knownReading.moved(list(90));
+-            isRead(2);
+-            expect(shown()[3]).toEqual(['loading', []]);
+-            // Still again: that reading is shown, the rows there alone read.
 -            await jest.advanceTimersByTimeAsync(1);
+-            expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
 -            // One reading at a time: a row that comes meanwhile waits for it.
--            service.ensureLoaded(at(4, 7));
--            expect(readKnownPrograms).toHaveBeenCalledTimes(3);
+-            service.ensureLoaded(at(3, 7));
+-            isRead(3);
 -            await finish[2]();
 -            await finish[3]();
+-            // One notch alone is no jump.
+-            knownReading.moved(list(190));
+-            service.ensureLoaded(at(3, 8));
+-            isRead(4);
+-            await jest.advanceTimersByTimeAsync(200);
+-            await finish[4]();
 -            expect(shown().slice(4)).toEqual(
--                ['i', 'j', 'k'].map((id) => ['loaded', [programFor(id)]])
+-                ['i', 'j', 'k', 'l'].map((id) => ['loaded', [programFor(id)]])
 -            );
 -            const day = { fromMs: 1000, toMs: 4000 };
 +            // One more scrolled in: asked for, and nothing else.
@@ -272,23 +280,34 @@ index c1158f2cd..1858cbd29 100644
 -                [at(3, 4), day],
 -                [at(5, 7), day],
 -                [at(4, 5), day],
+-                [at(7, 8), day],
 +                [onScreen, { fromMs: 1000, toMs: 4000 }],
              ]);
--            expect(loadPrograms).toHaveBeenCalledTimes(8);
+-            expect(loadPrograms).toHaveBeenCalledTimes(9);
  
-             // Another day, and one more before the first is read: that one
-             // is never shown there.
+-            // Other days, each before the last is shown: read while the
+-            // guide was scrolled, or read too late, it never is.
++            // Another day, and one more before the first is read: that one
++            // is never shown there.
              known.clear();
--            for (const fromMs of [4000, 7000]) {
+-            const open = (fromMs: number) => {
 -                service.setWindow(fromMs, fromMs + 3000);
 +            for (const day of [4000, 7000]) {
 +                service.setWindow(day, day + 3000);
                  service.ensureLoaded(channels());
-             }
--            await finish[4]();
+-            };
+-            open(4000);
+-            knownReading.moved(list(90));
+-            await finish[5]();
+-            open(7000);
+-            open(10_000);
+-            await finish[6]();
+-            knownReading.moved(list(190));
+-            await jest.advanceTimersByTimeAsync(200);
++            }
 +            await finish[1]();
              expect(service.statusFor('e')).toBe('loading');
--            await finish[5]();
+-            await finish[7]();
 +            await finish[2]();
              expect(service.programsFor('e')).toEqual([programFor('e')]);
          } finally {
@@ -389,43 +408,49 @@ index 82af3346f..a38d2ba8b 100644
          this.coverageStatus.set('idle');
          this.rows.reset(this.source.channels());
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-index a8e0afe10..3fa0b60b5 100644
+index cab4dd334..3fa0b60b5 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-@@ -61,7 +61,6 @@ interface Harness {
+@@ -61,8 +61,6 @@ interface Harness {
      destroy: () => void;
      destroyRef: DestroyRef;
      ensureLoaded: jest.Mock;
 -    moved: jest.Mock;
+-    placed: jest.Mock;
      setScrollLeft: jest.Mock;
      setLaneWidth: jest.Mock;
      drawNearRows: jest.Mock;
-@@ -111,7 +110,6 @@ function harness(rowCount = 100): Harness {
+@@ -112,11 +110,6 @@ function harness(rowCount = 100): Harness {
          checkViewportSize,
      } as unknown as CdkVirtualScrollViewport;
      const ensureLoaded = jest.fn();
--    const moved = jest.fn();
+-    const moved = jest.fn(({ clientHeight, scrollTop }) => [
+-        scrollTop,
+-        clientHeight,
+-    ]);
+-    const placed = jest.fn(({ scrollTop }) => scrollTop);
      const setScrollLeft = jest.fn();
      const setLaneWidth = jest.fn();
      const drawNearRows = jest.fn();
-@@ -127,7 +125,7 @@ function harness(rowCount = 100): Harness {
+@@ -132,7 +125,7 @@ function harness(rowCount = 100): Harness {
          activeRow: () => 40,
          arrivalRow: () => -1,
          openingLeftPx: () => null,
--        programs: { ensureLoaded, knownReading: { moved } },
+-        programs: { ensureLoaded, knownReading: { moved, placed } },
 +        ensureLoaded,
          setScrollLeft,
          setLaneWidth,
          drawNearRows,
-@@ -143,7 +141,6 @@ function harness(rowCount = 100): Harness {
+@@ -148,8 +141,6 @@ function harness(rowCount = 100): Harness {
          destroy: () => destroyHandlers.forEach((handler) => handler()),
          destroyRef,
          ensureLoaded,
 -        moved,
+-        placed,
          setScrollLeft,
          setLaneWidth,
          drawNearRows,
-@@ -385,13 +382,9 @@ describe('EpgGuideViewportController', () => {
+@@ -391,13 +382,9 @@ describe('EpgGuideViewportController', () => {
          test.controller.watch(test.viewport, test.destroyRef);
  
          test.element.scrollLeft = 640;
@@ -435,36 +460,74 @@ index a8e0afe10..3fa0b60b5 100644
          expect(test.setScrollLeft).toHaveBeenCalledWith(640, true);
 -        // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: what this PC has of its
 -        // rows is read at once after a jump, once it is still for the wheel.
--        expect(test.moved.mock.calls).toEqual([[120]]);
+-        expect(test.moved).toHaveReturnedWith([120, 400]);
      });
  
      // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words
+@@ -541,9 +528,6 @@ describe('EpgGuideViewportController', () => {
+         // Its event says nothing of the lane, still at midnight.
+         test.scrolled$.next(new Event('scroll'));
+         expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
+-        // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: put there by the guide,
+-        // the first notch of the wheel is a step from there, no jump.
+-        expect(test.placed).toHaveReturnedWith(37 * 60);
+ 
+         // The CDK reports an empty range before it has measured itself.
+         test.renderedRange$.next({ start: 0, end: 0 });
+@@ -731,7 +715,6 @@ describe('EpgGuideViewportController after a scope switch', () => {
+         // Drawn there at once, and only what is on screen (400px).
+         expect(test.spacer.style.height).toBe('6000px');
+         expect(test.element.scrollTop).toBe(2220);
+-        expect(test.placed).toHaveReturnedWith(2220);
+         expect(test.setRenderedRange.mock.calls).toEqual([
+             [{ start: 37, end: 44 }],
+         ]);
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-index 04a3ecb18..d63823ee5 100644
+index 5fe609388..d63823ee5 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-@@ -42,11 +42,7 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
+@@ -6,7 +6,6 @@ import { afterTheImage } from '@iptvnator/pipes';
+ import { filter, Subscription, take } from 'rxjs';
+ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
+ import { EpgGuideFocus } from './epg-guide-keyboard.controller';
+-import type { EpgGuideRowPrograms } from './epg-guide-known-reading';
+ import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
+ import {
+     drawGuideRows,
+@@ -43,7 +42,7 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
      /** The time it opens on (now, or that programme's), on the track; null
       * when the day shown is another. */
      openingLeftPx(): number | null;
--    /** Asked for the rows drawn, and told where the list scrolled. */
--    readonly programs: {
--        ensureLoaded(channels: readonly EpgGuideChannel[]): void;
--        readonly knownReading: { moved(top: number): void };
--    };
+-    readonly programs: EpgGuideRowPrograms;
 +    ensureLoaded(channels: readonly EpgGuideChannel[]): void;
      /** Reports the visible lane right of the channel column (C65 A (1)). */
      setLaneWidth(px: number): void;
      /** Whether the rows around those on screen are drawn too. */
-@@ -265,7 +261,6 @@ export class EpgGuideViewportController {
+@@ -118,7 +117,6 @@ export class EpgGuideViewportController {
+             if (!top || !this.fitSpacer(element)) return;
+             this.arriving = true;
+             element.scrollTop = top;
+-            this.host.programs.knownReading.placed(element);
+         });
+     }
+ 
+@@ -163,7 +161,6 @@ export class EpgGuideViewportController {
+             this.loadRenderedRange();
+         });
+         element.scrollTop = top;
+-        this.host.programs.knownReading.placed(element);
+         // The window may have changed size while the guide was off the page.
+         if (viewport.getViewportSize() !== height) viewport.checkViewportSize();
+         this.holdNearRows();
+@@ -264,7 +261,6 @@ export class EpgGuideViewportController {
                  if (this.arriving || this.away) return;
                  this.placed = true;
                  this.slide.scrolled(element.scrollLeft);
--                this.host.programs.knownReading.moved(element.scrollTop);
+-                this.host.programs.knownReading.moved(element);
              });
          this.slide.watch(element, destroyRef);
          this.reportLaneWidth(element);
-@@ -353,7 +348,7 @@ export class EpgGuideViewportController {
+@@ -352,7 +348,7 @@ export class EpgGuideViewportController {
          };
          const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
          const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);

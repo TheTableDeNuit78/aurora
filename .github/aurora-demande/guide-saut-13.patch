@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+index 0e872b9..fd07b92 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+@@ -58,7 +58,6 @@ export class EpgGuideKnownReading {
+         if (step < 1) return;
+         this.top = scrollTop;
+         this.isScrolling = this.still !== undefined || step < clientHeight / 2;
+-        clearTimeout(this.still);
+         this.still = setTimeout(() => {
+             this.still = undefined;
+             this.isScrolling = false;

@@ -51,8 +51,6 @@ export class XtreamGuideScheduleMemory {
     );
 
     constructor() {
-        // THROWAWAY, never on master: every gesture starts knowing nothing.
-        Object.assign(globalThis, { __f5vider: () => this.cache.clear() });
         const { imported$, edited$ } = inject(EpgSourceSettingsService);
         merge(imported$, edited$)
             .pipe(takeUntilDestroyed())

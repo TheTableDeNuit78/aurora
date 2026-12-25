@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+index 0e872b9..0ce7b34 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
+@@ -98,7 +98,6 @@ export class EpgGuideKnownReading {
+         }
+         if (isRead) show(rows);
+         // The rows that came meanwhile waited for this one.
+-        await this.next(read, show);
+     }
+ 
+     private take(): readonly EpgGuideChannel[] {

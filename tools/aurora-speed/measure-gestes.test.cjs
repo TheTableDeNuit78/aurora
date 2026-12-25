@@ -789,3 +789,151 @@ test('no ceiling of this probe reads « complet », which the short wait no long
     for (const [name, measures] of read)
         assert.ok(!measures.includes('complet'), name);
 });
+
+test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory', async () => {
+    const { SUITE, jouer: jump } = require('./measure-direct-guide.cjs');
+    const step = SUITE.find((e) => e.par === 'saut');
+    // Every channel is listed by the gesture before it, and by no other.
+    assert.equal(SUITE[SUITE.indexOf(step) - 1].geste, 'guide-portee-choisir');
+    // Renamed in the app, it would only be told « pas joué », night after night.
+    const row = fs.readFileSync(
+        path.join(
+            __dirname,
+            '../../libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html'
+        ),
+        'utf8'
+    );
+    for (const name of [step.plein.slice(1), 'data-live-channel'])
+        assert.ok(row.includes(name), name);
+
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-jump-'));
+    const profile = (name, programmes) => {
+        const { DatabaseSync } = require('node:sqlite');
+        fs.mkdirSync(path.join(folder, name, 'databases'), {
+            recursive: true,
+        });
+        const db = new DatabaseSync(
+            path.join(folder, name, 'databases/iptvnator.db')
+        );
+        db.exec(`CREATE TABLE content (type TEXT, xtream_id INTEGER, epg_channel_id TEXT);
+            CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT)`);
+        const channel = db.prepare("INSERT INTO content VALUES ('live', ?, ?)");
+        for (let id = 0; id < 1000; id++) channel.run(id, ` tv.${id} `);
+        // Another account gives that number to a channel without a guide.
+        channel.run(434, null);
+        const programme = db.prepare(
+            'INSERT INTO epg_programs VALUES (?, ?, ?)'
+        );
+        for (const [id, ...hours] of programmes)
+            programme.run(
+                `tv.${id}`,
+                ...hours.map((h) =>
+                    new Date(Date.now() + h * 3_600_000).toISOString()
+                )
+            );
+        db.close();
+        return path.join(folder, name);
+    };
+    const { window } = new JSDOM(
+        '<app-epg-guide><div class="epg-guide__viewport"></div></app-epg-guide>',
+        { runScripts: 'outside-only', pretendToBeVisual: true }
+    );
+    const channels = [];
+    try {
+        window.MessageChannel = class extends MessageChannel {
+            constructor() {
+                super();
+                channels.push(this);
+            }
+        };
+        const box = window.document.querySelector(step.sur);
+        // Rows 50 px high in a list 400 px high, that ends at `end`.
+        let end = 50_000;
+        Object.defineProperties(box, {
+            clientHeight: { value: 400 },
+            scrollHeight: { get: () => end },
+        });
+        window.Element.prototype.getBoundingClientRect = function () {
+            const isRow = this.localName === step.lignes;
+            const top = isRow ? this.dataset.at * 50 - box.scrollTop : 0;
+            const height = isRow ? 50 : 400;
+            return {
+                width: 900,
+                height,
+                top,
+                bottom: top + height,
+                left: 0,
+                right: 900,
+            };
+        };
+        // As the app: the rows, full at once when in memory, then 120 ms later the programmes of those known here. The provider never
+        // answers: the others stay empty.
+        const fill = (ids) => {
+            for (const id of ids)
+                box.querySelector(
+                    `[data-live-channel="${id}"]`
+                )?.insertAdjacentHTML(
+                    'afterend',
+                    '<b class="epg-guide-row__block"></b>'
+                );
+        };
+        let first = -1;
+        const draw = () => {
+            window.requestAnimationFrame(draw);
+            if (first === box.scrollTop / 50) return;
+            first = box.scrollTop / 50;
+            box.innerHTML = Array.from(
+                { length: 9 },
+                (_, n) =>
+                    `<app-epg-guide-row data-at="${first + n}"><i data-live-channel="${first + n}"></i></app-epg-guide-row>`
+            ).join('');
+            fill([302, 435]);
+            window.setTimeout(() => fill([431, 433]), 120);
+        };
+        draw();
+        const asked = [];
+        const page = {
+            evaluate: (probe, given) => {
+                asked.push([given.rang, given.connues.join()]);
+                return window.eval(`(${probe})(${JSON.stringify(given)})`);
+            },
+        };
+        const known = profile('known', [
+            [302, -1, 1],
+            [431, -1, 1],
+            [432, -2, -1],
+            [433, -5, 0.5],
+            [434, -1, 1],
+            [435, -1, 1],
+        ]);
+        const read = '302,431,433,435';
+
+        const said = await jump(page, step, known);
+        assert.equal(said.erreur, undefined);
+        // The first place has no row but one in memory: the next is timed, on
+        // the two that were read.
+        assert.deepEqual(asked, [
+            [300, read],
+            [430, read],
+        ]);
+        assert.equal(said.connues, 2);
+        assert.ok(said.contenu >= 100, `${said.contenu} ms`);
+        // What moves afterwards is the provider: no ceiling is made from it.
+        assert.equal(said.complet, null);
+
+        // A list that cannot scroll shows its first rows, ready before.
+        end = 400;
+        const still = await jump(page, step, known);
+        assert.match(still.erreur, /pas défilé/);
+        await assert.rejects(
+            jump(page, step, profile('none', [])),
+            /aucune émission/
+        );
+        // Never twice at one place: its rows would be known already.
+        assert.deepEqual(asked.slice(2), [[560, read]]);
+    } finally {
+        for (const { port1 } of channels) port1.close();
+        window.close();
+        fs.rmSync(folder, { recursive: true, force: true });
+    }
+});

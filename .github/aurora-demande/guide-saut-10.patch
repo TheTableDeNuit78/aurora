@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index 5fe6093..db9df03 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -163,7 +163,6 @@ export class EpgGuideViewportController {
+             this.loadRenderedRange();
+         });
+         element.scrollTop = top;
+-        this.host.programs.knownReading.placed(element);
+         // The window may have changed size while the guide was off the page.
+         if (viewport.getViewportSize() !== height) viewport.checkViewportSize();
+         this.holdNearRows();
