@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+index 49fb4d5..a7c221b 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+@@ -42,10 +42,6 @@ export function createSheetsAheadHabits() {
+                 [...known, Math.round(ms)].slice(-SHEETS_KNOWN)
+             );
+             try {
+-                localStorage.setItem(
+-                    SHEETS_AHEAD_HABITS_KEY,
+-                    JSON.stringify([...habits])
+-                );
+             } catch {
+                 // Full, or denied: known until the app closes.
+             }

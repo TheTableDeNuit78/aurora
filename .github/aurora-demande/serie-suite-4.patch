@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+index 49fb4d5..f2b926f 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+@@ -39,7 +39,7 @@ export function createSheetsAheadHabits() {
+             const known = habits.get(account(key)) ?? [];
+             habits.set(
+                 account(key),
+-                [...known, Math.round(ms)].slice(-SHEETS_KNOWN)
++                [...known, Math.round(ms)]
+             );
+             try {
+                 localStorage.setItem(

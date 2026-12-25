@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+index 49fb4d5..7d13029 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+@@ -10,7 +10,7 @@ function readHabits(): Map<string, number[]> {
+         const kept = JSON.parse(
+             localStorage.getItem(SHEETS_AHEAD_HABITS_KEY) ?? '[]'
+         ) as [string, number[]][];
+-        return new Map(kept.filter(([, known]) => Array.isArray(known)));
++        return new Map(kept);
+     } catch {
+         return new Map();
+     }

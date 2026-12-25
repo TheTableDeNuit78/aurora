@@ -1,56 +1,68 @@
 {
- "source": "429f98c387c31e0a11f7e31c609af2d1d0cf8cbd",
+ "source": "079d2db04a7a4e20059ff40f0708887f5a30d2fb",
  "lots": [
   "commit",
-  "fausses-lente.cjs"
+  "serie-suite.json",
+  "attente-e2e.json"
  ],
  "base": "d591653ac180e84d726443cff7a291542f4c2324",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets-disk.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts"
   ],
   "fausses": [
    {
-    "id": "serie-lente-1",
+    "id": "serie-suite-1",
     "specs": [
-     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "un clic de la souris : le temps se compte depuis lui, même entendu en retard ; jamais venu, rien n’est mesuré",
-    "dit": "le temps part de l’instant où la page entend le clic, pas du clic"
+    "tombe": "the last launch told it",
+    "dit": "les durées s’oublient à la fermeture : les trois premières séries attendent encore (la cause)"
    },
    {
-    "id": "serie-lente-2",
+    "id": "serie-suite-2",
     "specs": [
-     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré",
-    "dit": "une série jamais demandée au survol compte quand même : un vert pour rien"
+    "tombe": "kept unreadable",
+    "dit": "des durées illisibles cassent l’ouverture d’une série"
    },
    {
-    "id": "serie-lente-3",
+    "id": "serie-suite-3",
     "specs": [
-     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré",
-    "dit": "cliquée trop tard sur un PC chargé, elle compte quand même : un rouge faux"
+    "tombe": "kept unreadable",
+    "dit": "une durée gardée de travers empêche d’apprendre les suivantes"
    },
    {
-    "id": "serie-lente-4",
+    "id": "serie-suite-4",
     "specs": [
-     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus ; lent : toutes attendent",
-    "dit": "le fournisseur lent ne l’est plus à la 2e demande"
+    "tombe": "the one that came that soon is twenty sheets old",
+    "dit": "une fiche rapide d’il y a longtemps compte toujours, et les durées gardées grossissent sans fin"
    }
   ],
   "formes": [
-   "tools/aurora-speed/fiches-rouvertes-dans-la-page.cjs",
-   "tools/aurora-speed/lecteur-serveur.cjs",
-   "tools/aurora-speed/measure-fiches-rouvertes.cjs",
-   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts"
   ]
  }
 }
