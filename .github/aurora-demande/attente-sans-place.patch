@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.html b/libs/ui/components/src/lib/season-container/season-container.component.html
+index f24f7bb..652c3b1 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.html
++++ b/libs/ui/components/src/lib/season-container/season-container.component.html
+@@ -174,7 +174,6 @@
+             <app-episode-skeleton
+                 [layout]="effectiveViewMode()"
+                 [count]="firstRows.built().length"
+-                [room]="firstRows.room()"
+             />
+         } @else if (!found && showSeriesEmptyState()) {
+             <div class="empty-state-panel" role="status">

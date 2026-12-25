@@ -84,13 +84,6 @@ export function createSeasonFirstRows(list: {
         effect((onCleanup) => {
             if (painted()) return;
             const waitingRows = list.metaState() === 'loading';
-            // THROWAWAY (window 6): the way the measure asks for, while it runs.
-            const way = (globalThis as unknown as { __rows?: string }).__rows;
-            const known = list.selectedSeasonEpisodes().length > 0;
-            if (way === 'now' || (way === 'wait' && !waitingRows && known)) {
-                buildAll();
-                return;
-            }
             if (!held()) {
                 if (!waitingRows && list.selectedSeasonEpisodes().length) {
                     buildAll();

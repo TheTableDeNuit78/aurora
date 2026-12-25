@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+index f05e560..483f5f5 100644
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -101,7 +101,7 @@ export function createSeasonFirstRows(list: {
+                         // image is drawn.
+                         frame = view.requestAnimationFrame(() => {
+                             if (inSight()) buildAll();
+-                            else if (!waitingRows) {
++                            else {
+                                 timer = view.setTimeout(buildAll);
+                             }
+                         });

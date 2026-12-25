@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+index f05e560..5dba255 100644
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -109,7 +109,7 @@ export function createSeasonFirstRows(list: {
+                     { injector }
+                 )
+             );
+-            const moves = waitingRows ? ['scroll', 'resize'] : [];
++            const moves = waitingRows ? ['scroll'] : [];
+             for (const move of moves) {
+                 view.addEventListener(move, buildAll, {
+                     capture: true,
