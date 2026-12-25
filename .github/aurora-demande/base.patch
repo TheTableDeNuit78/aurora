@@ -573,7 +573,7 @@ index 7cc10cc53..6992d1338 100644
          if (par === 'menu') {
              const b = element.getBoundingClientRect();
 diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index 58c8b5605..fa361931c 100644
+index b8f372b89..fa361931c 100644
 --- a/tools/aurora-speed/measure-gestes.test.cjs
 +++ b/tools/aurora-speed/measure-gestes.test.cjs
 @@ -22,33 +22,17 @@ const GRID_PROBES = {
@@ -693,7 +693,7 @@ index 58c8b5605..fa361931c 100644
      } finally {
          for (const { port1 } of channels) port1.close();
          window.close();
-@@ -385,91 +336,38 @@ test('a list changes by its own words, never by the showcase turning above it; i
+@@ -385,92 +336,38 @@ test('a list changes by its own words, never by the showcase turning above it; i
          }),
      ]);
      assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
@@ -765,8 +765,9 @@ index 58c8b5605..fa361931c 100644
 -        assert.equal(below.complet, below.contenu, heard);
 -        if (NAMING.includes(name)) {
 -            // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
+-            // Node's own list: the page's, equal word for word, is of another world for a strict comparison.
 -            const named = ({ derniers }) =>
--                derniers.map((one) => one.replace(/^\d+ ms : /, ''));
+-                Array.from(derniers, (one) => one.replace(/^\d+ ms : /, ''));
 -            assert.deepEqual(named(line), ['− p dans body'], heard);
 -            assert.deepEqual(named(below), [], heard);
 -            assert.deepEqual(

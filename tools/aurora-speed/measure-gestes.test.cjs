@@ -437,8 +437,9 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
         assert.equal(below.complet, below.contenu, heard);
         if (NAMING.includes(name)) {
             // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
+            // Node's own list: the page's, equal word for word, is of another world for a strict comparison.
             const named = ({ derniers }) =>
-                derniers.map((one) => one.replace(/^\d+ ms : /, ''));
+                Array.from(derniers, (one) => one.replace(/^\d+ ms : /, ''));
             assert.deepEqual(named(line), ['− p dans body'], heard);
             assert.deepEqual(named(below), [], heard);
             assert.deepEqual(
