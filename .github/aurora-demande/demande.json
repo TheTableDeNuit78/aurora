@@ -1,51 +1,37 @@
 {
- "source": "adf11a4e2a9d8926871cc0d0983b3b0eae560e9a",
+ "source": "045f17752d4691886e919c9e52278f2936990019",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "phone-page-scroll.spec.ts",
+  "formes-affiches-ecran.json"
  ],
- "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
+ "base": "40a556bccb308364fd71535ed4a2a951bcacb2f3",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "suivante-apres-version-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
-    ],
-    "tombe": "plays the version he picks itself, even one that just failed",
-    "dit": "la liste du plein écran garde l’ancienne version à la ligne de la chaîne qui joue"
-   },
-   {
-    "id": "suivante-apres-version-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
-    ],
-    "tombe": "plays the version he picks itself, even one that just failed",
-    "dit": "la touche suivante suit la catégorie, pas la recherche du plein écran"
-   },
-   {
-    "id": "suivante-apres-version-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
-    ],
-    "tombe": "plays the version he picks itself, even one that just failed",
-    "dit": "la version se place dans la file d’avant, pas dans la liste où elle est choisie"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts"
+   "apps/electron-backend-e2e/src/f8-formes-affiches.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches.support.ts",
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts"
   ]
  }
 }
