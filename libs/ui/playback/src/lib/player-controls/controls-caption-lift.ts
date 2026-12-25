@@ -56,7 +56,7 @@ export function liftCaptionsAboveDock(controls: CaptionLiftControls): void {
                 CAPTIONS_LIFT_PROPERTY,
                 `${dockClearance(dock)}px`
             );
-        measure();
+        if (!(globalThis as { __f5c?: number }).__f5c || typeof ResizeObserver !== 'function') measure();
         // The dock grows or shrinks with the layout (compact, fullscreen).
         const observer =
             typeof ResizeObserver === 'function'

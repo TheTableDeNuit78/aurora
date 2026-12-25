@@ -156,6 +156,8 @@ export interface TimelineWindowHost {
  */
 export class TimelineWindowController {
     private measureFrame = 0;
+    /** The ribbon's width when last laid out: asking again forces a layout. */
+    private ribbonWidthPx = 0;
     private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /** `channel` stays the one its programmes came with: see `equal`. */
@@ -258,6 +260,7 @@ export class TimelineWindowController {
      */
     measureWidth(): void {
         const widthPx = this.scroller()?.clientWidth ?? 0;
+        if (widthPx > 0) this.ribbonWidthPx = widthPx;
         const current = this.viewport();
         if (widthPx > current.widthPx) {
             this.viewport.set({ centreMs: current.centreMs, widthPx });
@@ -315,7 +318,9 @@ export class TimelineWindowController {
     }
 
     private initialViewport(): TimelineViewport {
-        const hostWidth = this.hostElement.nativeElement.clientWidth;
+        const hostWidth =
+            ((globalThis as { __f5c?: number }).__f5c ? this.ribbonWidthPx : 0) ||
+            this.hostElement.nativeElement.clientWidth;
         const widthPx =
             hostWidth > 0
                 ? hostWidth
