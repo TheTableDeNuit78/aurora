@@ -1,35 +1,30 @@
 {
- "source": "7b7450044cb851201a29a5b7b1476356e69f1ef7",
+ "source": "21501c66951103bacc8c274e0bddd81edf15e56e",
  "lots": [
   "commit",
-  "index.json"
+  "tonight-on-favorites.model.spec.ts",
+  "mesure.json"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/serie-a-serie.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "serie-a-serie-12-4.png",
+    "serie-a-serie-12-150.png",
+    "serie-a-serie-30-4.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
-   "tools/performance/poids-demarrage.test.mjs"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "nom-dans-l-index",
-    "specs": [
-     "libs/services/src/lib/xtream-open-catalogs.spec.ts"
-    ],
-    "tombe": "the Xtream barrel, read at start too, only re-exports whole files",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/data-access/src/index.ts",
-   "libs/portal/xtream/data-access/src/lib/services/index.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
-   "tools/performance/poids-demarrage.test.mjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

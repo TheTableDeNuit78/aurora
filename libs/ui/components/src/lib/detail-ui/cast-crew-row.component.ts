@@ -2,9 +2,11 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
@@ -65,6 +67,22 @@ export class CastCrewRowComponent {
             this.translate.instant('XTREAM.DIRECTOR'),
             this.translate.currentLang || this.translate.defaultLang
         );
+    });
+
+    // THROWAWAY (window 6): the way the measure asks for, while it runs.
+    private readonly settled = signal<readonly CastCrewEntry[] | null>(null);
+    readonly built = computed(() => {
+        const all = this.entries();
+        const settled = this.settled();
+        const way =
+            (globalThis as unknown as { __rows?: string }).__rows ?? 'now';
+        return way === 'now' || (way === 'again' && settled === all)
+            ? all
+            : all.slice(0, 24);
+    });
+    private readonly later = effect(() => {
+        const all = this.entries();
+        requestAnimationFrame(() => setTimeout(() => this.settled.set(all)));
     });
 
     /**
