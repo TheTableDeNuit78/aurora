@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, pages, fiches, direct, chaine, defile, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -23,7 +23,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,pages,fiches,direct,chaine,defile,chargement,noms,moteur,base,ouverture
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -51,7 +51,7 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 pages=0 fiches=0 direct=0 chaine=0 defile=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
 if wanted ecrans; then
     for n in 1 2 3; do
         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -210,8 +210,7 @@ elif wanted gestes; then
 fi
 # The three other suites of the same probe (window 7's 5-GESTES-SUITES-REJEU-F7, 23 Dec 2026): the History, the Favorites, a guide bound to a channel,
 # the search's « Préviens-moi », the accounts (2); full Downloads and every page of the Settings (3); an M3U source's sort and menu, a column
-# widened (4); what a card's menu does, an episode, the Favorites sorted and emptied, a source's details, its removal undone (5);
-# ten pages opened again, from the click to what they show (rouvrir, window 4's 5-SONDE-PAGES-ROUVERTES-F4: its own data, gestes-rouvrir-semer.cjs). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
+# widened (4); what a card's menu does, an episode, the Favorites sorted and emptied, a source's details, its removal undone (5). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
 # click to the page. The downloads of suites 3 and 5 are made up, written into the pass's copy before the exe opens (gestes-semer.cjs); nothing is played.
 # Each on its own ceilings (no ceilings-*.json glob takes them); until they are here the part says so and measures nothing, like the others.
 probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variables before the call
@@ -243,26 +242,9 @@ if wanted gestes-5; then
     GESTES_SUITE=5-f1 SPEED_BEFORE_EXE=gestes-semer.cjs probe_part gestes-5 measure-gestes.cjs gestes-5-ceilings-f1.json
     gestes5=$?
 fi
-if wanted gestes-rouvrir; then
-    GESTES_SUITE=rouvrir SPEED_BEFORE_EXE=gestes-rouvrir-semer.cjs probe_part gestes-rouvrir measure-gestes.cjs gestes-rouvrir-ceilings-f4.json
-    rouvrir=$?
-fi
 if wanted pages; then
     probe_part pages measure-pages.cjs pages-ceilings-f2.json
     pages=$?
-fi
-# Live visited first, right after the launch (window 4's 5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4, 24 Dec 2026): the full pass only opens it after
-# Movies, which already read its channels. Short passes of the screens' own probe: Live, Movies, Live again. No channel is played.
-if wanted direct-abord; then
-    MESURE_DIRECT_D_ABORD=1 probe_part direct-abord measure.cjs direct-abord-ceilings-f4.json
-    abord=$?
-fi
-# Series visited first after the catalog changed while another page than Home was open (window 4's
-# 5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4, 24 Dec 2026): what Home had read ahead is no longer the database's. Series, Live, Series again;
-# nothing is played, no provider asked.
-if wanted hors-accueil; then
-    MESURE_HORS_ACCUEIL=1 probe_part hors-accueil measure.cjs hors-accueil-ceilings-f4.json
-    hors=$?
 fi
 # A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
 # its sheets only: no stream, his one place is not taken.
@@ -270,28 +252,15 @@ if wanted fiches; then
     FICHES_SUITE=cases probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
     fiches=$?
 fi
-# A sheet opened again after its film or its episode was played here (window 2's 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3, 24 Dec 2026): how long the
-# sheet, already on the screen, shows another place than the one just left — its bar, its button, its season. The film and the episodes are this
-# PC's (lecteur-serveur.cjs). Three passes without animations: the same directory is given twice, like the first loading — no cost lock there.
-# Without its ceilings (set on the first measure) the part says so and measures nothing.
-if wanted fiches-rouvertes && [ ! -f "$HERE/fiches-rouvertes-ceilings-f2.json" ]; then
-    echo "partie fiches-rouvertes : pas encore de plafonds (fiches-rouvertes-ceilings-f2.json) — rien mesuré"
-elif wanted fiches-rouvertes; then
-    bash "$HERE/fiches-rouvertes-passages.sh" "$OUT" "$EXE" || failed=1
-    node "$HERE/check-speed-locks.mjs" "$OUT/fiches-rouvertes" "$OUT/fiches-rouvertes" "$HERE/fiches-rouvertes-ceilings-f2.json" |
-        tee "$OUT/fiches-rouvertes.txt"
-    rouvertes=${PIPESTATUS[0]}
-fi
 # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
 # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
-# On his imported guide, put in each pass's copy (guide-importe.cjs, window 1, 24 Dec 2026): its ceilings were measured on it.
 # Without its ceilings (set on the first measure) the part says so and measures nothing, like the gestures above.
 if wanted direct && [ ! -f "$HERE/direct-guide-ceilings-f5.json" ]; then
     echo "partie direct : pas encore de plafonds (direct-guide-ceilings-f5.json) — rien mesuré"
 elif wanted direct; then
     for n in 1 2 3; do
-        GUIDE_IMPORTE=1 SPEED_BEFORE_EXE=guide-importe.cjs SPEED_PROBE=measure-direct-guide.cjs bash "$HERE/pass.sh" $n "$OUT/direct-normal" "$EXE" || failed=1
-        GUIDE_IMPORTE=1 SPEED_BEFORE_EXE=guide-importe.cjs SPEED_PROBE=measure-direct-guide.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/direct-reduit" "$EXE" || failed=1
+        SPEED_PROBE=measure-direct-guide.cjs bash "$HERE/pass.sh" $n "$OUT/direct-normal" "$EXE" || failed=1
+        SPEED_PROBE=measure-direct-guide.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/direct-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/direct-normal" "$OUT/direct-reduit" "$HERE/direct-guide-ceilings-f5.json" |
         tee "$OUT/direct.txt"
@@ -318,18 +287,6 @@ elif wanted defile; then
     node "$HERE/check-speed-locks.mjs" "$OUT/defile-normal" "$OUT/defile-reduit" "$HERE/defile-ceilings-f3.json" |
         tee "$OUT/defile.txt"
     defile=${PIPESTATUS[0]}
-fi
-# Direct scrolled without a stop (window 2's 5-DIRECT-LIGNES-… and 5-DIRECT-TUILES-PROGRAMME-300-MS-F6, 24 Dec 2026): how long a channel that passes
-# stays on the screen without its programme — the tiles, then the list beside a playing channel. The guide is made up and written into the pass's copy
-# (semer-programmes.cjs), the provider is this PC's and has none (programmes-passages.sh). Without its ceilings (set on the first measure) the
-# part says so and measures nothing.
-if wanted programmes && [ ! -f "$HERE/programmes-ceilings-f2.json" ]; then
-    echo "partie programmes : pas encore de plafonds (programmes-ceilings-f2.json) — rien mesuré"
-elif wanted programmes; then
-    bash "$HERE/programmes-passages.sh" "$OUT" "$EXE" || failed=1
-    node "$HERE/check-speed-locks.mjs" "$OUT/programmes-normal" "$OUT/programmes-reduit" "$HERE/programmes-ceilings-f2.json" |
-        tee "$OUT/programmes.txt"
-    programmes=${PIPESTATUS[0]}
 fi
 # The first loading of a new account as big as Hugo's (window 1's 5-PREMIER-CHARGEMENT-LISTES-A-LA-SUITE-F6, 24 Dec 2026): what the app keeps
 # waiting by itself, and how long after a list is received the next one is asked for. The provider is this PC's (chargement-serveur.cjs).
@@ -361,8 +318,8 @@ elif wanted moteur; then
     bash "$HERE/engine-speed.sh" "$OUT/moteur" | tee "$OUT/moteur-verrou.txt"
     moteur=${PIPESTATUS[0]}
 fi
-# Seven requests of the database worker (window 6's 5-DEUX-VERROUS-CONTROLE-F1, 24 Dec 2026): a search by the French names, « À la télé »,
-# the countries of Home's titles, a batch of TMDB names, « does the account hold films », 200 TMDB titles looked for, « French only » put on 100 reads — this copy's Electron
+# Six requests of the database worker (window 6's 5-DEUX-VERROUS-CONTROLE-F1, 24 Dec 2026): a search by the French names, « À la télé »,
+# the countries of Home's titles, a batch of TMDB names, « does the account hold films », 200 TMDB titles looked for — this copy's Electron
 # as node on a made-up base the size of Hugo's, in the temporary folder. No window, no network. Without its ceilings the part says so and
 # measures nothing.
 if wanted base && [ ! -f "$HERE/base-ceilings-f6.json" ]; then
@@ -396,16 +353,11 @@ fi
 [ "$code" = 0 ] && code=$gestes3
 [ "$code" = 0 ] && code=$gestes4
 [ "$code" = 0 ] && code=$gestes5
-[ "$code" = 0 ] && code=$rouvrir
 [ "$code" = 0 ] && code=$pages
 [ "$code" = 0 ] && code=$fiches
-[ "$code" = 0 ] && code=$rouvertes
 [ "$code" = 0 ] && code=$direct
-[ "$code" = 0 ] && code=$abord
-[ "$code" = 0 ] && code=$hors
 [ "$code" = 0 ] && code=$chaine
 [ "$code" = 0 ] && code=$defile
-[ "$code" = 0 ] && code=$programmes
 [ "$code" = 0 ] && code=$chargement
 [ "$code" = 0 ] && code=$noms
 [ "$code" = 0 ] && code=$moteur

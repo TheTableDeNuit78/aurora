@@ -11,7 +11,7 @@ import {
     applyBackupItems,
     BACKUP_KINDS,
     backupKindsNotDue,
-    clearBackupMarks,
+    clearBackupMark,
     noteBackupReadBack,
     readBackupItem,
     readBackupKeys,
@@ -171,7 +171,7 @@ export function backupBaseOf(
     return {
         readMarks: (limit) => readBackupMarks(sqlite, limit),
         readItem: (mark) => readBackupItem(sqlite, mark),
-        clearMarks: (marks) => clearBackupMarks(sqlite, marks),
+        clearMark: (mark) => clearBackupMark(sqlite, mark),
         localAccountIds: () =>
             (sqlite.prepare(ACCOUNT_IDS_SQL).all() as { id: unknown }[])
                 .map((row) => row.id)

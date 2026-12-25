@@ -1,7 +1,4 @@
-import {
-    createFoldedTextFilter,
-    type FoldedTextSource,
-} from '@iptvnator/shared/interfaces';
+import { createFoldedTextFilter } from '@iptvnator/shared/interfaces';
 
 /** What Direct's search reads of a channel: its title, then its name. */
 export interface LiveChannelSearchText {
@@ -28,10 +25,7 @@ export const searchLiveChannels = <T extends LiveChannelSearchText>(
     term: string
 ): readonly T[] => liveChannelSearch(channels, term) as readonly T[];
 
-/**
- * Folds a channel list ahead, while the page is idle; handed a `computed`, it
- * is only worked out then.
- */
+/** Folds a channel list ahead, while the page is idle. */
 export const prepareLiveChannelSearch = (
-    channels: FoldedTextSource<LiveChannelSearchText>
+    channels: readonly LiveChannelSearchText[]
 ): void => liveChannelSearch.prepare(channels);

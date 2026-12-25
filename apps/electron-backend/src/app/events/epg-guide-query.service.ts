@@ -2,7 +2,6 @@ import {
     and,
     eq,
     gt,
-    gte,
     inArray,
     isNull,
     lt,
@@ -76,30 +75,10 @@ export function guideWindowCondition(
     epgIds: string[],
     window: NormalizedGuideWindow
 ): SQL {
-    return overlapCondition(
-        inArray(schema.epgPrograms.channelId, epgIds),
-        slackCondition(window),
-        window
-    );
-}
-
-/** The plain bounds that hold every programme of the window, and more. */
-function slackCondition(window: NormalizedGuideWindow): SQL {
-    return and(
-        lt(schema.epgPrograms.start, window.toSlackIso),
-        gt(schema.epgPrograms.stop, window.fromSlackIso)
-    ) as SQL;
-}
-
-/** Of these channels, within these plain bounds, and in the window by the clock. */
-function overlapCondition(
-    channels: SQL,
-    bounds: SQL,
-    window: NormalizedGuideWindow
-): SQL {
     const overlap = and(
-        channels,
-        bounds,
+        inArray(schema.epgPrograms.channelId, epgIds),
+        lt(schema.epgPrograms.start, window.toSlackIso),
+        gt(schema.epgPrograms.stop, window.fromSlackIso),
         sql`datetime(${schema.epgPrograms.start}) < datetime(${window.toIso})`,
         sql`datetime(${schema.epgPrograms.stop}) > datetime(${window.fromIso})`
     ) as SQL;
@@ -114,41 +93,6 @@ function overlapCondition(
             eq(schema.epgPrograms.sourceUrl, '')
         ) as SQL
     ) as SQL;
-}
-
-/**
- * Which of these channels have a programme in the window: each one stops at
- * the first found, looked for among those that begin in it, then among all
- * those the slack holds (one begun the day before, another time zone).
- *
- * Asked with a DISTINCT, SQLite read every programme of every channel for a
- * yes or a no, a list's thousand channels at a time, in the process that holds
- * the whole app: 24 ms for a thousand, 2 now (5-GUIDE-M3U-COUVERTURE-TOUT-LU-F1).
- */
-export function guideCoverageQuery(
-    epgIds: string[],
-    window: NormalizedGuideWindow
-): SQL {
-    const { start, channelId } = schema.epgPrograms;
-    const oneWithin = (bounds: SQL) => sql`(
-        SELECT 1
-        FROM ${schema.epgPrograms}
-        WHERE ${overlapCondition(sql`${channelId} = asked.value`, bounds, window)}
-        ORDER BY ${start} DESC
-        LIMIT 1
-    )`;
-    const begunInIt = and(
-        gte(start, window.fromIso),
-        lt(start, window.toIso)
-    ) as SQL;
-    return sql`
-        SELECT asked.value AS channelId
-        FROM json_each(${JSON.stringify(epgIds)}) AS asked
-        WHERE coalesce(
-            ${oneWithin(begunInIt)},
-            ${oneWithin(slackCondition(window))}
-        ) IS NOT NULL
-    `;
 }
 
 /**
@@ -249,9 +193,10 @@ export class EpgGuideQueryService {
                 return [];
             }
             const db = await getDatabase();
-            const rows = (await db.all(guideCoverageQuery(epgIds, window))) as {
-                channelId: string;
-            }[];
+            const rows: Array<{ channelId: string }> = await db
+                .selectDistinct({ channelId: schema.epgPrograms.channelId })
+                .from(schema.epgPrograms)
+                .where(guideWindowCondition(epgIds, window));
             const covered = new Set(rows.map((row) => row.channelId));
             return window.channelIds.filter((requestedId) => {
                 const epgId = resolved.get(requestedId);

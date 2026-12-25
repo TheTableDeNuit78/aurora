@@ -52,8 +52,8 @@ it('adds movie and TV certifications to the existing details calls', async () =>
     await api.getMovieDetails(1, 'de-DE', 'key');
     await api.getTvDetails(1, 'de-DE', 'key');
     expect(append).toEqual([
-        'credits,videos,recommendations,release_dates,images,translations',
-        'credits,aggregate_credits,videos,recommendations,content_ratings,images,translations',
+        'credits,videos,recommendations,release_dates,images',
+        'credits,aggregate_credits,videos,recommendations,content_ratings,images',
     ]);
 });
 

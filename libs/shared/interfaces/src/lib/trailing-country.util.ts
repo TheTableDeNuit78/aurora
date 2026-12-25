@@ -187,54 +187,35 @@ function firstWord(base: string): string {
  * when its first word is one of theirs — the rest are never folded whole.
  */
 export function channelsToldApartByCountry(
-    names: Iterable<CountryEntry>
+    names: Iterable<{ readonly prefix: string | null; readonly name: string }>
 ): ReadonlySet<string> {
-    const comparison = createCountryComparison();
-    for (const entry of names) comparison.add(entry);
-    return comparison.apart();
-}
-
-interface CountryEntry {
-    readonly prefix: string | null;
-    readonly name: string;
-}
-
-/** {@link channelsToldApartByCountry}, its names given one at a time. */
-export function createCountryComparison(): {
-    add(entry: CountryEntry): void;
-    /** Once every name is given. */
-    apart(): ReadonlySet<string>;
-} {
     const codes = new Map<string, string>();
     const firstWords = new Set<string>();
     const apart = new Set<string>();
-    const others: CountryEntry[] = [];
-    return {
-        add(entry) {
-            const country = entry.name.includes('(')
-                ? channelTrailingCountry(entry.name)
-                : null;
-            if (!country) {
-                others.push(entry);
-                return;
-            }
-            const base = country.before + country.after;
-            const key = keyOf(entry.prefix, base);
-            const seen = codes.get(key);
-            if (seen === undefined) codes.set(key, country.code);
-            else if (seen !== country.code) apart.add(key);
-            firstWords.add(firstWord(base));
-        },
-        apart() {
-            if (codes.size === 0) return apart;
-            for (const { prefix, name } of others) {
-                if (!firstWords.has(firstWord(name))) continue;
-                const key = keyOf(prefix, name);
-                if (codes.has(key)) apart.add(key);
-            }
-            return apart;
-        },
-    };
+    const others: { readonly prefix: string | null; readonly name: string }[] =
+        [];
+    for (const entry of names) {
+        const country = entry.name.includes('(')
+            ? channelTrailingCountry(entry.name)
+            : null;
+        if (!country) {
+            others.push(entry);
+            continue;
+        }
+        const base = country.before + country.after;
+        const key = keyOf(entry.prefix, base);
+        const seen = codes.get(key);
+        if (seen === undefined) codes.set(key, country.code);
+        else if (seen !== country.code) apart.add(key);
+        firstWords.add(firstWord(base));
+    }
+    if (codes.size === 0) return apart;
+    for (const { prefix, name } of others) {
+        if (!firstWords.has(firstWord(name))) continue;
+        const key = keyOf(prefix, name);
+        if (codes.has(key)) apart.add(key);
+    }
+    return apart;
 }
 
 export interface TitleCountries {

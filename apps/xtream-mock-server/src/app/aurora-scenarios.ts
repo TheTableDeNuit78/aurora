@@ -250,19 +250,6 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         expiryDate: '2099-12-31',
         downloadStreamFixture: 'looping-live',
     },
-    'longue:longue': {
-        name: 'long-channel-list',
-        description:
-            'One channel category of 60, each looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR)',
-        seed: 6060,
-        categoryCount: { live: 1, vod: 1, series: 1 },
-        itemsPerCategory: 60,
-        seasonsPerSeries: 1,
-        episodesPerSeason: 1,
-        accountStatus: 'Active',
-        expiryDate: '2099-12-31',
-        downloadStreamFixture: 'looping-live',
-    },
     'jumelles:jumelles': {
         name: 'twin-channels',
         description:

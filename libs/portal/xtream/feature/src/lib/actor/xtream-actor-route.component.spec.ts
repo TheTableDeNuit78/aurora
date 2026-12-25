@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { of } from 'rxjs';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     OpenedSheetsService,
@@ -12,18 +10,12 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CatalogTitleMatchService,
-    DatabaseService,
     type DownloadItem,
     DownloadsService,
-    TmdbCacheService,
     TmdbEnrichmentService,
     announceContentLanguageChange,
 } from '@iptvnator/services';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { ActorPagePlaces } from '@iptvnator/ui/shared-portals';
-import { DETAIL_RETRY_EVERY_MS } from '../detail-failure-watch';
-import { ActorPeopleKept } from './actor-people-kept';
-import { ACTOR_WAIT_MS } from './actor-person-watch';
 import { XtreamActorRouteComponent } from './xtream-actor-route.component';
 
 const person = {
@@ -85,12 +77,6 @@ describe('XtreamActorRouteComponent', () => {
                     },
                 },
                 { provide: Router, useValue: { navigate: jest.fn() } },
-                { provide: ActorPagePlaces, useValue: { back: null } },
-                provideMockStore({
-                    selectors: [
-                        { selector: selectAllPlaylistsMeta, value: [] },
-                    ],
-                }),
                 { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
                 {
                     provide: WorkspaceBackNavigationService,
@@ -123,8 +109,6 @@ describe('XtreamActorRouteComponent', () => {
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
-                        isEnabled: () => true,
-                        language: () => 'fr-FR',
                         getPersonDetails: jest.fn().mockResolvedValue(details),
                     },
                 },
@@ -694,200 +678,6 @@ describe('XtreamActorRouteComponent', () => {
         expect(asked).toHaveLength(85);
         // The oldest, but the best known.
         expect(asked[0]).toBe('Film 1');
-    });
-
-    // 5-ACTEUR-REVENU-DES-LA-1RE-IMAGE-F4: a Back from a film showed the
-    // spinner, then the page.
-    describe('opened again', () => {
-        const tmdb = (changes: object) =>
-            Object.assign(TestBed.inject(TmdbEnrichmentService), changes);
-        const answers = (answer: object | null) =>
-            tmdb({ getPersonDetails: jest.fn().mockResolvedValue(answer) });
-        const reopen = (personId = '287'): XtreamActorRouteComponent => {
-            const params = { personId };
-            Object.assign(TestBed.inject(ActivatedRoute), {
-                params: of(params),
-                snapshot: { params, queryParams: {} },
-            });
-            const fixture = TestBed.createComponent(XtreamActorRouteComponent);
-            fixture.detectChanges();
-            return fixture.componentInstance;
-        };
-        const drawn = (page: XtreamActorRouteComponent) => [
-            page.isLoading(),
-            page.profile()?.name,
-            page
-                .items()
-                .map(({ title }) => title)
-                .sort(),
-        ];
-
-        beforeEach(async () => {
-            create();
-            await settle();
-        });
-
-        it('draws at once what it showed last, and TMDB has the last word', async () => {
-            const before = [false, 'Test Actor', ['Synthetic Film']];
-            answers(JSON.parse(JSON.stringify(person)));
-            const same = reopen();
-            const first = [same.profile(), same.items()];
-            expect(drawn(same)).toEqual(before);
-            await settle();
-            // The same answer: nothing is drawn again.
-            expect(same.profile()).toBe(first[0]);
-            expect(same.items()).toBe(first[1]);
-
-            answers(null);
-            const silent = reopen();
-            await settle();
-            expect(drawn(silent)).toEqual(before);
-
-            const [film] = person.combined_credits.cast;
-            const cast = [film, { ...film, id: 551, title: 'A Newer Film' }];
-            answers({ ...person, combined_credits: { cast } });
-            const newer = reopen();
-            expect(drawn(newer)).toEqual(before);
-            await settle();
-            const after = [
-                false,
-                'Test Actor',
-                ['A Newer Film', 'Synthetic Film'],
-            ];
-            expect(drawn(newer)).toEqual(after);
-            expect(drawn(reopen())).toEqual(after);
-        });
-
-        it('waits for TMDB when it is not what it showed last', () => {
-            const waits = (personId?: string) => reopen(personId).isLoading();
-            const said = [waits('288')];
-            tmdb({ language: () => 'de-DE' });
-            said.push(waits());
-            tmdb({ language: () => 'fr-FR', isEnabled: () => false });
-            said.push(waits());
-            tmdb({ isEnabled: () => true });
-            said.push(waits());
-            TestBed.inject(TmdbCacheService).clears.update((n) => n + 1);
-            said.push(waits());
-            expect(said).toEqual([true, true, true, false, true]);
-        });
-
-        // 5-ACTEUR-RETOUR-EN-HAUT-F4: a Back opened on « Ce compte ».
-        it('opens a Back on « Tous les comptes », on what they had while it is asked again', async () => {
-            const back = { scope: 'global' };
-            Object.assign(TestBed.inject(ActorPagePlaces), { back });
-            const { getPersonDetails } = TestBed.inject(TmdbEnrichmentService);
-            const seen = (page: XtreamActorRouteComponent) => [
-                page.scope(),
-                page.isMatchingGlobal(),
-                page.items()[0].available,
-            ];
-            const first = reopen();
-            expect(seen(first)).toEqual(['global', true, false]);
-            await settle();
-            expect(seen(first)).toEqual(['global', false, true]);
-
-            matchTitles.mockResolvedValue([]);
-            const again = reopen();
-            expect(seen(again)).toEqual(['global', false, true]);
-            await settle();
-            expect(seen(again)).toEqual(['global', false, false]);
-            // The person is not asked again for another scope.
-            const asked = (getPersonDetails as jest.Mock).mock.calls.length;
-            again.onScopeChanged('portal');
-            await settle();
-            expect(getPersonDetails).toHaveBeenCalledTimes(asked);
-
-            const store = TestBed.inject(MockStore);
-            const changes = [
-                () => undefined,
-                () => (TestBed.inject(DatabaseService).visibilityWrites += 1),
-                () => announceContentLanguageChange(),
-                () => {
-                    store.overrideSelector(selectAllPlaylistsMeta, [
-                        { _id: 'pl-new' } as never,
-                    ]);
-                    store.refreshState();
-                },
-            ];
-            const waits: boolean[] = [];
-            for (const change of changes) {
-                change();
-                waits.push(reopen().isMatchingGlobal());
-                await settle();
-            }
-            expect(waits).toEqual([false, true, true, true]);
-        });
-
-        it('keeps five people, the one shown longest ago leaves', async () => {
-            const people = TestBed.inject(ActorPeopleKept);
-            for (const id of [1, 2, 3, 4, 287, 5]) await people.read(id);
-            const kept = [287, 1, 2].map((id) => people.last(id) !== null);
-            expect(kept).toEqual([true, false, true]);
-        });
-    });
-
-    // DEFAUT-ACTEUR-ROND-SANS-FIN (C676 A; Hugo, 24 Dec 2026 at 18:13): the
-    // Internet cut, the spinner could turn for minutes.
-    describe('without an answer', () => {
-        const pass = async (ms: number) => {
-            await jest.advanceTimersByTimeAsync(ms);
-            TestBed.tick();
-        };
-        const seen = (page: XtreamActorRouteComponent) => [
-            page.isLoading(),
-            page.failed(),
-            page.profile()?.name,
-        ];
-        const spins = [true, false, undefined];
-        const says = [false, true, undefined];
-        const drawn = [false, false, 'Test Actor'];
-
-        beforeEach(() => jest.useFakeTimers());
-        afterEach(() => jest.useRealTimers());
-
-        it('ends its spinner, says so, and draws an answer that comes late', async () => {
-            let land: (person: object) => void = () => undefined;
-            const page = create(new Promise((resolve) => (land = resolve)));
-            await pass(ACTOR_WAIT_MS - 1);
-            expect(seen(page)).toEqual(spins);
-            await pass(1);
-            expect(seen(page)).toEqual(says);
-
-            land(person);
-            await pass(0);
-            expect(seen(page)).toEqual(drawn);
-        });
-
-        it('asks again by itself, without the spinner, until the person comes', async () => {
-            const page = create(null as unknown as object);
-            const { getPersonDetails } = TestBed.inject(TmdbEnrichmentService);
-            const asked = getPersonDetails as jest.Mock;
-            await pass(0);
-            expect(seen(page)).toEqual(says);
-
-            window.dispatchEvent(new Event('online'));
-            TestBed.tick();
-            expect(seen(page)).toEqual(says);
-            await pass(0);
-            expect(asked).toHaveBeenCalledTimes(2);
-
-            asked.mockResolvedValue(person);
-            await pass(DETAIL_RETRY_EVERY_MS);
-            expect(seen(page)).toEqual(drawn);
-            window.dispatchEvent(new Event('online'));
-            await pass(DETAIL_RETRY_EVERY_MS);
-            expect(asked).toHaveBeenCalledTimes(3);
-        });
-
-        it('says nothing while TMDB is off', async () => {
-            const page = create(null as unknown as object);
-            Object.assign(TestBed.inject(TmdbEnrichmentService), {
-                isEnabled: () => false,
-            });
-            await pass(0);
-            expect(seen(page)).toEqual([false, false, undefined]);
-        });
     });
 
     it('reads nothing on a change before any library match', async () => {

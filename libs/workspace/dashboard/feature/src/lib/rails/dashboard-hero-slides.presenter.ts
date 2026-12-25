@@ -47,7 +47,6 @@ import {
     DASHBOARD_HERO_IMAGE_DECODER,
     DASHBOARD_HERO_SCREEN_PIXELS,
 } from './dashboard-hero-image-decoder';
-import { DashboardHeroImages } from './dashboard-hero-images';
 import {
     dashboardHeroActionsFor,
     dashboardHeroDownloadFor,
@@ -108,9 +107,7 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
-    private readonly images = new DashboardHeroImages(
-        inject(DASHBOARD_HERO_IMAGE_DECODER)
-    );
+    private readonly decodeImage = inject(DASHBOARD_HERO_IMAGE_DECODER);
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
@@ -119,11 +116,14 @@ export class DashboardHeroSlidesPresenter {
         optional: true,
     });
     private readonly shownTitles = inject(DashboardHeroShownTitles);
-    private readonly failedImages = this.images.failed;
-    private readonly readyImages = this.images.ready;
+    private readonly failedImages = signal<Record<string, true>>({});
+    /** Patched-in images, loaded and decoded: a slide may switch to them. */
+    private readonly readyImages = signal<Record<string, true>>({});
+    /** Decodes on their way: each image decodes once, however often asked. */
+    private readonly decodingImages = new Set<string>();
     private readonly tmdbExtras = signal<
         ReadonlyMap<string, DashboardHeroTmdbExtras | null>
-    >(new Map(this.heroTmdb.answers));
+    >(new Map());
     private readonly requestedTmdbKeys = new Set<string>();
 
     /**
@@ -322,15 +322,15 @@ export class DashboardHeroSlidesPresenter {
                         ).find((url) => !failed[url])
                     )
                     .filter((url): url is string => !!url);
-                untracked(() =>
-                    urls.forEach((url) => this.images.prepare(url))
-                );
+                untracked(() => urls.forEach((url) => this.prepareImage(url)));
             });
         }
     }
 
     markImageFailed(url: string): void {
-        this.images.markFailed(url);
+        this.failedImages.update((state) =>
+            state[url] ? state : { ...state, [url]: true }
+        );
     }
 
     private loadTmdbExtras(item: PortalActivityItem, key: string): void {
@@ -338,22 +338,13 @@ export class DashboardHeroSlidesPresenter {
             return;
         }
         this.requestedTmdbKeys.add(key);
-        const known = this.tmdbExtras().get(key);
-        if (known !== undefined) {
-            this.prepareTextless(known);
-            return;
-        }
         void this.heroTmdb.getExtras(item).then((extras) => {
             this.tmdbExtras.update((state) => new Map(state).set(key, extras));
-            this.prepareTextless(extras);
+            const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+            if (textless) {
+                this.prepareImage(textless);
+            }
         });
-    }
-
-    private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        if (textless) {
-            this.images.prepare(textless);
-        }
     }
 
     /** A backdrop address at the size the screen needs to keep it sharp. */
@@ -449,6 +440,24 @@ export class DashboardHeroSlidesPresenter {
             this.sharpBackdrop(item.backdrop_url),
             this.sharpBackdrop(extras?.backdropUrl),
         ].filter((url): url is string => !!url);
+    }
+
+    private prepareImage(url: string): void {
+        if (
+            this.readyImages()[url] ||
+            this.failedImages()[url] ||
+            this.decodingImages.has(url)
+        ) {
+            return;
+        }
+        this.decodingImages.add(url);
+        this.decodeImage(url).then(
+            () =>
+                this.readyImages.update((state) =>
+                    state[url] ? state : { ...state, [url]: true }
+                ),
+            () => this.markImageFailed(url)
+        );
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {

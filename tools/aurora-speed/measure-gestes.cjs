@@ -23,7 +23,6 @@ const MENU = '.catalog-card-menu-panel';
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
 //   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
-// sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
     // Une étoile éteinte : ôtée dans « Mes favoris », la carte quitte la rangée, et l'étoile touchée avec elle (essai de 18:03).
@@ -265,7 +264,6 @@ const SUITE = [
     ...({
         2: () => require('./gestes-suite-2.cjs'),
         3: () => require('./gestes-suite-3.cjs'),
-        rouvrir: () => require('./gestes-rouvrir.cjs'),
     }[process.env.GESTES_SUITE]?.() ?? SUITE_1),
 ];
 const GESTES = SUITE.filter((e) => e.geste);
@@ -283,7 +281,6 @@ function gesteDansLaPage({
     change,
     tire,
     ranger,
-    sousLeBord,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -297,7 +294,8 @@ function gesteDansLaPage({
             r.left < innerWidth
         );
     };
-    const montre = (e) => {
+    const vis = (e) => {
+        if (!place(e)) return false;
         for (let n = e; n && n !== document.body; n = n.parentElement) {
             const s = getComputedStyle(n);
             if (
@@ -309,13 +307,7 @@ function gesteDansLaPage({
         }
         return true;
     };
-    const vis = (e) => place(e) && montre(e);
-    const rendu = (e) => {
-        const r = e.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 && montre(e);
-    };
-    const voir = (sel, juge = vis) =>
-        [...document.querySelectorAll(sel)].some(juge);
+    const voir = (sel) => [...document.querySelectorAll(sel)].some(vis);
     // L'étoile d'une carte ne se montre qu'au survol : à sa place suffit pour la toucher.
     const element = [...document.querySelectorAll(sur)].find(place);
     if (!element)
@@ -461,7 +453,7 @@ function gesteDansLaPage({
     const avantAttribut = bascule && element.getAttribute(bascule);
     const avantNombre = compte && nombre();
     const fait = () => {
-        if (vu) return voir(vu, sousLeBord ? rendu : vis);
+        if (vu) return voir(vu);
         if (parti) return !voir(parti);
         if (change) return lu() !== avantTexte;
         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
@@ -764,45 +756,22 @@ async function mesurer(port, sortie, sansAnimations, profil) {
         })),
         etapes: [],
     };
-    await jouer(page, SUITE, resultat.etapes, sortie, profil);
-    resultat.fin = new Date().toISOString();
-    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
-    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
-}
-
-/**
- * La série, deux fois ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
- * sans « erreur » ni temps — le passage des autres reste bon (pass.sh), et son plafond dit « rien mesuré ». Une de ses étapes ratée, il ne se joue
- * pas : son temps serait celui d'autre chose.
- */
-async function jouer(page, suite, etapes, sortie, profil) {
-    const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
-    let perdu = null;
     for (const tour of [1, 2])
-        for (const e of suite) {
-            if (e.neuf && perdu && !e.geste) continue;
+        for (const e of SUITE) {
             if (e.va) {
-                const rate = await aller(page, e).catch(court);
+                const rate = await aller(page, e).catch((x) =>
+                    String(x.message).split('\n')[0].slice(0, 200)
+                );
                 if (rate) {
                     console.log(
                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
                     );
-                    if (e.neuf) perdu = `y aller a raté : ${e.va} — ${rate}`;
-                    else
-                        etapes.push({
-                            ecran: `aller ${e.va.slice(0, 50)}`,
-                            tour,
-                            erreur: rate,
-                        });
+                    resultat.etapes.push({
+                        ecran: `aller ${e.va.slice(0, 50)}`,
+                        tour,
+                        erreur: rate,
+                    });
                 }
-                continue;
-            }
-            // Une préparation écrite dans la série même (gestes-rouvrir.cjs) : l'heure avancée, une rangée amenée à l'écran.
-            if (typeof e.prepare === 'function') {
-                await e.prepare(page, profil).catch((x) => {
-                    if (!e.neuf) throw x;
-                    perdu = court(x);
-                });
                 continue;
             }
             if (e.prepare && e.prepare !== 'nouveautes') {
@@ -834,29 +803,18 @@ async function jouer(page, suite, etapes, sortie, profil) {
                 );
                 await pause(1200);
             }
-            let r =
-                e.neuf && perdu
-                    ? { erreur: perdu }
-                    : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
-                          ecran: e.geste,
-                          erreur: court(x),
-                      }));
+            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                ecran: e.geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
             }
-            if (e.neuf) {
-                if (r.erreur)
-                    r = {
-                        ecran: e.geste,
-                        passe: `geste neuf, pas joué : ${r.erreur}`,
-                    };
-                perdu = null;
-            }
             // Une fenêtre qui attend une réponse du réseau : ce qui s'affiche ensuite n'est pas à nous.
             if (e.reseau) r.complet = null;
             Object.assign(r, { tour, ligne: e.ligne });
-            etapes.push(r);
+            resultat.etapes.push(r);
             console.log(JSON.stringify(r));
             if (tour === 1)
                 await page
@@ -866,6 +824,9 @@ async function jouer(page, suite, etapes, sortie, profil) {
                     .catch(() => undefined);
             await pause(700);
         }
+    resultat.fin = new Date().toISOString();
+    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
 }
 
 module.exports = {
@@ -875,7 +836,6 @@ module.exports = {
     TEMOIN,
     VERS_LE_TEMOIN,
     gesteDansLaPage,
-    jouer,
     listeNouveautes,
 };
 

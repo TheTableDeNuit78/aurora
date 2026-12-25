@@ -36,13 +36,6 @@ export class DownloadsService implements OnDestroy {
     readonly downloads = signal<DownloadItem[]>([]);
 
     /**
-     * The first list read, left as it was: what a service made later needs to
-     * tell a download finished since the launch from one finished before it
-     * (DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT).
-     */
-    firstList: readonly DownloadItem[] | null = null;
-
-    /**
      * The same list, left as it is while only the bytes move (twice a second
      * for each running download): a page that shows no progress reads this
      * one, or it is worked out again all along a download.
@@ -129,7 +122,6 @@ export class DownloadsService implements OnDestroy {
         return this.downloadListLoadState.run(async () => {
             try {
                 const list = await window.electron.downloadsGetList();
-                this.firstList ??= list;
                 this.downloads.set(list);
                 this.throughput.observe(list);
                 this.waits.follow(list);

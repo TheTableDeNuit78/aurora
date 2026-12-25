@@ -1,7 +1,6 @@
 import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
 import { Route, UrlMatcher } from '@angular/router';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
-import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { provideXtreamCatalogFacade } from './xtream-catalog-facade.service';
 import { provideXtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
@@ -87,17 +86,6 @@ const loadXtreamActorRouteComponent: ComponentLoader = () =>
     import('./actor/xtream-actor-route.component').then(
         (c) => c.XtreamActorRouteComponent
     );
-
-/**
- * What the first click on Films, Series, Direct or a search waits for: the
- * account's gate, then the page.
- */
-export const XTREAM_PAGE_LOADERS: readonly ComponentLoader[] = [
-    loadXtreamContentGateComponent,
-    loadCategoryContentViewComponent,
-    loadLiveStreamLayoutComponent,
-    loadSearchResultsComponent,
-];
 
 /** The code of a film's sheet and of a series' sheet, each its own chunk. */
 export const XTREAM_SHEET_LOADERS: readonly ComponentLoader[] = [
@@ -236,9 +224,6 @@ export function createXtreamRoutes(): Route[] {
                         },
                         {
                             path: 'search',
-                            // Back from a sheet: the results where they were
-                            // left (DEFAUT-RECHERCHE-PLACE).
-                            data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                             loadComponent: loadSearchResultsComponent,
                         },
                         {
@@ -263,7 +248,6 @@ export function createXtreamRoutes(): Route[] {
                 },
                 {
                     path: 'downloads',
-                    data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                     loadComponent: loadDownloadsComponent,
                 },
             ],

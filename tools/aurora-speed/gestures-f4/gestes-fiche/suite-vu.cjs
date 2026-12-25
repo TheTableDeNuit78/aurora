@@ -61,8 +61,7 @@ module.exports = [
         va: '[data-test-id="bar-tab-movies"], [data-test-id="rail-more-tab-movies"]',
         jusqua: CARTE,
     },
-    // La grille de Films commence sous le bord de la fenêtre mesurée (681 px de haut) : sans « defiler », le menu s'ouvrirait hors de l'écran.
-    { va: CARTE, par: 'menu', defiler: true, jusqua: MENU_CARTE, repos: 700 },
+    { va: CARTE, par: 'menu', jusqua: MENU_CARTE, repos: 700 },
     {
         geste: 'films-copier-lien',
         ligne: 42,

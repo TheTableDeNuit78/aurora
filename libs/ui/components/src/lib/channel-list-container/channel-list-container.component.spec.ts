@@ -366,11 +366,9 @@ describe('ChannelListContainerComponent', () => {
     // came without their programme, then waited for the logos too. And the lock
     // of 5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4: they came without the guide's.
     it('opens on what the guide said last, then takes its answer, before the logos', () => {
-        let answer = new Subject<Map<string, EpgProgram | null>>();
+        const answer = new Subject<Map<string, EpgProgram | null>>();
         const logos = new Subject<Map<string, { iconUrl: string }>>();
-        epgService.getCurrentProgramsForChannels.mockImplementation(
-            () => answer
-        );
+        epgService.getCurrentProgramsForChannels.mockReturnValue(answer);
         epgService.getChannelMetadataForChannels.mockReturnValue(logos);
         const last = (title: string) =>
             epgService.lastProgramsForChannels.mockReturnValue(
@@ -393,12 +391,8 @@ describe('ChannelListContainerComponent', () => {
         expect([title(), logo()]).toEqual(['Said before', 'before.png']);
         answer.next(new Map([['guide-news', createProgram('On air')]]));
         expect([title(), logo()]).toEqual(['On air', 'before.png']);
-        // The guide's real answer ends: the logos asked beside it still come
-        // (5-DIRECT-M3U-LOGOS-PERDUS-F3).
-        answer.complete();
         logos.next(new Map([['guide-news', { iconUrl: ' logo.png ' }]]));
         expect(logo()).toBe('logo.png');
-        answer = new Subject();
 
         // The list read again: nothing it shows goes while it asks.
         epgService.lastProgramsForChannels.mockReturnValue(new Map());
@@ -431,16 +425,10 @@ describe('ChannelListContainerComponent', () => {
         runtimeCapabilities.supportsEpg = true;
         globalEpgUrls.set(['https://example.test/epg.xml']);
         const first = new Subject<Map<string, EpgProgram | null>>();
-        const firstLogos = new Subject<Map<string, { iconUrl: string }>>();
         epgService.getCurrentProgramsForChannels
             .mockReturnValueOnce(first.asObservable())
             .mockReturnValueOnce(
                 of(new Map([['guide-news', createProgram('Fresh')]]))
-            );
-        epgService.getChannelMetadataForChannels
-            .mockReturnValueOnce(firstLogos)
-            .mockReturnValueOnce(
-                of(new Map([['guide-news', { iconUrl: 'fresh.png' }]]))
             );
 
         fixture.detectChanges();
@@ -457,14 +445,10 @@ describe('ChannelListContainerComponent', () => {
         // The stale first fetch lands last and must not overwrite the map.
         first.next(new Map([['guide-news', createProgram('Stale')]]));
         first.complete();
-        firstLogos.next(new Map([['guide-news', { iconUrl: 'stale.png' }]]));
 
         expect(
             fixture.componentInstance.channelEpgMap().get('guide-news')?.title
         ).toBe('Fresh');
-        expect(
-            fixture.componentInstance.channelIconMap().get('guide-news')
-        ).toBe('fresh.png');
     });
 
     it('refreshes visible channel EPG when playlist EPG URLs arrive after channels', () => {

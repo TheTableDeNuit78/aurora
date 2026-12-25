@@ -75,24 +75,15 @@
             "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app"
         },
         {
-            "nom": "Le lancement : de l'ouverture de la page au départ de l'intro",
-            "ecran": "demarrage",
-            "mesure": "introPartie",
-            "reduitMax": 792,
-            "commit": "4042c5ec29 ; le verrou de sa cause : startup-intro.spec.ts (« starts at the first frame after its scene is shown »)",
-            "mesure_du": "24 déc. 2026, 11:06, au calme, exe bd39e9139, trois variantes alternées, cinq passages de chaque (intro-1224-1106) : le départ 899 (834–1040) avant, 679 (665–722) après ; la fin 3 490 avant, 3 315 après",
-            "raison": "l'intro couvre la fenêtre : plus tôt elle part, plus tôt l'app se montre. Sa durée (2,58 s) est le choix de Hugo (C60) et ne se réduit pas : le plafond tient donc son départ ; sur sa fin, un sixième de plus aurait laissé revenir l'ancien temps. Pas de coutMax : l'intro joue aussi dans les passages sans animations (l'exe s'ouvre avant que la sonde les coupe)"
-        },
-        {
             "nom": "#11 Films, 1er tour : la 1re visite de Films, sans attendre la réécriture des statuts (B) et avec les catalogues publiés avant elle lus d'avance (A)",
             "ecran": "films",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 291,
-            "calme": { "temoinMax": 27, "reduitMax": 291 },
-            "commit": "B 51eed4ccb, A e52bfc674 ; les verrous de leur cause : with-content.feature.warm-status.spec.ts (B) et with-content.feature.warm-reads.spec.ts (A) ; 52a8f91b85 et b1f9d50a75 (5-FILMS-F3 : lu pendant l'Accueil, demandé au clic)",
+            "reduitMax": 537,
+            "calme": { "temoinMax": 27, "reduitMax": 490 },
+            "commit": "B 51eed4ccb, A e52bfc674 ; les verrous de leur cause : with-content.feature.warm-status.spec.ts (B) et with-content.feature.warm-reads.spec.ts (A)",
             "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : avant B et A, au calme (témoin 23), 515 (05:30), normal 567 ; sous la charge (témoin 30-34), 670, 697, 762, 975 (00:33-01:05). Avec B et A, au calme (témoin 23), 421 (421–428), normal 446 (410–455) (07:39). La sonde de la 1re carte (films-t1/creneau-1e-b.txt, 6 tours alternés) : Films 462 → 418, Séries 568 → 425",
-            "raison": "posé le 27 nov. 2026 à 07:49. Pas de coutMax : ce tour charge des données et n'a pas de fondu à lui (les affiches de Films sont au verrou 1-h), et normal − sans animations y va de −207 à +150 sous la charge. Deux paliers, comme le démarrage : 1100 toujours (la plus haute médiane vue, 975, avant B et A, plus 13 %), 490 au calme (421 plus 69) — l'avant de B et A au calme (515) tombe ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 1100 → 537 (mesuré 427 et 493), exe 8f19aeffb ; baissé le 24 déc. 2026, le même calcul : 537 → 291, au calme 490 → 291 (mesuré 242 et 257, deux séries de 3 passages, 09:22, exe bd39e9139 ; l'exe d'avant, cbb7d011a, à 320, tombe)"
+            "raison": "posé le 27 nov. 2026 à 07:49. Pas de coutMax : ce tour charge des données et n'a pas de fondu à lui (les affiches de Films sont au verrou 1-h), et normal − sans animations y va de −207 à +150 sous la charge. Deux paliers, comme le démarrage : 1100 toujours (la plus haute médiane vue, 975, avant B et A, plus 13 %), 490 au calme (421 plus 69) — l'avant de B et A au calme (515) tombe ; baissé le 23 déc. 2026 (Hugo : « Pas mettre des verrous trop hauts »), le dernier temps plus un sixième, 20 ms au moins : sans animations 1100 → 537 (mesuré 427 et 493), exe 8f19aeffb"
         },
         {
             "nom": "1-m Direct, 1er tour : « Tout », avec les chaînes 4K et les chaînes multipliées en bas (le tri ne coûte rien)",

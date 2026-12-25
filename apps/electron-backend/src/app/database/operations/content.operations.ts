@@ -823,7 +823,7 @@ export async function searchContent(
         return rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
     };
     const selectOwnNames = async () => {
-        const held = await readHeldTitles(db, searchTerm, !!frenchOnly);
+        const held = await readHeldTitles(db, searchTerm);
         if (held?.count === 0) return [];
         if (held?.few) {
             try {

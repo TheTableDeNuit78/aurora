@@ -13,13 +13,6 @@ function regularFile() {
     };
 }
 
-/** How many times the window is told to read the list again, from now on. */
-async function listAskedAgain(): Promise<jest.Mock> {
-    const told = jest.fn();
-    (await import('./download-broadcast')).onDownloadUpdate(told);
-    return told;
-}
-
 function nextEventLoopTurn(): Promise<void> {
     return new Promise((resolve) => setImmediate(resolve));
 }
@@ -120,8 +113,7 @@ describe('downloads events: file availability', () => {
         await expect(response).resolves.toHaveLength(2);
     });
 
-    // 5-TELECHARGEMENTS-DISQUE-LENT-F4: a hard disk asleep takes seconds.
-    it('goes on without a disk that is slow to answer, never probed twice at once', async () => {
+    it('bounds each refresh without duplicating an unresponsive filesystem probe', async () => {
         jest.useFakeTimers();
         try {
             const row = {
@@ -146,35 +138,31 @@ describe('downloads events: file availability', () => {
                 )
                 .mockResolvedValueOnce(regularFile());
 
-            const told = await listAskedAgain();
-
             const timedOutRefresh = getHandler('DOWNLOADS_GET_LIST')(null);
-            await jest.advanceTimersByTimeAsync(200);
+            await jest.advanceTimersByTimeAsync(1_000);
 
             await expect(timedOutRefresh).resolves.toEqual([
                 {
                     ...row,
                     metadataSnapshot: undefined,
-                    fileAvailability: 'available',
+                    fileAvailability: 'missing',
                 },
             ]);
 
             const secondTimedOutRefresh =
                 getHandler('DOWNLOADS_GET_LIST')(null);
-            await jest.advanceTimersByTimeAsync(200);
+            await jest.advanceTimersByTimeAsync(1_000);
             await expect(secondTimedOutRefresh).resolves.toEqual([
                 {
                     ...row,
                     metadataSnapshot: undefined,
-                    fileAvailability: 'available',
+                    fileAvailability: 'missing',
                 },
             ]);
             expect(mockLstat).toHaveBeenCalledTimes(1);
 
             finishFirstProbe(regularFile());
             await jest.advanceTimersByTimeAsync(0);
-            // Shown as the disk says: nothing to read again.
-            expect(told).not.toHaveBeenCalled();
 
             await expect(
                 getHandler('DOWNLOADS_GET_LIST')(null)
@@ -186,66 +174,6 @@ describe('downloads events: file availability', () => {
                 },
             ]);
             expect(mockLstat).toHaveBeenCalledTimes(2);
-        } finally {
-            jest.useRealTimers();
-        }
-    }, 500);
-
-    it('has the list read again once, when a slow disk says otherwise than it showed', async () => {
-        jest.useFakeTimers();
-        try {
-            const rows = [1, 2, 3].map((id) => ({
-                filePath: `/downloads/asleep/movie-${id}.mp4`,
-                id,
-                status: 'completed',
-            }));
-            mockGetDatabase.mockResolvedValue({
-                select: jest.fn(() => ({
-                    from: jest.fn(() => ({
-                        orderBy: jest.fn().mockResolvedValue(rows),
-                    })),
-                })),
-            });
-            const gone = Object.assign(new Error('gone'), { code: 'ENOENT' });
-            // The last one alone is still on it.
-            const wakes = (after: number) =>
-                mockLstat.mockImplementation(
-                    (filePath: string) =>
-                        new Promise((resolve, reject) => {
-                            setTimeout(
-                                () =>
-                                    filePath === rows[2].filePath
-                                        ? resolve(regularFile())
-                                        : reject(gone),
-                                after * Number(/(\d)\.mp4/.exec(filePath)?.[1])
-                            );
-                        })
-                );
-            const shown = async () => {
-                const list = getHandler('DOWNLOADS_GET_LIST')(null) as Promise<
-                    { fileAvailability: string }[]
-                >;
-                await jest.advanceTimersByTimeAsync(200);
-                return (await list).map((row) => row.fileAvailability);
-            };
-            const told = await listAskedAgain();
-
-            wakes(1_000);
-            expect(await shown()).toEqual([
-                'available',
-                'available',
-                'available',
-            ]);
-            // Two at once: the third is asked for when the first has answered.
-            await jest.advanceTimersByTimeAsync(3_000);
-            expect(told).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(1_000);
-            expect(told).toHaveBeenCalledTimes(1);
-
-            // Asleep again: what it said last is shown, and stays right.
-            expect(await shown()).toEqual(['missing', 'missing', 'available']);
-            await jest.advanceTimersByTimeAsync(4_000);
-            expect(told).toHaveBeenCalledTimes(1);
         } finally {
             jest.useRealTimers();
         }
@@ -268,28 +196,27 @@ describe('downloads events: file availability', () => {
             mockLstat.mockImplementation(
                 () =>
                     new Promise(() => {
-                        // Keep both shared filesystem slots occupied.
+                        // Keep all four shared filesystem slots occupied.
                     })
             );
 
             const refresh = getHandler('DOWNLOADS_GET_LIST')(null);
-            await jest.advanceTimersByTimeAsync(200);
+            await jest.advanceTimersByTimeAsync(1_000);
 
             await expect(refresh).resolves.toEqual(
                 rows.map((row) => ({
                     ...row,
                     metadataSnapshot: undefined,
-                    fileAvailability: 'available',
+                    fileAvailability: 'missing',
                 }))
             );
-            expect(mockLstat).toHaveBeenCalledTimes(2);
+            expect(mockLstat).toHaveBeenCalledTimes(4);
         } finally {
             jest.useRealTimers();
         }
     }, 500);
 
-    // Never Node's four threads at once: the servers' names wait for them too.
-    it('starts at most two completed-file probes concurrently', async () => {
+    it('starts at most four completed-file probes concurrently', async () => {
         const rows = Array.from({ length: 6 }, (_, index) => ({
             filePath: `/downloads/network/movie-${index}.mp4`,
             id: index + 1,
@@ -312,11 +239,13 @@ describe('downloads events: file availability', () => {
         );
 
         const response = getHandler('DOWNLOADS_GET_LIST')(null);
-        for (const started of [2, 4, 6]) {
-            await nextEventLoopTurn();
-            expect(mockLstat).toHaveBeenCalledTimes(started);
-            finishProbes.splice(0).forEach((finish) => finish(regularFile()));
-        }
+        await nextEventLoopTurn();
+
+        expect(mockLstat).toHaveBeenCalledTimes(4);
+        finishProbes.slice(0, 4).forEach((finish) => finish(regularFile()));
+        await nextEventLoopTurn();
+        expect(mockLstat).toHaveBeenCalledTimes(6);
+        finishProbes.slice(4).forEach((finish) => finish(regularFile()));
         await expect(response).resolves.toHaveLength(6);
     });
 

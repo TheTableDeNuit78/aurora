@@ -11,16 +11,10 @@
         "xtream-mock-server"
     ],
     "targets": {
-        "test": {
+        "test-transport-retries": {
             "executor": "nx:run-commands",
-            "cache": true,
-            "inputs": [
-                "{projectRoot}/src/**/*.ts",
-                { "externalDependencies": ["@playwright/test", "tsx"] }
-            ],
             "options": {
-                "command": "node --import tsx --test apps/web-e2e/src/*.test.ts",
-                "cwd": "{workspaceRoot}"
+                "command": "node --import tsx --test apps/web-e2e/src/transport-retries.test.ts"
             }
         },
         "e2e": {

@@ -25,12 +25,6 @@ export interface CollectionVisit {
     readonly favoriteUids: ReadonlySet<string>;
 }
 
-/** Rows asked before their page opens, still being read. */
-export interface CollectionRowsAhead {
-    readonly stamp: string;
-    readonly rows: Promise<UnifiedCollectionItem[]>;
-}
-
 /**
  * The rows Favourites and the history showed last, one list per page and
  * scope: the page is built again at each visit, and read everything again
@@ -42,7 +36,6 @@ export interface CollectionRowsAhead {
 export class CollectionLastVisitService {
     private readonly visits = new Map<string, CollectionVisit>();
     private readonly latest = new Map<CollectionWriteKind, CollectionVisit>();
-    private readonly ahead = new Map<string, CollectionRowsAhead>();
     private told = 0;
 
     constructor() {
@@ -85,27 +78,6 @@ export class CollectionLastVisitService {
     keep(key: CollectionVisitKey, visit: CollectionVisit): void {
         this.visits.set(visitId(key), visit);
         this.latest.set(key.mode, visit);
-    }
-
-    /** Rows on their way: the page that opens meanwhile waits for them. */
-    startAhead(
-        key: CollectionVisitKey,
-        ahead: CollectionRowsAhead
-    ): () => void {
-        const id = visitId(key);
-        this.ahead.set(id, ahead);
-        return () => {
-            if (this.ahead.get(id) === ahead) this.ahead.delete(id);
-        };
-    }
-
-    /** Those still true, as `read` says it of rows already kept. */
-    rowsAhead(
-        key: CollectionVisitKey,
-        stamp: string
-    ): Promise<UnifiedCollectionItem[]> | null {
-        const ahead = this.ahead.get(visitId(key));
-        return ahead?.stamp === stamp ? ahead.rows : null;
     }
 }
 

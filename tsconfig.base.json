@@ -55,14 +55,8 @@
             "@iptvnator/portal/shared/ui/global-favorites-list": [
                 "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts"
             ],
-            "@iptvnator/portal/shared/ui/title-lists": [
-                "libs/portal/shared/ui/src/title-lists.ts"
-            ],
             "@iptvnator/portal/shared/data-access": [
                 "libs/portal/shared/data-access/src/index.ts"
-            ],
-            "@iptvnator/portal/shared/data-access/title-lists": [
-                "libs/portal/shared/data-access/src/title-lists.ts"
             ],
             "@iptvnator/portal/shared/util": [
                 "libs/portal/shared/util/src/index.ts"
@@ -181,9 +175,6 @@
             "@iptvnator/shared/host-health": [
                 "libs/shared/host-health/src/index.ts"
             ],
-            "@iptvnator/shared/host-health/network-family-autoselection": [
-                "libs/shared/host-health/src/lib/network-family-autoselection.ts"
-            ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
@@ -246,38 +237,8 @@
             "@iptvnator/shared/interfaces/aurora-categories": [
                 "libs/shared/interfaces/src/lib/aurora-categories.ts"
             ],
-            "@iptvnator/shared/interfaces/aurora-playing-film": [
-                "libs/shared/interfaces/src/lib/aurora-playing-film.ts"
-            ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
-            ],
-            "@iptvnator/shared/interfaces/hosted-server": [
-                "libs/shared/interfaces/src/lib/hosted-server.interface.ts"
-            ],
-            "@iptvnator/shared/interfaces/playlist-refresh": [
-                "libs/shared/interfaces/src/lib/playlist-refresh.interface.ts"
-            ],
-            "@iptvnator/shared/interfaces/preload-performance-marker": [
-                "libs/shared/interfaces/src/lib/preload-performance-marker.interface.ts"
-            ],
-            "@iptvnator/shared/interfaces/xtream-performance-marker": [
-                "libs/shared/interfaces/src/lib/xtream-performance-marker.interface.ts"
-            ],
-            "@iptvnator/shared/interfaces/xtream-code-actions": [
-                "libs/shared/interfaces/src/lib/xtream-code-actions.ts"
-            ],
-            "@iptvnator/shared/interfaces/language": [
-                "libs/shared/interfaces/src/lib/language.enum.ts"
-            ],
-            "@iptvnator/shared/interfaces/settings": [
-                "libs/shared/interfaces/src/lib/settings.interface.ts"
-            ],
-            "@iptvnator/shared/interfaces/aurora-playing": [
-                "libs/shared/interfaces/src/lib/aurora-playing.ts"
-            ],
-            "@iptvnator/shared/interfaces/renderer-reload-route": [
-                "libs/shared/interfaces/src/lib/renderer-reload-route.util.ts"
             ],
             "@iptvnator/ui/shared-portals": [
                 "libs/ui/shared-portals/src/index.ts"
@@ -288,9 +249,6 @@
             ],
             "@iptvnator/shared/database/app-playlist": [
                 "libs/shared/database/src/lib/app-playlist.ts"
-            ],
-            "@iptvnator/shared/database/app-playlist-codec": [
-                "libs/shared/database/src/lib/app-playlist-codec.ts"
             ],
             "@iptvnator/shared/database/path-utils": [
                 "libs/shared/database/src/lib/path-utils.ts"

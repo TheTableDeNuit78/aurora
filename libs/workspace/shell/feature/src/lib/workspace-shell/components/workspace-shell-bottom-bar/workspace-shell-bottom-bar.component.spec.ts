@@ -187,21 +187,6 @@ describe('WorkspaceShellBottomBarComponent', () => {
         ).toHaveLength(1);
     });
 
-    // 5-ONGLET-S-ALLUME-AU-CLIC-F1
-    it('lights the tab just touched alone, before its page is there', () => {
-        onDevice(true);
-        const fixture = render(TOP_TABS, 'movies');
-        const host: HTMLElement = fixture.nativeElement;
-        const keys = (selector: string) =>
-            [...host.querySelectorAll<HTMLElement>(selector)].map(
-                (link) => link.dataset['testId']
-            );
-        fixture.componentRef.setInput('openingTab', 'series');
-        fixture.detectChanges();
-        expect(keys('a.is-active')).toEqual(['bottom-tab-series']);
-        expect(keys('a[aria-current]')).toEqual(['bottom-tab-movies']);
-    });
-
     it("opens a screen on a tap, as the top bar's tab does", () => {
         onDevice(true);
         const fixture = render(TOP_TABS, 'home');

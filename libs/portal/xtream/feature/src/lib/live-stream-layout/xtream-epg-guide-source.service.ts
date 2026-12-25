@@ -39,10 +39,7 @@ import {
     searchXtreamGuide,
     type XtreamGuideSearch,
 } from './xtream-guide-programme-search';
-import {
-    sameXtreamGuideRows,
-    xtreamGuideScopeRows,
-} from './xtream-guide-scope-rows';
+import { xtreamGuideScopeRows } from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
     scheduleKey,
@@ -135,8 +132,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.sources.revision(),
         this.settings.preferUploadedEpgOverXtream?.(),
         this.store.liveStreams(),
-        // Idea 44: turned off, no guide is lent any more.
-        this.store.liveLines().oneLine(),
     ]);
     readonly revision = computed(() => ({
         playlist: this.playlist(),
@@ -177,11 +172,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 : ALL,
     });
 
-    private readonly scopedRows = computed(() => this.rowsOfScope(), {
-        equal: sameXtreamGuideRows,
-    });
-
-    private rowsOfScope(): Map<string, XtreamLiveChannelItem> {
+    private readonly scopedRows = computed(() => {
         const scope = this.scopeId();
         const items = this.items();
         if (scope === FAVORITES) {
@@ -190,15 +181,14 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 items.filter((item) => favorites.get(item.xtream_id) === item)
             );
         }
-        // As Direct's tiles (C87 A, ideas 3 and 44). The favorites, above,
+        // As Direct's tiles (C87 A, idea 3). The favorites, above,
         // stay as they are, as the Favorites screen keeps them.
         return xtreamGuideScopeRows(
             scope,
             this.items(),
-            this.store.getCategoriesBySelectedType(),
-            this.store.liveLines()
+            this.store.getCategoriesBySelectedType()
         );
-    }
+    });
 
     private readonly scopedItems = computed(() => [
         ...this.scopedRows().values(),
@@ -241,8 +231,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.revision,
         this.session,
         this.scopedRows,
-        (key, revision, schedule) => this.dock.publish(key, revision, schedule),
-        (item) => this.store.liveLines().guideLenderOf(item)
+        (key, revision, schedule) => this.dock.publish(key, revision, schedule)
     );
     private readonly dock = createXtreamGuideNowPlaying(
         computed(() => {
@@ -396,7 +385,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             scoped: this.scopedItems(),
             looksAtAll: this.scopeId() === ALL,
             items: this.items(),
-            lines: this.store.liveLines(),
             reader: this.schedules.reader(signal),
             hitOf: (channel, program) => ({
                 channelId: String(channel.xtream_id),

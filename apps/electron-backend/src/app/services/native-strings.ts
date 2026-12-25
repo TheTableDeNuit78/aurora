@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces/language';
+import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces';
 import { appTranslationDirectory } from './app-icon';
 
 /**

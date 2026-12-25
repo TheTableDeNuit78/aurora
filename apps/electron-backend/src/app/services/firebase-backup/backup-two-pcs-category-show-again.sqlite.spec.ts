@@ -34,7 +34,6 @@ import {
 import { startFakeFirebase, type FakeFirebase } from './testing/fake-firebase';
 import { stepsInOrder } from './testing/steps-in-order.test-helpers';
 import {
-    LISTENED_STREAMS,
     startFakeFirebaseStream,
     type FakeFirebaseStream,
 } from './testing/fake-firebase-stream';
@@ -198,7 +197,7 @@ describe('A category shown again stays shown on both PCs (3R-CATEGORIES-FR-CACHE
     async function listening<T>(pc: PcName, name: string): Promise<Step<T>> {
         const listener = run<T>(pc, name);
         await listener.said(LISTEN_READY);
-        await waitFor(() => relays[pc].openStreams === LISTENED_STREAMS).catch(
+        await waitFor(() => relays[pc].openStreams === 8).catch(
             () => undefined
         );
         return listener;

@@ -10,7 +10,7 @@ import type Database from 'better-sqlite3';
 import { randomBytes } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import {
-    clearBackupMarks,
+    clearBackupMark,
     closeDatabase,
     initDatabase,
     readBackupItem,
@@ -225,7 +225,7 @@ async function send(db: AppDatabase) {
         deviceId: 'pc-echo',
         readMarks: (limit) => readBackupMarks(sqlite, limit),
         readItem: (mark) => readBackupItem(sqlite, mark),
-        clearMarks: (marks) => clearBackupMarks(sqlite, marks),
+        clearMark: (mark) => clearBackupMark(sqlite, mark),
     });
     const path8 = backupPath(MARK_8);
     return {

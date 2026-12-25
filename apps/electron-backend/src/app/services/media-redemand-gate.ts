@@ -1,10 +1,10 @@
 import { ipcMain, session } from 'electron';
-import { AURORA_PLAYING_STOPPED_MS } from '@iptvnator/shared/interfaces/aurora-playing';
 import {
+    AURORA_PLAYING_STOPPED_MS,
     PLAYBACK_FILMS_RESTED,
     PLAYBACK_REDEMAND_ANSWERED,
     PLAYBACK_REDEMAND_ASKED,
-} from '@iptvnator/shared/interfaces/ipc-commands';
+} from '@iptvnator/shared/interfaces';
 import { beforeRequestsOf } from './before-request';
 
 /**

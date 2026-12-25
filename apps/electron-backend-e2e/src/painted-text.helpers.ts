@@ -55,32 +55,6 @@ export async function watchPaintedText(
     return () => said.jsonValue();
 }
 
-/**
- * Where a box stands in each picture it is in, from the first one: a Back's
- * place, not the top. Ask for it before the page opens.
- */
-export async function watchPaintedTop(
-    page: Page,
-    box: string
-): Promise<() => Promise<number[]>> {
-    const tops = await page.evaluateHandle((selector) => {
-        const seen: number[] = [];
-        const painted = new MessageChannel();
-        painted.port1.onmessage = () => {
-            const top = document.querySelector(selector)?.scrollTop;
-            if (top !== undefined && seen[seen.length - 1] !== top)
-                seen.push(top);
-        };
-        const eachFrame = () => {
-            painted.port2.postMessage(0);
-            requestAnimationFrame(eachFrame);
-        };
-        requestAnimationFrame(eachFrame);
-        return seen;
-    }, box);
-    return () => tops.jsonValue();
-}
-
 /** The page's clock, that much later: no answer of its guide is good any more. */
 export async function letTimePass(page: Page, ms: number): Promise<void> {
     await page.evaluate((later) => {

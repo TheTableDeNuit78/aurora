@@ -3,13 +3,11 @@ import {
     AURORA_PLAYING_MAX_STOPPED,
     HOSTED_SERVER_PC_STOPS,
     parseAuroraElsewhereStops,
-    parseAuroraOthersSeen,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
-    type AuroraOthersSeen,
     type HostedServerParentMessage,
 } from '@iptvnator/shared/interfaces';
-import { downloadsCut, downloadsEnded, noteReading } from './streams-let-go';
+import { downloadsCut, noteReading, noteStops } from './streams-let-go';
 
 interface PcStopsWorker {
     postMessage(message: HostedServerParentMessage): void;
@@ -30,45 +28,31 @@ interface PcStopsWorker {
  *
  * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places it knows lost, its
  * phone's stops from before hiding whoever took them; left out without any.
- *
- * DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT (24 Dec 2026): with the page's
- * stops, the downloads that ended: a film started on the phone just after one
- * said « un autre appareil ». The page says its list again at each end.
- *
- * DEFAUT-PARENT-COUPE-SIX-MINUTES (24 Dec 2026): and who the page saw on an
- * account this evening, or the phone's next start could cut them.
  */
 export function createHostedPcStops() {
     let stops: AuroraElsewhereStop[] = [];
     let playing: string[] = [];
     let lost: AuroraElsewhereStop[] = [];
-    let seen: AuroraOthersSeen[] = [];
     let worker: PcStopsWorker | undefined;
-    const message = () =>
-        ({
-            pcStops: [...stops, ...downloadsEnded()]
-                .sort((a, b) => a.at - b.at)
-                .slice(-AURORA_PLAYING_MAX_STOPPED),
-            ...(playing.length ? { pcPlaying: playing } : {}),
-            ...(lost.length ? { pcLost: lost } : {}),
-            ...(seen.length ? { pcSeen: seen } : {}),
-        }) satisfies HostedServerParentMessage;
+    const message = (): HostedServerParentMessage => ({
+        pcStops: stops,
+        ...(playing.length ? { pcPlaying: playing } : {}),
+        ...(lost.length ? { pcLost: lost } : {}),
+    });
     return {
         /**
          * From the PC page: its stops now, oldest first, what it reads and
-         * lost; `players`, its players alone, said while a download runs too;
-         * `saw`, whom it saw on an account this evening.
+         * lost; `players`, its players alone, said while a download runs too.
          */
         set(
             value: unknown,
             reading?: unknown,
             losses?: unknown,
-            players?: unknown,
-            saw?: unknown
+            players?: unknown
         ): void {
             stops = parseAuroraElsewhereStops(value);
             lost = parseAuroraElsewhereStops(losses);
-            seen = parseAuroraOthersSeen(saw);
+            noteStops('pc', stops, lost);
             playing = parseAuroraPlayingUrls(reading).slice(
                 0,
                 AURORA_PLAYING_MAX_STOPPED
@@ -84,14 +68,8 @@ export function createHostedPcStops() {
         /** The server is ready: it takes them at once. */
         attach(process: PcStopsWorker): void {
             worker = process;
-            const now = message();
-            if (
-                now.pcStops.length ||
-                playing.length ||
-                lost.length ||
-                seen.length
-            )
-                process.postMessage(now);
+            if (stops.length || playing.length || lost.length)
+                process.postMessage(message());
         },
         /** The server exited: the next one takes them when ready. */
         detach(process: PcStopsWorker): void {
@@ -116,11 +94,10 @@ export function registerHostedPcStops(
             value: unknown,
             reading: unknown,
             losses: unknown,
-            players: unknown,
-            saw: unknown
+            players: unknown
         ) => {
             checkSender(event);
-            hostedPcStops.set(value, reading, losses, players, saw);
+            hostedPcStops.set(value, reading, losses, players);
             return downloadsCut();
         }
     );

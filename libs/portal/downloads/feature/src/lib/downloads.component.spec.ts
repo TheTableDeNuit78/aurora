@@ -445,7 +445,7 @@ describe('DownloadsComponent', () => {
         );
     });
 
-    it('says beside the folder what its disk has free, at once when opened again, and warns under 10 GB (idea 132)', async () => {
+    it('says beside the folder what its disk has free, and warns under 10 GB (idea 132)', async () => {
         const free = () => {
             const shown = byTestId('downloads-free-space');
             const low = shown?.classList.contains('is-low') ? ' LOW' : '';
@@ -455,43 +455,21 @@ describe('DownloadsComponent', () => {
         const seen = [free()];
         const bridge = window as unknown as { electron?: unknown };
         const before = bridge.electron;
-        const GB = 1024 ** 3;
-        const disks: Record<string, number | null> = {
-            '/films': 349.6 * GB,
-            '/usb': 10 * GB - 1,
-            '/unplugged': null,
-        };
+        const answers = [349.6 * 1024 ** 3, 10 * 1024 ** 3 - 1, null];
         bridge.electron = {
-            downloadsDiskSpace: async () => ({
-                freeBytes: disks[downloadsService.downloadFolder()],
-            }),
+            downloadsDiskSpace: async () => ({ freeBytes: answers.shift() }),
         };
-        // The page opened again: what its first picture says, before the disk
-        // (5-TELECHARGEMENTS-PLACE-LIBRE-DES-LA-1RE-IMAGE-F4: nothing).
-        const again: unknown[] = [];
-        const reopen = (folder: string) => {
-            fixture.destroy();
-            downloadsService.downloadFolder.set(folder);
-            fixture = TestBed.createComponent(DownloadsComponent);
-            fixture.detectChanges();
-            again.push(free());
-        };
-        for (const folder of Object.keys(disks)) {
+        for (const folder of ['/films', '/usb', '/unplugged']) {
             downloadsService.downloadFolder.set(folder);
             fixture.detectChanges();
             await new Promise((resolve) => setTimeout(resolve));
             fixture.detectChanges();
             seen.push(free());
-            // Never the figure of the folder last read.
-            reopen('/elsewhere');
-            reopen(folder);
         }
         bridge.electron = before;
         const text = (words: RegExp) => expect.stringMatching(words);
         const films = text(/^349\.6\s\S+ free$/);
-        const low = text(/ free LOW$/);
-        expect(seen).toEqual([null, films, low, null]);
-        expect(again).toEqual([null, films, null, low, null, null]);
+        expect(seen).toEqual([null, films, text(/ free LOW$/), null]);
     });
 
     it('keeps the folder tail visible while exposing the complete path, and changes it within the click', () => {
@@ -879,6 +857,12 @@ describe('DownloadsComponent', () => {
         expect(page.rescanState()).toBe('idle');
     });
 
+    it('keeps inline filters synchronized with the shell context', () => {
+        component.setFilter('in-progress');
+
+        expect(collectionContext.selectedCategoryId()).toBe('in-progress');
+    });
+
     it('restores the selected filter from the manager query parameters', () => {
         queryParams.next(
             convertToParamMap({ q: 'northwind', filter: 'series' })
@@ -889,9 +873,8 @@ describe('DownloadsComponent', () => {
         expect(component.model().active).toEqual([]);
     });
 
-    it('tells the shell a filter chosen in the page, and stores it in the current history entry for focused-detail Back', () => {
+    it('stores filter changes in the current history entry for focused-detail Back', () => {
         component.setFilter('movie');
-        expect(collectionContext.selectedCategoryId()).toBe('movie');
         TestBed.flushEffects();
 
         expect(router.navigate).toHaveBeenCalledWith([], {
@@ -920,15 +903,23 @@ describe('DownloadsComponent', () => {
         expect(component.model().active).toEqual([]);
     });
 
-    const PARTIAL = [
-        'Remove partial download?',
-        'Retained partial download data will be deleted',
-    ] as const;
     it.each([
         ['completed', 'Remove from the list?', 'only its row leaves the list'],
-        ['paused', ...PARTIAL],
-        ['failed', ...PARTIAL],
-        ['canceled', ...PARTIAL],
+        [
+            'paused',
+            'Remove partial download?',
+            'Retained partial download data will be deleted',
+        ],
+        [
+            'failed',
+            'Remove partial download?',
+            'Retained partial download data will be deleted',
+        ],
+        [
+            'canceled',
+            'Remove partial download?',
+            'Retained partial download data will be deleted',
+        ],
     ] as const)(
         'uses truthful %s removal confirmation copy',
         async (status, title, message) => {
@@ -1020,7 +1011,7 @@ describe('DownloadsComponent', () => {
         }
     );
 
-    it('describes both finalized and retained-partial outcomes when clearing, of one source on its route', async () => {
+    it('describes both finalized and retained-partial outcomes when clearing', async () => {
         component.clearFinished();
 
         expect(dialogConfigs[0]).toEqual(
@@ -1033,30 +1024,45 @@ describe('DownloadsComponent', () => {
 
         await dialogConfigs[0].onConfirm();
         expect(downloadsService.clearCompleted).toHaveBeenCalledWith(undefined);
+    });
 
+    it('passes playlist scope when clearing a scoped route', async () => {
         routeParams.next(convertToParamMap({ id: 'playlist-a' }));
         fixture.detectChanges();
+
         component.clearFinished();
-        await dialogConfigs[1].onConfirm();
-        expect(downloadsService.clearCompleted).toHaveBeenLastCalledWith(
+        await dialogConfigs[0].onConfirm();
+
+        expect(downloadsService.clearCompleted).toHaveBeenCalledWith(
             'playlist-a'
         );
     });
 
-    it('holds an item pending until the authoritative operation settles, never dispatched twice', async () => {
+    it('holds an item pending until the authoritative operation settles', async () => {
         const operation = deferred<{ success: boolean }>();
-        downloadsService.pauseDownload.mockReturnValue(operation.promise);
+        downloadsService.pauseDownload.mockReturnValueOnce(operation.promise);
         const item = download(8, { status: 'downloading' });
 
-        const first = component.runAction({ type: 'pause', item });
+        const action = component.runAction({ type: 'pause', item });
+
         expect(component.pendingIds().has(8)).toBe(true);
+        operation.resolve({ success: true });
+        await expect(action).resolves.toBe('success');
+        expect(component.pendingIds().has(8)).toBe(false);
+    });
+
+    it('does not dispatch the same pending item twice', async () => {
+        const operation = deferred<{ success: boolean }>();
+        downloadsService.pauseDownload.mockReturnValue(operation.promise);
+        const item = download(9, { status: 'downloading' });
+
+        const first = component.runAction({ type: 'pause', item });
         const second = component.runAction({ type: 'pause', item });
+
         expect(downloadsService.pauseDownload).toHaveBeenCalledTimes(1);
         await expect(second).resolves.toBe('ignored');
-
         operation.resolve({ success: true });
         await expect(first).resolves.toBe('success');
-        expect(component.pendingIds().has(8)).toBe(false);
     });
 
     it('reports operation failures through the existing snackbar path', async () => {
@@ -1252,10 +1258,6 @@ describe('DownloadsComponent', () => {
 
         const root = fixture.nativeElement as HTMLElement;
         expect(root.querySelectorAll('.downloads__content')).toHaveLength(1);
-        // Its name, for the shell to put it back on a Back.
-        const named =
-            '.downloads__content[data-workspace-scroll-key="downloads-active"]';
-        expect(root.querySelector(named)).not.toBeNull();
         expect(
             root.querySelector('[data-test-id="downloads-filters"]')
         ).toBeTruthy();

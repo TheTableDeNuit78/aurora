@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { isLiveSectionTitle } from './live-section-titles.util';
-import { liveChannelKey, type LiveLineRow } from './live-version-lines.util';
+import { type LiveTwinRow, readLiveTwinName } from './live-twin-channels.util';
 
 /**
  * Direct's streaming-platform categories go to the bottom (C84 A, Hugo,
@@ -433,11 +433,9 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
             for (; index < end; index++) {
                 const channel = channels[index];
                 verdictOf(String(channel.title || channel.name || ''));
-                // What each category counts (5-DIRECT-F5), and « Tout » with
-                // a channel's versions on one line (idea 44): without reading
-                // 21 000 names on the click.
-                const row = channel as LiveLineRow;
-                if (!isLiveSectionTitle(row)) liveChannelKey(row);
+                // What each category counts (5-DIRECT-F5).
+                const row = channel as LiveTwinRow;
+                if (!isLiveSectionTitle(row)) readLiveTwinName(row);
             }
         } while (index < channels.length && idle.timeRemaining() > 2);
         if (index < channels.length) whenIdle(slice);

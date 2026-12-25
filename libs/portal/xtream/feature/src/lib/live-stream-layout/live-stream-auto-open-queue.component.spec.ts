@@ -18,7 +18,6 @@ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject, of, Subject } from 'rxjs';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
@@ -75,8 +74,6 @@ describe('Xtream live auto-open playback queue', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        liveVersionRows: visibleItems,
-        liveLines: () => eachRowItsLine(),
         setSelectedItem: jest.fn((item: XtreamLiveChannelItem) =>
             selectedItem.set(item)
         ),

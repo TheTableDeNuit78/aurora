@@ -149,7 +149,7 @@ describe('FirebaseBackupRunner', () => {
             },
             readMarks: base.readMarks,
             readItem: base.readItem,
-            clearMarks: (marks) => marks.forEach(base.clearMark),
+            clearMark: base.clearMark,
             localAccountIds: () => [ACCOUNT_ID],
             apply: base.apply,
             intervalMs: 10,
@@ -218,7 +218,7 @@ describe('FirebaseBackupRunner', () => {
             deviceId: 'pc-2',
             readMarks: other.readMarks,
             readItem: other.readItem,
-            clearMarks: (marks) => marks.forEach(other.clearMark),
+            clearMark: other.clearMark,
         });
         expect(sent.error).toBeNull();
 
@@ -396,7 +396,7 @@ describe('FirebaseBackupRunner', () => {
             deviceId: 'pc-2',
             readMarks: base.readMarks,
             readItem: base.readItem,
-            clearMarks: (marks) => marks.forEach(base.clearMark),
+            clearMark: base.clearMark,
         });
         expect(result.error).toBeNull();
 
@@ -462,7 +462,7 @@ describe('FirebaseBackupRunner', () => {
             deviceId: 'pc-2',
             readMarks: other.readMarks,
             readItem: other.readItem,
-            clearMarks: (marks) => marks.forEach(other.clearMark),
+            clearMark: other.clearMark,
         });
         expect(sent.error).toBeNull();
 
@@ -587,7 +587,7 @@ describe('FirebaseBackupRunner', () => {
                 deviceId: 'pc-2',
                 readMarks: other.readMarks,
                 readItem: other.readItem,
-                clearMarks: (marks) => marks.forEach(other.clearMark),
+                clearMark: other.clearMark,
             });
             const handed: { text: string; accounts: string[] }[] = [];
             const appliedBefore: number[] = [];
@@ -772,7 +772,7 @@ describe('FirebaseBackupRunner', () => {
                 deviceId: 'pc-2',
                 readMarks: other.readMarks,
                 readItem: other.readItem,
-                clearMarks: (marks) => marks.forEach(other.clearMark),
+                clearMark: other.clearMark,
             });
             expect(sent.error).toBeNull();
         };

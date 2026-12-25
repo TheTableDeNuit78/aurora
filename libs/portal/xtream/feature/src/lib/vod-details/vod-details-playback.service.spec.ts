@@ -538,68 +538,49 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(recentItem.playlist()).toEqual({ id: ROUTE_PLAYLIST });
     });
 
-    it.each([
-        ['the API-only data source', false],
-        // DEFAUT-REPRENDRE-ANNEE: watched all the same, under its number.
-        ['the SQLite one, whose row kept another year', true],
-    ])(
-        'saves a confirmation that arrives after a playlist switch without touching the store: %s',
-        async (_label, sqlite) => {
-            // A « playing » can confirm after the page is gone (the TV's, a slow
-            // start); the store's recent list belongs to the other playlist by then.
-            if (sqlite) {
-                jest.spyOn(
-                    TestBed.inject(RuntimeCapabilitiesService),
-                    'supportsXtreamSqliteDataSource',
-                    'get'
-                ).mockReturnValue(true);
-                xtreamDataSource.getContentByXtreamId.mockImplementation(
-                    async (...asked: unknown[]) =>
-                        asked[3] ? null : { id: 77 }
-                );
-            }
-            const detail = {
-                name: 'Played replacement',
-                tmdb_id: 200,
-                releasedate: '2026-01-01',
-            } as XtreamVodInfo;
-            service.bind({
-                vodId: routeVodId,
-                vodInfo: signal(detail),
-                activeSource,
-            });
-            await service.startResolvedPlayback({
-                streamUrl: 'https://example.com/route.mkv',
-                title: 'Slow start',
-            });
-            currentPlaylist.set({ id: 'playlist-switched-meanwhile' });
-            detail.name = 'Later detail';
-            detail.tmdb_id = 999;
+    it('saves a confirmation that arrives after a playlist switch without touching the store', async () => {
+        // A « playing » can confirm after the page is gone (the TV's, a slow
+        // start); the store's recent list belongs to the other playlist by then.
+        const detail = {
+            name: 'Played replacement',
+            tmdb_id: 200,
+            releasedate: '2026-01-01',
+        } as XtreamVodInfo;
+        service.bind({
+            vodId: routeVodId,
+            vodInfo: signal(detail),
+            activeSource,
+        });
+        await service.startResolvedPlayback({
+            streamUrl: 'https://example.com/route.mkv',
+            title: 'Slow start',
+        });
+        currentPlaylist.set({ id: 'playlist-switched-meanwhile' });
+        detail.name = 'Later detail';
+        detail.tmdb_id = 999;
 
-            TestBed.inject(PlaybackHistoryGate).confirm({
-                streamUrls: ['https://example.com/route.mkv'],
-            });
-            await new Promise((resolve) => setTimeout(resolve, 0));
+        TestBed.inject(PlaybackHistoryGate).confirm({
+            streamUrls: ['https://example.com/route.mkv'],
+        });
+        await Promise.resolve();
 
-            expect(addRecentItem).not.toHaveBeenCalled();
-            expect(xtreamDataSource.getContentByXtreamId).toHaveBeenCalledTimes(
-                sqlite ? 2 : 1
-            );
-            expect(
-                xtreamDataSource.getContentByXtreamId
-            ).toHaveBeenLastCalledWith(ROUTE_VOD_ID, ROUTE_PLAYLIST, 'movie');
-            expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
-                { id: 77, type: 'movie', providerId: ROUTE_VOD_ID },
-                ROUTE_PLAYLIST,
-                undefined,
-                expect.objectContaining({
-                    title: 'Played replacement',
-                    tmdbId: 200,
-                    releaseYear: 2026,
-                })
-            );
-        }
-    );
+        expect(addRecentItem).not.toHaveBeenCalled();
+        expect(xtreamDataSource.getContentByXtreamId).toHaveBeenCalledWith(
+            ROUTE_VOD_ID,
+            ROUTE_PLAYLIST,
+            'movie'
+        );
+        expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
+            { id: 77, type: 'movie', providerId: ROUTE_VOD_ID },
+            ROUTE_PLAYLIST,
+            undefined,
+            expect.objectContaining({
+                title: 'Played replacement',
+                tmdbId: 200,
+                releaseYear: 2026,
+            })
+        );
+    });
 
     it.each([
         ['the API-only data source', false, 1],

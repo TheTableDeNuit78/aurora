@@ -1,15 +1,15 @@
 {
- "source": "64b8d7df00700689f03cb5ccb3c2390c68fec118",
+ "source": "1a2a9c3af2e674aa163bdf46d515acc58d4b332b",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
   "ab.json"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "d37198665bc764ca1c290b1a30a9998f318922e6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-retour-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -19,14 +19,18 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-preuve-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": [
-    "ab-films-fiche-quitter.png",
-    "ab-panne.png"
-   ]
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],

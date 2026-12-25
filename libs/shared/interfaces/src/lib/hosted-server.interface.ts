@@ -4,8 +4,6 @@ import type {
     AuroraPcDownloadResult,
 } from './aurora-pc-downloads';
 import type { AuroraPcFilm } from './aurora-pc-films';
-import type { AuroraOthersSeen } from './aurora-others-seen';
-import type { AuroraPlayingFilm } from './aurora-playing-film';
 import type { AuroraElsewhereStop } from './aurora-playing';
 import type { SourceDefinition } from './source-sync.interface';
 import type {
@@ -27,13 +25,6 @@ export const HOSTED_SERVER_TMDB_KEY = 'hosted-server:tmdb-key';
  * clock), for its server to tell its phone; kept in memory only.
  */
 export const HOSTED_SERVER_PC_STOPS = 'hosted-server:pc-stops';
-/**
- * Idea 174: the film the PC's page plays (null: none), for its server to tell
- * its phone; kept in memory only.
- */
-export const HOSTED_SERVER_PC_FILM = 'hosted-server:pc-film';
-/** Idea 174, the other way: the PC's page takes the film its phone plays. */
-export const HOSTED_SERVER_TAKE_PHONE_FILM = 'hosted-server:take-phone-film';
 /** T3 (C245 b): accounts the phone added or changed, for the PC to take. */
 export const HOSTED_MIRROR_INCOMING = 'hosted-mirror:incoming';
 /** The PC page's answer: the account ids it wrote. */
@@ -101,10 +92,8 @@ export type HostedServerWorkerMessage =
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
  * stops (C407 D: the whole list each time, oldest first), with what its
  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
- * they read nothing), who it saw on an account this evening
- * (`aurora-others-seen.ts`: absent, nobody) and the places lost a moment ago
- * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none); or the film it plays
- * (idea 174; null: none).
+ * they read nothing) and the places lost a moment ago
+ * (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: absent, none).
  */
 export type HostedServerParentMessage =
     | 'stop'
@@ -114,9 +103,7 @@ export type HostedServerParentMessage =
           pcStops: AuroraElsewhereStop[];
           pcPlaying?: string[];
           pcLost?: AuroraElsewhereStop[];
-          pcSeen?: AuroraOthersSeen[];
-      }
-    | { pcFilm: AuroraPlayingFilm | null };
+      };
 
 /**
  * C329 a (Hugo, 3 Dec 2026 at 19:56): the phone has no ffmpeg; its page asks

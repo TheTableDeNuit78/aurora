@@ -100,10 +100,9 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
         // radio_button_unchecked, with their drawings, which only
         // IPTVnator's TMDB match dialog and sources list drew; then
         // drive_file_move and its drawing (folder-input), « Déplacer vers… »
-        // of a downloaded film (idea 145); then his own lists' bookmark, full
-        // and empty, one drawing for both (idea 122).
-        expect(AURORA_ICON_NAMES).toHaveLength(195);
-        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(159);
+        // of a downloaded film (idea 145).
+        expect(AURORA_ICON_NAMES).toHaveLength(193);
+        expect(new Set(Object.values(MATERIAL_TO_LUCIDE)).size).toBe(158);
         expect(MATERIAL_TO_LUCIDE['autorenew']).toBe(
             MATERIAL_TO_LUCIDE['refresh']
         );
@@ -163,16 +162,10 @@ describe('aurora icons (C82 C, lucide 0.469.0)', () => {
             expect(svg.querySelector('parsererror')).toBeNull();
             expect(svg.children.length).toBeGreaterThan(0);
         }
-        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual([
-            'bookmark',
-            'favorite',
-            'star',
-        ]);
-        for (const empty of ['bookmark_border', 'star_border']) {
-            expect(
-                parse(auroraIconSvg(empty) as string).getAttribute('fill')
-            ).toBe('none');
-        }
+        expect([...FILLED_MATERIAL_ICONS].sort()).toEqual(['favorite', 'star']);
+        expect(
+            parse(auroraIconSvg('star_border') as string).getAttribute('fill')
+        ).toBe('none');
     });
 
     it('draws nothing to record with (C125)', () => {

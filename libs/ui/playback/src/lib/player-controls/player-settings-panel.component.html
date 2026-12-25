@@ -19,47 +19,6 @@
 </div>
 
 <div class="player-settings__body">
-    @if (groups().version) {
-        <!-- Idea 44: the channel's versions, HD, FHD, 4K. -->
-        <section
-            class="player-settings__group"
-            [class.player-settings__group--focused]="isFocused('version')"
-            data-group="version"
-            data-test-id="player-settings-version"
-        >
-            <h3 class="player-settings__heading" [id]="headingId('version')">
-                {{ 'EMBEDDED_MPV.PLAYER.VERSION' | translate }}
-            </h3>
-            <div
-                class="player-settings__options"
-                appSettingsRadioGroup
-                [checksOnMove]="false"
-                [attr.aria-labelledby]="headingId('version')"
-            >
-                @for (version of settings().versions(); track version.id) {
-                    <button
-                        type="button"
-                        class="player-settings__option"
-                        [appSettingsRadio]="version.selected"
-                        [class.player-settings__option--selected]="
-                            version.selected
-                        "
-                        (click)="settings().chooseVersion(version.id)"
-                    >
-                        <span>{{
-                            (version.quality ||
-                                ('CHANNELS.VERSION_NO_QUALITY' | translate)) +
-                                (version.name ? ' · ' + version.name : '')
-                        }}</span>
-                        @if (version.selected) {
-                            <mat-icon svgIcon="check" />
-                        }
-                    </button>
-                }
-            </div>
-        </section>
-    }
-
     @if (groups().audio) {
         <section
             class="player-settings__group"

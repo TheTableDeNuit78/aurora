@@ -18,7 +18,7 @@
         </p>
     </div>
 } @else {
-    <div class="grid-container" data-collection-list>
+    <div class="grid-container">
         @for (item of filteredItems(); track trackByUid($index, item)) {
             <app-content-card
                 [allowPostersOnly]="!hasActiveSearch() && !isUnavailable(item)"

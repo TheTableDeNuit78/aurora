@@ -201,11 +201,7 @@ describe('TmdbMatchDialogComponent', () => {
     });
 
     it('asks for two letters without saying what to do about no result', async () => {
-        search.mockResolvedValue([]);
         const view = await create();
-        expect(
-            view.nativeElement.querySelector('.match-empty').textContent
-        ).toContain('No titles found');
         view.componentInstance.setQuery('a');
         view.detectChanges();
         expect(
@@ -632,17 +628,11 @@ describe('TmdbMatchDialogComponent', () => {
             await component.search();
             expect(asked()).toEqual(['bat']);
 
-            // Another title typed over it: the list never empties.
-            for (const typed of ['b', '', 'c']) {
-                component.setQuery(typed);
-                await draw(300);
-                expect(titles()).toEqual(['Title 2']);
-            }
+            component.setQuery('b');
+            await draw(300);
             expect(asked()).toEqual(['bat']);
             expect(component.loading()).toBe(false);
-            component.setQuery('ca');
-            await draw(299);
-            expect(titles()).toEqual(['Title 2']);
+            expect(titles()).toEqual([]);
         });
 
         it('keeps the list a title was chosen in, and Enter still asks', async () => {

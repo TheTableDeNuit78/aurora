@@ -55,7 +55,6 @@ import { tellSoundsHeard } from './controls-sounds-heard';
 import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
 import { ControlsTopChrome } from './controls-top-chrome';
-import { PLAYER_LIVE_VERSIONS } from './player-live-versions';
 import type {
     PlayerController,
     PlayerMediaTitle,
@@ -213,7 +212,6 @@ export class PlayerControlsComponent implements OnDestroy {
         commands: () => this.titleMemory.controller().commands,
         reveal: (options) => this.reveal(options),
         startFormat: this.titleMemory.startFormat,
-        liveVersions: inject(PLAYER_LIVE_VERSIONS, { optional: true }),
     });
     /** « Télécharger », without leaving the film (idea 146). */
     readonly download = new ControlsDownload();
@@ -336,8 +334,7 @@ export class PlayerControlsComponent implements OnDestroy {
                 this.menus.reconcileControllerAvailability(
                     showControls,
                     capabilities,
-                    state,
-                    this.settings.versions().length
+                    state
                 );
                 this.visibility.scheduleHide();
             });

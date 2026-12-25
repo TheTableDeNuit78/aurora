@@ -171,7 +171,7 @@ export class VodDetailsDownloadsService {
                   context.vodId,
                   context.playlistId,
                   'vod'
-              )
+              ) || this.toPc.row()?.status === 'paused'
             : false;
     });
 
@@ -208,7 +208,7 @@ export class VodDetailsDownloadsService {
         const item = this.activeDownload();
         return item && item.totalBytes
             ? this.downloadsService.getProgressPercent(item)
-            : null;
+            : this.toPc.percent();
     });
 
     /** 2πr of the r=15.5 progress-ring circle in its 36×36 viewBox. */

@@ -257,7 +257,7 @@ describe('XtreamUrlService', () => {
         expect(secondUrl).toBe(firstUrl);
         expect(xtreamProbeUrl).toHaveBeenCalledTimes(2);
         expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-1:formats:ts',
+            'xtream-catchup-variant:v4:playlist-1:formats:ts',
             'legacy:ts'
         );
     });
@@ -299,11 +299,11 @@ describe('XtreamUrlService', () => {
         expect(refreshedUrl).toContain('extension=m3u8');
         expect(xtreamProbeUrl).toHaveBeenCalledTimes(4);
         expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-format-refresh:formats:unknown',
+            'xtream-catchup-variant:v4:playlist-format-refresh:formats:unknown',
             'legacy:ts'
         );
         expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-format-refresh:formats:m3u8',
+            'xtream-catchup-variant:v4:playlist-format-refresh:formats:m3u8',
             'legacy:m3u8'
         );
     });
@@ -342,7 +342,7 @@ describe('XtreamUrlService', () => {
             'GET'
         );
         expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-hls:formats:m3u8,ts',
+            'xtream-catchup-variant:v4:playlist-hls:formats:m3u8,ts',
             'legacy:ts'
         );
     });
@@ -374,51 +374,9 @@ describe('XtreamUrlService', () => {
         expect(catchupUrl).toContain('/streaming/timeshift.php?');
         expect(catchupUrl).toContain('extension=m3u8');
         expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-hls-only:formats:m3u8,ts',
+            'xtream-catchup-variant:v4:playlist-hls-only:formats:m3u8,ts',
             'legacy:m3u8'
         );
-    });
-
-    // DEFAUT-REPLAY-FORME-RETENUE: every form refused (the account's place
-    // taken, for one) kept the first of them for good, never seen to work.
-    it('keeps no catchup form while none answers, and tries them again the next time', async () => {
-        let placeTaken = true;
-        const xtreamProbeUrl = jest.fn(async (url: string) => ({
-            status:
-                !placeTaken &&
-                url.includes('/streaming/timeshift.php?') &&
-                url.includes('extension=m3u8')
-                    ? 206
-                    : 403,
-        }));
-        window.electron = {
-            xtreamProbeUrl,
-        } as unknown as typeof window.electron;
-        const replay = () =>
-            service.resolveCatchupUrl(
-                'playlist-busy',
-                { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
-                45,
-                1782532800,
-                1782534600,
-                'UTC'
-            );
-
-        expect(await replay()).toContain('/timeshift/');
-        expect(databaseService.setAppState).not.toHaveBeenCalled();
-
-        placeTaken = false;
-        expect(await replay()).toContain('extension=m3u8');
-        expect(databaseService.setAppState).toHaveBeenCalledTimes(1);
-        expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-busy:formats:m3u8,ts',
-            'legacy:m3u8'
-        );
-
-        // Seen to work: kept, nothing asked again.
-        const asked = xtreamProbeUrl.mock.calls.length;
-        await replay();
-        expect(xtreamProbeUrl).toHaveBeenCalledTimes(asked);
     });
 
     describe('formatCatchupStartTime (via constructCatchupUrl)', () => {

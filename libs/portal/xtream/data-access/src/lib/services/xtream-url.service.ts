@@ -53,8 +53,7 @@ type XtreamProbeApi = {
     ) => Promise<{ status: number }>;
 };
 
-// v5: v4 also kept forms no probe had accepted, and does not say which.
-const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v5:';
+const XTREAM_CATCHUP_VARIANT_KEY_PREFIX = 'xtream-catchup-variant:v4:';
 
 /**
  * Service for constructing Xtream stream URLs.
@@ -298,8 +297,11 @@ export class XtreamUrlService {
             }
         }
 
-        // None answered — the account's place taken, the server down: tried
-        // once, never kept, so the next replay asks again.
+        this.catchupSchemeCache.set(cacheKey, XTREAM_CATCHUP_VARIANT.REST_TS);
+        await this.databaseService.setAppState(
+            cacheKey,
+            XTREAM_CATCHUP_VARIANT.REST_TS
+        );
         return XTREAM_CATCHUP_VARIANT.REST_TS;
     }
 

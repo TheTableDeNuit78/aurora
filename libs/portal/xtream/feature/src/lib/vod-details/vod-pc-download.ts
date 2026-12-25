@@ -9,8 +9,8 @@ import {
 } from './vod-details-download-queue';
 
 /**
- * Idea 143: on the phone, the film's button is its PC's — « Vers le PC »,
- * then « Pause » and « Reprendre ». Nothing of it on the PC itself.
+ * Idea 143: on the phone, the film's button is its PC's — « Télécharger sur
+ * le PC », then « Pause » and « Reprendre ». Nothing of it on the PC itself.
  */
 export class VodPcDownload {
     private readonly downloads = inject(PcDownloadsService);
@@ -41,9 +41,11 @@ export class VodPcDownload {
         return row !== undefined && row.status !== 'failed';
     });
 
+    readonly percent = computed(() => this.row()?.percent ?? null);
+
     readonly startKey = computed(() => {
         if (!this.available()) return 'DOWNLOADS.DOWNLOAD';
-        return this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT';
+        return this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC';
     });
 
     available(): boolean {

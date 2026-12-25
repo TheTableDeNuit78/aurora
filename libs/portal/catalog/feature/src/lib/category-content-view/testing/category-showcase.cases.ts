@@ -20,7 +20,6 @@ import { registerCountryScopeCases } from './category-country-scope.cases';
 import { registerHiddenTitlesCases } from './category-hidden-titles.cases';
 import { registerOldPageFinishCases } from './category-old-page-finish.cases';
 import { registerShowcaseLoadingCases } from './category-showcase-loading.cases';
-import { registerShowcaseStripCases } from './category-showcase-strip.cases';
 import { registerShowcaseToolbarCases } from './category-showcase-toolbar.cases';
 import { registerShowcaseTopCases } from './category-showcase-top.cases';
 
@@ -299,7 +298,34 @@ export function registerShowcaseCases({
                 ).not.toBeNull();
             });
 
-            registerShowcaseStripCases(page);
+            // The account's "saved catalog" strip heads the page: under the
+            // bar it would hide, so the page stays IPTVnator's meanwhile.
+            it("keeps IPTVnator's page while the account's warning strip shows", async () => {
+                const layout = TestBed.inject(CatalogShowcaseLayoutService);
+                const strip = {};
+                layout.showNotice(strip, true);
+                try {
+                    await render();
+                    expect(
+                        query('[data-test-id="catalog-showcase-lead"]')
+                    ).toBeNull();
+                    expect(
+                        query(
+                            '.category-content-layout > .category-content-header'
+                        )
+                    ).not.toBeNull();
+                    expect(layout.active()).toBe(false);
+
+                    layout.showNotice(strip, false);
+                    await render();
+                    expect(
+                        query('[data-test-id="catalog-showcase-lead"]')
+                    ).not.toBeNull();
+                    expect(layout.active()).toBe(true);
+                } finally {
+                    layout.showNotice(strip, false);
+                }
+            });
 
             registerOldPageFinishCases({
                 render,

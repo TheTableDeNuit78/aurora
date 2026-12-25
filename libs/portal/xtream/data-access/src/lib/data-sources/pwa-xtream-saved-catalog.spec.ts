@@ -300,32 +300,6 @@ describe('PwaXtreamDataSource: the saved catalog while the portal does not answe
         );
         expect(apiService.getStreams).not.toHaveBeenCalled();
         expect(apiService.getCategories).not.toHaveBeenCalled();
-
-        // Each opening of a section looks: the PC is not asked each time.
-        await expect(dataSource.hasContent(ACCOUNT, 'live')).resolves.toBe(
-            false
-        );
-        http.verify();
-
-        // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): « nothing »
-        // was kept for the session, « Réessayer » included. Forgotten, the
-        // PC is asked again; the lists it gave are not.
-        dataSource.forgetMissingLists(ACCOUNT);
-        const again = dataSource.hasContent(ACCOUNT, 'live');
-        await settle();
-        http.expectOne(catalogUrl('live')).flush(
-            pcCatalog('live', ['Chaîne A'])
-        );
-        await expect(again).resolves.toBe(true);
-        dataSource.forgetMissingLists(ACCOUNT);
-        await expect(
-            dataSource.openAuroraCatalog(ACCOUNT, 'live', catalogUrl('live'))
-        ).resolves.toBe(true);
-        await settle();
-        http.verify();
-        expect(
-            titles(await dataSource.getCachedContent(ACCOUNT, 'live'))
-        ).toEqual(['Chaîne A']);
     });
 
     it('no PC to ask (a page not served by the PC): nothing saved, no request', async () => {

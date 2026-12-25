@@ -18,7 +18,6 @@ import {
     chooseDownloadsTab,
     DOWNLOADS_DISK_URL,
 } from './downloads-disk.helpers';
-import { openTitleFurtherDown, placeOnceBack } from './list-place.helpers';
 
 /**
  * C205 b, C214 a, C215 a (Hugo, 29 Nov 2026 at 20:41, 20:42 and 20:48): one
@@ -212,78 +211,6 @@ test('@downloads @electron the two tabs: where the files are, read again, and «
         await page.screenshot({
             path: test.info().outputPath('telechargements-deux-onglets.png'),
         });
-
-        // DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE (24 Dec 2026): back
-        // from a film's sheet, the page opened again at its top, on « Tout »,
-        // what was typed gone.
-        for (let rank = 1; rank <= 18; rank++) {
-            await startDownload(page, {
-                downloadFolder,
-                url: file.resourceUrl,
-                playlistId,
-                xtreamId: 8700 + rank,
-                contentType: 'vod',
-                title: `Escale ${String(rank).padStart(2, '0')}`,
-            });
-        }
-        await finishedPaths(page, playlistId, 19);
-        await page.setViewportSize({ width: 1200, height: 820 });
-        await openSettings(page);
-        await openDownloads(page);
-        await chooseDownloadsTab(page, 'disk');
-        const filter = page.getByTestId('downloads-disk-filter');
-        const onlyFilms = page.getByTestId('downloads-disk-kind-movies');
-        await onlyFilms.click();
-        await filter.fill('Escale');
-        await expect(keptCard).toHaveCount(0);
-        await page.screenshot({
-            path: test.info().outputPath('champ-sur-le-disque.png'),
-            animations: 'disabled',
-        });
-        // DEFAUT-DISQUE-CHAMP-CONTOUR-COUPE (24 Dec 2026): the field's ring is
-        // whole, no box around it cuts one of its sides.
-        const ring = await filter.evaluate((input) => {
-            const field = input.closest(
-                '.downloads-disk__filter'
-            ) as HTMLElement;
-            const drawn = getComputedStyle(field);
-            const width =
-                parseFloat(drawn.outlineWidth) +
-                parseFloat(drawn.outlineOffset);
-            const at = field.getBoundingClientRect();
-            const cutBy: string[] = [];
-            for (let box = field.parentElement; box; box = box.parentElement) {
-                if (getComputedStyle(box).overflow === 'visible') continue;
-                const edge = box.getBoundingClientRect();
-                if (
-                    edge.top > at.top - width ||
-                    edge.right < at.right + width ||
-                    edge.bottom < at.bottom + width ||
-                    edge.left > at.left - width
-                ) {
-                    cutBy.push(box.className);
-                }
-            }
-            return { style: drawn.outlineStyle, width, cutBy };
-        });
-        expect(ring).toEqual({ style: 'solid', width: 4, cutBy: [] });
-        const disk = {
-            box: '.downloads-disk__content',
-            title: '.download-library__artwork-button',
-        };
-        await expect(page.locator(`${disk.box} ${disk.title}`)).toHaveCount(18);
-        const left = await openTitleFurtherDown(page, disk);
-        await expect(page).toHaveURL(/\/downloads\/\d+(?:\?.*)?$/);
-        await page.getByTestId('workspace-header-back').click();
-        await page.waitForURL(DOWNLOADS_DISK_URL);
-        const found = await placeOnceBack(page, disk, left);
-        await page.screenshot({
-            path: test.info().outputPath('place-sur-le-disque.png'),
-            animations: 'disabled',
-        });
-        expect.soft(found).toEqual(left);
-        await expect.soft(filter).toHaveValue('Escale');
-        await expect.soft(onlyFilms).toHaveAttribute('aria-pressed', 'true');
     } finally {
         await closeElectronApp(app);
         await file.close();

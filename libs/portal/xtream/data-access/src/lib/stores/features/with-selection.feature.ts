@@ -50,7 +50,6 @@ import {
 } from './with-selection-elsewhere.util';
 import { shownTitles } from './with-hidden-titles.feature';
 import { livePlatformsLast } from './with-selection-live-order.util';
-import { injectLiveLines } from './with-selection-live-lines.util';
 import { injectLiveList } from './with-selection-live-list';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
 export {
@@ -109,9 +108,6 @@ export function withSelection() {
                 withoutSections(contentType, shown.streams(contentType))
             );
 
-            // One line per channel, its versions in a menu (idea 44).
-            const live = injectLiveLines(store, () => liveInProviderOrder());
-
             /** Titles of one type, in the order its screen asks for. */
             const inOrder = (
                 content: XtreamSelectionItem[],
@@ -157,18 +153,19 @@ export function withSelection() {
             // Each computed only recomputes when ITS streams array changes —
             // switching content tabs no longer triggers an O(n) full scan.
             // ---------------------------------------------------------------------------
-            // A channel counts once in its category, as its tiles show it
-            // (ideas 3 and 44); a section title hidden from Direct, not at
-            // all (idea 7).
-            const liveList = injectLiveList(live, {
+            // A channel sent twice under the same name counts once in its
+            // category, as its tiles show it once (idea 3); a section title
+            // hidden from Direct, not at all (idea 7).
+            const live = injectLiveList({
                 streams: () => parent.liveStreams?.() ?? [],
                 counted: () => withoutSections('live', shown.counted('live')),
                 inProviderOrder: liveInProviderOrder,
             });
-            const itemCounts = keptByType((type) =>
-                type === 'live'
-                    ? liveList.itemCounts()
-                    : buildCountMap(shown.counted(type))
+            const vodItemCounts = computed(() =>
+                buildCountMap(shown.counted('vod'))
+            );
+            const seriesItemCounts = computed(() =>
+                buildCountMap(shown.counted('series'))
             );
             const selectedTypeContentState = computed(() => {
                 const selectedType = store.selectedContentType();
@@ -181,6 +178,9 @@ export function withSelection() {
             );
             const selectedTypeContentReady = computed(
                 () => selectedTypeContentState() === 'ready'
+            );
+            const selectedTypeCountsReady = computed(() =>
+                selectedTypeContentReady()
             );
 
             // ---------------------------------------------------------------------------
@@ -265,10 +265,9 @@ export function withSelection() {
             // then « Sans doublons » (C61 2 B): each title's first copy that
             // is kept, in the sorted list, before the watch filter and the
             // render window.
-            const keptContent = computed(() =>
+            const mergedContent = computed(() =>
                 shownTitles(store, filteredAndSortedContent())
             );
-            const mergedContent = live.contentOf(keptContent);
 
             const inWatchState = createWatchStateKeeper(store);
             const watchFilteredContent = computed(() =>
@@ -340,19 +339,8 @@ export function withSelection() {
                  * nor sort: what its header counts (C63 A, as the old header).
                  */
                 liveRootContent: computed(() =>
-                    store.selectedContentType() === 'live'
-                        ? liveList.root()
-                        : []
+                    store.selectedContentType() === 'live' ? live.root() : []
                 ),
-
-                /** Direct's lines, a channel each, and their menus (idea 44). */
-                liveLines: computed(() => live.lines),
-
-                /**
-                 * The category's channels, every version: a search looks
-                 * through them before it makes its lines.
-                 */
-                liveVersionRows: keptContent,
 
                 /**
                  * Whether the filtered list extends beyond the current render
@@ -379,16 +367,21 @@ export function withSelection() {
 
                 selectedTypeContentReady,
 
-                selectedTypeCountsReady: selectedTypeContentReady,
+                selectedTypeCountsReady,
 
                 /**
                  * Memoized category item counts map.
                  * Selects from per-type pre-computed maps so switching content tabs
                  * is O(1) — no full array scan on every tab switch.
                  */
-                getCategoryItemCounts: computed(() =>
-                    itemCounts(store.selectedContentType())
-                ),
+                getCategoryItemCounts: computed(() => {
+                    const type = store.selectedContentType();
+                    return type === 'live'
+                        ? live.itemCounts()
+                        : type === 'vod'
+                          ? vodItemCounts()
+                          : seriesItemCounts();
+                }),
 
                 /**
                  * Get categories for the currently selected content type
@@ -600,7 +593,6 @@ export function withSelection() {
             setCategorySearchTerm(term: string): void {
                 if (store.categorySearchTerm() === term) return;
 
-                store.liveLines().searchFor(term);
                 patchState(store, {
                     categorySearchTerm: term,
                     visibleCount: CATALOG_INITIAL_WINDOW,

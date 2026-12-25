@@ -238,23 +238,6 @@ describe('SettingsComponent form', () => {
         ).toBeNull();
     });
 
-    // 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3
-    it('asks how the backup and the phone’s server are as it opens, before their pages are', () => {
-        fixture.destroy();
-        const firebaseBackupStatus = jest.fn(
-            () => new Promise(() => undefined)
-        );
-        const hostedServerControl = jest.fn(() => new Promise(() => undefined));
-        window.electron = Object.assign(createElectronStub(), {
-            firebaseBackupStatus,
-            hostedServerControl,
-        }) as unknown as typeof window.electron;
-        fixture = TestBed.createComponent(SettingsComponent);
-        fixture.detectChanges();
-        expect(firebaseBackupStatus).toHaveBeenCalledTimes(1);
-        expect(hostedServerControl.mock.calls).toEqual([['status']]);
-    });
-
     describe('Get and set settings on component init', () => {
         const settings = {
             language: Language.FRENCH,

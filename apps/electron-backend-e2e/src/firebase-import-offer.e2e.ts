@@ -1,9 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-    FIREBASE_BACKUP_STATUS,
     FIREBASE_BACKUP_STATUS_CHANGED,
-    HOSTED_SERVER_CONTROL,
     type FirebaseBackupFileConnection,
     type FirebaseBackupStatus,
     type PlaylistBackupManifestV1,
@@ -11,15 +9,12 @@ import {
 import {
     closeElectronApp,
     expect,
+    launchElectronApp,
     openSettings,
     openSettingsSection,
     saveSettings,
     test,
 } from './electron-test-fixtures';
-import {
-    holdIpcChannel,
-    launchElectronWithChannelHolds,
-} from './ipc-channel-hold';
 
 /**
  * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A, Hugo, 15 Dec 2026 at 10:12:
@@ -36,10 +31,6 @@ import {
  * again, and the backup stops. Another page says it: a dot on Settings, which
  * leads to the card, and one message. jest holds its rules
  * (`firebase-restore-reload.spec.ts`); here, the real bridge and the screen.
- *
- * 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: left and opened again,
- * the backup's page and the phone's are on what they said last before the
- * main process has answered: no sign-in field once connected, no empty page.
  */
 
 const OFFER =
@@ -82,10 +73,7 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         },
         key: Buffer.alloc(32, 7).toString('base64'),
     });
-    const app = await launchElectronWithChannelHolds(dataDir, [
-        FIREBASE_BACKUP_STATUS,
-        HOSTED_SERVER_CONTROL,
-    ]);
+    const app = await launchElectronApp(dataDir);
     try {
         const page = app.mainWindow;
         await openSettings(page);
@@ -153,40 +141,12 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         await page.getByTestId('select-language').click();
         await page.getByTestId('fr').click();
         await saveSettings(page);
-        // The « saved » toast goes first: the stop's message takes its place.
-        const toast = page.locator('mat-snack-bar-container');
-        await expect(toast).toHaveCount(0, { timeout: 10_000 });
-
-        // 4a. Both pages opened again, the main process not heard yet. Both
-        //     pictures first: the code before them shows the fields, then
-        //     nothing.
-        await expect(card).toHaveCount(0);
-        const backupAsked = await holdIpcChannel(app, FIREBASE_BACKUP_STATUS);
-        const serverAsked = await holdIpcChannel(app, HOSTED_SERVER_CONTROL);
-        await openSettingsSection(page, 'backup');
-        await backupAsked.waitUntilHeld();
-        await page.screenshot({
-            path: testInfo.outputPath('sauvegarde-avant-la-reponse.png'),
-        });
-        const account = await card.locator('[data-test="email"]').count();
-        const fields = await card.locator('[data-test="password"]').count();
-        await openSettingsSection(page, 'server');
-        await serverAsked.waitUntilHeld();
-        await page.screenshot({
-            path: testInfo.outputPath('telephone-avant-la-reponse.png'),
-        });
-        const server = await page.getByTestId('hosted-server-status').count();
-        await backupAsked.release();
-        await serverAsked.release();
-        expect({ account, fields, server }).toEqual({
-            account: 1,
-            fields: 0,
-            server: 1,
-        });
-
         await page.getByTestId('bar-tab-downloads').click();
         await page.waitForURL(/\/workspace\/downloads/);
         await page.mouse.move(1, 1);
+        // The « saved » toast goes first: the stop's message takes its place.
+        const toast = page.locator('mat-snack-bar-container');
+        await expect(toast).toHaveCount(0, { timeout: 10_000 });
         const wheel = page.getByTestId('bar-settings');
         const dot = page.getByTestId('bar-settings-dot');
         const stopped: FirebaseBackupStatus = {

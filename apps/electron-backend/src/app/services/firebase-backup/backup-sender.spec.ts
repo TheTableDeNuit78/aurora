@@ -75,8 +75,8 @@ const key = (...parts: string[]): string => parts.join(SEP);
 /**
  * The outbox as `backup-outbox.ts` keeps it: one mark per item, a newer
  * change replacing it under a bigger `seq`; `readMarks` is `readBackupMarks`
- * (ORDER BY seq LIMIT ?), `clearMark` is one mark of `clearBackupMarks` (only
- * the same `seq`), `readItem` stands for `readBackupItem`.
+ * (ORDER BY seq LIMIT ?), `clearMark` is `clearBackupMark` (only the same
+ * `seq`), `readItem` stands for `readBackupItem`.
  */
 class MemoryOutbox {
     private seq = 0;
@@ -174,7 +174,7 @@ function deps(over: Partial<BackupSenderDeps> = {}): BackupSenderDeps {
         deviceId: DEVICE,
         readMarks: outbox.readMarks,
         readItem: outbox.readItem,
-        clearMarks: (marks) => marks.forEach(outbox.clearMark),
+        clearMark: outbox.clearMark,
         ...over,
     };
 }
@@ -383,22 +383,9 @@ describe('sendBackupMarks (3R-FIREBASE)', () => {
     it('sends 1 201 marks in 3 PATCHes, the oldest first', async () => {
         const keys = fillPositions(1201);
         const order = watched({});
-        const removals: number[] = [];
 
-        const result = await sendBackupMarks(
-            deps({
-                client: order.client,
-                clearMarks: (marks) => {
-                    removals.push(marks.length);
-                    marks.forEach(outbox.clearMark);
-                },
-            })
-        );
+        const result = await sendBackupMarks(deps({ client: order.client }));
 
-        // One write a PATCH, never one a mark
-        // (5-SAUVEGARDE-ENVOI-UN-PAR-UN-F1).
-        expect(removals).toEqual([500, 500, 201]);
-        expect(outbox.size).toBe(0);
         expect(result).toEqual({
             sent: 1201,
             skipped: 0,
@@ -466,25 +453,14 @@ describe('sendBackupMarks (3R-FIREBASE)', () => {
 
     it('skips a put whose row is gone, without sending it as a deletion', async () => {
         const itemKey = key('acc-1', 'movie', '101');
-        for (const gone of [itemKey, key('acc-1', 'movie', '102')]) {
-            outbox.put('favorite', gone, FAVORITE);
-            outbox.cascade('favorite', gone);
-        }
-        const removals: number[] = [];
+        outbox.put('favorite', itemKey, FAVORITE);
+        outbox.cascade('favorite', itemKey);
 
-        const result = await sendBackupMarks(
-            deps({
-                clearMarks: (marks) => {
-                    removals.push(marks.length);
-                    marks.forEach(outbox.clearMark);
-                },
-            })
-        );
+        const result = await sendBackupMarks(deps());
 
-        expect(removals).toEqual([2]);
         expect(result).toEqual({
             sent: 0,
-            skipped: 2,
+            skipped: 1,
             left: false,
             error: null,
         });
@@ -707,9 +683,9 @@ describe('sendBackupMarks (3R-FIREBASE)', () => {
         let closing = true;
         const closed = await sendBackupMarks(
             deps({
-                clearMarks: (marks) => {
+                clearMark: (mark) => {
                     if (closing) throw new Error('app closed');
-                    marks.forEach(outbox.clearMark);
+                    return outbox.clearMark(mark);
                 },
             })
         );

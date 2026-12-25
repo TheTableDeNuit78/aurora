@@ -115,22 +115,6 @@ function asPortalRailSection(value?: string): PortalRailSection | null {
         : null;
 }
 
-/**
- * An actor's page inside a portal (`<portal>/<id>/actor/<person>`,
- * xtream-feature.routes.ts and stalker-feature.routes.ts): none of the
- * account's sections, so its route has a null `section`.
- */
-export function isWorkspaceActorPage(url: string): boolean {
-    const { segments } = normalizePath(url);
-    const provider = asPortalProvider(segments[1]);
-    return (
-        segments[0] === 'workspace' &&
-        (provider === 'xtreams' || provider === 'stalker') &&
-        segments.length === 5 &&
-        segments[3] === 'actor'
-    );
-}
-
 export function usesWorkspaceRouteQuerySearch(
     context: WorkspacePortalContext | null,
     section: PortalRailSection | null

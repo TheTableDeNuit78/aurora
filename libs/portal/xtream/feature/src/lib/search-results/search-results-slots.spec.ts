@@ -6,18 +6,13 @@ import { FormsModule } from '@angular/forms';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
-import {
-    ActivatedRoute,
-    convertToParamMap,
-    NavigationStart,
-    Router,
-} from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import {
     TranslateModule,
     TranslatePipe,
     TranslateService,
 } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { of } from 'rxjs';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import {
     hiddenTitleKeysOf,
@@ -63,9 +58,6 @@ const tmdb = {
     askPersonAhead: jest.fn(),
 };
 const navigate = jest.fn();
-const routerEvents = new Subject<NavigationStart>();
-/** How the page on screen was reached: `popstate`, a Back. */
-let trigger: 'imperative' | 'popstate';
 /** Idea 57: the guide's offset, as the Settings say it. */
 const epgOffset = signal(0);
 
@@ -101,7 +93,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
 
     beforeEach(() => {
         navigate.mockReset();
-        trigger = 'imperative';
         tmdb.isEnabled.set(true);
         tmdb.findPeople.mockReset().mockResolvedValue([]);
         tmdb.askPersonAhead.mockReset();
@@ -119,8 +110,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                     useValue: {
                         navigate,
                         url: '/workspace/xtreams/p1/search',
-                        events: routerEvents,
-                        currentNavigation: () => ({ trigger }),
                     },
                 },
                 {
@@ -908,70 +897,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             store.isImporting.set(false);
             fixture.detectChanges();
             expect(asked()).toEqual([false, true]);
-        });
-
-        // DEFAUT-RECHERCHE-PLACE: Back from a sheet drew the first 60 titles
-        // again, wherever the page was left: its place was not there yet.
-        it('opens on a Back with the titles it takes down to where it was left, and no more', () => {
-            // Ten titles a row, each 300 px high, in a page of 900.
-            let scrollTop = 0;
-            const mocks = [
-                jest
-                    .spyOn(Element.prototype, 'scrollHeight', 'get')
-                    .mockReturnValue(99_000),
-                jest
-                    .spyOn(Element.prototype, 'getBoundingClientRect')
-                    .mockImplementation(function (this: Element) {
-                        const row = this.matches('.results-grid > *')
-                            ? [...(this.parentElement?.children ?? [])].indexOf(
-                                  this
-                              ) / 10
-                            : null;
-                        const top =
-                            row === null
-                                ? 0
-                                : Math.floor(row) * 300 - scrollTop;
-                        const height = row === null ? 900 : 300;
-                        return { top, bottom: top + height } as DOMRect;
-                    }),
-            ];
-            const titles = Array.from({ length: 400 }, (_, n) => `Film ${n}`);
-            const cards = (count: number) => `${count} cards for « ${TERM} »`;
-            const leaveAt = (top: number) => {
-                scrollTop = top;
-                routerEvents.next(new NavigationStart(2, '/sheet'));
-            };
-            try {
-                const page = render();
-                // The box the shell's memory puts back, by its name.
-                expect(
-                    page
-                        .querySelector('.results-container')
-                        ?.getAttribute('data-workspace-scroll-key')
-                ).toBe('search-results');
-                expect(answer(page, titles)).toBe(cards(60));
-                for (let i = 0; i < 3; i++)
-                    fixture.componentInstance.onResultsNearEnd();
-                fixture.detectChanges();
-                expect(shown(page)).toBe(cards(240));
-
-                leaveAt(2000);
-                trigger = 'popstate';
-                const back = reopen();
-                expect(shown(back)).toBe(cards(120));
-                // The same search, read again behind it, changes nothing.
-                expect(answer(back, titles)).toBe(cards(120));
-
-                // Left at its top, then a new visit: the first 60.
-                leaveAt(0);
-                expect(shown(reopen())).toBe(cards(60));
-                fixture.componentInstance.onResultsNearEnd();
-                leaveAt(2000);
-                trigger = 'imperative';
-                expect(shown(reopen())).toBe(cards(60));
-            } finally {
-                mocks.forEach((mock) => mock.mockRestore());
-            }
         });
 
         it('waits at once when nothing was answered yet', () => {

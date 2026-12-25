@@ -247,11 +247,6 @@
                                         'PORTALS.DETAIL.TRAILER' | translate
                                     "
                                     testId="series-trailer"
-                                    appSheetPrefetch
-                                    (sheetPrefetch)="
-                                        $event.urgent ||
-                                            heroPresenter.prepareTrailer()
-                                    "
                                     (pressed)="heroPresenter.openTrailer()"
                                 />
                             }
@@ -291,27 +286,6 @@
                                 [pressedState]="isFavorite()"
                                 testId="series-favorite-toggle"
                                 (pressed)="toggleFavorite()"
-                            />
-                            <!-- Idea 122: his own lists. -->
-                            <app-detail-action-button
-                                variant="secondary"
-                                [label]="'TITLE_LISTS.BAR' | translate"
-                                [ariaLabel]="
-                                    (titleLists.listed()
-                                        ? 'TITLE_LISTS.CHANGE_LISTS'
-                                        : 'TITLE_LISTS.ADD'
-                                    ) | translate
-                                "
-                                [icon]="
-                                    titleLists.listed()
-                                        ? 'bookmark'
-                                        : 'bookmark_border'
-                                "
-                                tone="favorite"
-                                [active]="titleLists.listed()"
-                                [pressedState]="titleLists.listed()"
-                                testId="series-lists"
-                                (pressed)="titleLists.press()"
                             />
                             @if (menu.seasonWatched(); as season) {
                                 <app-detail-action-button

@@ -315,11 +315,7 @@ imports unless a sub-entrypoint is explicitly configured. One is
 `@iptvnator/shared/interfaces/ipc-commands`, for the Electron preload: the
 `@iptvnator/shared/interfaces` barrel pulls in `ngx-indexed-db`, which the
 preload bundle must not carry, so the preload only type-imports the barrel
-and value-imports that dependency-free module directly. The main process does
-the same for what it loads before its window (`main.spec.ts` checks it): with
-`language`, `settings`, `aurora-playing` and `renderer-reload-route` beside it,
-and `@iptvnator/shared/host-health/network-family-autoselection`, it reads 59 of
-our files there instead of 205.
+and value-imports that dependency-free module directly.
 `@iptvnator/workspace/shell/util/settings-search` exists for the opposite
 reason: the main `workspace-shell-util` barrel is imported eagerly, and the
 settings search index must stay in the lazy settings and shell chunks.

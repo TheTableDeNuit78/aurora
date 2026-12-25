@@ -66,12 +66,11 @@ function bench(marks: BackupMark[], gone: readonly string[] = []) {
         },
         readItem: (item) =>
             gone.includes(item.key) ? null : { title: item.key },
-        clearMarks: (items) => {
-            for (const item of items) {
-                cleared.push(item.key);
-                const at = queue.indexOf(item);
-                if (at >= 0) queue.splice(at, 1);
-            }
+        clearMark: (item) => {
+            cleared.push(item.key);
+            const at = queue.indexOf(item);
+            if (at >= 0) queue.splice(at, 1);
+            return true;
         },
         checkKey,
         stopped: () => stop,
@@ -219,13 +218,13 @@ describe('sendBackupMarks — « Annuler » and the key read first', () => {
             [mark('favorite', '7', 1), mark('favorite', '8', 2)],
             [goneKey]
         );
-        const clear = t.deps.clearMarks;
+        const clear = t.deps.clearMark;
 
         const result = await sendBackupMarks({
             ...t.deps,
-            clearMarks: (items) => {
+            clearMark: (item) => {
                 t.cancel();
-                return clear(items);
+                return clear(item);
             },
         });
 

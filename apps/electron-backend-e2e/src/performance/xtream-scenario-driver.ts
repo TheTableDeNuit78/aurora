@@ -61,8 +61,8 @@ export interface PrepareXtreamScenarioOptions {
 /**
  * Since R5 the background refresh is the update in place (C216 a): the
  * renderer has no operation ID nor playlist ID of it — the main process asks
- * the worker itself. The assembly binds it to the marks around each catalog
- * write instead (DB_BEGIN_CATALOG_SYNC_APART, DB_END_CATALOG_SYNC_APART).
+ * the worker itself. The assembly binds it to the measured catalog's
+ * DB_SYNC_XTREAM_CATALOG requests instead.
  */
 export interface XtreamBackgroundActionContext {
     readonly operation: 'xtream-update';

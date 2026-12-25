@@ -41,7 +41,7 @@ describe('TmdbApiClient through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
         expect(url.startsWith(SERVER)).toBe(true);
         expect(url).not.toContain('api_key');
         expect(url).toBe(
-            `${SERVER}/tmdb/3/person/31?language=fr-FR&append_to_response=combined_credits%2Ctranslations`
+            `${SERVER}/tmdb/3/person/31?language=fr-FR&append_to_response=combined_credits`
         );
         expect(init.headers).toEqual({ accept: 'application/json' });
         expect(init.redirect).toBe('error');
@@ -65,8 +65,8 @@ describe('TmdbApiClient through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
         await new TmdbApiClient().getPersonDetails(31, 'fr-FR', 'key');
         await new TmdbApiClient().getPersonDetails(31, 'fr-FR', 'eyJtoken');
         expect(calls.map(({ url }) => url)).toEqual([
-            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits%2Ctranslations&api_key=key',
-            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits%2Ctranslations',
+            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits&api_key=key',
+            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits',
         ]);
         expect(calls[1].init.headers).toEqual({
             accept: 'application/json',
@@ -78,7 +78,7 @@ describe('TmdbApiClient through the PC (3R-TEL-ACTEUR-TMDB-F5)', () => {
     it('stays on TMDB without a relay (the PC itself), as before', async () => {
         await new TmdbApiClient().getPersonDetails(31, 'fr-FR', '');
         expect(calls.map(({ url }) => url)).toEqual([
-            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits%2Ctranslations&api_key=',
+            'https://api.themoviedb.org/3/person/31?language=fr-FR&append_to_response=combined_credits&api_key=',
         ]);
     });
 
