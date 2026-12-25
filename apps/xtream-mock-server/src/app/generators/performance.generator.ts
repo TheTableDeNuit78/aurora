@@ -226,7 +226,7 @@ function buildVodStreams(categories: RawCategory[]): RawVodStream[] {
                 name: `Performance Movie ${formatIndex(index)}`,
                 stream_type: 'movie',
                 stream_id: VOD_STREAM_ID_BASE + index,
-                stream_icon: '',
+                stream_icon: `https://picsum.photos/seed/vod-${VOD_STREAM_ID_BASE + index}/300/450`,
                 added: addedFromIndex(index),
                 category_id: category.category_id,
                 custom_sid: '',

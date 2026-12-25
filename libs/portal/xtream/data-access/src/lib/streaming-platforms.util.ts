@@ -386,12 +386,50 @@ interface IdleTime {
 }
 type RequestIdle = (run: (idle: IdleTime) => void) => number;
 
+/** The idle moment being spent (measure only). */
+let f6Moment: IdleTime | null = null;
+
 /** The browser's idle moments; without them (Safari, jest) a short slice. */
 export function whenIdle(run: (idle: IdleTime) => void): void {
     const requestIdle = (globalThis as { requestIdleCallback?: RequestIdle })
         .requestIdleCallback;
     if (requestIdle) {
-        requestIdle(run);
+        const host = globalThis as {
+            localStorage?: Storage;
+            scheduler?: {
+                postTask?(
+                    task: () => void,
+                    options: { priority: 'background' }
+                ): Promise<unknown>;
+            };
+            __f6tri?: { debut(): void; fin(since: number): void };
+        };
+        const [most, relay] = (
+            host.localStorage?.getItem('f6-tranche') ?? ''
+        ).split(' ');
+        const slice = (idle: IdleTime): void => {
+            const start = performance.now();
+            const end = most ? start + Number(most) : Infinity;
+            f6Moment = relay ? idle : null;
+            host.__f6tri?.debut();
+            try {
+                run({
+                    timeRemaining: () =>
+                        Math.min(idle.timeRemaining(), end - performance.now()),
+                });
+            } finally {
+                f6Moment = null;
+                host.__f6tri?.fin(start);
+            }
+        };
+        const spent = f6Moment;
+        if (spent && spent.timeRemaining() > 2 && host.scheduler?.postTask) {
+            void host.scheduler.postTask(() => slice(spent), {
+                priority: 'background',
+            });
+        } else {
+            requestIdle(slice);
+        }
         return;
     }
     setTimeout(() => {

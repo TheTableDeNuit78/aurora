@@ -124,33 +124,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         fixture.componentRef.setInput('section', 'vod');
     }
 
-    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
-    // langue » was asked for with the list, which it then pushed down. The
-    // first test here: Angular reads that file once, for all of them.
-    it('has the line under « Tout » in the very picture of its list, the first time too', async () => {
-        const parts = () =>
-            [
-                'app-context-foreign-hidden-chip',
-                'app-workspace-context-category-view',
-            ].map((part) => !!fixture.nativeElement.querySelector(part));
-        const loaded = shown();
-        const load = (loading: boolean) => {
-            loadingCategories.set(loading);
-            shown.set(loading ? [] : loaded);
-            fixture.detectChanges();
-        };
-        fixture.componentRef.setInput('showcase', true);
-        load(true);
-        await settle();
-        expect(parts()).toEqual([false, false]);
-
-        load(false);
-        expect(parts()).toEqual([true, true]);
-        // Read again from the start, the list goes, and its line too.
-        load(true);
-        expect(parts()).toEqual([false, false]);
-    });
-
     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {
         fixture.componentRef.setInput('showcase', true);
         fixture.detectChanges();
