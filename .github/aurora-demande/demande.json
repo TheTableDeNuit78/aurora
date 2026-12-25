@@ -1,148 +1,43 @@
 {
- "source": "4e0d3b7802130a28d02c6d3b825e88367ef1bb4a",
+ "source": "1f3a982ffb5caff6a5b71e06d7b63a74286a1cc2",
  "lots": [
   "commit",
-  "lot.json",
-  "fausses.cjs",
-  "ecran.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
- "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
+ "base": "bed208fd9729aa162597fed053e272e21601e449",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-versions.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-comme-au-pc-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-comme-au-pc-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-comme-au-pc-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-list-speed.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
+   "machine": 3,
    "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/live-section-titles.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-tmdb-episode-metadata.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-visible-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-read-with-one-retry.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-vod-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/shared/interfaces/src/lib/content-title-display.util.spec.ts",
-   "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "direct-premier-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
-    ],
-    "tombe": "opened first of all pages, compares only the names the home picked, and shows the same",
-    "dit": "la cause : l’Accueil ne relève plus rien, Direct compare tout le compte au clic"
-   },
-   {
-    "id": "direct-premier-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
-    ],
-    "tombe": "opened first of all pages, compares only the names the home picked, and shows the same",
-    "dit": "la cause : la liste du Direct ne dit plus de quel compte elle vient"
-   },
-   {
-    "id": "direct-premier-3",
-    "specs": [
-     "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts"
-    ],
-    "tombe": "tells which names their country sets apart in the account",
-    "dit": "les homonymes sans pays oubliés (« W9 » et « W9 (CH) »)"
-   },
-   {
-    "id": "direct-premier-4",
-    "specs": [
-     "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts"
-    ],
-    "tombe": "tells which names their country sets apart in the account",
-    "dit": "les noms à pays oubliés"
-   },
-   {
-    "id": "direct-premier-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts"
-    ],
-    "tombe": "opened first of all pages, compares only the names the home picked, and shows the same",
-    "dit": "sans relevé, plus rien n’est comparé"
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts",
-   "libs/shared/interfaces/src/lib/trailing-country.util.spec.ts",
-   "libs/shared/interfaces/src/lib/trailing-country.util.ts",
-   "libs/shared/m3u-utils/src/lib/channel-tag.util.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

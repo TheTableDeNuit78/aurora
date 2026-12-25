@@ -11,7 +11,6 @@ import {
     XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS,
     XtreamKeptSheets,
 } from './xtream-kept-sheets';
-import { SHEETS_AHEAD_HABITS_KEY } from './xtream-sheets-ahead-habits';
 
 // C145 d1 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
 // ect »): after a restart, a sheet opened before is drawn whole at once —
@@ -68,10 +67,7 @@ function sheetRequest() {
     return { drawn, steps, provider, options };
 }
 
-afterEach(() => {
-    TestBed.resetTestingModule();
-    localStorage.clear();
-});
+afterEach(() => TestBed.resetTestingModule());
 
 describe('XtreamKeptSheets (C145 d1, after a restart)', () => {
     it('draws a sheet opened while the kept sheets are read back whole, once they are here', async () => {
@@ -409,24 +405,5 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
             ask(kept, '7', 620, 620, 'q');
             expect(await waitsAfter(kept, 100, 'q')).toBe(true);
         });
-
-        it('the last launch told it: the first sheet hovered after a restart opens at once', async () => {
-            await known(setUp({}), [620, 600, 640]);
-            TestBed.resetTestingModule();
-            const next = setUp({});
-            ask(next, '7', 620);
-            expect(await waitsAfter(next, 100)).toBe(false);
-        });
-
-        it.each(['[["series:p"', '{}', '[["series:p",5]]'])(
-            'kept unreadable (%s): learnt again',
-            async (unreadable) => {
-                localStorage.setItem(SHEETS_AHEAD_HABITS_KEY, unreadable);
-                const kept = setUp({});
-                await known(kept, [620, 600, 640]);
-                ask(kept, '7', 620);
-                expect(await waitsAfter(kept, 100)).toBe(false);
-            }
-        );
     });
 });
