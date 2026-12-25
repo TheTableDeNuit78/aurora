@@ -1,146 +1,27 @@
 {
- "source": "3536c92dd8a734ef35ceb60440aa35f207909780",
+ "source": "6df043ef113e41f65897e1c7eb7fb46aa9338d2e",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "lot-jetee.json",
-  "fausses-jetee.cjs",
-  "ab.json"
+  "lot-jetee.json"
  ],
  "base": "6b0e11b38fd09d89723f5254863c80a78acaaa98",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-ouvrir-souris.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts",
    "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
    "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "jetee-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "la grille se voit"
-   },
-   {
-    "id": "jetee-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "le clavier l’atteint"
-   },
-   {
-    "id": "jetee-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "elle se fait passer pour la grille de la page"
-   },
-   {
-    "id": "jetee-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "ses images sont demandées au réseau"
-   },
-   {
-    "id": "jetee-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "la seconde liste n’est jamais écrite"
-   },
-   {
-    "id": "jetee-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "elle reste sur la page, redessinée pour toujours"
-   },
-   {
-    "id": "jetee-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "ôtée de la page, jamais détruite"
-   },
-   {
-    "id": "jetee-8",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "stops as soon as the page has a grid of its own",
-    "dit": "elle continue avec une vraie grille à l’écran"
-   },
-   {
-    "id": "jetee-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "drops whatever goes wrong, its box taken away",
-    "dit": "une erreur remonte"
-   },
-   {
-    "id": "jetee-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "is asked for at rest on the PC and the phone, never on the TV",
-    "dit": "dessinée aussi sur la télé"
-   },
-   {
-    "id": "jetee-11",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
-    "dit": "jamais demandée (la cause : le premier clic la dessine)"
-   },
-   {
-    "id": "jetee-12",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
-    "dit": "demandée avant le code des pages"
-   }
-  ],
-  "formes": []
+  "fausses": [],
+  "formes": [
+   "libs/portal/xtream/feature/src/index.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.ts",
+   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts"
+  ]
  }
 }

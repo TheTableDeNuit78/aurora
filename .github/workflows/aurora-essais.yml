@@ -494,6 +494,7 @@ jobs:
                       aurora-jest-${{ matrix.shard }}-6-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts', '.github/scripts/aurora-tranche-jest.mjs') }}-
 
             - name: Jest, une tranche des projets
+              id: jest
               shell: bash
               env:
                   JEST_CACHE_DIRECTORY: ${{ runner.temp }}/aurora-jest
@@ -519,18 +520,30 @@ jobs:
                   if [ "$AVANT_ENVOI" = true ]; then o=; m=; echo "l'ordre écrit"; else echo "ordre mélangé, graine $g"; fi
                   NODE_OPTIONS="$o" pnpm exec nx run-many --target=test --projects="$p" --parallel=3 --output-style=static $m > verif.txt 2>&1 || c=$?
                   cat verif.txt
+                  # Avant un envoi, un fichier d'essais tombé se rejoue seul, trois fois : vert les trois fois, il est instable, il ne retient plus la
+                  # pile, et l'étape d'après le NOMME (verdict-github.cjs le redit). Au moindre doute, le rouge reste. Le 24 déc., 2 avant-envois
+                  # rouges sur 7 l'étaient pour un instable, 9 à 10 min chacun (la 6, 25 déc. 2026).
+                  n=error
+                  if [ "$c" -ne 0 ] && [ "$AVANT_ENVOI" = true ] && node .github/scripts/aurora-petits.mjs rejouer verif.txt; then n=warning; fi
                   if [ "$c" -ne 0 ]; then
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
                       # les couleurs s'ôtent d'abord, puis ces deux sortes s'écartent.
                       l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |^Test Suites:.* failed|^Tests:.* failed|Failed tasks|^ *- [^ ]+:test|^ *not ok |^ *✖ |^(#|ℹ) fail [1-9]|Cannot find module|Command failed' | grep -avE '● Console' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
-                      echo "::error title=Jest, tranche ${{ matrix.shard }}/6::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                      echo "::$n title=Jest, tranche ${{ matrix.shard }}/6::${l:-aucune ligne reconnue : le journal du job (connecté)}"
                       # et les messages des essais tombés : sans eux, un rouge demandait un relevé de plus pour sa cause
                       d=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE -A 14 '● .* › |^ *not ok |^ *✖ ' | grep -avE '● Console' || true; } | head -150 | cut -c1-220 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
-                      [ -z "$d" ] || echo "::error title=Jest, les messages (tranche ${{ matrix.shard }}/6)::$d"
+                      [ -z "$d" ] || echo "::$n title=Jest, les messages (tranche ${{ matrix.shard }}/6)::$d"
                   fi
                   # la durée vraie de chaque projet : la table d'aurora-tranche-jest.mjs s'en refait
                   node .github/scripts/aurora-durees.mjs profil-jest.json "Jest, les durées ${{ matrix.shard }}/6" || true
+                  [ "$n" = error ] || c=0
                   exit $c
+
+            # son nom porte les fichiers : le juge le lit avec les machines, sans une lecture de plus à GitHub (60 par heure, pour toutes)
+            - name: "INSTABLE, rejoué seul trois fois et vert : ${{ steps.jest.outputs.instables }}"
+              if: ${{ steps.jest.outputs.instables }}
+              shell: bash
+              run: echo "au tableau, à réparer ; son message est dans l'annotation de l'étape de jest"
 
             - name: Garder ce que jest a traduit
               if: ${{ success() && steps.traduit.outputs.cache-hit != 'true' }}
