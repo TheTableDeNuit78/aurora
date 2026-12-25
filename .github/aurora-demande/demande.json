@@ -1,27 +1,15 @@
 {
- "source": "ed385d49418351fbe57815794dbbdd83869c73ab",
+ "source": "7a5821a765591d87bfd94293ed8e55abee1b59c9",
  "lots": [
   "commit",
-  "coquille-final.json",
-  "coquille-ecrans.json"
+  "lot.json",
+  "fiche-e2e.json"
  ],
  "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/skeleton-geometry.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
@@ -29,60 +17,83 @@
  ],
  "fausses": [
   {
-   "id": "coquille-ecran-tard",
-   "e2e": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
+   "id": "fiche-ancien-en-retard",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "le glissement part une image trop tard : la page saute, puis glisse",
+   "machine": 2,
+   "nom": "l’ancien essai, l’horloge de la page toujours en retard (doit tomber)",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
-    "de": 123,
-    "a": 128
-   },
-   "images": []
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+    "de": 1,
+    "a": 413
+   }
+  },
+  {
+   "id": "fiche-corrige-en-retard",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "nom": "l’essai corrigé, l’horloge toujours en retard (PAS VU = juste)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+    "de": 1,
+    "a": 419
+   }
+  },
+  {
+   "id": "fiche-corrige-7-fois-1",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "nom": "l’essai corrigé, 7 fois de suite, 1 sur 3 (PAS VU = juste)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+    "de": 1,
+    "a": 419
+   }
+  },
+  {
+   "id": "fiche-corrige-7-fois-2",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "nom": "l’essai corrigé, 7 fois de suite, 2 sur 3 (PAS VU = juste)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+    "de": 1,
+    "a": 419
+   }
+  },
+  {
+   "id": "fiche-corrige-7-fois-3",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "nom": "l’essai corrigé, 7 fois de suite, 3 sur 3 (PAS VU = juste)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+    "de": 1,
+    "a": 419
+   }
   }
  ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "coquille-final-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
-    ],
-    "tombe": "has the browser say where the targets are, and lays nothing out to record or slide them",
-    "dit": "l’ancien code : un clic qui montre ou cache le panneau met toute la page en page pendant le rendu"
-   },
-   {
-    "id": "coquille-final-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
-    ],
-    "tombe": "has the browser say where the targets are, and lays nothing out to record or slide them",
-    "dit": "une fenêtre agrandie après un clic fait encore glisser la page"
-   },
-   {
-    "id": "coquille-final-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
-    ],
-    "tombe": "has the browser say where the targets are, and lays nothing out to record or slide them",
-    "dit": "deux changements avant la même image : la page saute au lieu de glisser"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
+   "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.scss"
   ]
  }
 }

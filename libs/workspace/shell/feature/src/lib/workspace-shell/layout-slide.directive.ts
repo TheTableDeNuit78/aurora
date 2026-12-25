@@ -25,9 +25,7 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
  * selectors inside the host; the host itself when empty). A change of
  * `layoutSlideRecordOn`, and a resize of the host or a target, only records
  * where the targets are, so the next slide starts from where they are
- * really drawn. Positions are `offsetLeft` values, which ignore transforms;
- * neither a record nor a slide lays the page out: the ResizeObserver reads
- * them once the browser has, in the same frame, before it paints.
+ * really drawn. Positions are `offsetLeft` values, which ignore transforms.
  * Under `prefers-reduced-motion` the change stays an instant jump.
  * Contract: docs/architecture/workspace-shell.md ("Layout slides").
  */
@@ -45,37 +43,32 @@ export class LayoutSlideDirective {
 
     constructor() {
         let resizeObserver: ResizeObserver | null = null;
+        let observed: readonly HTMLElement[] = [];
         let previousKey: unknown;
         let initialized = false;
-        let sliding = false;
-        const settle = () => {
-            const targets = this.targets();
-            if (sliding) this.slide(targets);
-            else this.record(targets);
-            sliding = false;
-        };
         afterRenderEffect({
             read: () => {
                 const key = this.appLayoutSlide();
                 this.layoutSlideRecordOn();
                 const targets = this.targets();
-                sliding ||= initialized && key !== previousKey;
+                if (initialized && key !== previousKey) {
+                    this.slide(targets);
+                } else {
+                    this.record(targets);
+                }
                 previousKey = key;
                 initialized = true;
                 if (typeof ResizeObserver === 'undefined') {
-                    settle();
                     return;
                 }
-                resizeObserver ??= new ResizeObserver(settle);
-                // An element observed anew is reported in the next frame,
-                // after its layout and before its paint, whatever its size
-                // was: positions cost nothing there, and a slide started
-                // there is painted from its first place. Reading `offsetLeft`
-                // here had the whole page laid out, at the launch and at each
-                // click that shows or hides the context panel.
-                resizeObserver.disconnect();
-                for (const element of [this.host.nativeElement, ...targets]) {
-                    resizeObserver.observe(element);
+                resizeObserver ??= new ResizeObserver(() =>
+                    this.record(this.targets())
+                );
+                const next = [this.host.nativeElement, ...targets];
+                if (!sameElements(observed, next)) {
+                    resizeObserver.disconnect();
+                    next.forEach((element) => resizeObserver?.observe(element));
+                    observed = next;
                 }
             },
         });
@@ -157,6 +150,13 @@ export class LayoutSlideDirective {
         animation.addEventListener('finish', settle);
         animation.addEventListener('cancel', settle);
     }
+}
+
+function sameElements(
+    a: readonly HTMLElement[],
+    b: readonly HTMLElement[]
+): boolean {
+    return a.length === b.length && a.every((element, i) => element === b[i]);
 }
 
 /** The x translation of a computed `transform` value (0 for `none`). */
