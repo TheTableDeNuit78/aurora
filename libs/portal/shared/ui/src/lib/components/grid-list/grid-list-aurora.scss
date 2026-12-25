@@ -11,6 +11,7 @@
 // home page's cards (`dashboard-rail.component.scss`), drawn from the same
 // old rules.
 @use './grid-card-language' as language;
+@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
@@ -57,7 +58,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         // A 172px column: the 2/3 poster, 6px, two 13px lines at 1.35.
         contain-intrinsic-size: auto 300px;
 
-        &:hover {
+        &#{at-rest.hover('.mat-mdc-card')} {
             transform: none;
             box-shadow: none;
         }
@@ -132,7 +133,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
             transition: visibility 0s 130ms;
         }
 
-        &:hover .card-thumbnail-container {
+        &#{at-rest.hover('.mat-mdc-card')} .card-thumbnail-container {
             transform: translateY(-4px);
             border-color: color-mix(
                 in srgb,
@@ -225,7 +226,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         }
     }
 
-    mat-card:hover {
+    mat-card#{at-rest.hover('.mat-mdc-card')} {
         .grid-card-overlay {
             opacity: 1;
 
@@ -355,7 +356,9 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
         }
     }
 
-    .grid-list__grid mat-card:hover .grid-card-fav-zone {
+    .grid-list__grid
+        mat-card#{at-rest.hover('.mat-mdc-card')}
+        .grid-card-fav-zone {
         transform: translateY(-4px);
     }
 
