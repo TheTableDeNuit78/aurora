@@ -21,7 +21,9 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
+    SheetPrefetchDirective,
     SimilarRailComponent,
+    TrailerDialogService,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
 import {
@@ -358,6 +360,7 @@ describe('VodDetailsComponent offline playback', () => {
                         DetailTitleSuffixTemplateDirective,
                         MetaChipComponent,
                         PortalDetailShellComponent,
+                        SheetPrefetchDirective,
                         SimilarRailComponent,
                         VodMoreMenuComponent,
                         StubPortalInlinePlayerComponent,
@@ -464,6 +467,40 @@ describe('VodDetailsComponent offline playback', () => {
         trailerBackdrop.set(false);
         expect(hero.trailerBackdropUrl()).toBeNull();
         expect(hero.trailerEmbedUrl()).toBe(trailer);
+
+        // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026): ready once the
+        // pointer rests on its button.
+        const prepare = jest
+            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
+            .mockImplementation();
+        const button = byTestId('vod-trailer')?.closest(
+            'app-detail-action-button'
+        ) as HTMLElement;
+        const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
+        const press = () =>
+            button.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+        // Pressed at once: the modal's own player starts by itself.
+        button.dispatchEvent(new Event('pointerenter'));
+        press();
+        await rest();
+        expect(prepare).not.toHaveBeenCalled();
+        button.dispatchEvent(new Event('pointerleave'));
+
+        button.dispatchEvent(new Event('pointerenter'));
+        expect(prepare).not.toHaveBeenCalled();
+        await rest();
+        press();
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(prepare).toHaveBeenCalledWith({
+            embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
+            title: 'Le Prénom',
+        });
     });
 
     it('scopes embedded Stalker series corrections as TV even before enrichment', async () => {
@@ -502,7 +539,7 @@ describe('VodDetailsComponent offline playback', () => {
                         releasedate: '2026-01-02',
                         genre: 'Drama, Thriller',
                         rating_imdb: '7.455',
-                        rating_kinopoisk: '7.1',
+                        rating_kinopoisk: '7.128',
                         tmdb_countries: [{ code: 'IT', name: 'Italy' }],
                     },
                 },
@@ -594,7 +631,8 @@ describe('VodDetailsComponent offline playback', () => {
             expect(text('.details__credits')).toContain('Nadia Rook');
             expect(text('.details__credits')).toContain('Mara Venn');
             expect(text('.details__meta')).not.toContain('Nadia Rook');
-            expect(text('.details__meta')).toContain('7.1');
+            // To one decimal, as the « ★ » is.
+            expect(text('.details__meta-item .value')).toBe('7.1');
         });
 
         it('lines up Play, Download in words, the star, watched, then ⋯', async () => {

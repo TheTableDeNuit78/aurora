@@ -282,6 +282,57 @@ test('a pass that saw nothing makes its lock fall', () => {
     assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
 });
 
+test('a button drawn only with the animations is judged on them alone, and only when its lock says so', () => {
+    const pass = (pause, witness = 30) => ({
+        etapes: [
+            { ecran: 'temoin', tour: 2, contenu: witness },
+            { ecran: 'pause', tour: 2, ...pause },
+        ],
+    });
+    const three = (p) => [p, p, p];
+    const absent = three(pass({ absent: true, passe: 'absent' }));
+    const lock = {
+        nom: 'pause',
+        ecran: 'pause',
+        tour: 2,
+        mesure: 'contenu',
+        normalMax: 26,
+        seulAvecAnimations: true,
+    };
+    const faults = (normal, plus = {}, reduced = absent) =>
+        judge(normal, reduced, {
+            temoin: {
+                ecran: 'temoin',
+                tour: 2,
+                mesure: 'contenu',
+                reduitMax: 53,
+            },
+            verrous: [{ ...lock, ...plus }],
+        }).rows[0].faults;
+    assert.deepEqual(faults(three(pass({ contenu: 26 }))), []);
+    assert.deepEqual(faults(three(pass({ contenu: 27 }))), ['normal 27 > 26']);
+    // Gone with the animations too: the button is lost, not spared
+    assert.deepEqual(faults(absent), ['rien mesuré']);
+    // The word is what spares the other side, and it needs its ceiling
+    assert.deepEqual(
+        faults(three(pass({ contenu: 5 })), { seulAvecAnimations: undefined }),
+        ['rien mesuré']
+    );
+    assert.deepEqual(
+        faults(three(pass({ contenu: 5 })), { normalMax: undefined }),
+        ['aucun plafond à juger']
+    );
+    // Under load, no absolute ceiling is judged, this one neither
+    assert.deepEqual(
+        faults(
+            three(pass({ contenu: 90 })),
+            {},
+            three(pass({ absent: true }, 80))
+        ),
+        []
+    );
+});
+
 test('the launch has no step: its measures are read from each pass’s demarrage', () => {
     const passes = [835, 812, 860].map((ms) => ({
         demarrage: { premierRegard: 370, accueilContenu: ms },
@@ -843,6 +894,74 @@ test('measure.cjs reads the window once after the launch: the page in CSS px, it
     };
     assert.deepEqual(new Function('window', `return (${fn[0]})();`)(fake), VUE);
     assert.match(src, /vue: await page\.evaluate\(vueDansLaPage\)/);
+});
+
+// 5-LANCEMENT-INTRO-PART-TARD-F1 (window 1, 24 Dec 2026): the probe may plug in before the intro is on the page, and read its end there
+// (270 and 324 ms in two series of 23 Dec, where the others say 3.4 to 3.7 s). Its end counts only once it was seen.
+test('measure.cjs reads when the intro moves, and its end only once it saw it; never seen, it says nothing and ends', async () => {
+    const src = fs.readFileSync(path.join(HERE, 'measure.cjs'), 'utf8');
+    const fn = src.match(/^function demarrageDansLaPage\(\) \{[\s\S]*?^\}/m);
+    assert.ok(fn, 'demarrageDansLaPage in measure.cjs');
+    /**
+     * A page of five posters already there, whose intro is up from `de` to `a` ms, its scene drawn frozen 200 ms after and moving from
+     * `part` ms; one frame every 100 ms from 200 ms.
+     */
+    const launch = async (de, a, part) => {
+        let now = 200;
+        const frames = [];
+        const intro = {
+            classList: {
+                contains: (c) =>
+                    now >= de + 200 &&
+                    (c === 'is-ready' || (c === 'is-warming' && now < part)),
+            },
+        };
+        const poster = {
+            isConnected: true,
+            complete: true,
+            naturalWidth: 300,
+            getBoundingClientRect: () => ({
+                width: 200,
+                height: 300,
+                top: 10,
+                bottom: 310,
+            }),
+        };
+        const read = new Function(
+            'document',
+            'performance',
+            'requestAnimationFrame',
+            'innerHeight',
+            'location',
+            `return (${fn[0]})();`
+        )(
+            {
+                querySelector: () => (now >= de && now < a ? intro : null),
+                querySelectorAll: () => Array(5).fill(poster),
+            },
+            { now: () => now },
+            (cb) => frames.push(cb),
+            681,
+            { href: 'file:///index.html#/home' }
+        );
+        while (frames.length && now < 60000) {
+            now += 100;
+            frames.splice(0).forEach((cb) => cb(now));
+        }
+        return { ...(await read), lue: now };
+    };
+    const seen = await launch(400, 3500, 900);
+    assert.equal(seen.introPartie, 900);
+    assert.equal(seen.introFinie, 3500);
+    assert.equal(seen.accueilContenu, 300);
+    // Already moving when the probe plugs in: its first look, and the same end.
+    const late = await launch(0, 3500, 100);
+    assert.equal(late.introPartie, 300);
+    assert.equal(late.introFinie, 3500);
+    const never = await launch(Infinity, Infinity, Infinity);
+    assert.equal(never.introPartie, null);
+    assert.equal(never.introFinie, null);
+    assert.ok(never.lue < 6000, `read at ${never.lue}`);
 });
 
 test('windows(): one window over every pass, its screen listed once', () => {

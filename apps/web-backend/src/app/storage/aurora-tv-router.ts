@@ -22,7 +22,13 @@ interface Kept {
     until: number;
 }
 
-const RESULT_KINDS = new Set(['discover', 'start', 'control', 'error']);
+const RESULT_KINDS = new Set([
+    'discover',
+    'start',
+    'control',
+    'take-film',
+    'error',
+]);
 
 /**
  * C249 b, the server's side: the phone's requests for the TV, the PC's
@@ -76,7 +82,7 @@ export function createAuroraTvRouter(
             throw new StorageRequestError(
                 400,
                 'invalid_body',
-                'Expected { id, kind: discover | start | control }.'
+                'Expected { id, kind: discover | start | control | take-film }.'
             );
         sweep();
         if (kept.has(request.id))

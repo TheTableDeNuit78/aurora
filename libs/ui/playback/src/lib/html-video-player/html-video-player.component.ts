@@ -18,7 +18,10 @@ import {
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
 import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
-import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
+import {
+    holdsPictureInPicture,
+    releaseVideoPictureInPicture,
+} from '../player-controls/web-video-picture-in-picture-lifecycle';
 import {
     InlinePlaybackPlayer,
     PlaybackDiagnostic,
@@ -449,6 +452,13 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.hls.stop();
         this.shakaSession?.destroy();
         this.shakaSession = null;
+        // DEFAUT-FILM-FERME-GARDE-LA-PLACE: a film read as it is kept its
+        // connection until the element was collected (17.7 s, measured), and
+        // cut there by a parent's channel, Chromium asked for it again.
+        const video = this.videoPlayer?.nativeElement;
+        if (!video || holdsPictureInPicture(video)) return;
+        clearNativeVideoSources(video);
+        video.load();
     }
 
     private getVideoSession(): HtmlVideoElementSession {

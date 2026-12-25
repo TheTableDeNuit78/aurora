@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
-import { importFini } from './telephone-import.fixture';
+import { importFini, importRetenu } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -683,7 +683,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await fluxIllisible(page, 'movie');
         await page.reload();
         await expect(lire).toBeVisible({ timeout: 20_000 });
-        // Le compte relu : son écran de chargement s'ouvrirait par-dessus.
+        // Le compte relu : son écran de chargement couvrirait « Lire ».
         await importFini(page);
         await lire.click();
         await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
@@ -704,7 +704,7 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
     // gardait un contexte d'empilement autour du lecteur).
     // 3R-TEL-VERTICAL-F5 : l'épisode se trouve debout (couché, l'app demande
     // de redresser le téléphone) ; seul le film qui joue se couche.
-    test('un épisode, tourné puis debout : la liste des épisodes reste sous le lecteur ; illisible (le titre sur deux lignes) : la barre au-dessus de l’écran d’erreur', async ({
+    test('un épisode, tourné puis debout : la liste des épisodes reste sous le lecteur ; le compte relu ne le couvre pas de son écran de chargement ; illisible (le titre sur deux lignes) : la barre au-dessus de l’écran d’erreur', async ({
         page,
     }) => {
         test.setTimeout(90_000);
@@ -737,17 +737,30 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
             expect(await dansLeLecteur(page, x, y)).toBe(true);
         }
 
+        // DEFAUT-TEL-CHARGEMENT-SUR-LECTEUR (24 déc. 2026 à 07:03) : la page
+        // rechargée relit le compte ; un épisode lancé aussitôt, l'écran de
+        // chargement s'ouvrait par-dessus le lecteur (3 tours sur 10, son logo
+        // devant Retour). Ici le compte ne répond qu'une fois l'épisode ouvert.
+        const compte = await importRetenu(page);
+        await page.reload();
+        const premier = page.locator('.episode-item').first();
+        await expect(premier).toBeVisible({ timeout: 20_000 });
+        await premier.click();
+        await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
+        await compte.lacher();
+        await page.screenshot({
+            path: test.info().outputPath('compte-relu-sous-le-lecteur.png'),
+        });
+        await importFini(page);
+        expect(await compte.vus()).toBe(0);
+        await toutLEcran(page, DEBOUT);
+
         // La page rechargée, et l'épisode qui ne se lit plus. En anglais
         // (l'ajout du compte lit ses mots anglais) : le bandeau en deux lignes,
         // c'est l'essai du film, en français.
         await fluxIllisible(page, 'series');
         await page.reload();
-        const premier = page.locator('.episode-item').first();
         await expect(premier).toBeVisible({ timeout: 20_000 });
-        // 5-SUITE-ENTIERE-DOUZE-ROUGES-F2 : la page rechargée relit le compte ;
-        // plus long que 450 ms, son écran de chargement s'ouvrait par-dessus le
-        // lecteur (3 tours sur 10, son logo devant Retour).
-        await importFini(page);
         await premier.click();
         await expect(
             page.getByTestId('playback-diagnostic-banner')

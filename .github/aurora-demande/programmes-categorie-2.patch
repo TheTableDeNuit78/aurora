@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-programmes.cjs b/tools/aurora-speed/measure-programmes.cjs
+index b6ad7d5d..8454532f 100644
+--- a/tools/aurora-speed/measure-programmes.cjs
++++ b/tools/aurora-speed/measure-programmes.cjs
+@@ -122,7 +122,7 @@ function lireCategorie(lu) {
+         liste: auDixieme(lu.liste),
+         premier: auDixieme(venus[0]),
+         moitie: auDixieme(venus[Math.ceil(venus.length / 2) - 1]),
+-        tous: auDixieme(venus.at(-1)),
++        tous: auDixieme(venus[Math.ceil(venus.length / 2) - 1]),
+         programmes: venus.length,
+         tuiles: lu.tuiles.length,
+     };

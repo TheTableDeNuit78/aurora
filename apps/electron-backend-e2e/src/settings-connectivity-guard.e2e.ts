@@ -138,6 +138,28 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
             .getByTestId('portal-connectivity-toggle')
             .getByRole('switch');
         await expect(checkbox).toBeChecked();
+        // Idea 148: only Windows says that he plays; on unless he says no.
+        const games = () => app.mainWindow.getByTestId('games-setting');
+        const onWindows = process.platform === 'win32';
+        await expect(games()).toHaveCount(onWindows ? 1 : 0);
+        if (onWindows) {
+            await expect(games().getByRole('switch')).toBeChecked();
+            await games().scrollIntoViewIfNeeded();
+            await app.mainWindow.screenshot({
+                path: test.info().outputPath('pendant-un-jeu-apres.png'),
+            });
+            // The page as it was: the same one, without its card.
+            await games().evaluate((card) => {
+                card.style.display = 'none';
+            });
+            await app.mainWindow.screenshot({
+                path: test.info().outputPath('pendant-un-jeu-avant.png'),
+            });
+            await games().evaluate((card) => {
+                card.style.removeProperty('display');
+            });
+            await setSwitch(games().getByRole('switch'), false);
+        }
         await requestFailure(app.mainWindow, origin);
         await requestFailure(app.mainWindow, origin);
         expect(await requestFailure(app.mainWindow, origin, true)).toContain(
@@ -184,6 +206,8 @@ test('@settings @electron saves the portal cooldown preference and applies it wi
             .getByTestId('portal-connectivity-toggle')
             .getByRole('switch');
         await expect(checkbox).not.toBeChecked();
+        if (onWindows)
+            await expect(games().getByRole('switch')).not.toBeChecked();
         await setSwitch(checkbox, true);
         await saveSettings(app.mainWindow);
         expect(await requestFailure(app.mainWindow, origin)).toContain(

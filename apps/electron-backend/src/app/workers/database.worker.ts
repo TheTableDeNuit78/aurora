@@ -111,6 +111,7 @@ import {
     getAppPlaylistFavoriteChannels,
     getAppPlaylistMetas,
     getAppPlaylists,
+    getStoredAppPlaylist,
     getAppState,
     getPlaylist,
     setAppState,
@@ -967,7 +968,10 @@ async function executeRequest(
             return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
 
         case 'DB_GET_APP_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
+            const payload = message.payload as {
+                playlistId: string;
+                asStored?: boolean;
+            };
             const capturePhase: AppPlaylistGetPhaseCapture | undefined =
                 performanceCapture
                     ? {
@@ -987,7 +991,9 @@ async function executeRequest(
                               ),
                       }
                     : undefined;
-            return getAppPlaylist(db, payload.playlistId, capturePhase);
+            return payload.asStored
+                ? getStoredAppPlaylist(db, payload.playlistId, capturePhase)
+                : getAppPlaylist(db, payload.playlistId, capturePhase);
         }
 
         case 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS': {

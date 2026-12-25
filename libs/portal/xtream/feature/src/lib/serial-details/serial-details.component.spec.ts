@@ -109,11 +109,22 @@ describe('SerialDetailsComponent', () => {
             store.toggleFavorite.mockResolvedValueOnce(false);
             fixture.componentInstance.toggleFavorite();
             await fixture.whenStable();
-            expect(store.toggleFavorite.mock.calls[0].slice(0, 3)).toEqual([
+            // DEFAUT-ETOILE-ANNEE: with its name in the list, a series'
+            // `info.name`.
+            const identity = { tmdbId: 901, listTitle: 'Series One' };
+            expect(store.toggleFavorite.mock.calls[0]).toEqual([
                 '103',
                 'xtream-1',
                 'series',
+                undefined,
+                identity,
             ]);
+            expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
+                103,
+                'xtream-1',
+                'series',
+                identity
+            );
             expect(heard).not.toHaveBeenCalled();
 
             fixture.destroy();

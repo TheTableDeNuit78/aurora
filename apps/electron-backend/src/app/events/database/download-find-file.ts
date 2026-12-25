@@ -11,10 +11,10 @@ import { broadcastDownloadUpdate } from './download-broadcast';
 import { readArchiveFinalizations } from './download-catchup-journal';
 import {
     type DeletableDownload,
-    isPathClaimed,
     readDeletableRows,
 } from './download-file-deletion';
 import { isDownloadMediaFile } from './download-media-file';
+import { isPathClaimed } from './download-path-claimed';
 import type { MovedFile } from './download-relocate-journal';
 import { filesAt, pointRowAt } from './download-relocate-row';
 

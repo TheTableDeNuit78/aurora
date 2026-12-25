@@ -10,6 +10,7 @@ import {
     type CastPlaybackStatus,
     type CastStartPayload,
     type CastStartResult,
+    type PhoneAppFilm,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -22,6 +23,9 @@ import {
  * what the TV does, so the phone has its bar. Nothing reaches the TV that a
  * finger did not ask for (18:28: « n'envoie pas auto des trucs a la tele »):
  * a request comes from a click on the phone, read once, done once.
+ *
+ * Idea 174: « Continuer ici » comes the same way (`take-film`); the PC's page
+ * closes its player, the TV hears nothing.
  */
 
 export interface TvRelaySession {
@@ -41,6 +45,8 @@ export interface TvRelayCast {
 export interface TvRelayDeps {
     session(): TvRelaySession | undefined;
     cast(): TvRelayCast;
+    /** The PC's player closed, for the phone to go on (`hosted-pc-film.ts`). */
+    takeFilm(): Promise<PhoneAppFilm | null>;
     log(message: string): void;
     fetch?: typeof fetch;
 }
@@ -54,11 +60,12 @@ export interface TvRelay {
     stop(): void;
 }
 
-/** One request done by the PC's cast service; a failure is an answer too. */
+/** One request done by the PC; a failure is an answer too. */
 export async function doTvRequest(
-    cast: TvRelayCast,
+    { cast: castOf, takeFilm }: Pick<TvRelayDeps, 'cast' | 'takeFilm'>,
     request: AuroraTvRequest
 ): Promise<AuroraTvResult> {
+    const cast = castOf();
     try {
         switch (request.kind) {
             case 'discover':
@@ -71,6 +78,8 @@ export async function doTvRequest(
                 if (!request.control) return { kind: 'error' };
                 await cast.control(request.control);
                 return { kind: 'control' };
+            case 'take-film':
+                return { kind: 'take-film', film: await takeFilm() };
         }
     } catch {
         return { kind: 'error' };
@@ -121,7 +130,7 @@ export function createTvRelay(deps: TvRelayDeps): TvRelay {
         // In the order they were asked: a « stop » after a « start » stops it.
         for (const request of requests) {
             if (gen !== generation) return;
-            const result = await doTvRequest(deps.cast(), request);
+            const result = await doTvRequest(deps, request);
             if (gen !== generation) return;
             const answer = await doFetch(
                 `${session.apiUrl}${AURORA_TV_REQUESTS_PATH}/${encodeURIComponent(request.id)}`,
@@ -228,7 +237,8 @@ export function createHostedTv(
         relay,
         connect(given) {
             cast = given;
-            if (deps.running() && given.status) void relay.publish(given.status);
+            if (deps.running() && given.status)
+                void relay.publish(given.status);
         },
         statusChanged(status) {
             if (deps.running()) void relay.publish(status);

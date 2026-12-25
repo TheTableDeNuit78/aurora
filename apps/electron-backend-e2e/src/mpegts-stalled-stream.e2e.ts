@@ -19,8 +19,13 @@ const nextStream = readFileSync(
     join(__dirname, '../../web-e2e/src/fixtures/playback/episode.webm')
 );
 
+/** An MPEG-TS padding packet (PID 0x1fff): no picture, no sound. */
+const paddingPacket = Buffer.alloc(188, 0xff);
+paddingPacket.set([0x47, 0x1f, 0xff, 0x10]);
+
 async function startStalledStreamServer() {
     const activeRequests = new Set<ServerResponse>();
+    let stalled = false;
     let requestCount = 0;
     const server = createServer((request, response) => {
         if (request.url !== '/stalled.ts') {
@@ -35,9 +40,16 @@ async function startStalledStreamServer() {
             'Content-Type': 'video/mp2t',
             'Cache-Control': 'no-store',
         });
-        // Send valid media, then stall forever: no further writes or end().
-        // A fulfilled Playwright route cannot reproduce a pending body read.
+        // Valid media, then the padding a live channel never stops sending:
+        // mpegts.js passes a chunk on only when the next one arrives, so on a
+        // busy machine (one small chunk, then all the rest) the picture never
+        // came. After stall(): no further writes or end(). A fulfilled
+        // Playwright route cannot reproduce a pending body read.
         response.write(transportStream);
+        const padding = setInterval(() => {
+            if (!stalled) response.write(paddingPacket);
+        }, 50);
+        response.on('close', () => clearInterval(padding));
     });
     await new Promise<void>((resolve, reject) => {
         server.once('error', reject);
@@ -55,6 +67,10 @@ async function startStalledStreamServer() {
         origin: `http://127.0.0.1:${address.port}`,
         activeRequests,
         requestCount: () => requestCount,
+        /** From now on the channel sends nothing, its response still open. */
+        stall: () => {
+            stalled = true;
+        },
         close: async () => {
             // Also clean up an intentionally leaked request in the red run.
             server.closeAllConnections();
@@ -107,8 +123,8 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
 
             const video = page.locator('app-web-player-view video');
             await expect(video).toHaveCount(1);
-            // Stuck at 0 once (24 Dec 2026), « Received: 0 » alone: it now says
-            // whether the player waits for data, for « play », or failed.
+            // A failure says whether the player waits for data, for « play »,
+            // or failed.
             await expect
                 .poll(async () => {
                     const state = await video.evaluate(
@@ -133,8 +149,9 @@ test('@playback @electron switching away from a stalled MPEG-TS channel closes i
                           });
                 })
                 .toBe('playing');
-            // The server has stopped sending, playback has exhausted its buffer,
-            // and the HTTP response is still open when we switch channels.
+            // The server stops sending, playback exhausts its buffer, and the
+            // HTTP response is still open when we switch channels.
+            fixture.stall();
             await expect
                 .poll(() =>
                     video.evaluate(

@@ -53,12 +53,19 @@
                 [showProgramInfoButton]="true"
                 [showDetailsContextMenu]="supportsEpgMapping"
                 [isFavorite]="isFavoriteShown(item)"
+                [version]="versionOf(item)"
+                (versionClicked)="versionMenu.open(item, $event)"
                 (clicked)="playClicked.emit(item)"
                 (keyboardActivated)="playbackRequested.emit(item)"
                 (favoriteToggled)="toggleFavorite($event, item)"
                 (contextMenuRequested)="onChannelContextMenu(item, $event)"
             />
         </cdk-virtual-scroll-viewport>
+
+        <app-live-version-menu
+            #versionMenu
+            (chosen)="versionChosen.emit($event)"
+        />
 
         <app-channel-context-menu
             [showMapEpg]="true"

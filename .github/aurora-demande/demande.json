@@ -1,68 +1,102 @@
 {
- "source": "b0a91bd0cb0452a88c2199f96c4b3debc0ed2beb",
+ "source": "ac0887b4bb0166129b6ae3e29d085bf546946738",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "epg-queue.service.spec.ts",
+  "fausses-programmes.cjs",
+  "programmes-geste.json"
  ],
- "base": "bd39e913938f06100f77a6e9f37a061d72aa8ac9",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
    "images": [
-    "ab-films-fiche-quitter.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-1-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "ab-nouveautes-retour.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-1-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-1-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": []
+    "programmes-categorie.png"
+   ],
+   "machine": 1
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "programmes-geste-ancien",
+   "e2e": "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "programmes-categorie.png"
+   ],
+   "machine": 2,
+   "nom": "l’ancien code : les tuiles attendent le fournisseur, deux par deux",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
+    "de": 101,
+    "a": 102
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "tools/aurora-speed/measure-programmes.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "programmes-categorie-1",
+    "specs": [
+     "tools/aurora-speed/measure-programmes.test.cjs"
+    ],
+    "tombe": "une catégorie : sa liste, puis le premier programme",
+    "dit": "une tuile sans programme compte comme venue au clic"
+   },
+   {
+    "id": "programmes-categorie-2",
+    "specs": [
+     "tools/aurora-speed/measure-programmes.test.cjs"
+    ],
+    "tombe": "une catégorie : sa liste, puis le premier programme",
+    "dit": "« tous » lit la moitié des tuiles"
+   },
+   {
+    "id": "programmes-categorie-3",
+    "specs": [
+     "tools/aurora-speed/measure-programmes.test.cjs"
+    ],
+    "tombe": "une catégorie sans sa liste",
+    "dit": "moins de six programmes à l’écran passe pour un bon temps"
+   },
+   {
+    "id": "programmes-categorie-4",
+    "specs": [
+     "tools/aurora-speed/measure-programmes.test.cjs"
+    ],
+    "tombe": "une catégorie sans sa liste",
+    "dit": "une liste jamais venue passe pour un bon temps"
+   },
+   {
+    "id": "programmes-categorie-5",
+    "specs": [
+     "tools/aurora-speed/measure-programmes.test.cjs"
+    ],
+    "tombe": "une catégorie sans sa liste",
+    "dit": "une catégorie ratée, et les deux autres jugées quand même"
+   },
+   {
+    "id": "programmes-categorie-6",
+    "specs": [
+     "tools/aurora-speed/measure-programmes.test.cjs"
+    ],
+    "tombe": "le verrou lit le milieu des trois catégories",
+    "dit": "la pire catégorie au lieu du milieu"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
+   "tools/aurora-speed/measure-programmes.cjs",
+   "tools/aurora-speed/measure-programmes.test.cjs",
+   "tools/aurora-speed/programmes-dans-la-page.cjs"
+  ]
  }
 }

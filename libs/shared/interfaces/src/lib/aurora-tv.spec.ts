@@ -10,10 +10,12 @@ const film = { url: 'http://provider.test/movie/u/p/42.mkv', title: 'Le film' };
 
 describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the TV)', () => {
     it('reads the three things a phone asks: find the TVs, send a queue, press a button', () => {
-        expect(parseAuroraTvRequest({ id: 'tel-1', kind: 'discover' })).toEqual({
-            id: 'tel-1',
-            kind: 'discover',
-        });
+        expect(parseAuroraTvRequest({ id: 'tel-1', kind: 'discover' })).toEqual(
+            {
+                id: 'tel-1',
+                kind: 'discover',
+            }
+        );
         expect(
             parseAuroraTvRequest({
                 id: 'tel-2',
@@ -36,6 +38,17 @@ describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the T
             expect(
                 parseAuroraTvRequest({ id: 'tel-3', kind: 'control', control })
             ).toEqual({ id: 'tel-3', kind: 'control', control });
+    });
+
+    it('reads « Continuer ici », and nothing more of it (idea 174)', () => {
+        expect(
+            parseAuroraTvRequest({
+                id: 'tel-5',
+                kind: 'take-film',
+                control: { type: 'stop' },
+                url: 'file:///C:/x',
+            })
+        ).toEqual({ id: 'tel-5', kind: 'take-film' });
     });
 
     it('keeps only what it knows of a control (no extra field reaches the TV)', () => {
@@ -64,25 +77,78 @@ describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the T
             { id: 'tel-1', kind: 'control' },
             { id: 'tel-1', kind: 'control', control: { type: 'volume' } },
             { id: 'tel-1', kind: 'control', control: { type: 'seek-by' } },
-            { id: 'tel-1', kind: 'control', control: { type: 'seek-to', seconds: Number.NaN } },
-            { id: 'tel-1', kind: 'control', control: { type: 'seek-to', seconds: '10' } },
+            {
+                id: 'tel-1',
+                kind: 'control',
+                control: { type: 'seek-to', seconds: Number.NaN },
+            },
+            {
+                id: 'tel-1',
+                kind: 'control',
+                control: { type: 'seek-to', seconds: '10' },
+            },
             { id: 'tel-1', kind: 'start' },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: [] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: '', queue: [film] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'x'.repeat(257), queue: [film] } },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue: [] },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: '', queue: [film] },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: 'x'.repeat(257), queue: [film] },
+            },
             { id: 'tel-1', kind: 'start', start: { queue: [film] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: film } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: [null] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: [{ title: 'x' }] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: [{ url: 'file:///C:/secret.txt', title: 'x' }] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: [{ url: 'javascript:alert(1)', title: 'x' }] } },
-            { id: 'tel-1', kind: 'start', start: { deviceId: 'tv-1', queue: [{ url: film.url }] } },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue: film },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue: [null] },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue: [{ title: 'x' }] },
+            },
             {
                 id: 'tel-1',
                 kind: 'start',
                 start: {
                     deviceId: 'tv-1',
-                    queue: Array.from({ length: AURORA_TV_MAX_QUEUE + 1 }, () => film),
+                    queue: [{ url: 'file:///C:/secret.txt', title: 'x' }],
+                },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: {
+                    deviceId: 'tv-1',
+                    queue: [{ url: 'javascript:alert(1)', title: 'x' }],
+                },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue: [{ url: film.url }] },
+            },
+            {
+                id: 'tel-1',
+                kind: 'start',
+                start: {
+                    deviceId: 'tv-1',
+                    queue: Array.from(
+                        { length: AURORA_TV_MAX_QUEUE + 1 },
+                        () => film
+                    ),
                 },
             },
         ])
@@ -90,7 +156,11 @@ describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the T
     });
 
     it('a run starts at the episode asked, and the TV list picks an episode (C272 a, Hugo, 1 Dec. 2026 at 13:49)', () => {
-        const queue = [film, { ...film, title: 'É2' }, { ...film, title: 'É3' }];
+        const queue = [
+            film,
+            { ...film, title: 'É2' },
+            { ...film, title: 'É3' },
+        ];
         expect(
             parseAuroraTvRequest({
                 id: 'tel-6',
@@ -100,8 +170,11 @@ describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the T
         ).toEqual({ deviceId: 'tv-1', queue, index: 2 });
         // No index: none is invented.
         expect(
-            parseAuroraTvRequest({ id: 'tel-7', kind: 'start', start: { deviceId: 'tv-1', queue } })
-                ?.start
+            parseAuroraTvRequest({
+                id: 'tel-7',
+                kind: 'start',
+                start: { deviceId: 'tv-1', queue },
+            })?.start
         ).not.toHaveProperty('index');
         expect(
             parseAuroraTvRequest({
@@ -109,13 +182,25 @@ describe('parseAuroraTvRequest (C249 b — what a phone may ask the PC for the T
                 kind: 'control',
                 control: { type: 'episode', index: 4, seconds: 9 },
             })
-        ).toEqual({ id: 'tel-8', kind: 'control', control: { type: 'episode', index: 4 } });
+        ).toEqual({
+            id: 'tel-8',
+            kind: 'control',
+            control: { type: 'episode', index: 4 },
+        });
         for (const index of [-1, 1.5, '1', null, AURORA_TV_MAX_QUEUE])
             expect(
-                parseAuroraTvRequest({ id: 'tel-9', kind: 'control', control: { type: 'episode', index } })
+                parseAuroraTvRequest({
+                    id: 'tel-9',
+                    kind: 'control',
+                    control: { type: 'episode', index },
+                })
             ).toBeNull();
         expect(
-            parseAuroraTvRequest({ id: 'tel-9', kind: 'control', control: { type: 'episode' } })
+            parseAuroraTvRequest({
+                id: 'tel-9',
+                kind: 'control',
+                control: { type: 'episode' },
+            })
         ).toBeNull();
         // An index past the run, or not a whole number, refuses the whole start.
         for (const index of [3, -1, 0.5, '0'])

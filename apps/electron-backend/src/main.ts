@@ -41,12 +41,6 @@ import {
     extractPlaylistOpenRequestsFromArgv,
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
-import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
-import {
-    registerHostedServerEvents,
-    restoreHostedServer,
-    stopHostedServerOnQuit,
-} from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
 // Before the first window: Windows drops a notification from an app id it
@@ -116,7 +110,6 @@ export default class Main {
         redirectMovedPictures(keptMovedSites());
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
-        registerHostedServerEvents(() => App.mainWindow);
 
         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
             load: () =>
@@ -156,15 +149,6 @@ export default class Main {
             .catch(() => undefined)
             .then(() => deferred.trigger())
             .catch(() => undefined);
-        // Beside the page, never ahead of it: waited for, the phone's server
-        // kept the window hidden until its process answered (20 s at most).
-        // The page needs none of it: Settings reads its state again every
-        // 3 s, and what the page hands it is kept until it is ready.
-        if (store.get(HOSTED_SERVER_ENABLED, false)) {
-            restoreHostedServer().catch((error: unknown) =>
-                console.error("The phone's server could not start:", error)
-            );
-        }
         await loadingMainWindow;
         // No update check at startup: Aurora has no automatic updates
         // (Hugo #434, 16 Nov 2026 at 23:35).
@@ -248,7 +232,6 @@ function startApp(): void {
             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
         tearDown: () => {
             // Nothing to tear down when the deferred group never loaded.
-            stopHostedServerOnQuit();
             deferredEvents?.module?.shutdownDeferredServices();
         },
         onWindowCreated: (listener) =>

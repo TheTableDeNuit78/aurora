@@ -3,6 +3,7 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
+    fillLiveSidebarListSearch,
     launchElectronApp,
     resetMockServers,
     test,
@@ -21,6 +22,8 @@ import {
 // fois ; si le flux tombe, le lecteur passe tout seul sur la jumelle ». The
 // `jumelles` portal sends three « FR - FRANCE 2 » and two « FR - TF1 » over
 // two categories of four, and the first FRANCE 2's own stream is down (404).
+// Idea 44 (23 Dec 2026): its « CANAL+ HD » and « CANAL+ 4K », filed apart, are
+// one line too, with a button that changes the version.
 // ---------------------------------------------------------------------------
 
 const rootTiles = (page: Page) =>
@@ -74,22 +77,38 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
             await configureLiveFormat(page, 'html5', 'ts');
             await openJumelles(page);
 
-            // Eight channels, five names; CANAL+ HD and 4K are two. (A tile
-            // says the « FR - » tag as « FR ».)
+            // Eight rows, five names, four channels: CANAL+ HD and 4K are
+            // one, its HD version first. (A tile says the « FR - » tag as
+            // « FR ».)
             await expect
                 .poll(() => tileNames(page), { timeout: 30_000 })
-                .toEqual([
-                    'FR CANAL+ 4K',
-                    'FR CANAL+ HD',
-                    'FR FRANCE 2',
-                    'FR M6',
-                    'FR TF1',
-                ]);
-            await expect.poll(() => resultCount(page)).toBe(5);
+                .toEqual(['FR CANAL+ HD', 'FR FRANCE 2', 'FR M6', 'FR TF1']);
+            await expect.poll(() => resultCount(page)).toBe(4);
+            // The only button: the others have a single version.
+            const tileVersion = rootTiles(page).getByTestId('channel-version');
+            await expect(tileVersion).toHaveText(['HD']);
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: testInfo.outputPath('direct-jumelles-tout.png'),
             });
+            // Its menu opens under it and plays nothing by itself.
+            const versionOptions = page.getByTestId('live-version-option');
+            await tileVersion.click();
+            await expect(versionOptions).toHaveText([
+                '4K Catchup available — 3 days',
+                'HD',
+            ]);
+            await expect(versionOptions.nth(1)).toHaveAttribute(
+                'aria-checked',
+                'true'
+            );
+            await page.screenshot({
+                path: testInfo.outputPath('direct-version-menu.png'),
+                animations: 'disabled',
+            });
+            await page.keyboard.press('Escape');
+            await expect(versionOptions).toHaveCount(0);
+            await expect(page.locator('app-web-player-view')).toHaveCount(0);
 
             // Within a category, a name once too: 3 of 4, then 4 of 4.
             await expect
@@ -125,7 +144,7 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
                     `app-workspace-context-panel .category-item[data-category-id="${second.id}"]`
                 )
                 .click();
-            await expect(rootTiles(page)).toHaveCount(5, {
+            await expect(rootTiles(page)).toHaveCount(4, {
                 timeout: 30_000,
             });
             const streams: { id: string; status: number }[] = [];
@@ -171,9 +190,56 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
                 path: testInfo.outputPath('direct-jumelle-reprend.png'),
             });
 
+            // Idea 44: the 4K of CANAL+, filed in the other category, chosen
+            // on its row beside the player: it plays, and the row, still in
+            // its place, now says 4K.
+            const rows = page.locator('app-channel-list-item');
+            await expect(rows).toHaveCount(3);
+            const canal = rows.filter({ hasText: 'FR - CANAL+' });
+            const rowVersion = canal.getByTestId('channel-version');
+            await expect(rowVersion).toHaveText('HD');
+            await rowVersion.click();
+            await versionOptions.filter({ hasText: '4K' }).click();
+            await expect
+                .poll(() => streams, { timeout: 60_000 })
+                .toContainEqual({ id: '10005', status: 200 });
+            await expectLiveFormatPlaying(page, 'html5');
+            await expect(rowVersion).toHaveText('4K');
+            await expect(rows).toHaveCount(3);
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-version-choisie.png'),
+            });
+
+            // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at
+            // 22:49): over every channel, « 4k » finds that 4K; the HD chosen
+            // on the line found plays, and the line says it.
+            await page
+                .locator(
+                    'app-workspace-context-panel .category-item[aria-current="true"]:visible'
+                )
+                .click();
+            await expect(rows).toHaveCount(4);
+            await fillLiveSidebarListSearch(page, '4k');
+            await expect(rows).toHaveCount(1);
+            await expect(rowVersion).toHaveText('4K');
+            await rowVersion.click();
+            await versionOptions.filter({ hasText: 'HD' }).click();
+            await expect
+                .poll(() => streams, { timeout: 60_000 })
+                .toContainEqual({ id: '10003', status: 200 });
+            await expectLiveFormatPlaying(page, 'html5');
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-recherche-version.png'),
+            });
+            await expect(rowVersion).toHaveText('HD');
+            await expect(rows).toHaveCount(1);
+            await fillLiveSidebarListSearch(page, '');
+
             // Defect (n), seen by the fifth window on 23 Nov 2026 at 05:07:
             // the guide's « All channels » listed each twin, where Direct
-            // shows one tile. It lists the five channels Direct shows.
+            // shows one tile. It lists the four channels Direct shows.
             const shortcut = page.getByTestId('xtream-epg-guide');
             await expect(shortcut).toBeEnabled({ timeout: 30_000 });
             await shortcut.click();
@@ -198,9 +264,9 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
                             (cell) => cell.getAttribute('aria-label') ?? ''
                         )
                     );
-            await expect.poll(guideNames, { timeout: 30_000 }).toHaveLength(5);
+            await expect.poll(guideNames, { timeout: 30_000 }).toHaveLength(4);
             const names = await guideNames();
-            expect(new Set(names).size).toBe(5);
+            expect(new Set(names).size).toBe(4);
             expect(names.filter((name) => /FRANCE 2/u.test(name))).toHaveLength(
                 1
             );

@@ -132,6 +132,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
+        method: 'dbGetAppPlaylist',
+        args: [playlistId, undefined, true],
+        channel: 'DB_GET_APP_PLAYLIST',
+        forwardedArgs: [playlistId, true],
+    },
+    {
         method: 'dbGetAppPlaylistFavoriteChannels',
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
