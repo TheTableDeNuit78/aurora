@@ -85,6 +85,20 @@ export class HeldGridRows {
         return true;
     }
 
+    /**
+     * The same cards, `to` a row now for `from`: the browser put them there
+     * (`grid-resizes.ts`). The whole rows they make stay held.
+     */
+    turn(from: number, to: number, look: string): void {
+        const { held } = this;
+        if (!held) return;
+        const { rows, items } = held;
+        const cards = Math.min(items.length, rows.end * from);
+        const whole = cards === items.length ? Math.ceil : Math.floor;
+        const start = Math.ceil((rows.start * from) / to);
+        this.held = { ...held, rows: { start, end: whole(cards / to) }, look };
+    }
+
     clear(): void {
         this.held = null;
     }

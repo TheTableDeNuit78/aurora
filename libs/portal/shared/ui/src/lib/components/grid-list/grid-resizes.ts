@@ -1,6 +1,11 @@
 import { GRID_REST_MS, GridRest } from './grid-held-rows';
-import { gridLook, gridRowAt, GridRowsLayout } from './grid-near-rows';
-import { gridTopLine } from './grid-top-title';
+import {
+    gridLook,
+    gridRowAt,
+    GridRowsLayout,
+    GridRowsWindow,
+} from './grid-near-rows';
+import { gridTopLine, gridTopTitleCard } from './grid-top-title';
 import { gridCards } from './grid-window';
 
 type GridLook = Pick<GridRowsLayout, 'look' | 'columns'>;
@@ -16,6 +21,7 @@ export interface GridResized {
     /** The rows as drawn; null until they are read for this very page. */
     readonly drawn: () => GridRowsLayout | null;
     readonly titleAtTop: () => GridTitleAtTop | null;
+    readonly window: () => GridRowsWindow;
     /** The place of each card on the page, in their order. */
     readonly cells: () => readonly { readonly at: number }[];
     readonly measure: () => void;
@@ -42,9 +48,17 @@ export function gridShape({ look, columns }: GridLook): string {
     return [columns, ...look.split('|').slice(1)].join('|');
 }
 
-/** Drawn as `before`, its columns only wider or narrower since. */
-function isStretched(
+/**
+ * Whether the browser alone, since `before`, puts each card where it will be:
+ * wider or narrower in its row, or in other columns when every row is there
+ * from the first. Below rows not drawn, a card would then be in a row that is
+ * not its own. Never in a page made so much larger that the cards there end
+ * before the screen does, in covers of another size (nothing is dragged), nor
+ * without a box.
+ */
+function areCardsInPlace(
     before: GridLook,
+    { parts, spacers }: GridRowsWindow,
     host: HTMLElement,
     grid: HTMLElement
 ): boolean {
@@ -52,7 +66,15 @@ function isStretched(
     const cards = gridCards(grid);
     if (!view || !cards.length) return false;
     const now = gridLook(host, view.getComputedStyle(grid), cards);
-    return now.look !== before.look && gridShape(now) === gridShape(before);
+    const { columns } = before;
+    if (now.look === before.look) return false;
+    if (gridShape({ ...now, columns }) !== gridShape(before)) return false;
+    const last = cards[cards.length - 1].getBoundingClientRect();
+    if (!last.height) return false;
+    const missing = spacers[spacers.length - 1] > 0;
+    const { bottom } = host.getBoundingClientRect();
+    if (missing && last.bottom < bottom) return false;
+    return now.columns === columns || (parts.length === 1 && !parts[0].start);
 }
 
 /**
@@ -61,7 +83,7 @@ function isStretched(
  * 5-FILMS-COLONNE-TIREE-A-COUP-F6: the column beside the grid dragged, at each
  * pixel the rows kept were dropped, every card measured again and the page
  * drawn anew: a frame of 38 to 69 ms on Films (25 Dec 2026). The browser
- * stretches the cards alone; they are read once it is over.
+ * places the cards alone; they are read once it is over.
  *
  * Narrower cards are less tall: the rows above would take the title at the top
  * away (32px in the 4th row, for 40px), and the browser's scroll anchoring let
@@ -70,7 +92,8 @@ function isStretched(
 export class GridResizes {
     private observer: ResizeObserver | null = null;
     private watched: HTMLElement | null = null;
-    private stretched: ReturnType<typeof setTimeout> | undefined;
+    /** Set while the cards wait to be read. */
+    private waiting: ReturnType<typeof setTimeout> | null = null;
     private held: GridTitleAtTop | null = null;
     /** Where the list was put for it: anywhere else, a hand scrolled. */
     private heldAt = 0;
@@ -91,43 +114,71 @@ export class GridResizes {
     }
 
     stop(): void {
-        clearTimeout(this.stretched);
+        if (this.waiting) clearTimeout(this.waiting);
         this.observer?.disconnect();
     }
 
-    /** The title held, to be put back once the rows are read; then no more. */
-    release(): GridTitleAtTop | null {
-        const { held } = this;
-        this.held = null;
-        return held;
+    /**
+     * The wait is over, the cards just read: the title to put back at the
+     * top, if any. Null when nothing waited.
+     */
+    release(): { readonly title: GridTitleAtTop | null } | null {
+        if (!this.waiting) return null;
+        clearTimeout(this.waiting);
+        this.waiting = null;
+        return { title: this.held };
     }
 
-    /** Scrolled by a hand meanwhile: that title is let go. */
+    /**
+     * Scrolled by a hand meanwhile: the title now there is the one held. Read
+     * on the page, before the cards are: the heights known are still those of
+     * before the drag. Near its end, a page less tall takes the list up with
+     * it: no hand did, the title held stays.
+     */
     scrolled(): void {
-        if (Math.abs(this.host.scrollTop - this.heldAt) >= 1) this.held = null;
+        const { host, watched, rows } = this;
+        if (!this.waiting || !watched) return;
+        const end = host.scrollHeight - host.clientHeight;
+        this.heldAt = Math.min(this.heldAt, end);
+        // The end is told in whole pixels: one of them is no move.
+        if (Math.abs(host.scrollTop - this.heldAt) <= 1) return;
+        this.heldAt = host.scrollTop;
+        const card = gridTopTitleCard(host, watched);
+        const cell = card && rows.cells()[gridCards(watched).indexOf(card)];
+        const line = gridTopLine(host);
+        this.held =
+            cell && line !== null
+                ? {
+                      place: cell.at,
+                      above: line - card.getBoundingClientRect().top,
+                  }
+                : null;
     }
 
     private resized(): void {
-        clearTimeout(this.stretched);
         const { host, watched, rows } = this;
         const before = rows.drawn();
-        if (before && watched && isStretched(before, host, watched)) {
-            this.held ??= rows.titleAtTop();
+        if (
+            before &&
+            watched &&
+            areCardsInPlace(before, rows.window(), host, watched)
+        ) {
+            if (this.waiting) clearTimeout(this.waiting);
+            else this.held = rows.titleAtTop();
             this.hold();
             // Nor does a row join: it would have them all read, each time.
             this.rest.moved();
-            this.stretched = setTimeout(rows.measure, GRID_REST_MS);
+            this.waiting = setTimeout(rows.measure, GRID_REST_MS);
         } else rows.measure();
     }
 
     /** One card's box read, just laid out: before the frame is painted. */
     private hold(): void {
         const { host, held, watched, rows } = this;
-        if (!held || !watched) return;
-        const at = rows.cells().findIndex((cell) => cell.at === held.place);
-        const box = gridCards(watched)[at]?.getBoundingClientRect();
+        const at = rows.cells().findIndex((cell) => cell.at === held?.place);
+        const box = watched && gridCards(watched)[at]?.getBoundingClientRect();
         const line = gridTopLine(host);
-        if (box && line !== null) {
+        if (held && box && line !== null) {
             const off = box.top + Math.min(held.above, box.height - 1) - line;
             if (Math.abs(off) >= 0.5) host.scrollTop += off;
         }

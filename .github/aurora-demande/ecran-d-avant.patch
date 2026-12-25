@@ -97,7 +97,7 @@ index ad91d77..f70be54 100644
      } catch {
          /* As on a first launch. */
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts
-index dc3132b..f273816 100644
+index 309068d..f273816 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts
 @@ -98,7 +98,7 @@ export class ContextForeignHiddenChipComponent {
@@ -109,6 +109,41 @@ index dc3132b..f273816 100644
      });
  
      constructor() {
+@@ -113,7 +113,7 @@ export class ContextForeignHiddenChipComponent {
+             const later = setTimeout(() =>
+                 this.countHidden(request, shown).then(
+                     (count) => {
+-                        if (current && count !== null) {
++                        if (current) {
+                             this.every.keepForeignHidden(request.key, count);
+                         }
+                     },
+@@ -128,14 +128,11 @@ export class ContextForeignHiddenChipComponent {
+         });
+     }
+ 
+-    /**
+-     * The count, 0 where no list of hidden ones can be read. Null when nothing
+-     * was counted: the first import failed, the base has no category yet.
+-     */
++    /** The count, 0 where no list of hidden ones can be read. */
+     private async countHidden(
+         request: CategoryListRequest,
+         shown: object
+-    ): Promise<number | null> {
++    ): Promise<number> {
+         if (this.runtime.supportsXtreamSqliteDataSource) {
+             const [rows, saved] = await Promise.all([
+                 this.every.read(request, shown),
+@@ -143,8 +140,6 @@ export class ContextForeignHiddenChipComponent {
+                     xtreamCategoryLanguageExceptionsKey(request.playlistId)
+                 ),
+             ]);
+-            const never = this.every.foreignHidden(request.key) === null;
+-            if (never && !rows.length) return null;
+             const shownByHand = new Set(
+                 parseXtreamCategoryLanguageExceptions(saved)
+                     .filter((row) => row.categoryType === request.type)
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
 index 845a778..31a5cc2 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts

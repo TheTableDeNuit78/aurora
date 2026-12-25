@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 2a228d9..f5cac35 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -350,7 +350,7 @@ function gesteDansLaPage({
+             });
+         return new Promise((fin) => {
+             const PAS = 30;
+-            const SUITE = 300;
++            const SUITE = 0;
+             const images = [];
+             const suites = [];
+             let ecart = 0;

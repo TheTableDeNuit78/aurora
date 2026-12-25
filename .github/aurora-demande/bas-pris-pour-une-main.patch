@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
+index 006ce7f..3f0e86b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
+@@ -139,7 +139,6 @@ export class GridResizes {
+         const { host, watched, rows } = this;
+         if (!this.waiting || !watched) return;
+         const end = host.scrollHeight - host.clientHeight;
+-        this.heldAt = Math.min(this.heldAt, end);
+         // The end is told in whole pixels: one of them is no move.
+         if (Math.abs(host.scrollTop - this.heldAt) <= 1) return;
+         this.heldAt = host.scrollTop;

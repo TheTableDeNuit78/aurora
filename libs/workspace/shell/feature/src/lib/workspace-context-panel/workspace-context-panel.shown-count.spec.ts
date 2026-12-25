@@ -190,6 +190,12 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
             return seen()[0];
         };
         const series = 'playlist-1\nseries';
+        // Its first import failed: a base without a category counted none.
+        everyCategory.mockResolvedValue([]);
+        expect(keptOn('series')).toBe(true);
+        await settle();
+        expect(every.foreignHidden(series)).toBeNull();
+        expect(keptOn('vod')).toBe(false);
         everyCategory.mockResolvedValue([{ id: 1, name: 'DE | Krimi' }]);
         expect(keptOn('series')).toBe(true);
         await settle();

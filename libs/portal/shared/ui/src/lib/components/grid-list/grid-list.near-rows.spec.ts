@@ -162,6 +162,11 @@ describe('GridListComponent, the rows near the screen', () => {
         host.dispatchEvent(new Event('scroll'));
         await render();
     };
+    /** The cards are read once the column beside them is dragged no more. */
+    const dragOver = async () => {
+        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+        await render();
+    };
     /** Down the whole list, a screen at a time: every row was drawn once. */
     const readAll = async () => {
         for (let top = 0; top < OFFSET + total(); top += VIEWPORT) {
@@ -201,6 +206,9 @@ describe('GridListComponent, the rows near the screen', () => {
             host.scrollTop = to.top ?? 0;
         }) as typeof host.scrollTo;
         Object.defineProperty(host, 'clientHeight', { value: VIEWPORT });
+        Object.defineProperty(host, 'scrollHeight', {
+            get: () => OFFSET + total(),
+        });
         host.getBoundingClientRect = () => rect(0, VIEWPORT);
     }
 
@@ -306,6 +314,7 @@ describe('GridListComponent, the rows near the screen', () => {
 
     afterEach(() => {
         localStorage.removeItem(GRID_WINDOW_KILL_SWITCH_KEY);
+        document.documentElement.removeAttribute('data-cover-size');
         globalThis.ResizeObserver = realObserver;
         jest.restoreAllMocks();
     });
@@ -474,15 +483,32 @@ describe('GridListComponent, the rows near the screen', () => {
             await renamed(place + 1);
             await rest();
             expect(laidOut()).toEqual([card(place + 1)]);
+            // Nor has a title there a place to be held at.
+            const put = host.scrollTop;
+            layout.width = 599;
+            FakeResizeObserver.resized();
+            expect(host.scrollTop).toBe(put);
+            layout.width = 600;
             layout.hidden = false;
             FakeResizeObserver.resized();
             await rest();
             expect(laidOut()).toEqual([]);
 
-            // Other columns: what they remember is another height.
+            // The column dragged until the cards are five a row. Every row
+            // is there from the first: the browser puts each card where it
+            // will be, none is built again, 40 at the top stays there.
+            const all = cards();
+            const at = topOf(40);
+            expect(at).toBeLessThan(LINE);
             layout.columns = 5;
             FakeResizeObserver.resized();
-            expect(laidOut()).toEqual(cards());
+            expect(laidOut()).toEqual([]);
+            expect(topOf(40)).toBe(at);
+            await dragOver();
+            // What they remember is another height.
+            expect(laidOut()).toEqual(all);
+            expect(cards()).toEqual(all);
+            expect(topOf(40)).toBe(at);
         } finally {
             // It calls its own off while the window still can.
             fixture.destroy();
@@ -673,8 +699,8 @@ describe('GridListComponent, the rows near the screen', () => {
     ])(
         'keeps it too when the window alone changes the columns%s',
         async (_far, focused, from) => {
-            await open(movies(300, from));
-            await readAll();
+            // The first rows are not there: nothing waits.
+            await openKnown(movies(300, from));
             if (focused !== null) {
                 await scrollTo(OFFSET + trueTop(focused));
                 card(focused).focus();
@@ -700,10 +726,27 @@ describe('GridListComponent, the rows near the screen', () => {
 
         layout.columns = 6;
         FakeResizeObserver.resized();
+        await dragOver();
 
         expect(host.scrollTop).toBe(0);
         expect(places()[0]).toBe(0);
         expect(cards().length % 6).toBe(0);
+
+        // Covers of another size, chosen there: nothing is dragged, they are
+        // read at once.
+        document.documentElement.dataset['coverSize'] = 'large';
+        layout.columns = 5;
+        laidOut = [];
+        FakeResizeObserver.resized();
+        expect(laidOut.length).toBeGreaterThan(0);
+        expect(cards().length % 5).toBe(0);
+
+        // At once too in a window made so wide that they end on the screen.
+        await scrollTo(OFFSET + 200);
+        const few = cards().length;
+        layout.columns = 20;
+        FakeResizeObserver.resized();
+        expect(cards().length).toBeGreaterThan(few);
     });
 
     it('leaves the cards alone while the column beside them is dragged', async () => {
@@ -728,8 +771,7 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(laidOut).toEqual([]);
         expect(cards()).toEqual(before);
 
-        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
-        await render();
+        await dragOver();
 
         // Over: they are measured once, and none is built again.
         expect(laidOut.length).toBeGreaterThan(0);
@@ -737,18 +779,36 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(topOf(160)).toBe(LINE - 40);
         expect(total()).toBe(trueTop(300) - GAP - 75 * layout.shorter);
 
-        // Scrolled before they are read: never brought back to that title.
+        // Scrolled before they are read: the list stays where the hand left
+        // it, though the heights known are those of before.
         layout.width = 590;
+        layout.shorter = 8;
         FakeResizeObserver.resized();
-        await scrollTo(OFFSET + 3000);
-        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
-        await render();
-        expect(host.scrollTop).toBe(OFFSET + 3000);
+        const from = topOf(164);
+        await scrollTo(host.scrollTop + 300);
+        await dragOver();
+        expect(topOf(164)).toBe(from - 300);
 
-        // Another number of columns waits for nothing, as before.
-        layout.columns = 5;
+        // Near its end, the page less tall takes the list up with it, and the
+        // event of that comes before the cards' new size: no hand did it.
+        layout.cuts = true;
+        await scrollTo(OFFSET + total() - VIEWPORT - 200);
+        const near = topOf(288);
+        expect(near).toBeLessThan(LINE);
+        expect(topOf(292)).toBeGreaterThan(LINE);
+        layout.width = 580;
+        layout.shorter = 9;
         FakeResizeObserver.resized();
-        expect(cards().length).toBeLessThan(75);
+        expect(topOf(288)).toBe(near);
+        const lower = host.scrollTop;
+        layout.width = 570;
+        layout.shorter = 13;
+        host.dispatchEvent(new Event('scroll'));
+        expect(host.scrollTop).toBeLessThan(lower);
+        FakeResizeObserver.resized();
+        expect(topOf(288)).toBe(near);
+        await dragOver();
+        expect(topOf(288)).toBe(near);
     });
 
     it('leaves the list where it is when they are asked for down the page', async () => {

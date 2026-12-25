@@ -291,7 +291,7 @@ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
     return grid.getBoundingClientRect().top - hostTop + host.scrollTop;
 }
 
-/** What the grid looks like now: the width of its columns, the cards' look. */
+/** What the grid looks like now: its columns' width, its covers' size, its look. */
 export function gridLook(
     host: HTMLElement,
     { gridTemplateColumns }: CSSStyleDeclaration,
@@ -300,6 +300,7 @@ export function gridLook(
     return {
         look: [
             gridTemplateColumns,
+            host.ownerDocument.documentElement.dataset['coverSize'],
             ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
         ].join('|'),
         columns: countColumns(gridTemplateColumns, cards),

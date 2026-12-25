@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 85f3f15..0f5309a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -300,7 +300,6 @@ export function gridLook(
+     return {
+         look: [
+             gridTemplateColumns,
+-            host.ownerDocument.documentElement.dataset['coverSize'],
+             ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
+         ].join('|'),
+         columns: countColumns(gridTemplateColumns, cards),

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 2f765b2..2e272f1 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -330,7 +330,7 @@ export function createGridRows<T extends object>(
+             }
+             const title = waited ? waited.title : titleAtTop();
+             if (waited) {
+-                held?.turn(before.columns, seen.columns, gridShape(seen));
++                held?.clear();
+             }
+             layout.set(seen);
+             if (title) bring(title.place, title.above);

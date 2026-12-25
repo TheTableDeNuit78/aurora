@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
+index 006ce7f..ef3bba0 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
+@@ -74,7 +74,7 @@ function areCardsInPlace(
+     const missing = spacers[spacers.length - 1] > 0;
+     const { bottom } = host.getBoundingClientRect();
+     if (missing && last.bottom < bottom) return false;
+-    return now.columns === columns || (parts.length === 1 && !parts[0].start);
++    return now.columns === columns && parts.length > 0;
+ }
+ 
+ /**

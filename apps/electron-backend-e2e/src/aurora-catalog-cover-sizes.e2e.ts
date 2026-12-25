@@ -459,19 +459,26 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
             // of 38 to 69 ms). The cards stretch alone, less tall when they are
             // narrower: the title at the top stays where it is all the same.
             await test.step('the categories column dragged keeps every card, and the title at the top', async () => {
-                const anchor = await halfHideRow(grid, 12);
                 // At rest the rows missing join, one by one: until the last.
+                // Before the 12th is looked for too: a few of them there, half
+                // a screen further showed no new card, and it was not found.
                 let known = -1;
-                await expect
-                    .poll(
-                        async () => {
-                            const before = known;
-                            known = await grid.locator('mat-card').count();
-                            return known === before;
-                        },
-                        { intervals: [1_000], timeout: 60_000 }
-                    )
-                    .toBe(true);
+                const allThere = async () => {
+                    known = -1;
+                    await expect
+                        .poll(
+                            async () => {
+                                const before = known;
+                                known = await grid.locator('mat-card').count();
+                                return known === before;
+                            },
+                            { intervals: [1_000], timeout: 60_000 }
+                        )
+                        .toBe(true);
+                };
+                await allThere();
+                const anchor = await halfHideRow(grid, 12);
+                await allThere();
                 const before = await titleAtTop(grid, anchor.key);
                 expect(before.key).toBe(anchor.key);
 
@@ -499,10 +506,24 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 });
                 const column = page.locator('aside.context-panel--showcase');
                 const handle = column.locator(':scope > .resize-handle');
-                for (const [way, width] of [
-                    [by, 260 + by],
-                    [-by, 260],
-                ]) {
+                // Then 160px, where a column of cards goes, and comes back:
+                // no card is built again either.
+                const columns = () =>
+                    grid.evaluate(
+                        (host) =>
+                            getComputedStyle(
+                                host.querySelector(
+                                    ':scope > .grid-list__grid'
+                                ) as Element
+                            ).gridTemplateColumns.split(' ').length
+                    );
+                const drawn = await columns();
+                for (const [way, width, photo] of [
+                    [by, 260 + by, 'colonne-tiree'],
+                    [-by, 260, 'colonne-ramenee'],
+                    [160, 420, 'colonne-rangees-refaites'],
+                    [-160, 260, 'colonne-rangees-rendues'],
+                ] as const) {
                     const at = await box(handle);
                     const x = Math.round(at.x + at.width / 2);
                     const y = Math.round(
@@ -573,13 +594,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     });
                     await frames(page);
                     await page.screenshot({
-                        path: test
-                            .info()
-                            .outputPath(
-                                way === by
-                                    ? 'colonne-tiree.png'
-                                    : 'colonne-ramenee.png'
-                            ),
+                        path: test.info().outputPath(`${photo}.png`),
                     });
                     const now = await titleAtTop(grid, anchor.key);
                     const dropped = await page.evaluate(
@@ -593,8 +608,9 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     console.log(
                         `SEEN column ${width}: ${JSON.stringify({ longest, moved, before, now, dropped, known })}`
                     );
+                    expect((await columns()) < drawn).toBe(way === 160);
                     expect(now).toMatchObject({
-                        key: anchor.key,
+                        inTopRow: true,
                         lineUnderHeader: true,
                     });
                     expect(dropped, 'cards dropped by the drag').toBe(0);

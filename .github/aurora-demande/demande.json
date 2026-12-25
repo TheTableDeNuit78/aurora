@@ -1,23 +1,50 @@
 {
- "source": "d15eaf4957b02f7c8441626cdb5061c54bd7b705",
+ "source": "02e83385d766afff346413640fbef072b12775af",
  "lots": [
   "commit",
   "grille.json",
   "ligne.json",
-  "colonne-e2e.json",
-  "ligne-e2e.json"
+  "outil.json",
+  "ab.json",
+  "colonne-e2e-6.json",
+  "ligne-e2e-6.json"
  ],
- "base": "4eb8a77bcb61585ba830039d5d5e64d003e72804",
+ "base": "df937e6cf59685ae0c97a5350f094971b3846ba6",
  "copie": null,
  "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-colonne-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-colonne-bas-160.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-colonne-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-colonne-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
+   "machine": 4,
    "captures": "apres",
    "images": [
-    "colonne-tiree.png"
+    "colonne-tiree.png",
+    "colonne-rangees-refaites.png"
    ]
   },
   {
@@ -30,7 +57,8 @@
     "direct-sans-autre-langue-ensuite.png",
     "series-premiere-fois-avant-la-base.png",
     "series-premiere-fois.png"
-   ]
+   ],
+   "machine": 6
   }
  ],
  "fausses": [
@@ -39,7 +67,7 @@
    "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
+   "machine": 4,
    "captures": "avant",
    "images": [
     "colonne-tiree.png"
@@ -47,8 +75,8 @@
    "nom": "la grille refaite à chaque pixel, comme avant",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 596,
-    "a": 601
+    "de": 611,
+    "a": 617
    }
   },
   {
@@ -56,12 +84,12 @@
    "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
+   "machine": 5,
    "nom": "le titre du haut pas tenu",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 601,
-    "a": 609
+    "de": 617,
+    "a": 625
    }
   },
   {
@@ -78,9 +106,10 @@
    "nom": "la ligne pousse la liste à la toute première ouverture, comme avant",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
-    "de": 172,
-    "a": 173
-   }
+    "de": 179,
+    "a": 180
+   },
+   "machine": 6
   }
  ],
  "petits": {
@@ -90,6 +119,7 @@
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-french-hidden-notice.component.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
@@ -99,7 +129,8 @@
    "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
+   "tools/aurora-speed/measure-gestes.test.cjs"
   ],
   "fausses": [
    {
@@ -108,6 +139,14 @@
      "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
     "tombe": "leaves the cards alone while the column beside them is dragged",
+    "dit": ""
+   },
+   {
+    "id": "sans-attente",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
     "dit": ""
    },
    {
@@ -127,11 +166,51 @@
     "dit": ""
    },
    {
-    "id": "sans-attente",
+    "id": "bas-pris-pour-une-main",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the cards alone while the column beside them is dragged",
+    "dit": ""
+   },
+   {
+    "id": "taille-attendue",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "moves nothing at the top of the page when the columns change",
+    "dit": ""
+   },
+   {
+    "id": "cachee-tenue",
     "specs": [
      "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
     "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "colonnes-relues-aussitot",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "rangees-jetees",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "ecran-vide",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "moves nothing at the top of the page when the columns change",
     "dit": ""
    },
    {
@@ -173,19 +252,32 @@
     ],
     "tombe": "keeps the place of the line under « Tout » while it comes",
     "dit": ""
+   },
+   {
+    "id": "base-vide-comptee",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
+    "dit": ""
+   },
+   {
+    "id": "sonde-d-avant",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame",
+    "dit": ""
+   },
+   {
+    "id": "sans-suite",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame",
+    "dit": ""
    }
   ],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-  ]
+  "formes": []
  }
 }

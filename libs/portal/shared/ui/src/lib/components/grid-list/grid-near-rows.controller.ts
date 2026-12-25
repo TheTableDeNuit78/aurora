@@ -302,12 +302,13 @@ export function createGridRows<T extends object>(
      */
     const measure = (): void =>
         untracked(() => {
-            const atTop = resizes.release();
             if (destroyRef.destroyed || !near()) return;
+            resizes.scrolled();
             if (held) rest.ask();
             const before = layout();
             const seen = guess() ?? read();
             if (!seen) return;
+            const waited = resizes.release();
             if (!before) {
                 // Asked for on a list already down the page (the account's
                 // strip gone, Films takes its showcase): with one card drawn
@@ -322,12 +323,15 @@ export function createGridRows<T extends object>(
                 scrollTop.set(host.scrollTop);
                 return;
             }
-            if (!atTop && before.look === seen.look) {
+            if (!waited?.title && before.look === seen.look) {
                 layout.set(seen);
                 scrollTop.set(host.scrollTop);
                 return;
             }
-            const title = atTop ?? titleAtTop();
+            const title = waited ? waited.title : titleAtTop();
+            if (waited) {
+                held?.turn(before.columns, seen.columns, gridShape(seen));
+            }
             layout.set(seen);
             if (title) bring(title.place, title.above);
             else {
@@ -398,6 +402,7 @@ export function createGridRows<T extends object>(
     const resizes = new GridResizes(host, rest, {
         drawn: () => (guessed || !near() ? null : layout()),
         titleAtTop,
+        window: () => drawn.window,
         cells: () => drawn.cells,
         measure,
     });

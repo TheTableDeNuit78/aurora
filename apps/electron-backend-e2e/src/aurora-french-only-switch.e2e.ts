@@ -146,9 +146,16 @@ test.describe('Aurora: switching "Show French content only" shows the hidden cat
             const once = await news.boundingBox();
             expect(once).not.toBeNull();
             await every.release();
-            await page.evaluate(
-                () => new Promise((done) => setTimeout(done, 1_000))
-            );
+            await expect
+                .poll(() =>
+                    page.evaluate((list) => {
+                        const counts = localStorage.getItem(
+                            'aurora:categories:foreign-hidden'
+                        );
+                        return JSON.parse(counts ?? '{}')[list];
+                    }, `${playlistId}\nlive`)
+                )
+                .toBe(0);
             await photo('direct-sans-autre-langue.png');
             await expect(kept).toHaveCount(0);
             expect(await news.boundingBox()).toEqual(once);

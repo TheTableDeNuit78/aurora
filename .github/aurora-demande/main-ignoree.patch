@@ -1,12 +1,13 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index 66f2e6b..5dfdd9a 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -384,7 +384,6 @@ export function createGridRows<T extends object>(
-     };
-     const onScroll = () => {
-         rest.moved();
--        resizes.scrolled();
-         if (near() && layout()) {
-             // Moved, not put back at its place: the event of that comes too.
-             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
+index 006ce7f..b0acd0f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
+@@ -141,7 +141,7 @@ export class GridResizes {
+         const end = host.scrollHeight - host.clientHeight;
+         this.heldAt = Math.min(this.heldAt, end);
+         // The end is told in whole pixels: one of them is no move.
+-        if (Math.abs(host.scrollTop - this.heldAt) <= 1) return;
++        if (Math.abs(host.scrollTop - this.heldAt) > 1) return;
+         this.heldAt = host.scrollTop;
+         const card = gridTopTitleCard(host, watched);
+         const cell = card && rows.cells()[gridCards(watched).indexOf(card)];
