@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index 80b2256..02e9810 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -47,7 +47,7 @@ mkdir -p "$OUT"
+ # SPEED_CEILINGS=<the ceilings files the series will be judged on, a,b — or all>, given by run-speed-locks.sh: the third pass is played only when it
+ # can still change what a lock says (passes-enough.mjs; window 6, 25 Dec 2026). Not given — a measure that SETS a ceiling — or at the least doubt:
+ # it is played. TROIS_PASSAGES=1: always.
+-if [ "$N" = 3 ] && [ -n "${SPEED_CEILINGS:-}" ] && [ -z "${TROIS_PASSAGES:-}" ]; then
++if [ "$N" = 3 ] && [ -n "${SPEED_CEILINGS:-}" ]; then
+     if ASSEZ=$(node "$HERE/passes-enough.mjs" "$OUT" "$SPEED_CEILINGS" "${SANS_ANIMATIONS:-0}" 2>/dev/null) && [ -n "$ASSEZ" ]; then
+         echo "passage 3 : pas joué — $ASSEZ"
+         exit 0

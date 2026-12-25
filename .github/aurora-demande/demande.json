@@ -1,0 +1,94 @@
+{
+ "source": "e35c9a6cb659d7dcc3e9d555717debf6a2f0c36a",
+ "lots": [
+  "commit",
+  "assez.json"
+ ],
+ "base": "403eee62d46f9fc8f1558a45b4a399eb6d264f60",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ],
+  "fausses": [
+   {
+    "id": "assez-milieu-seul",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a third pass counts only when it can still tip a lock",
+    "dit": ""
+   },
+   {
+    "id": "assez-tombe-pour-deux-raisons",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a third pass counts only when it can still tip a lock",
+    "dit": ""
+   },
+   {
+    "id": "assez-temoin-oublie",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a third pass left out never changes what the judge says",
+    "dit": ""
+   },
+   {
+    "id": "assez-cout-oublie",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "a third pass left out never changes what the judge says",
+    "dit": ""
+   },
+   {
+    "id": "assez-trois-passages-pas-lu",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "given its ceilings, a third pass is played only",
+    "dit": ""
+   },
+   {
+    "id": "assez-cote-pas-dit",
+    "specs": [
+     "tools/aurora-speed/pass.test.cjs"
+    ],
+    "tombe": "given its ceilings, a third pass is played only",
+    "dit": ""
+   },
+   {
+    "id": "assez-plafonds-d-une-autre",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every part tells its passes the ceilings it is judged on",
+    "dit": ""
+   },
+   {
+    "id": "assez-partie-qui-ne-dit-rien",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every part tells its passes the ceilings it is judged on",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/missing-steps.cjs",
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/passes-enough.mjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
+ }
+}
