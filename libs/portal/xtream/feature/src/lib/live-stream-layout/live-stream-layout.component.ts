@@ -79,7 +79,6 @@ import {
 import {
     EPG_GUIDE_SOURCE,
     EpgGuideComponent,
-    EpgGuideKeptDirective,
     EpgGuideNowPlayingComponent,
     EpgArchiveCopyService,
     EpgListViewComponent,
@@ -224,7 +223,6 @@ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
     ],
     imports: [
         EpgGuideComponent,
-        EpgGuideKeptDirective,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
         EpgTimelineComponent,

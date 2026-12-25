@@ -8,9 +8,7 @@ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EpgGuideFocus } from './epg-guide-keyboard.controller';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
 import {
-    drawGuideRows,
     guideBlockRevealScrollLeft,
-    guideListAt,
     guideNowScrollLeft,
     guideRowNeedsReveal,
     guideScrollLeftAcrossZoom,
@@ -67,12 +65,6 @@ export class EpgGuideViewportController {
     private replacing = false;
     /** Calls off the rows due around those on screen. */
     private nearRowsDue: (() => void) | null = null;
-    /** Off the page (`rest`), where an element measures nothing. */
-    private away = false;
-    /** The lane's last width. */
-    private lanePx = 0;
-    /** Its first view (`follow`). */
-    private arrive: () => void = () => undefined;
 
     constructor(private readonly host: EpgGuideViewportHost) {}
 
@@ -81,7 +73,6 @@ export class EpgGuideViewportController {
      * its first rows are drawn. Call it in an injection context.
      */
     follow(destroyRef: DestroyRef, arrive: () => void): void {
-        this.arrive = arrive;
         destroyRef.onDestroy(() => this.nearRowsDue?.());
         effect(() => {
             const viewport = this.host.viewport();
@@ -150,58 +141,22 @@ export class EpgGuideViewportController {
         const height = element?.clientHeight;
         if (!viewport || !element || !height) return;
         if (!this.fitSpacer(element)) return;
-        const { top, range } = guideListAt(this.host, wanted, height);
+        const rowHeight = this.host.rowHeightPx();
+        const count = this.host.rows().length;
+        const top = Math.max(0, Math.min(wanted, count * rowHeight - height));
         this.replacing = true;
         this.host.afterRender(() => {
             this.replacing = false;
             this.loadRenderedRange();
         });
         element.scrollTop = top;
-        // The window may have changed size while the guide was off the page.
-        if (viewport.getViewportSize() !== height) viewport.checkViewportSize();
         this.holdNearRows();
         // The CDK keeps the rows it has as long as the new list is as long.
-        drawGuideRows(viewport, range, this.host.rowHeightPx());
+        const start = Math.floor(top / rowHeight);
+        const end = Math.min(count, Math.ceil((top + height) / rowHeight));
+        viewport.setRenderedRange({ start, end });
+        viewport.setRenderedContentOffset(start * rowHeight);
         this.drawNearRowsAfterTheImage();
-    }
-
-    /**
-     * 5-GUIDE-ROUVRIR-PLEIN-F5: the guide left the page and stays built. It
-     * waits where it would open, with the rows on screen there and no other:
-     * each one costs its styles and its place when it comes back. Its last
-     * size stands, an element measures nothing off the page.
-     */
-    rest(): void {
-        this.away = true;
-        this.pendingFocus?.unsubscribe();
-        this.pendingFocus = null;
-        this.nearRowsDue?.();
-        this.nearRowsDue = null;
-        this.expectNow(this.lanePx + this.host.channelColumnPx());
-        // After the render: with another list, the CDK draws from the offset
-        // it reads, which is 0 there. Its buffers stay: changed, they would
-        // make it read that offset too.
-        this.host.afterRender(() => {
-            const viewport = this.host.viewport();
-            const height = viewport?.getViewportSize();
-            if (!this.away || !viewport || !height) return;
-            const { range } = guideListAt(this.host, this.openingTop(), height);
-            drawGuideRows(viewport, range, this.host.rowHeightPx());
-        });
-    }
-
-    /** Back on the page: its first view, as after a new guide's first rows. */
-    comeBack(): void {
-        this.away = false;
-        this.placed = false;
-        const element = this.host.viewport()?.elementRef.nativeElement;
-        if (element) {
-            this.reportLaneWidth(element);
-            this.expectNow(element.clientWidth);
-            this.openListAt(this.openingTop());
-        }
-        this.loadRenderedRange();
-        this.host.afterRender(this.arrive);
     }
 
     /**
@@ -251,12 +206,12 @@ export class EpgGuideViewportController {
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(() => {
                 // The rows' own place: the lane is still at midnight.
-                if (this.arriving || this.away) return;
+                if (this.arriving) return;
                 this.placed = true;
                 this.host.setScrollLeft(element.scrollLeft);
             });
         this.reportLaneWidth(element);
-        this.expectNow(element.clientWidth);
+        this.expectNow(element);
         this.observeSize(viewport, element, destroyRef);
     }
 
@@ -264,11 +219,13 @@ export class EpgGuideViewportController {
      * The rows draw only what is near the visible lane: the first ones already
      * look where `arrive` is about to scroll, instead of drawing midnight.
      */
-    private expectNow(width: number): void {
+    private expectNow(element: HTMLElement): void {
         const now = this.host.openingLeftPx();
         const column = this.host.channelColumnPx();
-        if (now === null || width <= column) return;
-        this.host.setScrollLeft(guideNowScrollLeft(width, now, column));
+        if (now === null || element.clientWidth <= column) return;
+        this.host.setScrollLeft(
+            guideNowScrollLeft(element.clientWidth, now, column)
+        );
     }
 
     /**
@@ -286,7 +243,6 @@ export class EpgGuideViewportController {
             return;
         }
         const observer = new ResizeObserver(() => {
-            if (this.away) return;
             viewport.checkViewportSize();
             this.reportLaneWidth(element);
         });
@@ -298,7 +254,6 @@ export class EpgGuideViewportController {
     private reportLaneWidth(element: HTMLElement): void {
         const lane = element.clientWidth - this.host.channelColumnPx();
         if (lane > 0) {
-            this.lanePx = lane;
             this.host.setLaneWidth(lane);
         }
     }
@@ -366,9 +321,14 @@ export class EpgGuideViewportController {
             ? viewport.measureScrollOffset('top')
             : this.openingTop();
         const first = Math.floor(top / rowHeight) - start;
+        const last = Math.ceil((top + height) / rowHeight) - start;
         // Nothing above them, or none of them asked: the order is right.
         if (first <= 0 || first >= asked.length) return asked;
-        return [...asked.slice(first), ...asked.slice(0, first)];
+        return [
+            ...asked.slice(first, last),
+            ...asked.slice(last),
+            ...asked.slice(0, first),
+        ];
     }
 
     /**

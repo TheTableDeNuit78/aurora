@@ -175,7 +175,6 @@
             [tabbable]="tabbableRow() === index"
             [visibleStart]="view.scrollLeft"
             [visibleEnd]="view.visibleEndPx"
-            [shown]="shown"
             [style.height.px]="rowHeightPx()"
             (focusRequested)="focusCell(index, $event)"
             (channelActivated)="pointerRow(channel)"
