@@ -1,42 +1,36 @@
 {
- "source": "8a43f01b7e8e502f40c9eaf3f59f16f55ca77ec4",
+ "source": "825032bc4cd039422ff491b02026fe1b2e59e3b3",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
   "ab.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-preuve-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-films-fiche-quitter.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-retour-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "ab-films-retour-autre-langue.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
     "ab-films-ouvrir-souris.png",
     "ab-panne.png"
    ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
