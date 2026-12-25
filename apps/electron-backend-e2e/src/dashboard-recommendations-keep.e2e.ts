@@ -6,6 +6,7 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
+    type LaunchedElectronApp,
     openGlobalRecent,
     openSettings,
     openSettingsSection,
@@ -56,98 +57,144 @@ async function fetchCatalogMovies(
 }
 
 // PROBE (window 3, 26 Dec 2026), never delivered: why the rail is missing.
+type ProbeState = typeof globalThis & { probeMatches: string[] };
+type ProbeWindow = Window & { probeRows?: string[] };
+
 const probe = {
     origin: 0,
+    hookedAt: 0,
     routedAt: 0,
-    tmdb: [] as string[],
+    homeAt: 0,
+    tmdb: [] as { at: number; told: string }[],
     consoleLines: [] as string[],
-    firstLaunch: [] as string[],
 };
 
 const sinceOrigin = () => Math.round(Date.now() - probe.origin);
 
-async function probeLaunch(page: Page): Promise<void> {
-    probe.firstLaunch = probe.tmdb;
+async function probeLaunch(app: LaunchedElectronApp): Promise<void> {
+    const page = app.mainWindow;
+    probe.homeAt = 0;
     probe.tmdb = [];
     probe.consoleLines = [];
     probe.origin = await page.evaluate(() => performance.timeOrigin);
+    await app.electronApp.evaluate(({ ipcMain }, origin) => {
+        type Handler = (...args: unknown[]) => Promise<unknown>;
+        const original = (
+            ipcMain as typeof ipcMain & {
+                _invokeHandlers: Map<string, Handler>;
+            }
+        )._invokeHandlers.get('DB_MATCH_TITLES')!;
+        const told: string[] = [];
+        (globalThis as ProbeState).probeMatches = told;
+        ipcMain.removeHandler('DB_MATCH_TITLES');
+        ipcMain.handle('DB_MATCH_TITLES', async (event, titles: string[]) => {
+            const from = Date.now();
+            const say = (what: string) =>
+                told.push(
+                    `${Math.round(from - origin)}+${Date.now() - from} ${titles.length}>${what}`
+                );
+            try {
+                const rows = (await original(event, titles)) as unknown[];
+                say(String(rows.length));
+                return rows;
+            } catch (error) {
+                say(`FAILED ${String(error).slice(0, 160)}`);
+                throw error;
+            }
+        });
+    }, probe.origin);
+    await page.evaluate(() => {
+        const told: string[] = [];
+        (window as ProbeWindow).probeRows = told;
+        const ids: Record<string, string> = {
+            rail: 'dashboard-tmdb-recommendations-rail',
+            skeleton: 'dashboard-tmdb-recommendations-rail-skeleton',
+            resume: 'dashboard-continue-watching-rail',
+        };
+        const there: Record<string, boolean> = {};
+        const look = () => {
+            for (const [name, id] of Object.entries(ids)) {
+                const now =
+                    document.querySelector(`[data-test-id="${id}"]`) !== null;
+                if (now === (there[name] ?? false)) continue;
+                there[name] = now;
+                told.push(
+                    `${Math.round(performance.now())} ${now ? '+' : '-'}${name}`
+                );
+            }
+        };
+        look();
+        new MutationObserver(look).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+        });
+    });
+    probe.hookedAt = sinceOrigin();
     page.on('console', (message) => {
-        if (message.type() === 'warning' || message.type() === 'error') {
-            probe.consoleLines.push(
-                `${sinceOrigin()} ${message.type()} ${message.text().slice(0, 180)}`
-            );
+        const text = message.text();
+        if (
+            (message.type() === 'warning' || message.type() === 'error') &&
+            !/Failed to load resource|NG0956|TMDB trending|XtreamPlatforms/.test(
+                text
+            )
+        ) {
+            probe.consoleLines.push(`${sinceOrigin()} ${text.slice(0, 160)}`);
         }
     });
 }
 
 async function readProbe(
-    page: Page,
-    when: string,
-    catalog: readonly CatalogMovie[]
+    app: LaunchedElectronApp,
+    when: string
 ): Promise<string[]> {
-    const state = await page.evaluate(
-        async (titles) => {
-            const frames = () =>
-                (window as unknown as { __rendererFrameCount?: number })
-                    .__rendererFrameCount ?? -1;
-            const framesBefore = frames();
-            await new Promise((done) => setTimeout(done, 1000));
-            const drawn = frames() - framesBefore;
-            const now = Math.round(performance.now());
-            const resources = performance.getEntriesByType(
+    const state = await app.mainWindow.evaluate(async (routedAt) => {
+        const frames = () =>
+            (window as unknown as { __rendererFrameCount?: number })
+                .__rendererFrameCount ?? -1;
+        const framesBefore = frames();
+        await new Promise((done) => setTimeout(done, 1000));
+        const drawn = frames() - framesBefore;
+        const odd = (
+            performance.getEntriesByType(
                 'resource'
-            ) as (PerformanceResourceTiming & { responseStatus?: number })[];
-            const asked = resources
-                .filter((entry) => entry.name.includes('themoviedb'))
-                .map((entry) => {
-                    const url = new URL(entry.name);
-                    return `${Math.round(entry.startTime)}+${Math.round(entry.duration)} ${entry.responseStatus ?? '?'} ${url.pathname}${url.searchParams.get('query') ?? ''}`;
-                });
-            const rows = Array.from(
-                document.querySelectorAll('[data-test-id]'),
-                (element) => element.getAttribute('data-test-id') ?? ''
-            ).filter((id) => /^dashboard-.*-rail(-skeleton)?$/.test(id));
-            const matched: string[] = [];
-            for (let start = 0; start < titles.length; start += 10) {
-                const from = performance.now();
-                let told: string;
-                try {
-                    const found = await window.electron.dbMatchTitles(
-                        titles.slice(start, start + 10)
-                    );
-                    told = String(found.length);
-                } catch (error) {
-                    told = `FAILED ${String(error).slice(0, 160)}`;
-                }
-                matched.push(
-                    `${told} in ${Math.round(performance.now() - from)}`
-                );
-            }
-            const recent = await window.electron
-                .dbGetRecentlyViewed()
-                .then((items) =>
-                    items.map(
-                        (item) =>
-                            `${(item as { title?: string }).title} (${(item as { type?: string }).type})`
-                    )
-                )
-                .catch((error) => [`FAILED ${String(error).slice(0, 160)}`]);
-            return [
-                `frames in 1 s: ${drawn}, ${document.visibilityState}, focus ${document.hasFocus()}, ${location.href.slice(-40)}`,
-                `now ${now}, rows: ${rows.join(', ')}; rooms kept: ${document.querySelectorAll('.rails-room').length}`,
-                `resources ${resources.length}, TMDB seen by the page: ${asked.join(' ; ')}`,
-                `matches: ${matched.join(' ; ')}`,
-                `recent: ${recent.join(' ; ')}`,
-                `kept seeds: ${localStorage.getItem('aurora:dashboard-kept-seeds')?.slice(0, 300)}`,
-            ];
-        },
-        catalog.map((movie) => movie.name)
+            ) as (PerformanceResourceTiming & { responseStatus?: number })[]
+        )
+            .filter(
+                (entry) =>
+                    entry.name.includes('themoviedb') &&
+                    (entry.startTime < routedAt ||
+                        entry.responseStatus !== 200) &&
+                    !/trending|watch.providers/.test(entry.name)
+            )
+            .map(
+                (entry) =>
+                    `${Math.round(entry.startTime)}+${Math.round(entry.duration)} ${entry.responseStatus ?? '?'} ${new URL(entry.name).pathname}`
+            );
+        const recent = await window.electron
+            .dbGetRecentlyViewed()
+            .then((items) => items.map((item) => item.title))
+            .catch((error) => [`FAILED ${String(error).slice(0, 160)}`]);
+        return [
+            `now ${Math.round(performance.now())}, frames in 1 s ${drawn}, ${document.visibilityState}, ${location.href.slice(-20)}, rooms ${document.querySelectorAll('.rails-room').length}`,
+            `rows: ${(window as ProbeWindow).probeRows?.join(' ; ')}`,
+            `TMDB before the route or not 200: ${odd.slice(0, 12).join(' ; ')}`,
+            `recent: ${recent.join(' ; ')}`,
+            `kept seeds: ${localStorage.getItem('aurora:dashboard-kept-seeds')?.length ?? 'none'} letters`,
+        ];
+    }, probe.routedAt);
+    const matches = await app.electronApp.evaluate(() =>
+        (globalThis as ProbeState).probeMatches.slice(-24)
     );
     return [
-        `WHEN ${when}, routed at ${probe.routedAt}`,
+        `WHEN ${when}: hooked ${probe.hookedAt}, routed ${probe.routedAt}, home ${probe.homeAt}`,
         ...state,
-        `TMDB answered here: ${probe.tmdb.join(' ; ')}`,
-        `console: ${probe.consoleLines.join(' ; ')}`,
+        `matches: ${matches.join(' ; ')}`,
+        `TMDB since home: ${probe.tmdb
+            .filter((one) => one.at >= probe.homeAt)
+            .slice(0, 40)
+            .map((one) => one.told)
+            .join(' ; ')}`,
+        `console: ${probe.consoleLines.slice(-10).join(' ; ')}`,
     ];
 }
 
@@ -158,22 +205,21 @@ function probeError(title: string, lines: readonly string[]): Error {
             `PROBE ${title}`,
             '- Expected  -  1',
             '+ Received  +  1',
-            ...lines.map((line) => line.replace(/\s+/g, ' ')),
+            ...lines.map((line) => line.replace(/\s+/g, ' ').slice(0, 2600)),
         ].join('\n')
     );
 }
 
 async function railOrProbe(
-    page: Page,
-    when: string,
-    catalog: readonly CatalogMovie[]
+    app: LaunchedElectronApp,
+    when: string
 ): Promise<void> {
+    const page = app.mainWindow;
     const rail = page.locator(`[data-test-id="${RECOMMENDED}"]`);
     try {
         await expect(rail).toHaveCount(1, { timeout: 40_000 });
     } catch {
-        const lines = await readProbe(page, when, catalog);
-        const before = probe.tmdb.length;
+        const lines = await readProbe(app, when);
         await openSettings(page);
         await goToDashboard(page);
         const from = Date.now();
@@ -182,9 +228,8 @@ async function railOrProbe(
             .then(() => `there after ${Date.now() - from}`)
             .catch(() => 'still missing after 20 s');
         throw probeError(`MISSING, ${when}`, [
+            `left Home and came back: ${back}`,
             ...lines,
-            `left Home and came back: ${back}, asked then: ${probe.tmdb.slice(before).join(' ; ')}`,
-            `first launch: ${probe.firstLaunch.join(' ; ')}`,
         ]);
     }
 }
@@ -197,19 +242,14 @@ async function routeTmdb(
     await page.route('https://api.themoviedb.org/**', async (route) => {
         const url = new URL(route.request().url());
         const path = url.pathname.replace(/^\/3/, '');
-        const from = sinceOrigin();
-        const told = `${path} ${url.searchParams.get('query') ?? ''} ${url.searchParams.get('language') ?? ''}`;
-        const upstream = await request
-            .get(`${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`)
-            .catch((error: unknown) => {
-                probe.tmdb.push(
-                    `${from} FAILED ${told} ${String(error).slice(0, 160)}`
-                );
-                throw error;
-            });
-        probe.tmdb.push(
-            `${from}+${sinceOrigin() - from} ${upstream.status()} ${told}`
+        const at = sinceOrigin();
+        const upstream = await request.get(
+            `${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`
         );
+        probe.tmdb.push({
+            at,
+            told: `${at}+${sinceOrigin() - at} ${upstream.status()} ${path}${url.searchParams.get('query') ?? ''}`,
+        });
         if (!upstream.ok()) {
             return route.fulfill({ status: 404, json: { status_code: 34 } });
         }
@@ -267,9 +307,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
     request,
 }, testInfo) => {
     test.setTimeout(300_000);
-    // Rounds 2 and 3 tell the same facts when the rail is there.
-    const witness =
-        testInfo.repeatEachIndex === 1 || testInfo.repeatEachIndex === 2;
+    // Round 2 tells the same facts when the rail is there.
+    const witness = testInfo.repeatEachIndex === 1;
     const witnessed: string[] = [];
     await resetMockServers(request, ['xtream']);
     const vodFixture = await fetchXtreamVodFixture(request, credentials);
@@ -280,7 +319,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
     let app = await launchElectronApp(dataDir);
     try {
         let page = app.mainWindow;
-        await probeLaunch(page);
+        await probeLaunch(app);
         await routeTmdb(page, request, catalog);
         await routePlayableStreams(page);
         await openSettings(page);
@@ -317,6 +356,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
             );
         }
 
+        probe.homeAt = sinceOrigin();
         await goToDashboard(page);
         const resumeRail = page.locator(`[data-test-id="${RESUME}"]`);
         const recommended = page.locator(`[data-test-id="${RECOMMENDED}"]`);
@@ -326,10 +366,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await expect(
             page.locator(`[data-test-id="${RESUME}-card"]`)
         ).toHaveCount(2, { timeout: 20_000 });
-        await railOrProbe(page, 'first visit', catalog);
-        if (witness) {
-            witnessed.push(...(await readProbe(page, 'first visit', catalog)));
-        }
+        await railOrProbe(app, 'first visit');
+        if (witness) witnessed.push(...(await readProbe(app, 'first visit')));
         // The cards the window shows come first, the others right after the
         // row's first image (`dashboard-rail-first-cards.ts`), in the place
         // `.rail__rest` keeps: counted before, the row told 9 of its 18.
@@ -386,13 +424,11 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await closeElectronApp(app);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
-        await probeLaunch(page);
+        await probeLaunch(app);
         await routeTmdb(page, request, catalog);
         await goToDashboard(page);
-        await railOrProbe(page, 'relaunch', catalog);
-        if (witness) {
-            witnessed.push(...(await readProbe(page, 'relaunch', catalog)));
-        }
+        await railOrProbe(app, 'relaunch');
+        if (witness) witnessed.push(...(await readProbe(app, 'relaunch')));
         await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
         await expect(
             page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
