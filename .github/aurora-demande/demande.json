@@ -1,118 +1,56 @@
 {
- "source": "a4895f03038e0a9c5bfbe8c273faa27f7c5a9a75",
+ "source": "1f2ee57c266ef567dd6aec36234a36faf9e468a3",
  "lots": [
   "commit",
-  "fausses-v3.cjs"
+  "dashboard-hero-slides.utils.spec.ts",
+  "ab.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "vitrine-carte-V0.png",
+    "vitrine-carte-V2.png",
+    "vitrine-carte-V3.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-sans-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "vitrine-sans-V0.png",
+    "vitrine-sans-V2.png",
+    "vitrine-sans-V3.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vitrine-copie-1",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la copie gardée n'est pas reprise au retour : tout se redécode"
-   },
-   {
-    "id": "vitrine-copie-2",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la copie faite alors qu'un autre titre attend encore son image"
-   },
-   {
-    "id": "vitrine-copie-3",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la copie prise en cours de visite : le zoom lent repart du début sous ses yeux"
-   },
-   {
-    "id": "vitrine-copie-4",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "le zoom lent oublié : une copie moins nette que son image à la fin du zoom"
-   },
-   {
-    "id": "vitrine-copie-5",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la plus vieille copie jamais lâchée : la mémoire monte à chaque visite"
-   },
-   {
-    "id": "vitrine-copie-6",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "une image refusée est redemandée à chaque visite"
-   },
-   {
-    "id": "vitrine-copie-7",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "l'image d'un fournisseur demandée une 2e fois à son serveur"
-   },
-   {
-    "id": "vitrine-copie-8",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "leaves the home page showing its wide images at once, drawing none for later",
-    "dit": "l'Accueil garde aussi ses images, pour rien"
-   },
-   {
-    "id": "vitrine-copie-9",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
-    ],
-    "tombe": "asks TMDB for a wide thumbnail's small rendition",
-    "dit": "la copie retient la page qu'elle quitte"
-   },
-   {
-    "id": "vitrine-copie-10",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
-    ],
-    "tombe": "asks TMDB for a wide thumbnail's small rendition",
-    "dit": "l'image d'origine encore posée à côté de la copie : décodée quand même"
-   }
-  ],
-  "formes": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.utils.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

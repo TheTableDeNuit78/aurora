@@ -313,10 +313,11 @@
                      (Hugo's choice C120 1): a real link, so the keyboard
                      reaches it too, which the old Aurora's clickable h2
                      never did. A channel has no page: its title stays. -->
-                    <h2 class="hero__title">
+                    <h2 class="hero__title" elementtiming="vitrine-titre">
                         @if (slide.detailLink; as detail) {
                             <a
                                 class="hero__title-link"
+                                elementtiming="vitrine-titre"
                                 [attr.data-test-id]="
                                     current ? 'dashboard-hero-title-link' : null
                                 "

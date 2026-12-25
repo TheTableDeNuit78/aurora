@@ -9,6 +9,12 @@ import {
     untracked,
 } from '@angular/core';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
+import {
+    holdVitrine,
+    noteVitrine,
+    vitrineHeld,
+    vitrineWay,
+} from './dashboard-hero-ab';
 import { DASHBOARD_HERO_SCREEN_PIXELS } from './dashboard-hero-image-decoder';
 import { isTmdbImage } from './dashboard-image-quality';
 
@@ -95,8 +101,11 @@ export async function drawDashboardHeroStill(
     url: string,
     width: number
 ): Promise<HTMLCanvasElement | null> {
+    const asked = performance.now();
     const still = await readApart(url, width);
+    noteVitrine(still ? 'copie-worker' : 'copie-refusee', url, asked);
     if (!still) return null;
+    const start = performance.now();
     const canvas = document.createElement('canvas');
     canvas.width = still.width;
     canvas.height = still.height;
@@ -108,6 +117,7 @@ export async function drawDashboardHeroStill(
     });
     context?.drawImage(still, 0, 0);
     still.close();
+    noteVitrine('copie-page', url, start);
     return context && canvas;
 }
 
@@ -178,6 +188,20 @@ export function injectDashboardHeroStills(
 ): ReadonlyMap<string, HTMLCanvasElement> {
     const phone = touchPhone();
     if (!wanted || phone()) return new Map();
+    const way = vitrineWay();
+    if (way === 'V0' || way === 'V1') return new Map();
+    if (way === 'V2') {
+        effect(() => {
+            const url = first();
+            if (url) untracked(() => holdVitrine(url));
+        });
+        return new Map(
+            vitrineHeld().map((url): [string, HTMLCanvasElement] => [
+                url,
+                undefined as unknown as HTMLCanvasElement,
+            ])
+        );
+    }
     const stills = inject(DashboardHeroStills);
     effect(() => {
         const url = first();
