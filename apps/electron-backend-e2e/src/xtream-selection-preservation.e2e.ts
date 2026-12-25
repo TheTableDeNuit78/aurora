@@ -307,10 +307,6 @@ test('disabled catalogs preserve playable saved items, resume progress, download
         expect(local.from).toMatch(
             /^http:\/\/127\.0\.0\.1:\d+\/film\/[\w-]{24}\/film\./
         );
-        await page.screenshot({
-            path: test.info().outputPath('fiche-telechargee-lecture.png'),
-            animations: 'disabled',
-        });
         await closeInlinePlayer(page);
         await page.locator('[data-testid="movie-overflow"]').click();
         await page.getByTestId('movie-play-outside').click();

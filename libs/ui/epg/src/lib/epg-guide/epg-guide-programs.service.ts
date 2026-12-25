@@ -15,7 +15,6 @@ import {
     type CoverageCheck,
     type CoverageScan,
 } from './epg-guide-coverage-refresh';
-import { EpgGuideKnownReading } from './epg-guide-known-reading';
 import {
     type EpgGuideRowEntry,
     EpgGuideRows,
@@ -73,10 +72,8 @@ export class EpgGuideProgramsService {
     private visibleRows = new Set<string>();
     /** The guide is closed and kept built: nothing is asked for it. */
     private isResting = false;
-    readonly knownReading = new EpgGuideKnownReading(
-        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading',
-        (rows) => this.source.orderPrograms?.(rows.map(({ id }) => id))
-    );
+    /** Every row was just emptied: another list, another day. */
+    private isNewList = false;
     /** Last channel reference seen by the constructor effect (see below). */
     private seenChannels: readonly EpgGuideChannel[] | null = null;
     private seenRevision: unknown;
@@ -88,7 +85,6 @@ export class EpgGuideProgramsService {
         inject(DestroyRef).onDestroy(() => {
             this.cancelProgramRequests();
             this.cancelCoverageRequest();
-            this.knownReading.reset();
         });
         // A new channel set (scope change) invalidates everything, including
         // coverage: the toggle must be answered for the new rows. The first
@@ -201,9 +197,11 @@ export class EpgGuideProgramsService {
             this.rows.isDue(channel, now, !previousRows.has(channel.id));
         this.showKnown(channels.filter(isDue), range, now);
         const pending = channels.filter(isDue);
+        const isNewList = this.isNewList;
+        this.isNewList = false;
         if (!pending.length) return;
         this.rows.reading(pending.map(({ id }) => id));
-        this.readKnown(pending, range);
+        if (isNewList) void this.readKnown(pending, range);
         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
         for (let start = 0; start < pending.length; start += batchSize) {
             const chunk = pending.slice(start, start + batchSize);
@@ -214,7 +212,6 @@ export class EpgGuideProgramsService {
                 request
             );
         }
-        this.knownReading.orderIfStill(channels);
     }
 
     /**
@@ -245,27 +242,23 @@ export class EpgGuideProgramsService {
 
     /**
      * 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5 — what the host has of
-     * the rows asked for, in one reading ahead of their answers. A source
+     * the rows of a new list, in one reading ahead of their answers. A source
      * that reads one channel at a time kept those it has waiting behind those
-     * it asks its provider for.
+     * it asks its provider for. Never while scrolling.
      */
-    private readKnown(
+    private async readKnown(
         channels: readonly EpgGuideChannel[],
         range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-    ): void {
-        const read = this.source.readKnownPrograms?.bind(this.source);
-        if (!read) return;
-        this.knownReading.ask(
-            channels,
-            (rows) => read(rows, range),
-            (rows) => this.showRead(rows, range)
-        );
-    }
-
-    private showRead(
-        channels: readonly EpgGuideChannel[],
-        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-    ): void {
+    ): Promise<void> {
+        const isEmpty = ({ id }: EpgGuideChannel) =>
+            this.statusFor(id) !== 'loaded';
+        if (!this.source.readKnownPrograms || !channels.some(isEmpty)) return;
+        try {
+            await this.source.readKnownPrograms(channels, range);
+        } catch {
+            return;
+        }
+        if (this.range !== range) return;
         const rows = channels.filter(({ id }) => this.visibleRows.has(id));
         const awaited = rows
             .map(({ id }) => id)
@@ -282,13 +275,17 @@ export class EpgGuideProgramsService {
     ): void {
         this.source
             .loadPrograms(request)
-            .catch(() => {
-                if (!controller.signal.aborted)
-                    debugEpgGuidePrograms('loadPrograms failed for a chunk', {
-                        channelCount: request.channels.length,
-                    });
-                return null;
-            })
+            .then(
+                (result) => result,
+                () => {
+                    if (!controller.signal.aborted)
+                        debugEpgGuidePrograms(
+                            'loadPrograms failed for a chunk',
+                            { channelCount: request.channels.length }
+                        );
+                    return null;
+                }
+            )
             .then((result) => {
                 this.programRequests.delete(controller);
                 if (controller.signal.aborted) return;
@@ -441,7 +438,7 @@ export class EpgGuideProgramsService {
     private invalidate(): void {
         this.cancelProgramRequests();
         this.visibleRows.clear();
-        this.knownReading.reset();
+        this.isNewList = true;
         this.cancelCoverageRequest();
         this.coverageStatus.set('idle');
         this.rows.reset(this.source.channels());

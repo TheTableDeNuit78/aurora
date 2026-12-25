@@ -400,8 +400,6 @@ function gesteDansLaPage({
                 document.dispatchEvent(souris('mousemove', ou()));
                 requestAnimationFrame(suite);
             };
-            // L'appui compte aussi (5-FILMS-COLONNE-TIREE-A-COUP-F6) : ce que la page fait dès la poignée prise retient sa première image.
-            avant = performance.now();
             element.dispatchEvent(souris('mousedown', 0));
             requestAnimationFrame(suite);
         });

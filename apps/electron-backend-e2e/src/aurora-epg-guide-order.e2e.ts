@@ -33,16 +33,10 @@ async function showAllChannels(page: Page, guide: Locator): Promise<void> {
     await expect(page.locator('.guide-toolbar__display-menu')).toHaveCount(0);
 }
 
-interface Sheets {
-    /** Our components' style sheets on the page: first class, then id. */
-    readonly page: readonly string[];
-    /** The ids of the components drawn inside the player. */
-    readonly player: readonly string[];
-}
-
-function sheets(page: Page): Promise<Sheets> {
-    return page.evaluate(() => ({
-        page: Array.from(
+/** Our components' style sheets on the page, by their first class. */
+function sheets(page: Page): Promise<string[]> {
+    return page.evaluate(() =>
+        Array.from(
             document.head.querySelectorAll('style'),
             ({ textContent }) => textContent ?? ''
         )
@@ -52,28 +46,7 @@ function sheets(page: Page): Promise<Sheets> {
                     .map((part) => part.exec(css)?.[0])
                     .join(' ')
             )
-            .sort(),
-        player: Array.from(
-            document.querySelectorAll(
-                'app-web-player-view, app-web-player-view *'
-            )
-        )
-            .flatMap((element) => element.getAttributeNames())
-            .map((name) => /^_nghost-.*?(ng-c\d+)$/.exec(name)?.[1] ?? '')
-            .filter((id) => id !== ''),
-    }));
-}
-
-/**
- * The page's sheets at each reading, without the player's own: those come and
- * go with its picture, its waiting round and its buttons, whatever the guide
- * does (run 51830481813: `.player-coming-film`, the round's, between two
- * readings). A sheet the player held at one reading is left out of them all.
- */
-function besidesThePlayer(...readings: Sheets[]): string[][] {
-    const player = new Set(readings.flatMap((reading) => reading.player));
-    return readings.map((reading) =>
-        reading.page.filter((sheet) => !player.has(sheet.split(' ')[1]))
+            .sort()
     );
 }
 
@@ -141,7 +114,7 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
             // 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets are there before
             // the click; opening then closing it adds none and takes none off.
             await expect
-                .poll(async () => (await sheets(page)).page.join('\n'), {
+                .poll(async () => (await sheets(page)).join('\n'), {
                     timeout: 15_000,
                 })
                 .toContain('.epg-guide__head ');
@@ -150,17 +123,10 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
             await expect(
                 guide.locator('app-epg-guide-row').first()
             ).toBeVisible();
-            await expect(page.locator('app-player-coming-film')).toHaveCount(1);
-            const opened = await sheets(page);
+            expect(await sheets(page)).toEqual(ready);
             await shortcut.click();
             await expect(guide).toHaveCount(0);
-            const [before, during, after] = besidesThePlayer(
-                ready,
-                opened,
-                await sheets(page)
-            );
-            expect(during).toEqual(before);
-            expect(after).toEqual(before);
+            expect(await sheets(page)).toEqual(ready);
             await shortcut.click();
             await showAllChannels(page, guide);
             await guide

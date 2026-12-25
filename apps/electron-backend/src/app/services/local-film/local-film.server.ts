@@ -29,11 +29,6 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
     '.mp4': 'video/mp4',
     '.ts': 'video/mp2t',
     '.webm': 'video/webm',
-    // « Mes fichiers »: the picture beside a film.
-    '.jpeg': 'image/jpeg',
-    '.jpg': 'image/jpeg',
-    '.png': 'image/png',
-    '.webp': 'image/webp',
 };
 
 /** The last bytes of a film still coming, fetched ahead of the others. */
@@ -71,8 +66,6 @@ interface ByteRange {
  */
 export class LocalFilmServer {
     private readonly films = new Map<string, LocalFilm>();
-    /** By path: « Mes fichiers » asks for a thousand posters at once. */
-    private readonly tokens = new Map<string, string>();
     private server: Server | null = null;
     private port: Promise<number> | null = null;
 
@@ -86,9 +79,8 @@ export class LocalFilmServer {
     ): Promise<string> {
         const port = await this.listen();
         const token =
-            this.tokens.get(filePath) ??
+            [...this.films].find(([, film]) => film.path === filePath)?.[0] ??
             randomBytes(TOKEN_BYTES).toString('base64url');
-        this.tokens.set(filePath, token);
         this.films.set(token, { coming, path: filePath });
         // The player picks its engine by the extension.
         const extension = extname(filePath).toLowerCase();
@@ -100,17 +92,13 @@ export class LocalFilmServer {
      * film keeps its address: the player's next jump reads the new place.
      */
     follow(from: string, to: string): void {
-        for (const [token, film] of this.films) {
-            if (film.path !== from) continue;
-            film.path = to;
-            this.tokens.set(to, token);
+        for (const film of this.films.values()) {
+            if (film.path === from) film.path = to;
         }
-        this.tokens.delete(from);
     }
 
     shutdown(): void {
         this.films.clear();
-        this.tokens.clear();
         this.server?.close();
         this.server?.closeAllConnections();
         this.server = null;

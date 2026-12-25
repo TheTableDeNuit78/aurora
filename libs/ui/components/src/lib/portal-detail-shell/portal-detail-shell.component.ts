@@ -191,12 +191,6 @@ export class PortalDetailShellComponent {
                     active === element.closest('main'))
             ) {
                 element.focus({ preventScroll: true });
-                // A page opened or reloaded on its sheet, nothing touched
-                // yet: Chromium shows this focus as the keyboard's. A sheet
-                // opened by a key keeps its ring (the page was touched).
-                if (navigator.userActivation?.hasBeenActive === false) {
-                    this.pointerFocus.set(true);
-                }
             }
         });
         let wasWatch = false;

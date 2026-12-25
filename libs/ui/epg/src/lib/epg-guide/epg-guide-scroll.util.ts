@@ -116,23 +116,6 @@ export function guideListAt(
     return { top, range: { start, end } };
 }
 
-/**
- * The rows drawn or buffered, those on screen ahead of the hidden ones above
- * them: a source that reads one channel at a time (Xtream's) fills what is
- * looked at first. `first`: the topmost row on screen.
- */
-export function guideRowsOnScreenFirst<T>(
-    rows: readonly T[],
-    { start, end }: ListRange,
-    first: number
-): readonly T[] {
-    const asked = rows.slice(start, end);
-    const above = first - start;
-    // Nothing above them, or none of them asked: the order is right.
-    if (above <= 0 || above >= asked.length) return asked;
-    return [...asked.slice(above), ...asked.slice(0, above)];
-}
-
 /** Draws these rows and no other, at their place in the list. */
 export function drawGuideRows(
     viewport: CdkVirtualScrollViewport,

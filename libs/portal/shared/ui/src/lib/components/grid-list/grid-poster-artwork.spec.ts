@@ -41,11 +41,8 @@ describe('tmdbPosterOf', () => {
         ]);
     });
 
-    it('never asks for a channel, an unknown grid, nor a card that asks itself', () => {
+    it('never asks for a channel, nor for an unknown grid', () => {
         const p = posters();
-        expect(
-            tmdbPosterOf(p, { ownPosterOnly: true, title: 'Dune' }, 'vod')
-        ).toBeUndefined();
         expect(tmdbPosterOf(p, { name: 'TF1' }, 'live')).toBeUndefined();
         expect(tmdbPosterOf(p, { name: 'TF1' }, '')).toBeUndefined();
         expect(p.posterOf).not.toHaveBeenCalled();

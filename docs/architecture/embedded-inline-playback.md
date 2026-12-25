@@ -118,12 +118,14 @@ Contracts:
 - The shell never wraps the `[detail-player]` slot in a conditional; the
   host's `@if (inlinePlayback())` is the only creator/destroyer of the
   player subtree, so shell state changes cannot recreate the `<video>`.
-- The shell's Back, rendered by the workspace header, and Escape both unwind
-  one level: in watch they emit `closePlayerRequested`, which hosts wire to
-  their player's close; in browse they emit the host-owned `backClicked`,
-  wired to the route-level `goBack()`. With `backAvailable=false` the header
-  shows no Back of the shell's; the mouse Back button and Alt+← still close the
-  player in watch. Escape respects fullscreen, menus/dialogs, editable
+- The shell's Back, rendered by the workspace header, emits the host-owned
+  `backClicked` in browse and watch alike (unless `backAvailable=false`, when
+  the shell registers none):
+  hosts wire it to their route-level `goBack()`, straight back to the list —
+  everything browse offers is also visible in watch, so a two-step unwind
+  would be ceremony. Escape alone unwinds one level: in watch it emits
+  `closePlayerRequested`, which hosts wire to `closeInlinePlayer()`; in browse
+  it emits `backClicked`. Escape respects fullscreen, menus/dialogs, editable
   fields and hidden/inert surfaces, and consumes a handled key so one press
   performs only one action. See
   [Portal Detail Navigation](./portal-detail-navigation.md).

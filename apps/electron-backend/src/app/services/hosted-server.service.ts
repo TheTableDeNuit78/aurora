@@ -33,9 +33,6 @@ import {
 } from './hosted-mirror-signal';
 import { hostedTitleLists } from './hosted-mirror-title-lists';
 import { hostedPcFilms } from './local-film/hosted-pc-films';
-import { localFilms } from './local-film/local-film.server';
-import { hostedPcLibrary } from './pc-library/hosted-pc-library';
-import { pcLibrary } from './pc-library/pc-library.instance';
 import { pcActivityDb } from './hosted-server-activity-db';
 import { mirrorActivity } from './hosted-server-activity-mirror';
 import {
@@ -260,13 +257,8 @@ async function start(lanAddress: string): Promise<void> {
         });
         child = process;
         // C329 a: the phone's sound relay; closed when the server exits.
-        // Idea 137: with what is downloaded here, asked the same way, and
-        // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49).
-        hostedAudioRelay.attach(
-            process,
-            hostedPcFilms,
-            hostedPcLibrary(pcLibrary, localFilms)
-        );
+        // Idea 137: with what is downloaded here, asked the same way.
+        hostedAudioRelay.attach(process, hostedPcFilms);
         const instanceId = await new Promise<string>((resolve, reject) => {
             const timeout = setTimeout(() => reject(new Error()), 20000);
             // A device's write (`changed`) may come before `ready`: only

@@ -689,7 +689,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         browser,
         request,
     }, testInfo) => {
-        test.setTimeout(120_000);
+        test.setTimeout(90_000);
         const { fiche, flux } = await premierFilm(request);
         const [categoryId, xtreamId] = fiche.split('/').slice(-2).map(Number);
         const clip = makeSoundClip();
@@ -714,27 +714,9 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             films: [] as object[],
             enRoute: [] as object[],
             demandes: [] as object[],
-            /** « Mes fichiers » : ce que ses disques ont, où un film est laissé. */
-            disque: [] as object[],
-            places: [] as { positionSeconds: number }[],
         };
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}`, (route) =>
             route.fulfill({ json: lePc.films })
-        );
-        const mesFichiers = '/v1/aurora/pc-library';
-        const jaquette = `${mesFichiers}/picture/AbCdEfGhIjKlMnOpQrStUvWx/dune`;
-        await page.route(
-            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}`,
-            (route) =>
-                route.fulfill({
-                    json: { files: lePc.disque, folders: [], reading: false },
-                })
-        );
-        await page.route(`${AURORA_STORAGE_BACKEND_URL}${jaquette}`, (route) =>
-            route.fulfill({
-                contentType: 'image/svg+xml',
-                body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#c96"/></svg>',
-            })
         );
         await page.route(
             `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/pc-downloads`,
@@ -785,21 +767,6 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         );
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${film}`, (route) =>
             fulfillBytes(route, clip)
-        );
-        const duDisque = film.replace('AbCd', 'DuDi');
-        await page.route(`${AURORA_STORAGE_BACKEND_URL}${duDisque}`, (route) =>
-            fulfillBytes(route, clip)
-        );
-        await page.route(
-            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}/dune/open`,
-            (route) => route.fulfill({ json: { path: duDisque } })
-        );
-        await page.route(
-            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}/dune/place`,
-            (route) => {
-                lePc.places.push(route.request().postDataJSON());
-                return route.fulfill({ json: null });
-            }
         );
         try {
             await joindreLePc(page);
@@ -869,76 +836,15 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 lePc.enRoute = [];
             });
 
-            // L'Accueil est déjà ouvert quand le film finit sur le PC : la
-            // rangée vient d'elle-même (Hugo, 25 déc. 2026, #2950).
-            lePc.films = [];
-            const luAOuverture = page.waitForResponse(
-                `${AURORA_STORAGE_BACKEND_URL}${duPc}`,
-                { timeout: 30_000 }
-            );
             await page.goto('/');
-            await luAOuverture;
             const rangee = page.locator(
                 '[data-test-id="dashboard-pc-films-rail"]'
             );
-            await expect(
-                page.locator('[data-test-id="dashboard-page"]')
-            ).toBeVisible();
-            await expect(rangee).toHaveCount(0);
-            // « Mes fichiers » (Hugo, 25 déc. 2026, #2956) : les films et les
-            // séries des disques du PC, qu'aucun compte ne donne.
-            const surSesDisques = page.locator(
-                '[data-test-id="dashboard-pc-library-rail"]'
-            );
-            await expect(surSesDisques).toHaveCount(0);
-            lePc.films = [leFilm];
-            const unFichier = { sizeBytes: 1, modifiedAt: 1, playsHere: true };
-            lePc.disque = [
-                {
-                    ...unFichier,
-                    id: 'dune',
-                    kind: 'film',
-                    title: 'Dune',
-                    year: 2021,
-                    posterUrl: jaquette,
-                    place: { at: 2, durationSeconds: 30, positionSeconds: 12 },
-                },
-                {
-                    ...unFichier,
-                    id: 'dark-1',
-                    kind: 'episode',
-                    title: '',
-                    seriesTitle: 'Dark',
-                    season: 1,
-                    episode: 1,
-                },
-            ];
             await expect(rangee).toContainText('Sur ton PC', {
                 timeout: 30_000,
             });
             await rangee.scrollIntoViewIfNeeded();
             await image('sur-ton-pc-accueil.png');
-            await expect(surSesDisques).toContainText('Mes fichiers', {
-                timeout: 30_000,
-            });
-            const dune = surSesDisques.getByRole('link', { name: /Dune/ });
-            await expect(dune).toHaveAttribute(
-                'href',
-                '/workspace/downloads/files/dune'
-            );
-            await expect(
-                surSesDisques.getByRole('link', { name: /Dark/ })
-            ).toHaveAttribute('href', '/workspace/downloads/files/serie-dark');
-            await surSesDisques.scrollIntoViewIfNeeded();
-            // La jaquette posée à côté du film, passée par le PC.
-            await expect
-                .poll(() =>
-                    dune
-                        .locator('img')
-                        .evaluate((img: HTMLImageElement) => img.naturalWidth)
-                )
-                .toBeGreaterThan(0);
-            await image('mes-fichiers-accueil.png');
 
             await rangee.getByRole('link', { name: 'Film téléchargé' }).tap();
             await expect(page).toHaveURL(new RegExp(`${fiche}$`));
@@ -947,69 +853,16 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
 
             await page.locator('[data-testid="vod-primary-action"]').tap();
             const video = page.locator('app-web-player-view video');
-            /** Ce film du PC joue, cette seconde passée. */
-            const joue = (lequel: string, seconde: number) =>
-                expect
-                    .poll(
-                        () =>
-                            video.evaluate(
-                                (v: HTMLVideoElement, apres) =>
-                                    v.currentTime > apres ? v.currentSrc : '',
-                                seconde
-                            ),
-                        { timeout: 20_000 }
-                    )
-                    .toBe(`${AURORA_STORAGE_BACKEND_URL}${lequel}`);
-            await joue(film, 1);
+            await expect
+                .poll(
+                    () =>
+                        video.evaluate((v: HTMLVideoElement) =>
+                            v.currentTime > 1 ? v.currentSrc : ''
+                        ),
+                    { timeout: 20_000 }
+                )
+                .toBe(`${AURORA_STORAGE_BACKEND_URL}${film}`);
             await expect(feuille(page)).toHaveCount(0);
-
-            await test.step('un film du disque : « Reprendre » le lit au PC, où il en était, et sa place y retourne', async () => {
-                await page.goto('/');
-                await surSesDisques
-                    .getByRole('link', { name: 'Tout voir' })
-                    .tap({ timeout: 30_000 });
-                const liste = page.locator('[data-test-id="downloads-files"]');
-                await expect(liste).toContainText('Dune');
-                await image('mes-fichiers-liste.png');
-                await page.goBack();
-                await dune.tap({ timeout: 30_000 });
-                await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
-                const lire = page.locator('[data-testid="pc-library-play"]');
-                await expect(lire).toContainText('Reprendre');
-                await image('mes-fichiers-fiche.png');
-                await lire.tap();
-                await joue(duDisque, 12);
-                await expect
-                    .poll(() => lePc.places.at(-1)?.positionSeconds ?? 0)
-                    .toBeGreaterThanOrEqual(12);
-                await expect(feuille(page)).toHaveCount(0);
-
-                // Tout l'écran ; le geste Retour le réduit, puis celui de la
-                // fiche le ferme d'abord, et la fiche reste.
-                const lecteur = page.locator(
-                    'app-portal-inline-player section.player-shell'
-                );
-                await expect
-                    .poll(async () => {
-                        const b = await lecteur.boundingBox();
-                        return b && [b.x, b.y, b.width, b.height].join(' ');
-                    })
-                    .toBe('0 0 390 844');
-                await image('mes-fichiers-lecteur.png');
-                await page.goBack();
-                await expect(
-                    page.locator('[data-testid="mini-player"]')
-                ).toBeVisible();
-                await image('mes-fichiers-petit-lecteur.png');
-                await page
-                    .locator('[data-test-id="workspace-header-back"]')
-                    .tap();
-                await expect(page.locator('app-web-player-view')).toHaveCount(
-                    0
-                );
-                await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
-                await expect(lire).toContainText('Reprendre');
-            });
             expect(auFournisseur).toEqual([]);
         } finally {
             await page.context().close();

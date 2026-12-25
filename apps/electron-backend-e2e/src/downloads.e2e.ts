@@ -7,7 +7,7 @@ import {
     unlinkSync,
 } from 'fs';
 import { join } from 'path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
     addStalkerPortal,
     addXtreamPortal,
@@ -44,37 +44,6 @@ import {
 async function openDownloadsPage(page: Page): Promise<void> {
     await openDownloads(page);
     await page.waitForURL(/\/workspace\/downloads(?:\?.*)?$/);
-}
-
-type TrayWatch = { trayBars?: string[] };
-
-/**
- * The bar of each picture Windows is given for Aurora's icon near the clock,
- * from now on: the colour of its first pixel, or « plain » (#2950).
- */
-async function watchTrayIcon(electronApp: ElectronApplication): Promise<void> {
-    await electronApp.evaluate(({ Tray }) => {
-        const bars: string[] = [];
-        (globalThis as TrayWatch).trayBars = bars;
-        const setImage = Tray.prototype.setImage;
-        Tray.prototype.setImage = function (image) {
-            setImage.call(this, image);
-            if (typeof image === 'string') {
-                bars.push('plain');
-                return;
-            }
-            const { width, height } = image.getSize();
-            const lastRow = (height - 1) * width * 4;
-            const pixels = image.toBitmap();
-            bars.push(pixels.toString('hex', lastRow, lastRow + 4));
-        };
-    });
-}
-
-function lastTrayBar(electronApp: ElectronApplication): Promise<string> {
-    return electronApp.evaluate(
-        () => (globalThis as TrayWatch).trayBars?.at(-1) ?? 'none'
-    );
 }
 
 async function getPlaylistId(page: Page, title: string): Promise<string> {
@@ -1072,7 +1041,6 @@ test.describe('Electron Downloads', () => {
                 app.mainWindow.getByTestId('downloads-folder')
             ).toContainText('e2e-pause-downloads');
 
-            await watchTrayIcon(app.electronApp);
             const startResult = await app.mainWindow.evaluate(
                 async ({ url, folder, sourceId }) =>
                     window.electron?.downloadsStart?.({
@@ -1100,10 +1068,6 @@ test.describe('Electron Downloads', () => {
                 'Downloading',
                 { timeout: 20000 }
             );
-            // Near the clock, in blue, green, red, opacity: green.
-            await expect
-                .poll(() => lastTrayBar(app.electronApp))
-                .toBe('5ec522ff');
 
             // Pause mid-transfer: the row flips to Paused and only a .part
             // file exists on disk (final file absent, progress retained).
@@ -1114,10 +1078,6 @@ test.describe('Electron Downloads', () => {
                 'Paused',
                 { timeout: 20000 }
             );
-            // Yellow: the two of the list are paused.
-            await expect
-                .poll(() => lastTrayBar(app.electronApp))
-                .toBe('15ccfaff');
             const pausedFiles = readdirSync(pauseDir);
             expect(pausedFiles).toEqual(['E2E Pause Movie.mp4.part']);
             const pausedBytes = statSync(

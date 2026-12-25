@@ -199,7 +199,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
     // down the list, the page goes aside beside the mini, alive but out of the
     // document, then comes back. Its rows were still drawn far down, the list
     // at its top: empty by Home, back at its first channels by Films.
-    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays, and a search at its top', async () => {
+    it('comes back from Home and from Films on the rows it was left at, and beside the next channel asked of the mini; another category opens at its top, or beside the channel that plays', async () => {
         let report: (() => void)[] = [];
         Reflect.set(
             globalThis,
@@ -359,33 +359,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
             await choose(1, [...versions]);
             expect(pane.scrollTop).toBe(20 * 68);
 
-            // DEFAUT-RECHERCHE-CHAINES-AU-MILIEU (25 Dec 2026): « france »
-            // over the picture opened on « Chante France », FRANCE 2 to 5
-            // hidden above. Each letter finds its first channels on screen,
-            // even with the channel that plays among them, further down.
-            const type = async (term: string) => {
-                fixture.componentRef.setInput('searchTermInput', term);
-                await render();
-            };
-            drawn.length = 0;
-            await type('version 1');
-            expect(pane.scrollTop).toBe(0);
-            expect(drawn).toEqual([0]);
-            pane.scrollTop = 5 * 68;
-            pane.dispatchEvent(new Event('scroll'));
-            await type('version');
-            expect(pane.scrollTop).toBe(0);
-            // A space more finds the same: he stays where he scrolled.
-            pane.scrollTop = 20 * 68;
-            pane.dispatchEvent(new Event('scroll'));
-            await type('version ');
-            expect(pane.scrollTop).toBe(20 * 68);
-            // The word gone, beside the channel that plays, as it opens.
-            await type('');
-            expect(pane.scrollTop).toBe(7 * 68);
-            expect(drawnAround(11)).toBe(true);
-            await type('version');
-
             // Another one while the page is aside: beside the channel there.
             await leave();
             await choose(3, [...versions].reverse());
@@ -466,11 +439,11 @@ describe('PortalChannelsListComponent — its gestures', () => {
             fixture.detectChanges();
             const viewport = component().viewport();
             if (viewport) {
-                // jsdom has no Element.scrollTo, which a search calls.
-                Object.defineProperties(viewport.elementRef.nativeElement, {
-                    clientHeight: { configurable: true, value: 520 },
-                    scrollTo: { configurable: true, value: jest.fn() },
-                });
+                Object.defineProperty(
+                    viewport.elementRef.nativeElement,
+                    'clientHeight',
+                    { configurable: true, value: 520 }
+                );
             }
             await settle();
             // The CDK places its rows once more on its first frame. It is 16

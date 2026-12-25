@@ -1,30 +1,63 @@
 {
- "source": "2b5e21c1ef04471049a6324e7a0a8e5ef31aa045",
+ "source": "15d39daa9d9362afee30d40ea1723c27555ba514",
  "lots": [
   "commit",
-  "account-full-check.service.spec.ts",
-  "rond-force.json"
+  "workspace-context-panel.shown-count.spec.ts",
+  "preuve-33px.json"
  ],
- "base": "14212a8caf6e1e959c417f85fabc9a3bb64b633f",
+ "base": "8c2e0bde337d3764974fd31eb8410fb884276f1d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "pixels-33-prefixes",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [],
+   "nom": "les 33 px gardés vides au-dessus des catégories",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+    "de": 188,
+    "a": 189
+   }
+  },
+  {
+   "id": "pixels-33-reprendre",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [],
+   "nom": "les 33 px gardés vides au-dessus des catégories",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+    "de": 149,
+    "a": 150
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.ts"
-  ]
+  "formes": []
  }
 }
