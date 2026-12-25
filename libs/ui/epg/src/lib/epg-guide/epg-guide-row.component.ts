@@ -27,6 +27,7 @@ import {
     guideBlocksCutLeft,
     guideBlocksCutRight,
     guideBlocksNear,
+    type GuideHeldWords,
     guideTrackWidthPx,
     guideWordsHeld,
 } from './epg-guide-layout.util';
@@ -37,12 +38,16 @@ const sameKeys = (a: readonly string[], b: readonly string[]) =>
     a.length === b.length && a.every((key, i) => key === b[i]);
 
 /** An opening guide says where it will be, then where it is: a hair apart. */
+const nearPx = (a = NaN, b = NaN) => Object.is(a, b) || Math.abs(a - b) <= 0.5;
 const sameWords = (
-    a: ReadonlyMap<string, number>,
-    b: ReadonlyMap<string, number>
+    a: ReadonlyMap<string, GuideHeldWords>,
+    b: ReadonlyMap<string, GuideHeldWords>
 ) =>
     a.size === b.size &&
-    [...a].every(([key, px]) => Math.abs(px - (b.get(key) ?? NaN)) <= 0.5);
+    [...a].every(([key, { start, end }]) => {
+        const other = b.get(key);
+        return nearPx(start, other?.start) && nearPx(end, other?.end);
+    });
 
 /**
  * One channel row: the sticky channel cell and the lane with positioned
@@ -95,6 +100,8 @@ export class EpgGuideRowComponent {
     readonly visibleStart = input<Signal<number>>();
     /** Where it started when it last rested, the signal too (`held`). */
     readonly restStart = input<Signal<number>>();
+    /** And where it ended then (`held`). */
+    readonly restEnd = input<Signal<number>>();
     /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
     readonly shown = input<Signal<boolean>>();
     /**
@@ -177,12 +184,16 @@ export class EpgGuideRowComponent {
             ),
         { equal: sameKeys }
     );
-    /** Their words, beside the channel column while the lane rests. */
+    /**
+     * Their words, beside the channel column while the lane rests; in compact
+     * rows, those of the programmes across its end too, before that end.
+     */
     readonly held = computed(
         () =>
             guideWordsHeld(
                 this.blocks(),
                 this.restStart()?.() ?? 0,
+                this.restEnd()?.() ?? 0,
                 this.density()
             ),
         { equal: sameWords }

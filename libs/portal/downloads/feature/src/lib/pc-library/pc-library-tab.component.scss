@@ -1,0 +1,80 @@
+@use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/page-scrollbar' as scrollbar;
+
+// « Mes fichiers »: the head and the pills come from « Sur le disque »
+// (`download-disk-tab.component.scss`); here, the folders he chose and the
+// grid, which is what scrolls.
+.pc-library__folders {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 0;
+    padding: 0 var(--downloads-gutter, 40px) 14px;
+    list-style: none;
+}
+
+.pc-library__folder {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    color: var(--app-muted-color);
+    font-size: 13px;
+
+    mat-icon {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        font-size: 15px;
+        line-height: 15px;
+    }
+}
+
+.pc-library__path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .is-missing & {
+        opacity: 0.6;
+    }
+}
+
+.pc-library__missing {
+    color: var(--app-heading-color);
+    white-space: nowrap;
+}
+
+.pc-library__remove {
+    display: inline-flex;
+    flex: none;
+    padding: 4px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-card-hover-bg, var(--app-hover-overlay));
+        color: var(--app-heading-color);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations;
+    }
+}
+
+.pc-library__grid {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--downloads-gutter, 40px) 24px;
+    @include scrollbar.page;
+}
+
+.pc-library__first {
+    margin-top: 8px;
+}

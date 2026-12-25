@@ -1,225 +1,53 @@
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
-index b1380e2db..27d1e2ce2 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
-@@ -117,7 +117,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+diff --git a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
+index 1e562eb4f..4dbba79ea 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts
+@@ -237,48 +237,6 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
+             await expect(rows).toHaveCount(1);
+             await fillLiveSidebarListSearch(page, '');
  
-         const pressed = service.start(film);
-         expect(service.isAdding()).toBe(true);
--        expect(service.startKey()).toBe('DOWNLOADS.MOVIE_ADDING');
-         await service.start(film);
-         expect(startDownload).toHaveBeenCalledTimes(1);
-         expect(open).not.toHaveBeenCalled();
-@@ -160,25 +159,16 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
-         expect(service.isAdding()).toBe(false);
-     });
- 
--    it('says what the copy to download weighs, when its provider scanned it (idea 133), « Réessayer » once it failed', () => {
-+    it('says what the copy to download weighs, when its provider scanned it (idea 133)', () => {
-         const scanned = { bitrate: 3594, duration: '02:43:26' };
--        const rows = signal<readonly { status: string }[]>([]);
--        const { service } = setup(jest.fn(), rows, {
--            ...film,
--            info: { ...film.info, ...scanned },
--        } as XtreamVodDetails);
--        expect(service.sizeText()).toBe('4,1\u00a0Go');
--        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
--        // It goes on from where it stopped: never the whole film's size. A
--        // canceled one starts over.
--        rows.set([{ status: 'failed' }]);
--        expect(service.startKey()).toBe('DOWNLOADS.RETRY');
--        rows.set([{ status: 'canceled' }]);
--        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
-+        expect(
-+            setup(jest.fn(), undefined, {
-+                ...film,
-+                info: { ...film.info, ...scanned },
-+            } as XtreamVodDetails).service.sizeText()
-+        ).toBe('4,1\u00a0Go');
-         TestBed.resetTestingModule();
--        const unknown = setup(jest.fn(), undefined, film).service;
--        expect(unknown.sizeText()).toBeNull();
--        expect(unknown.startKey()).toBe('DOWNLOADS.DOWNLOAD');
-+        expect(setup(jest.fn(), undefined, film).service.sizeText()).toBeNull();
-     });
- 
-     it('names a film waiting its turn « Dans la file », not one downloading', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
-index fb87002b2..52ae4a5ae 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
-@@ -187,20 +187,6 @@ export class VodDetailsDownloadsService {
-             : undefined;
-     });
- 
--    /**
--     * What its button says. One that failed goes on from where it stopped,
--     * here as from the phone: « Réessayer », without the whole film's size.
--     */
--    readonly startKey = computed(() => {
--        if (this.isAdding()) return 'DOWNLOADS.MOVIE_ADDING';
--        if (this.toPc.available()) return this.toPc.startKey();
--        if (this.activeDownload()?.status === 'failed')
--            return 'DOWNLOADS.RETRY';
--        return this.sizeText()
--            ? 'DOWNLOADS.DOWNLOAD_ABOUT'
--            : 'DOWNLOADS.DOWNLOAD';
--    });
+-            // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): over
+-            // every channel, « m6 » typed on the left; the full screen's
+-            // list, with its own word, plays a channel « m6 » does not find.
+-            // Its category opened under « m6 », empty: the list stays.
+-            const chosenCategory = page.locator(
+-                'app-workspace-context-panel .category-item[aria-current="true"]:visible'
+-            );
+-            await chosenCategory.click();
+-            await expect(chosenCategory).toHaveCount(0);
+-            await fillLiveSidebarListSearch(page, 'm6');
+-            await expect(rows).toHaveCount(1);
+-            const inFullscreen = () =>
+-                page.evaluate(() => document.fullscreenElement !== null);
+-            await page.locator('app-web-player-view').hover();
+-            await page
+-                .getByRole('button', { name: 'Enter fullscreen' })
+-                .click();
+-            await expect.poll(inFullscreen).toBe(true);
+-            await page.keyboard.press('c');
+-            await page
+-                .getByTestId('fullscreen-channel-panel-search')
+-                .fill('tf1');
+-            const pictureRows = page
+-                .getByTestId('fullscreen-channel-panel')
+-                .getByTestId('channel-item');
+-            await expect(pictureRows).toHaveCount(1);
+-            await pictureRows.click();
+-            await expect
+-                .poll(() => streams, { timeout: 60_000 })
+-                .toContainEqual({ id: '10001', status: 200 });
+-            await expectLiveFormatPlaying(page, 'html5');
+-            await page.evaluate(() => document.exitFullscreen());
+-            await expect.poll(inFullscreen).toBe(false);
+-            await expect(pictureRows).toHaveCount(0);
+-            await page.mouse.move(0, 0);
+-            await page.screenshot({
+-                path: testInfo.outputPath('direct-plein-ecran-mot-garde.png'),
+-            });
+-            await expect(rows).toHaveCount(1);
+-            await expect(rows).toContainText('M6');
+-            await fillLiveSidebarListSearch(page, '');
 -
-     /**
-      * Waiting its turn, not yet downloading: the old « Dans la file »
-      * (MovieDetailPage.tsx:535), where the ring's label said « En cours »;
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-index 96b05522b..015d11326 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
-@@ -185,7 +185,12 @@
-                     variant="secondary"
-                     icon="download"
-                     [label]="
--                        downloadKey() | translate: { size: downloadSize() }
-+                        (isAddingDownload()
-+                            ? 'DOWNLOADS.MOVIE_ADDING'
-+                            : downloadSize() && !toPc.available()
-+                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
-+                              : toPc.startKey()
-+                        ) | translate: { size: downloadSize() }
-                     "
-                     [tooltip]="
-                         toPc.available()
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-index 4cd2bd8b9..34f60aa95 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
-@@ -312,7 +312,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
-     readonly isQueuedDownload = this.downloads.isQueued;
-     readonly isAddingDownload = this.downloads.isAdding;
-     readonly downloadSize = this.downloads.sizeText;
--    readonly downloadKey = this.downloads.startKey;
-     readonly downloadPercent = this.downloads.downloadPercent;
-     readonly isOfflinePrimary = this.isDownloaded;
- 
-diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts
-index ccaeec747..2f5e77337 100644
---- a/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts
-+++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts
-@@ -41,9 +41,10 @@ export class VodPcDownload {
-         return row !== undefined && row.status !== 'failed';
-     });
- 
--    readonly startKey = computed(() =>
--        this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT'
--    );
-+    readonly startKey = computed(() => {
-+        if (!this.available()) return 'DOWNLOADS.DOWNLOAD';
-+        return this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT';
-+    });
- 
-     available(): boolean {
-         return this.downloads.available();
-diff --git a/libs/ui/components/src/lib/season-container/episode-download-presentation.ts b/libs/ui/components/src/lib/season-container/episode-download-presentation.ts
-index 221083f56..d872517bd 100644
---- a/libs/ui/components/src/lib/season-container/episode-download-presentation.ts
-+++ b/libs/ui/components/src/lib/season-container/episode-download-presentation.ts
-@@ -4,7 +4,6 @@ export const EPISODE_DOWNLOAD_ACTIONS = {
-     Pending: 'pending',
-     Play: 'play',
-     Resume: 'resume',
--    Retry: 'retry',
- } as const;
- 
- type EpisodeDownloadAction =
-@@ -51,12 +50,4 @@ export const EPISODE_DOWNLOAD_STATES: Record<
-         disabled: false,
-         icon: 'play_arrow',
-     },
--    // It failed: a press goes on from where it stopped. The film's arrow
--    // too, never the round one, which plays an episode from its beginning.
--    retry: {
--        action: EPISODE_DOWNLOAD_ACTIONS.Retry,
--        ariaKey: 'DOWNLOADS.ARIA.RETRY',
--        disabled: false,
--        icon: 'download',
--    },
- };
-diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts b/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
-index 0dc60892f..45cb9e8c7 100644
---- a/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
-@@ -147,12 +147,10 @@ describe('EpisodeItemComponent', () => {
-             'DOWNLOADS.DOWNLOAD'
-         );
- 
--        for (const action of ['resume', 'retry']) {
--            downloadAction = action;
--            fixture.componentRef.setInput('episode', episode(scanned));
--            fixture.detectChanges();
--            expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
--        }
-+        downloadAction = 'resume';
-+        fixture.componentRef.setInput('episode', episode(scanned));
-+        fixture.detectChanges();
-+        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
-     });
- 
-     it('says nothing more where downloads are off', () => {
-diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
-index f267729c9..f5372a5b9 100644
---- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
-+++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
-@@ -812,7 +812,7 @@ describe('SeasonContainerComponent', () => {
-         expect(downloadsServiceStub.startDownload).not.toHaveBeenCalled();
-     });
- 
--    it('keeps a failed canonical legacy row with null coordinates downloadable', async () => {
-+    it('keeps a failed canonical legacy row with null coordinates downloadable', () => {
-         const episode = createEpisode();
-         const legacy = {
-             ...createDownload(episode, { status: 'failed' }),
-@@ -833,11 +833,6 @@ describe('SeasonContainerComponent', () => {
-         ).toBe('download');
-         expect(seasonDownload().seasonDisabled()).toBe(false);
-         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
--
--        // « Réessayer » asks for it again.
--        action.click();
--        await fixture.whenStable();
--        expect(downloadsServiceStub.startDownload).toHaveBeenCalledTimes(1);
-     });
- 
-     it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
-@@ -1049,7 +1044,7 @@ describe('SeasonContainerComponent', () => {
-                 [105, false, 'Play Local: Local', 'folder_open'],
-                 [106, true, 'Download Unknown', 'block'],
-                 [107, true, 'Download N/A', 'block'],
--                [108, false, 'Retry Failed', 'download'],
-+                [108, false, 'Download Failed', 'download'],
-                 [109, false, 'Download Canceled', 'download'],
-                 [110, false, 'Download Missing', 'download'],
-                 [111, false, 'Download New', 'download'],
-diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
-index de1675eb1..f2bb0ec48 100644
---- a/libs/ui/components/src/lib/season-container/season-download-presenter.ts
-+++ b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
-@@ -297,8 +297,9 @@ export class SeasonDownloadPresenter {
-             void this.resume(row);
-         } else if (row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Play) {
-             void this.play(row);
--        } else {
--            // Asks for it, or again for one that failed.
-+        } else if (
-+            row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Download
-+        ) {
-             void this.enqueueOne(episode);
-         }
-     }
-@@ -417,8 +418,6 @@ export class SeasonDownloadPresenter {
-                 ? EPISODE_DOWNLOAD_STATES.download
-                 : EPISODE_DOWNLOAD_STATES.blocked;
-         }
--        return download?.status === 'failed'
--            ? EPISODE_DOWNLOAD_STATES.retry
--            : EPISODE_DOWNLOAD_STATES.download;
-+        return EPISODE_DOWNLOAD_STATES.download;
-     }
- }
+             // Defect (n), seen by the fifth window on 23 Nov 2026 at 05:07:
+             // the guide's « All channels » listed each twin, where Direct
+             // shows one tile. It lists the four channels Direct shows.

@@ -1,0 +1,168 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-search.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-search.ts
+index cb329cc..b47047a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-search.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-search.ts
+@@ -38,7 +38,6 @@ interface FiledLiveChannel extends LiveChannelSearchText {
+  * `category`, where a click on `line` goes, unless `word` finds none of the
+  * channel's `rows` there: then one where it does, the line's own first.
+  * `version`, the one chosen by then, shows in `category` wherever it is filed.
+- * Null, nowhere to go, when it finds none of them at all.
+  */
+ export function categoryUnderWord(
+     word: string,
+@@ -46,12 +45,12 @@ export function categoryUnderWord(
+     category: number,
+     line: FiledLiveChannel,
+     version: FiledLiveChannel
+-): number | null {
++): number {
+     if (!word.trim()) return category;
+     const found = searchLiveChannels(rows, word);
+-    if (found.length === 0) return null;
+     const filed = found.map((row) => Number(row.category_id));
+     if (
++        filed.length === 0 ||
+         filed.includes(category) ||
+         found.some((row) => row.xtream_id === version.xtream_id)
+     )
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index f975f99..879fe9b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -175,12 +175,6 @@ const LIVE_VERSION_CHOICES = 6;
+ /** 3R-SONDE-ATTENTE-VISIBLE: no tile starts (one set: set again, no change). */
+ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
+ 
+-/** See `startAsked`. */
+-interface LiveStartAsked {
+-    readonly category: number | null;
+-    readonly picked: boolean;
+-}
+-
+ @Component({
+     selector: 'app-live-stream-layout',
+     templateUrl: './live-stream-layout.component.html',
+@@ -474,13 +468,11 @@ export class LiveStreamLayoutComponent
+         this.liveRootFavorites,
+         () => this.liveRootItems()
+     );
+-    /**
+-     * What the next `playLive` opens on the left, null to leave that list as
+-     * it is: the category of its line for a version just picked in a menu
+-     * (`picked`), its own for a channel handed over by another screen,
+-     * whatever word is still typed.
+-     */
+-    private startAsked: LiveStartAsked | null = null;
++    /** The version just picked in a menu, and the category of its line. */
++    private versionAsked: {
++        readonly row: XtreamLiveChannelItem;
++        readonly category: number;
++    } | null = null;
+     /** The programme on air under each tile on screen (C88 A). */
+     readonly liveTileEpg = injectLiveTileEpg();
+     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
+@@ -954,10 +946,6 @@ export class LiveStreamLayoutComponent
+                 return;
+             }
+ 
+-            this.startAsked = {
+-                category: this.channelNavigation.categoryOf(item),
+-                picked: false,
+-            };
+             this.playLive(
+                 item,
+                 undefined,
+@@ -1081,8 +1069,6 @@ export class LiveStreamLayoutComponent
+         onConfirmed?: () => void,
+         keepStarting = false
+     ): void {
+-        const asked = this.startAsked;
+-        this.startAsked = null;
+         const request = this.tuneRequests.begin();
+         const playlist = this.xtreamStore.currentPlaylist();
+         const account = playlist && { ...playlist, _id: playlist.id };
+@@ -1114,7 +1100,6 @@ export class LiveStreamLayoutComponent
+                         startPlayback,
+                         displayedChannels,
+                         remote,
+-                        asked,
+                         onConfirmed
+                     );
+                     this.slowStart.placeGiven();
+@@ -1147,7 +1132,6 @@ export class LiveStreamLayoutComponent
+             startPlayback,
+             displayedChannels,
+             remote,
+-            asked,
+             onConfirmed
+         );
+     }
+@@ -1157,9 +1141,11 @@ export class LiveStreamLayoutComponent
+         startPlayback: boolean,
+         displayedChannels: readonly XtreamLiveChannelItem[] | undefined,
+         remote: boolean,
+-        asked: LiveStartAsked | null,
+         onConfirmed?: () => void
+     ): void {
++        const asked =
++            this.versionAsked?.row === item ? this.versionAsked : null;
++        this.versionAsked = null;
+         const streamUrl = this.guide.isOpen()
+             ? this.xtreamStore.constructStreamUrl(item, (signal) =>
+                   this.readGuideSchedule(item, signal)
+@@ -1179,9 +1165,7 @@ export class LiveStreamLayoutComponent
+         // under its own tile, title and guide — as a twin takes over (idea 3).
+         // Never in place of the version he just picked himself (idea 44).
+         const standIn =
+-            streamUrl && !asked?.picked
+-                ? this.workingLiveVersionOf(item)
+-                : null;
++            streamUrl && !asked ? this.workingLiveVersionOf(item) : null;
+         const playedUrl = standIn
+             ? this.xtreamStore.constructStreamUrl(standIn, undefined, false)
+             : streamUrl;
+@@ -1377,7 +1361,7 @@ export class LiveStreamLayoutComponent
+             this.tuneRequests.invalidate();
+             return;
+         }
+-        this.startAsked = { category, picked: true };
++        this.versionAsked = { row, category };
+         this.playLive(row, true, queue ?? listed?.(), !!queue);
+     }
+ 
+@@ -1979,15 +1963,13 @@ export class LiveStreamLayoutComponent
+     /**
+      * `categoryId`: its line's, for a version just picked, often filed
+      * elsewhere (idea 44); clicked again since, it opens the same one. An
+-     * open category that shows this very row keeps the screen. Null: the list
+-     * searched, where this channel is not, stays.
++     * open category that shows this very row keeps the screen.
+      */
+     private selectLiveItemCategory(
+         item: XtreamLiveChannelItem,
+         categoryId = this.channelNavigation.categoryToOpen(item)
+     ): void {
+-        if (!categoryId || !Number.isFinite(categoryId) || categoryId < 0)
+-            return;
++        if (!Number.isFinite(categoryId) || categoryId <= 0) return;
+         const open = this.selectedCategoryId();
+         const shown: readonly unknown[] =
+             open && Number(open) !== categoryId
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+index f89b7af..bb722e6 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts
+@@ -303,11 +303,9 @@ export class XtreamLiveChannelNavigationService {
+      * finds the channel. « 4k » had found a 4K chosen before, the HD picked
+      * on that line opened the HD's category, and the list went empty
+      * (DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE, 25 Dec 2026). The version chosen
+-     * shows in its line's category too (`filedIn`). Null when the word finds
+-     * the channel nowhere: the list he searched stays
+-     * (DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE).
++     * shows in its line's category too (`filedIn`).
+      */
+-    categoryToOpen(line: XtreamLiveChannelItem, version = line): number | null {
++    categoryToOpen(line: XtreamLiveChannelItem, version = line): number {
+         const rows = this.store.liveLines().rowsOf(line);
+         const category = this.categoryOf(line);
+         return categoryUnderWord(this.query(), rows, category, line, version);

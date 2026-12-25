@@ -59,6 +59,12 @@ export interface XtreamLiveLines {
     rowsOf<T extends LiveLineRow>(row: T): readonly T[];
     /** The version the channel's line shows; `row` with the setting off. */
     lineOf<T extends LiveLineRow>(row: T): T;
+    /**
+     * For the version chosen in the menu, the one its line shows before any
+     * choice: its category is the channel's, wherever the provider files the
+     * version. Any other row is its own.
+     */
+    homeOf<T extends LiveLineRow>(row: T): T;
     /** A word typed over a list of Direct: its lines say what it finds. */
     searchFor(word: string): void;
 }
@@ -165,6 +171,17 @@ export function injectLiveLines(
         },
         rowsOf,
         lineOf: (row) => lined(rowsOf(row), openId(), false)[0],
+        homeOf<T extends LiveLineRow>(row: T): T {
+            const wanted = oneLine() && chosen().get(liveChannelKey(row));
+            if (!wanted || wanted.xtream_id !== row.xtream_id) return row;
+            // Not the star's: he puts it on the version he has just chosen.
+            const anyone = {
+                open: null,
+                chosen: new Map<string, T>(),
+                starred: new Set<number>(),
+            };
+            return liveLines(rowsOf(row), anyone, true)[0];
+        },
         // A word typed in Films is none of Direct's.
         searchFor(word) {
             if (store.selectedContentType() === 'live')

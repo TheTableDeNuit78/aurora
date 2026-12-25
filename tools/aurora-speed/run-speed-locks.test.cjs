@@ -627,6 +627,42 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
     assert.equal(guide.SUITE[at[0] - 1].geste, 'direct-vue-retour');
     assert.match(guide.SUITE[at[2] - 1].va, /xtream-epg-guide/);
     assert.deepEqual([at[1] - at[0], at[3] - at[2]], [1, 1]);
+    // Its last four, once the guide is closed: no gesture before them changes place. A button renamed in the app would only be told
+    // « pas joué », night after night: its name is read there.
+    const [info, infoShut, hide, show] = guide.GESTES.slice(-4);
+    assert.deepEqual(
+        [info, infoShut, hide, show].map((e) => [e.geste, e.neuf]),
+        [
+            ['direct-chaine-programme', true],
+            ['direct-chaine-programme-fermer', true],
+            ['direct-categories-cacher', true],
+            ['direct-categories-montrer', true],
+        ]
+    );
+    assert.equal(infoShut.parti, info.vu);
+    // Hidden, the categories come back in the same round: the next one starts on them.
+    assert.deepEqual([show.sur, show.parti], [hide.vu, hide.vu]);
+    for (const [file, { sur }] of [
+        [
+            'ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html',
+            info,
+        ],
+        [
+            'workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html',
+            hide,
+        ],
+        [
+            'portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html',
+            show,
+        ],
+    ]) {
+        const [name] = /[\w-]+(?="\]$|:not)/.exec(sur);
+        const template = path.join(__dirname, '../../libs', file);
+        assert.ok(
+            fs.readFileSync(template, 'utf8').includes(`"${name}"`),
+            `${name}: ${file}`
+        );
+    }
     const lane = pageOfCards();
     lane.box.scrollHeight = 9000;
     // A tile without its programme has no red dot: the wheel waits for one, before its first notch
