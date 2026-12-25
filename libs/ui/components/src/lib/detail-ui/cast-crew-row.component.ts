@@ -11,6 +11,7 @@ import { injectTranslationTick } from '@iptvnator/services';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import { SheetPrefetchDirective } from '../sheet-prefetch/sheet-prefetch.directive';
 import { buildCastCrewEntries, type CastCrewEntry } from './cast-crew.util';
+import { createCastFirstPeople } from './cast-first-people';
 import { DetailRailComponent } from './detail-rail.component';
 
 /** Scrolls the page to the Cast & crew row ("and more" in the credits). */
@@ -66,6 +67,9 @@ export class CastCrewRowComponent {
             this.translate.currentLang || this.translate.defaultLang
         );
     });
+
+    /** Those built: the first ones, then everyone after the image. */
+    readonly built = createCastFirstPeople(this.entries);
 
     /**
      * Nobody has a photo nor a page: the provider's own names, without TMDB.

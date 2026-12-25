@@ -25,6 +25,7 @@ export * from './lib/epg-guide/epg-guide-layout.util';
 export * from './lib/epg-guide/epg-guide-preferences';
 export * from './lib/epg-guide/epg-guide.component';
 export * from './lib/epg-guide/epg-guide-now-playing.component';
+export * from './lib/epg-guide/epg-guide-styles';
 
 export * from './lib/epg-archive-copy.service';
 

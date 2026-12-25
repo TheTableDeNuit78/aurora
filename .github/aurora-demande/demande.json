@@ -1,58 +1,39 @@
 {
- "source": "3c47ac3be21c9728f7379e620c6bf8c356b64e13",
+ "source": "88b2039c49547fb5687435492a12633f2b018f88",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "reglages-e2e.json"
+  "xtream-live-guide.service.spec.ts",
+  "mesure.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-reglages-un.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-guide-feuilles-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-reglages-deux.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-guide-feuilles-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-reglages-trois.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-guide-feuilles-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-reglages-quatre.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
   ],
   "fausses": [],
   "formes": []

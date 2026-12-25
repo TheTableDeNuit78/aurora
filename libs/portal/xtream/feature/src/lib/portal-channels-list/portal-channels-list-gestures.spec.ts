@@ -9,6 +9,7 @@ import { NEVER, Subject, of } from 'rxjs';
 import {
     EpgQueueService,
     FavoritesService,
+    XtreamFullEpgService,
     type XtreamLiveLines,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -17,6 +18,7 @@ import type { EpgItem } from '@iptvnator/shared/interfaces';
 import {
     ChannelListItemComponent,
     EpgMappingDialogComponent,
+    SHEET_PREFETCH_DWELL_MS,
 } from '@iptvnator/ui/components';
 import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
@@ -39,6 +41,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
     const selectedTypeContentLoading = signal(false);
     const selectedContentType = signal('live');
     const selectedCategoryId = signal(1);
+    const readAhead = jest.fn().mockResolvedValue(undefined);
     const epgQueueService = {
         epgResult$: NEVER,
         enterAccount: jest.fn(),
@@ -95,6 +98,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
                     useValue: { getFavorites: () => of([]) },
                 },
                 { provide: EpgQueueService, useValue: epgQueueService },
+                { provide: XtreamFullEpgService, useValue: { readAhead } },
                 {
                     provide: RuntimeCapabilitiesService,
                     useValue: { supportsProviderEpg: true },
@@ -548,6 +552,57 @@ describe('PortalChannelsListComponent — its gestures', () => {
             scroll(31, 33);
             jest.advanceTimersByTime(300);
             expect(asked()).toHaveLength(2);
+        });
+
+        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
+        // read after the click only, the ribbon emptied from one channel to
+        // the next.
+        it('are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses', async () => {
+            const sister = { xtream_id: 303, epg_channel_id: 'tf1.hd' };
+            liveLines.set(
+                eachRowItsLine({
+                    guideLenderOf: (row) =>
+                        row.xtream_id === 23 ? sister : null,
+                })
+            );
+            selectedChannels.set(channels(1, 60));
+            await draw();
+            scroll(21, 24);
+            await titles();
+            readAhead.mockClear();
+            const pane = component().viewport()?.elementRef
+                .nativeElement as HTMLElement;
+            const mouse = (type: string, channel: number, button = 0) => {
+                const event = new MouseEvent(type, { bubbles: true, button });
+                Object.defineProperty(event, 'pointerType', {
+                    value: 'mouse',
+                });
+                pane.querySelectorAll('app-channel-list-item')[
+                    channel - 21
+                ].firstElementChild?.dispatchEvent(event);
+            };
+
+            mouse('pointerover', 21);
+            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
+            mouse('pointerover', 23);
+            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
+            // From one part of the row to another: it is the same rest.
+            mouse('pointerover', 23);
+            expect(readAhead).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(1);
+            expect(readAhead.mock.calls).toEqual([
+                ['playlist-1', 23, 'tf1.hd'],
+            ]);
+
+            mouse('pointerover', 24);
+            pane.dispatchEvent(new Event('pointerleave'));
+            mouse('pointerdown', 22, 2);
+            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+            expect(readAhead).toHaveBeenCalledTimes(1);
+            mouse('pointerdown', 22);
+            expect(readAhead.mock.calls.slice(1)).toEqual([
+                ['playlist-1', 22, null],
+            ]);
         });
 
         it('are heard under an unchanged range, and after a search with no result', async () => {

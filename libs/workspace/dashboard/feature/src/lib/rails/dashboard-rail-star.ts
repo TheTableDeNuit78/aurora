@@ -1,7 +1,4 @@
-import { inject } from '@angular/core';
-import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
-import { auroraIconHtml } from '@iptvnator/ui/icons';
 
 /**
  * What a home poster's star writes (4-7, Hugo's choice C121 2 c): the title
@@ -11,33 +8,6 @@ import { auroraIconHtml } from '@iptvnator/ui/icons';
 export interface DashboardRailFavorite {
     key: string;
     item: PortalActivityItem;
-}
-
-/** The star's two drawings: full for a favourite, hollow otherwise. */
-export interface DashboardRailStarIcons {
-    on: SafeHtml | null;
-    off: SafeHtml | null;
-}
-
-/**
- * The drawings as Films' cards write them: the registry's SVG put in a span
- * with MatIcon's classes, no MatIcon per card (R1, 18 Nov 2026: one
- * component per card cost 260 DOM mutations before Films' first page).
- */
-export function injectDashboardRailStarIcons(): DashboardRailStarIcons {
-    const sanitizer = inject(DomSanitizer);
-    return {
-        on: auroraIconHtml(sanitizer, 'star'),
-        off: auroraIconHtml(sanitizer, 'star_border'),
-    };
-}
-
-/**
- * The ✓ of a watched film's « VU » (4-8), drawn as the star is: no MatIcon
- * per card, where Films' grid puts one in each « VU » (R1).
- */
-export function injectDashboardRailSeenIcon(): SafeHtml | null {
-    return auroraIconHtml(inject(DomSanitizer), 'check');
 }
 
 /**
