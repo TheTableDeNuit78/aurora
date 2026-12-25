@@ -36,22 +36,3 @@ export function shouldPlayStartupIntro(
     }
     return !win.navigator.webdriver;
 }
-
-/**
- * « Aurora », the splash of index.html, goes at the frame after Angular's
- * first paint. In the PC's app it also waits for the intro to cover the page:
- * the home page, still empty, showed between the two. Under the intro it goes
- * at once, in the frame that shows it: a frame later, the page was drawn
- * again while the intro was getting ready.
- */
-export async function dropSplash(
-    win: Window,
-    intro: Promise<unknown> | undefined
-): Promise<void> {
-    const drop = () => win.document.getElementById('initial-splash')?.remove();
-    if (win.electron) {
-        await intro;
-        if (win.document.querySelector('.aurora-intro')) return drop();
-    }
-    win.requestAnimationFrame(drop);
-}

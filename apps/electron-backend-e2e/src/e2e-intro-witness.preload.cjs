@@ -4,9 +4,8 @@
 // IPTVNATOR_E2E_INTRO=play, for aurora-intro.e2e.ts. The intro may come and
 // go before the test holds the window (waitForAppReady), so this witness,
 // installed before the page's scripts, notes in DOM storage (shared with the
-// page's world) when it appears, when the splash goes, when its warm-up
-// ends, the time its animations show at that instant (D764: zero) and when
-// it leaves.
+// page's world) when it appears, when its warm-up ends, the time its
+// animations show at that instant (D764: zero) and when it leaves.
 // It also turns the intro on: under Playwright `navigator.webdriver` is
 // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
 // for automation unless `aurora:intro` says 'on', as the web e2e does.
@@ -45,8 +44,6 @@
                 }
                 for (const node of change.removedNodes) {
                     if (node === root) note('gone', performance.now());
-                    else if (node.id === 'initial-splash')
-                        note('splash-gone', performance.now());
                 }
             } else if (
                 change.target === root &&
