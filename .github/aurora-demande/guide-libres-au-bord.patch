@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index a6b228e..437ee27 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -248,7 +248,7 @@ export function guideBlocksCutLeft(
+     return blocks
+         .filter(
+             ({ leftPx, widthPx }) =>
+-                leftPx < visibleStartPx && leftPx + widthPx > visibleStartPx
++                leftPx <= visibleStartPx && leftPx + widthPx > visibleStartPx
+         )
+         .map(({ key }) => key);
+ }

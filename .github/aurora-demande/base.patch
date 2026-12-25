@@ -1,0 +1,1029 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
+index 661408614..ee9fbd655 100644
+--- a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
+@@ -25,9 +25,7 @@ import {
+ // The validated maquette puts the words at the window's edge with « ‹ »
+ // before the hours (`notes/maquettes-validees/guide-tv.html:289`,
+ // « ‹ 20:00 – 20:45 »). Now the title and the hours slide together beside
+-// the column, inside their chip, and « ‹ » shows on a programme begun before
+-// the visible lane. The guide puts them there when its rows move, exactly where
+-// the browser holds them after a step sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
++// the column, inside their chip, and « ‹ » shows while they are held there.
+ //
+ // #18 of window 4 (seen in the app on 21 Nov 2026 at 02:39, with the real
+ // provider): a programme nearly over — less of its chip left beside the
+@@ -68,8 +66,7 @@ interface CutLook {
+  */
+ async function cutWidestProgramme(
+     page: Page,
+-    density: 'comfortable' | 'compact',
+-    hiddenPx?: number
++    density: 'comfortable' | 'compact'
+ ) {
+     const widest = await page.evaluate(() =>
+         Math.max(
+@@ -83,7 +80,7 @@ async function cutWidestProgramme(
+                 .map((block) => block.getBoundingClientRect().width)
+         )
+     );
+-    const hidden = hiddenPx ?? hiddenFor(density, widest);
++    const hidden = hiddenFor(density, widest);
+     const chosen = await page.evaluate((hidden) => {
+         const viewport = document.querySelector(
+             '.epg-guide__viewport'
+@@ -249,69 +246,6 @@ function titleAtEdge(page: Page, row: number, title: string) {
+     );
+ }
+ 
+-/**
+- * Has the guide take the words back from the browser, as two moves of its rows
+- * do. Said by hand: this list may be too short to move.
+- */
+-async function rowsMove(page: Page): Promise<void> {
+-    const lane = page.locator('.epg-guide__viewport');
+-    await lane.dispatchEvent('scroll');
+-    await lane.dispatchEvent('scroll');
+-    await expect(lane).not.toHaveClass(/is-sliding/);
+-}
+-
+-/**
+- * The words in view, the lane at rest, then left to the browser as after a
+- * step sideways: how many are sticky each time, and the farthest one moves,
+- * in px.
+- */
+-async function restAgainstSlide(page: Page) {
+-    await rowsMove(page);
+-    return page.evaluate(() => {
+-        const viewport = document.querySelector(
+-            '.epg-guide__viewport'
+-        ) as HTMLElement;
+-        const { right } = viewport.getBoundingClientRect();
+-        const words = [
+-            ...document.querySelectorAll<HTMLElement>('app-epg-guide-row'),
+-        ].flatMap((row) => {
+-            const column =
+-                row
+-                    .querySelector('.epg-guide-row__channel-cell')
+-                    ?.getBoundingClientRect().right ?? 0;
+-            return [
+-                ...row.querySelectorAll<HTMLElement>(
+-                    '.epg-guide-row__block:not([data-tier="micro"])'
+-                ),
+-            ].flatMap((chip) => {
+-                const box = chip.getBoundingClientRect();
+-                const inside = chip.querySelector('.epg-guide-row__words');
+-                return inside && box.right > column && box.left < right
+-                    ? [inside]
+-                    : [];
+-            });
+-        });
+-        const look = () => ({
+-            lefts: words.map((word) => word.getBoundingClientRect().left),
+-            sticky: words.filter(
+-                (word) => getComputedStyle(word).position === 'sticky'
+-            ).length,
+-        });
+-        const rest = look();
+-        viewport.classList.add('is-sliding');
+-        const slide = look();
+-        viewport.classList.remove('is-sliding');
+-        return {
+-            seen: words.length,
+-            atRest: rest.sticky,
+-            sliding: slide.sticky,
+-            apart: Math.max(
+-                ...rest.lefts.map((left, i) => Math.abs(left - slide.lefts[i]))
+-            ),
+-        };
+-    });
+-}
+-
+ /** A programme whose whole chip is in view, right of the column. */
+ function wholeProgramme(page: Page) {
+     return page.evaluate(() => {
+@@ -553,14 +487,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                 path: test.info().outputPath('guide-bord-droit.png'),
+             });
+ 
+-            // A notch sideways leaves the words to the browser.
+-            await rowsMove(page);
+-            await page.locator('.epg-guide__viewport').hover();
+-            await page.mouse.wheel(-300, 0);
+-            await expect(page.locator('.epg-guide__viewport')).toHaveClass(
+-                /is-sliding/
+-            );
+-
+             // The other edge: a programme begun before the visible lane.
+             for (const density of ['comfortable', 'compact'] as const) {
+                 if (density === 'compact') {
+@@ -587,34 +513,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                     }).toPass();
+                     await expect(guide).toBeVisible();
+                 }
+-                const sameHeld = async (when: string) => {
+-                    const { seen, atRest, sliding, apart } =
+-                        await restAgainstSlide(page);
+-                    expect(seen, `${density}, ${when}`).toBeGreaterThan(3);
+-                    expect({ atRest, sliding }, `${density}, ${when}`).toEqual({
+-                        atRest: 0,
+-                        sliding: seen,
+-                    });
+-                    expect(apart, `${density}, ${when}`).toBeLessThan(1);
+-                };
+-                if (density === 'compact') {
+-                    // Begun before the lane, its centred words still away from
+-                    // the column: « ‹ » too.
+-                    const begun = await cutWidestProgramme(page, density, 40);
+-                    const begunLook = () =>
+-                        lookOf(page, begun.row, begun.title);
+-                    await expect
+-                        .poll(async () => (await begunLook()).marker)
+-                        .toBe('"‹ "');
+-                    const { title, column } = await begunLook();
+-                    expect(title.left - column).toBeGreaterThan(12);
+-                    await sameHeld('barely begun before');
+-                    await page.screenshot({
+-                        path: test
+-                            .info()
+-                            .outputPath('guide-commencee-avant-compact.png'),
+-                    });
+-                }
+                 const chosen = await cutWidestProgramme(page, density);
+                 expect(
+                     chosen.width - chosen.hidden,
+@@ -647,7 +545,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                     // On one line, the hours after the title, never on it.
+                     expect(look.time.left).toBeGreaterThan(look.title.right);
+                 }
+-                // The row hears of the scroll on the next frame.
++                // A scroll-state query follows the scroll on the next frame.
+                 await expect
+                     .poll(
+                         async () =>
+@@ -656,7 +554,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                         { message: density }
+                     )
+                     .toBe('"‹ "');
+-                await sameHeld('begun before');
+                 await page.screenshot({
+                     path: test.info().outputPath(`guide-coupe-${density}.png`),
+                 });
+@@ -710,7 +607,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                         { message: `${density}: nearly over` }
+                     )
+                     .toEqual({ room: true, title: 12, marker: '"‹ "' });
+-                await sameHeld('nearly over');
+                 expect(
+                     await titleAtEdge(page, chosen.row, chosen.title),
+                     density
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts
+index 93943c881..e940161e4 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts
+@@ -248,19 +248,6 @@ describe('EpgGuideKeptDirective', () => {
+         expect(logo()).not.toBeNull();
+     });
+ 
+-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: the rows' sheet reads that class.
+-    it('says on its list that the lane slides, and opens again at rest', async () => {
+-        const slides = () => list().classList.contains('is-sliding');
+-        expect(slides()).toBe(false);
+-        guide().view.putLane(40, true);
+-        fixture.detectChanges();
+-        expect(slides()).toBe(true);
+-        await close();
+-        reopen();
+-        await pastTheImage(fixture);
+-        expect(slides()).toBe(false);
+-    });
+-
+     it('is kept for one account, and never under a menu of its own', async () => {
+         const isKept = async (
+             before: () => void,
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts
+index 516772cc7..5405f497e 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts
+@@ -8,13 +8,11 @@ import {
+     EPG_GUIDE_SPANS,
+     EPG_GUIDE_ZOOM_DEFAULT,
+     EPG_GUIDE_ZOOM_MIN,
+-    guideBlocksCutLeft,
+     guideBlocksCutRight,
+     guideNowBadgeCentrePx,
+     guideNowBadgeCoversTick,
+     guideNowLeftPx,
+     guideTrackWidthPx,
+-    guideWordsHeld,
+     guideXForMs,
+     guideZoomForSpan,
+ } from './epg-guide-layout.util';
+@@ -254,28 +252,6 @@ describe('guideBlocksCutRight', () => {
+     it('names none while the lane is not measured', () => {
+         expect(guideBlocksCutRight(row, 0)).toEqual([]);
+     });
+-
+-    // guide-tv.html:289, « ‹ 20:00 – 20:45 »: the same on the left.
+-    it('at the left edge: the one begun before it, never one that starts there or is over', () => {
+-        expect(guideBlocksCutLeft(row, 200, 900)).toEqual(['cut']);
+-        expect(guideBlocksCutLeft(row, 102, 900)).toEqual([]);
+-        expect(guideBlocksCutLeft(row, 298, 900)).toEqual([]);
+-        expect(guideBlocksCutLeft(row, 200, 0)).toEqual([]);
+-    });
+-
+-    // Its words: 12px in the lane, from the chip's start (102) or, centred,
+-    // from its middle (200).
+-    it('holds the words of that one 12px in the lane, and of no other', () => {
+-        const held = (start: number, density: 'comfortable' | 'compact') => [
+-            ...guideWordsHeld(row, start, density),
+-        ];
+-        expect(held(200, 'comfortable')).toEqual([['cut', 110]]);
+-        expect(held(200, 'compact')).toEqual([['cut', 12]]);
+-        // Barely begun: its words start at 112, and go 8px further.
+-        expect(held(108, 'comfortable')).toEqual([['cut', 18]]);
+-        expect(held(298, 'comfortable')).toEqual([['after', 8]]);
+-        expect(held(90, 'comfortable')).toEqual([['before', 100]]);
+-    });
+ });
+ 
+ // C65 A (1) (Hugo, 18 Nov 2026 at 12:55): « 1 h », « 2 h 30 » and « 5 h » in
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index a6b228efa..020bbae45 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -234,53 +234,6 @@ export function guideBlocksNear(
+     );
+ }
+ 
+-/**
+- * The maquette's « ‹ 20:00 – 20:45 » (`guide-tv.html:289`): the programmes
+- * begun before the visible lane and still on it, by key. None while the lane is
+- * not measured (`visibleEndPx` 0).
+- */
+-export function guideBlocksCutLeft(
+-    blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
+-    visibleStartPx: number,
+-    visibleEndPx: number
+-): readonly string[] {
+-    if (visibleEndPx <= 0) return [];
+-    return blocks
+-        .filter(
+-            ({ leftPx, widthPx }) =>
+-                leftPx < visibleStartPx && leftPx + widthPx > visibleStartPx
+-        )
+-        .map(({ key }) => key);
+-}
+-
+-/** The words of a programme begun before the visible lane: 12px in it. */
+-const GUIDE_HELD_WORDS_PX = 12;
+-
+-/**
+- * 5-GUIDE-MOLETTE-PAS-MESUREE-F4 — how far those words go to stay beside the
+- * channel column, by key: from their chip's start, or from its middle in
+- * compact rows, which centre them. The row's sheet takes the chip's padding
+- * or half the words off, and never moves them back (below 0).
+- */
+-export function guideWordsHeld(
+-    blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
+-    laneStartPx: number,
+-    density: EpgGuideDensity
+-): ReadonlyMap<string, number> {
+-    const heldPx = laneStartPx + GUIDE_HELD_WORDS_PX;
+-    return new Map(
+-        blocks
+-            .filter(
+-                ({ leftPx, widthPx }) =>
+-                    leftPx < heldPx && leftPx + widthPx > laneStartPx
+-            )
+-            .map(({ key, leftPx, widthPx }) => [
+-                key,
+-                heldPx - leftPx - (density === 'compact' ? widthPx / 2 : 0),
+-            ])
+-    );
+-}
+-
+ /**
+  * The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programmes
+  * drawn across the visible lane's right edge, by key. None while the lane is
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index 79aa12a6f..b6717ed3b 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -86,7 +86,6 @@
+         @let index = near.index;
+         @let replay = item.canCatchUp && item.block.when === 'past';
+         <div
+-            #card
+             class="epg-guide-row__block"
+             role="button"
+             data-epg-guide-grid
+@@ -97,11 +96,11 @@
+             [class.is-now]="item.block.when === 'now'"
+             [class.is-future]="item.block.when === 'future'"
+             [class.is-playing]="active() && item.block.when === 'now'"
++            [class.is-cut-right]="rightCut().includes(item.key)"
+             [class.has-replay]="replay"
+             [class.is-focused]="focusedBlock() === index"
+             [style.left.px]="item.leftPx"
+             [style.width.px]="item.widthPx"
+-            [style.--epg-guide-held.px]="held().get(item.key) ?? null"
+             [matTooltip]="
+                 item.tier === 'micro' || item.tier === 'narrow'
+                     ? item.block.program.title
+@@ -112,9 +111,9 @@
+             (dblclick)="onBlockDoubleClick(item)"
+         >
+             <!-- Idée 2: the title first, then « HH:MM – HH:MM · catégorie »;
+-                 no « on now » tag nor fill — the now line says it. One box
+-                 holds both, kept beside the channel column when the
+-                 programme began before the visible lane (#19). -->
++                 no « on now » tag nor fill — the now line says it. One
++                 sticky box holds both, so a programme begun before the
++                 visible lane keeps them beside the channel column (#19). -->
+             <span class="epg-guide-row__words">
+                 <span class="epg-guide-row__title">{{
+                     item.block.program.title
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index 73eed1fbc..43b25fbcf 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -234,8 +234,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+     bottom: 5px;
+     box-sizing: border-box;
+     border-radius: 9px;
+-    --epg-guide-chip-pad: 10px;
+-    padding: 5px var(--epg-guide-chip-pad);
++    padding: 5px 10px;
+     background: $surface-1;
+     color: $text-primary;
+     cursor: pointer;
+@@ -297,7 +296,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+         }
+     }
+     &[data-tier='narrow'] {
+-        --epg-guide-chip-pad: 8px;
++        padding: 5px 8px;
+ 
+         .epg-guide-row__time {
+             display: none;
+@@ -322,17 +321,13 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+     }
+ }
+ 
+-// The title and the hours in one box, held beside the channel column as the
+-// hatched band's words: a programme begun before the visible lane keeps them
+-// in view, as the maquette's chip at the window's edge (`guide-tv.html:289`),
+-// not under the column (#19 of window 5, seen on 20 Nov 2026 at 22:22).
+-// `flex-start`: as narrow as its words. One box, not two: two held at the
+-// same place would land on each other in compact rows.
+-//
+-// At rest the guide puts them there (`guideWordsHeld`; the others have no
+-// `--epg-guide-held`, and stay where they are). They are sticky only from a
+-// step sideways until the rows move: for every programme drawn, on every
+-// frame, that took most of the wheel's frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
++// The title and the hours in one box, sticky beside the channel column as
++// the hatched band's words: a programme begun before the visible lane keeps
++// them in view, as the maquette's chip at the window's edge
++// (`guide-tv.html:289`), not under the column (#19 of window 5, seen on
++// 20 Nov 2026 at 22:22). `flex-start`: as narrow as its words. One box, not
++// two: two sticky boxes at the same `left` would land on each other in
++// compact rows.
+ //
+ // A sticky box never leaves its chip by its margin box: with a plain margin,
+ // a programme nearly over — less of it left than its words — pushed them back
+@@ -341,21 +336,19 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ // the column and the chip cuts them. An ellipsis there, following the scroll
+ // (a view timeline), cost ×10 style and ×6 layout per frame in the app.
+ .epg-guide-row__words {
+-    position: relative;
+-    left: max(0px, calc(var(--epg-guide-held) - var(--epg-guide-chip-pad)));
++    position: sticky;
++    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+     align-self: flex-start;
+     display: flex;
+     flex-direction: column;
+     min-width: 0;
+     max-width: 100%;
+     margin-right: -100%;
++    container-type: scroll-state;
+ 
+     // Compact rows centre the words (`justify-content: center`): the same
+-    // margin on both sides keeps them in the middle, and they are held from
+-    // there, half their width further.
++    // margin on both sides keeps them in the middle.
+     :host(.is-compact) & {
+-        left: auto;
+-        transform: translateX(max(0px, calc(var(--epg-guide-held) + 50%)));
+         flex-direction: row;
+         align-items: center;
+         align-self: center;
+@@ -364,14 +357,6 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+     }
+ }
+ 
+-// The lane slid sideways (`EpgGuideSlide`): the browser holds them, on the
+-// very frame it moves. After the two rules above, as heavy as this one.
+-:host-context(.is-sliding) .epg-guide-row__words {
+-    position: sticky;
+-    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+-    transform: none;
+-}
+-
+ // The replay button of a past programme stands at the chip's end: the words
+ // end before it (it lay on the last letters of a long title). Compact rows
+ // centre the words: the same room on both sides.
+@@ -383,10 +368,13 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+     }
+ }
+ 
+-// The maquette's « ‹ 20:00 – 20:45 »: begun before what the lane shows
+-// (`guideBlocksCutLeft`).
+-.epg-guide-row__block.is-cut-left .epg-guide-row__time::before {
+-    content: '‹ ';
++// The maquette's « ‹ 20:00 – 20:45 »: begun before what the lane shows —
++// only while the words are held beside the column. A browser without
++// scroll-state queries shows the hours alone.
++@container scroll-state(stuck: left) {
++    .epg-guide-row__time::before {
++        content: '‹ ';
++    }
+ }
+ 
+ // The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programme
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+index 01bc06a0d..b3c46b8c6 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+@@ -3,8 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import { EpgProgram } from '@iptvnator/shared/interfaces';
+ import { TranslateService } from '@ngx-translate/core';
+-import { readFileSync } from 'node:fs';
+-import { resolve } from 'node:path';
+ import { NEVER, of } from 'rxjs';
+ import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
+ import { EpgGuideRowComponent } from './epg-guide-row.component';
+@@ -454,136 +452,6 @@ describe('EpgGuideRowComponent', () => {
+             expect(cut()).toEqual([]);
+         });
+ 
+-        // guide-tv.html:289, « ‹ 20:00 – 20:45 »: only the programme begun
+-        // before the visible lane, and only its class changes as it scrolls.
+-        it('marks the programme begun before the visible lane', () => {
+-            const cut = () =>
+-                Array.from(
+-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
+-                        '.epg-guide-row__block.is-cut-left'
+-                    )
+-                ).map((element) => element.getAttribute('aria-label'));
+-            const visibleStart = signal(0);
+-            const visibleEnd = signal(0);
+-            fixture.componentRef.setInput('visibleStart', visibleStart);
+-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
+-            render([
+-                program('earlier', -120, -60),
+-                program('on now', -20, 40),
+-                program('later', 40, 100),
+-            ]);
+-            const [, onNow, later] = component.blocks();
+-            visibleStart.set(onNow.leftPx + 30);
+-            fixture.detectChanges();
+-            expect(cut()).toEqual([]);
+-
+-            visibleEnd.set(onNow.leftPx + 1000);
+-            fixture.detectChanges();
+-            expect(cut()).toEqual(['on now']);
+-            const before = component.leftCut();
+-            visibleStart.set(onNow.leftPx + 35);
+-            expect(component.leftCut()).toBe(before);
+-
+-            visibleStart.set(later.leftPx);
+-            fixture.detectChanges();
+-            expect(cut()).toEqual([]);
+-        });
+-
+-        // The lock of the cost sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4): read
+-        // in the template, an edge crossed had the whole row checked again.
+-        it('marks both edges without checking its row again', () => {
+-            const visibleStart = signal(0);
+-            const visibleEnd = signal(0);
+-            fixture.componentRef.setInput('visibleStart', visibleStart);
+-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
+-            render([program('on now', -20, 40), program('later', 40, 100)]);
+-            const marks = () =>
+-                Array.from(
+-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
+-                        '.epg-guide-row__block'
+-                    )
+-                ).map(({ classList }) =>
+-                    ['is-cut-left', 'is-cut-right'].filter((mark) =>
+-                        classList.contains(mark)
+-                    )
+-                );
+-            const [onNow, later] = component.blocks();
+-            visibleEnd.set(later.leftPx + 30);
+-            fixture.detectChanges();
+-            expect(marks()).toEqual([[], ['is-cut-right']]);
+-
+-            const checked = jest.spyOn(component, 'blockTabIndex');
+-            visibleStart.set(onNow.leftPx + 30);
+-            visibleEnd.set(later.leftPx + later.widthPx);
+-            fixture.detectChanges();
+-            expect(marks()).toEqual([['is-cut-left'], []]);
+-            expect(checked).not.toHaveBeenCalled();
+-        });
+-
+-        // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: where the lane rests, not where a
+-        // slide has it now: the browser holds them on the way.
+-        it('holds the words of that programme beside the column, where the lane rests', () => {
+-            const held = () =>
+-                Array.from(
+-                    (
+-                        fixture.nativeElement as HTMLElement
+-                    ).querySelectorAll<HTMLElement>('.epg-guide-row__block')
+-                ).map((element) =>
+-                    element.style.getPropertyValue('--epg-guide-held')
+-                );
+-            const restStart = signal(0);
+-            fixture.componentRef.setInput('restStart', restStart);
+-            fixture.componentRef.setInput('visibleStart', signal(0));
+-            render([program('on now', -20, 40), program('later', 40, 100)]);
+-            expect(held()).toEqual(['', '']);
+-
+-            const [onNow] = component.blocks();
+-            restStart.set(onNow.leftPx + 30);
+-            fixture.detectChanges();
+-            expect(held()).toEqual(['42px', '']);
+-
+-            // A fraction of a pixel away, the row is not drawn again.
+-            const before = component.held();
+-            restStart.set(onNow.leftPx + 30.4);
+-            expect(component.held()).toBe(before);
+-            restStart.set(onNow.leftPx + 30);
+-
+-            // Compact rows centre them: from the middle of 236px.
+-            fixture.componentRef.setInput('density', 'compact');
+-            fixture.detectChanges();
+-            expect(held()).toEqual(['-76px', '']);
+-        });
+-
+-        // The lock of the cause (5-GUIDE-MOLETTE-PAS-MESUREE-F4): a box the
+-        // browser must hold, or ask « are you held? », for each programme on
+-        // each frame of the wheel.
+-        it('leaves the words to the browser only while the lane slides', () => {
+-            const sheet = readFileSync(
+-                resolve(
+-                    process.cwd(),
+-                    'libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss'
+-                ),
+-                'utf8'
+-            )
+-                .replace(/\r\n/g, '\n')
+-                .replace(/^\s*\/\/.*$/gm, '');
+-            const from = (head: string) => {
+-                const start = sheet.indexOf(`\n${head} {\n`);
+-                expect(start).toBeGreaterThan(-1);
+-                return { start, rule: sheet.slice(start).split('\n}\n')[0] };
+-            };
+-            const atRest = from('.epg-guide-row__words');
+-            const sliding = from(
+-                ':host-context(.is-sliding) .epg-guide-row__words'
+-            );
+-            expect(atRest.rule).toContain('position: relative;');
+-            expect(atRest.rule).not.toContain('sticky');
+-            expect(sliding.rule).toContain('position: sticky;');
+-            // As heavy as the compact rule: the last one wins.
+-            expect(sliding.start).toBeGreaterThan(atRest.start);
+-            expect(sheet).not.toMatch(/container-type|@container/);
+-        });
+-
+         // 5-GUIDE-ROUVERT-LIGNES-VIDES-F5: every row drew its whole day in
+         // the one image that opens the guide. 4 px a minute, now at 2880 px.
+         it('draws the programmes near the visible lane, those a scroll reaches, and the one that holds the keyboard', () => {
+@@ -709,7 +577,7 @@ describe('EpgGuideRowComponent', () => {
+             const card = fixture.nativeElement.querySelector(
+                 '.epg-guide-row__block'
+             ) as HTMLElement;
+-            // One box holds the words, kept beside the channel column
++            // One box holds the words, sticky beside the channel column
+             // (#19 of window 5): the title, then the hours.
+             expect([...card.children].map((child) => child.className)).toEqual([
+                 'epg-guide-row__words',
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 8654c7403..f20e35f43 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -1,15 +1,12 @@
+ import { DatePipe } from '@angular/common';
+ import {
+-    afterRenderEffect,
+     ChangeDetectionStrategy,
+     Component,
+     computed,
+-    ElementRef,
+     input,
+     linkedSignal,
+     output,
+     Signal,
+-    viewChildren,
+ } from '@angular/core';
+ import { MatIconModule } from '@angular/material/icon';
+ import { MatTooltipModule } from '@angular/material/tooltip';
+@@ -24,26 +21,13 @@ import {
+     EPG_GUIDE_ZOOM_DEFAULT,
+     EpgGuideDayAxis,
+     EpgGuideDensity,
+-    guideBlocksCutLeft,
+     guideBlocksCutRight,
+     guideBlocksNear,
+     guideTrackWidthPx,
+-    guideWordsHeld,
+ } from './epg-guide-layout.util';
+ import type { EpgGuideRowStatus } from './epg-guide-rows';
+ import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+ 
+-const sameKeys = (a: readonly string[], b: readonly string[]) =>
+-    a.length === b.length && a.every((key, i) => key === b[i]);
+-
+-/** An opening guide says where it will be, then where it is: a hair apart. */
+-const sameWords = (
+-    a: ReadonlyMap<string, number>,
+-    b: ReadonlyMap<string, number>
+-) =>
+-    a.size === b.size &&
+-    [...a].every(([key, px]) => Math.abs(px - (b.get(key) ?? NaN)) <= 0.5);
+-
+ /**
+  * One channel row: the sticky channel cell and the lane with positioned
+  * programme cards. Layout is recomputed only when its own inputs change, so a
+@@ -84,17 +68,12 @@ export class EpgGuideRowComponent {
+     readonly focusedBlock = input<number | null>(null);
+     /**
+      * Where the visible lane ends. The signal itself, not its value: a scroll
+-     * changes it on every frame, and a row only marks its programmes again
+-     * when another one crosses the edge (`rightCut`).
++     * changes it on every frame, and a row only redraws when another of its
++     * programmes crosses the edge (`rightCut`).
+      */
+     readonly visibleEnd = input<Signal<number>>();
+-    /**
+-     * Where it starts, the signal too: the row draws what is near (`drawn`) and
+-     * marks what began before it (`leftCut`).
+-     */
++    /** Where it starts, the signal too: the row draws what is near (`drawn`). */
+     readonly visibleStart = input<Signal<number>>();
+-    /** Where it started when it last rested, the signal too (`held`). */
+-    readonly restStart = input<Signal<number>>();
+     /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
+     readonly shown = input<Signal<boolean>>();
+     /**
+@@ -167,30 +146,13 @@ export class EpgGuideRowComponent {
+     readonly trackWidthPx = computed(() =>
+         guideTrackWidthPx(this.axis(), this.hourWidthPx())
+     );
+-    /** The programmes begun before the visible lane (« ‹ 20:00 – 20:45 »). */
+-    readonly leftCut = computed(
+-        () =>
+-            guideBlocksCutLeft(
+-                this.blocks(),
+-                this.visibleStart()?.() ?? 0,
+-                this.visibleEnd()?.() ?? 0
+-            ),
+-        { equal: sameKeys }
+-    );
+-    /** Their words, beside the channel column while the lane rests. */
+-    readonly held = computed(
+-        () =>
+-            guideWordsHeld(
+-                this.blocks(),
+-                this.restStart()?.() ?? 0,
+-                this.density()
+-            ),
+-        { equal: sameWords }
+-    );
+     /** The programmes that go on past the visible lane (« 22:40 – 23:05 › »). */
+     readonly rightCut = computed(
+         () => guideBlocksCutRight(this.blocks(), this.visibleEnd()?.() ?? 0),
+-        { equal: sameKeys }
++        {
++            equal: (a, b) =>
++                a.length === b.length && a.every((key, i) => key === b[i]),
++        }
+     );
+     /**
+      * The hatched band of Idée 2 (`guide-tv.html`, `.vide`): from the end of
+@@ -237,26 +199,6 @@ export class EpgGuideRowComponent {
+         this.roving() && this.focusedBlock() === null ? 0 : -1
+     );
+ 
+-    /** The cards of `drawn`, in its order. */
+-    private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
+-
+-    constructor() {
+-        // On the cards, not in the template: there, each programme crossing an
+-        // edge had its whole row checked again, all along a scroll sideways.
+-        afterRenderEffect({
+-            write: () => {
+-                const drawn = this.drawn();
+-                const left = this.leftCut();
+-                const right = this.rightCut();
+-                this.cards().forEach(({ nativeElement: { classList } }, i) => {
+-                    const key = drawn[i]?.item.key ?? '';
+-                    classList.toggle('is-cut-left', left.includes(key));
+-                    classList.toggle('is-cut-right', right.includes(key));
+-                });
+-            },
+-        });
+-    }
+-
+     blockTabIndex(index: number): number {
+         return this.roving() && this.focusedBlock() === index ? 0 : -1;
+     }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+index 11a28eb94..aea16feea 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+@@ -309,22 +309,6 @@ describe('EpgGuideViewState', () => {
+         expect(state.visibleEndPx()).toBe(1592);
+     });
+ 
+-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: the rows hold their words where it is.
+-    it('keeps where the lane last rested while it slides', () => {
+-        const state = create();
+-        const lane = () => [
+-            state.scrollLeft(),
+-            state.restLeft(),
+-            state.sliding(),
+-        ];
+-        state.putLane(500);
+-        expect(lane()).toEqual([500, 500, false]);
+-        state.putLane(540, true);
+-        expect(lane()).toEqual([540, 500, true]);
+-        state.putLane(620);
+-        expect(lane()).toEqual([620, 620, false]);
+-    });
+-
+     it('stops its clock when destroyed', () => {
+         jest.useFakeTimers();
+         try {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 9a6faa2cc..54394483d 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -73,10 +73,6 @@ export class EpgGuideViewState {
+     readonly nowMs = signal(Date.now());
+     /** The viewport's horizontal offset; the ruler and now-line follow it. */
+     readonly scrollLeft = signal(0);
+-    /** That offset when the rows last moved: they hold their words there. */
+-    readonly restLeft = signal(0);
+-    /** The lane slid sideways since: the browser holds them (`EpgGuideSlide`). */
+-    readonly sliding = signal(false);
+ 
+     readonly axis = computed(() => buildGuideDayAxis(this.dayKey()));
+     readonly isToday = computed(() => {
+@@ -91,13 +87,6 @@ export class EpgGuideViewState {
+         guideNowLeftPx(this.axis(), this.nowMs(), this.zoom())
+     );
+ 
+-    /** Where the lane is, at rest there or sliding. */
+-    putLane(left: number, sliding = false): void {
+-        this.scrollLeft.set(left);
+-        this.sliding.set(sliding);
+-        if (!sliding) this.restLeft.set(left);
+-    }
+-
+     /** What a span or lane change keeps a time across, read now. */
+     zoomFrame(): GuideZoomFrame {
+         return {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+index 3fa0b60b5..85f8d3b67 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
+@@ -384,69 +384,7 @@ describe('EpgGuideViewportController', () => {
+         test.element.scrollLeft = 640;
+         test.scrolled$.next(new Event('scroll'));
+ 
+-        expect(test.setScrollLeft).toHaveBeenCalledWith(640, true);
+-    });
+-
+-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words
+-    // of each programme to the browser, which took most of the wheel's frames.
+-    it('says the lane slides from its first step sideways until the rows move, and never for the wheel', () => {
+-        const test = harness();
+-        test.controller.watch(test.viewport, test.destroyRef);
+-        const scrollTo = (left: number) => {
+-            test.element.scrollLeft = left;
+-            test.scrolled$.next(new Event('scroll'));
+-        };
+-        const said = () => {
+-            const { calls } = test.setScrollLeft.mock;
+-            return calls.splice(0);
+-        };
+-        // The wheel: the lane stays where it is.
+-        scrollTo(0);
+-        scrollTo(0);
+-        expect(said()).toEqual([[0], [0]]);
+-
+-        // Notch after notch, the words stay with the browser.
+-        scrollTo(40);
+-        scrollTo(90);
+-        expect(said()).toEqual([
+-            [40, true],
+-            [90, true],
+-        ]);
+-        // A jump both ways may leave the lane there for one frame.
+-        scrollTo(90);
+-        scrollTo(91);
+-        expect(said()).toEqual([[91, true]]);
+-        // The rows alone move: the guide takes them back, once.
+-        scrollTo(91);
+-        scrollTo(91);
+-        expect(said()).toEqual([[91]]);
+-
+-        // Off the page an element measures nothing.
+-        test.controller.rest();
+-        scrollTo(0);
+-        expect(said()).toEqual([]);
+-        test.destroy();
+-    });
+-
+-    it('says it from the press on the lane scrollbar, before it moves; not from one on a programme', () => {
+-        const test = harness();
+-        test.controller.watch(test.viewport, test.destroyRef);
+-        const press = (target: HTMLElement, offsetY: number) =>
+-            target.dispatchEvent(
+-                Object.assign(new Event('pointerdown', { bubbles: true }), {
+-                    offsetY,
+-                })
+-            );
+-        // The list is 400px high, its scrollbar under it.
+-        press(test.spacer, 405);
+-        press(test.element, 200);
+-        expect(test.setScrollLeft).not.toHaveBeenCalled();
+-        press(test.element, 405);
+-        expect(test.setScrollLeft.mock.calls).toEqual([[0, true]]);
+-
+-        test.destroy();
+-        press(test.element, 405);
+-        expect(test.setScrollLeft).toHaveBeenCalledTimes(1);
++        expect(test.setScrollLeft).toHaveBeenCalledWith(640);
+     });
+ 
+     it('stops mirroring and loading once the host is destroyed', () => {
+@@ -475,13 +413,7 @@ describe('EpgGuideViewportController', () => {
+             behavior: 'smooth',
+         });
+         expect(test.scrollToIndex).not.toHaveBeenCalled();
+-        // A smooth scroll reports its own way there: said to slide first.
+-        expect(test.setScrollLeft.mock.calls).toEqual([[0, true]]);
+-
+-        // The lane already there: only the rows move.
+-        test.setScrollLeft.mockClear();
+-        test.element.scrollLeft = 900 - 800 / 3;
+-        test.controller.scrollToNow(900, true);
++        // A smooth scroll reports its own way there.
+         expect(test.setScrollLeft).not.toHaveBeenCalled();
+ 
+         test.scrollTo.mockClear();
+@@ -540,7 +472,7 @@ describe('EpgGuideViewportController', () => {
+         expect(callback).toHaveBeenCalledTimes(1);
+         test.element.scrollLeft = 640;
+         test.scrolled$.next(new Event('scroll'));
+-        expect(test.setScrollLeft).toHaveBeenLastCalledWith(640, true);
++        expect(test.setScrollLeft).toHaveBeenLastCalledWith(640);
+         // The rows around come after the image (epg-guide.component.spec.ts).
+         expect(test.drawNearRows.mock.calls).toEqual([[false]]);
+         test.destroy();
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index d63823ee5..3945a37c5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -17,7 +17,6 @@ import {
+     GuideZoomFrame,
+     scrollElementTo,
+ } from './epg-guide-scroll.util';
+-import { type EpgGuideLaneHost, EpgGuideSlide } from './epg-guide-slide';
+ import { EpgGuideChannel } from './epg-guide-source';
+ 
+ /** Rows kept above the keyboard focus when it is scrolled into view. */
+@@ -27,9 +26,7 @@ const ACTIVE_ROW_MARGIN = 3;
+ /** Rows requested before the viewport has reported a rendered range. */
+ const INITIAL_LOAD_ROWS = 30;
+ 
+-/** `setScrollLeft`: the viewport's horizontal offset drives the ruler and
+- * the now-line. */
+-export interface EpgGuideViewportHost extends EpgGuideLaneHost {
++export interface EpgGuideViewportHost {
+     guideElement(): HTMLElement;
+     viewport(): CdkVirtualScrollViewport | undefined;
+     rows(): readonly EpgGuideChannel[];
+@@ -43,6 +40,8 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
+      * when the day shown is another. */
+     openingLeftPx(): number | null;
+     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
++    /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
++    setScrollLeft(left: number): void;
+     /** Reports the visible lane right of the channel column (C65 A (1)). */
+     setLaneWidth(px: number): void;
+     /** Whether the rows around those on screen are drawn too. */
+@@ -76,7 +75,6 @@ export class EpgGuideViewportController {
+     private size = 0;
+     /** Its first view (`follow`). */
+     private arrive: () => void = () => undefined;
+-    private readonly slide = new EpgGuideSlide(() => this.host);
+ 
+     constructor(private readonly host: EpgGuideViewportHost) {}
+ 
+@@ -260,9 +258,8 @@ export class EpgGuideViewportController {
+                 // The rows' own place: the lane is still at midnight.
+                 if (this.arriving || this.away) return;
+                 this.placed = true;
+-                this.slide.scrolled(element.scrollLeft);
++                this.host.setScrollLeft(element.scrollLeft);
+             });
+-        this.slide.watch(element, destroyRef);
+         this.reportLaneWidth(element);
+         this.expectNow(element.clientWidth);
+         this.observeSize(viewport, element, destroyRef);
+@@ -276,7 +273,7 @@ export class EpgGuideViewportController {
+         const now = this.host.openingLeftPx();
+         const column = this.host.channelColumnPx();
+         if (now === null || width <= column) return;
+-        this.slide.put(guideNowScrollLeft(width, now, column));
++        this.host.setScrollLeft(guideNowScrollLeft(width, now, column));
+     }
+ 
+     /**
+@@ -330,7 +327,10 @@ export class EpgGuideViewportController {
+         }
+         const element = viewport.elementRef.nativeElement;
+         const left = guideScrollLeftAcrossZoom(element.scrollLeft, from, to);
+-        this.host.afterRender(() => this.slide.go(element, { left }, false));
++        this.host.afterRender(() => {
++            scrollElementTo(element, { left }, false);
++            this.host.setScrollLeft(element.scrollLeft);
++        });
+     }
+ 
+     /**
+@@ -410,7 +410,7 @@ export class EpgGuideViewportController {
+         }
+         this.placed = true;
+         const element = viewport.elementRef.nativeElement;
+-        this.slide.go(
++        scrollElementTo(
+             element,
+             {
+                 left: guideNowScrollLeft(
+@@ -422,6 +422,8 @@ export class EpgGuideViewportController {
+             },
+             animate
+         );
++        // Its event comes with the next frame: the rows draw there in this one.
++        if (!animate) this.host.setScrollLeft(element.scrollLeft);
+     }
+ 
+     /**
+@@ -567,7 +569,7 @@ export class EpgGuideViewportController {
+                 this.host.channelColumnPx()
+             );
+         if (typeof left === 'number') {
+-            this.slide.go(element, { left }, true);
++            scrollElementTo(element, { left }, true);
+         }
+     }
+ }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+index db99dda65..6b0c570bc 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+@@ -145,7 +145,6 @@
+     <cdk-virtual-scroll-viewport
+         #viewport
+         class="epg-guide__viewport"
+-        [class.is-sliding]="view.sliding()"
+         role="grid"
+         [attr.tabindex]="rows().length ? null : 0"
+         [attr.aria-label]="'EPG.GUIDE.TITLE' | translate"
+@@ -175,7 +174,6 @@
+             [focusedBlock]="focusedBlockFor(index)"
+             [tabbable]="tabbableRow() === index"
+             [visibleStart]="view.scrollLeft"
+-            [restStart]="view.restLeft"
+             [visibleEnd]="view.visibleEndPx"
+             [shown]="shown"
+             [style.height.px]="rowHeightPx()"
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index f75cbafed..61acfdb12 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -210,7 +210,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         arrivalRow: () => this.dialogs.rowOf(this.arrival()),
+         openingLeftPx: () => this.openingLeftPx(),
+         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
+-        setScrollLeft: (left, sliding) => this.view.putLane(left, sliding),
++        setScrollLeft: (left) => this.view.scrollLeft.set(left),
+         setLaneWidth: (px) =>
+             this.changeZoom(() => this.view.laneWidthPx.set(px)),
+         drawNearRows: (drawn) => this.nearRows.set(drawn),

@@ -24,7 +24,6 @@ import {
     EPG_GUIDE_ZOOM_DEFAULT,
     EpgGuideDayAxis,
     EpgGuideDensity,
-    f8avant,
     guideBlocksCutLeft,
     guideBlocksCutRight,
     guideBlocksNear,
@@ -238,7 +237,6 @@ export class EpgGuideRowComponent {
         this.roving() && this.focusedBlock() === null ? 0 : -1
     );
 
-    protected readonly f8avant = f8avant;
     /** The cards of `drawn`, in its order. */
     private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
 
@@ -253,8 +251,7 @@ export class EpgGuideRowComponent {
                 this.cards().forEach(({ nativeElement: { classList } }, i) => {
                     const key = drawn[i]?.item.key ?? '';
                     classList.toggle('is-cut-left', left.includes(key));
-                    if (!f8avant())
-                        classList.toggle('is-cut-right', right.includes(key));
+                    classList.toggle('is-cut-right', right.includes(key));
                 });
             },
         });

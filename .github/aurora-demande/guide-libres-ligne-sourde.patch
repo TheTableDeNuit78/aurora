@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 8654c74..3bef973 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -250,7 +250,7 @@ export class EpgGuideRowComponent {
+                 const right = this.rightCut();
+                 this.cards().forEach(({ nativeElement: { classList } }, i) => {
+                     const key = drawn[i]?.item.key ?? '';
+-                    classList.toggle('is-cut-left', left.includes(key));
++                    classList.toggle('is-cut-left', true);
+                     classList.toggle('is-cut-right', right.includes(key));
+                 });
+             },

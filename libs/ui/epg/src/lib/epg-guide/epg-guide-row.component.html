@@ -97,7 +97,6 @@
             [class.is-now]="item.block.when === 'now'"
             [class.is-future]="item.block.when === 'future'"
             [class.is-playing]="active() && item.block.when === 'now'"
-            [class.is-cut-right]="f8avant() && rightCut().includes(item.key)"
             [class.has-replay]="replay"
             [class.is-focused]="focusedBlock() === index"
             [style.left.px]="item.leftPx"

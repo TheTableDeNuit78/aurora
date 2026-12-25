@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 9a6faa2..c90791e 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -95,7 +95,7 @@ export class EpgGuideViewState {
+     putLane(left: number, sliding = false): void {
+         this.scrollLeft.set(left);
+         this.sliding.set(sliding);
+-        if (!sliding) this.restLeft.set(left);
++        this.restLeft.set(left);
+     }
+ 
+     /** What a span or lane change keeps a time across, read now. */

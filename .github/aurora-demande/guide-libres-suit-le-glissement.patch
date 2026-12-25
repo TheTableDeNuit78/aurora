@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 8654c74..15053da 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -182,7 +182,7 @@ export class EpgGuideRowComponent {
+         () =>
+             guideWordsHeld(
+                 this.blocks(),
+-                this.restStart()?.() ?? 0,
++                this.visibleStart()?.() ?? 0,
+                 this.density()
+             ),
+         { equal: sameWords }
