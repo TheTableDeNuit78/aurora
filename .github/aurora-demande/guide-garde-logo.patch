@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index f20e35f..de54523 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -105,7 +105,7 @@ export class EpgGuideRowComponent {
+         boolean | undefined,
+         string | null
+     >({
+-        source: () => this.shown()?.(),
++        source: () => undefined,
+         computation: () => null,
+     });
+     /** The channel's logo; none if it failed to load: then its letters. */
