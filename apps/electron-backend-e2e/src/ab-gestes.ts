@@ -86,7 +86,7 @@ interface Base {
     close(): void;
 }
 
-export const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** What GitHub shows on the run's page: the only way back for a number. */
 export function announce(title: string, text: string): void {
@@ -176,7 +176,7 @@ function builtFolders(backend: boolean): Record<string, string> {
 }
 
 /** The page in production; the backend as every other test builds it. */
-export function buildApp(backend: boolean): void {
+function buildApp(backend: boolean): void {
     for (const target of [
         'web:build:production',
         ...(backend
@@ -212,7 +212,7 @@ function goBack(before: Before): () => void {
 }
 
 /** Windows may still hold a file of the app that has just closed. */
-export async function move(from: string, to: string): Promise<void> {
+async function move(from: string, to: string): Promise<void> {
     for (let attempt = 1; ; attempt++) {
         try {
             renameSync(from, to);
@@ -224,7 +224,7 @@ export async function move(from: string, to: string): Promise<void> {
     }
 }
 
-export function filesOf(folder: string): Map<string, string> {
+function filesOf(folder: string): Map<string, string> {
     return new Map(
         readdirSync(folder, { recursive: true, withFileTypes: true })
             .filter((entry) => entry.isFile())

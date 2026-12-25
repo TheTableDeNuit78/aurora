@@ -1,15 +1,15 @@
 {
- "source": "d178c5ef898c94283d002b5c9440c8fa5a8a5c3e",
+ "source": "439def25e4a63b9ecb0346c2c17880ce8b93c638",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
-  "rep.json"
+  "ab.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/rep-lancement-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -18,14 +18,14 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/rep-lancement-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/rep-lancement-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
