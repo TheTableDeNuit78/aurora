@@ -131,10 +131,21 @@ const phoneSays = (
     window.dispatchEvent(new CustomEvent(AURORA_ELSEWHERE_PLAYING_EVENT));
 };
 
+/** Idea 172: the connections the page asks its browser to open ahead. */
+const hints = () =>
+    Array.from(
+        document.head.querySelectorAll<HTMLLinkElement>(
+            'link[rel="preconnect"]'
+        )
+    );
+
 describe('AccountFullCheckService (compte plein)', () => {
     afterEach(() => {
         jest.useRealTimers();
         delete page[AURORA_ELSEWHERE_SEEN_GLOBAL];
+        // Every fiche looked at leaves one in the page, whatever the group:
+        // the tests that count them hold in any order (--randomize).
+        hints().forEach((hint) => hint.remove());
         TestBed.resetTestingModule();
     });
 
@@ -1057,14 +1068,6 @@ describe('AccountFullCheckService (compte plein)', () => {
                 DownloadItem[]
             >;
         beforeEach(() => jest.useFakeTimers());
-        /** Idea 172: the connections the page asks its browser to open ahead. */
-        const hints = () =>
-            Array.from(
-                document.head.querySelectorAll<HTMLLinkElement>(
-                    'link[rel="preconnect"]'
-                )
-            );
-        afterEach(() => hints().forEach((hint) => hint.remove()));
         /** A fiche looked at, its account's answer there. */
         const looked = async (...args: Parameters<typeof setup>) => {
             const app = setup(...args);
