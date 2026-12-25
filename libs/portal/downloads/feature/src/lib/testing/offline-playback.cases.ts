@@ -58,7 +58,7 @@ export interface OfflinePlaybackState {
     readonly fixture: ComponentFixture<DownloadOfflineDetailComponent>;
     readonly navigation: { readonly resolveProviderTarget: jest.Mock };
     readonly render: (items: DownloadItem[]) => Promise<void>;
-    readonly router: object;
+    readonly router: { readonly navigate: jest.Mock };
 }
 
 /**
@@ -160,9 +160,22 @@ export function registerOfflinePlaybackCases(
                 })
             );
 
-            player()?.closed.emit();
+            // The head folds away: the player has its place.
+            const sheet: HTMLElement = state().fixture.nativeElement;
+            const watching = () => sheet.querySelector('.shell-host--watch');
+            expect(watching()).not.toBeNull();
+            // Escape, as « Back »: the player closes, the sheet stays.
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    bubbles: true,
+                    cancelable: true,
+                    key: 'Escape',
+                })
+            );
             await settle();
             expect(player()).toBeUndefined();
+            expect(watching()).toBeNull();
+            expect(state().router.navigate).not.toHaveBeenCalled();
         });
 
         it('plays all the same when no other device has its sheet, and says so (idea 174)', async () => {

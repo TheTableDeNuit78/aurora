@@ -1,0 +1,12 @@
+diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+index 6b2327972..78fe3b190 100644
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+@@ -9,7 +9,6 @@
+         [backLabel]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
+         [playbackActive]="!!player.playback()"
+         (backClicked)="goBack()"
+-        (closePlayerRequested)="player.close()"
+     >
+         <ng-template appDetailTags>
+             <app-meta-chip class="offline-detail__available">

@@ -7,7 +7,9 @@
         [posterUrl]="posterUrl()"
         [backdropUrl]="backdropUrl()"
         [backLabel]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
+        [playbackActive]="!!player.playback()"
         (backClicked)="goBack()"
+        (closePlayerRequested)="player.close()"
     >
         <ng-template appDetailTags>
             <app-meta-chip class="offline-detail__available">

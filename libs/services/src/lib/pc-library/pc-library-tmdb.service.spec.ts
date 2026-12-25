@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TmdbCacheService } from '../tmdb/tmdb-cache.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
+import { PcLibraryFilmByLength } from './pc-library-film-by-length';
+import { pcLibraryTitleForms } from './pc-library-title-forms';
 import type { PcLibraryTmdbTitle } from './pc-library-tmdb-page';
 import {
     PcLibraryTmdbService,
@@ -36,6 +38,7 @@ describe('PcLibraryTmdbService', () => {
     const enrichMovie = jest.fn();
     const enrichTv = jest.fn();
     const getSeason = jest.fn();
+    const findByLength = jest.fn();
     let service: PcLibraryTmdbService;
 
     /** Everything asked is answered, told and drawn. */
@@ -50,6 +53,7 @@ describe('PcLibraryTmdbService', () => {
         enrichMovie.mockReset().mockResolvedValue(null);
         enrichTv.mockReset().mockResolvedValue(null);
         getSeason.mockReset().mockResolvedValue(null);
+        findByLength.mockReset().mockResolvedValue(null);
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -63,6 +67,10 @@ describe('PcLibraryTmdbService', () => {
                     },
                 },
                 { provide: TmdbCacheService, useValue: { clears } },
+                {
+                    provide: PcLibraryFilmByLength,
+                    useValue: { find: findByLength },
+                },
             ],
         });
         service = TestBed.inject(PcLibraryTmdbService);
@@ -99,6 +107,80 @@ describe('PcLibraryTmdbService', () => {
             ],
             durationMinutes: 155,
         });
+    });
+
+    it('asks a name TMDB does not know by its other spellings, in turn, until one is known', async () => {
+        enrichMovie.mockImplementation(async ({ title }) =>
+            title === 'Fast & Furious 5' ? DUNE_PAGE : null
+        );
+        const five = film('Fast and Furious 5', { year: 2011, tmdbId: 7 });
+        service.poster(five);
+        service.poster(film('Zodiac'));
+        await settle();
+
+        expect(service.poster(five)).toBe(`${IMAGES}/w500/dune.jpg`);
+        expect(enrichMovie.mock.calls).toEqual([
+            [{ tmdbId: 7, title: 'Fast and Furious 5', year: 2011 }],
+            [{ title: 'Zodiac' }],
+            [{ title: 'Fast & Furious 5', year: 2011 }],
+        ]);
+    });
+
+    it('tells a film its name did not by its length, and takes no poster away when the length comes later', async () => {
+        const five = film('Transformers 5');
+        const measured = { ...five, durationSeconds: 8_940 };
+        service.poster(five);
+        await settle();
+        expect(service.waiting(five)).toBe(false);
+        expect(findByLength).not.toHaveBeenCalled();
+
+        findByLength.mockResolvedValue(DUNE_PAGE);
+        // Its sheet keeps the place of what may still come.
+        expect(service.waiting(measured)).toBe(true);
+        expect(service.poster(measured)).toBeNull();
+        await settle();
+        expect(findByLength.mock.calls).toEqual([
+            [{ durationSeconds: 8_940, title: 'Transformers 5' }],
+        ]);
+        expect(service.waiting(measured)).toBe(false);
+        expect(service.poster(measured)).toBe(`${IMAGES}/w500/dune.jpg`);
+
+        enrichMovie.mockReset().mockResolvedValue(DUNE_PAGE);
+        service.poster(DUNE);
+        // Known by its name: its length is never asked.
+        service.poster(film('Brazil', { durationSeconds: 8_580 }));
+        await settle();
+        const longer = { ...DUNE, durationSeconds: 9_300 };
+        expect(service.poster(longer)).toBe(`${IMAGES}/w500/dune.jpg`);
+        expect(service.waiting(longer)).toBe(false);
+        await settle();
+        expect(enrichMovie).toHaveBeenCalledTimes(2);
+        expect(findByLength).toHaveBeenCalledTimes(1);
+    });
+
+    it.each<[string, number | undefined, string[]]>([
+        [
+            'Fast and Furious 5',
+            undefined,
+            ['Fast & Furious 5', 'Fast and Furious V', 'Fast & Furious V'],
+        ],
+        ['Asterix et Obelix', undefined, ['Asterix & Obelix']],
+        ['Scream III', undefined, ['Scream 3']],
+        ['Rocky 2', 1979, ['Rocky II']],
+        ['Iron Man I', 2008, ['Iron Man']],
+        [
+            'Star Wars Episode VII X',
+            2015,
+            ['Star Wars Episode VII 10', 'Star Wars X'],
+        ],
+        // Nothing proves these without a year.
+        ['Iron Man I', undefined, []],
+        ['Star Wars Episode VIII The Last Jedi', undefined, []],
+        // A number that is the name, and a word that only looks like one.
+        ['Vendredi 13', undefined, []],
+        ['Andor', 2022, []],
+    ])('spells « %s » (%s) otherwise: %j', (title, year, forms) => {
+        expect(pcLibraryTitleForms(title, year)).toEqual(forms);
     });
 
     it('asks a series once, then the seasons of the disk alone, and leaves out a name that is only a number', async () => {

@@ -1,0 +1,10 @@
+--- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
++++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
+@@ -7,7 +7,6 @@
+         [posterUrl]="posterUrl()"
+         [backdropUrl]="backdropUrl()"
+         [backLabel]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
+-        [playbackActive]="!!player.playback()"
+         (backClicked)="goBack()"
+         (closePlayerRequested)="player.close()"
+     >
