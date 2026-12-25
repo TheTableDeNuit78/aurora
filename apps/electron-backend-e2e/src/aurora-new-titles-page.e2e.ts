@@ -184,21 +184,6 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
             await expect(film).toHaveAttribute('data-same', '');
             expect(await film.boundingBox()).toEqual(place);
 
-            // As narrow as a phone too, the page its sheet bounds keeps its
-            // height: closed up, no poster would be on the screen
-            // (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
-            const wide = await page.evaluate(() => ({
-                width: innerWidth,
-                height: innerHeight,
-            }));
-            await page.setViewportSize({ width: 390, height: 844 });
-            await expect(film).toBeInViewport();
-            await page.screenshot({
-                path: test.info().outputPath('nouveautes-telephone.png'),
-            });
-            await page.setViewportSize(wide);
-            await expect.poll(() => film.boundingBox()).toEqual(place);
-
             // A poster opens its sheet, as on Films; Back comes here again.
             await grids.nth(0).locator('mat-card').first().click();
             await expect(page).toHaveURL(

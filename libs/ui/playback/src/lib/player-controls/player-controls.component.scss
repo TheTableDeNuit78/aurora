@@ -319,6 +319,13 @@
     transform: translateY(0);
 }
 
+// 5-GUIDE-OUVRIR-COMMANDES-CACHEES-F5: the programme guide makes the player
+// small; the dock nobody sees takes its small size after the guide's image.
+:host-context(.video-player--docking)
+    .player-controls__bar:not(.player-controls__bar--visible) {
+    content-visibility: hidden;
+}
+
 // The wide settings panel sits beside the video: the dock and the top chrome
 // slide left so nothing is covered, in sync with the panel's own slide-in.
 .player-controls__bar--panel-open {

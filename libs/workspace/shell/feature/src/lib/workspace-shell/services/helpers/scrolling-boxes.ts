@@ -10,7 +10,8 @@ export const SCROLL_REST_MS = 150;
  * where it is over a list on the move: each card that passes under it lit up,
  * then went out again, over 220 ms, its lifted poster and its wide shadow
  * painted at every image of the way (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8).
- * Under the mark, the sheets of the cards answer the mouse at once.
+ * Under the mark, no card lights up (`_hover-at-rest.scss`): the one under the
+ * mouse does once the list rests.
  *
  * `scroll` does not bubble: it is read on its way down (capture), passive and
  * outside Angular; the mark goes on the box itself, its cards alone restyled.

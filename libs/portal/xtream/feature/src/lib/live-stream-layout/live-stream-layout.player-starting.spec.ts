@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { afterTheImage } from '@iptvnator/pipes';
 import { PLAYER_START_ROUND } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -313,6 +314,12 @@ describe('Direct shows its starting spinner in the middle of the player (3R-ROND
         expect(all().length).toBe(0);
         expect(player()).not.toBeNull();
         expect(player()?.getAttribute('aria-busy')).toBeNull();
+        // 5-GUIDE-OUVRIR-COMMANDES-CACHEES-F5: its unseen controls wait for
+        // the guide's first image, no longer.
+        expect(player()?.classList).toContain('video-player--docking');
+        await new Promise<void>((done) => afterTheImage(window, done));
+        fixture.detectChanges();
+        expect(player()?.classList).not.toContain('video-player--docking');
         // The guide closed again: the start still runs, its spinner is back.
         component.guide.close();
         fixture.detectChanges();

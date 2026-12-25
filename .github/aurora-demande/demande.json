@@ -1,65 +1,44 @@
 {
- "source": "93570644328557a51f8ca39a1427c313297f9d32",
+ "source": "1ba7555c4b8c2f281a4c57cae4c3b2a3bcd05427",
  "lots": [
   "commit",
-  "nouv-bornee.json",
-  "bornee-e2e.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
- "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
+ "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "nouveautes-telephone.png",
-    "nouveautes-revenue.png"
+    "ab-films-retour-autre-langue.png",
+    "ab-panne.png"
    ]
-  }
- ],
- "fausses": [
+  },
   {
-   "id": "nouv-bornee-ecran-1",
-   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "nom": "la page bornée perd sa hauteur sous 640 px : plus une affiche à l’écran",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
-    "de": 195,
-    "a": 196
-   }
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "nouv-bornee-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
-    ],
-    "tombe": "knows the sizes the sheets give the page and its cards",
-    "dit": "la page ne borne plus sa mise en page (la cause)"
-   },
-   {
-    "id": "nouv-bornee-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
-    ],
-    "tombe": "knows the sizes the sheets give the page and its cards",
-    "dit": "la page bornée sans hauteur : elle s’écrase, plus rien à l’écran"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
