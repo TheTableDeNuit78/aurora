@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+index a23a4a4..253fac3 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+@@ -69,7 +69,7 @@ export function injectPcLibraryCards(): Signal<DashboardRailCard[]> {
+     const pcFilms = inject(PcFilmsService);
+     if (!pcFilms.available()) return signal([]);
+     const injector = inject(Injector);
+-    const row = signal(openRow?.(injector));
++    const row = signal<ReturnType<typeof pcLibraryRow> | undefined>(undefined);
+     keepReadFromPc({
+         read: async () => {
+             try {

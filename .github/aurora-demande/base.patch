@@ -1,817 +1,252 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts b/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
-index 20603fa01..bd77b354a 100644
---- a/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts
-@@ -1257,84 +1257,6 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of
-                 timeout: 20_000,
-             });
-         });
--
--        // « ceux quej'ai dl » are also the films Aurora downloaded, in « Sur le
--        // disque »: one is his in « Sagas », and its own sheet ends on its
--        // saga, as those of « Mes fichiers » do.
--        await test.step('a film it downloaded is his in « Sagas », and its sheet ends on its saga', async () => {
--            // This test's folder, before anything starts.
--            const folder = join(dataDir, 'e2e-saga-downloads');
--            mkdirSync(folder);
--            await app.electronApp.evaluate(({ dialog }, chosen) => {
--                dialog.showOpenDialog = async () =>
--                    ({
--                        canceled: false,
--                        filePaths: [chosen],
--                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
--            }, folder);
--            await page.getByTestId('downloads-tab-disk').click();
--            await page.getByTestId('downloads-change-folder').click();
--            await expect(page.getByTestId('downloads-folder')).toContainText(
--                'e2e-saga-downloads'
--            );
--
--            const row = page.getByTestId('downloads-files-saga');
--            const card = row
--                .locator('.similar-card')
--                .filter({ hasText: 'House of Tides' });
--            const where = row.locator('.similar-card__where');
--            await page.getByTestId('downloads-tab-files').click();
--            await page.getByTestId('downloads-files-kind-sagas').click();
--            await expect(where).toHaveText(
--                ['Pas dans ton IPTV', 'Dans ton IPTV'],
--                { timeout: 20_000 }
--            );
--            await card.click();
--            await expect(page.locator('.details__title')).toContainText(
--                'House of Tides',
--                { timeout: 20_000 }
--            );
--            await page.locator('[data-testid="vod-download-start"]').click();
--            await expect
--                .poll(
--                    async () =>
--                        (await vodRows(page)).map((film) => film.status),
--                    { timeout: 60_000 }
--                )
--                .toEqual(['completed']);
--            const [{ id }] = await vodRows(page);
--            await page.getByTestId('workspace-header-back').click();
--            await expect(where).toHaveText(['Pas dans ton IPTV'], {
--                timeout: 20_000,
--            });
--
--            // Its card opens the file's own sheet, not the account's.
--            await card.click();
--            await expect(page).toHaveURL(
--                new RegExp(`/workspace/downloads/${id}$`)
--            );
--            await expect(
--                page.locator('[data-testid="offline-play"]')
--            ).toBeVisible({ timeout: 20_000 });
--            await expect
--                .soft(
--                    page
--                        .getByTestId('pc-library-saga')
--                        .locator('.similar-card__title')
--                )
--                .toHaveText(['Black Harbor', 'White Room Six'], {
--                    timeout: 20_000,
--                });
--            await page
--                .locator('app-portal-detail-shell')
--                .evaluate((shell) => shell.scrollTo(0, shell.scrollHeight));
--            await page.mouse.move(1, 1);
--            await page.screenshot({
--                path: test.info().outputPath('sur-le-disque-saga.png'),
--                animations: 'disabled',
--            });
--            expect(test.info().errors).toHaveLength(0);
--        });
-     } finally {
-         await closeElectronApp(app);
-     }
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-index 5b969cc20..662c6806c 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-@@ -480,11 +480,6 @@
-             </section>
-         }
-         <div detail-extras>
--            @if (offlineDetail.kind === 'movie') {
--                <app-pc-library-saga-row
--                    [filmKey]="'aurora-' + offlineDetail.item.id"
--                />
--            }
-             <!-- No actor page offline: the people stay plain entries -->
-             <app-cast-crew-row
-                 [cast]="castMembers()"
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts
-index f9ad44e51..0332cc3ae 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts
-@@ -25,9 +25,8 @@ import {
-     download as finishedDownload,
- } from '../testing/download-item.fixture';
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
+index 7d018087c..9af65cd46 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
+@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
+ import { TestBed, type ComponentFixture } from '@angular/core/testing';
+ import { PcFilmsService } from '@iptvnator/services/pc-films';
  import {
--    OFFLINE_STUBS,
-+    OFFLINE_PLAYER_STUB,
-     registerOfflinePlaybackCases,
--    sagaOf,
- } from '../testing/offline-playback.cases';
- import * as offlineQuality from '../testing/offline-quality.cases';
- import { DownloadOfflineDetailComponent } from './download-offline-detail.component';
-@@ -267,7 +266,10 @@ describe('DownloadOfflineDetailComponent', () => {
-                     ],
-                 },
-             })
--            .overrideComponent(DownloadOfflineDetailComponent, OFFLINE_STUBS)
-+            .overrideComponent(
-+                DownloadOfflineDetailComponent,
-+                OFFLINE_PLAYER_STUB
-+            )
-             .compileComponents();
- 
-         const translate = TestBed.inject(TranslateService);
-@@ -381,7 +383,6 @@ describe('DownloadOfflineDetailComponent', () => {
-         ).toBe(false);
-         expect(button('movie-overflow')).toBeTruthy();
-         expect(text()).not.toContain('Play from source');
--        expect(sagaOf(fixture)).toEqual(['aurora-17']);
-     });
- 
-     // 3R-FICHE-TELECHARGEE-TITRE-ET-ETAT-BRUTS-F4 and -TAILLE-FLOTTE-F4 (20 Dec
-@@ -410,8 +411,6 @@ describe('DownloadOfflineDetailComponent', () => {
-         expect(said('[data-test-id="detail-language"]')).toBe('FR');
-         expect(text()).toContain('Over');
-         expect(text()).not.toContain('ended');
--        // TMDB gives a saga to films alone.
--        expect(sagaOf(fixture)).toEqual([]);
-     });
- 
-     it("names a film's size, among its other facts", async () => {
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
-index 740289b3f..84fee5b99 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts
-@@ -42,7 +42,6 @@ import type { DownloadFileActionType } from '../download-actions';
- import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
- import { DownloadManagerActionsService } from '../download-manager-actions.service';
- import { PcLibraryBetterButtonComponent } from '../pc-library/pc-library-better-button.component';
--import { PcLibrarySagaRowComponent } from '../pc-library/pc-library-saga-row.component';
- import {
-     buildDownloadOfflineDetail,
-     type DownloadOfflineEpisode,
-@@ -93,7 +92,6 @@ import { injectOfflineQuality } from './offline-quality';
-         MatMenuModule,
-         MatTooltipModule,
-         PcLibraryBetterButtonComponent,
--        PcLibrarySagaRowComponent,
-         PortalDetailShellComponent,
-         PortalInlinePlayerComponent,
-         SheetPrefetchDirective,
-@@ -265,9 +263,12 @@ export class DownloadOfflineDetailComponent {
-         const detail = this.detail();
-         return detail?.kind === 'series' ? detail.seasons : [];
-     });
--    readonly selectedSeason = computed(() =>
--        this.seasonSelection.selected(this.routeContext(), this.seasons())
--    );
-+    readonly selectedSeason = computed(() => {
-+        return this.seasonSelection.selected(
-+            this.routeContext(),
-+            this.seasons()
-+        );
-+    });
-     readonly count = computed(() => offlineEpisodeCount(this.selectedSeason()));
-     readonly filmQuality = injectOfflineQuality(
-         this.detail,
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts
-index 6116e6391..ce1687db6 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts
-@@ -12,10 +12,9 @@ import { TranslatePipe } from '@ngx-translate/core';
- import { injectPcLibrarySagaRows } from './pc-library-saga-rows';
- 
- /**
-- * « Saga — Star Wars » at the foot of the sheet of a film he has, of « Mes
-- * fichiers » or downloaded by Aurora, as on the sheet of an account's film: the
-- * other films of its saga that he can open, on his disk or at his provider's.
-- * None: no row.
-+ * « Saga — Star Wars » at the foot of a film's sheet of « Mes fichiers », as
-+ * on the sheet of an account's film: the other films of its saga that he can
-+ * open, on his disk or at his provider's. None: no row.
-  */
- @Component({
-     selector: 'app-pc-library-saga-row',
-@@ -38,19 +37,12 @@ import { injectPcLibrarySagaRows } from './pc-library-saga-rows';
- })
- export class PcLibrarySagaRowComponent {
-     private readonly library = inject(PcLibraryService);
--    /** The film whose sheet is open: its key among his films. */
-+    /** The film whose sheet is open. */
-     readonly filmKey = input.required<string>();
- 
-     private readonly films = computed(
-         () => pcLibraryTitles(this.library.contents()?.files ?? []).films
-     );
-     protected readonly sagas = injectPcLibrarySagaRows(this.films);
--    /** Before « Mes fichiers » is read, its films would be proposed to him. */
--    protected readonly row = computed(() =>
--        this.library.contents() ? this.sagas.around(this.filmKey()) : null
--    );
--
--    constructor() {
--        if (!this.library.contents()) void this.library.load();
--    }
-+    protected readonly row = computed(() => this.sagas.around(this.filmKey()));
- }
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
-index 51d139e8d..17460cb46 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
-@@ -5,15 +5,15 @@ import {
-     type PcLibrarySaga,
-     type PcLibrarySagaFilm,
-     PcLibrarySagasService,
-+    pcLibraryTmdbTitle,
- } from '@iptvnator/services/pc-library';
- import type { SimilarRailItem } from '@iptvnator/ui/components';
- import { injectPcLibraryHiddenFilms } from './pc-library-hidden-films';
--import { injectPcLibraryOwnFilms } from './pc-library-own-films';
- 
--/** A film of a saga, and the sheet it opens: his film's, or an account's. */
-+/** A film of a saga, and the sheet it opens: his file's, or an account's. */
- interface PcLibrarySagaItem extends SimilarRailItem {
-     readonly key: string;
--    readonly isHis?: boolean;
-+    readonly file?: string;
-     readonly link?: readonly string[];
- }
- 
-@@ -31,28 +31,18 @@ export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
-     const sagas = inject(PcLibrarySagasService);
-     const router = inject(Router);
-     const isHidden = injectPcLibraryHiddenFilms();
--    const own = injectPcLibraryOwnFilms(films);
--    const his = computed(() => ({
--        films: own.films().map(({ asked }) => asked),
--        listed: own.listed(),
--    }));
--    const byKey = computed(
--        () => new Map(own.films().map((film) => [film.asked.key, film]))
-+    const asked = computed(() => films().map(pcLibraryTmdbTitle));
-+    const pictures = computed(
-+        () => new Map(films().map(({ key, posterUrl }) => [key, posterUrl]))
-     );
- 
-     const itemOf = (film: PcLibrarySagaFilm): PcLibrarySagaItem => {
-         const { key, offer, posterUrl, title, tmdbId, year } = film;
-         const shown = { key: String(tmdbId), posterUrl, title, year };
--        const hisFilm = key === undefined ? undefined : byKey().get(key);
--        if (hisFilm) {
--            const { link, posterUrl: picture } = hisFilm;
-+        if (key !== undefined) {
-             // The picture beside his file first, as on its card.
--            return {
--                ...shown,
--                isHis: true,
--                link,
--                posterUrl: picture ?? posterUrl,
--            };
-+            const own = pictures().get(key) ?? posterUrl;
-+            return { ...shown, file: key, posterUrl: own };
-         }
-         if (!offer) {
-             const elsewhere = offer === null ? 'absent' : 'unknown';
-@@ -74,24 +64,21 @@ export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
-     return {
-         isAvailable: () => sagas.isAvailable(),
-         all: computed(() => {
--            const found = sagas.all(his(), isHidden());
-+            const found = sagas.all(asked(), isHidden());
-             return { rows: found.sagas.map(rowOf), sorting: found.sorting };
-         }),
-         /** What he can open of the film's saga; `null`: nothing. */
-         around(key: string): PcLibrarySagaRow | null {
--            const saga = sagas.around(key, his(), isHidden());
-+            const saga = sagas.around(key, asked(), isHidden());
-             if (!saga) return null;
-             const row = rowOf(saga);
--            const items = row.items.filter(({ link }) => link);
-+            const items = row.items.filter(({ file, link }) => file ?? link);
-             return items.length > 0 ? { ...row, items } : null;
-         },
--        open({ isHis, link }: PcLibrarySagaItem): void {
--            if (!link) return;
--            if (!isHis) {
--                void router.navigate([...link]);
--                return;
--            }
--            void router.navigate([...link], {
-+        open({ file, link }: PcLibrarySagaItem): void {
-+            if (link) void router.navigate([...link]);
-+            if (!file) return;
-+            void router.navigate(['/workspace', 'downloads', 'files', file], {
-                 state: { returnUrl: router.url },
-             });
-         },
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
-index 668cd03bf..2c437eaab 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
-@@ -11,11 +11,8 @@ import {
- import { TranslateModule, TranslateService } from '@ngx-translate/core';
- import {
-     CrossPortalSimilarService,
--    DownloadsService,
--    type SettledDownload,
-     TmdbCardPostersService,
- } from '@iptvnator/services';
--import { PcFilmsService } from '@iptvnator/services/pc-films';
- import {
++    PcLibraryPhone,
      PcLibraryService,
-     type PcLibraryTmdbPage,
-@@ -23,7 +20,6 @@ import {
+     PcLibraryTmdbService,
      type PcLibraryTmdbTitle,
- } from '@iptvnator/services/pc-library';
- import type {
--    AuroraPcFilm,
-     PcLibraryBridge,
+@@ -11,19 +12,8 @@ import type {
      PcLibraryContents,
      PcLibraryFile,
-@@ -34,7 +30,6 @@ import { AURORA_HIDDEN_TITLES_STORAGE_KEY } from '@iptvnator/shared/interfaces';
- import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
- import type { Subject } from 'rxjs';
- import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
--import { PcLibrarySagaRowComponent } from './pc-library-saga-row.component';
- import { PcLibraryTabComponent } from './pc-library-tab.component';
- 
- // The real French texts: the tab is checked as Hugo reads it.
-@@ -186,21 +181,6 @@ const UNKNOWN_FILES: readonly PcLibraryFile[] = [
-     // Another film, by its year.
-     film('f-kong', 'Godzilla vs Kong', { year: 1962 }),
- ];
--/** One Aurora downloaded: « Mes fichiers » leaves it to « Sur le disque ». */
--const downloaded = (
--    id: number,
--    title: string,
--    more: Partial<SettledDownload> = {}
--): SettledDownload => ({
--    contentType: 'vod',
--    filePath: `D:\\Aurora\\${id}.mkv`,
--    id,
--    playlistId: 'iptv',
--    status: 'completed',
--    title,
--    xtreamId: 900 + id,
--    ...more,
+ } from '@iptvnator/shared/interfaces';
+-import { readdirSync, readFileSync } from 'node:fs';
+-import { join } from 'node:path';
+-import {
+-    injectPcFilmCards,
+-    injectPcLibraryCards,
+-} from './dashboard-pc-film-cards';
+-
+-/** The PC goes away as the phone fetches the row's code. */
+-let mockPcGone = false;
+-jest.mock('./dashboard-pc-library-cards', () => {
+-    if (mockPcGone) throw new Error('Failed to fetch the module');
+-    return jest.requireActual('./dashboard-pc-library-cards');
 -});
- const ON_THE_PC: readonly (keyof PcLibraryBridge)[] = [
-     'pcLibraryGet',
-     'pcLibraryRescan',
-@@ -228,12 +208,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
-         {}
-     );
-     const collections = signal<readonly TmdbCollection[]>([]);
--    /** What Aurora downloaded, read on the PC or by its phone. */
--    const downloads = signal<readonly SettledDownload[]>([]);
--    const downloadsRead = signal(true);
--    const isThePc = signal(true);
--    const pcFilms = signal<readonly AuroraPcFilm[]>([]);
--    const askFilm = jest.fn();
-     /** The titles his accounts have. */
-     let inAccounts: ReadonlySet<string>;
-     let accounts: {
-@@ -247,15 +221,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
-         tmdbOn.set(false);
-         pages.set({});
-         collections.set([]);
--        downloads.set([]);
--        downloadsRead.set(true);
--        isThePc.set(true);
--        pcFilms.set([]);
--        askFilm
--            .mockReset()
--            .mockImplementation(
--                ({ key }: PcLibraryTmdbTitle) => pages()[key] ?? null
--            );
-         inAccounts = new Set(['L’Empire contre-attaque', 'Aliens']);
-         accounts = {
-             buildLink: jest.fn(({ title }) => ['/account', title]),
-@@ -301,7 +266,8 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
++import { injectPcFilmCards } from './dashboard-pc-film-cards';
++import { injectPcLibraryCards } from './dashboard-pc-library-cards';
+ 
+ const film = (id: number, extra: Partial<AuroraPcFilm> = {}): AuroraPcFilm => ({
+     id,
+@@ -226,9 +216,9 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
+             providers: [
+                 { provide: PcLibraryService, useValue: { contents, load } },
                  {
-                     provide: PcLibraryTmdbService,
-                     useValue: {
--                        film: askFilm,
-+                        film: ({ key }: PcLibraryTmdbTitle) =>
-+                            pages()[key] ?? null,
-                         isEnabled: tmdbOn,
-                         known: ({ key }: PcLibraryTmdbTitle) =>
-                             pages()[key]?.shown ?? null,
-@@ -318,22 +284,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
-                     useValue: { badge },
-                 },
-                 { provide: CrossPortalSimilarService, useValue: accounts },
--                {
--                    provide: DownloadsService,
--                    useValue: {
--                        hasLoadedDownloads: downloadsRead,
--                        isAvailable: isThePc,
--                        settledDownloads: downloads,
--                    },
--                },
--                {
 -                    provide: PcFilmsService,
--                    useValue: {
--                        films: pcFilms,
--                        onChecked: () => () => undefined,
--                        refresh: async () => true,
--                    },
--                },
-             ],
-         }).compileComponents();
-         const translate = TestBed.inject(TranslateService);
-@@ -562,28 +512,23 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
-         const films = (row: Element) => [
-             ...row.querySelectorAll<HTMLElement>('.similar-card'),
-         ];
--        /** The films of a row, and where each one is. */
--        const said = (row: Element) =>
--            films(row).map((card) =>
--                [
--                    text(card.querySelector('.similar-card__title')),
--                    text(card.querySelector('.similar-card__where')),
--                ]
--                    .filter(Boolean)
--                    .join(' | ')
--            );
--        /** Each saga's name, then its films. */
-+        /** Each saga's name, then its films and where each one is. */
-         const sagas = () =>
-             rows().map((row) => [
-                 text(row.querySelector('h2, h3, [class*="header__title"]')),
--                ...said(row),
-+                ...films(row).map((card) =>
-+                    [
-+                        text(card.querySelector('.similar-card__title')),
-+                        text(card.querySelector('.similar-card__where')),
-+                    ]
-+                        .filter(Boolean)
-+                        .join(' | ')
-+                ),
-             ]);
--        const settle = async (
--            shown: ComponentFixture<unknown> = fixture
--        ): Promise<void> => {
-+        const settle = async () => {
-             for (let turn = 0; turn < 4; turn += 1) {
-                 await new Promise((resolve) => setTimeout(resolve));
--                await shown.whenStable();
-+                await fixture.whenStable();
-             }
-         };
-         const openSagas = async () => {
-@@ -730,143 +675,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
-             expect(offered.title).toBe('L’Empire contre-attaque — Mon IPTV');
-         });
- 
--        it('counts the films Aurora downloaded, once their list is read, and opens their own sheet', async () => {
--            const poster = 'https://iptv.test/empire.jpg';
--            downloads.set([
--                downloaded(20, 'FR - L’Empire contre-attaque (1980) [4K]', {
--                    keptImages: { [poster]: 'http://127.0.0.1:1/empire.jpg' },
--                    metadataSnapshot: { tmdbId: 102, year: 1980 },
--                    posterUrl: poster,
--                }),
--                // The only one of its saga, with another to get.
--                downloaded(21, 'Godzilla (2014)'),
--                // No film of his: an episode, one on its way, one deleted.
--                downloaded(22, 'Aliens', { contentType: 'episode' }),
--                downloaded(23, 'Aliens', { status: 'downloading' }),
--                downloaded(24, 'Aliens', { fileAvailability: 'missing' }),
--            ]);
--            downloadsRead.set(false);
--            inAccounts = new Set([...inAccounts, 'Godzilla vs Kong']);
--            await openSagas();
--            pages.set({
--                ...SAGA_PAGES,
--                'aurora-20': page(102, STAR_WARS),
--                'aurora-21': page(401, GODZILLA),
--            });
--            collections.set(COLLECTIONS);
--            await settle();
--            expect(accounts.matchRecommendations).not.toHaveBeenCalled();
--
--            downloadsRead.set(true);
--            await settle();
--            const [alien, godzilla, starWars] = sagas();
--            expect(alien).toEqual(ALL[0]);
--            expect(godzilla.slice(0, 2)).toEqual(['Godzilla', 'Godzilla']);
--            expect(godzilla).toContain('Godzilla vs Kong | Dans ton IPTV');
--            expect(starWars).toEqual([
--                'Star Wars',
--                'La Guerre des étoiles',
--                'L’Empire contre-attaque',
--                'Le Retour du Jedi',
--                'La Menace fantôme | Pas dans ton IPTV',
--            ]);
--            // Asked by the number of its sheet, else by its bare name.
--            const asked = askFilm.mock.calls.map(([title]) => title);
--            expect(asked).toContainEqual({
--                key: 'aurora-20',
--                kind: 'film',
--                title: 'L’Empire contre-attaque',
--                tmdbId: 102,
--                year: 1980,
--            });
--            expect(asked).toContainEqual({
--                key: 'aurora-21',
--                kind: 'film',
--                title: 'Godzilla',
--                year: 2014,
--            });
--
--            const router = TestBed.inject(Router);
--            const navigate = jest
--                .spyOn(router, 'navigate')
--                .mockResolvedValue(true);
--            const own = films(rows()[2])[1];
--            expect(own.querySelector('img')?.getAttribute('src')).toBe(
--                'http://127.0.0.1:1/empire.jpg'
--            );
--            own.click();
--            expect(navigate.mock.calls).toEqual([
--                [
--                    ['/workspace', 'downloads', '20'],
--                    { state: { returnUrl: router.url } },
--                ],
--            ]);
--        });
--
--        it('counts on its phone the films its PC downloaded, played from their account’s sheet', async () => {
--            isThePc.set(false);
--            downloadsRead.set(false);
--            const onItsPc: AuroraPcFilm = {
--                categoryId: 7,
--                contentType: 'vod',
--                id: 20,
--                playlistId: 'iptv',
--                title: 'L’Empire contre-attaque (1980)',
--                xtreamId: 920,
--            };
--            pcFilms.set([
--                onItsPc,
--                { ...onItsPc, contentType: 'episode', id: 21 },
--            ]);
--            await openSagas();
--            pages.set({ ...SAGA_PAGES, 'aurora-20': page(102, STAR_WARS) });
--            collections.set(COLLECTIONS);
--            await settle();
--            // Its list is read, and an episode is no film of his.
--            expect(sagas()[0]).toEqual(ALL[0]);
--            expect(sagas()[1][2]).toBe('L’Empire contre-attaque');
--            const router = TestBed.inject(Router);
--            const navigate = jest
--                .spyOn(router, 'navigate')
--                .mockResolvedValue(true);
--            films(rows()[1])[1].click();
--            expect(navigate.mock.calls[0][0]).toEqual([
--                '/workspace',
--                'xtreams',
--                'iptv',
--                'vod',
--                '7',
--                '920',
--            ]);
--        });
--
--        it('ends the sheet of a film Aurora downloaded on its saga, once « Mes fichiers » is read', async () => {
--            downloads.set([downloaded(20, 'L’Empire contre-attaque (1980)')]);
--            pages.set({ ...SAGA_PAGES, 'aurora-20': page(102, STAR_WARS) });
--            collections.set(COLLECTIONS);
--            inAccounts = new Set([
--                'La Guerre des étoiles',
--                'La Menace fantôme',
--            ]);
--            // His sheet is opened first, straight after the start.
--            contents.set(null);
--            const row = TestBed.createComponent(PcLibrarySagaRowComponent);
--            row.componentRef.setInput('filmKey', 'aurora-20');
--            await settle(row);
--            expect(library.load).toHaveBeenCalledTimes(1);
--            expect(said(row.nativeElement)).toEqual([]);
--            expect(accounts.matchRecommendations).not.toHaveBeenCalled();
--
--            contents.set({ ...DISK, files: SAGA_FILES });
--            await settle(row);
--            expect(said(row.nativeElement)).toEqual([
--                'La Guerre des étoiles',
--                'Le Retour du Jedi',
--                'La Menace fantôme | Dans ton IPTV',
--            ]);
--            row.destroy();
--        });
--
-         it('proposes no film hidden by hand, and finds a saga by its name or a film', async () => {
-             localStorage.setItem(
-                 AURORA_HIDDEN_TITLES_STORAGE_KEY,
-diff --git a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
-index 2ab6b9f07..3b0d93bc2 100644
---- a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
-+++ b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
-@@ -15,7 +15,6 @@ import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
- import type { DownloadItemAction } from '../download-actions';
- import { DownloadManagerActionsService } from '../download-manager-actions.service';
- import type { DownloadOfflineDetailComponent } from '../offline-detail/download-offline-detail.component';
--import { PcLibrarySagaRowComponent } from '../pc-library/pc-library-saga-row.component';
- import { download } from './download-item.fixture';
- 
- /** The player's bindings on the sheet; its engines have their own suites. */
-@@ -52,32 +51,6 @@ export const OFFLINE_PLAYER_STUB = {
-     },
- };
- 
--/** The films of its saga have their own cases, in « Mes fichiers »’s suite. */
--@Component({ selector: 'app-pc-library-saga-row', template: '' })
--class StubSagaRowComponent {
--    readonly filmKey = input.required<string>();
--}
--
--/** The same, on the sheet of a film Aurora downloaded: its saga too. */
--export const OFFLINE_STUBS = {
--    remove: {
--        imports: [
--            ...OFFLINE_PLAYER_STUB.remove.imports,
--            PcLibrarySagaRowComponent,
--        ],
--    },
--    add: {
--        imports: [...OFFLINE_PLAYER_STUB.add.imports, StubSagaRowComponent],
--        providers: OFFLINE_PLAYER_STUB.add.providers,
--    },
--};
--
--/** The film whose saga ends the sheet. */
--export const sagaOf = ({ debugElement }: ComponentFixture<unknown>) =>
--    debugElement
--        .queryAll(By.directive(StubSagaRowComponent))
--        .map(({ componentInstance }) => componentInstance.filmKey());
--
- /** What these cases read from the suite's fixture, fresh per case. */
- export interface OfflinePlaybackState {
-     readonly actions: { readonly run: jest.Mock };
-diff --git a/libs/services/src/index.ts b/libs/services/src/index.ts
-index 6e69f89c5..f65cede62 100644
---- a/libs/services/src/index.ts
-+++ b/libs/services/src/index.ts
-@@ -9,7 +9,7 @@ export * from './lib/lazy-snack-bar/lazy-snack-bar';
- export * from './lib/database-electron.service';
- export * from './lib/downloads.models';
- export * from './lib/downloads.service';
--export * from './lib/settled-downloads';
-+export type { SettledDownload } from './lib/settled-downloads';
- export * from './lib/download-speed-test.service';
- export * from './lib/download-file-deletion.service';
- export * from './lib/download-queue-order.service';
-diff --git a/libs/services/src/lib/downloads.service.spec.ts b/libs/services/src/lib/downloads.service.spec.ts
-index 8506ae1d2..a37b4e365 100644
---- a/libs/services/src/lib/downloads.service.spec.ts
-+++ b/libs/services/src/lib/downloads.service.spec.ts
-@@ -235,7 +235,6 @@ describe('DownloadsService', () => {
-             ...createDownload(1),
-             filePath: 'C:/films/1.mp4',
-             keptImages: { 'https://example.com/1.jpg': 'file:///1.jpg' },
--            metadataSnapshot,
-         };
-         const running: DownloadItem = {
-             ...createDownload(2),
-@@ -247,14 +246,6 @@ describe('DownloadsService', () => {
-             [done, { ...running, status: 'completed', filePath: 'C:/2.mp4' }],
-             [{ ...done, fileAvailability: 'missing' }, running],
-             [{ ...done, keptImages: {} }, running],
--            // Its page read again: TMDB's number, then the film's year.
--            ...[{ tmdbId: 7 }, { year: 1980 }].map((read) => [
--                {
--                    ...done,
--                    metadataSnapshot: { ...metadataSnapshot, ...read },
--                },
--                running,
--            ]),
-             [done, running, createDownload(3)],
-             [running],
-         ];
-diff --git a/libs/services/src/lib/pc-library/pc-library-sagas.service.ts b/libs/services/src/lib/pc-library/pc-library-sagas.service.ts
-index 7339a7466..ceaaae65f 100644
---- a/libs/services/src/lib/pc-library/pc-library-sagas.service.ts
-+++ b/libs/services/src/lib/pc-library/pc-library-sagas.service.ts
-@@ -33,7 +33,7 @@ export interface PcLibrarySagaFilm {
-     readonly title: string;
-     readonly year: number | null;
-     readonly posterUrl: string | null;
--    /** He has it: its key among his films. */
-+    /** On his disk: its key in « Mes fichiers ». */
-     readonly key?: string;
-     /** Else, where he has it; `null`: nowhere. Absent: not known yet. */
-     readonly offer?: PcLibrarySagaOffer | null;
-@@ -53,13 +53,6 @@ export interface PcLibrarySagas {
-     readonly sorting: boolean;
- }
- 
--/** The films he has, whatever put them on his disk. */
--export interface PcLibraryHisFilms {
--    readonly films: readonly PcLibraryTmdbTitle[];
--    /** None is still to come. */
--    readonly listed: boolean;
--}
--
- /** A film hidden by hand is not proposed. */
- export type PcLibraryHiddenFilm = (film: TmdbRecommendation) => boolean;
- 
-@@ -77,7 +70,7 @@ interface OwnFilm {
- /** His films, as TMDB tells them. */
- interface Disk {
-     readonly groups: ReadonlyMap<number, Group>;
--    /** Every film is known, and TMDB has answered for each. */
-+    /** TMDB has answered for every film. */
-     readonly told: boolean;
-     /** Those it has no page of: each may be any film of its name. */
-     readonly unknown: readonly PcLibraryTmdbTitle[];
-@@ -126,8 +119,11 @@ export class PcLibrarySagasService {
-      * Those he has two films of, or one and another to get: one film alone,
-      * with nothing to add to it, is already in « Films ».
-      */
--    all(his: PcLibraryHisFilms, isHidden: PcLibraryHiddenFilm): PcLibrarySagas {
--        const disk = this.diskOf(his);
-+    all(
-+        films: readonly PcLibraryTmdbTitle[],
-+        isHidden: PcLibraryHiddenFilm
-+    ): PcLibrarySagas {
-+        const disk = this.diskOf(films);
-         let sorting = !disk.told;
-         const sagas: PcLibrarySaga[] = [];
-         for (const group of disk.groups.values()) {
-@@ -144,13 +140,13 @@ export class PcLibrarySagasService {
-     /** The other films of one film's saga, for its sheet. */
-     around(
-         key: string,
--        his: PcLibraryHisFilms,
-+        films: readonly PcLibraryTmdbTitle[],
-         isHidden: PcLibraryHiddenFilm
-     ): PcLibrarySaga | null {
--        const open = his.films.find((film) => film.key === key);
-+        const open = films.find((film) => film.key === key);
-         const page = open && this.tmdb.film(open);
-         if (!page?.saga) return null;
--        const disk = this.diskOf(his);
-+        const disk = this.diskOf(films);
-         const group = disk.groups.get(page.saga.id);
-         if (!group) return null;
-         const { saga } = this.whole(group, disk, isHidden, 'sheet');
-@@ -160,10 +156,10 @@ export class PcLibrarySagasService {
-         };
++                    provide: PcLibraryPhone,
+                     useValue: {
+-                        available: () => onPhone,
++                        bridge: () => (onPhone ? {} : null),
+                         onChecked: () => () => undefined,
+                     },
+                 },
+@@ -239,14 +229,8 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
+         return home.componentInstance.row;
      }
  
--    private diskOf({ films, listed }: PcLibraryHisFilms): Disk {
-+    private diskOf(films: readonly PcLibraryTmdbTitle[]): Disk {
-         const groups = new Map<number, Group>();
-         const unknown: PcLibraryTmdbTitle[] = [];
--        let told = listed;
-+        let told = true;
-         for (const title of films) {
-             const page = this.tmdb.film(title);
-             if (!page) {
-diff --git a/libs/services/src/lib/settled-downloads.ts b/libs/services/src/lib/settled-downloads.ts
-index 6c96918f1..1e96e5038 100644
---- a/libs/services/src/lib/settled-downloads.ts
-+++ b/libs/services/src/lib/settled-downloads.ts
-@@ -1,4 +1,3 @@
--import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
- import type { DownloadItem } from './downloads.models';
+-    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
+-        // Its code did not come: asked again with the PC's films.
+-        mockPcGone = true;
++    it('shows a card a film and one a series, the last watched or added first, each to its sheet', () => {
+         const row = cards();
+-        await jest.advanceTimersByTimeAsync(14_999);
+-        expect(load).not.toHaveBeenCalled();
+-        mockPcGone = false;
+-        await jest.advanceTimersByTimeAsync(1);
+         expect(load).toHaveBeenCalledTimes(1);
+         expect(row()).toEqual([]);
  
- /** What a download is, whatever part of its file is already there. */
-@@ -19,13 +18,7 @@ const SETTLED_FIELDS = [
- export type SettledDownload = Pick<
-     DownloadItem,
-     (typeof SETTLED_FIELDS)[number] | 'keptImages'
--> & {
--    /** What tells the film: the rest of its page is for its own sheet. */
--    readonly metadataSnapshot?: Pick<
--        DownloadMetadataSnapshot,
--        'tmdbId' | 'year'
--    >;
--};
-+>;
+@@ -349,11 +333,7 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
  
- /** The download of a film or of an episode, in one list or the other. */
- export function rowOf<T extends SettledDownload>(
-@@ -68,12 +61,8 @@ function sameSettledDownload(
-     before: SettledDownload,
-     after: SettledDownload
- ): boolean {
--    const page = before.metadataSnapshot;
--    const next = after.metadataSnapshot;
-     return (
-         SETTLED_FIELDS.every((field) => before[field] === after[field]) &&
--        page?.tmdbId === next?.tmdbId &&
--        page?.year === next?.year &&
-         sameImages(before.keptImages, after.keptImages)
-     );
+     it('goes when the PC stops answering, and comes back with it', async () => {
+         holds(file('Dune', 1));
+-        cards();
+-        await jest.advanceTimersByTimeAsync(0);
+-        home.destroy();
+-        home = TestBed.createComponent(HomeOfFilesComponent);
+-        const { row } = home.componentInstance;
++        const row = cards();
+         // Known from the page before: there at once.
+         expect(row()).toHaveLength(1);
+ 
+@@ -372,16 +352,5 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
+         await jest.advanceTimersByTimeAsync(60_000);
+         expect(row()).toEqual([]);
+         expect(load).not.toHaveBeenCalled();
+-
+-        // Nor its code: one plain import and the PC's Home waits for it.
+-        const readAtStart = readdirSync(__dirname).filter(
+-            (name) =>
+-                /(?<!\.spec)\.ts$/.test(name) &&
+-                name !== 'dashboard-pc-library-cards.ts' &&
+-                /^import (?!type )[^;]*(dashboard-pc-library-cards|services\/pc-library)';/m.test(
+-                    readFileSync(join(__dirname, name), 'utf8')
+-                )
+-        );
+-        expect(readAtStart).toEqual([]);
+     });
+ });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+index a23a4a452..dbfaab611 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+@@ -1,8 +1,7 @@
+-import { computed, inject, Injector, signal, type Signal } from '@angular/core';
++import { computed, inject, type Signal } from '@angular/core';
+ import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
+ import { PcFilmsService } from '@iptvnator/services/pc-films';
+ import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
+-import type { pcLibraryRow } from './dashboard-pc-library-cards';
+ import { keepReadFromPc } from './dashboard-pc-reads';
+ import type { DashboardRailCard } from './dashboard-rail.component';
+ import { RAIL_ITEM_LIMIT } from './dashboard-rail.utils';
+@@ -51,39 +50,3 @@ export function injectPcFilmCards(): Signal<DashboardRailCard[]> {
+         });
+     return computed(() => dashboardPcFilmCards(pcFilms.films()));
  }
+-
+-/** « Mes fichiers », the whole list; a title's sheet is right under it. */
+-export const PC_LIBRARY_LINK = ['/workspace', 'downloads', 'files'];
+-
+-/** Kept once it came: opened again, the Home has its row at once. */
+-let openRow: typeof pcLibraryRow | undefined;
+-
+-/**
+- * The phone's row « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49): the films and
+- * series of its PC's disks, watched without the account's place. It goes when
+- * the PC stops answering (16:08: « seulement quand il detecte que le pc est
+- * allume »). None on the PC, whose Downloads have their tab: it does not even
+- * fetch the row's code, 19 KB its Home would wait for.
+- */
+-export function injectPcLibraryCards(): Signal<DashboardRailCard[]> {
+-    const pcFilms = inject(PcFilmsService);
+-    if (!pcFilms.available()) return signal([]);
+-    const injector = inject(Injector);
+-    const row = signal(openRow?.(injector));
+-    keepReadFromPc({
+-        read: async () => {
+-            try {
+-                openRow ??= (await import('./dashboard-pc-library-cards'))
+-                    .pcLibraryRow;
+-            } catch {
+-                // The PC left before its code came: asked again, as its films.
+-                return false;
+-            }
+-            const opened = row() ?? openRow(injector);
+-            row.set(opened);
+-            return opened.read();
+-        },
+-        onChecked: pcFilms.onChecked,
+-    });
+-    return computed(() => row()?.cards() ?? []);
+-}
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
+index 2f22c2ef8..3ae8d1dac 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
+@@ -1,4 +1,4 @@
+-import { computed, type Injector, signal, type Signal } from '@angular/core';
++import { computed, inject, signal, type Signal } from '@angular/core';
+ import {
+     getPortalPlaybackProgressPercent,
+     isPortalPlaybackInProgress,
+@@ -7,16 +7,20 @@ import {
+     type PcLibraryTitle,
+ } from '@iptvnator/portal/shared/util';
+ import {
++    PcLibraryPhone,
+     PcLibraryService,
+     PcLibraryTmdbService,
+     pcLibraryTmdbTitle,
+     type PcLibraryTmdbTitle,
+ } from '@iptvnator/services/pc-library';
+ import type { PcLibraryFile } from '@iptvnator/shared/interfaces';
+-import { PC_LIBRARY_LINK } from './dashboard-pc-film-cards';
++import { keepReadFromPc } from './dashboard-pc-reads';
+ import type { DashboardRailCard } from './dashboard-rail.component';
+ import { RAIL_ITEM_LIMIT } from './dashboard-rail.utils';
+ 
++/** The whole list; a title's sheet is right under it. */
++export const PC_LIBRARY_LINK = ['/workspace', 'downloads', 'files'];
++
+ /** A film he is in the middle of, or any episode of a series he follows. */
+ const startedAt = ({ kind, place }: PcLibraryFile): number =>
+     place &&
+@@ -69,32 +73,34 @@ function pcLibraryCard(
+     };
+ }
+ 
+-export interface PcLibraryRow {
+-    readonly cards: Signal<DashboardRailCard[]>;
+-    /** Asks the PC again; false when it did not answer. Never throws. */
+-    readonly read: () => Promise<boolean>;
+-}
+-
+-/** Of `injectPcLibraryCards`, which fetches this file on the phone alone. */
+-export function pcLibraryRow(injector: Injector): PcLibraryRow {
+-    const library = injector.get(PcLibraryService);
+-    const tmdb = injector.get(PcLibraryTmdbService);
++/**
++ * The phone's row « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49): the films and
++ * series of its PC's disks, watched without the account's place. It goes when
++ * the PC stops answering (16:08: « seulement quand il detecte que le pc est
++ * allume »). None on the PC, whose Downloads have their tab.
++ */
++export function injectPcLibraryCards(): Signal<DashboardRailCard[]> {
++    const library = inject(PcLibraryService);
++    const phone = inject(PcLibraryPhone);
++    if (!phone.bridge()) return signal([]);
++    const tmdb = inject(PcLibraryTmdbService);
+     // What it said last holds the row until this page has asked it.
+     const there = signal(true);
+-    // The whole disk is sorted once a list, not at each poster that comes.
+-    const titles = computed(() =>
+-        there() ? lastMovedTitles(library.contents()?.files ?? []) : []
+-    );
+-    return {
+-        cards: computed(() =>
+-            titles().map((title) =>
+-                pcLibraryCard(title, (asked) => tmdb.poster(asked))
+-            )
+-        ),
++    keepReadFromPc({
+         read: async () => {
+             const answered = await library.load();
+             there.set(answered);
+             return answered;
+         },
+-    };
++        onChecked: phone.onChecked,
++    });
++    // The whole disk is sorted once a list, not at each poster that comes.
++    const titles = computed(() =>
++        there() ? lastMovedTitles(library.contents()?.files ?? []) : []
++    );
++    return computed(() =>
++        titles().map((title) =>
++            pcLibraryCard(title, (asked) => tmdb.poster(asked))
++        )
++    );
+ }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+index a5b5bad9a..aec8414e5 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -85,11 +85,11 @@ import { DashboardHeroComponent } from './dashboard-hero.component';
+ import { DashboardPcFilmComponent } from './dashboard-pc-film.component';
+ import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
+ import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
++import { injectPcFilmCards } from './dashboard-pc-film-cards';
+ import {
+-    injectPcFilmCards,
+     injectPcLibraryCards,
+     PC_LIBRARY_LINK,
+-} from './dashboard-pc-film-cards';
++} from './dashboard-pc-library-cards';
+ import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
+ import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
+ import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';

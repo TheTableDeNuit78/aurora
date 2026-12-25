@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+index a23a4a4..f46112e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts
+@@ -2,7 +2,7 @@ import { computed, inject, Injector, signal, type Signal } from '@angular/core';
+ import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
+ import { PcFilmsService } from '@iptvnator/services/pc-films';
+ import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
+-import type { pcLibraryRow } from './dashboard-pc-library-cards';
++import { pcLibraryRow } from './dashboard-pc-library-cards';
+ import { keepReadFromPc } from './dashboard-pc-reads';
+ import type { DashboardRailCard } from './dashboard-rail.component';
+ import { RAIL_ITEM_LIMIT } from './dashboard-rail.utils';

@@ -1,145 +1,73 @@
 {
- "source": "648e22e78ed7f223acfd785c23ce4f97b40dbe0a",
+ "source": "d4d8f72c76e97e947ed38a2bfd59dfef50ad3739",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "fc0d8182f6a87763ad0f42eb5ca537d103774104",
+ "base": "9a5bb13f611177c796d4c9c44a4c6fbda838e87a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "captures": "apres",
    "images": [
-    "sur-le-disque-saga.png",
-    "mes-fichiers-sagas.png"
+    "sur-ton-pc-accueil.png",
+    "mes-fichiers-accueil.png"
    ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3
   }
  ],
- "fausses": [
-  {
-   "id": "ecran-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "captures": "avant",
-   "images": [
-    "sur-le-disque-saga.png"
-   ],
-   "nom": "L'APP D'AVANT : la fiche d'un film téléchargé finit sans sa saga",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 1318,
-    "a": 1338
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts"
+   "libs/services/src/lib/pc-films.service.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library.service.spec.ts",
+   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "avant-mes-fichiers",
+    "id": "lu-au-depart",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
     ],
-    "tombe": "ends the sheet of a film Aurora downloaded on its saga, once « Mes fichiers » is read",
+    "tombe": "has no row on the PC, whose Downloads have their tab",
     "dit": ""
    },
    {
-    "id": "jamais-lu",
+    "id": "au-pc-aussi",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
     ],
-    "tombe": "ends the sheet of a film Aurora downloaded on its saga, once « Mes fichiers » is read",
+    "tombe": "has no row on the PC, whose Downloads have their tab",
     "dit": ""
    },
    {
-    "id": "rangee-absente",
+    "id": "pas-gardee",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
     ],
-    "tombe": "renders persisted movie metadata immediately with row artwork fallback and local-only actions",
+    "tombe": "goes when the PC stops answering, and comes back with it",
     "dit": ""
    },
    {
-    "id": "rangee-d-une-serie",
+    "id": "jamais-redemande",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
     ],
-    "tombe": "writes the title, its language and a series' state as its own sheet does",
-    "dit": ""
-   },
-   {
-    "id": "cle-sans-aurora",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
-    ],
-    "tombe": "renders persisted movie metadata immediately with row artwork fallback and local-only actions",
-    "dit": ""
-   },
-   {
-    "id": "telephone-episode-compte",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "counts on its phone the films its PC downloaded, played from their account’s sheet",
-    "dit": ""
-   },
-   {
-    "id": "telephone-jamais-repondu",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "counts on its phone the films its PC downloaded, played from their account’s sheet",
+    "tombe": "shows a card a film and one a series, the last watched or added first, each to its sheet",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-own-films.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts",
-   "libs/services/src/index.ts",
-   "libs/services/src/lib/downloads.service.spec.ts",
-   "libs/services/src/lib/pc-library/pc-library-sagas.service.ts",
-   "libs/services/src/lib/settled-downloads.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts"
   ]
  }
 }
