@@ -52,6 +52,17 @@ export function injectLiveChannelVersions(
             favorites.toggle(
                 store.liveLines().starredOf(asLine(item)) as unknown as GridRow
             ),
+        /**
+         * The channels the header counts « avec le guide »: a line without
+         * one shows its sister's.
+         */
+        guided: <T extends object>(rows: readonly T[]): readonly T[] => {
+            const lines = store.liveLines();
+            if (!lines.oneLine()) return rows;
+            return rows.map(
+                (row) => (lines.guideLenderOf(asLine(row)) as T | null) ?? row
+            );
+        },
         choose: (row: LiveLineRow) => versions.choose(row),
         /**
          * The version the player's « Version » picked on `line`. Its list has

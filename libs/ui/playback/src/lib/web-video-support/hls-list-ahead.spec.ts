@@ -134,10 +134,27 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
         expect(errors).toEqual([]);
     });
 
-    it('tells hls.js of one refused after the click, as of its own', async () => {
+    it('asks again too for one refused after the click: the channel before may have held the place', async () => {
+        ahead.ask(CHANNEL);
+        const { lists, errors } = click(CHANNEL);
+        // At once: hls.js waits 1 s before it asks again after a 503.
+        FakeRequest.sent[0].answers(503);
+        await settle();
+        expect(urls()).toEqual([CHANNEL, CHANNEL]);
+        expect(errors).toEqual([]);
+
+        FakeRequest.sent[1].answers(200, LIST);
+        await settle();
+        expect(lists).toEqual(['http://edge.example/hls/7.ts']);
+        expect(errors).toEqual([]);
+    });
+
+    it('tells hls.js of the second refusal, the one of the channel', async () => {
         ahead.ask(CHANNEL);
         const { errors } = click(CHANNEL);
         FakeRequest.sent[0].answers(403);
+        await settle();
+        FakeRequest.sent[1].answers(403);
         await settle();
 
         expect(errors).toEqual([
@@ -146,7 +163,7 @@ describe('HlsListAhead (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
                 response: expect.objectContaining({ code: 403 }),
             }),
         ]);
-        expect(urls()).toEqual([CHANNEL]);
+        expect(urls()).toEqual([CHANNEL, CHANNEL]);
     });
 
     it('stops the one asked for a channel that another press replaces, or that never starts', () => {

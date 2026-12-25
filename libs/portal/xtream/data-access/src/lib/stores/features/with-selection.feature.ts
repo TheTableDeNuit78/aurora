@@ -342,9 +342,6 @@ export function withSelection() {
                         : []
                 ),
 
-                /** Its channels with a guide: the header's « avec programme ». */
-                liveGuideCount: liveList.guided,
-
                 /** Direct's lines, a channel each, and their menus (idea 44). */
                 liveLines: computed(() => live.lines),
 
