@@ -5,8 +5,11 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
     AU_MOINS,
+    AU_MOINS_A_L_ECRAN,
+    DES_CATEGORIES,
     DESCENTES,
     dejaVues,
+    lireCategorie,
     lireDescente,
     resumer,
 } = require('./measure-programmes.cjs');
@@ -74,6 +77,53 @@ test('le verrou lit le milieu des descentes ; une seule ratée, et rien ne se ju
     assert.equal(resumer(bonnes).attente, 50);
     assert.equal(resumer(bonnes).erreur, undefined);
     assert.equal(resumer([...bonnes, { erreur: 'ratée' }]).erreur, 'ratée');
+});
+
+test('une catégorie : sa liste, puis le premier programme, la moitié et tous ; une tuile qui n’en a pas ne compte pas', () => {
+    const lu = {
+        liste: 41.04,
+        tuiles: [90, null, 60, 70, 80, 2000, 100, null],
+    };
+    assert.deepEqual(lireCategorie(lu), {
+        liste: 41,
+        premier: 60,
+        moitie: 80,
+        tous: 2000,
+        programmes: 6,
+        tuiles: 8,
+    });
+});
+
+test('une catégorie sans sa liste, ou trop peu de programmes à l’écran : rien ne se juge, et les deux autres non plus', () => {
+    const tuiles = Array(AU_MOINS_A_L_ECRAN).fill(50);
+    const bonne = lireCategorie({ liste: 40, tuiles });
+    assert.equal(bonne.erreur, undefined);
+    const sansListe = lireCategorie({ liste: null, tuiles });
+    assert.match(sansListe.erreur, /n’est pas venue$/);
+    const peu = lireCategorie({
+        liste: 40,
+        tuiles: [null, ...tuiles.slice(1)],
+    });
+    assert.equal(peu.erreur, '5 tuiles avec un programme sur 6 : il en faut 6');
+    for (const ratee of [sansListe, peu])
+        assert.equal(
+            resumer([bonne, ratee, bonne], DES_CATEGORIES).erreur,
+            ratee.erreur
+        );
+});
+
+test('le verrou lit le milieu des trois catégories', () => {
+    const de = (ms) =>
+        lireCategorie({
+            liste: ms,
+            tuiles: Array(AU_MOINS_A_L_ECRAN).fill(ms * 2),
+        });
+    const lu = resumer([de(30), de(400), de(35)], DES_CATEGORIES);
+    assert.deepEqual(
+        [lu.liste, lu.premier, lu.moitie, lu.tous],
+        [35, 70, 70, 70]
+    );
+    assert.equal(lu.attente, undefined);
 });
 
 test('des chaînes déjà montrées par l’autre genre : au-delà d’une sur cinq, rien ne se juge', () => {
