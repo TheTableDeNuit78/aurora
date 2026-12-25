@@ -10,7 +10,7 @@
 // En tête de chaque passage, une fiche JAMAIS ouverte chez un fournisseur qui se tait (5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1) : la 1re demande de
 // chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
 // redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
-// même temps (400 ms) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
+// même temps (UNKNOWN_SERVER_WAIT_MS) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
 // Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
 // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
 // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
@@ -18,7 +18,7 @@
 // Puis « serie-neuve » (la 6, 25 déc. 2026, 5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6) : une série JAMAIS ouverte, dont le fournisseur dit le numéro
 // TMDB. « imageTard » et « resumeTard » de sa première ligne : la page de ce numéro part dès sa réponse ; avant, l'app cherchait d'abord le titre, et la
 // page attendait cette recherche. TMDB met ici deux secondes à répondre, la souris reste trois : une réponse a le temps d'arriver, deux à la suite non.
-//   FICHES_ROUVERTES_SUITE=neuve : ce geste seul, avec le témoin.
+//   FICHES_ROUVERTES_SUITE=neuve : les fiches jamais ouvertes seules (les deux muettes, puis ce geste), avec le témoin.
 // Et, en dernier, « film-annonce » (la 2, 24 déc. 2026, 5-BANDE-ANNONCE-DES-LE-SURVOL-F3) : la souris posée sur « Bande-annonce », puis le clic.
 // « contenu » : du clic à la vidéo qui joue, chez un faux YouTube aux temps fixes (fiches-rouvertes-annonce.cjs). L'app charge le lecteur dès le
 // survol ; avant, rien n'était demandé avant le clic.   FICHES_ROUVERTES_SUITE=annonce : ce geste seul, avec le témoin.
@@ -521,7 +521,7 @@ async function etapes(page, sortie, noter, garder, suite) {
     // Un passage arrêté en route a pu le laisser muet, avec une bande-annonce ou des numéros : le même sert les trois.
     await fournisseur('muet=0&annonce=0&numero=0');
     const seules = process.env.MESURE_MUETTES_SEULES === '1';
-    if (!suite)
+    if (!suite || suite === 'neuve')
         for (const tour of [1, 2]) {
             if (seules) await temoin(tour);
             for (const m of MUETTES) await muette(m, tour);

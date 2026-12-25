@@ -1,5 +1,5 @@
 diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
-index 45b9acd..ec0a3d2 100644
+index b7c65dd..75f9f84 100644
 --- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
 +++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
 @@ -131,7 +131,7 @@ const GESTES = [
