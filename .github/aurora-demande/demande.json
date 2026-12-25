@@ -1,45 +1,46 @@
 {
- "source": "1c44d1746cb9dce23b828ce9b7a10d5978513c79",
+ "source": "0b75d6b4ea6d3dbe23aff2869bc3013129474a58",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "tuiles-banc-ecran.json"
+  "entrance-first-frame.spec.ts",
+  "en-route-banc-ecran.json"
  ],
  "base": "36ff2930dcf85ab4dda2aaf12df5900d1594432d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-carte-tuiles.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "carte.png"
+    "molette-descente.png",
+    "molette-remontee.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-carte-accueil.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "carte.png"
+    "molette-descente.png",
+    "molette-remontee.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "apps/web/src/app/entrance-first-frame.spec.ts"
   ],
   "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
    "apps/electron-backend-e2e/src/card-hover.helpers.ts",
-   "apps/electron-backend-e2e/src/f8-carte-accueil.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-carte-molette.support.ts",
-   "apps/electron-backend-e2e/src/f8-carte-tuiles.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable.helpers.ts",
    "apps/web/src/app/entrance-first-frame.spec.ts",
    "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
    "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
