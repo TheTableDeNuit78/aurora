@@ -2,8 +2,8 @@
 // MAIN (a small profil-copie, a stand-in bureau-cache.ps1 that only waits), a throwaway copy of tools/aurora-speed whose measure.cjs
 // only writes its passage-N.json, and a stand-in mode-jeu.cjs (HUGO_JOUE_MODE_JEU) that counts its reads and answers from a list.
 // What it proves: the profile comes back byte-identical to profil-copie, by the mirror (and whole with PASS_ANCIEN=1), whatever the
-// previous pass left; `joue` is read before and after every pass (Hugo's rule, 26 Nov 2026 at 01:00); a game seen before measures
-// nothing (5), a game seen after throws the pass away (6).
+// previous pass left; `joue` is read before and after every pass (Hugo's rule, 26 Nov 2026 at 01:00), once between two passes in a row; a
+// game seen before measures nothing (5), a game seen after throws the pass away (6).
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -130,6 +130,13 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                 ? fs.readFileSync(this.compte, 'utf8').length
                 : 0;
         },
+        // The read after the last pass is too old to serve the next one.
+        attendre: () =>
+            write(
+                main,
+                '.aurora/joue-libre-test',
+                String(Math.floor(Date.now() / 1000) - 601)
+            ),
         // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
         pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
             const p = spawnSync(
@@ -155,6 +162,8 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                             path.join(main, '.aurora/mode-jeu.json')
                         ),
                         STANDIN_COMPTE: this.compte,
+                        // 5 s for real (hugo-joue.test.cjs); a slow machine must not change what is counted here
+                        HUGO_JOUE_LIBRE_S: '600',
                         ...env,
                     },
                 }
@@ -180,7 +189,7 @@ function salir(profil) {
 }
 
 test(
-    'two passes in a row: the mirror brings the profile back identical, and joue is read before and after each',
+    'two passes in a row: the mirror brings the profile back identical, and joue is read before, between and after',
     { skip },
     () => {
         const s = setup();
@@ -196,12 +205,15 @@ test(
             salir(s.profil);
             const p2 = s.pass(2);
             assert.equal(p2.code, 0, p2.out);
-            assert.equal(s.lectures(), 8, 'pass 2: 2 reads before, 2 after');
+            assert.equal(s.lectures(), 6, 'pass 2: none before, 2 after');
             assert.ok(fs.existsSync(path.join(s.t, 'out/miroir-2.json')));
             assert.deepEqual(
                 snapshot(s.profil),
                 snapshot(path.join(s.main, '.aurora/profil-copie'))
             );
+            s.attendre();
+            assert.equal(s.pass(3).code, 0);
+            assert.equal(s.lectures(), 10, 'pass 3, later: 2 before, 2 after');
         } finally {
             s.done();
         }
@@ -283,6 +295,7 @@ test(
             assert.equal(s.pass(1).code, 0);
             salir(s.profil);
             const avant = snapshot(s.profil);
+            s.attendre();
             const p = s.pass(2, {
                 STANDIN_REPONSES: 'false,false,false,false,true',
             });
@@ -653,7 +666,7 @@ test(
             salir(s.profil);
             const p2 = s.pass(2, { PASS_ANCIEN: '1' });
             assert.equal(p2.code, 0, p2.out);
-            assert.equal(s.lectures(), 8);
+            assert.equal(s.lectures(), 6);
             assert.match(p2.out, /profil copié \(copie entière\)/);
             assert.ok(!fs.existsSync(path.join(s.t, 'out/miroir-2.json')));
             assert.deepEqual(
