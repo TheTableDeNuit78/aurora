@@ -62,8 +62,6 @@ export class DashboardHeroTmdbService {
         string,
         DashboardHeroTmdbExtras | null
     >();
-    /** Asked before the click, with no answer: the click asks again. */
-    private readonly silentAhead = new Set<string>();
 
     /**
      * What TMDB answered in this session, by `keyFor`: a showcase opened
@@ -109,30 +107,6 @@ export class DashboardHeroTmdbService {
         });
         this.memo.set(key, pending);
         return pending;
-    }
-
-    /**
-     * The same, asked before a showcase is opened. « Nothing » is also what
-     * comes back with the line down: it is not kept as TMDB's answer, and is
-     * asked once only.
-     */
-    async getExtrasAhead(
-        item: DashboardHeroTmdbItem
-    ): Promise<DashboardHeroTmdbExtras | null> {
-        const key = this.keyFor(item);
-        if (this.memo.has(key) || !this.enrichment.isEnabled()) {
-            return this.getExtras(item);
-        }
-        if (this.silentAhead.has(key)) {
-            return null;
-        }
-        const extras = await this.getExtras(item);
-        if (!extras) {
-            this.silentAhead.add(key);
-            this.memo.delete(key);
-            this.answered.delete(key);
-        }
-        return extras;
     }
 
     private async loadExtras(

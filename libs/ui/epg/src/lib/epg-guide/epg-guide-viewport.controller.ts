@@ -120,19 +120,12 @@ export class EpgGuideViewportController {
 
     /**
      * The rows just became others: a word typed, a scope chosen, the channel
-     * of a search hit (`row`) brought back, another day
-     * (5-GUIDE-JOUR-LIGNES-CACHEES-F5: it draws every row again). Call it in
-     * the same task: drawn at the old offset, then scrolled, the list drew
-     * itself twice.
+     * of a search hit (`row`) brought back. Call it in the same task: drawn at
+     * the old offset, then scrolled, the list drew itself twice.
      */
     showNewList(row = -1): void {
         const element = this.host.viewport()?.elementRef.nativeElement;
         if (element) this.openListAt(this.topShowing(row, element.scrollTop));
-    }
-
-    /** The same, unless nothing `changed`: the rows drawn stay. */
-    showNewListIf(changed: boolean): void {
-        if (changed) this.showNewList();
     }
 
     private openListAt(wanted: number): void {

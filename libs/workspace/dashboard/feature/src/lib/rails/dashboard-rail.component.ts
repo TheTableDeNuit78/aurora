@@ -33,13 +33,14 @@ import {
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
-import { AuroraIconDirective } from '@iptvnator/ui/icons';
 import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 import { dashboardRailFirstCards } from './dashboard-rail-first-cards';
 import { DashboardRailPictures } from './dashboard-rail-pictures';
 import {
     dashboardRailMarks,
+    injectDashboardRailSeenIcon,
+    injectDashboardRailStarIcons,
     type DashboardRailFavorite,
 } from './dashboard-rail-star';
 import {
@@ -175,7 +176,6 @@ export interface DashboardRailActionSelection {
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
-        AuroraIconDirective,
         MatButtonModule,
         MatDividerModule,
         MatIcon,
@@ -266,8 +266,10 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly favoriteKeys = input<ReadonlySet<string> | null>(null);
     /** A poster's star clicked: the host adds the title or removes it. */
     readonly favoriteToggled = output<DashboardRailCard>();
+    protected readonly starIcons = injectDashboardRailStarIcons();
     /** The watched films' keys (4-8): a film poster in shows « VU ». */
     readonly seenKeys = input<ReadonlySet<string> | null>(null);
+    protected readonly seenIcon = injectDashboardRailSeenIcon();
     /** Each poster's star lit and « VU » (`dashboardRailMarks`). */
     protected readonly marks = dashboardRailMarks(
         this.favoriteKeys,

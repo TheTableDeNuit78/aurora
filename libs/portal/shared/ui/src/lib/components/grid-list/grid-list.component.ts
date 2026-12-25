@@ -15,9 +15,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
 import { inGridTitleIds } from './grid-title-ids';
-import { AuroraIconDirective } from '@iptvnator/ui/icons';
+import { auroraIconHtml } from '@iptvnator/ui/icons';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     channelNameWithoutFrames,
@@ -117,7 +118,6 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         './grid-list-channels-phone.scss',
     ],
     imports: [
-        AuroraIconDirective,
         NgTemplateOutlet,
         TranslatePipe,
         PlaylistErrorViewComponent,
@@ -162,6 +162,25 @@ export class GridListComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
     private readonly coverTitles = inject(CoverTitlesService);
+    private readonly sanitizer = inject(DomSanitizer);
+
+    /*
+     * The registry's drawings for the cards' plain `.mat-icon` spans (R1: no
+     * MatIcon per card), read once: they drew the Material Icons font's
+     * ligature until C99 A took the font out.
+     */
+    protected readonly starIcon = this.icon('star');
+    protected readonly starBorderIcon = this.icon('star_border');
+    protected readonly bookmarkIcon = this.icon('bookmark');
+    protected readonly bookmarkBorderIcon = this.icon('bookmark_border');
+    protected readonly chevronIcon = this.icon('chevron_right');
+    protected readonly placeholderIcon = computed(() =>
+        this.icon(this.getPlaceholderIcon())
+    );
+
+    private icon(materialName: string): SafeHtml | null {
+        return auroraIconHtml(this.sanitizer, materialName);
+    }
 
     /** What an empty list shows instead of IPTVnator's own message. */
     readonly emptyTemplate = input<TemplateRef<unknown> | null>(null);

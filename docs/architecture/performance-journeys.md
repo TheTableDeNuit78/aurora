@@ -1914,14 +1914,6 @@ until its logo comes, the two « ±10 s » buttons).
 `playback/renderer.httpRequestsToPlaying` to 2 and
 `playback/renderer.layoutShiftScore` to 0.319.
 
-J2 came down on 25 Dec 2026 (runs 51694655107 and 51697949190):
-`open-source/renderer.ipcCallsToFirstPage` 14 to 10,
-`open-source/renderer.cdTicksToFirstPage` 5 to 4,
-`open-source/renderer.domMutationsToFirstPage` 3,382 to 1,432.
-Since 24 Dec 2026 Films and Series are read before the click, and the grid draws
-the rows near the screen first: 16 cards where there were 50. The mutation
-counter has `"autoTighten": false`: the checker had not said it was far below.
-
 Being deterministic is not the same as being validated. Principle 3 of the
 plan promotes a counter to a guardrail once a PR has shown that lowering it
 lowered the journey's wall-clock. None of these counters has that evidence
