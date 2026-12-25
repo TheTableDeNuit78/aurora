@@ -1,0 +1,337 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+index 9107073b..f1a335d9 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+@@ -1,8 +1,5 @@
+ import { computed, effect, type Signal, untracked } from '@angular/core';
+-import {
+-    accountCountriesApart,
+-    channelsOfAccount,
+-} from '@iptvnator/shared/m3u-utils';
++import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
+ import { channelNamesAreRead, whenIdle } from '../../streaming-platforms.util';
+ import type { injectLiveLines } from './with-selection-live-lines.util';
+ import type { XtreamSelectionItem } from './with-selection.models';
+@@ -20,9 +17,8 @@ export interface LiveList {
+  * count and the names a country tells apart took 10 ms of its first opening,
+  * for Hugo's 21 735 channels. Both are worked out in idle moments of their
+  * own, once every name of the list is read there (`readChannelNamesAhead`);
+- * opened before that, Direct works them out itself, the countries from the few
+- * names picked as the home read them. `live` makes its lines. Call it in an
+- * injection context.
++ * opened before that, Direct works them out itself, as before. `live` makes
++ * its lines. Call it in an injection context.
+  */
+ export function injectLiveList(
+     live: ReturnType<typeof injectLiveLines>,
+@@ -38,8 +34,7 @@ export function injectLiveList(
+     const itemCounts = computed(() => live.counts(sources.counted()));
+     // Never `shownTitles` here: it reads which page is open, so a list made
+     // ahead from Films was made as one of Films, and again for Direct.
+-    const lines = live.shown(sources.inProviderOrder);
+-    const root = computed(() => channelsOfAccount(lines(), sources.streams()));
++    const root = live.shown(sources.inProviderOrder);
+     const ahead = [itemCounts, () => accountCountriesApart(root())];
+     effect(() => {
+         const streams = sources.streams();
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+index 49b0cf8b..7c2807f3 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+@@ -183,39 +183,6 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)',
+             expect(reads).toBe(0);
+         });
+ 
+-        // The lock of 5-DIRECT-OUVERT-EN-PREMIER-206-MS-F7: the home had
+-        // read its names, the store had no list yet.
+-        it('opened first of all pages, compares only the names the home picked, and shows the same', () => {
+-            const account = () =>
+-                [
+-                    'FR - M6 (FR)',
+-                    'FR - M6 (BE)',
+-                    'FR - W9',
+-                    'FR - W9 (CH)',
+-                    'FR - ARTE (FR)',
+-                    'FR - TMC',
+-                    // In a hidden category: tells nothing apart in Direct.
+-                    'FR - ARTE (DE)',
+-                ].map((title, index) => ({
+-                    xtream_id: 30 + index,
+-                    category_id: index === 6 ? '3' : '1',
+-                    title,
+-                }));
+-            patchState(store, { liveStreams: account() });
+-            const cold = open();
+-            expect(cold.apart.sort()).toEqual(['FR|m6', 'FR|w9']);
+-
+-            store.setSelectedContentType('vod');
+-            const home = account();
+-            readChannelNamesAhead(home);
+-            runIdle();
+-            // Not one of them: a name changed since is not reread.
+-            home[5].title = 'FR - ARTE (BE)';
+-            patchState(store, { liveStreams: home });
+-            const first = open();
+-            expect({ ...first, apart: first.apart.sort() }).toEqual(cold);
+-        });
+-
+         it('leaves a newer list to its own reading', () => {
+             patchState(store, { liveStreams: watched() });
+             readChannelNamesAhead(store.liveStreams());
+diff --git a/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts b/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts
+index 4629a2e0..7da47869 100644
+--- a/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts
+@@ -1,5 +1,4 @@
+ import { signal } from '@angular/core';
+-import { pickAccountCountries } from '@iptvnator/shared/m3u-utils';
+ import { isLiveSectionTitle } from './live-section-titles.util';
+ import { liveChannelKey, type LiveLineRow } from './live-version-lines.util';
+ 
+@@ -422,7 +421,6 @@ export function channelNamesAreRead(channels: readonly ChannelLike[]): boolean {
+  */
+ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
+     const list = ++aheadList;
+-    const countries = pickAccountCountries(channels);
+     let index = 0;
+     const slice = (idle: IdleTime): void => {
+         if (list !== aheadList) return;
+@@ -440,23 +438,17 @@ export function readChannelNamesAhead(channels: readonly ChannelLike[]): void {
+                 // 21 000 names on the click.
+                 const row = channel as LiveLineRow;
+                 if (!isLiveSectionTitle(row)) liveChannelKey(row);
+-                countries.add(channel);
+             }
+         } while (index < channels.length && idle.timeRemaining() > 2);
+         if (index < channels.length) whenIdle(slice);
+-        // All read: Direct then finds the few names a country may tell apart
+-        // picked, and its column its mostly sunk categories counted (C155 b2),
+-        // each in an idle moment of its own.
++        // All read: Direct's column then finds its mostly sunk categories
++        // counted (C155 b2), in an idle moment of their own.
+         else
+             whenIdle(() => {
+                 if (list !== aheadList) return;
+-                countries.done();
+-                whenIdle(() => {
+-                    if (list !== aheadList) return;
+-                    mostlySunkLiveCategoryIds(channels);
+-                    READ_AHEAD.add(channels);
+-                    readAheadLists.update((lists) => lists + 1);
+-                });
++                mostlySunkLiveCategoryIds(channels);
++                READ_AHEAD.add(channels);
++                readAheadLists.update((lists) => lists + 1);
+             });
+     };
+     if (channels.length > 0) whenIdle(slice);
+diff --git a/libs/shared/interfaces/src/lib/trailing-country.util.spec.ts b/libs/shared/interfaces/src/lib/trailing-country.util.spec.ts
+index 7579543e..08942867 100644
+--- a/libs/shared/interfaces/src/lib/trailing-country.util.spec.ts
++++ b/libs/shared/interfaces/src/lib/trailing-country.util.spec.ts
+@@ -4,7 +4,6 @@ import {
+     channelsToldApartByCountry,
+     channelTagShown,
+     channelTrailingCountry,
+-    createCountryComparison,
+ } from './trailing-country.util';
+ 
+ // The old Aurora's D798 (`src/shared/langue.ts:542-628`): the country at the
+@@ -140,7 +139,7 @@ describe('the country at the end of a channel name', () => {
+     });
+ 
+     it('tells which names their country sets apart in the account', () => {
+-        const names = [
++        const apart = channelsToldApartByCountry([
+             // Two countries for one name.
+             { prefix: 'FR', name: 'TF1 (FR)' },
+             { prefix: 'FR', name: 'TF1 (BE)' },
+@@ -159,38 +158,13 @@ describe('the country at the end of a channel name', () => {
+             // « ^ » folds away as an accent (the old D810).
+             { prefix: null, name: 'ca^nal (CH)' },
+             { prefix: null, name: 'canal' },
+-            // No country, and no namesake with one.
+-            { prefix: 'FR', name: 'W9' },
+-            { prefix: null, name: 'Canal Plus' },
+-        ];
+-        const apart = (some: typeof names) =>
+-            [...channelsToldApartByCountry(some)].sort();
+-        expect(apart(names)).toEqual([
++        ]);
++        expect([...apart].sort()).toEqual([
+             'FR|tele matin',
+             'FR|tf1',
+             '|canal',
+             '|m6',
+         ]);
+-
+-        // The few that count, picked over the whole account: they alone say
+-        // the same of any part of it (a category hidden, a line per channel).
+-        const comparison = createCountryComparison();
+-        for (const entry of names) comparison.add(entry);
+-        const few = new Set(comparison.compared());
+-        expect(names.filter((entry) => !few.has(entry))).toEqual(
+-            names.slice(-2)
+-        );
+-        for (const one of names) {
+-            for (const other of names) {
+-                const two = names.filter((x) => x === one || x === other);
+-                const rest = names.filter((x) => x !== one && x !== other);
+-                for (const part of [two, rest]) {
+-                    expect(apart(part.filter((x) => few.has(x)))).toEqual(
+-                        apart(part)
+-                    );
+-                }
+-            }
+-        }
+     });
+ 
+     it('writes the country in full where it tells, and drops it elsewhere', () => {
+diff --git a/libs/shared/interfaces/src/lib/trailing-country.util.ts b/libs/shared/interfaces/src/lib/trailing-country.util.ts
+index 2d329717..4e62edae 100644
+--- a/libs/shared/interfaces/src/lib/trailing-country.util.ts
++++ b/libs/shared/interfaces/src/lib/trailing-country.util.ts
+@@ -200,32 +200,15 @@ interface CountryEntry {
+ }
+ 
+ /** {@link channelsToldApartByCountry}, its names given one at a time. */
+-export function createCountryComparison<
+-    T extends CountryEntry = CountryEntry,
+->(): {
+-    add(entry: T): void;
++export function createCountryComparison(): {
++    add(entry: CountryEntry): void;
+     /** Once every name is given. */
+     apart(): ReadonlySet<string>;
+-    /**
+-     * Once every name is given: the few that count, those that end with a
+-     * country and their namesakes. Of any part of the account, they alone
+-     * give the same answer as the whole part.
+-     */
+-    compared(): readonly T[];
+ } {
+     const codes = new Map<string, string>();
+     const firstWords = new Set<string>();
+     const apart = new Set<string>();
+-    const withCountry: T[] = [];
+-    const others: T[] = [];
+-    const namesakes = () =>
+-        codes.size === 0
+-            ? []
+-            : others.filter(
+-                  ({ prefix, name }) =>
+-                      firstWords.has(firstWord(name)) &&
+-                      codes.has(keyOf(prefix, name))
+-              );
++    const others: CountryEntry[] = [];
+     return {
+         add(entry) {
+             const country = entry.name.includes('(')
+@@ -235,7 +218,6 @@ export function createCountryComparison<
+                 others.push(entry);
+                 return;
+             }
+-            withCountry.push(entry);
+             const base = country.before + country.after;
+             const key = keyOf(entry.prefix, base);
+             const seen = codes.get(key);
+@@ -244,11 +226,14 @@ export function createCountryComparison<
+             firstWords.add(firstWord(base));
+         },
+         apart() {
+-            for (const { prefix, name } of namesakes())
+-                apart.add(keyOf(prefix, name));
++            if (codes.size === 0) return apart;
++            for (const { prefix, name } of others) {
++                if (!firstWords.has(firstWord(name))) continue;
++                const key = keyOf(prefix, name);
++                if (codes.has(key)) apart.add(key);
++            }
+             return apart;
+         },
+-        compared: () => [...withCountry, ...namesakes()],
+     };
+ }
+ 
+diff --git a/libs/shared/m3u-utils/src/lib/channel-tag.util.ts b/libs/shared/m3u-utils/src/lib/channel-tag.util.ts
+index c47a401b..b9826fbe 100644
+--- a/libs/shared/m3u-utils/src/lib/channel-tag.util.ts
++++ b/libs/shared/m3u-utils/src/lib/channel-tag.util.ts
+@@ -1,7 +1,6 @@
+ import {
+     channelNameWithoutFrames,
+     channelsToldApartByCountry,
+-    createCountryComparison,
+ } from '@iptvnator/shared/interfaces';
+ import { splitCountryPrefix } from './strip-country-prefix.util';
+ 
+@@ -85,67 +84,21 @@ export function channelTagAndName(item: ChannelNameSource): {
+ 
+ /** One answer per list: a store keeps its list until it changes. */
+ const APART = new WeakMap<object, ReadonlySet<string>>();
+-/** The rows of an account whose names a country may tell apart. */
+-const COMPARED = new WeakMap<object, ReadonlySet<object>>();
+-/** The account a list is a part of. */
+-const ACCOUNT_OF = new WeakMap<object, object>();
+-
+-/**
+- * Picks an account's few channels whose names a country may tell apart, as
+- * its rows are read ahead: `add` each of them, then `done`. Direct opened
+- * first of all pages had none of its lines made ahead, and compared every
+- * name of the account before its first picture
+- * (5-DIRECT-OUVERT-EN-PREMIER-206-MS-F7).
+- */
+-export function pickAccountCountries(account: readonly object[]): {
+-    add(row: object): void;
+-    done(): void;
+-} {
+-    if (COMPARED.has(account)) {
+-        return { add: () => undefined, done: () => undefined };
+-    }
+-    const comparison = createCountryComparison<
+-        ReturnType<typeof channelTagAndName> & { readonly row: object }
+-    >();
+-    return {
+-        add: (row) =>
+-            comparison.add({
+-                ...channelTagAndName(row as ChannelNameSource),
+-                row,
+-            }),
+-        done: () => {
+-            const rows = comparison.compared().map(({ row }) => row);
+-            COMPARED.set(account, new Set(rows));
+-        },
+-    };
+-}
+-
+-/** `part`, known to be made of the very rows of `account`, some left out. */
+-export function channelsOfAccount<T extends readonly object[]>(
+-    part: T,
+-    account: readonly object[]
+-): T {
+-    ACCOUNT_OF.set(part, account);
+-    return part;
+-}
+ 
+ /**
+  * {@link channelsToldApartByCountry} over an account's channels, worked out
+  * once per list (5-DIRECT-F5): reading 21 735 names took 5 ms before
+  * Direct's first picture, again at each of its openings. Xtream's store asks
+- * for it in an idle moment, before Direct is opened; opened before that, only
+- * the names `pickAccountCountries` picked are read.
++ * for it in an idle moment, before Direct is opened.
+  */
+ export function accountCountriesApart(
+     channels: readonly object[]
+ ): ReadonlySet<string> {
+     let apart = APART.get(channels);
+     if (!apart) {
+-        const few = COMPARED.get(ACCOUNT_OF.get(channels) ?? channels);
+-        const rows = few ? channels.filter((row) => few.has(row)) : channels;
+         apart = channelsToldApartByCountry(
+             (function* () {
+-                for (const item of rows) {
++                for (const item of channels) {
+                     yield channelTagAndName(item as ChannelNameSource);
+                 }
+             })()
