@@ -1,123 +1,29 @@
 {
- "source": "ccf442bc5a60834e7a6ce4103cb46ad853f55fb5",
+ "source": "1237b7275626789023bd579c8c278a7f50308de5",
  "lots": [
   "commit",
-  "gardee.json"
+  "tonight-on-favorites.model.spec.ts",
+  "mesure.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/serie-a-serie.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "serie-a-serie-12.png",
+    "serie-a-serie-30.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/mini-player-route-reuse.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "gardee-rebatie",
-    "specs": [
-     "apps/web/src/app/mini-player-route-reuse.spec.ts"
-    ],
-    "tombe": "comes back the very same, told before it is in the page, past a sheet opened from a sheet, with what changed meanwhile",
-    "dit": ""
-   },
-   {
-    "id": "gardee-prevenue-trop-tard",
-    "specs": [
-     "apps/web/src/app/mini-player-route-reuse.spec.ts"
-    ],
-    "tombe": "comes back the very same, told before it is in the page, past a sheet opened from a sheet, with what changed meanwhile",
-    "dit": ""
-   },
-   {
-    "id": "gardee-detruite-au-clic",
-    "specs": [
-     "apps/web/src/app/mini-player-route-reuse.spec.ts"
-    ],
-    "tombe": "goes once, the page that came drawn, when the reader leaves for catalog",
-    "dit": ""
-   },
-   {
-    "id": "gardee-partie-revient",
-    "specs": [
-     "apps/web/src/app/mini-player-route-reuse.spec.ts"
-    ],
-    "tombe": "goes once, the page that came drawn, when the reader leaves for catalog",
-    "dit": ""
-   },
-   {
-    "id": "gardee-ailleurs-que-le-pc",
-    "specs": [
-     "apps/web/src/app/mini-player-route-reuse.spec.ts"
-    ],
-    "tombe": "is built anew off the PC, as before",
-    "dit": ""
-   },
-   {
-    "id": "gardee-series-oubliees",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
-    ],
-    "tombe": "is kept under its sheets, a sheet never",
-    "dit": ""
-   },
-   {
-    "id": "gardee-place-oubliee",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "kept under its sheet, gives its list its place back as a page made anew does, each time",
-    "dit": ""
-   },
-   {
-    "id": "gardee-place-perdue-au-depart",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "gone while it was kept under a sheet, saves no offset: out of the document, it reads 0",
-    "dit": ""
-   },
-   {
-    "id": "gardee-cadre-garde",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "kept under a sheet, gives the frame back, then takes it again at its height; gone meanwhile, it leaves the next page’s alone",
-    "dit": ""
-   },
-   {
-    "id": "gardee-cadre-de-la-suivante",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
-    ],
-    "tombe": "kept under a sheet, gives the frame back, then takes it again at its height; gone meanwhile, it leaves the next page’s alone",
-    "dit": ""
-   },
-   {
-    "id": "gardee-horloge-de-la-fiche",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
-    ],
-    "tombe": "leaves the title its whole time when its page comes back from under a sheet",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "apps/web/src/app/mini-player-route-reuse.spec.ts",
-   "apps/web/src/app/mini-player-route-reuse.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

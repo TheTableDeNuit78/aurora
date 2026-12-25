@@ -28,7 +28,6 @@ export function registerDetailLeaveCases({
     catalog: {
         saveScrollPosition: jest.Mock;
         consumeSavedScrollPosition: jest.Mock;
-        initialize: jest.Mock;
         selectedItem: WritableSignal<Record<string, unknown> | null>;
     };
     isPaginatedContentLoading: WritableSignal<boolean>;
@@ -130,62 +129,6 @@ export function registerDetailLeaveCases({
             expect(saves).toEqual([8250, 8354]);
             expect(mock.restoredTopTitles).toEqual(titlePutBackTwice(8354));
             expect(scrollTo).not.toHaveBeenCalled();
-        });
-
-        // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: the router keeps the page under
-        // the sheet, out of the document, and puts the very same back.
-        it('kept under its sheet, gives its list its place back as a page made anew does, each time', () => {
-            const page = createPage();
-            const element: HTMLElement = page.nativeElement;
-            page.detectChanges();
-            const grid = page.debugElement.query(
-                By.directive(MockGridListComponent)
-            );
-            const mock = grid.componentInstance as MockGridListComponent;
-            mock.reportedTopTitle = {
-                key: '42',
-                layout: '4x190',
-                fromLine: -42,
-            };
-            mock.titleDrawn = true;
-            Object.defineProperty(grid.nativeElement, 'scrollTop', {
-                configurable: true,
-                get: () => (element.isConnected ? 8250 : 0),
-            });
-            flushAnimationFrames();
-            catalog.consumeSavedScrollPosition.mockReturnValue(8250);
-
-            for (const round of [1, 2]) {
-                page.componentInstance.onItemClick({ xtream_id: 42 });
-                element.remove();
-                page.componentInstance.routeAside();
-                catalog.selectedItem.set({ id: '42' });
-                catalog.selectedItem.set(null);
-                catalog.initialize.mockClear();
-                mock.restoredTopTitles.length = 0;
-
-                page.componentInstance.routeBack();
-                document.body.appendChild(element);
-                page.detectChanges();
-                flushAnimationFrames();
-
-                expect([round, catalog.initialize.mock.calls]).toEqual([
-                    round,
-                    [[null]],
-                ]);
-                expect(mock.restoredTopTitles).toEqual(titlePutBackTwice(8250));
-            }
-        });
-
-        it('gone while it was kept under a sheet, saves no offset: out of the document, it reads 0', () => {
-            const page = createPage();
-            page.detectChanges();
-            page.nativeElement.remove();
-            page.componentInstance.routeAside();
-            catalog.saveScrollPosition.mockClear();
-            page.destroy();
-
-            expect(catalog.saveScrollPosition).not.toHaveBeenCalled();
         });
 
         it('saves its own offset on leaving once a sheet opened in the page gave its offset back (Stalker)', () => {

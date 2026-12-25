@@ -286,28 +286,6 @@ export function registerShowcaseCases({
                 expect(layout.leadHeight()).toBe(0);
             });
 
-            // 5-FICHE-QUITTEE-PAGE-GARDEE-F6
-            it('kept under a sheet, gives the frame back, then takes it again at its height; gone meanwhile, it leaves the next page’s alone', async () => {
-                const layout = TestBed.inject(CatalogShowcaseLayoutService);
-                const frame = () => [layout.active(), layout.leadHeight()];
-                await render();
-                layout.leadHeight.set(612);
-                const shown = getFixture().componentInstance;
-
-                shown.routeAside();
-                expect(frame()).toEqual([false, 0]);
-                shown.routeBack();
-                expect(frame()).toEqual([true, 612]);
-
-                shown.routeAside();
-                layout.active.set(true);
-                layout.leadHeight.set(430);
-                getFixture().destroy();
-                expect(frame()).toEqual([true, 430]);
-                layout.active.set(false);
-                layout.leadHeight.set(0);
-            });
-
             it('leaves the showcase out during a search, the title and header staying', async () => {
                 queryParamMap$.next(convertToParamMap({ q: 'fresh' }));
                 await render();

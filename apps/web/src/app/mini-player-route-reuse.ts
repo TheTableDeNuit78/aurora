@@ -13,8 +13,6 @@ import {
     ActivatedRouteSnapshot,
     BaseRouteReuseStrategy,
     DetachedRouteHandle,
-    NavigationEnd,
-    Router,
     destroyDetachedRouteHandle,
 } from '@angular/router';
 // Its own entry, not the library's index: this strategy is on the startup
@@ -74,24 +72,6 @@ interface ParkedSheet {
     readonly handle: DetachedRouteHandle;
 }
 
-interface KeptList extends ParkedSheet {
-    /** `/xtreams/1/vod`: the list's type, its sheets' too. */
-    readonly under: string;
-    /** Left for another page: it goes, and never shows again. */
-    going?: boolean;
-}
-
-/** What a list kept under its sheet does as it goes aside and comes back. */
-interface KeptPage {
-    routeAside?(): void;
-    routeBack?(): void;
-}
-
-/** `/xtreams/1/vod/5/77` under `/xtreams/1/vod`. */
-const isSheetUnder = (path: string, under: string): boolean =>
-    path.startsWith(`${under}/`) &&
-    path.slice(under.length + 1).split('/').length === 2;
-
 /** `/xtreams/1/vod/5`: a snapshot's path, segments decoded, no matrix. */
 export function routePath(route: ActivatedRouteSnapshot): string {
     const segments: string[] = [];
@@ -133,13 +113,6 @@ export function urlPath(url: string): string {
  * leaves the host view's « attached to a ViewContainer » flag up (only
  * `destroy()` lowers it), so `attachView` throws 902 at once. The sheet aside
  * is checked after each render instead (`afterEveryRender`), public API only.
- *
- * 5-FICHE-QUITTEE-PAGE-GARDEE-F6 (Hugo, 25 Dec 2026 at 00:50: « se concenter
- * sur les plus de 80 ms d'abord pour vraiment reduire au max ») — on the PC,
- * the list a sheet opens from (`data.keptUnderSheet`) is kept too, still,
- * and shown again as it was: it was destroyed at the click, then built again
- * whole at each way back. One at a time; elsewhere than on it or on one of
- * its sheets, it goes, once the page that came is drawn.
  */
 @Injectable()
 export class MiniPlayerRouteReuseStrategy
@@ -150,16 +123,11 @@ export class MiniPlayerRouteReuseStrategy
     private readonly underBar = inject(SheetUnderBarService);
     private readonly injector = inject(Injector);
     private parked: ParkedSheet | null = null;
-    private list: KeptList | null = null;
-    private following = false;
     private keepAlive: AfterRenderRef | null = null;
 
     constructor() {
         super();
-        inject(DestroyRef).onDestroy(() => {
-            this.destroyParked();
-            this.destroyList(this.list);
-        });
+        inject(DestroyRef).onDestroy(() => this.destroyParked());
     }
 
     /** Called by the mini-player service (root) when it is created. */
@@ -176,9 +144,6 @@ export class MiniPlayerRouteReuseStrategy
     override shouldDetach(route: ActivatedRouteSnapshot): boolean {
         if (!route.component || route.children.length !== 0) {
             return false;
-        }
-        if (this.sheetOpensFrom(route)) {
-            return true;
         }
         const path = routePath(route);
         const page = this.mini.page;
@@ -200,13 +165,7 @@ export class MiniPlayerRouteReuseStrategy
         if (handle === null) {
             if (this.parked && routePath(route) === this.parked.path) {
                 this.consume();
-            } else if (this.keeps(route)) {
-                this.showList();
             }
-            return;
-        }
-        if (this.sheetOpensFrom(route)) {
-            this.keepList(route, handle);
             return;
         }
         if (!this.shouldDetach(route)) {
@@ -225,19 +184,19 @@ export class MiniPlayerRouteReuseStrategy
     }
 
     override shouldAttach(route: ActivatedRouteSnapshot): boolean {
-        return this.retrieve(route) !== null;
+        return (
+            !!this.parked &&
+            route.children.length === 0 &&
+            routePath(route) === this.parked.path
+        );
     }
 
     override retrieve(
         route: ActivatedRouteSnapshot
     ): DetachedRouteHandle | null {
-        if (route.children.length !== 0) {
-            return null;
-        }
-        if (this.parked && routePath(route) === this.parked.path) {
-            return this.parked.handle;
-        }
-        return this.keeps(route) && this.list ? this.list.handle : null;
+        return this.shouldAttach(route) && this.parked
+            ? this.parked.handle
+            : null;
     }
 
     /**
@@ -279,95 +238,7 @@ export class MiniPlayerRouteReuseStrategy
 
     /** Lets the router's injector cleanup spare the sheet aside. */
     retrieveStoredRouteHandles(): DetachedRouteHandle[] {
-        return [this.parked, this.list].flatMap((kept) =>
-            kept ? [kept.handle] : []
-        );
-    }
-
-    /** `route` is a list of the PC's, and the page coming one of its sheets. */
-    private sheetOpensFrom(route: ActivatedRouteSnapshot): boolean {
-        if (
-            !route.data['keptUnderSheet'] ||
-            !route.parent ||
-            !('electron' in window)
-        ) {
-            return false;
-        }
-        const router = this.injector.get(Router);
-        const coming = router.currentNavigation()?.finalUrl;
-        return (
-            !!coming &&
-            isSheetUnder(
-                urlPath(router.serializeUrl(coming)),
-                routePath(route.parent)
-            )
-        );
-    }
-
-    private keeps(route: ActivatedRouteSnapshot): boolean {
-        return (
-            !!this.list &&
-            !this.list.going &&
-            route.children.length === 0 &&
-            routePath(route) === this.list.path
-        );
-    }
-
-    private keepList(
-        route: ActivatedRouteSnapshot,
-        handle: DetachedRouteHandle
-    ): void {
-        if (!this.list?.going) {
-            this.destroyList(this.list);
-        }
-        this.list = {
-            path: routePath(route),
-            handle,
-            under: route.parent ? routePath(route.parent) : '/',
-        };
-        this.keptPage(handle).routeAside?.();
-        if (this.following) {
-            return;
-        }
-        this.following = true;
-        this.injector.get(Router).events.subscribe((event) => {
-            const { list } = this;
-            if (
-                list &&
-                !list.going &&
-                event instanceof NavigationEnd &&
-                !isSheetUnder(urlPath(event.urlAfterRedirects), list.under)
-            ) {
-                // Never in the click that leaves: the page that came first.
-                list.going = true;
-                requestIdleCallback(() => this.destroyList(list));
-            }
-        });
-    }
-
-    /** The router puts the list back: told before it is in the page again. */
-    private showList(): void {
-        const { list } = this;
-        this.list = null;
-        if (list) {
-            this.keptPage(list.handle).routeBack?.();
-            (
-                list.handle as StoredRoute
-            ).componentRef.changeDetectorRef.markForCheck();
-        }
-    }
-
-    private destroyList(list: KeptList | null): void {
-        if (list) {
-            if (this.list === list) {
-                this.list = null;
-            }
-            destroyDetachedRouteHandle(list.handle);
-        }
-    }
-
-    private keptPage(handle: DetachedRouteHandle): KeptPage {
-        return (handle as StoredRoute).componentRef.instance as KeptPage;
+        return this.parked ? [this.parked.handle] : [];
     }
 
     /** The router took the sheet back: home again once it is drawn. */
