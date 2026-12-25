@@ -4,7 +4,6 @@ import {
     DestroyRef,
     DOCUMENT,
     inject,
-    linkedSignal,
     signal,
     type Signal,
 } from '@angular/core';
@@ -94,36 +93,7 @@ export function createGridFirstScreen<T>(
                   options.listRows()
               )
     );
-    // THROWAWAY: a next page by so many tiles a picture.
-    const byPicture = () =>
-        (globalThis as { __f8tuiles?: { page?: number } }).__f8tuiles?.page;
-    const page = linkedSignal<readonly T[], number>({
-        source: items,
-        computation: (list, previous) => {
-            const by = byPicture();
-            const before = previous?.source ?? [];
-            const grows =
-                !!by &&
-                before.length > 0 &&
-                list.length > before.length &&
-                list[0] === before[0] &&
-                list[before.length - 1] === before[before.length - 1];
-            return grows
-                ? Math.min(previous?.value ?? 0, before.length) + (by ?? 0)
-                : Number.POSITIVE_INFINITY;
-        },
-    });
-    afterRenderEffect({
-        read: (onCleanup) => {
-            if (page() >= items().length) return;
-            const frame = view.requestAnimationFrame(() =>
-                page.update((drawn) => drawn + (byPicture() ?? 0))
-            );
-            onCleanup(() => view.cancelAnimationFrame(frame));
-        },
-    });
-    const upTo = computed(() => Math.min(shown(), page()));
-    const filling = computed(() => items().length > upTo());
+    const filling = computed(() => items().length > shown());
 
     let cancel: (() => void) | null = null;
     inject(DestroyRef).onDestroy(() => cancel?.());
@@ -137,7 +107,7 @@ export function createGridFirstScreen<T>(
 
     return {
         rendered: computed(() =>
-            filling() ? items().slice(0, upTo()) : items()
+            filling() ? items().slice(0, shown()) : items()
         ),
         filling,
     };
