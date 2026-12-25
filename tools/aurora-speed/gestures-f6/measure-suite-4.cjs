@@ -4,6 +4,8 @@
 //   - « contenu » : la 1re image où l'effet attendu est là (l'étoile pleine, le menu ouvert, la fenêtre fermée) ;
 //   - « apresImage » : cette image est peinte ;
 //   - « complet » : le dernier changement visible, une fois 800 ms sans rien de neuf ; null si ça bouge encore 6 s après.
+// Entre deux gestes, la page se repose le temps d'être calme (../calme.cjs), jamais plus que l'attente fixe d'avant ; le geste garde ses 800 ms de
+// silence, « complet » se lit donc toujours (cadre-ceilings-f6.json le lit). SPEED_CALME=0 : l'attente fixe.
 // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps (un geste qui ne change rien se lirait « 0 ms »).
 // RIEN NE SORT DU PC : ni lecture, ni téléchargement, ni télé ; un favori et un « vu » ne vont que dans la copie. Une copie branchée à la
 // sauvegarde en ligne (firebase-backup.json) : refusée, code 4, rien n'est touché.
@@ -11,6 +13,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const calme = require('../calme.cjs');
 const T = (id) => `[data-test-id="${id}"]`;
 
 // { va, jusqua } : y aller, pas mesuré. Sinon un geste : ses lignes d'INVENTAIRE.md, sur quoi, par quoi, et l'effet attendu —
@@ -814,7 +817,7 @@ async function aller(page, { va, par, jusqua, mot }) {
             .catch(() => false))
     ) {
         await page.locator(T('rail-more')).click();
-        await pause(700);
+        await calme.souffler(page, 700);
     }
     // Un mot à chercher : tapé, puis Entrée ; vide, le champ se vide seulement.
     if (mot !== undefined) {
@@ -825,7 +828,7 @@ async function aller(page, { va, par, jusqua, mot }) {
             .locator(jusqua)
             .first()
             .waitFor({ state: 'visible', timeout: 20000 });
-        return pause(1200);
+        return calme.souffler(page, 1200);
     }
     await page.evaluate(
         ({ va, par }) => {
@@ -858,7 +861,7 @@ async function aller(page, { va, par, jusqua, mot }) {
         .locator(jusqua)
         .first()
         .waitFor({ state: 'visible', timeout: 20000 });
-    await pause(1200);
+    await calme.souffler(page, 1200);
 }
 
 async function mesurer(port, sortie, sansAnimations, profil) {
@@ -910,6 +913,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     const resultat = {
         port,
         debut: new Date().toISOString(),
+        attente: calme.dite(),
         vue: await page.evaluate(() => ({
             largeur: innerWidth,
             hauteur: innerHeight,
@@ -950,7 +954,9 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                             .locator(e.attendre)
                             .first()
                             .waitFor({ state: 'visible', timeout: 20000 });
-                        return pause(e.calme ?? 1200);
+                        return e.calme
+                            ? pause(e.calme)
+                            : calme.souffler(page, 1200);
                     }
                     if (e.regler) {
                         await page.evaluate(({ regler, valeur }) => {
@@ -971,7 +977,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                                 new Event('change', { bubbles: true })
                             );
                         }, e);
-                        await pause(700);
+                        await calme.souffler(page, 700);
                         // Le filtre voulu est-il bien allumé, ou éteint ? Sinon les gestes d'après mesureraient une autre liste.
                         const allume = await page.evaluate(
                             (s) =>
@@ -994,7 +1000,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                                     ?.scrollIntoView({ block: 'center' }),
                             e.survoler
                         );
-                        await pause(1200);
+                        await calme.souffler(page, 1200);
                         // Le même élément que le geste touchera : le 1er à l'écran. Posée 0,3 s, enfoncée 80 ms, comme la sonde des fiches de la 4
                         return page.evaluate(async (s) => {
                             const el = [...document.querySelectorAll(s)].find(
@@ -1049,7 +1055,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                                 );
                             b.scrollTop = px;
                         }, e.descendre);
-                        await pause(1500);
+                        await calme.souffler(page, 1500);
                         return page.evaluate(
                             () =>
                                 void (window.__hautSonde =
@@ -1098,7 +1104,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                         }
                         el.click();
                     }, e);
-                    await pause(700);
+                    await calme.souffler(page, 700);
                 })().then(
                     () => null,
                     (x) => String(x.message).split('\n')[0].slice(0, 200)
@@ -1127,7 +1133,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     );
                     dispatchEvent(new Event('xtream-new-titles-list'));
                 }, listeNouveautes(profil));
-                await pause(700);
+                await calme.souffler(page, 700);
                 continue;
             }
             if (e.defiler) {
@@ -1138,12 +1144,14 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                             ?.scrollIntoView({ block: 'center' }),
                     e.sur
                 );
-                await pause(1200);
+                await calme.souffler(page, 1200);
             }
-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
-                ecran: e.geste,
-                erreur: String(x.message).split('\n')[0].slice(0, 200),
-            }));
+            const r = await calme.avecPatience(() =>
+                page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                    ecran: e.geste,
+                    erreur: String(x.message).split('\n')[0].slice(0, 200),
+                }))
+            );
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
@@ -1159,7 +1167,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                         path: sortie.replace(/\.json$/, `-${e.geste}.png`),
                     })
                     .catch(() => undefined);
-            await pause(700);
+            await calme.souffler(page, 700);
         }
     resultat.fin = new Date().toISOString();
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
@@ -1187,6 +1195,8 @@ if (require.main === module) {
         );
         process.exit(2);
     } else {
+        process.env.SPEED_CALME ??= '1';
+        console.log(`attente : ${calme.dite()}`);
         const racine = require('../main-folder.cjs').mainFolder(
             path.resolve(__dirname, '../../..')
         );

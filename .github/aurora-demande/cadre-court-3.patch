@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+index 951ae83..ba8dec5 100644
+--- a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
++++ b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+@@ -1147,7 +1147,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+                 await calme.souffler(page, 1200);
+             }
+             const r = await calme.avecPatience(() =>
+-                page.evaluate(gesteDansLaPage, e).catch((x) => ({
++                page.evaluate(gesteDansLaPage, { ...e, ...calme.silenceDuGeste() }).catch((x) => ({
+                     ecran: e.geste,
+                     erreur: String(x.message).split('\n')[0].slice(0, 200),
+                 }))

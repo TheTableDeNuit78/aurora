@@ -2,6 +2,8 @@
 //
 //   node .github/scripts/aurora-petits.mjs repartir                  → « petits=[…] » (les groupes, un par machine)
 //   GROUPE='{…}' node .github/scripts/aurora-petits.mjs jouer        joue un groupe
+//   node .github/scripts/aurora-petits.mjs rejouer <sortie de nx>    avant un envoi : les fichiers jest tombés, seuls, trois fois
+//                                                                    0 : instables, nommés ; 1 : le rouge reste, avec sa raison
 //
 // La demande vit dans .github/aurora-demande/ (demande.json et un .patch par défaut), écrite par demande-petits.cjs :
 //   { source, petits: { verts: [spec], fausses: [{ id, specs, tombe, dit }], formes: [fichier] } }
@@ -11,7 +13,7 @@
 //   mesures : deux codes comparés en vitesse sur la même machine (plus bas, « LES MESURES COMPARÉES »).
 // Codes : 0 tout juste ; 1 un rouge ; 2 une panne (pas joué, pas lancé). Une chose pas jouée n'est jamais dite verte.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -406,6 +408,69 @@ export function paquets(jugements, max = 3900) {
     return r;
 }
 
+// ——— avant un envoi : un fichier tombé dans une tranche de jest est-il cassé, ou instable ? (la 6, 25 déc. 2026)
+const REJEUX = 3;
+const A_REJOUER = 3;
+const REJEU_MAX = 6 * 60_000;
+
+/** Le nom, pour nx, du projet de ce fichier. */
+function projetDe(f) {
+    const p = proche(f, ['project.json'], existsSync);
+    return p ? JSON.parse(readFileSync(p, 'utf8')).name : null;
+}
+
+/**
+ * Les fichiers d'essais qui expliquent À EUX SEULS le rouge d'un « nx run-many » : { fichiers }, ou { refus }, et le rouge reste. Chaque tâche
+ * tombée doit avoir un fichier nommé, chaque suite tombée aussi : un projet sans jest, une suite sans nom, une panne de nx ne passent pas.
+ */
+export function nommer(sortie, projet = projetDe) {
+    const t = sortie.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '');
+    const vus = [...t.matchAll(/^\s*FAIL\s+(?:\S+\s+)?(\S+\.spec\.ts)\b/gm)].map((m) => m[1]);
+    // jest dit chaque chute deux fois, dont une sans le dossier du projet
+    const entier = (f) => /^(apps|libs|tools)\//.test(f);
+    const fichiers = [...new Set(vus.filter(entier))];
+    const perdu = vus.find((f) => !entier(f) && !fichiers.some((x) => x.endsWith(`/${f}`)));
+    if (perdu) return { refus: `${perdu} : tombé, sans son projet` };
+    const taches = [...new Set([...t.slice(t.lastIndexOf('Failed tasks:')).matchAll(/^\s*- (\S+):test\b/gm)].map((m) => m[1]))];
+    if (!t.includes('Failed tasks:') || !taches.length) return { refus: 'nx ne nomme aucune tâche tombée' };
+    if (!fichiers.length) return { refus: `aucun fichier d'essais nommé (${taches.join(', ')})` };
+    if (fichiers.length > A_REJOUER) return { refus: `${fichiers.length} fichiers tombés, plus de ${A_REJOUER}` };
+    const projets = fichiers.map(projet);
+    const muette = taches.find((x) => !projets.includes(x));
+    if (muette) return { refus: `${muette} : tombé sans un fichier d'essais nommé` };
+    const ailleurs = fichiers.find((_, i) => !taches.includes(projets[i]));
+    if (ailleurs) return { refus: `${ailleurs} : tombé, mais son projet n'est pas dans les tâches tombées` };
+    const suites = [...t.matchAll(/^Test Suites: (\d+) failed/gm)].reduce((n, m) => n + Number(m[1]), 0);
+    if (suites !== fichiers.length) return { refus: `${suites} suite(s) tombée(s), ${fichiers.length} nommée(s)` };
+    if (/coverage threshold/.test(t)) return { refus: 'un seuil de couverture' };
+    return { fichiers };
+}
+
+/** Chaque fichier seul, trois fois : { refus } au premier qui n'est pas vert. */
+export function rejouerSeuls(fichiers, joue = jouer, heure = Date.now) {
+    const debut = heure();
+    for (let n = 1; n <= REJEUX; n++)
+        for (const f of fichiers) {
+            if (heure() - debut > REJEU_MAX) return { refus: `trop long à rejouer (plus de ${REJEU_MAX / 60_000} min)` };
+            const { r, fin } = joue([f]);
+            const j = jugerVert(f, r, fin);
+            if (j.etat !== 'vert') return { refus: `rejoué seul, passage ${n} sur ${REJEUX} — ${j.dit}` };
+        }
+    return {};
+}
+
+function rejouer(sortie) {
+    const { fichiers, refus } = nommer(readFileSync(sortie, 'utf8'));
+    const raison = refus ?? rejouerSeuls(fichiers).refus;
+    if (raison) {
+        console.log(`le rouge reste : ${raison}`);
+        return 1;
+    }
+    console.log(`::warning title=Jest, INSTABLE::${propre(`${fichiers.join(', ')} : tombé dans la tranche, vert ${REJEUX} fois rejoué seul — au tableau, à réparer`)}`);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `instables=${fichiers.join(', ')}\n`);
+    return 0;
+}
+
 async function main(quoi) {
     const d = JSON.parse(readFileSync(`${DOSSIER}/demande.json`, 'utf8'));
     // une demande d'e2e n'a pas de petits essais : aucune machine pour eux
@@ -458,8 +523,8 @@ async function main(quoi) {
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
     let code = 2;
     try {
-        if (!['repartir', 'jouer'].includes(process.argv[2])) throw new Error('usage : repartir | jouer');
-        code = await main(process.argv[2]);
+        if (!['repartir', 'jouer', 'rejouer'].includes(process.argv[2])) throw new Error('usage : repartir | jouer | rejouer <sortie de nx>');
+        code = process.argv[2] === 'rejouer' ? rejouer(process.argv[3]) : await main(process.argv[2]);
     } catch (e) {
         console.error(`::error title=Petits essais::${propre(e.message)}`);
     }

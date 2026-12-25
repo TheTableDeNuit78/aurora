@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+index 951ae83..458e805 100644
+--- a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
++++ b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+@@ -1195,7 +1195,7 @@ if (require.main === module) {
+         );
+         process.exit(2);
+     } else {
+-        process.env.SPEED_CALME ??= '1';
++        process.env.SPEED_CALME = '1';
+         console.log(`attente : ${calme.dite()}`);
+         const racine = require('../main-folder.cjs').mainFolder(
+             path.resolve(__dirname, '../../..')
