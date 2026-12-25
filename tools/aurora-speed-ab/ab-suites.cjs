@@ -1,4 +1,4 @@
-// La 3, 25 déc. 2026 — les gestes comparés avant contre après sur GitHub (ab-gestes.ts les joue, juger.cjs les juge). Les étapes sont celles du PC :
+// Copié de la 3 par la 6 (25 déc. 2026, 05:17), la suite « cinq » en plus. La 3, 25 déc. 2026 — les gestes comparés avant contre après sur GitHub (ab-gestes.ts les joue, juger.cjs les juge). Les étapes sont celles du PC :
 // la série « rouvrir » coupée en groupes (une machine a 20 min), et les gestes de la preuve, dont le PC a déjà les deux chiffres.
 //   compte : celui du faux portail ; liste : la fausse liste M3U et les faux téléchargements semés ; tours : « a-part » quand le 1er n'est pas le 2e.
 'use strict';
@@ -136,102 +136,65 @@ const alaSouris = (nom, cle, vu) => [
     },
 ];
 
-const ACCUEIL = '.rails-page';
-const versLAccueil = (cle, vu) => [
-    { va: onglet(cle), jusqua: vu },
-    { prepare: (page) => page.waitForTimeout(1500) },
-    {
-        geste: `accueil-depuis-${cle}`,
-        ligne: 27,
-        sur: T('bar-brand'),
-        vu: ACCUEIL,
-        sousLeBord: true,
-    },
+/** Une carte de l'écran sous la souris, 1,2 s comme à la main : sa fiche est demandée d'avance ; le geste d'après est le clic. */
+const survolerUneCarte = (n) => async (page) => {
+    await page.evaluate(
+        ([sur, n]) => {
+            for (const e of document.querySelectorAll('[data-ab]'))
+                e.removeAttribute('data-ab');
+            const carte = document.querySelectorAll(sur)[n];
+            if (!carte) throw new Error(`pas de ${n + 1}e carte`);
+            carte.scrollIntoView({ block: 'center' });
+            carte.setAttribute('data-ab', 'ici');
+        },
+        [CARTE, n]
+    );
+    await page.waitForTimeout(800);
+    await page.locator('[data-ab="ici"]').hover();
+    await page.waitForTimeout(1200);
+};
+const quitterLaFiche = async (page) => {
+    await page.keyboard.press('Escape');
+    await page.locator(FICHE).first().waitFor({ state: 'hidden', timeout: 20000 });
+    await page.locator(CARTE).first().waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForTimeout(1200);
+};
+/** Deux fiches du même onglet : au 1er tour jamais ouvertes, au 2e gardées. */
+const ouvrirDesFiches = (nom, cle) => [
+    { va: T('bar-brand'), jusqua: '.rails-page' },
+    { va: onglet(cle), jusqua: CARTE },
+    ...[
+        ['a', 2],
+        ['b', 5],
+    ].flatMap(([lettre, n]) => [
+        { prepare: survolerUneCarte(n), neuf: true },
+        {
+            geste: `${nom}-fiche-${lettre}`,
+            ligne: 27,
+            sur: '[data-ab="ici"]',
+            vu: FICHE,
+            neuf: true,
+        },
+        { prepare: quitterLaFiche, neuf: true },
+    ]),
 ];
 
-/** « Rafraîchir » de Films, jusqu'à sa fin (aurora-refresh-stays.e2e.ts) : un bouton jamais occupé n'a rien relu, la mesure ne vaudrait rien. */
-const mettreAJour = async (page) => {
-    const bouton = page.locator(T('catalog-refresh')).first();
-    const occupe = (oui, attente) =>
-        page.waitForFunction(
-            ([sur, v]) => document.querySelector(sur)?.getAttribute('aria-busy') === v,
-            [T('catalog-refresh'), String(oui)],
-            { timeout: attente, polling: 20 }
-        );
-    await bouton.waitFor({ state: 'visible', timeout: 20000 });
-    const parti = occupe(true, 10000);
-    await bouton.click();
-    await parti;
-    await occupe(false, 120000);
-    await page.waitForTimeout(1500);
-};
+const { deux } = require('./deux.cjs');
 
 const suites = {
-    // Revenir à l'Accueil depuis chaque page (la 5) ; Séries depuis l'Accueil.
-    accueil: {
+    // Les deux gestes de Films et leurs voisins (deux.cjs) : à part, le 1er tour charge le code des pages.
+    deux: {
         compte: 'performance',
         tours: 'a-part',
-        etapes: [
-            { prepare: (page) => page.waitForTimeout(4000) },
-            ...versLAccueil(
-                'live',
-                'app-grid-list mat-card.grid-card--tile'
-            ),
-            ...versLAccueil('movies', CARTE),
-            { prepare: (page) => page.waitForTimeout(1500) },
-            {
-                geste: 'series-ouvrir',
-                ligne: 27,
-                sur: onglet('series'),
-                vu: CARTE,
-                sousLeBord: true,
-            },
-            ...versLAccueil('series', CARTE),
-        ],
+        etapes: deux,
     },
-    // Ouvrir Direct, ses tuiles à l'écran : depuis Films, puis depuis l'Accueil (la 5, 25 déc. 2026, 05:20 ; « direct-retour-emission », 93 ms au PC).
-    direct: {
+    // Ouvrir une fiche : a-part, la toute première d'une séance coûte 41 à 50 ms de plus (la 4, ouvrir-serie/LU-0355.md).
+    fiche: {
         compte: 'performance',
         tours: 'a-part',
         etapes: [
-            { prepare: (page) => page.waitForTimeout(4000) },
-            { va: onglet('movies'), jusqua: CARTE },
-            { prepare: (page) => page.waitForTimeout(1500) },
-            {
-                geste: 'direct-depuis-films',
-                ligne: 69,
-                sur: onglet('live'),
-                vu: 'app-grid-list mat-card.grid-card--tile',
-                sousLeBord: true,
-            },
-            { va: T('bar-brand'), jusqua: ACCUEIL },
-            { prepare: (page) => page.waitForTimeout(1500) },
-            {
-                geste: 'direct-depuis-accueil',
-                ligne: 69,
-                sur: onglet('live'),
-                vu: 'app-grid-list mat-card.grid-card--tile',
-                sousLeBord: true,
-            },
-        ],
-    },
-    // Séries ouvert après une mise à jour du catalogue demandée depuis Films (la 5, partie 4) : ses titres relus, l'app au repos avant le clic.
-    relue: {
-        compte: 'performance',
-        tours: 'a-part',
-        etapes: [
-            { prepare: (page) => page.waitForTimeout(4000) },
-            { va: onglet('movies'), jusqua: CARTE },
-            { prepare: mettreAJour },
-            { va: T('bar-brand'), jusqua: ACCUEIL },
-            { prepare: (page) => page.waitForTimeout(3000) },
-            {
-                geste: 'series-ouvrir-relue',
-                ligne: 27,
-                sur: onglet('series'),
-                vu: CARTE,
-                sousLeBord: true,
-            },
+            ...ouvrirDesFiches('film', 'movies'),
+            ...ouvrirDesFiches('serie', 'series'),
         ],
     },
     // Le tout premier clic d'une séance : l'app au repos d'abord (tout ce qu'elle prépare seule est fini).

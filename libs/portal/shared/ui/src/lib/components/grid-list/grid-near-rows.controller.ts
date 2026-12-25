@@ -6,6 +6,7 @@ import {
     DOCUMENT,
     ElementRef,
     inject,
+    linkedSignal,
     Signal,
     signal,
     untracked,
@@ -105,10 +106,17 @@ export function createGridRows<T extends object>(
      * 5-FILMS-GRILLE-L-ECRAN-D-ABORD-F3 (Hugo, 25 Dec 2026: what takes more
      * than 80 ms, as short as it can be). Films drew 32 cards before its first
      * picture, 6 to 18 of them on screen. True until that picture is painted:
-     * the rows on screen alone, the near ones join them right after. Once per
-     * grid, as Direct does (`grid-first-screen.ts`).
+     * the rows on screen alone, the near ones join them right after. The first
+     * list, and one that comes back after fewer titles than the screen holds
+     * ({@link outgrown}).
      */
-    const screenAlone = signal(true);
+    const screenAlone = linkedSignal<readonly T[], boolean>({
+        source: items,
+        computation: (list, before) =>
+            !before ||
+            before.value ||
+            untracked(() => outgrown(before.source.length, list.length)),
+    });
     let cancelPainted: (() => void) | null = null;
     /** The layout is the last page's: this one's is not read yet. */
     let guessed = false;
@@ -118,6 +126,19 @@ export function createGridRows<T extends object>(
         learnt();
         return drawn ? gridRowTops(items(), drawn, heights) : [0];
     });
+    /**
+     * 5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5: a search cleared, a status
+     * back on « Tous » built 32 cards at once, as Films once did. A list of
+     * `had` titles, now `has`, filled less than the screen, none above it:
+     * the screen alone takes no card off. A full list keeps all of its own.
+     */
+    const outgrown = (had: number, has: number): boolean => {
+        const now = layout();
+        if (!now) return false;
+        const y = scrollTop() - now.gridOffset;
+        const { start, end } = screenGridRows(tops(), y, now.viewportHeight);
+        return start === 0 && had < Math.min(has, end * now.columns);
+    };
     const range = computed<GridRowsWindow>(
         () => {
             const count = items().length;
@@ -430,9 +451,11 @@ export function createGridRows<T extends object>(
             measure();
             const { defaultView } = page;
             if (!defaultView || !untracked(layout) || untracked(whole)) return;
-            cancelPainted ??= oncePainted(defaultView, () =>
-                screenAlone.set(false)
-            );
+            if (cancelPainted || !untracked(screenAlone)) return;
+            cancelPainted = oncePainted(defaultView, () => {
+                cancelPainted = null;
+                screenAlone.set(false);
+            });
         },
     });
 

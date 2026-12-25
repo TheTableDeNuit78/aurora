@@ -708,6 +708,11 @@ describe('CatalogHeroSources', () => {
 
         it('opens its first visit on its titles, their five wide images loaded', async () => {
             const hero = ahead();
+            let revision: number | null = 7;
+            jest.spyOn(
+                TestBed.inject(DatabaseService),
+                'getCatalogRevision'
+            ).mockImplementation(async () => revision);
             TestBed.inject(XtreamHiddenTitlesService).hide('vod', 'Film 1');
             // No wide image: its place goes to the next, as on the page.
             extras.mockResolvedValueOnce(null);
@@ -718,6 +723,25 @@ describe('CatalogHeroSources', () => {
             const kept = TestBed.inject(PicturesKept);
             expect(five.every((url) => kept.of('vod').has(url))).toBe(true);
             expect(kept.of('series').size).toBe(0);
+
+            // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened prepares
+            // it again; the database is read again only once it changed, or
+            // while nobody can tell (null).
+            const reads = async (now: number | null) => {
+                revision = now;
+                read.mockClear();
+                await hero.prepare('p1', 'vod', () => true);
+                return read.mock.calls.length;
+            };
+            expect(await reads(7)).toBe(0);
+            expect(await reads(8)).toBe(1);
+            expect(await reads(8)).toBe(0);
+            expect(await reads(null)).toBe(1);
+            expect(await reads(null)).toBe(1);
+            expect(await reads(8)).toBe(1);
+            // A category hidden since: what was kept is not to be shown.
+            TestBed.inject(DatabaseService).visibilityWrites += 1;
+            expect(await reads(8)).toBe(1);
 
             // The click: the database has not answered yet.
             read.mockReturnValue(new Promise(() => undefined));

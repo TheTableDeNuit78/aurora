@@ -22,7 +22,8 @@ type ListTold = (
 interface ListAsked {
     readonly url: string;
     readonly loader: Loader<LoaderContext>;
-    readonly told: Promise<ListTold>;
+    /** Null: refused. */
+    readonly told: Promise<ListTold | null>;
 }
 
 /**
@@ -33,7 +34,8 @@ interface ListAsked {
  *
  * Only while hls.js plays a channel, which the next one replaces: the account
  * is this app's then, and its provider lets the two meet for 7 s (measured 22
- * Dec 2026). Refused or cut before the click, it is asked again as always.
+ * Dec 2026). Refused, maybe for the place that channel still held, it is asked
+ * again as always once it stopped: only that answer is the channel's own.
  */
 @Injectable({ providedIn: 'root' })
 export class HlsListAhead {
@@ -67,11 +69,14 @@ export class HlsListAhead {
             url,
             loader,
             told: new Promise((tell) => {
-                const failed = (told: ListTold): void => {
+                const failed = (told: ListTold | null): void => {
                     if (this.asked === asked) this.drop();
                     tell(told);
                 };
-                const loadPolicy = config.manifestLoadPolicy.default;
+                const loadPolicy = {
+                    ...config.manifestLoadPolicy.default,
+                    errorRetry: null,
+                };
                 loader.load(
                     {
                         url,
@@ -90,10 +95,7 @@ export class HlsListAhead {
                             tell((context, { onSuccess }) =>
                                 onSuccess(response, stats, context, details)
                             ),
-                        onError: (error, _, details, stats) =>
-                            failed((context, { onError }) =>
-                                onError(error, context, details, stats)
-                            ),
+                        onError: () => failed(null),
                         onTimeout: (stats, _, details) =>
                             failed((context, { onTimeout }) =>
                                 onTimeout(stats, context, details)
@@ -128,19 +130,25 @@ export class HlsListAhead {
                 callbacks: LoaderCallbacks<PlaylistLoaderContext>
             ): void {
                 this.context = context;
-                const asked = take(context.url);
-                if (!asked) {
-                    this.loader.load(
+                const own = this.loader;
+                const askAsAlways = (): void => {
+                    this.loader = own;
+                    own.load(
                         context,
                         config,
                         callbacks as LoaderCallbacks<LoaderContext>
                     );
+                };
+                const asked = take(context.url);
+                if (!asked) {
+                    askAsAlways();
                     return;
                 }
-                this.loader.destroy();
                 this.loader = asked.loader;
                 void asked.told.then((told) => {
-                    if (!this.stopped) told(context, callbacks);
+                    if (this.stopped) return;
+                    if (told) told(context, callbacks);
+                    else askAsAlways();
                 });
             }
 

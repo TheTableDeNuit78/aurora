@@ -10,6 +10,7 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { availableParallelism } from 'node:os';
@@ -445,7 +446,7 @@ export async function compareGestures(
     dataDir: string,
     request: APIRequestContext
 ): Promise<void> {
-    test.setTimeout(19 * 60_000);
+    test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const before = JSON.parse(
@@ -532,6 +533,19 @@ export async function compareGestures(
         const changed = differences('B', 'C');
         if (!changed) throw new Error('B and C are the same build');
         if (differences('D', 'C')) throw new Error('D is not C');
+        // The page as the exe carries it: the functions of its lists named
+        // first (electron-before-pack.cjs). Without it, a gain that only
+        // compiles ahead looks larger here than in the app.
+        const packing = join(
+            workspaceRoot,
+            'tools/packaging/electron-before-pack.cjs'
+        );
+        const { hintScreens } = createRequire(packing)(packing) as {
+            hintScreens: (folder: string) => { functions: number };
+        };
+        const named = TREE_NAMES.map(
+            (tree) => hintScreens(join(TREES, tree, 'web')).functions
+        );
         const buildDone = seconds();
 
         stage = 'the first launch of each build';
@@ -554,6 +568,7 @@ export async function compareGestures(
             const roundStarted = Date.now();
             const order = ORDERS[(rounds + machine - 1) % ORDERS.length];
             for (const tree of order) {
+                const launched = Date.now();
                 const steps: Step[] = [];
                 try {
                     await open(tree, template(tree), (page) =>
@@ -572,6 +587,12 @@ export async function compareGestures(
                     if (erreur || passe)
                         say(`${tree} ${ecran}: ${erreur ?? passe}`);
                 launches[tree].push(steps);
+                // The first round alone: GitHub keeps ten notices a step.
+                if (rounds === 0)
+                    announce(
+                        `AB ${name} ${machine} lancement ${tree}`,
+                        `${Math.round((Date.now() - launched) / 1000)} s, fini à ${seconds()} s ; ${steps.map(({ ecran, tour, contenu, erreur, passe }) => `${ecran} ${tour} : ${(erreur ?? passe)?.slice(0, 160) ?? contenu}`).join(' ; ') || 'aucune étape'}`
+                    );
             }
             rounds++;
             longest = Math.max(longest, Date.now() - roundStarted);
@@ -590,7 +611,7 @@ export async function compareGestures(
             );
         announce(
             `AB ${name} ${machine} machine`,
-            `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; ${counts}`
+            `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; fonctions préparées ${named.join(", ")} ; ${counts}`
         );
         announce(
             `AB ${name} ${machine} rates`,

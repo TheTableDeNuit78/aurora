@@ -506,8 +506,9 @@ export class LiveStreamLayoutComponent
         () =>
             this.xtreamStore.liveRootContent() as readonly LivePageHeaderChannel[]
     );
-    /** Those with a guide, counted once for each list by the store. */
-    readonly liveGuideCount = this.xtreamStore.liveGuideCount;
+    readonly liveHeaderChannels = computed(() =>
+        this.channelVersions.guided(this.liveRootChannels())
+    );
     /** Each channel's category, for the tiles' « 4K » (27 Nov 2026). */
     readonly liveCategoryNames = createXtreamLiveCategoryNames(
         this.xtreamStore

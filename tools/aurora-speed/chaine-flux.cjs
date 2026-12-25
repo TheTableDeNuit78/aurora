@@ -52,5 +52,35 @@ const muet = async (oui) =>
         )
     ).json();
 
+/** La souris sur le dernier élément qui répond, là où il se voit : la colonne d'à côté peut en cacher un bout. Sans repère : rangée dans un coin. */
+async function survoler(page, sel) {
+    const point = !sel
+        ? { x: 1, y: 1 }
+        : await page.evaluate((s) => {
+              for (const e of [...document.querySelectorAll(s)].reverse()) {
+                  const b = e.getBoundingClientRect();
+                  for (const part of [0.9, 0.75, 0.5, 0.25]) {
+                      const [x, y] = [
+                          b.left + b.width * part,
+                          b.top + b.height / 2,
+                      ];
+                      if (e.contains(document.elementFromPoint(x, y)))
+                          return { x, y };
+                  }
+              }
+              return null;
+          }, sel);
+    if (!point) throw new Error(`rien à survoler : ${sel}`);
+    await page.mouse.move(point.x, point.y);
+    await pause(700);
+}
+
 const { revenir } = require('./direct-guide-flux.cjs');
-module.exports = { sortDeCePc, arreterLesFlux, attendreLeCalme, revenir, muet };
+module.exports = {
+    sortDeCePc,
+    arreterLesFlux,
+    attendreLeCalme,
+    revenir,
+    muet,
+    survoler,
+};
