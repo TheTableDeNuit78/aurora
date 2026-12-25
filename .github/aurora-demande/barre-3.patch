@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+index 236aa584..ba8a99f7 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+@@ -86,7 +86,7 @@ export class PlayerTimelineComponent {
+      */
+     readonly widest = computed(() => {
+         const duration = this.timeline().duration();
+-        return duration > 0 ? formatTime(Math.ceil(duration)) : null;
++        return duration > 0 ? formatTime(duration) : null;
+     });
+ 
+     private readonly translate = inject(TranslateService);

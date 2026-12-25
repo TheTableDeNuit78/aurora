@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 71221b4b..2ef53320 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -6,7 +6,6 @@
+ @if (!isLive()) {
+     <span
+         class="player-controls__time player-controls__time--current"
+-        [attr.data-widest]="widest()"
+         >{{ position }}</span
+     >
+ } @else if (onAir) {

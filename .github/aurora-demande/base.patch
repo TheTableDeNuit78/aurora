@@ -1,0 +1,227 @@
+diff --git a/apps/web-e2e/src/inline-player-image-fit.e2e.ts b/apps/web-e2e/src/inline-player-image-fit.e2e.ts
+index abc86a42..8c462231 100644
+--- a/apps/web-e2e/src/inline-player-image-fit.e2e.ts
++++ b/apps/web-e2e/src/inline-player-image-fit.e2e.ts
+@@ -502,40 +502,5 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
+                 )
+                 .toBe(Number(second.slice(2)));
+         }
+-
+-        // 6. DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC: a film of two hours, dragged to
+-        // its end. Its times gain and lose digits, « ends at » has nothing
+-        // left to say; the bar stays where it was pressed.
+-        await video.evaluate((element: HTMLVideoElement) => {
+-            Object.defineProperty(element, 'duration', { value: 7200 });
+-            element.dispatchEvent(new Event('durationchange'));
+-        });
+-        const left = page.getByTestId('player-controls-remaining-time');
+-        await pointAt(bar, 0.05);
+-        const pressed = await placeOf(bar);
+-        const moves: number[] = [];
+-        await page.mouse.down();
+-        for (const [step, share, now, rest] of [
+-            [1, 0.05, /^\d:\d\d$/, /^−1:\d\d:\d\d$/],
+-            [2, 0.6, /^1:\d\d:\d\d$/, /^−\d\d:\d\d$/],
+-            [3, 1.01, /^2:00:00$/, /^−0:00$/],
+-        ] as const) {
+-            await page.mouse.move(
+-                pressed.x + pressed.width * share,
+-                pressed.y + pressed.height / 2
+-            );
+-            await expect(position).toHaveText(now);
+-            await expect(left).toHaveText(rest);
+-            await pictureForCase(
+-                page.locator('.player-controls__bar'),
+-                `DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-${step}`
+-            );
+-            const place = await placeOf(bar);
+-            moves.push(
+-                Math.abs(place.x - pressed.x),
+-                Math.abs(place.width - pressed.width)
+-            );
+-        }
+-        expect(Math.max(...moves)).toBeLessThan(1);
+     });
+ });
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts
+index 58a650e2..aea36acf 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts
+@@ -227,60 +227,26 @@ describe('PlayerControlsComponent dock', () => {
+             expect(query('.player-controls__live-badge')).toBeNull();
+         });
+ 
+-        it('follows the scrub preview in the remaining time, the place of each time kept', () => {
++        it('follows the scrub preview in the remaining time', () => {
+             setCapabilities({ seek: true });
+             setState({
+                 canSeek: true,
+-                durationSeconds: 3599.6,
++                durationSeconds: 600,
+                 positionSeconds: 30,
+             });
+             fixture.detectChanges();
+-            const remaining = () =>
+-                query('[data-test-id="player-controls-remaining-time"]');
+-            const endsAt = () =>
+-                query('[data-test-id="player-controls-ends-at"]');
+-            // The total on each side, whatever the time: the bar stays put
+-            // under the drag (DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC).
+-            const places = () => [
+-                query('.player-controls__time--current')?.dataset['widest'],
+-                remaining()?.dataset['widest'],
+-            ];
+-            expect(remaining()?.textContent).toBe('−59:30');
+-            expect(places()).toEqual(['1:00:00', '−1:00:00']);
+-            expect(endsAt()?.classList).not.toContain(
+-                'player-controls__time--unseen'
+-            );
+ 
+             const slider = query(
+                 '.player-controls__slider--timeline'
+             ) as HTMLInputElement;
+-            const drag = (value: string) => {
+-                slider.value = value;
+-                slider.dispatchEvent(new Event('input', { bubbles: true }));
+-                fixture.detectChanges();
+-            };
+-            drag('3540');
+-            expect(remaining()?.textContent).toBe('−1:00');
+-            expect(places()).toEqual(['1:00:00', '−1:00:00']);
+-
+-            // At the very end nothing is left to end: its place stays, unseen.
+-            setState({
+-                canSeek: true,
+-                durationSeconds: 3600,
+-                positionSeconds: 30,
+-            });
++            slider.value = '540';
++            slider.dispatchEvent(new Event('input', { bubbles: true }));
+             fixture.detectChanges();
+-            drag('3600');
+-            expect(remaining()?.textContent).toBe('−0:00');
+-            expect(places()).toEqual(['1:00:00', '−1:00:00']);
+-            expect(endsAt()?.classList).toContain(
+-                'player-controls__time--unseen'
+-            );
+ 
+-            // A live channel has no end to keep a place for.
+-            setState({ canSeek: true, isLive: true, durationSeconds: 3600 });
+-            fixture.detectChanges();
+-            expect(endsAt()).toBeNull();
++            expect(
++                query('[data-test-id="player-controls-remaining-time"]')
++                    ?.textContent
++            ).toBe('−1:00');
+         });
+ 
+         it('shows a placeholder for unknown durations and LIVE for live streams', () => {
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 71221b4b..6738e46c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -4,11 +4,9 @@
+ <!-- 3R-DIRECT-COMPTEUR-TEMPS: on a live channel the position only counts the
+      time watched since the click; the old player showed none there. -->
+ @if (!isLive()) {
+-    <span
+-        class="player-controls__time player-controls__time--current"
+-        [attr.data-widest]="widest()"
+-        >{{ position }}</span
+-    >
++    <span class="player-controls__time player-controls__time--current">{{
++        position
++    }}</span>
+ } @else if (onAir) {
+     <span
+         class="player-controls__time player-controls__time--current"
+@@ -193,19 +191,15 @@
+ @if (canSeek() && remaining(); as remaining) {
+     <span
+         class="player-controls__time player-controls__time--end"
+-        [attr.data-widest]="'−' + widest()"
+         data-test-id="player-controls-remaining-time"
+         >{{ remaining }}</span
+     >
+-    @if (!isLive()) {
+-        <!-- Dragged to the very end, nothing is left: its place stays. -->
++    @if (endsAt(); as endsAt) {
+         <span
+             class="player-controls__time player-controls__time--ends-at"
+-            [class.player-controls__time--unseen]="!endsAt()"
+             data-test-id="player-controls-ends-at"
+             >{{
+-                'EMBEDDED_MPV.PLAYER.ENDS_AT'
+-                    | translate: { time: endsAt() ?? anyClock() }
++                'EMBEDDED_MPV.PLAYER.ENDS_AT' | translate: { time: endsAt }
+             }}</span
+         >
+     }
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+index 17a3f53d..162fed2f 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.scss
+@@ -17,30 +17,6 @@
+     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+ }
+ 
+-// The total, the widest time of a film, keeps its place unseen on each side
+-// of the bar: under a drag, 59:59 becomes 1:00:00 and the bar stays where it
+-// was pressed (DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC). Its real text, not a count
+-// of `ch`: a colon is narrower than a digit.
+-.player-controls__time[data-widest] {
+-    display: grid;
+-
+-    &::after {
+-        content: attr(data-widest);
+-        height: 0;
+-        overflow: hidden;
+-        visibility: hidden;
+-    }
+-}
+-
+-// The time left keeps to « fini à », its spare room to the bar.
+-.player-controls__time--end {
+-    text-align: end;
+-}
+-
+-.player-controls__time--unseen {
+-    visibility: hidden;
+-}
+-
+ // « fini à 21:32 » (idea 25): beside the time left, quieter than it, as
+ // the old player's `.phFin` was beside its duration.
+ .player-controls__time--ends-at {
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+index 236aa584..6b02736f 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.ts
+@@ -13,7 +13,6 @@ import {
+ } from '@angular/core';
+ import { MatTooltip } from '@angular/material/tooltip';
+ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+-import { formatClock } from './controls-end-time';
+ import { UNKNOWN_TIME_TEXT, formatTime } from './controls-format.utils';
+ import { type LiveHeldView, liveBarOf } from './controls-live-held';
+ import { ControlsLiveProgramme } from './controls-live-programme';
+@@ -80,20 +79,8 @@ export class PlayerTimelineComponent {
+ 
+     readonly formatTime = formatTime;
+     readonly unknownTime = UNKNOWN_TIME_TEXT;
+-    /**
+-     * The total: no time of this film is wider. Rounded up, as the time left.
+-     * Null while the length is unknown.
+-     */
+-    readonly widest = computed(() => {
+-        const duration = this.timeline().duration();
+-        return duration > 0 ? formatTime(Math.ceil(duration)) : null;
+-    });
+ 
+     private readonly translate = inject(TranslateService);
+-    /** A time of day, never seen: the place « fini à » takes. */
+-    anyClock(): string {
+-        return formatClock(0, this.translate.currentLang || 'fr');
+-    }
+     /** The programme on air, on a live channel (C351 c). */
+     readonly programme = new ControlsLiveProgramme({
+         host: inject(PLAYER_LIVE_PROGRAMME, { optional: true }),

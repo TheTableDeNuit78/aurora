@@ -1,60 +1,135 @@
 {
- "source": "ca0bde71aed57a722df5dcca8c8fa7daaa60d347",
+ "source": "5e4f1fef75baa8593fcf91ea5bcf1cbdfffab9c4",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "intro-e2e.json"
+  "player-controls.component.dock.spec.ts",
+  "player-controls.component.ends-at.spec.ts",
+  "player-controls.component.timeline.spec.ts",
+  "player-controls.component.jumps-refused.spec.ts",
+  "player-controls.look.spec.ts",
+  "player-timeline-phone.spec.ts",
+  "fausses.cjs",
+  "ecran.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-intro-un.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 1,
+   "captures": "apres",
    "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
+    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-1-apres.png",
+    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-2-apres.png",
+    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-3-apres.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-intro-deux.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
+   "sorte": "web",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-intro-trois.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-intro-quatre.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
+   "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "avant",
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "l’app d’avant : la barre se décale sous le glisser",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+    "de": 539,
+    "a": 540
+   },
+   "captures": "avant",
+   "images": [
+    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-1-avant.png",
+    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-2-avant.png",
+    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-3-avant.png"
+   ]
+  },
+  {
+   "id": "sans-fin",
+   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": [],
+   "nom": "« fini à » disparaît encore au bout du glisser : la barre s’élargit",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+    "de": 539,
+    "a": 540
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "barre-1",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
+    "dit": "la place du temps lu n’est plus tenue (l’ancien défaut, à gauche)"
+   },
+   {
+    "id": "barre-2",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
+    "dit": "la place du temps restant n’est plus tenue (l’ancien défaut, à droite)"
+   },
+   {
+    "id": "barre-3",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
+    "dit": "la place comptée sans arrondir vers le haut : 59:59 pour un temps restant de 1:00:00"
+   },
+   {
+    "id": "barre-4",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
+    "dit": "« fini à » disparaît au bout du glisser"
+   },
+   {
+    "id": "barre-5",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
+    "dit": "une heure de fin inventée se voit au bout du glisser"
+   },
+   {
+    "id": "barre-6",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+    ],
+    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
+    "dit": "une chaîne en direct garde un vide pour une fin qu’elle n’a pas"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
+   "libs/ui/playback/src/lib/player-controls/player-timeline.component.ts"
+  ]
  }
 }
