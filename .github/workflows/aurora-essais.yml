@@ -1,6 +1,6 @@
 name: 'Aurora — tous les essais'
 
-# UN ESSAI DE LA 8, SUR SA BRANCHE SEULE (25 déc. 2026 ; Hugo #2877) : pourquoi trois projets d'essais durent 200 à 250 s. Il ne remplace pas le workflow.
+# UN ESSAI DE LA 8, SUR SA BRANCHE SEULE (25 déc. 2026 ; Hugo #2877) : le disque tout prêt, monté sans lettre. Il ne remplace pas le workflow.
 on:
     push:
         branches:
@@ -17,19 +17,18 @@ env:
     NX_SKIP_NX_CACHE: true
     NX_NO_CLOUD: true
     NX_DAEMON: false
+    PLAYWRIGHT_BROWSERS_PATH: '0'
+    COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
 
 jobs:
-    lents:
-        name: Les plus longs (${{ matrix.projet }})
+    faire:
+        name: Faire le disque (${{ matrix.facon }})
         runs-on: windows-latest
-        timeout-minutes: 40
+        timeout-minutes: 30
         strategy:
             fail-fast: false
             matrix:
-                include:
-                    - { projet: electron-backend, tranche: 1 }
-                    - { projet: portal-xtream-feature, tranche: 2 }
-                    - { projet: ui-playback, tranche: 6 }
+                facon: [dossier]
         steps:
             - uses: actions/checkout@v7
 
@@ -42,33 +41,75 @@ jobs:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
 
-            - name: Install Dependencies
-              run: pnpm install --frozen-lockfile
+            - name: Le faire
+              run: node .github/scripts/aurora-prepa.mjs faire
+
+            - name: Le garder
+              uses: actions/cache/save@v6
+              with:
+                  path: ${{ runner.temp }}/aurora-disque
+                  key: aurora-disque-essai-${{ matrix.facon }}-${{ github.run_id }}
+
+    monter:
+        name: S'en servir (${{ matrix.facon }})
+        needs: faire
+        if: ${{ !cancelled() }}
+        runs-on: windows-latest
+        timeout-minutes: 30
+        strategy:
+            fail-fast: false
+            matrix:
+                facon: [dossier]
+        env:
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Le disque rendu
+              uses: actions/cache/restore@v6
+              with:
+                  path: ${{ runner.temp }}/aurora-disque
+                  key: aurora-disque-essai-${{ matrix.facon }}-${{ github.run_id }}
+                  fail-on-cache-miss: true
+
+            - name: Le disque monté
+              run: node .github/scripts/aurora-prepa.mjs monter
+
+            - name: L'installation, déjà faite
+              run: node .github/scripts/aurora-prepa.mjs installer
+
+            - name: Dire les outils
+              shell: bash
+              run: |
+                  echo "::notice title=Les outils du disque ${{ matrix.facon }}::node $(node --version) ($(command -v node)) ; pnpm $(pnpm --version) ; nx $(pnpm exec nx --version | tr '\n' ' ') ; app $(cat node_modules/electron/dist/version) ; en plus : $(node .github/scripts/aurora-prepa.mjs dire)"
 
             - name: Install Chromium
               run: pnpm exec playwright install chromium
 
-            - name: Ce que jest a déjà traduit
-              uses: actions/cache/restore@v6
-              with:
-                  path: ${{ runner.temp }}/aurora-jest
-                  key: aurora-jest-essai-${{ matrix.tranche }}-51688448431
-
-            - name: Seul, trois façons
+            - name: Des essais vrais (Chromium, node, Angular, base)
               shell: bash
               run: |
-                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP" JEST_CACHE_DIRECTORY="$RUNNER_TEMP/aurora-jest"
-                  c=0; w=$(cygpath -m "$RUNNER_TEMP")
-                  jouer() { # <titre> [réglages de jest]
-                      local titre=$1 d r=0; shift
-                      d=$(date +%s)
-                      pnpm exec nx run "${{ matrix.projet }}:test" --output-style=static -- --json --outputFile="$w/lents.json" "$@" > verif.txt 2>&1 || r=$?
-                      sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -avE '^\{' | tail -40
-                      node .github/scripts/aurora-lents.mjs "$w/lents.json" "$titre" "$(( $(date +%s) - d ))" || r=1
-                      rm -f "$w/lents.json"
-                      [ "$r" = 0 ] || { c=1; echo "::warning title=$titre::code $r ; $(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |Unknown|Unrecognized|Error' | head -20 | cut -c1-240 | tr '\r\n' '  ')"; }
-                  }
-                  jouer "${{ matrix.projet }}, 3 ouvriers"
-                  jouer "${{ matrix.projet }}, 4 ouvriers" --maxWorkers=4
-                  jouer "${{ matrix.projet }}, 2 ouvriers" --maxWorkers=2
+                  export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
+                  c=0; NX_PROFILE=profil.json pnpm exec nx run-many --target=test --projects=services,m3u-utils,database,performance-tools,packaging --parallel=3 --output-style=static > verif.txt 2>&1 || c=$?
+                  sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -200
+                  [ "$c" = 0 ] || echo "::error title=Des essais tombent sur le disque ${{ matrix.facon }}::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |not ok|✖|Cannot find|EXDEV|EPERM|Error' | head -40 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+                  node .github/scripts/aurora-durees.mjs profil.json "Essais sur le disque ${{ matrix.facon }}"
+                  exit $c
+
+            - name: Le build, le cliquet et les contrôles
+              if: ${{ !cancelled() }}
+              shell: bash
+              run: |
+                  c=0; { pnpm exec nx run web:build --configuration=production --output-style=static && pnpm run perf:initial-bytes:check; } > verif.txt 2>&1 || c=$?
+                  [ "$c" = 0 ] || echo "::error title=Le build tombe sur le disque ${{ matrix.facon }}::$(sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE 'error|ERROR|FAIL|initialBytes|EPERM' | head -40 | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+                  node .github/scripts/aurora-controles.mjs || c=1
+                  exit $c
+
+            - name: Un essai d'écran dans Electron
+              if: ${{ !cancelled() }}
+              shell: bash
+              run: |
+                  c=0; pnpm nx run electron-backend-e2e:e2e --output-style=static -- src/aurora-downloads-tabs.e2e.ts --reporter=list > verif.txt 2>&1 || c=$?
+                  tail -60 verif.txt
+                  echo "::notice title=Un écran sur le disque ${{ matrix.facon }}::code $c ; $(sed 's/\x1b\[[0-9;]*m//g' verif.txt | tail -12 | cut -c1-200 | sed 's/%/%25/g' | tr '\r\n' '  ')"
                   exit $c

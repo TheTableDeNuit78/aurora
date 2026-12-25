@@ -41,7 +41,15 @@ function diskpart(lignes) {
 
 /** Au dossier, et là seulement : Windows donne une lettre à tout disque neuf, et le vrai chemin d'un module devenait « E:/.pnpm/… », sans
  *  « node_modules » dedans : jest et esbuild n'y trouvaient plus rxjs (run 51689192051). */
-const AU_DOSSIER = ['remove all noerr', `assign mount="${MODULES}"`];
+function sansLettre() {
+    for (let fois = 0; fois < 5; fois++) {
+        const vrai = path.resolve(realpathSync.native(MODULES));
+        if (vrai.toLowerCase() === path.resolve(MODULES).toLowerCase()) return;
+        if (!/^[A-Z]:\\$/i.test(vrai)) throw new Error(`le disque est monté ailleurs : « ${vrai} »`);
+        lancer(`mountvol ${vrai} /D`);
+    }
+    throw new Error('le disque garde une lettre');
+}
 
 /** Le vrai chemin d'un module, celui que lisent jest et esbuild, passe par node_modules : sinon le disque ne sert pas. */
 function verifierLeChemin() {
@@ -71,12 +79,12 @@ const GESTES = {
         diskpart([
             `create vdisk file="${DISQUE}" maximum=16384 type=expandable`,
             `select vdisk file="${DISQUE}"`,
-            'automount disable',
             'attach vdisk',
             'create partition primary',
             'format fs=ntfs label=modules quick',
-            ...AU_DOSSIER,
+            `assign mount="${MODULES}"`,
         ]);
+        sansLettre();
         sansDossierDeWindows();
         lancer('pnpm install --frozen-lockfile');
         // le téléchargement d'Electron rate parfois (run n° 47) : retenté
@@ -103,7 +111,8 @@ const GESTES = {
     monter() {
         if (!existsSync(DISQUE)) throw new Error(`${DISQUE} : pas rendu par le cache`);
         mkdirSync(MODULES, { recursive: true });
-        diskpart(['automount disable', `select vdisk file="${DISQUE}"`, 'attach vdisk', 'select partition 1', ...AU_DOSSIER]);
+        diskpart([`select vdisk file="${DISQUE}"`, 'attach vdisk', 'select partition 1', `assign mount="${MODULES}"`]);
+        sansLettre();
         sansDossierDeWindows();
         if (!existsSync(PRET)) throw new Error('le disque est monté, mais il n’est pas entier');
         verifierLeChemin();
