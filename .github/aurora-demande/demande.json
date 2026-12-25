@@ -1,52 +1,52 @@
 {
- "source": "1325fc9dac016f2010a1a9a855c12214e95aa57d",
+ "source": "5ead257b93da4704f827a411fbefcb7eef52b534",
  "lots": [
   "commit",
-  "pc-library-tab.component.spec.ts",
+  "channel-context-menu.component.spec.ts",
   "ecran.json"
  ],
- "base": "ea4f1283ab9e23ea74d3dc70152dbc788c4e5e32",
+ "base": "643137e683045568d0bd6255519b36722eba4000",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-images-star-wars.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "star-wars-liste.png",
-    "star-wars-fiche.png"
+    "menu-bord-tuile.png",
+    "menu-bord-ligne.png"
    ]
   }
  ],
  "fausses": [
   {
    "id": "ecran-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-images-star-wars.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "captures": "avant",
    "images": [
-    "star-wars-liste.png",
-    "star-wars-fiche.png"
+    "menu-bord-tuile.png",
+    "menu-bord-ligne.png"
    ],
-   "nom": "L’APP D’AVANT : ni affiche, ni fiche, et l’année du nom du fichier",
+   "nom": "L’APP D’AVANT : le menu d’une chaîne retourné par Material",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-images-star-wars.e2e.ts",
-    "de": 151,
-    "a": 173
+    "fichier": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
+    "de": 150,
+    "a": 152
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-images-star-wars.e2e.ts"
+   "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts"
   ]
  }
 }

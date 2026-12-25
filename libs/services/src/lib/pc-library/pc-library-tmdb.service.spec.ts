@@ -19,8 +19,6 @@ const DUNE = film('Dune', { year: 2021, tmdbId: 438631 });
 const DUNE_PAGE = {
     id: 438631,
     title: 'Dune : Première partie',
-    original_title: 'Dune',
-    release_date: '2021-09-15',
     overview: ' Paul Atréides part pour Arrakis. ',
     poster_path: '/dune.jpg',
     backdrop_path: '/sable.jpg',
@@ -95,8 +93,6 @@ describe('PcLibraryTmdbService', () => {
         expect(service.poster(DUNE)).toBe(`${IMAGES}/w500/dune.jpg`);
         expect(sheet()).toEqual({
             title: 'Dune : Première partie',
-            originalTitle: 'Dune',
-            year: 2021,
             posterUrl: `${IMAGES}/w500/dune.jpg`,
             backdropUrl: `${IMAGES}/w1280/sable.jpg`,
             plot: 'Paul Atréides part pour Arrakis.',
@@ -119,12 +115,10 @@ describe('PcLibraryTmdbService', () => {
         );
         const five = film('Fast and Furious 5', { year: 2011, tmdbId: 7 });
         service.poster(five);
-        expect(service.year(five)).toBe(2011);
         service.poster(film('Zodiac'));
         await settle();
 
         expect(service.poster(five)).toBe(`${IMAGES}/w500/dune.jpg`);
-        expect(service.year(five)).toBe(2021);
         expect(enrichMovie.mock.calls).toEqual([
             [{ tmdbId: 7, title: 'Fast and Furious 5', year: 2011 }],
             [{ title: 'Zodiac' }],
@@ -192,9 +186,7 @@ describe('PcLibraryTmdbService', () => {
     it('asks a series once, then the seasons of the disk alone, and leaves out a name that is only a number', async () => {
         enrichTv.mockResolvedValue({
             id: 95396,
-            name: 'Severance : Dissociation',
-            original_name: 'Severance',
-            first_air_date: '2022-02-17',
+            name: 'Severance',
             poster_path: '/severance.jpg',
             seasons: [{ season_number: 1 }, { season_number: 2 }],
         });
@@ -214,11 +206,7 @@ describe('PcLibraryTmdbService', () => {
         sheet();
         await settle();
         // Its page is here, its season is not yet: the page shows.
-        expect(sheet()).toMatchObject({
-            originalTitle: 'Severance',
-            posterUrl: `${IMAGES}/w500/severance.jpg`,
-            year: 2022,
-        });
+        expect(sheet()?.posterUrl).toBe(`${IMAGES}/w500/severance.jpg`);
         await settle();
 
         expect(sheet()?.episodes).toEqual({

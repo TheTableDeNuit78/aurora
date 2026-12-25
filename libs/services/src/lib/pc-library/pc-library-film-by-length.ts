@@ -11,12 +11,7 @@ import {
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
 import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
 import type { TmdbMovieDetails } from '../tmdb/tmdb.types';
-import {
-    pcLibraryAreNamesakes,
-    pcLibraryKinOf,
-    pcLibrarySaysWhole,
-    pcLibrarySoughtName,
-} from './pc-library-title-kin';
+import { pcLibraryKinOf, pcLibrarySoughtName } from './pc-library-title-kin';
 
 /** The file's length and TMDB's this close are one film's. */
 const SLACK_SECONDS = 3 * 60;
@@ -44,8 +39,6 @@ const isOlder = (
  * name, the only one as long as the file. None, or two, is no answer: no
  * picture is better than another film's. Two are told apart for a saga's first
  * film alone: « Scream 1 » is the oldest « Scream », if it is the nearest too.
- * The only one whose name the file says whole needs no length, unless another
- * one bears that name.
  */
 @Injectable({ providedIn: 'root' })
 export class PcLibraryFilmByLength {
@@ -62,8 +55,7 @@ export class PcLibraryFilmByLength {
             sought,
             this.runtime.appLanguage()
         );
-        // v6: a « nothing » of v5, kept 7 days, knew no name said whole.
-        const lookupKey = `title:${title.toLowerCase()}|year:${year ?? ''}|length:${durationSeconds}|v6`;
+        const lookupKey = `title:${title.toLowerCase()}|year:${year ?? ''}|length:${durationSeconds}|v5`;
         const kept = await this.cache.get('movie', lookupKey, language);
         const keptMs = kept?.tmdbId
             ? TMDB_MATCH_CACHE_TTL_MS
@@ -84,34 +76,24 @@ export class PcLibraryFilmByLength {
         // « Saw » is a film: 87 minutes do not make it « Saw 3D ».
         const candidates = same.length > 0 ? same : called('kin');
         // All of them, 20 at most: the last one may be a second one as long.
-        const pages = (
-            await Promise.all(candidates.map(({ id }) => this.page(id)))
-        ).filter((page): page is TmdbMovieDetails => !!page);
-        // So may a page that did not come.
-        if (pages.length < candidates.length) return null;
-        const [whole = null, ...alsoWhole] = pages.filter((page) =>
-            pcLibrarySaysWhole(title, page, page.belongs_to_collection?.name)
+        const pages = await Promise.all(
+            candidates.map(({ id }) => this.page(id))
         );
-        const byName =
-            whole &&
-            alsoWhole.length === 0 &&
-            !pages.some(
-                (page) => page !== whole && pcLibraryAreNamesakes(page, whole)
-            )
-                ? whole
-                : null;
+        // So may a page that did not come.
+        if (pages.includes(null)) return null;
         const slack = year ? SLACK_WITH_YEAR_SECONDS : SLACK_SECONDS;
         const gap = ({ runtime }: TmdbMovieDetails) =>
             runtime
                 ? Math.abs(runtime * 60 - durationSeconds)
                 : Number.POSITIVE_INFINITY;
         const [nearest = null, ...others] = pages
-            .filter((page) => gap(page) <= slack)
+            .filter(
+                (page): page is TmdbMovieDetails => !!page && gap(page) <= slack
+            )
             .sort((one, other) => gap(one) - gap(other));
         const isFirst =
             bare !== title && others.every((other) => isOlder(nearest, other));
-        const byLength = others.length === 0 || isFirst ? nearest : null;
-        const found = byName ?? byLength;
+        const found = others.length === 0 || isFirst ? nearest : null;
         keepTmdbRow(this.cache, {
             language,
             lookupKey,

@@ -110,7 +110,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         readonly rescan: jest.Mock;
     };
     let poster: jest.Mock;
-    let yearOf: jest.Mock;
 
     beforeEach(async () => {
         contents = signal<PcLibraryContents | null>(DISK);
@@ -122,7 +121,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             rescan: jest.fn(async () => true),
         };
         poster = jest.fn(() => null);
-        yearOf = jest.fn(({ year }: { year?: number }) => year);
         await TestBed.configureTestingModule({
             imports: [
                 PcLibraryTabComponent,
@@ -138,10 +136,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                         contents,
                     },
                 },
-                {
-                    provide: PcLibraryTmdbService,
-                    useValue: { poster, year: yearOf },
-                },
+                { provide: PcLibraryTmdbService, useValue: { poster } },
             ],
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
@@ -224,12 +219,9 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         expect(titles()).toEqual(['Le Bureau | À SUIVRE', 'Atypique | Vu']);
     });
 
-    it('asks TMDB for the drawn films without a picture of their own, by title, year and length, and tells their year', async () => {
+    it('asks TMDB for the drawn films without a picture of their own, by title, year and length', async () => {
         poster.mockImplementation(({ key }: { key: string }) =>
             key === 'f-dune' ? 'https://image.test/dune.jpg' : null
-        );
-        yearOf.mockImplementation(({ key }: { key: string }) =>
-            key === 'f-dune' ? 2020 : 2001
         );
         const byNameAlone = jest.spyOn(
             TestBed.inject(TmdbCardPostersService),
@@ -256,11 +248,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         expect(
             new Set(poster.mock.calls.map(([{ key }]) => key as string))
         ).toEqual(new Set(['f-dune', 'f-amelie']));
-        expect(titles()).toEqual([
-            'Dune (2020)',
-            'Amélie (2001) | Vu',
-            'Éléphant blanc',
-        ]);
     });
 
     it('finds a title without its accents, in both kinds, and says when nothing has that name', async () => {

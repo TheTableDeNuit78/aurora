@@ -13,21 +13,14 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 
 /**
  * A film or a series of « Mes fichiers » as a card of Films or Séries. No
- * `xtream_id`: it is of no account, and has no star. `yearOf` is read when the
- * card is drawn, as its poster (`withPcLibraryPoster`).
+ * `xtream_id`: it is of no account, and has no star.
  */
-export function pcLibraryCard(
-    title: PcLibraryTitle,
-    yearOf: () => number | undefined
-): GridListItem {
+export function pcLibraryCard(title: PcLibraryTitle): GridListItem {
     return {
         id: title.key,
         // Its name alone would take another film's poster.
         ownPosterOnly: true,
-        get title() {
-            const year = yearOf();
-            return year ? `${title.title} (${year})` : title.title;
-        },
+        title: title.year ? `${title.title} (${title.year})` : title.title,
         ...(title.kind === 'film' ? filmState(title) : seriesState(title)),
     };
 }

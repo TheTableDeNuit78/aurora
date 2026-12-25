@@ -1,336 +1,337 @@
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
-index d274ef94e8..4346ba2979 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
-@@ -13,21 +13,14 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
- 
- /**
-  * A film or a series of « Mes fichiers » as a card of Films or Séries. No
-- * `xtream_id`: it is of no account, and has no star. `yearOf` is read when the
-- * card is drawn, as its poster (`withPcLibraryPoster`).
-+ * `xtream_id`: it is of no account, and has no star.
-  */
--export function pcLibraryCard(
--    title: PcLibraryTitle,
--    yearOf: () => number | undefined
--): GridListItem {
-+export function pcLibraryCard(title: PcLibraryTitle): GridListItem {
-     return {
-         id: title.key,
-         // Its name alone would take another film's poster.
-         ownPosterOnly: true,
--        get title() {
--            const year = yearOf();
--            return year ? `${title.title} (${year})` : title.title;
--        },
-+        title: title.year ? `${title.title} (${title.year})` : title.title,
-         ...(title.kind === 'film' ? filmState(title) : seriesState(title)),
-     };
- }
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html
-index 0c225f76db..28b7959fa8 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html
-@@ -36,7 +36,7 @@
-                         | translate: { size: sizeText(file.sizeBytes) }
-                 }}</app-meta-chip>
-             }
--            @if (tmdb()?.year ?? shown.year; as year) {
-+            @if (shown.year; as year) {
-                 <app-meta-chip>{{ year }}</app-meta-chip>
-             }
-             @if (durationLabel(); as duration) {
-diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
-index 93db3c21bb..5e7241b73c 100644
---- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
-+++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
-@@ -134,18 +134,16 @@ export class PcLibraryTabComponent {
-         },
-     ]);
-     protected readonly cards = computed<GridListItem[]>(() =>
--        this.matching()[this.kind()].map((title) => {
--            const { posterUrl, year } = title;
--            const asked = pcLibraryTmdbTitle(title);
--            // Both read when the card is drawn: a disk of a thousand films
--            // asks for those on the screen, without a picture beside them.
--            return withPcLibraryPoster(
--                pcLibraryCard(title, () =>
--                    posterUrl ? year : this.tmdb.year(asked)
--                ),
--                () => posterUrl ?? this.tmdb.poster(asked)
--            );
--        })
-+        this.matching()[this.kind()].map((title) =>
-+            withPcLibraryPoster(
-+                pcLibraryCard(title),
-+                // Read when the card is drawn: a disk of a thousand films
-+                // asks for those on the screen.
-+                () =>
-+                    title.posterUrl ??
-+                    this.tmdb.poster(pcLibraryTmdbTitle(title))
-+            )
-+        )
-     );
-     protected readonly total = computed(() => {
-         const files = this.files();
-diff --git a/libs/services/src/lib/pc-library/pc-library-film-by-length.ts b/libs/services/src/lib/pc-library/pc-library-film-by-length.ts
-index c21728595a..ca6a3d4d64 100644
---- a/libs/services/src/lib/pc-library/pc-library-film-by-length.ts
-+++ b/libs/services/src/lib/pc-library/pc-library-film-by-length.ts
-@@ -11,12 +11,7 @@ import {
- import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
- import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
- import type { TmdbMovieDetails } from '../tmdb/tmdb.types';
--import {
--    pcLibraryAreNamesakes,
--    pcLibraryKinOf,
--    pcLibrarySaysWhole,
--    pcLibrarySoughtName,
--} from './pc-library-title-kin';
-+import { pcLibraryKinOf, pcLibrarySoughtName } from './pc-library-title-kin';
- 
- /** The file's length and TMDB's this close are one film's. */
- const SLACK_SECONDS = 3 * 60;
-@@ -44,8 +39,6 @@ const isOlder = (
-  * name, the only one as long as the file. None, or two, is no answer: no
-  * picture is better than another film's. Two are told apart for a saga's first
-  * film alone: « Scream 1 » is the oldest « Scream », if it is the nearest too.
-- * The only one whose name the file says whole needs no length, unless another
-- * one bears that name.
-  */
- @Injectable({ providedIn: 'root' })
- export class PcLibraryFilmByLength {
-@@ -62,8 +55,7 @@ export class PcLibraryFilmByLength {
-             sought,
-             this.runtime.appLanguage()
-         );
--        // v6: a « nothing » of v5, kept 7 days, knew no name said whole.
--        const lookupKey = `title:${title.toLowerCase()}|year:${year ?? ''}|length:${durationSeconds}|v6`;
-+        const lookupKey = `title:${title.toLowerCase()}|year:${year ?? ''}|length:${durationSeconds}|v5`;
-         const kept = await this.cache.get('movie', lookupKey, language);
-         const keptMs = kept?.tmdbId
-             ? TMDB_MATCH_CACHE_TTL_MS
-@@ -84,34 +76,24 @@ export class PcLibraryFilmByLength {
-         // « Saw » is a film: 87 minutes do not make it « Saw 3D ».
-         const candidates = same.length > 0 ? same : called('kin');
-         // All of them, 20 at most: the last one may be a second one as long.
--        const pages = (
--            await Promise.all(candidates.map(({ id }) => this.page(id)))
--        ).filter((page): page is TmdbMovieDetails => !!page);
--        // So may a page that did not come.
--        if (pages.length < candidates.length) return null;
--        const [whole = null, ...alsoWhole] = pages.filter((page) =>
--            pcLibrarySaysWhole(title, page, page.belongs_to_collection?.name)
-+        const pages = await Promise.all(
-+            candidates.map(({ id }) => this.page(id))
-         );
--        const byName =
--            whole &&
--            alsoWhole.length === 0 &&
--            !pages.some(
--                (page) => page !== whole && pcLibraryAreNamesakes(page, whole)
--            )
--                ? whole
--                : null;
-+        // So may a page that did not come.
-+        if (pages.includes(null)) return null;
-         const slack = year ? SLACK_WITH_YEAR_SECONDS : SLACK_SECONDS;
-         const gap = ({ runtime }: TmdbMovieDetails) =>
-             runtime
-                 ? Math.abs(runtime * 60 - durationSeconds)
-                 : Number.POSITIVE_INFINITY;
-         const [nearest = null, ...others] = pages
--            .filter((page) => gap(page) <= slack)
-+            .filter(
-+                (page): page is TmdbMovieDetails => !!page && gap(page) <= slack
-+            )
-             .sort((one, other) => gap(one) - gap(other));
-         const isFirst =
-             bare !== title && others.every((other) => isOlder(nearest, other));
--        const byLength = others.length === 0 || isFirst ? nearest : null;
--        const found = byName ?? byLength;
-+        const found = others.length === 0 || isFirst ? nearest : null;
-         keepTmdbRow(this.cache, {
-             language,
-             lookupKey,
-diff --git a/libs/services/src/lib/pc-library/pc-library-title-kin.ts b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
-index 29024a7a73..49c9e7a113 100644
---- a/libs/services/src/lib/pc-library/pc-library-title-kin.ts
-+++ b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
-@@ -4,8 +4,6 @@ interface ReadName {
-     readonly numbers: readonly number[];
-     /** Its only number stands between words: « Mission Impossible 4 Ghost Protocol ». */
-     readonly subtitled: boolean;
--    /** A number is said to be one: « épisode I ». */
--    readonly episode: boolean;
- }
- 
- /** What a film TMDB proposes is called. */
-@@ -20,8 +18,6 @@ const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
- const PART = /^(?:episode|chapitre|chapter)$/;
- /** « Fast and Furious », « Fast & Furious ». */
- const AND = /^(?:and|et)$/;
--/** What TMDB adds to a saga's name: « Star Wars - Saga ». */
--const SAGA = /^(?:saga|collection)$/;
- 
- /**
-  * « 5 », « V »: the number of a film. A letter alone is one at the end of the
-@@ -47,24 +43,20 @@ function read(name: string): ReadName {
-     const words: string[] = [];
-     const numbers: number[] = [];
-     let before = 0;
--    let episode = false;
-     all.forEach((word, at) => {
-         const number = numberOf(all, at);
-         if (number !== null) {
-             numbers.push(number);
-             before = words.length;
--            episode ||= at > 0 && PART.test(all[at - 1]);
-         } else if (!PART.test(word) && !AND.test(word)) words.push(word);
-     });
-     const subtitled =
-         numbers.length === 1 && before > 0 && words.length > before;
--    return { episode, numbers, subtitled, words };
-+    return { numbers, subtitled, words };
- }
- 
--const sameWords = (
--    one: Pick<ReadName, 'words'>,
--    other: Pick<ReadName, 'words'>
--): boolean => one.words.join('') === other.words.join('');
-+const sameWords = (one: ReadName, other: ReadName): boolean =>
-+    one.words.join('') === other.words.join('');
- 
- /** Whole words of `long`, in a row: « ch'tis » is « chtis », « saw » not « chainsaw ». */
- function holds(long: ReadName, short: ReadName): boolean {
-@@ -79,9 +71,6 @@ function holds(long: ReadName, short: ReadName): boolean {
-     });
- }
- 
--const namesOf = ({ original_title, title }: ProposedFilm): ReadName[] =>
--    [title, original_title].filter((name): name is string => !!name).map(read);
--
- const share = (some: readonly number[], others: readonly number[]): boolean =>
-     some.some((number) => others.includes(number));
- 
-@@ -95,8 +84,7 @@ const share = (some: readonly number[], others: readonly number[]): boolean =>
-  *   Ghost Protocol » is « Mission: Impossible - Ghost Protocol »;
-  * - `null`: another film, by its name, its number or its year.
-  *
-- * It proves nothing alone: the length does (`PcLibraryFilmByLength`), or a
-- * name said whole (`pcLibrarySaysWhole`).
-+ * It proves nothing alone: the length does (`pcLibraryFilmByLength`).
-  */
- export function pcLibraryKinOf(
-     { title, year }: { readonly title: string; readonly year?: number },
-@@ -107,7 +95,9 @@ export function pcLibraryKinOf(
-         if (!(Math.abs(released - year) <= 1)) return null;
-     }
-     const file = read(title);
--    const names = namesOf(film);
-+    const names = [film.title, film.original_title]
-+        .filter((name): name is string => !!name)
-+        .map(read);
-     const numbered = file.numbers.length > 0;
-     const isFirst = file.numbers.length === 1 && file.numbers[0] === 1;
-     if (
-@@ -137,44 +127,6 @@ export function pcLibraryKinOf(
-     return isKin ? 'kin' : null;
- }
- 
--/**
-- * Whether a file's name says all of a film's, its number aside: « Star Wars La
-- * Menace fantôme » is « Star Wars, épisode I - La Menace fantôme », and « Star
-- * Wars L'Empire contre-attaque » the film of that title in the saga « Star
-- * Wars ». Asked of the films `pcLibraryKinOf` keeps: a number the file writes
-- * is theirs. Such a name proves the film alone, as the very name does: TMDB's
-- * length was 3 to 11 minutes away from these files.
-- */
--export function pcLibrarySaysWhole(
--    title: string,
--    film: ProposedFilm,
--    saga = ''
--): boolean {
--    const file = read(title);
--    const sagaWords = read(saga).words.filter((word) => !SAGA.test(word));
--    return namesOf(film).some((name) =>
--        name.numbers.length > 0
--            ? name.episode && name.subtitled && sameWords(name, file)
--            : sagaWords.length > 0 &&
--              sameWords({ words: [...sagaWords, ...name.words] }, file)
--    );
--}
--
--/**
-- * Whether two films bear one name, their numbers aside. « James Bond Casino
-- * Royale » says whole the one of 2006, in the saga: it may be that of 1967,
-- * which is in none.
-- */
--export function pcLibraryAreNamesakes(
--    one: ProposedFilm,
--    other: ProposedFilm
--): boolean {
--    const names = namesOf(other);
--    return namesOf(one).some((name) =>
--        names.some((another) => sameWords(name, another))
--    );
--}
--
- /** What TMDB is asked: a saga's first film bears no « 1 » there. */
- export function pcLibrarySoughtName(title: string): string {
-     return title.replace(/ (?:I|1)$/i, '');
-diff --git a/libs/services/src/lib/pc-library/pc-library-tmdb-page.ts b/libs/services/src/lib/pc-library/pc-library-tmdb-page.ts
-index cf6a61b59e..211a2058fc 100644
---- a/libs/services/src/lib/pc-library/pc-library-tmdb-page.ts
-+++ b/libs/services/src/lib/pc-library/pc-library-tmdb-page.ts
-@@ -1,7 +1,6 @@
--import {
--    type DownloadMetadataPerson,
--    extractYear,
--    type PcLibraryFile,
-+import type {
-+    DownloadMetadataPerson,
-+    PcLibraryFile,
- } from '@iptvnator/shared/interfaces';
- import { isGenericEpisodeTitle } from '@iptvnator/shared/tmdb';
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+index ad6df17c57..3ce410ed7b 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts
+@@ -1,6 +1,12 @@
++import { ViewportRuler } from '@angular/cdk/scrolling';
  import {
-@@ -63,9 +62,6 @@ export type PcLibraryTmdbEpisodes = Readonly<
- /** What TMDB says of a title; a field it does not know is absent. */
- export interface PcLibraryTmdb {
-     readonly title?: string;
--    readonly originalTitle?: string;
--    /** Of its first release, or of a series' first episode. */
--    readonly year?: number;
-     readonly posterUrl?: string;
-     readonly backdropUrl?: string;
-     readonly plot?: string;
-@@ -133,13 +129,6 @@ export function pcLibraryTmdbPage(
-             .filter((season): season is number => season !== undefined),
-         shown: filled({
-             title: said(kind === 'film' ? film.title : series.name),
--            originalTitle: said(
--                kind === 'film' ? film.original_title : series.original_name
--            ),
--            year:
--                extractYear(
--                    kind === 'film' ? film.release_date : series.first_air_date
--                ) ?? undefined,
-             posterUrl: tmdbPosterUrl(details.poster_path) ?? undefined,
-             backdropUrl: tmdbBackdropUrl(details.backdrop_path) ?? undefined,
-             plot: said(details.overview),
-diff --git a/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts b/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
-index 488997d3aa..8e2edfd359 100644
---- a/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
-+++ b/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
-@@ -74,11 +74,6 @@ export class PcLibraryTmdbService {
-         return this.page(title, false)?.shown.posterUrl ?? null;
++    afterNextRender,
+     ChangeDetectionStrategy,
++    ChangeDetectorRef,
+     Component,
++    DOCUMENT,
++    inject,
++    Injector,
+     input,
+     output,
+     signal,
+@@ -19,7 +25,23 @@ import type {
+     PortalCatalogHiddenTitles,
+     PortalCatalogTitleLists,
+ } from '@iptvnator/portal/shared/util';
+-import { injectMenuAtPointer } from '@iptvnator/ui/components';
++
++/**
++ * C86 A (Hugo, 19 Nov 2026 at 17:50): the old menu's margins, kept on this
++ * menu's real size. It stopped 20px from the right edge (`ContextMenu.tsx:59`,
++ * `innerWidth − 220` for its 200px). At the bottom it kept room for a guessed
++ * `n × 36 + 12` (`:60`) around rows of 35.5px in a 10px frame: 2 + n / 2 px
++ * left over, 3.5px under a series' three rows, 5px under a film's six — 4px,
++ * as Hugo chose, is within 1px of both.
++ */
++export const CARD_MENU_RIGHT_MARGIN_PX = 20;
++export const CARD_MENU_BOTTOM_MARGIN_PX = 4;
++
++/**
++ * Where a window smaller than the menu leaves it: the old menu's floor at
++ * the left and top (`ContextMenu.tsx:59-60`, `Math.max(8, …)`).
++ */
++export const CARD_MENU_EDGE_PX = 8;
+ 
+ /**
+  * The right-click menu of a Films or Series card: the old card's menu
+@@ -33,8 +55,7 @@ import { injectMenuAtPointer } from '@iptvnator/ui/components';
+  * lists' menu does (`channel-context-menu`); where the facade can hide
+  * nothing (Live, Stalker), the native menu stays. It is drawn as the old
+  * `.ctxMenu` (C80 B, Hugo, 19 Nov 2026 at 16:25), through its panel's class,
+- * and near an edge it stays at the pointer as the old one did (C83 B,
+- * `injectMenuAtPointer`).
++ * and near an edge it stays at the pointer as the old one did (C83 B).
+  */
+ @Component({
+     selector: 'app-catalog-card-menu',
+@@ -169,13 +190,16 @@ export class CatalogCardMenuComponent {
+     /** « Télécharger »: the page opens the film, which downloads itself. */
+     readonly downloadRequested = output<Record<string, unknown>>();
+ 
++    protected readonly position = signal({ x: '0px', y: '0px' });
+     /** The card the menu was opened on; kept while the menu closes. */
+     protected readonly item = signal<Record<string, unknown> | null>(null);
+     private readonly trigger = viewChild.required(MatMenuTrigger);
+     private readonly menu = viewChild.required(MatMenu);
+-    private readonly atPointer = injectMenuAtPointer(this.trigger, this.menu);
+-    protected readonly position = this.atPointer.position;
+     private readonly toast = injectHiddenTitleToast();
++    private readonly changeDetector = inject(ChangeDetectorRef);
++    private readonly injector = inject(Injector);
++    private readonly document = inject(DOCUMENT);
++    private readonly viewport = inject(ViewportRuler);
+ 
+     /** Opens at the card the grid names, replacing a menu still open. */
+     open(request: GridCardMenuRequest): void {
+@@ -184,8 +208,71 @@ export class CatalogCardMenuComponent {
+         this.item.set(request.item);
+         // Asked for now, it is there once the pointer reaches its row.
+         this.actions()?.prepareLink?.(request.item);
+-        // Its rows are this card's before the menu opens (it renders them).
+-        this.atPointer.open(request);
++        this.position.set({
++            x: `${request.clientX}px`,
++            y: `${request.clientY}px`,
++        });
++        // Without a zone the view renders a frame later: render the card's
++        // rows and move the anchor now, so the menu opens on them, at the
++        // pointer (it opened on the card before, « Hide » alone).
++        this.changeDetector.detectChanges();
++        const trigger = this.trigger();
++        if (trigger.menuOpen) trigger.closeMenu();
++        queueMicrotask(() => {
++            this.trigger().openMenu();
++            // Material places it once the page has rendered, before the
++            // paint: right after that, put it back at the pointer (C83 B).
++            afterNextRender(() => this.keepAtPointer(request), {
++                injector: this.injector,
++            });
++        });
++    }
++
++    /**
++     * C83 B (Hugo, 19 Nov 2026 at 17:12): near an edge, the old menu stayed
++     * at the pointer and only slid up, or left, just enough to fit the window
++     * (`ContextMenu.tsx:57-66`, on a guessed size); Material turns it over,
++     * above or before the pointer. Read where Material put it (its real
++     * size), move the anchor so the same side lands where the old menu
++     * would be, and let Material place it again on that side. Where neither
++     * side is at the pointer (a window smaller than the menu, which Material
++     * pushes in), its place stays.
++     */
++    private keepAtPointer({ clientX, clientY }: GridCardMenuRequest): void {
++        const trigger = this.trigger();
++        const pane = this.document
++            .getElementById(this.menu().panelId)
++            ?.closest('.cdk-overlay-pane');
++        if (!trigger.menuOpen || !pane) return;
++        const box = pane.getBoundingClientRect();
++        const near = (a: number, b: number) => Math.abs(a - b) < 1;
++        const after = near(box.left, clientX);
++        const below = near(box.top, clientY);
++        if (!(after || near(box.right, clientX))) return;
++        if (!(below || near(box.bottom, clientY))) return;
++        const { width, height } = this.viewport.getViewportSize();
++        const left = Math.min(
++            clientX,
++            Math.max(
++                CARD_MENU_EDGE_PX,
++                width - CARD_MENU_RIGHT_MARGIN_PX - box.width
++            )
++        );
++        const top = Math.min(
++            clientY,
++            Math.max(
++                CARD_MENU_EDGE_PX,
++                height - CARD_MENU_BOTTOM_MARGIN_PX - box.height
++            )
++        );
++        // Material holds the side it chose: the menu's left or right edge on
++        // the anchor, and its top or bottom.
++        const x = after ? left : left + box.width;
++        const y = below ? top : top + box.height;
++        if (near(x, clientX) && near(y, clientY)) return;
++        this.position.set({ x: `${x}px`, y: `${y}px` });
++        this.changeDetector.detectChanges();
++        trigger.updatePosition();
      }
  
--    /** For a card too: the file's own year while TMDB says none. */
--    year(title: PcLibraryTmdbTitle): number | undefined {
--        return this.page(title, false)?.shown.year ?? title.year;
--    }
--
      /**
-      * Whether the title's page has had no answer yet: its sheet keeps the
-      * place of what is coming.
+diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
+index d4989e65b6..3b0cf3b056 100644
+--- a/libs/ui/components/src/index.ts
++++ b/libs/ui/components/src/index.ts
+@@ -52,7 +52,6 @@ export * from './lib/watched-badge/watched-badge.component';
+ export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
+ export * from './lib/channel-scroll-focus/detour-scroll';
+ export * from './lib/scroll-position/create-scroll-position-preserver';
+-export * from './lib/menu-at-pointer/menu-at-pointer';
+ export * from './lib/menu-item-radio/menu-item-radio.directive';
+ export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';
+ export * from './lib/sheet-prefetch/sheet-prefetch.directive';
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.ts b/libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.ts
+index 2d6f28a6a8..e17cf491b8 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.ts
+@@ -4,19 +4,16 @@ import {
+     computed,
+     input,
+     output,
++    signal,
+     viewChild,
+ } from '@angular/core';
+ import { MatDividerModule } from '@angular/material/divider';
+ import { MatIconModule } from '@angular/material/icon';
+-import { MatMenu, MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
++import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
+ import { TranslatePipe } from '@ngx-translate/core';
+-import {
+-    injectMenuAtPointer,
+-    type MenuPoint,
+-} from '../../menu-at-pointer/menu-at-pointer';
+ 
+ /** The pointer position a context menu opens at. */
+-export type ChannelContextMenuPoint = MenuPoint;
++export type ChannelContextMenuPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+ 
+ /**
+  * The right-click menu of a channel row, shared by every channel list (M3U
+@@ -52,6 +49,7 @@ export class ChannelContextMenuComponent {
+     readonly hideChannel = output<void>();
+     readonly removeFromHistory = output<void>();
+ 
++    protected readonly position = signal({ x: '0px', y: '0px' });
+     protected readonly hasLeadingRows = computed(
+         () =>
+             this.showMapEpg() ||
+@@ -61,14 +59,19 @@ export class ChannelContextMenuComponent {
+     );
+ 
+     private readonly trigger = viewChild.required(MatMenuTrigger);
+-    private readonly menu = viewChild.required(MatMenu);
+-    /** Near an edge it stays at the pointer, as a card's menu (C83 B). */
+-    private readonly atPointer = injectMenuAtPointer(this.trigger, this.menu);
+-    protected readonly position = this.atPointer.position;
+ 
+     /** Opens the menu at the pointer, replacing a menu that is still open. */
+     open(point: ChannelContextMenuPoint): void {
+-        this.atPointer.open(point);
++        this.position.set({
++            x: `${point.clientX}px`,
++            y: `${point.clientY}px`,
++        });
++        const trigger = this.trigger();
++        if (trigger.menuOpen) {
++            trigger.closeMenu();
++        }
++        // The anchor moves with the position signal; open after it renders.
++        queueMicrotask(() => this.trigger().openMenu());
+     }
+ 
+     close(): void {
+diff --git a/libs/ui/components/src/lib/menu-at-pointer/menu-at-pointer.ts b/libs/ui/components/src/lib/menu-at-pointer/menu-at-pointer.ts
+deleted file mode 100644
+index 9c3afac99a..0000000000
+--- a/libs/ui/components/src/lib/menu-at-pointer/menu-at-pointer.ts
++++ /dev/null
+@@ -1,114 +0,0 @@
+-import { ViewportRuler } from '@angular/cdk/scrolling';
+-import {
+-    afterNextRender,
+-    ChangeDetectorRef,
+-    DOCUMENT,
+-    inject,
+-    Injector,
+-    type Signal,
+-    signal,
+-} from '@angular/core';
+-import type { MatMenu, MatMenuTrigger } from '@angular/material/menu';
+-
+-/** Where a menu was asked for: a right click, a long press, or the menu key. */
+-export type MenuPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+-
+-/**
+- * C86 A (Hugo, 19 Nov 2026 at 17:50): the old menu's margins, kept on the
+- * menu's real size. It stopped 20px from the right edge (`ContextMenu.tsx:59`,
+- * `innerWidth − 220` for its 200px). At the bottom it kept room for a guessed
+- * `n × 36 + 12` (`:60`) around rows of 35.5px in a 10px frame: 2 + n / 2 px
+- * left over, 3.5px under a series' three rows, 5px under a film's six — 4px,
+- * as Hugo chose, is within 1px of both.
+- */
+-const RIGHT_MARGIN_PX = 20;
+-const BOTTOM_MARGIN_PX = 4;
+-
+-/**
+- * Where a window smaller than the menu leaves it: the old menu's floor at
+- * the left and top (`ContextMenu.tsx:59-60`, `Math.max(8, …)`).
+- */
+-const EDGE_PX = 8;
+-
+-export interface MenuAtPointer {
+-    /** The place of the zero-size anchor the menu's trigger is on. */
+-    readonly position: Signal<{ readonly x: string; readonly y: string }>;
+-    /** Opens the menu at `point`, replacing one that is still open. */
+-    open(point: MenuPoint): void;
+-}
+-
+-/**
+- * A right click's menu, opened at the pointer and kept there near an edge of
+- * the window: a film's card, a channel's tile and row. Call it where the
+- * component's fields are made.
+- */
+-export function injectMenuAtPointer(
+-    trigger: () => MatMenuTrigger,
+-    menu: () => MatMenu
+-): MenuAtPointer {
+-    const changeDetector = inject(ChangeDetectorRef);
+-    const injector = inject(Injector);
+-    const document = inject(DOCUMENT);
+-    const viewport = inject(ViewportRuler);
+-    const position = signal({ x: '0px', y: '0px' });
+-    const place = (x: number, y: number) =>
+-        position.set({ x: `${x}px`, y: `${y}px` });
+-
+-    /**
+-     * C83 B (Hugo, 19 Nov 2026 at 17:12): near an edge, the old menu stayed
+-     * at the pointer and only slid up, or left, just enough to fit the window
+-     * (`ContextMenu.tsx:57-66`, on a guessed size); Material turns it over,
+-     * above or before the pointer. Read where Material put it (its real
+-     * size), move the anchor so the same side lands where the old menu
+-     * would be, and let Material place it again on that side. Where neither
+-     * side is at the pointer (a window smaller than the menu, which Material
+-     * pushes in), its place stays.
+-     */
+-    const keepAtPointer = ({ clientX, clientY }: MenuPoint): void => {
+-        const pane = document
+-            .getElementById(menu().panelId)
+-            ?.closest('.cdk-overlay-pane');
+-        if (!trigger().menuOpen || !pane) return;
+-        const box = pane.getBoundingClientRect();
+-        const near = (a: number, b: number) => Math.abs(a - b) < 1;
+-        const after = near(box.left, clientX);
+-        const below = near(box.top, clientY);
+-        if (!(after || near(box.right, clientX))) return;
+-        if (!(below || near(box.bottom, clientY))) return;
+-        const { width, height } = viewport.getViewportSize();
+-        const left = Math.min(
+-            clientX,
+-            Math.max(EDGE_PX, width - RIGHT_MARGIN_PX - box.width)
+-        );
+-        const top = Math.min(
+-            clientY,
+-            Math.max(EDGE_PX, height - BOTTOM_MARGIN_PX - box.height)
+-        );
+-        // Material holds the side it chose: the menu's left or right edge on
+-        // the anchor, and its top or bottom.
+-        const x = after ? left : left + box.width;
+-        const y = below ? top : top + box.height;
+-        if (near(x, clientX) && near(y, clientY)) return;
+-        place(x, y);
+-        changeDetector.detectChanges();
+-        trigger().updatePosition();
+-    };
+-
+-    return {
+-        position: position.asReadonly(),
+-        open(point) {
+-            place(point.clientX, point.clientY);
+-            // Without a zone the view renders a frame later: render the rows
+-            // and move the anchor now, so the menu opens on them, at the
+-            // pointer (it opened on the card before, « Hide » alone).
+-            changeDetector.detectChanges();
+-            if (trigger().menuOpen) trigger().closeMenu();
+-            queueMicrotask(() => {
+-                trigger().openMenu();
+-                // Material places it once the page has rendered, before the
+-                // paint: right after that, put it back at the pointer (C83 B).
+-                afterNextRender(() => keepAtPointer(point), { injector });
+-            });
+-        },
+-    };
+-}

@@ -304,6 +304,15 @@ export function lancer(titre, programme, args, options = {}) {
 /** L'essai ouvre-t-il le serveur du téléphone ? La demande le dit, ou son texte : oublié, « hosted-server-start » n'existe jamais (04:34, 23 déc.). */
 export const veutTelephone = (x) =>
     Boolean(x.telephone) || (x.sorte === 'electron' && existsSync(x.e2e) && /hosted-server/.test(readFileSync(x.e2e, 'utf8')));
+/** Windows tient un fichier un instant (la machine de GitHub, pas le code) : deux fois le 25 déc. 2026, une panne et un faux rouge (la 5). */
+export const bloque = (texte) => /\bEBUSY\b/.test(texte ?? '');
+let bloqueDit = false;
+/** Le dit au journal, et une seule fois sur la page du run : GitHub garde dix avertissements par étape, la suite d'un rouge en prend neuf. */
+export function direBloque(quoi) {
+    console.log(`EBUSY, un fichier bloqué un instant : ${quoi}, rejoué une fois`);
+    if (!bloqueDit) annoter('warning', 'Fichier bloqué un instant (EBUSY)', `${quoi} : rejoué une fois, le second résultat juge`);
+    bloqueDit = true;
+}
 /** Bâtit ce que la sorte demande ; rend null, ou la raison de l'échec. */
 function batir(sorte, telephone) {
     const cibles = sorte === 'web' ? [] : ['electron-backend:build-e2e'];
@@ -311,9 +320,14 @@ function batir(sorte, telephone) {
     if (sorte === 'electron' && telephone) cibles.push('web:build-hosted');
     for (const c of cibles) {
         // AURORA_VOIE_NX : un faux nx, pour l'essai de ce fichier
-        const r = process.env.AURORA_VOIE_NX
+        const une = () => process.env.AURORA_VOIE_NX
             ? lancer(c, process.execPath, [process.env.AURORA_VOIE_NX, c])
             : lancer(c, `pnpm exec nx run ${c} --output-style=static`, [], { shell: true });
+        let r = une();
+        if (r.code !== 0 && !r.coupe && bloque(r.texte)) {
+            direBloque(c);
+            r = une();
+        }
         if (r.code !== 0) {
             const l = r.texte.split('\n').filter((x) => /error TS\d+|\[ERROR\]|✘|(^|\W)(Type|Syntax|Reference)?Error:/.test(x)).slice(0, 6);
             return `${c} ne se bâtit pas (${r.coupe ? `COUPÉ à ${r.coupe} min` : `code ${r.code}`}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
