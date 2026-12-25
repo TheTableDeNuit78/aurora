@@ -30,21 +30,11 @@ const SHEETS: readonly Type<unknown>[] = [
  * of the programmes it replaces stay; the answer lets them go.
  */
 export function holdEpgGuideStyles(renderers: RendererFactory2): () => void {
-    const hold = (sheets: readonly Type<unknown>[]) => {
-        const held = sheets.map((component) =>
-            renderers.createRenderer(
-                document.createElement('div'),
-                (component as unknown as { ɵcmp: RendererType2 }).ɵcmp
-            )
-        );
-        return () => held.splice(0).forEach((renderer) => renderer.destroy());
-    };
-    let release = hold(SHEETS);
-    (globalThis as { __f7Feuilles?: (which: number) => void }).__f7Feuilles = (
-        which
-    ) => {
-        release();
-        release = hold([[], SHEETS.slice(0, 4), SHEETS][which]);
-    };
-    return () => release();
+    const held = SHEETS.map((component) =>
+        renderers.createRenderer(
+            document.createElement('div'),
+            (component as unknown as { ɵcmp: RendererType2 }).ɵcmp
+        )
+    );
+    return () => held.splice(0).forEach((renderer) => renderer.destroy());
 }

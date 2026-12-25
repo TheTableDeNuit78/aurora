@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-styles.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-styles.ts
+index 830a110..3db3ec2 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-styles.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-styles.ts
+@@ -14,7 +14,6 @@ const SHEETS: readonly Type<unknown>[] = [
+     EpgGuideNowPlayingComponent,
+     EpgGuideComponent,
+     EpgGuideToolbarComponent,
+-    EpgGuideRowComponent,
+     // The channel's programmes, which leave when it opens and come back after.
+     EpgListViewComponent,
+     EpgListViewRowComponent,
