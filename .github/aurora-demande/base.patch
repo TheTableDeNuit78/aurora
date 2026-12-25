@@ -1,119 +1,192 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts b/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
-index d98ec14d1..adc3ed789 100644
---- a/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts
-@@ -19,8 +19,8 @@ import { navigateWithinWorkspace } from './workspace-route.e2e-support';
- // network: « Watch without internet » heads the home page with the finished
- // downloads whose file is there, the newest first; one click plays the file
- // in the app's own player, on its offline sheet (idea 130: the main process's
--// DOWNLOADS_OPEN_FILE_HERE), « Back » closes it, then comes home; the network
--// back, the rail goes.
-+// DOWNLOADS_OPEN_FILE_HERE), and « Back » comes home; the network back, the
-+// rail goes.
- // ---------------------------------------------------------------------------
- 
- const film: ElectronDownloadItem = {
-@@ -175,24 +175,15 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
- 
-         const url = page.url();
-         const player = page.locator('app-portal-inline-player');
--        // One level at a time, as on a film's own sheet: « Back » closes the
--        // player and keeps the sheet, then comes home.
--        const comeHome = async (sheet: string) => {
--            const back = page.getByTestId('workspace-header-back');
--            await back.click();
--            await expect(player).toHaveCount(0);
--            expect(page.url()).toContain(sheet);
--            await back.click();
--            await expect(cards).toHaveCount(2);
--            expect(page.url()).toBe(url);
--        };
-         await cards.nth(0).click();
-         await expect(player).toBeVisible();
-         expect(page.url()).toContain('/workspace/downloads/2');
-         await expect
-             .poll(() => playedFiles(app))
-             .toEqual(['/fictional/downloads/city-lights.mp4']);
--        await comeHome('/workspace/downloads/2');
-+        await page.getByTestId('workspace-header-back').click();
-+        await expect(cards).toHaveCount(2);
-+        expect(page.url()).toBe(url);
-         // The keyboard too.
-         await cards.nth(1).focus();
-         await page.keyboard.press('Enter');
-@@ -203,7 +194,8 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
-                 '/fictional/downloads/city-lights.mp4',
-                 '/fictional/downloads/observatory.mp4',
-             ]);
--        await comeHome('/workspace/downloads/1');
-+        await page.getByTestId('workspace-header-back').click();
-+        await expect(cards).toHaveCount(2);
- 
-         await setNetwork(page, true);
-         await expect(offline).toHaveCount(0, { timeout: 30_000 });
-diff --git a/apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts b/apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts
-index 04d7ba7ac..31127384f 100644
---- a/apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts
-+++ b/apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts
-@@ -307,10 +307,6 @@ test('disabled catalogs preserve playable saved items, resume progress, download
-         expect(local.from).toMatch(
-             /^http:\/\/127\.0\.0\.1:\d+\/film\/[\w-]{24}\/film\./
-         );
--        await page.screenshot({
--            path: test.info().outputPath('fiche-telechargee-lecture.png'),
--            animations: 'disabled',
--        });
-         await closeInlinePlayer(page);
-         await page.locator('[data-testid="movie-overflow"]').click();
-         await page.getByTestId('movie-play-outside').click();
-diff --git a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-index 6b2327972..b33d800cd 100644
---- a/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-+++ b/libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html
-@@ -7,9 +7,7 @@
-         [posterUrl]="posterUrl()"
-         [backdropUrl]="backdropUrl()"
-         [backLabel]="'DOWNLOADS.OFFLINE_DETAIL.BACK' | translate"
--        [playbackActive]="!!player.playback()"
-         (backClicked)="goBack()"
--        (closePlayerRequested)="player.close()"
-     >
-         <ng-template appDetailTags>
-             <app-meta-chip class="offline-detail__available">
-diff --git a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
-index 0c70ed9f9..1f93ec26c 100644
---- a/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
-+++ b/libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts
-@@ -58,7 +58,7 @@ export interface OfflinePlaybackState {
-     readonly fixture: ComponentFixture<DownloadOfflineDetailComponent>;
-     readonly navigation: { readonly resolveProviderTarget: jest.Mock };
-     readonly render: (items: DownloadItem[]) => Promise<void>;
--    readonly router: { readonly navigate: jest.Mock };
-+    readonly router: object;
- }
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
+index d274ef94e..4346ba297 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
+@@ -13,21 +13,14 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
  
  /**
-@@ -160,22 +160,9 @@ export function registerOfflinePlaybackCases(
-                 })
-             );
+  * A film or a series of « Mes fichiers » as a card of Films or Séries. No
+- * `xtream_id`: it is of no account, and has no star. `yearOf` is read when the
+- * card is drawn, as its poster (`withPcLibraryPoster`).
++ * `xtream_id`: it is of no account, and has no star.
+  */
+-export function pcLibraryCard(
+-    title: PcLibraryTitle,
+-    yearOf: () => number | undefined
+-): GridListItem {
++export function pcLibraryCard(title: PcLibraryTitle): GridListItem {
+     return {
+         id: title.key,
+         // Its name alone would take another film's poster.
+         ownPosterOnly: true,
+-        get title() {
+-            const year = yearOf();
+-            return year ? `${title.title} (${year})` : title.title;
+-        },
++        title: title.year ? `${title.title} (${title.year})` : title.title,
+         ...(title.kind === 'film' ? filmState(title) : seriesState(title)),
+     };
+ }
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html
+index 0c225f76d..28b7959fa 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html
+@@ -36,7 +36,7 @@
+                         | translate: { size: sizeText(file.sizeBytes) }
+                 }}</app-meta-chip>
+             }
+-            @if (tmdb()?.year ?? shown.year; as year) {
++            @if (shown.year; as year) {
+                 <app-meta-chip>{{ year }}</app-meta-chip>
+             }
+             @if (durationLabel(); as duration) {
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts
+index a954bcf1f..a904caf9d 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts
+@@ -334,11 +334,7 @@ describe('PcLibrarySheetComponent', () => {
+         awaited.set(true);
+         await open('alien', [
+             file('alien', { title: 'Alien' }),
+-            file('dune', {
+-                posterUrl: 'http://pc/dune.jpg',
+-                tmdbId: 438631,
+-                year: 2020,
+-            }),
++            file('dune', { posterUrl: 'http://pc/dune.jpg', tmdbId: 438631 }),
+         ]);
+         const waits = () =>
+             page().querySelector('[data-test-id="hero-pending-description"]');
+@@ -357,7 +353,6 @@ describe('PcLibrarySheetComponent', () => {
+         // Its button is there before TMDB is.
+         expect(waits()).not.toBeNull();
+         expect(said('pc-library-play')).toBe('Play');
+-        expect(text()).toContain('2020');
  
--            // The head folds away: the player has its place.
--            const sheet: HTMLElement = state().fixture.nativeElement;
--            const watching = () => sheet.querySelector('.shell-host--watch');
--            expect(watching()).not.toBeNull();
--            // Escape, as « Back »: the player closes, the sheet stays.
--            document.body.dispatchEvent(
--                new KeyboardEvent('keydown', {
--                    bubbles: true,
--                    cancelable: true,
--                    key: 'Escape',
--                })
--            );
-+            player()?.closed.emit();
-             await settle();
-             expect(player()).toBeUndefined();
--            expect(watching()).toBeNull();
--            expect(state().router.navigate).not.toHaveBeenCalled();
+         tmdb.set({
+             cast: [{ name: 'Timothée Chalamet', role: 'Paul' }],
+@@ -367,7 +362,6 @@ describe('PcLibrarySheetComponent', () => {
+             posterUrl: 'https://tmdb/dune.jpg',
+             rating: 7.8,
+             title: 'Dune : Première partie',
+-            year: 2021,
          });
+         awaited.set(false);
+         await settle();
+@@ -377,7 +371,6 @@ describe('PcLibrarySheetComponent', () => {
+             'Dune : Première partie'
+         );
+         for (const part of [
+-            '2021',
+             '2 h 35',
+             '7.8',
+             'Paul part pour Arrakis.',
+@@ -386,8 +379,6 @@ describe('PcLibrarySheetComponent', () => {
+         ]) {
+             expect(text()).toContain(part);
+         }
+-        // The year of the film, not the one its file's name got wrong.
+-        expect(text()).not.toContain('2020');
+         expect(
+             page().querySelector('img[src$="/dune.jpg"]')?.getAttribute('src')
+         ).toBe('http://pc/dune.jpg');
+@@ -398,7 +389,6 @@ describe('PcLibrarySheetComponent', () => {
+                 place: place(700, 9_300),
+                 posterUrl: 'http://pc/dune.jpg',
+                 tmdbId: 438631,
+-                year: 2020,
+             }),
+         ]);
+         await settle();
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
+index c533629ce..2efc595e9 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
+@@ -110,7 +110,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
+         readonly rescan: jest.Mock;
+     };
+     let poster: jest.Mock;
+-    let yearOf: jest.Mock;
  
-         it('plays all the same when no other device has its sheet, and says so (idea 174)', async () => {
+     beforeEach(async () => {
+         contents = signal<PcLibraryContents | null>(DISK);
+@@ -122,7 +121,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
+             rescan: jest.fn(async () => true),
+         };
+         poster = jest.fn(() => null);
+-        yearOf = jest.fn(({ year }: { year?: number }) => year);
+         await TestBed.configureTestingModule({
+             imports: [
+                 PcLibraryTabComponent,
+@@ -138,10 +136,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
+                         contents,
+                     },
+                 },
+-                {
+-                    provide: PcLibraryTmdbService,
+-                    useValue: { poster, year: yearOf },
+-                },
++                { provide: PcLibraryTmdbService, useValue: { poster } },
+             ],
+         }).compileComponents();
+         const translate = TestBed.inject(TranslateService);
+@@ -224,13 +219,10 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
+         expect(titles()).toEqual(['Le Bureau | À SUIVRE', 'Atypique | Vu']);
+     });
+ 
+-    it('asks TMDB for the drawn films without a picture of their own, by title, year and length, and tells their year', async () => {
++    it('asks TMDB for the drawn films without a picture of their own, by title, year and length', async () => {
+         poster.mockImplementation(({ key }: { key: string }) =>
+             key === 'f-dune' ? 'https://image.test/dune.jpg' : null
+         );
+-        yearOf.mockImplementation(({ key }: { key: string }) =>
+-            key === 'f-dune' ? 2020 : 2001
+-        );
+         const byNameAlone = jest.spyOn(
+             TestBed.inject(TmdbCardPostersService),
+             'posterOf'
+@@ -256,11 +248,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
+         expect(
+             new Set(poster.mock.calls.map(([{ key }]) => key as string))
+         ).toEqual(new Set(['f-dune', 'f-amelie']));
+-        expect(titles()).toEqual([
+-            'Dune (2020)',
+-            'Amélie (2001) | Vu',
+-            'Éléphant blanc',
+-        ]);
+     });
+ 
+     it('finds a title without its accents, in both kinds, and says when nothing has that name', async () => {
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+index 93db3c21b..5e7241b73 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+@@ -134,18 +134,16 @@ export class PcLibraryTabComponent {
+         },
+     ]);
+     protected readonly cards = computed<GridListItem[]>(() =>
+-        this.matching()[this.kind()].map((title) => {
+-            const { posterUrl, year } = title;
+-            const asked = pcLibraryTmdbTitle(title);
+-            // Both read when the card is drawn: a disk of a thousand films
+-            // asks for those on the screen, without a picture beside them.
+-            return withPcLibraryPoster(
+-                pcLibraryCard(title, () =>
+-                    posterUrl ? year : this.tmdb.year(asked)
+-                ),
+-                () => posterUrl ?? this.tmdb.poster(asked)
+-            );
+-        })
++        this.matching()[this.kind()].map((title) =>
++            withPcLibraryPoster(
++                pcLibraryCard(title),
++                // Read when the card is drawn: a disk of a thousand films
++                // asks for those on the screen.
++                () =>
++                    title.posterUrl ??
++                    this.tmdb.poster(pcLibraryTmdbTitle(title))
++            )
++        )
+     );
+     protected readonly total = computed(() => {
+         const files = this.files();

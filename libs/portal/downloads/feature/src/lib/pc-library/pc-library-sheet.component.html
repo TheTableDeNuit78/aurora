@@ -36,7 +36,7 @@
                         | translate: { size: sizeText(file.sizeBytes) }
                 }}</app-meta-chip>
             }
-            @if (shown.year; as year) {
+            @if (tmdb()?.year ?? shown.year; as year) {
                 <app-meta-chip>{{ year }}</app-meta-chip>
             }
             @if (durationLabel(); as duration) {

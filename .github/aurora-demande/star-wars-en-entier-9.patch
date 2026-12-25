@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-film-by-length.ts b/libs/services/src/lib/pc-library/pc-library-film-by-length.ts
+index c21728595..7e3bfffd1 100644
+--- a/libs/services/src/lib/pc-library/pc-library-film-by-length.ts
++++ b/libs/services/src/lib/pc-library/pc-library-film-by-length.ts
+@@ -96,7 +96,7 @@ export class PcLibraryFilmByLength {
+             whole &&
+             alsoWhole.length === 0 &&
+             !pages.some(
+-                (page) => page !== whole && pcLibraryAreNamesakes(page, whole)
++                (page) => page !== page && pcLibraryAreNamesakes(page, whole)
+             )
+                 ? whole
+                 : null;

@@ -3036,7 +3036,7 @@
     },
     "NATIVE": {
         "SELECT_DOWNLOAD_FOLDER": "Choisir le dossier des téléchargements",
-        "ADD_LIBRARY_FOLDER": "Quel dossier contient tes films et tes séries ?",
+        "ADD_LIBRARY_FOLDER": "Quel dossier contient tes films et tes séries ?",
         "MOVE_DOWNLOADS": "Déplacer vers quel dossier ?",
         "FIND_DOWNLOAD": "Retrouver « {{name}} »",
         "PLAYLIST_FILES": "Playlists",

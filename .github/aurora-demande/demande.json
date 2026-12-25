@@ -1,71 +1,156 @@
 {
- "source": "5713afc63a5e145c76b3e1b642b8f627baf24911",
+ "source": "ea4f1283ab9e23ea74d3dc70152dbc788c4e5e32",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "fiche-e2e.json"
+  "fausses.cjs"
  ],
- "base": "f8565b70ac6121a1d771958539f7ea46b53f9e1e",
+ "base": "bc20a16879c2dfa5bed52ec1abb04099d3f05a9b",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "accueil-hors-ligne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "fiche-telechargee-lecture.png"
-   ]
-  }
- ],
- "fausses": [
-  {
-   "id": "lecteur-hors-place",
-   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la fiche d'un téléchargement ne dit pas à sa coquille qu’on regarde",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
-    "de": 183,
-    "a": 185
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fiche-telechargee-1",
+    "id": "star-wars-en-entier-1",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "goes on with a film where it was left, keeps where it is, and closes",
-    "dit": "le haut de la fiche reste ouvert pendant la lecture"
+    "tombe": "holds « Les Fantastiques » to the length of",
+    "dit": "un nombre du nom passe pour un épisode"
    },
    {
-    "id": "fiche-telechargee-2",
+    "id": "star-wars-en-entier-2",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "goes on with a film where it was left, keeps where it is, and closes",
-    "dit": "Échap et « Retour » ne ferment pas le lecteur"
+    "tombe": "holds « Insidious » to the length of",
+    "dit": "une suite sans titre à elle passe pour le premier film"
+   },
+   {
+    "id": "star-wars-en-entier-3",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "has no answer for two films as long, nor for a namesake of another length, and keeps that",
+    "dit": "un film sans saga est pris par son seul nom"
+   },
+   {
+    "id": "star-wars-en-entier-4",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "takes the only film whose name the file says whole, whatever its length",
+    "dit": "le mot « Saga » de TMDB reste dans le nom"
+   },
+   {
+    "id": "star-wars-en-entier-5",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "takes the only film whose name the file says whole, whatever its length",
+    "dit": "le mot « Collection » de TMDB reste dans le nom"
+   },
+   {
+    "id": "star-wars-en-entier-6",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "in « Indiana Jones - Saga »",
+    "dit": "le film d’une autre saga est pris"
+   },
+   {
+    "id": "star-wars-en-entier-7",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "takes the only film whose name the file says whole, whatever its length",
+    "dit": "un fichier numéroté est refusé"
+   },
+   {
+    "id": "star-wars-en-entier-8",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "takes the only film whose name the file says whole, whatever its length",
+    "dit": "de deux films du même nom, le premier est pris"
+   },
+   {
+    "id": "star-wars-en-entier-9",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "takes the only film whose name the file says whole, whatever its length",
+    "dit": "l’homonyme hors de la saga est ignoré"
+   },
+   {
+    "id": "star-wars-en-entier-10",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "takes the only film whose name the file says whole, whatever its length",
+    "dit": "la durée passe avant le nom dit en entier"
+   },
+   {
+    "id": "star-wars-en-entier-11",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
+    ],
+    "tombe": "finds the only film as long among those named alike, and keeps it",
+    "dit": "le « rien » gardé 7 jours est relu"
+   },
+   {
+    "id": "star-wars-en-entier-12",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "is completed by TMDB",
+    "dit": "la fiche garde l’année du fichier"
+   },
+   {
+    "id": "star-wars-en-entier-13",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "asks TMDB for the drawn films without a picture of their own",
+    "dit": "la carte garde l’année du fichier"
+   },
+   {
+    "id": "star-wars-en-entier-14",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "asks TMDB for the drawn films without a picture of their own",
+    "dit": "la carte d’un film à image demande TMDB"
+   },
+   {
+    "id": "star-wars-en-entier-15",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
+    ],
+    "tombe": "asks a series once",
+    "dit": "une série dit l’année d’un film"
+   },
+   {
+    "id": "star-wars-en-entier-16",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
+    ],
+    "tombe": "asks a name TMDB does not know by its other spellings",
+    "dit": "avant TMDB, plus d’année"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-selection-preservation.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html",
-   "libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts"
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts"
   ]
  }
 }

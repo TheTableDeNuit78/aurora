@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-title-kin.ts b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
+index 29024a7a7..859f4b98e 100644
+--- a/libs/services/src/lib/pc-library/pc-library-title-kin.ts
++++ b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
+@@ -154,7 +154,7 @@ export function pcLibrarySaysWhole(
+     const sagaWords = read(saga).words.filter((word) => !SAGA.test(word));
+     return namesOf(film).some((name) =>
+         name.numbers.length > 0
+-            ? name.episode && name.subtitled && sameWords(name, file)
++            ? name.episode && sameWords(name, file)
+             : sagaWords.length > 0 &&
+               sameWords({ words: [...sagaWords, ...name.words] }, file)
+     );

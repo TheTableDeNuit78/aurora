@@ -8,6 +8,7 @@ import {
     MEDIA_RECOVERED_AFTER_PLAYED_S,
     REFUSED_SOURCE_MAX_ATTEMPTS,
     secondsPlayed,
+    SILENT_CAME_BACK_MS,
     VOD_MAX_NETWORK_ATTEMPTS,
 } from './hls-fatal-recovery';
 import type { AskPlaceBeforeRestart } from './place-before-restart';
@@ -218,6 +219,14 @@ describe('HlsFatalRecovery', () => {
         fatal: true,
         response: { url: 'http://provider.test/seg-1.ts', code: 404, text: '' },
     };
+    /** DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: what its host says of a
+     * channel that receives nothing any more. */
+    const nothing = {
+        type: ErrorTypes.NETWORK_ERROR,
+        details: ErrorDetails.FRAG_LOAD_TIMEOUT,
+        fatal: true,
+        error: new Error('Nothing received'),
+    };
 
     function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
         const hls = new FakeHls();
@@ -289,11 +298,15 @@ describe('HlsFatalRecovery', () => {
     // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: a second stream cuts the
     // first (measured on 22 Dec 2026 at 21:52).
     describe('the place asked before the stream loads again', () => {
-        function cutStream(ask: jest.Mock, isLive = true) {
+        function cutStream(ask: jest.Mock, isLive = true, silent = false) {
             const test = setup(isLive, ask);
             const fail = jest.fn();
             test.hls.emit(Hls.Events.FRAG_BUFFERED);
-            expect(test.recovery.handle(fragLost, fail)).toBe(true);
+            expect(
+                silent
+                    ? test.recovery.handleSilence(nothing, fail)
+                    : test.recovery.handle(fragLost, fail)
+            ).toBe(true);
             const loads = () =>
                 test.hls.loadSource.mock.calls.length +
                 test.hls.startLoad.mock.calls.length;
@@ -319,13 +332,14 @@ describe('HlsFatalRecovery', () => {
         );
 
         it.each([
-            ['a channel', true],
-            ['a film', false],
+            ['a channel', true, false],
+            ['a silent channel', true, true],
+            ['a film', false, false],
         ])(
             'loads nothing of %s over somebody else, and fails once',
-            async (_what, isLive) => {
+            async (_what, isLive, silent) => {
                 const ask = jest.fn().mockResolvedValue('full');
-                const test = cutStream(ask, isLive);
+                const test = cutStream(ask, isLive, silent);
                 test.runTimers();
                 await settle();
                 expect(test.fail).toHaveBeenCalledTimes(1);
@@ -366,10 +380,12 @@ describe('HlsFatalRecovery', () => {
         it('takes what hls.js says during the question in charge', async () => {
             const test = cutStream(jest.fn().mockResolvedValue('free'));
             test.runTimers();
+            expect(test.recovery.inCharge).toBe(true);
             expect(test.recovery.handle(fragLost, test.fail)).toBe(true);
             expect(test.timers).toHaveLength(0);
             await settle();
             expect(test.loads()).toBe(1);
+            expect(test.recovery.inCharge).toBe(false);
         });
 
         it.each(['free', 'full', 'unreachable'])(
@@ -470,27 +486,55 @@ describe('HlsFatalRecovery', () => {
         });
     });
 
-    it('counts reloads only until a segment plays again', () => {
-        const { hls, recovery, timers, runTimers } = setup();
+    it.each([
+        [
+            'only until a segment plays again',
+            [],
+            0,
+            (recovery: HlsFatalRecovery) => recovery.handle(fragLost),
+        ],
+        // A piece, then silence again, is not a channel that came back.
+        [
+            'of a silent channel until a segment comes ten seconds after its reload',
+            [SILENT_CAME_BACK_MS - 1],
+            SILENT_CAME_BACK_MS,
+            (recovery: HlsFatalRecovery) =>
+                recovery.handleSilence(nothing, () => undefined),
+        ],
+    ])('counts reloads %s', (_what, tooSoon, cameBackMs, lost) => {
+        const { hls, recovery, timers, runTimers, advance } = setup();
         hls.emit(Hls.Events.FRAG_BUFFERED);
         for (let i = 0; i < LIVE_MAX_NETWORK_ATTEMPTS; i++) {
-            expect(recovery.handle(fragLost)).toBe(true);
+            expect(lost(recovery)).toBe(true);
+            advance(timers[0].delayMs);
             runTimers();
+            for (const ms of tooSoon) {
+                advance(ms);
+                hls.emit(Hls.Events.FRAG_BUFFERED);
+            }
         }
-        expect(recovery.handle(fragLost)).toBe(false);
+        expect(lost(recovery)).toBe(false);
 
+        advance(cameBackMs);
         hls.emit(Hls.Events.FRAG_BUFFERED);
-        expect(recovery.handle(fragLost)).toBe(true);
-        expect(timers[0].delayMs).toBe(0);
+        // Back: cut from now on, any piece counts again.
+        for (let i = 0; i < 2; i++) {
+            expect(recovery.handle(fragLost)).toBe(true);
+            expect(timers[0].delayMs).toBe(0);
+            runTimers();
+            hls.emit(Hls.Events.FRAG_BUFFERED);
+        }
     });
 
     it('takes a second fatal in charge while a reload waits, without a second timer', () => {
         const { hls, recovery, timers } = setup();
         hls.emit(Hls.Events.FRAG_BUFFERED);
+        expect(recovery.inCharge).toBe(false);
         recovery.handle({
             ...fragLost,
             response: { ...fragLost.response, code: 512 },
         });
+        expect(recovery.inCharge).toBe(true);
         expect(recovery.handle(fragLost)).toBe(true);
         expect(timers).toHaveLength(1);
         expect(timers[0].delayMs).toBe(3_000);

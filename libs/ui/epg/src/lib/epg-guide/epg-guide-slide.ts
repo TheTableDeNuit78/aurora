@@ -1,4 +1,5 @@
 import type { DestroyRef } from '@angular/core';
+import type { EpgGuideRowPrograms } from './epg-guide-known-reading';
 import {
     type GuideScrollTarget,
     scrollElementTo,
@@ -6,6 +7,7 @@ import {
 
 /** Who hears where the lane is, and whether it slid there. */
 export interface EpgGuideLaneHost {
+    readonly programs: EpgGuideRowPrograms;
     setScrollLeft(left: number, sliding?: boolean): void;
 }
 
@@ -43,7 +45,7 @@ export class EpgGuideSlide {
     /**
      * Scroll the guide (`scrollElementTo`). A smooth scroll reports its own way
      * there. Another one's event comes with the next frame: said now, the rows
-     * draw there in this one.
+     * draw there in this one, and theirs is no step of someone scrolling.
      */
     go(element: HTMLElement, to: GuideScrollTarget, animate: boolean): void {
         const { scrollLeft } = element;
@@ -51,7 +53,10 @@ export class EpgGuideSlide {
             this.slideFrom(scrollLeft);
         }
         scrollElementTo(element, to, animate);
-        if (!animate) this.put(element.scrollLeft);
+        if (animate) return;
+        this.put(element.scrollLeft);
+        if (to.top !== undefined)
+            this.host().programs.knownReading.placed(element);
     }
 
     /** Hear the press on the lane's own scrollbar, before it moves. */

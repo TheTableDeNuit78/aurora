@@ -217,10 +217,16 @@ available after restart and after the source archive expires.
   phone, without the size of the whole file.
 - **The address follows the account**
   The stored address of a film or an episode holds the server, the user name and
-  the password. Saving another one for the account (`DB_UPDATE_PLAYLIST`) moves
-  the addresses that begin with the former account (`moveDownloadAddresses`), so
-  that Retry, Resume and missing-file recovery ask the new one. A file served
-  from elsewhere, by a direct source or a backup server, keeps its address.
+  the password. Saving another one for the account, from its page
+  (`DB_UPDATE_PLAYLIST`) or from the phone (`upsertAppPlaylist`), moves the
+  addresses that begin with the former account (`moveDownloadAddresses`), so that
+  Retry, Resume and missing-file recovery ask the new one. A file served from
+  elsewhere, by a direct source or a backup server, keeps its address.
+  A download already queued or running holds its address in memory: it reads its
+  row again (`followRowAddress`) before each request — its start, a reconnect,
+  each look while a film of the account plays — and before a stop or a failure
+  is written, so that the validator of the former address is never kept beside
+  the new one. The bytes it receives at that moment go on coming.
 - **Derived file readiness and recovery**
   `DOWNLOADS_GET_LIST` and `DOWNLOADS_GET` inspect completed destinations on
   every read. Only regular, non-symbolic-link files are reported as available;
@@ -476,7 +482,11 @@ available after restart and after the source archive expires.
   episode that is not on the disk is never skipped). The Downloads page, the
   offline rail of Home and a film's sheet without its detail open the offline
   detail with `playOnArrival`.
-- The offline detail writes positions, not « Recently viewed ».
+- The offline detail writes positions, not « Recently viewed ». It gives the
+  player the session key of the title's own sheet (`sessionKey`), so the sound,
+  the subtitles, the speed and the format chosen on either serve both, the next
+  episode and the next launch; never the file's address, which changes with each
+  file and each launch.
 
 ## Played while it downloads (idea 131)
 

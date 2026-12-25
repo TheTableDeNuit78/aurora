@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts b/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
+index 488997d3a..b846a34ab 100644
+--- a/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
++++ b/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
+@@ -76,7 +76,7 @@ export class PcLibraryTmdbService {
+ 
+     /** For a card too: the file's own year while TMDB says none. */
+     year(title: PcLibraryTmdbTitle): number | undefined {
+-        return this.page(title, false)?.shown.year ?? title.year;
++        return this.page(title, false)?.shown.year;
+     }
+ 
+     /**

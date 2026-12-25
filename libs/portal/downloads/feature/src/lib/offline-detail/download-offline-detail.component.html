@@ -146,7 +146,7 @@
         @if (player.playback(); as playback) {
             <app-portal-inline-player
                 detail-player
-                [playbackSessionKey]="playback.streamUrl"
+                [playbackSessionKey]="player.sessionKey()"
                 [playback]="playback"
                 [overview]="description() ?? null"
                 [episodeMetadata]="player.episodeMetadata()"

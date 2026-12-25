@@ -31,8 +31,8 @@ import {
 import {
     epgProgramProgressPercent,
     hasEpgProgramEnded,
+    isEpgProgramLongOver,
     pickAiringOrUpcomingEpgItem,
-    pickEpgPreviewItem,
     toSharedEpgProgram,
 } from '../portal-channels-list/epg-preview-program';
 import { EpgRefillLimiter } from '../portal-channels-list/epg-refill-limiter.service';
@@ -156,23 +156,19 @@ export function injectLiveTileEpg(): LiveTileEpg {
     };
     const apply = (streamId: number, item: EpgItem): void =>
         set(new Map([[String(streamId), entryOf(streamId, item)]]));
-    const has = (streamId: number) => untracked(shown).has(String(streamId));
     /** Nothing on its tile yet, or a programme that is over. */
     const lacks = (streamId: number): boolean => {
         const held = untracked(shown).get(String(streamId));
         return !held || hasEpgProgramEnded(held.program, clockMs());
     };
-    // The earliest-item fallback only for a tile that shows nothing yet (the
-    // list's `pickProgramFor`, #767).
-    const pickFor = (streamId: number, items: EpgItem[]): EpgItem | null =>
-        has(streamId)
-            ? pickAiringOrUpcomingEpgItem(items, clockMs())
-            : pickEpgPreviewItem(items, clockMs());
+    // The list's `pickProgram`: never a programme that is over (#767).
+    const pick = (items: EpgItem[]): EpgItem | null =>
+        pickAiringOrUpcomingEpgItem(items, clockMs());
     /** All of them in one render, and none over a programme still on. */
     const show = (programs: ReadonlyMap<number, EpgItem[]>): boolean => {
         const changes = new Map<string, GridTileProgram>();
         for (const [streamId, items] of programs) {
-            const item = lacks(streamId) ? pickFor(streamId, items) : null;
+            const item = lacks(streamId) ? pick(items) : null;
             if (item) changes.set(String(streamId), entryOf(streamId, item));
         }
         set(changes);
@@ -243,20 +239,30 @@ export function injectLiveTileEpg(): LiveTileEpg {
         items: EpgItem[];
     }): void => {
         if (!isOn()) return;
-        const program = pickFor(streamId, items);
+        const program = pick(items);
         if (program) apply(streamId, program);
+    };
+
+    /** On screen or not (the list's method of the same name). */
+    const dropProgramsLongOver = (now: number): void => {
+        const over = new Map<string, null>();
+        for (const [key, { program }] of untracked(shown)) {
+            if (isEpgProgramLongOver(program, now)) over.set(key, null);
+        }
+        set(over);
     };
 
     // The minute tick (#767): an airing programme only moves its bar; a
     // finished one is replaced from what was heard last, however old, and
-    // refetched once.
+    // refetched once. When nothing has come after it, its tile is emptied.
     const collect = (): EpgRefreshContribution | null => {
+        const now = clockMs();
+        dropProgramsLongOver(now);
         const account = playlist();
         if (!isOn() || !account || visible.length === 0) return null;
-        const now = clockMs();
         const wallClockNow = Date.now();
         const stale: TileChannel[] = [];
-        const changes = new Map<string, GridTileProgram | null>();
+        const changes = new Map<string, GridTileProgram>();
         const current = untracked(shown);
         for (const channel of visible) {
             const key = String(channel.xtream_id);
