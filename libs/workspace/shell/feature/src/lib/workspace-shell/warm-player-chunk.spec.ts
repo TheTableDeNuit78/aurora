@@ -137,9 +137,8 @@ describe('warmPlayerChunk', () => {
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
     // de l'application est réduit »): Films, the Settings and the Downloads
     // read their code from the disk once clicked.
-    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), the
-    // titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7) and, last,
-    // the TV guide (5-GUIDE-1RE-OUVERTURE-CODE-PAS-PREPARE-F4).
+    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), and
+    // the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
         const events = new Subject<unknown>();
         const scheduled: Array<() => void> = [];
@@ -156,7 +155,6 @@ describe('warmPlayerChunk', () => {
                 (_: Injector) => new Promise<void>((done) => (drawn = done))
             ),
             keepNewTitlesReady: jest.fn(),
-            drawGuideAhead: jest.fn(async (_: Injector) => undefined),
         };
         const injector = {} as Injector;
         const feature = jest.fn(async () => xtream);
@@ -186,10 +184,6 @@ describe('warmPlayerChunk', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);
-        expect(xtream.drawGuideAhead.mock.calls).toEqual([[injector]]);
-        const [titles] = xtream.keepNewTitlesReady.mock.invocationCallOrder;
-        const [guide] = xtream.drawGuideAhead.mock.invocationCallOrder;
-        expect(titles).toBeLessThan(guide);
 
         // The workspace asks for it as it opens.
         const shell = readFileSync(

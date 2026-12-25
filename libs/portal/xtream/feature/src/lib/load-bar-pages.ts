@@ -1,10 +1,5 @@
 import type { Injector } from '@angular/core';
 import type { Route, Routes } from '@angular/router';
-import {
-    EpgPreferencesService,
-    RuntimeCapabilitiesService,
-} from '@iptvnator/services';
-import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { NewTitlesKept } from './new-titles/new-titles-kept';
 import {
@@ -98,30 +93,4 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
 /** « Nouveautés » opens on titles read ahead, the pages' code once there. */
 export function keepNewTitlesReady(injector: Injector): void {
     injector.get(NewTitlesKept).follow(nextIdle);
-}
-
-/**
- * Last, the TV guide, drawn once at rest too (`epg-guide-rehearsal.ts`), only
- * where it can open: never on the TV, on a phone held upright (Hugo, 8 Dec
- * 2026: no guide there) or once turned off in the Settings.
- */
-export async function drawGuideAhead(injector: Injector): Promise<void> {
-    if (
-        document.documentElement.classList.contains('tv-shell') ||
-        globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA).matches
-    ) {
-        return;
-    }
-    try {
-        if (
-            !injector.get(RuntimeCapabilitiesService).supportsProviderEpg ||
-            !(await injector.get(EpgPreferencesService).ready())
-        ) {
-            return;
-        }
-        const { rehearseEpgGuide } = await import('./guide-rehearsal');
-        await rehearseEpgGuide(injector, nextIdle);
-    } catch {
-        // The click draws it as before.
-    }
 }
