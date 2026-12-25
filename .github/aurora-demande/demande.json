@@ -1,90 +1,67 @@
 {
- "source": "d5d0e879c22a79919c077bc1116cf5fd1a0c7dd8",
+ "source": "255c07d4929e67dc4bfc34ab2f8fb302f9fbae29",
  "lots": [
   "commit",
-  "github.json",
-  "colonne-remede-ecran.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-listes-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "ab-films-vus-tous.png",
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-recherche-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2
+   "machine": 2,
+   "images": [
+    "ab-recherche-resultat-retour.png",
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-categories-autre-langue.e2e.ts",
-   "sorte": "web",
-   "telephone": false
+   "e2e": "apps/electron-backend-e2e/src/ab-recherche-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-listes-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-films-vus-tous.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-recherche-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "ab-recherche-resultat-retour.png",
+    "ab-panne.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "colonne-github-jamais",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "colonne-github-option",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "colonne-github-hauteur",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts"
-    ],
-    "tombe": "keeps for « ⊘ 12 d’une autre langue » a place of its very height",
-    "dit": ""
-   },
-   {
-    "id": "colonne-github-bouche-trou",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/_showcase-category-button.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
