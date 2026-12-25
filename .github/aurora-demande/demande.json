@@ -1,22 +1,52 @@
 {
- "source": "66aba04e72a0938e453d1a55a988d500d63b4fc5",
+ "source": "0312adebce44f1e1d4fd17f699d22c4dd7d15e4e",
  "lots": [
   "commit",
   "detail-failure-watch.spec.ts",
   "xtream-actor-route.component.spec.ts",
+  "network-status.service.spec.ts",
+  "vod-details-route.component.spec.ts",
+  "serial-details.component.spec.ts",
   "fausses-fiche.json",
   "tours-sonde.json"
  ],
- "base": "ca41d04839de2036f5e0f18c0d174e5834b1f12c",
+ "base": "29811beb46e69cd96b2beaf0313e448bfc44098c",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
    "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/services/src/lib/network-status.service.spec.ts"
   ],
   "fausses": [
+   {
+    "id": "fiche-retour-signal-manque",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+    ],
+    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
+    "dit": "le réseau revenu pendant que la fiche demande encore : son signal est manqué, comme avant, et la fiche attend 15 s"
+   },
+   {
+    "id": "fiche-retour-toujours-vite",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+    ],
+    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
+    "dit": "l’heure du retour oubliée : un fournisseur en panne est redemandé vite à chaque échec"
+   },
+   {
+    "id": "reseau-retour-sans-absence",
+    "specs": [
+     "libs/services/src/lib/network-status.service.spec.ts"
+    ],
+    "tombe": "follows the offline and online events, and tells how long ago the network came back",
+    "dit": "un « online » sans coupure avant lui compte comme un retour"
+   },
    {
     "id": "fiche-retour-une-seule-demande",
     "specs": [

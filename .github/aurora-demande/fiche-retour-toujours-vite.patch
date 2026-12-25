@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 366bda1..0c0e24b 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -61,7 +61,7 @@ export function askUntilBack(
+         askSoon(0);
+         ask();
+     };
+-    askSoon(network.sinceReturn());
++    askSoon(0);
+     window.addEventListener('online', returned);
+     const timer = setInterval(ask, DETAIL_RETRY_EVERY_MS);
+     return () => {

@@ -7,6 +7,7 @@ import {
     signal,
     type Signal,
 } from '@angular/core';
+import { NetworkStatusService } from '@iptvnator/services';
 import { internetWorks, lacksInternet } from '@iptvnator/shared/interfaces';
 import {
     DETAIL_FAILURE_KEY,
@@ -30,8 +31,14 @@ export const DETAIL_RETRY_AFTER_RETURN_MS = [1_000, 3_000, 7_000];
  * `ask`, at once when the device says the network is back, again
  * {@link DETAIL_RETRY_AFTER_RETURN_MS} later, and every
  * {@link DETAIL_RETRY_EVERY_MS}; what it returns ends it.
+ *
+ * Opened just after that return, it asks what is left of those: the ask the
+ * return cut fails a moment later, and « online » was already said then.
  */
-export function askUntilBack(ask: () => void): () => void {
+export function askUntilBack(
+    ask: () => void,
+    network: Pick<NetworkStatusService, 'sinceReturn'>
+): () => void {
     let soon: ReturnType<typeof setTimeout>[] = [];
     const dropSoon = () => {
         for (const timer of soon) clearTimeout(timer);
@@ -44,13 +51,17 @@ export function askUntilBack(ask: () => void): () => void {
             .catch(() => undefined);
         ask();
     };
-    const returned = () => {
+    const askSoon = (sinceReturn: number) => {
         dropSoon();
-        soon = DETAIL_RETRY_AFTER_RETURN_MS.map((after) =>
-            setTimeout(askAfterReturn, after)
-        );
+        soon = DETAIL_RETRY_AFTER_RETURN_MS.filter(
+            (after) => after > sinceReturn
+        ).map((after) => setTimeout(askAfterReturn, after - sinceReturn));
+    };
+    const returned = () => {
+        askSoon(0);
         ask();
     };
+    askSoon(network.sinceReturn());
     window.addEventListener('online', returned);
     const timer = setInterval(ask, DETAIL_RETRY_EVERY_MS);
     return () => {
@@ -93,6 +104,7 @@ export function watchDetailFailure(
     store: DetailFailureStore,
     retry: VodDetailRetry
 ): DetailFailureWatch {
+    const networkStatus = inject(NetworkStatusService);
     // `online`/`offline` (not always sent): the cause is read again.
     const network = signal(0);
     const networkChanged = () => network.update((count) => count + 1);
@@ -141,7 +153,7 @@ export function watchDetailFailure(
                 // Quiet: no toast every 15 s — the sheet's line says why.
                 if (!retry.pending())
                     void retry.retry({ quiet: true }).catch(() => undefined);
-            })
+            }, networkStatus)
         );
     });
 

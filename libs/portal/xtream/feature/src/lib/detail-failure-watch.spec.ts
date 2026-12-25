@@ -193,6 +193,34 @@ describe('watchDetailFailure', () => {
         jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS * 3);
         window.dispatchEvent(new Event('online'));
         expect(asked).not.toHaveBeenCalled();
+
+        // The return cut an ask still under way: « online » was said before
+        // the sheet failed, and what is left of the return's asks is made.
+        online.mockReturnValue(false);
+        window.dispatchEvent(new Event('offline'));
+        online.mockReturnValue(true);
+        window.dispatchEvent(new Event('online'));
+        const back = Date.now();
+        const askedAt: number[] = [];
+        asked.mockImplementation(() => {
+            askedAt.push(Date.now() - back);
+            return Promise.resolve();
+        });
+        jest.advanceTimersByTime(400);
+        fail('Failed to fetch', 0);
+        TestBed.tick();
+        jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
+        expect(askedAt).toEqual(DETAIL_RETRY_AFTER_RETURN_MS);
+
+        // Long after it, a provider that falls is asked every 15 s only.
+        store.detailsError.set(null);
+        TestBed.tick();
+        askedAt.length = 0;
+        fail(HOST_UNREACHABLE_MESSAGE, 500);
+        TestBed.tick();
+        jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
+        expect(askedAt).toEqual([]);
+        asked.mockImplementation(() => Promise.resolve());
     });
 
     it('never asks again by itself for a plain failure (a 404 does not come back alone)', () => {
