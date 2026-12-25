@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 8cc2a00..7d7038a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -72,7 +72,7 @@ export class HtmlVideoMpegTs {
+         });
+         this.longPause = new LongPause(this.config.video(), () =>
+             this.recovery?.rest(
+-                () => this.player?.unload(),
++                () => this.player?.destroy(),
+                 () =>
+                     emitMpegTsPlaybackError(
+                         url,

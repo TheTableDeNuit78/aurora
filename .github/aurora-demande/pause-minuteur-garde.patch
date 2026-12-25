@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/long-pause.ts b/libs/ui/playback/src/lib/web-video-support/long-pause.ts
+index 56bcaae..4972856 100644
+--- a/libs/ui/playback/src/lib/web-video-support/long-pause.ts
++++ b/libs/ui/playback/src/lib/web-video-support/long-pause.ts
+@@ -14,7 +14,6 @@ export class LongPause {
+     private timer: ReturnType<typeof setTimeout> | undefined;
+ 
+     private readonly onPause = (): void => {
+-        clearTimeout(this.timer);
+         this.timer = setTimeout(this.rest, LONG_PAUSE_MS);
+     };
+ 

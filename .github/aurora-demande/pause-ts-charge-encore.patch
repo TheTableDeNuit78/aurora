@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+index 576cccb..3edc53d 100644
+--- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+@@ -221,7 +221,7 @@ export class MpegTsLiveRecovery {
+             tryLater: () => this.handle({ event: 'end' }, fail),
+             fail,
+         });
+-        if (rests) close();
++        void [rests, close];
+     }
+ 
+     dispose(): void {

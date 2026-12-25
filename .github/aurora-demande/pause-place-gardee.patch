@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/paused-cut.ts b/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
+index 6c02af6..039e1e3 100644
+--- a/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
++++ b/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
+@@ -63,7 +63,7 @@ export class PausedCut {
+             // Paused again during the question.
+             if (!this.rests(place, steps)) steps.restart();
+         };
+-        return this.holds(() => place.before({ ...steps, restart }), true);
++        return this.holds(() => place.before({ ...steps, restart }), false);
+     }
+ 
+     /** Another channel, or the player closed: nothing waits any more. */

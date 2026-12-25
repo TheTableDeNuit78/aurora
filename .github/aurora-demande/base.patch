@@ -1,349 +1,539 @@
-diff --git a/tools/aurora-speed/fiches-rouvertes-tmdb.cjs b/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
-index f6b5e359..8442e663 100644
---- a/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
-+++ b/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
-@@ -18,37 +18,18 @@ const PIXEL = Buffer.from(
-     'base64'
- );
+diff --git a/apps/web-e2e/src/hls-live-recovery.e2e.ts b/apps/web-e2e/src/hls-live-recovery.e2e.ts
+index 54c2d7d6..639563c9 100644
+--- a/apps/web-e2e/src/hls-live-recovery.e2e.ts
++++ b/apps/web-e2e/src/hls-live-recovery.e2e.ts
+@@ -161,7 +161,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
+ test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
+     page,
+ }, testInfo) => {
+-    test.setTimeout(390_000);
++    test.setTimeout(330_000);
+     const state = await routeLiveChannel(page);
+     const video = await startChannel(page);
+     const listUrl = page.url();
+@@ -407,44 +407,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it
  
--/** Le numéro TMDB que le faux fournisseur donne à sa série (lecteur-serveur.cjs, /mesure?numero=1) ; loin des vrais. */
--const DU_FOURNISSEUR = 800000000;
--const AUTRES = 900000000;
--const numeroDuFournisseur = (serie) => DU_FOURNISSEUR + Number(serie);
--/**
-- * Le même titre a toujours le même numéro. Une série du faux fournisseur a celui qu'il en dit, comme chez le vrai : deux numéros pour la même,
-- * et l'app redemanderait sa saison.
-- */
--const numeroDe = (titre) => {
--    const serie = /^s[ée]rie de mesure (\d+)$/i.exec(titre)?.[1];
--    return serie
--        ? numeroDuFournisseur(serie)
--        : AUTRES +
--              [...titre].reduce(
--                  (h, c) => (h * 31 + c.codePointAt(0)) % 99999989,
--                  7
--              );
--};
-+/** Le même titre a toujours le même numéro ; loin des vrais. */
-+const numeroDe = (titre) =>
-+    900000000 +
-+    [...titre].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99999989, 7);
- 
--/** Ce que TMDB répond à une adresse, ou null (404). Il retient les titres cherchés : la page d'une série redit le sien ; celle du fournisseur le sait déjà. */
-+/** Ce que TMDB répond à une adresse, ou null (404). Il retient les titres cherchés : la page d'une série redit le sien. */
- function fauxTmdb() {
-     const titres = new Map();
--    const nomDe = (id) =>
--        titres.get(id) ??
--        (id > DU_FOURNISSEUR && id < AUTRES
--            ? `Série de mesure ${id - DU_FOURNISSEUR}`
--            : '');
-     const serie = (id) => ({
-         id,
--        name: nomDe(id),
--        original_name: nomDe(id),
-+        name: titres.get(id) ?? '',
-+        original_name: titres.get(id) ?? '',
-         original_language: 'fr',
-         first_air_date: '2026-01-01',
-         overview: 'Une série que seul ce PC connaît.',
-@@ -149,12 +130,4 @@ async function brancherTmdb(page, delai = DELAI, patience = 20000) {
-     };
- }
- 
--module.exports = {
--    API,
--    DELAI,
--    IMAGES,
--    PIXEL,
--    brancherTmdb,
--    fauxTmdb,
--    numeroDuFournisseur,
--};
-+module.exports = { API, DELAI, IMAGES, PIXEL, brancherTmdb, fauxTmdb };
-diff --git a/tools/aurora-speed/lecteur-serveur.cjs b/tools/aurora-speed/lecteur-serveur.cjs
-index 4438109b..22560532 100644
---- a/tools/aurora-speed/lecteur-serveur.cjs
-+++ b/tools/aurora-speed/lecteur-serveur.cjs
-@@ -7,14 +7,11 @@
- // Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
- // compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
- // Une bande-annonce à la demande (la 2, 24 déc. 2026) : /mesure?annonce=1, et chaque film dit la sienne ; annonce=0 : plus aucun.
--// Un numéro TMDB à la demande (la 6, 25 déc. 2026) : /mesure?numero=1, et chaque série dit le sien et son année, comme chez le vrai ; numero=0 : plus
--// aucune. « serie » : la dernière dont la fiche a été demandée.
- // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
- 'use strict';
- const fs = require('node:fs');
- const http = require('node:http');
- const path = require('node:path');
--const { numeroDuFournisseur } = require('./fiches-rouvertes-tmdb.cjs');
- const DOSSIER = path.join(
-     require('./main-folder.cjs').mainFolder(path.resolve(__dirname, '../..')),
-     '.aurora',
-@@ -173,8 +170,6 @@ function servir(port) {
-         muet: 0,
-         tues: 0,
-         annonce: false,
--        numero: false,
--        serie: null,
-     };
-     const demandees = new Set();
-     const serveur = http.createServer((q, r) => {
-@@ -202,8 +197,6 @@ function servir(port) {
-             }
-             if (u.searchParams.has('annonce'))
-                 etat.annonce = u.searchParams.get('annonce') === '1';
--            if (u.searchParams.has('numero'))
--                etat.numero = u.searchParams.get('numero') === '1';
-             return json(200, etat);
-         }
-         if (u.pathname === '/player_api.php') {
-@@ -218,14 +211,6 @@ function servir(port) {
-                       );
-             if (etat.annonce && action === 'get_vod_info')
-                 o.info.youtube_trailer = ANNONCE;
--            if (action === 'get_series_info') {
--                etat.serie = u.searchParams.get('series_id');
--                // L'année avec lui : sans elle, l'app ne croit pas la page de ce numéro (isShowAsked, tmdb-matcher.ts).
--                if (etat.numero) {
--                    o.info.tmdb = numeroDuFournisseur(etat.serie);
--                    o.info.releaseDate = '2026-01-01';
--                }
--            }
-             if (/^get_(vod|series)_info$/.test(action ?? '')) {
-                 etat.fiches++;
-                 if (etat.muet && !demandees.has(u.search)) {
-diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
-index b7c65dd2..93c00505 100644
---- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
-+++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
-@@ -10,15 +10,11 @@
- // En tête de chaque passage, une fiche JAMAIS ouverte chez un fournisseur qui se tait (5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1) : la 1re demande de
- // chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
- // redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
--// même temps (UNKNOWN_SERVER_WAIT_MS) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
-+// même temps (400 ms) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
- // Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
- // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
- // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
- //   FICHES_ROUVERTES_SUITE=saison : ce geste seul, avec le témoin.
--// Puis « serie-neuve » (la 6, 25 déc. 2026, 5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6) : une série JAMAIS ouverte, dont le fournisseur dit le numéro
--// TMDB. « imageTard » et « resumeTard » de sa première ligne : la page de ce numéro part dès sa réponse ; avant, l'app cherchait d'abord le titre, et la
--// page attendait cette recherche. TMDB met ici deux secondes à répondre, la souris reste trois : une réponse a le temps d'arriver, deux à la suite non.
--//   FICHES_ROUVERTES_SUITE=neuve : les fiches jamais ouvertes seules (les deux muettes, puis ce geste), avec le témoin.
- // Et, en dernier, « film-annonce » (la 2, 24 déc. 2026, 5-BANDE-ANNONCE-DES-LE-SURVOL-F3) : la souris posée sur « Bande-annonce », puis le clic.
- // « contenu » : du clic à la vidéo qui joue, chez un faux YouTube aux temps fixes (fiches-rouvertes-annonce.cjs). L'app charge le lecteur dès le
- // survol ; avant, rien n'était demandé avant le clic.   FICHES_ROUVERTES_SUITE=annonce : ce geste seul, avec le témoin.
-@@ -95,7 +91,8 @@ const SERIE = [
-         lire: 'largeur',
-     },
- ];
--const PREMIERE_LIGNE = [
-+const SAISON_SUIVANTE = [
-+    { nom: 'saison', sel: SAISON, lire: 'texte' },
-     { nom: 'image', sel: `${LIGNE} .episode-item__thumb img`, lire: 'src' },
-     {
-         nom: 'resume',
-@@ -103,15 +100,10 @@ const PREMIERE_LIGNE = [
-         lire: 'texte',
-     },
- ];
--const SAISON_SUIVANTE = [
--    { nom: 'saison', sel: SAISON, lire: 'texte' },
--    ...PREMIERE_LIGNE,
--];
- /**
-  * `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué ; `fin` : ce que d'autres repères
-  * doivent dire à la fin ; `survol` : la souris reste posée sur la carte plus longtemps que TMDB ne met à répondre ;
-- * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite ;
-- * `tmdb` : ce que TMDB met à répondre pendant ce geste (DELAI sinon).
-+ * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite.
-  */
- const GESTES = [
-     { geste: 'film-accueil', marques: FILM, place: PLACES.un },
-@@ -126,14 +118,6 @@ const GESTES = [
-         survol: 2 * DELAI,
-         calme: 3 * DELAI,
-     },
--    {
--        geste: 'serie-neuve',
--        marques: PREMIERE_LIGNE,
--        fin: { image: /\/mesure-s1e1\.jpg$/, resume: /de la saison 1\.$/ },
--        tmdb: 2 * DELAI,
--        survol: 3 * DELAI,
--        calme: 5 * DELAI,
--    },
- ];
- 
- /** Le silence du vrai fournisseur, mesuré : 1 595 ms avant le premier octet, une demande sur vingt. */
-@@ -369,7 +353,7 @@ async function etapes(page, sortie, noter, garder, suite) {
-         await carte.hover({ timeout: 10000 }).catch(() => undefined);
-         await pause(g.survol ?? 300);
-         // Lu juste avant le clic : après lui, on ne saurait plus ce que le survol avait déjà fait.
--        const { attendu = titre, ...enPlus } = await dire();
-+        const enPlus = dire();
-         let r = await page
-             .evaluate(rouvrirDansLaPage, {
-                 geste,
-@@ -385,8 +369,8 @@ async function etapes(page, sortie, noter, garder, suite) {
-             }));
-         if (!r.erreur) {
-             const vu = await titreDe(page);
--            if (!memeTitre(vu, attendu))
--                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(attendu)} »`;
-+            if (!memeTitre(vu, titre))
-+                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(titre)} »`;
-         }
-         r = resumer(juger(g, r));
-         noter({ ...r, tour, ...enPlus });
-@@ -451,35 +435,6 @@ async function etapes(page, sortie, noter, garder, suite) {
-         }
-     };
- 
--    /** Une série que personne n'a encore touchée, dont le fournisseur dit le numéro TMDB : sa page a-t-elle attendu la recherche du titre ? */
--    const serieNeuve = async (tour) => {
--        garder();
--        const geste = 'serie-neuve';
--        // Le geste d'avant a laissé la souris sur une carte : au retour de la grille, elle en demanderait une autre.
--        await page.mouse.move(2, 2);
--        await aller(page, onglet('series'), CARTE);
--        const tmdb = await brancherTmdb(
--            page,
--            GESTES.find((g) => g.geste === geste).tmdb
--        );
--        await fournisseur('numero=1');
--        try {
--            // Les gestes d'avant ont pris les six premières séries.
--            await rouvrir(geste, tour, CARTE, tour + 5, null, async () => ({
--                // Jamais ouverte, elle n'a dit son titre à personne : celui de la série que le survol vient de demander au fournisseur.
--                attendu: `Série de mesure ${(await fournisseur('')).serie}`,
--                demandeeAuSurvol: tmdb.demandees.includes(1),
--            }));
--            if (!tmdb.demandees.includes(1))
--                throw new Error(
--                    'serie-neuve : la saison 1 n’a pas été demandée à TMDB, la fiche était déjà connue : rien n’est mesuré'
--                );
--        } finally {
--            await fournisseur('numero=0');
--            await tmdb.debrancher();
--        }
--    };
+         await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
+     });
 -
-     /** Un film neuf, dont le fournisseur dit la bande-annonce ; TMDB n'en connaît aucune, sinon la sienne passerait devant. */
-     const annonce = async (tour) => {
-         garder();
-@@ -518,10 +473,10 @@ async function etapes(page, sortie, noter, garder, suite) {
-         }
-     };
- 
--    // Un passage arrêté en route a pu le laisser muet, avec une bande-annonce ou des numéros : le même sert les trois.
--    await fournisseur('muet=0&annonce=0&numero=0');
-+    // Un passage arrêté en route a pu le laisser muet, ou avec une bande-annonce : le même sert les trois.
-+    await fournisseur('muet=0&annonce=0');
-     const seules = process.env.MESURE_MUETTES_SEULES === '1';
--    if (!suite || suite === 'neuve')
-+    if (!suite)
-         for (const tour of [1, 2]) {
-             if (seules) await temoin(tour);
-             for (const m of MUETTES) await muette(m, tour);
-@@ -566,13 +521,9 @@ async function etapes(page, sortie, noter, garder, suite) {
-             await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
-         }
-     }
--    for (const [nom, jouer] of [
--        ['saison', saisonSuivante],
--        ['neuve', serieNeuve],
--        ['annonce', annonce],
--    ])
--        if (!suite || suite === nom)
--            for (const tour of [1, 2]) await jouer(tour);
-+    if (suite !== 'annonce')
-+        for (const tour of [1, 2]) await saisonSuivante(tour);
-+    if (suite !== 'saison') for (const tour of [1, 2]) await annonce(tour);
-     garder();
- }
- 
-diff --git a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
-index 55c71997..ab431e52 100644
---- a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
-+++ b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
-@@ -22,7 +22,6 @@ const {
-     PIXEL,
-     brancherTmdb,
-     fauxTmdb,
--    numeroDuFournisseur,
- } = require('./fiches-rouvertes-tmdb.cjs');
- 
- const {
-@@ -177,7 +176,7 @@ test('ce que la fiche montre à la fin doit être la place laissée, sinon le ge
-     assert.match(serie('Saison 1'), /attendu la 2e saison/);
+-    // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6. jest holds its rules, on an engine
+-    // made up; here, what hls.js really stops asking for. Last: its clock stays.
+-    await test.step('left in pause for three minutes, it asks for nothing more, and « Lecture » opens it again', async () => {
+-        await page.clock.install();
+-        await page.goto(listUrl);
+-        await m3uChannels(page).first().click();
+-        await expect
+-            .poll(() => currentTime(video), { timeout: 30_000 })
+-            .toBeGreaterThan(1);
+-        await video.evaluate((v: HTMLVideoElement) => v.pause());
+-        const { playingAfterEmptied } = await counters(page);
+-        const inPause = state.asked;
+-        await expect
+-            .poll(() => state.asked, { timeout: 20_000 })
+-            .toBeGreaterThan(inPause);
+-
+-        await page.clock.fastForward(180_000);
+-        // What was on its way ends; then the playlist is due every six seconds.
+-        // eslint-disable-next-line playwright/no-wait-for-timeout -- nothing says that a request will not come
+-        await page.waitForTimeout(1_000);
+-        const asked = state.asked;
+-        // eslint-disable-next-line playwright/no-wait-for-timeout -- proves that nothing happens: there is nothing to wait for
+-        await page.waitForTimeout(9_000);
+-        expect(state.asked).toBe(asked);
+-
+-        await video.evaluate((v: HTMLVideoElement) => v.play());
+-        await expect
+-            .poll(async () => (await counters(page)).playingAfterEmptied, {
+-                timeout: 30_000,
+-            })
+-            .toBeGreaterThan(playingAfterEmptied);
+-        const resumedAt = await currentTime(video);
+-        await expect
+-            .poll(() => currentTime(video), { timeout: 15_000 })
+-            .toBeGreaterThan(resumedAt + 1.5);
+-        expect((await counters(page)).failurePanelSeen).toBe(false);
+-    });
  });
  
--test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re ; une série neuve, avec ceux de la 1re', () => {
-+test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re', () => {
-     const suivante = (saison, image, resume) =>
-         juger(
-             geste('serie-suivante'),
-@@ -190,19 +189,6 @@ test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ce
-     assert.match(suivante('Saison 2', image(1), resume(2)), /repère, image/);
-     assert.match(suivante('Saison 2', image(2), resume(1)), /repère, resume/);
-     assert.match(suivante('Saison 2', null, resume(2)), /sans rien dire/);
--    const neuve = (image, resume) =>
--        juger(
--            geste('serie-neuve'),
--            vu({ image: [image, 9], resume: [resume, 9] })
--        ).erreur;
--    assert.equal(neuve(image(1), resume(1)), undefined);
--    assert.match(neuve(image(2), resume(1)), /repère, image/);
--    assert.match(neuve(image(1), resume(2)), /repère, resume/);
--    // La souris laisse à TMDB le temps d'une réponse, jamais de deux à la suite : sinon le geste ne voit plus rien.
--    const { tmdb, survol, calme } = geste('serie-neuve');
--    assert.ok(survol >= 1.4 * tmdb, 'une réponse n’a pas le temps d’arriver');
--    assert.ok(survol <= 1.6 * tmdb, 'deux réponses à la suite s’y cachent');
--    assert.ok(calme > 2 * tmdb, 'la fiche se dit finie entre deux réponses');
-     assert.equal(
-         resumer(
-             vu({
-@@ -234,16 +220,6 @@ test('le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à le
-     const [{ id }] = results;
-     assert.notEqual(demander('/search/tv?query=Autre').results[0].id, id);
-     assert.equal(demander(`/tv/${id}`).name, 'Série de mesure 7');
--    assert.equal(
--        id,
--        numeroDuFournisseur(7),
--        'la recherche et le fournisseur doivent dire le même numéro'
--    );
--    assert.equal(
--        demander(`/tv/${numeroDuFournisseur(12)}`).name,
--        'Série de mesure 12',
--        'la page du numéro donné doit dire son titre sans aucune recherche'
--    );
-     const { episodes } = demander(`/tv/${id}/season/2?language=fr-FR`);
-     assert.equal(episodes.length, 300);
-     assert.equal(new Set(episodes.map((e) => e.still_path)).size, 300);
-@@ -591,25 +567,6 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
-         assert.equal(new Set(numeros).size, 900);
-         assert.equal(serveur.etat.fiches, 1);
-         assert.equal(serveur.etat.pannes, 0);
--        const adresse = `http://127.0.0.1:${serveur.port}`;
--        const serie = async (demande) => {
--            await fetch(`${adresse}/mesure?${demande}`);
--            const fiche = await fetch(
--                `${adresse}/player_api.php?action=get_series_info&series_id=12`
+ /**
+diff --git a/apps/web-e2e/src/mpegts-live-recovery.e2e.ts b/apps/web-e2e/src/mpegts-live-recovery.e2e.ts
+index de7c2905..5ff610f4 100644
+--- a/apps/web-e2e/src/mpegts-live-recovery.e2e.ts
++++ b/apps/web-e2e/src/mpegts-live-recovery.e2e.ts
+@@ -227,41 +227,6 @@ async function expectComesBack(
+     });
+ }
+ 
+-/** How far two pictures of the player are, 0 to 255, away from its edges. */
+-const farApart = async (page: Page, one: Buffer, other: Buffer) =>
+-    page.evaluate(
+-        async (sources) => {
+-            const [a, b] = await Promise.all(
+-                sources.map(async (source) => {
+-                    const picture = new Image();
+-                    picture.src = `data:image/png;base64,${source}`;
+-                    await picture.decode();
+-                    const canvas = document.createElement('canvas');
+-                    canvas.width = canvas.height = 32;
+-                    const context = canvas.getContext('2d');
+-                    if (!context) throw new Error('no canvas');
+-                    const { width, height } = picture;
+-                    context.drawImage(
+-                        picture,
+-                        width / 4,
+-                        height / 4,
+-                        width / 2,
+-                        height / 2,
+-                        0,
+-                        0,
+-                        32,
+-                        32
+-                    );
+-                    return context.getImageData(0, 0, 32, 32).data;
+-                })
 -            );
--            return (await fiche.json()).info;
--        };
--        const avec = await serie('numero=1');
--        assert.equal(avec.tmdb, numeroDuFournisseur(12));
--        // Le même nom ET la même année que la page de ce numéro : l'app ne la croit qu'ainsi.
--        const page = fauxTmdb()(`https://api.themoviedb.org/3/tv/${avec.tmdb}`);
--        assert.deepEqual(
--            [avec.name, avec.releaseDate],
--            [page.name, page.first_air_date]
--        );
--        assert.equal(serveur.etat.serie, '12');
--        const sans = await serie('numero=0');
--        assert.deepEqual([sans.tmdb, sans.releaseDate], [undefined, '']);
+-            let apart = 0;
+-            a.forEach((value, i) => (apart += Math.abs(value - b[i])));
+-            return apart / a.length;
+-        },
+-        [one, other].map((picture) => picture.toString('base64'))
+-    );
+-
+ /** The one line of the subtitle file loaded by hand. */
+ const LATE_LINE = 'Late line of the file';
+ 
+@@ -546,43 +511,6 @@ test('@web a live .ts channel: cut or closed while it plays it comes back, a lon
+                 .toBe(true);
+             expect((await counters(page)).failurePanelSeen).toBe(false);
+         });
+-
+-        // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690). jest holds its
+-        // rules; here, the connection, and the picture mpegts.js leaves on
+-        // screen once it dropped what it held. Last: its clock stays.
+-        await test.step('left in pause for three minutes, it closes its connection, its picture still there, and « Play » tunes it again', async () => {
+-            await page.clock.install();
+-            const video = await replay(() => 'endless');
+-            await expect
+-                .poll(() => currentTime(video), { timeout: 30_000 })
+-                .toBeGreaterThan(1);
+-            await video.evaluate((v: HTMLVideoElement) => v.pause());
+-            // The controls and the pause's own screen settled.
+-            await page.clock.fastForward(20_000);
+-            const before = await video.screenshot({
+-                path: test.info().outputPath('mpegts-live-paused.png'),
+-            });
+-            expect(server.state).toMatchObject({ requests: 1, open: 1 });
+-
+-            await page.clock.fastForward(160_000);
+-            await expect
+-                .poll(() => server.state.open, { timeout: 15_000 })
+-                .toBe(0);
+-            const after = await video.screenshot({
+-                path: test.info().outputPath('mpegts-live-at-rest.png'),
+-            });
+-            expect(await farApart(page, before, after)).toBeLessThan(4);
+-            expect(server.state.requests).toBe(1);
+-
+-            await video.evaluate((v: HTMLVideoElement) => v.play());
+-            await expect
+-                .poll(() => server.state, { timeout: 30_000 })
+-                .toMatchObject({ requests: 2, open: 1 });
+-            await expect
+-                .poll(() => currentTime(video), { timeout: 30_000 })
+-                .toBeGreaterThan(1.5);
+-            expect((await counters(page)).failurePanelSeen).toBe(false);
+-        });
      } finally {
-         serveur.fermer();
+         await server.close();
      }
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index ac72a72f..dd766672 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -1,9 +1,4 @@
+-import Hls, {
+-    ErrorDetails,
+-    ErrorTypes,
+-    type ErrorData,
+-    type ManifestParsedData,
+-} from 'hls.js';
++import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
+ import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
+ import {
+     HLS_LIVE_FIRST_PIECE,
+@@ -11,7 +6,6 @@ import {
+ } from '../web-video-support/hls-live-first-piece';
+ import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+ import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+-import { LongPause } from '../web-video-support/long-pause';
+ import { PausedCut } from '../web-video-support/paused-cut';
+ import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
+ import {
+@@ -19,14 +13,6 @@ import {
+     emitUnsupportedHlsManifestCodecs,
+ } from './html-video-player-diagnostics';
+ 
+-/** A channel left in pause, whose account does not answer at « Lecture ». */
+-const LEFT_IN_PAUSE: ErrorData = {
+-    type: ErrorTypes.NETWORK_ERROR,
+-    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
+-    fatal: true,
+-    error: new Error('Left in pause'),
+-};
+-
+ /**
+  * The HTML5 player's hls.js engine: an HLS manifest, or a raw `.ts` stream
+  * where mpegts.js is unavailable. A played stream comes back by itself after
+@@ -37,7 +23,6 @@ export class HtmlVideoHls {
+     /** The engine playing now; null between channels. */
+     player: Hls | null = null;
+     private recovery: HlsFatalRecovery | null = null;
+-    private longPause: LongPause | null = null;
+ 
+     /**
+      * What both live engines ask of the player is the same; `handover` hands
+@@ -66,11 +51,6 @@ export class HtmlVideoHls {
+             askPlace: this.config.askPlace?.(),
+             pausedCut: new PausedCut(this.config),
+         });
+-        this.longPause = new LongPause(this.config.video(), () =>
+-            this.recovery?.rest(LEFT_IN_PAUSE, () =>
+-                this.fail(url, LEFT_IN_PAUSE)
+-            )
+-        );
+         // A replaced engine's late events are not the channel's.
+         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+             if (this.player !== hls) return;
+@@ -89,8 +69,6 @@ export class HtmlVideoHls {
+ 
+     /** Another source, or none: the engine goes and no reload waits. */
+     stop(): void {
+-        this.longPause?.stop();
+-        this.longPause = null;
+         this.recovery?.dispose();
+         this.recovery = null;
+         const hls = this.player;
+@@ -112,16 +90,13 @@ export class HtmlVideoHls {
+     }
+ 
+     private handleError(url: string, data: ErrorData): void {
+-        const fail = (): void => this.fail(url, data);
++        const fail = (): void =>
++            emitFatalHlsPlaybackError(
++                url,
++                data,
++                this.config.emitPlaybackIssue,
++                this.player?.levels ?? []
++            );
+         if (!this.recovery?.handle(data, fail)) fail();
+     }
+-
+-    private fail(url: string, data: ErrorData): void {
+-        emitFatalHlsPlaybackError(
+-            url,
+-            data,
+-            this.config.emitPlaybackIssue,
+-            this.player?.levels ?? []
+-        );
+-    }
+ }
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 8cc2a00e..87c2612a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -2,7 +2,6 @@ import mpegts from 'mpegts.js';
+ import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+ import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
+ import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
+-import { LongPause } from '../web-video-support/long-pause';
+ import { PausedCut } from '../web-video-support/paused-cut';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
+@@ -40,7 +39,6 @@ export class HtmlVideoMpegTs {
+     /** The engine playing now; null between channels. */
+     player: mpegts.Player | null = null;
+     private recovery: MpegTsLiveRecovery | null = null;
+-    private longPause: LongPause | null = null;
+     /** See {@link answeredEmpty}. */
+     private endedEmpty = false;
+ 
+@@ -70,25 +68,11 @@ export class HtmlVideoMpegTs {
+             askPlace: this.config.askPlace?.(),
+             pausedCut: new PausedCut(this.config),
+         });
+-        this.longPause = new LongPause(this.config.video(), () =>
+-            this.recovery?.rest(
+-                () => this.player?.unload(),
+-                () =>
+-                    emitMpegTsPlaybackError(
+-                        url,
+-                        CLOSED_FOR_GOOD,
+-                        this.config.emitPlaybackIssue,
+-                        this.player?.mediaInfo
+-                    )
+-            )
+-        );
+         this.startEngine(url, beforeLoad);
+     }
+ 
+     /** Another source, or none: the engine goes and no restart waits. */
+     stop(): void {
+-        this.longPause?.stop();
+-        this.longPause = null;
+         this.recovery?.dispose();
+         this.recovery = null;
+         this.destroyEngine();
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
+index e02a2667..7131bf2d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts
+@@ -1,5 +1,4 @@
+ import { ErrorDetails, ErrorTypes } from 'hls.js';
+-import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+ import {
+     MockHls,
+     TEST_CHANNEL,
+@@ -233,94 +232,6 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
+             expect(issues).toEqual([]);
+         });
+ 
+-        // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690).
+-        it('left in pause, it loads for three minutes, then gives its place up; « Lecture » asks for it and opens it at once', async () => {
+-            const { ask, letGo, reconnecting, video, play, hls, issues } =
+-                playedLive();
+-            expect(LONG_PAUSE_MS).toBe(180_000);
+-            // Each pause counts from its own start.
+-            setPaused(video, true);
+-            await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+-            setPaused(video, false);
+-            setPaused(video, true);
+-            await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+-            expect(hls.stopLoad).not.toHaveBeenCalled();
+-            expect(letGo).not.toHaveBeenCalled();
+-
+-            await jest.advanceTimersByTimeAsync(1);
+-            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+-            expect(letGo).toHaveBeenCalledTimes(1);
+-            await jest.advanceTimersByTimeAsync(3_600_000);
+-            expect(ask).not.toHaveBeenCalled();
+-            expect(hls.loadSource).not.toHaveBeenCalled();
+-
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(ask).toHaveBeenCalledTimes(1);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-            expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
+-            expect(play).toHaveBeenCalledTimes(1);
+-            // Nothing was cut: no other address, no word.
+-            expect(reconnecting).not.toHaveBeenCalled();
+-            expect(issues).toEqual([]);
+-        });
+-
+-        it('left in pause, its place taken since shows the failure, and a silent account is asked again', async () => {
+-            const { ask, video, hls, issues } = playedLive();
+-            const leaveInPause = async () => {
+-                setPaused(video, true);
+-                await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS);
+-                setPaused(video, false);
+-                await jest.advanceTimersByTimeAsync(0);
+-            };
+-            ask.mockResolvedValueOnce('unreachable');
+-            await leaveInPause();
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(ask).toHaveBeenCalledTimes(2);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-            expect(issues).toEqual([]);
+-
+-            ask.mockResolvedValueOnce('full');
+-            await leaveInPause();
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+-            expect(issues).toEqual([
+-                expect.objectContaining({ code: 'network-error' }),
+-            ]);
+-        });
+-
+-        it('left in pause, a film goes on loading; a channel paused again during the question, or left, opens nothing', async () => {
+-            const film = playedLive(false);
+-            setPaused(film.video, true);
+-            await jest.advanceTimersByTimeAsync(3_600_000);
+-            expect(film.hls.stopLoad).not.toHaveBeenCalled();
+-            expect(film.letGo).not.toHaveBeenCalled();
+-            film.component.ngOnDestroy();
+-
+-            hlsInstances.length = 0;
+-            const { component, ask, video, hls } = playedLive();
+-            let answer: (place: string) => void = () => undefined;
+-            ask.mockImplementationOnce(
+-                () => new Promise((resolve) => (answer = resolve))
+-            );
+-            setPaused(video, true);
+-            await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS);
+-            setPaused(video, false);
+-            setPaused(video, true);
+-            answer('free');
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(hls.loadSource).not.toHaveBeenCalled();
+-
+-            component.playChannel({
+-                ...TEST_CHANNEL,
+-                url: 'https://example.test/live/other.m3u8',
+-            });
+-            setPaused(video, false);
+-            await jest.advanceTimersByTimeAsync(60_000);
+-            expect(hls.loadSource).not.toHaveBeenCalled();
+-            expect(ask).toHaveBeenCalledTimes(1);
+-        });
+-
+         it('leaves a film as it was: loaded again, never played', async () => {
+             const { letGo, video, play, cut, hls } = playedLive(false);
+             setPaused(video, true);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
+index dee08b0a..b9586e17 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
+@@ -8,8 +8,6 @@ import {
+     type SharedControlsFixture,
+ } from './html-video-player.component.shared-controls.spec-fixtures';
+ 
+-import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+-
+ /**
+  * H26-5-1b — Hugo, 26 nov. 2026 à 23:48 : « quand je regarde un direct j'ai
+  * souvent : Impossible de charger le flux alors que ma co va tres bien ».
+@@ -159,8 +157,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+             await jest.advanceTimersByTimeAsync(3_600_000);
+             expect(mpegTsInstances).toHaveLength(1);
+             expect(engine.destroy).not.toHaveBeenCalled();
+-            // Its connection is gone already: what it shows stays as it is.
+-            expect(engine.unload).not.toHaveBeenCalled();
+             expect(video.play).not.toHaveBeenCalled();
+             expect(reconnecting).not.toHaveBeenCalled();
+             expect(letGo).toHaveBeenCalledTimes(1);
+@@ -183,35 +179,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+         }
+     );
+ 
+-    // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690).
+-    it('left in pause for three minutes, a channel closes its connection; « Lecture » asks for its place and opens it again', async () => {
+-        const { fixture, component, issues } = playLive();
+-        const ask = jest.fn().mockResolvedValue('free');
+-        const letGo = jest.fn();
+-        fixture.componentRef.setInput('askPlace', ask);
+-        component.connectionLetGo.subscribe(letGo);
+-        component.playChannel(LIVE_TS);
+-        const video = component.videoPlayer.nativeElement;
+-        const engine = mpegTsInstances[1];
+-        engine.emit('media_info');
+-        setPaused(video, true);
+-        await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+-        expect(engine.unload).not.toHaveBeenCalled();
+-
+-        await jest.advanceTimersByTimeAsync(3_600_000);
+-        expect(engine.unload).toHaveBeenCalledTimes(1);
+-        expect(engine.destroy).not.toHaveBeenCalled();
+-        expect(letGo).toHaveBeenCalledTimes(1);
+-        expect(ask).not.toHaveBeenCalled();
+-        expect(mpegTsInstances).toHaveLength(2);
+-
+-        setPaused(video, false);
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(ask).toHaveBeenCalledTimes(1);
+-        expect(mpegTsInstances).toHaveLength(3);
+-        expect(issues).toEqual([]);
+-    });
+-
+     it('a channel paused while a try waits, or during its question, waits too', async () => {
+         const { fixture, component, issues } = playLive();
+         let answer: (place: string) => void = () => undefined;
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
+index 3231f26d..e4d24236 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts
+@@ -328,26 +328,6 @@ export class HlsFatalRecovery {
+         }
+     }
+ 
+-    /**
+-     * Its pause lasts (`LongPause`): a channel stops loading, what it holds
+-     * kept, and gives its place up until « Lecture ». `data`: the cut it
+-     * becomes if its account does not answer then.
+-     */
+-    rest(
+-        data: Parameters<HlsFatalRecovery['handle']>[0],
+-        fail: () => void
+-    ): void {
+-        const { isLive, pausedCut } = this.options;
+-        if (this.disposed || !isLive()) return;
+-        if (this.timer !== null || this.place.inCharge) return;
+-        const rests = pausedCut?.rests(this.place, {
+-            restart: () => this.reload(),
+-            tryLater: () => this.handle(data, fail),
+-            fail,
+-        });
+-        if (rests) this.hls.stopLoad();
+-    }
+-
+     dispose(): void {
+         this.disposed = true;
+         this.place.drop();
+diff --git a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+index 576cccb6..635ce927 100644
+--- a/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
++++ b/libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts
+@@ -209,21 +209,6 @@ export class MpegTsLiveRecovery {
+         return restarts;
+     }
+ 
+-    /**
+-     * Its pause lasts (`LongPause`): `close` ends its connection, and its
+-     * place is given up until « Lecture ».
+-     */
+-    rest(close: () => void, fail: () => void): void {
+-        if (this.disposed || !this.options.isLive()) return;
+-        if (this.timer !== null || this.place.inCharge) return;
+-        const rests = this.options.pausedCut?.rests(this.place, {
+-            restart: () => this.options.restart(),
+-            tryLater: () => this.handle({ event: 'end' }, fail),
+-            fail,
+-        });
+-        if (rests) close();
+-    }
+-
+     dispose(): void {
+         this.disposed = true;
+         this.place.drop();
+diff --git a/libs/ui/playback/src/lib/web-video-support/paused-cut.ts b/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
+index 6c02af6e..f9bf2028 100644
+--- a/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
++++ b/libs/ui/playback/src/lib/web-video-support/paused-cut.ts
+@@ -1,8 +1,3 @@
+-import type {
+-    PlaceBeforeRestart,
+-    PlaceBeforeRestartSteps,
+-} from './place-before-restart';
+-
+ export interface PausedCutDeps {
+     /** The element, read when something happens (a static view child). */
+     readonly video: () => HTMLVideoElement;
+@@ -52,20 +47,6 @@ export class PausedCut {
+         return true;
+     }
+ 
+-    /**
+-     * True when a channel left in pause (`LongPause`) may close its own
+-     * connection now: « Lecture » asks for its place, then opens it at once.
+-     * False for one already cut: it has none left to close.
+-     */
+-    rests(place: PlaceBeforeRestart, steps: PlaceBeforeRestartSteps): boolean {
+-        if (this.placeGiven) return false;
+-        const restart = (): void => {
+-            // Paused again during the question.
+-            if (!this.rests(place, steps)) steps.restart();
+-        };
+-        return this.holds(() => place.before({ ...steps, restart }), true);
+-    }
+-
+     /** Another channel, or the player closed: nothing waits any more. */
+     drop(): void {
+         this.wanted = null;

@@ -227,6 +227,41 @@ async function expectComesBack(
     });
 }
 
+/** How far two pictures of the player are, 0 to 255, away from its edges. */
+const farApart = async (page: Page, one: Buffer, other: Buffer) =>
+    page.evaluate(
+        async (sources) => {
+            const [a, b] = await Promise.all(
+                sources.map(async (source) => {
+                    const picture = new Image();
+                    picture.src = `data:image/png;base64,${source}`;
+                    await picture.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = canvas.height = 32;
+                    const context = canvas.getContext('2d');
+                    if (!context) throw new Error('no canvas');
+                    const { width, height } = picture;
+                    context.drawImage(
+                        picture,
+                        width / 4,
+                        height / 4,
+                        width / 2,
+                        height / 2,
+                        0,
+                        0,
+                        32,
+                        32
+                    );
+                    return context.getImageData(0, 0, 32, 32).data;
+                })
+            );
+            let apart = 0;
+            a.forEach((value, i) => (apart += Math.abs(value - b[i])));
+            return apart / a.length;
+        },
+        [one, other].map((picture) => picture.toString('base64'))
+    );
+
 /** The one line of the subtitle file loaded by hand. */
 const LATE_LINE = 'Late line of the file';
 
@@ -509,6 +544,43 @@ test('@web a live .ts channel: cut or closed while it plays it comes back, a lon
                     { timeout: 15_000 }
                 )
                 .toBe(true);
+            expect((await counters(page)).failurePanelSeen).toBe(false);
+        });
+
+        // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690). jest holds its
+        // rules; here, the connection, and the picture mpegts.js leaves on
+        // screen once it dropped what it held. Last: its clock stays.
+        await test.step('left in pause for three minutes, it closes its connection, its picture still there, and « Play » tunes it again', async () => {
+            await page.clock.install();
+            const video = await replay(() => 'endless');
+            await expect
+                .poll(() => currentTime(video), { timeout: 30_000 })
+                .toBeGreaterThan(1);
+            await video.evaluate((v: HTMLVideoElement) => v.pause());
+            // The controls and the pause's own screen settled.
+            await page.clock.fastForward(20_000);
+            const before = await video.screenshot({
+                path: test.info().outputPath('mpegts-live-paused.png'),
+            });
+            expect(server.state).toMatchObject({ requests: 1, open: 1 });
+
+            await page.clock.fastForward(160_000);
+            await expect
+                .poll(() => server.state.open, { timeout: 15_000 })
+                .toBe(0);
+            const after = await video.screenshot({
+                path: test.info().outputPath('mpegts-live-at-rest.png'),
+            });
+            expect(await farApart(page, before, after)).toBeLessThan(4);
+            expect(server.state.requests).toBe(1);
+
+            await video.evaluate((v: HTMLVideoElement) => v.play());
+            await expect
+                .poll(() => server.state, { timeout: 30_000 })
+                .toMatchObject({ requests: 2, open: 1 });
+            await expect
+                .poll(() => currentTime(video), { timeout: 30_000 })
+                .toBeGreaterThan(1.5);
             expect((await counters(page)).failurePanelSeen).toBe(false);
         });
     } finally {

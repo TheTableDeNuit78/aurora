@@ -159,46 +159,6 @@ function sheetMismatch(state, lock) {
 }
 
 /**
- * The ceilings of a lock that these times go over, each with its words: the fades' cost, without animations, with them, on a quiet machine.
- * A time nobody saw (null) goes over nothing. The judge reads it on its medians, passes-enough.mjs on every median still possible.
- */
-export function over(lock, temoin, { normal, reduced, witness }) {
-    const above = (ms, max) =>
-        typeof ms === 'number' && typeof max === 'number' && ms > max;
-    const seen = typeof witness === 'number';
-    const loaded = !seen || witness > temoin.reduitMax;
-    const cost =
-        typeof normal === 'number' && typeof reduced === 'number'
-            ? normal - reduced
-            : null;
-    const calm = lock.calme;
-    const faults = {};
-    if (above(cost, lock.coutMax))
-        faults.cout = `coût ${cost} > ${lock.coutMax}`;
-    if (!loaded && above(reduced, lock.reduitMax))
-        faults.reduit = `sans animations ${reduced} > ${lock.reduitMax}`;
-    if (!loaded && above(normal, lock.normalMax))
-        faults.normal = `normal ${normal} > ${lock.normalMax}`;
-    if (
-        calm &&
-        seen &&
-        witness <= calm.temoinMax &&
-        above(reduced, calm.reduitMax)
-    )
-        faults.calme = `au calme (témoin ${witness} ≤ ${calm.temoinMax}) sans animations ${reduced} > ${calm.reduitMax}`;
-    return faults;
-}
-
-/** Every ceilings-<window>.json of this folder: what the four screens are judged on. */
-export function allCeilings() {
-    return fs
-        .readdirSync(HERE)
-        .filter((f) => /^ceilings-.+\.json$/.test(f))
-        .sort()
-        .map((f) => path.join(HERE, f));
-}
-
-/**
  * Judges one ceilings file against a normal and a reduced series. A row whose lock was measured on another sheet has its reason in
  * `notJudged` and no fault; `covered` says that another lock judged the same measure on the sheet really seen. `unjudged` is true when
  * a measure has none: whoever reads the rows must not take it for held.
@@ -232,17 +192,32 @@ export function judge(normalPasses, reducedPasses, ceilings) {
                 quiet: false,
                 notJudged,
             };
-        faults.push(
-            ...Object.values(
-                over(lock, w, {
-                    normal: n?.med,
-                    reduced: r?.med,
-                    witness: ws?.med,
-                })
-            )
-        );
+        if (
+            cost !== null &&
+            typeof lock.coutMax === 'number' &&
+            cost > lock.coutMax
+        )
+            faults.push(`coût ${cost} > ${lock.coutMax}`);
+        if (
+            !loaded &&
+            r &&
+            typeof lock.reduitMax === 'number' &&
+            r.med > lock.reduitMax
+        )
+            faults.push(`sans animations ${r.med} > ${lock.reduitMax}`);
+        if (
+            !loaded &&
+            n &&
+            typeof lock.normalMax === 'number' &&
+            n.med > lock.normalMax
+        )
+            faults.push(`normal ${n.med} > ${lock.normalMax}`);
         const calm = lock.calme;
         const quiet = Boolean(calm && ws && ws.med <= calm.temoinMax);
+        if (quiet && r && r.med > calm.reduitMax)
+            faults.push(
+                `au calme (témoin ${ws.med} ≤ ${calm.temoinMax}) sans animations ${r.med} > ${calm.reduitMax}`
+            );
         return {
             lock,
             normal: n,
@@ -284,7 +259,13 @@ function main(argv) {
         );
         return 2;
     }
-    const files = given.length ? given : allCeilings();
+    const files = given.length
+        ? given
+        : fs
+              .readdirSync(HERE)
+              .filter((f) => /^ceilings-.+\.json$/.test(f))
+              .sort()
+              .map((f) => path.join(HERE, f));
     let normal;
     let reduced;
     try {
