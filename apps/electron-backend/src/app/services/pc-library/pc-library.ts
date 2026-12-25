@@ -8,14 +8,16 @@ import {
 import type { KeptJson } from './kept-json';
 import {
     type KeptLengths,
-    PcLibraryLengths,
-    type PcLibraryLengthsDeps,
-} from './pc-library-lengths';
+    type KeptVideoSizes,
+    type PcLibraryMeasured,
+    PcLibraryMeasures,
+    type PcLibraryMeasuresDeps,
+} from './pc-library-measures';
 import type { DiskReading, FileOnDisk } from './pc-library-scan';
 
 export type KeptPlaces = Readonly<Record<string, PcLibraryPlace>>;
 
-export interface PcLibraryDeps extends PcLibraryLengthsDeps {
+export interface PcLibraryDeps extends PcLibraryMeasuresDeps {
     readonly scan: (folders: readonly string[]) => Promise<DiskReading>;
     /** Whether the disk still has this file. */
     readonly there: (path: string) => Promise<boolean>;
@@ -49,10 +51,10 @@ export class PcLibrary {
      * again at its end, and would start another without end.
      */
     private readAt = -Infinity;
-    private readonly lengths: PcLibraryLengths;
+    private readonly measures: PcLibraryMeasures;
 
     constructor(private readonly deps: PcLibraryDeps) {
-        this.lengths = new PcLibraryLengths(deps);
+        this.measures = new PcLibraryMeasures(deps);
     }
 
     /** What is known at once; read again behind it when it is older. */
@@ -138,24 +140,25 @@ export class PcLibrary {
             withUnplugged(found, before)
         );
         // Behind the list, which does not wait for them.
-        void this.lengths
+        void this.measures
             .readNew(found.files)
             .catch((error: unknown) =>
                 console.error(
-                    '[Mes fichiers] The lengths were not read:',
+                    '[Mes fichiers] The films were not measured:',
                     error
                 )
             );
     }
 
     private async known(): Promise<PcLibraryContents> {
-        const [folders, places, { files, missingRoots }, lengths] =
+        const [folders, places, { files, missingRoots }, lengths, videoSizes] =
             await Promise.all([
                 this.deps.folders.read(),
                 this.deps.places.read(),
                 this.deps.lastReading.read(),
                 // The list is worth more than they are.
-                this.lengths.kept().catch((): KeptLengths => ({})),
+                this.deps.lengths.read().catch((): KeptLengths => ({})),
+                this.deps.videoSizes.read().catch((): KeptVideoSizes => ({})),
             ]);
         const missing = new Set(missingRoots.map(folderKey));
         const away = folders.filter((folder) => missing.has(folderKey(folder)));
@@ -168,7 +171,10 @@ export class PcLibrary {
         return {
             files: await Promise.all(
                 there.map((file) =>
-                    this.shown(file, places[file.id], lengths[file.id])
+                    this.shown(file, places[file.id], {
+                        durationSeconds: lengths[file.id] ?? null,
+                        videoSize: videoSizes[file.id],
+                    })
                 )
             ),
             folders: folders.map((path) => ({
@@ -182,7 +188,7 @@ export class PcLibrary {
     private async shown(
         file: FileOnDisk,
         place: PcLibraryPlace | undefined,
-        durationSeconds: number | undefined
+        { durationSeconds, videoSize }: PcLibraryMeasured
     ): Promise<PcLibraryFile> {
         const { path, posterPath } = file;
         // Field by field: whatever else the reading knows stays on this PC.
@@ -203,6 +209,7 @@ export class PcLibrary {
                 ? { posterUrl: await this.deps.address(posterPath) }
                 : {}),
             ...(place ? { place } : {}),
+            ...(videoSize ? { videoSize } : {}),
         };
     }
 }

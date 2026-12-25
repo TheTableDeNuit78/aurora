@@ -1,132 +1,174 @@
-diff --git a/apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts b/apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts
-index 290b3af4a..c1183fb74 100644
---- a/apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts
-+++ b/apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts
-@@ -10,10 +10,6 @@ import {
-     test,
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
--import {
--    emulateFocusAgain,
--    showRealWindowState,
--} from './real-window-state.fixture';
+diff --git a/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts b/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts
+index ab765304f..e9a95b88a 100644
+--- a/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts
+@@ -89,10 +89,10 @@ async function faultAndCount(
+ }
  
- /** Index of the dot marked `aria-current`, i.e. the slide on screen. */
- async function activeDotIndex(page: Page): Promise<number> {
-@@ -30,15 +26,6 @@ async function activeDotIndex(page: Page): Promise<number> {
-  * another window takes the focus; on return the window gives the focus back to
-  * the dot that was clicked. That focus is restored, not a keyboard user
-  * arriving: the showcase must keep rotating.
-- *
-- * Windows has one foreground, and the window of a test playing beside this
-- * one takes it when it opens: nothing here asks for it. A window that never
-- * had it does not lose it either, and Playwright's click tells the page it has
-- * the focus all the same (`RenderWidgetHostImpl::Focus`, input_handler.cc).
-- * So another page, in the same window, takes the focus from this one: no
-- * foreground is needed for that, and Chromium tells the page as it does when
-- * its window is left (`RenderWidgetHostImpl::LostFocus`). It comes back with
-- * Playwright's focus, by the same events (`FocusController::FocusHasChanged`).
-  */
- async function keepsRotatingAfterAltTab(
-     app: LaunchedElectronApp
-@@ -55,6 +42,22 @@ async function keepsRotatingAfterAltTab(
-         )
-     );
- 
-+    // The window's real focus, not the one Playwright emulates.
-+    const cdp = await page.context().newCDPSession(page);
-+    await cdp.send('Emulation.setFocusEmulationEnabled', {
-+        enabled: false,
-+    });
-+    await app.electronApp.evaluate(({ BrowserWindow }) => {
-+        const main = BrowserWindow.getAllWindows().find((window) =>
-+            window.isVisible()
-+        );
-+        (globalThis as { heroMain?: unknown }).heroMain = main;
-+        main?.focus();
-+    });
-+    await expect
-+        .poll(() => page.evaluate(() => document.hasFocus()))
-+        .toBe(true);
-+
-     // A click on a dot leaves the focus on it, rotating.
-     const target = ((await activeDotIndex(page)) + 1) % (await dots.count());
-     await dots.nth(target).click();
-@@ -62,55 +65,36 @@ async function keepsRotatingAfterAltTab(
-     await expect(dots.nth(target)).toBeFocused();
-     await expect(hero).not.toHaveClass(/hero--paused/);
- 
--    // Alt+Tab away: Alt reaches the page, then another one has the focus.
-+    // Alt+Tab away: Alt reaches the page, another window takes over.
-     await page.keyboard.press('Alt');
--    await app.electronApp.evaluate(
--        async ({ BrowserWindow, WebContentsView }) => {
--            const main = BrowserWindow.getAllWindows().find((window) =>
--                window.isVisible()
+ for (const { failCleanup, legacy, failCompletion } of [
++    { failCleanup: false, legacy: false, failCompletion: false },
+     { failCleanup: true, legacy: false, failCompletion: false },
+-    // La 6 : le seul des quatre cas
+-    // qui est tombé, deux fois
+-    // sur trois, à deux à la fois.
++    { failCleanup: false, legacy: true, failCompletion: false },
++    { failCleanup: false, legacy: false, failCompletion: true },
+ ])
+     test(`interrupted catalog writes restore the full catalog and history (cleanup=${failCleanup}, legacy=${legacy}, completion=${failCompletion})`, async ({
+         dataDir,
+@@ -118,13 +118,6 @@ for (const { failCleanup, legacy, failCompletion } of [
+         const recorder = await recordCatalogRequests();
+         let app = await launchElectronApp(dataDir);
+         let page = app.mainWindow;
+-        const said: string[] = [];
+-        const listen = () =>
+-            page.on('console', (message) => {
+-                if (message.type() === 'error')
+-                    said.push(message.text().slice(0, 220));
+-            });
+-        listen();
+         const title = 'Interrupted selective write';
+         try {
+             await addXtreamPortal(page, {
+@@ -284,13 +277,11 @@ for (const { failCleanup, legacy, failCompletion } of [
+             await expect(
+                 dialog.getByRole('button', { name: 'Save', exact: true })
+             ).toBeEnabled();
+-            const parked = await page.evaluate(
+-                (id) => !!localStorage.getItem(`xtream-restore-${id}`),
+-                id
 -            );
--            if (!main) throw new Error('the window of the app is not shown');
--            const other = new WebContentsView();
--            other.setBounds({ x: 0, y: 0, width: 1, height: 1 });
--            main.contentView.addChildView(other);
--            await other.webContents.loadURL('about:blank');
--            Object.assign(globalThis, { heroMain: main, heroOther: other });
--            // Only what has the focus of the window can lose it.
--            main.webContents.focus();
--            other.webContents.focus();
--        }
--    );
--    await showRealWindowState(page);
-+    await app.electronApp.evaluate(({ BrowserWindow }) => {
-+        const other = new BrowserWindow({
-+            width: 320,
-+            height: 200,
-+            skipTaskbar: true,
-+        });
-+        (globalThis as { heroOther?: unknown }).heroOther = other;
-+        other.focus();
-+    });
-     await expect
-         .poll(() => page.evaluate(() => document.hasFocus()))
-         .toBe(false);
- 
--    // …and back: the window gets its focus, then gives the dot its own.
--    await dots.nth(target).evaluate((dot) => {
--        const given: string[] = [];
--        (globalThis as { heroGiven?: string[] }).heroGiven = given;
--        window.addEventListener('focus', () => given.push('window'));
--        dot.addEventListener('focusin', () => given.push('dot'));
-+    // …and back: the window gives the focus back to the dot. The
-+    // other window goes only once the focus is back: destroyed in
-+    // the same call as the focus() (mid-switch), it crashed Electron
-+    // on Windows in 3 runs out of 15 (24 Nov 2026: exit code
-+    // 0xC000041D, STATUS_FATAL_USER_CALLBACK_EXCEPTION).
-+    await app.electronApp.evaluate(() => {
-+        (globalThis as { heroMain?: Electron.BrowserWindow }).heroMain?.focus();
+             expect(
+-                parked,
+-                `LA REPRISE (l. 281) ; ${JSON.stringify({ said, demandes: recorder.answered.slice(-6) })}`
++                await page.evaluate(
++                    (id) => !!localStorage.getItem(`xtream-restore-${id}`),
++                    id
++                )
+             ).toBe(true);
+             // Disarm the fault before asserting, including on the red regression run.
+             expect(await faultAndCount(app, dataDir, id, false)).toBe(
+@@ -364,23 +355,8 @@ for (const { failCleanup, legacy, failCompletion } of [
+                 },
+                 { id, xtreamId: Number(target.stream_id) }
+             );
+-            const closing = Date.now();
+             app = await restartElectronApp(app, dataDir);
+             page = app.mainWindow;
+-            const restarted = Date.now() - closing;
+-            listen();
+-            const back = await page.evaluate(
+-                async (id) => ({
+-                    reprise: (
+-                        localStorage.getItem(`xtream-restore-${id}`) ??
+-                        'absente'
+-                    ).slice(0, 160),
+-                    film: await window.electron.dbGetAppState(
+-                        `xtream-import-status:${id}:movie`
+-                    ),
+-                }),
+-                id
+-            );
+             await openSources(page);
+             if (failCompletion) {
+                 await faultAndCount(app, dataDir, id, true, false, true, false);
+@@ -495,37 +471,15 @@ for (const { failCleanup, legacy, failCompletion } of [
+                     )
+                 )
+                 .toBeNull();
+-            const seen = await page.evaluate(
+-                async ({ id, xtreamId }) => ({
+-                    la: (await window.electron.dbGetRecentItems(id)).some(
+-                        (row) => row.xtream_id === xtreamId
+-                    ),
+-                    vise: xtreamId,
+-                    tous: (
+-                        await window.electron.dbGetRecentItems(id, {
+-                            all: true,
+-                        })
+-                    ).map((row) => row.xtream_id),
+-                    journal: await window.electron.dbGetAppState(
+-                        `xtream-history-recovery:${id}`
+-                    ),
+-                    archive: localStorage.getItem(
+-                        `xtream-catalog-restore-${id}`
+-                    ),
+-                    direct: (
+-                        await window.electron.dbGetAllCategories(id, 'live')
+-                    )[0]?.hidden,
+-                }),
+-                { id, xtreamId: Number(target.stream_id) }
+-            );
+-            const state = JSON.stringify({
+-                restarted,
+-                back,
+-                seen,
+-                said,
+-                demandes: recorder.answered.slice(-6),
+-            }).slice(0, 1800);
+-            expect(seen.la, `L'HISTORIQUE (l. 474) ; ${state}`).toBe(true);
++            expect(
++                await page.evaluate(
++                    async ({ id, xtreamId }) =>
++                        (await window.electron.dbGetRecentItems(id)).some(
++                            (row) => row.xtream_id === xtreamId
++                        ),
++                    { id, xtreamId: Number(target.stream_id) }
++                )
++            ).toBe(true);
+             const history = await page.evaluate(
+                 (id) => window.electron.dbGetRecentItems(id, { all: true }),
+                 id
+@@ -543,8 +497,7 @@ for (const { failCleanup, legacy, failCompletion } of [
+                             await window.electron.dbGetAllCategories(id, 'live')
+                         )[0].hidden,
+                     id
+-                ),
+-                `LA CATÉGORIE (l. 493) ; ${state}`
++                )
+             ).toBe(true);
+             if (legacy) {
+                 const movies = await page.evaluate(
+diff --git a/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts b/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
+index 5a274b061..445718d1e 100644
+--- a/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
++++ b/apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts
+@@ -47,7 +47,6 @@ export async function leaveMoviesUnfinished(page: Page, playlistId: string) {
+ /** Observe real main-process API requests without recording credentials. */
+ export async function recordCatalogRequests() {
+     const actions: string[] = [];
+-    const answered: string[] = [];
+     const userAgents = new Map<string, string>();
+     const responses = new Map<string, unknown>();
+     let heldAction: string | null = null;
+@@ -82,20 +81,12 @@ export async function recordCatalogRequests() {
+                 response.end(JSON.stringify(responses.get(action)));
+                 return;
+             }
+-            const began = Date.now();
+             const upstream = await fetch(url);
+             response.writeHead(upstream.status, {
+                 'Content-Type': 'application/json',
+             });
+-            const body = await upstream.text();
+-            answered.push(
+-                `${action} ${upstream.status} ${body.length} o ${Date.now() - began} ms`
+-            );
+-            response.end(body);
+-        } catch (error) {
+-            answered.push(
+-                `RATÉ ${request.url?.replace(/^.*action=/, '')} ${String((error as Error).cause ?? error).slice(0, 160)}`
+-            );
++            response.end(await upstream.text());
++        } catch {
+             response.writeHead(502).end();
+         }
      });
--    await emulateFocusAgain(page);
-     await expect
--        .poll(() =>
--            page.evaluate(
--                () => (globalThis as { heroGiven?: string[] }).heroGiven
--            )
--        )
--        .toEqual(['window', 'dot']);
--    // The other page goes once this one is back, never in the middle of a
--    // switch: a window destroyed there crashed Electron on Windows in 3 runs
--    // out of 15 (24 Nov 2026: exit code 0xC000041D,
--    // STATUS_FATAL_USER_CALLBACK_EXCEPTION).
-+        .poll(() => page.evaluate(() => document.hasFocus()))
-+        .toBe(true);
-     await app.electronApp.evaluate(() => {
--        const { heroMain, heroOther } = globalThis as unknown as {
--            heroMain: Electron.BrowserWindow;
--            heroOther: Electron.WebContentsView;
--        };
--        heroMain.contentView.removeChildView(heroOther);
--        heroOther.webContents.close();
-+        (
-+            globalThis as { heroOther?: Electron.BrowserWindow }
-+        ).heroOther?.destroy();
-     });
-     await expect(dots.nth(target)).toBeFocused();
- 
+@@ -107,7 +98,6 @@ export async function recordCatalogRequests() {
+         throw new Error('No local mock port');
+     return {
+         actions,
+-        answered,
+         userAgents,
+         respond(action: string, body: unknown) {
+             responses.set(action, body);

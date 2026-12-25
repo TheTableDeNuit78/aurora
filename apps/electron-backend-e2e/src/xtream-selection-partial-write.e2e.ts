@@ -89,10 +89,10 @@ async function faultAndCount(
 }
 
 for (const { failCleanup, legacy, failCompletion } of [
-    { failCleanup: false, legacy: false, failCompletion: false },
     { failCleanup: true, legacy: false, failCompletion: false },
-    { failCleanup: false, legacy: true, failCompletion: false },
-    { failCleanup: false, legacy: false, failCompletion: true },
+    // La 6 : le seul des quatre cas
+    // qui est tombé, deux fois
+    // sur trois, à deux à la fois.
 ])
     test(`interrupted catalog writes restore the full catalog and history (cleanup=${failCleanup}, legacy=${legacy}, completion=${failCompletion})`, async ({
         dataDir,
@@ -118,6 +118,13 @@ for (const { failCleanup, legacy, failCompletion } of [
         const recorder = await recordCatalogRequests();
         let app = await launchElectronApp(dataDir);
         let page = app.mainWindow;
+        const said: string[] = [];
+        const listen = () =>
+            page.on('console', (message) => {
+                if (message.type() === 'error')
+                    said.push(message.text().slice(0, 220));
+            });
+        listen();
         const title = 'Interrupted selective write';
         try {
             await addXtreamPortal(page, {
@@ -277,11 +284,13 @@ for (const { failCleanup, legacy, failCompletion } of [
             await expect(
                 dialog.getByRole('button', { name: 'Save', exact: true })
             ).toBeEnabled();
+            const parked = await page.evaluate(
+                (id) => !!localStorage.getItem(`xtream-restore-${id}`),
+                id
+            );
             expect(
-                await page.evaluate(
-                    (id) => !!localStorage.getItem(`xtream-restore-${id}`),
-                    id
-                )
+                parked,
+                `LA REPRISE (l. 281) ; ${JSON.stringify({ said, demandes: recorder.answered.slice(-6) })}`
             ).toBe(true);
             // Disarm the fault before asserting, including on the red regression run.
             expect(await faultAndCount(app, dataDir, id, false)).toBe(
@@ -355,8 +364,23 @@ for (const { failCleanup, legacy, failCompletion } of [
                 },
                 { id, xtreamId: Number(target.stream_id) }
             );
+            const closing = Date.now();
             app = await restartElectronApp(app, dataDir);
             page = app.mainWindow;
+            const restarted = Date.now() - closing;
+            listen();
+            const back = await page.evaluate(
+                async (id) => ({
+                    reprise: (
+                        localStorage.getItem(`xtream-restore-${id}`) ??
+                        'absente'
+                    ).slice(0, 160),
+                    film: await window.electron.dbGetAppState(
+                        `xtream-import-status:${id}:movie`
+                    ),
+                }),
+                id
+            );
             await openSources(page);
             if (failCompletion) {
                 await faultAndCount(app, dataDir, id, true, false, true, false);
@@ -471,15 +495,37 @@ for (const { failCleanup, legacy, failCompletion } of [
                     )
                 )
                 .toBeNull();
-            expect(
-                await page.evaluate(
-                    async ({ id, xtreamId }) =>
-                        (await window.electron.dbGetRecentItems(id)).some(
-                            (row) => row.xtream_id === xtreamId
-                        ),
-                    { id, xtreamId: Number(target.stream_id) }
-                )
-            ).toBe(true);
+            const seen = await page.evaluate(
+                async ({ id, xtreamId }) => ({
+                    la: (await window.electron.dbGetRecentItems(id)).some(
+                        (row) => row.xtream_id === xtreamId
+                    ),
+                    vise: xtreamId,
+                    tous: (
+                        await window.electron.dbGetRecentItems(id, {
+                            all: true,
+                        })
+                    ).map((row) => row.xtream_id),
+                    journal: await window.electron.dbGetAppState(
+                        `xtream-history-recovery:${id}`
+                    ),
+                    archive: localStorage.getItem(
+                        `xtream-catalog-restore-${id}`
+                    ),
+                    direct: (
+                        await window.electron.dbGetAllCategories(id, 'live')
+                    )[0]?.hidden,
+                }),
+                { id, xtreamId: Number(target.stream_id) }
+            );
+            const state = JSON.stringify({
+                restarted,
+                back,
+                seen,
+                said,
+                demandes: recorder.answered.slice(-6),
+            }).slice(0, 1800);
+            expect(seen.la, `L'HISTORIQUE (l. 474) ; ${state}`).toBe(true);
             const history = await page.evaluate(
                 (id) => window.electron.dbGetRecentItems(id, { all: true }),
                 id
@@ -497,7 +543,8 @@ for (const { failCleanup, legacy, failCompletion } of [
                             await window.electron.dbGetAllCategories(id, 'live')
                         )[0].hidden,
                     id
-                )
+                ),
+                `LA CATÉGORIE (l. 493) ; ${state}`
             ).toBe(true);
             if (legacy) {
                 const movies = await page.evaluate(

@@ -1,11 +1,11 @@
 {
- "source": "4aa0c4c75f85e837b4e545614e00e54b2236db6a",
+ "source": "e133a04594cbc0de1dc2b24596203013e9b33682",
  "lots": [
   "commit",
   "xtream-selected-catalog-refresh.service.spec.ts",
   "ecran.json"
  ],
- "base": "a53fc019504526a6f356f086030d79a159dd7a60",
+ "base": "40a556bccb308364fd71535ed4a2a951bcacb2f3",
  "copie": null,
  "verts": [
   {
@@ -21,7 +21,8 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts"
+   "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts"
   ]
  },
  "tours": [
@@ -30,8 +31,8 @@
    "sorte": "electron",
    "telephone": false,
    "ligne": 97,
-   "fois": 6,
-   "workers": 2
+   "fois": 60,
+   "workers": 4
   }
  ]
 }
