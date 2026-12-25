@@ -6,6 +6,7 @@ import {
     input,
     linkedSignal,
     output,
+    signal,
     Signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,12 +22,20 @@ import {
     EPG_GUIDE_ZOOM_DEFAULT,
     EpgGuideDayAxis,
     EpgGuideDensity,
+    guideBlocksAtStart,
     guideBlocksCutRight,
     guideBlocksNear,
     guideTrackWidthPx,
 } from './epg-guide-layout.util';
 import type { EpgGuideRowStatus } from './epg-guide-rows';
 import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+
+/** THROWAWAY, never on master: the guide as before, to measure against. */
+const f8avant = signal(false);
+Object.assign(globalThis, { __f8avant: f8avant });
+
+const sameKeys = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((key, i) => key === b[i]);
 
 /**
  * One channel row: the sticky channel cell and the lane with positioned
@@ -149,10 +158,19 @@ export class EpgGuideRowComponent {
     /** The programmes that go on past the visible lane (« 22:40 – 23:05 › »). */
     readonly rightCut = computed(
         () => guideBlocksCutRight(this.blocks(), this.visibleEnd()?.() ?? 0),
-        {
-            equal: (a, b) =>
-                a.length === b.length && a.every((key, i) => key === b[i]),
-        }
+        { equal: sameKeys }
+    );
+    /** The programmes at its start: they hold their words beside the column. */
+    readonly atStart = computed(
+        () =>
+            f8avant()
+                ? []
+                : guideBlocksAtStart(
+                      this.blocks(),
+                      this.visibleStart()?.() ?? 0,
+                      this.visibleEnd()?.() ?? 0
+                  ),
+        { equal: sameKeys }
     );
     /**
      * The hatched band of Idée 2 (`guide-tv.html`, `.vide`): from the end of

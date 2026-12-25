@@ -452,6 +452,40 @@ describe('EpgGuideRowComponent', () => {
             expect(cut()).toEqual([]);
         });
 
+        // The lock of the cause (5-GUIDE-MOLETTE-PAS-MESUREE-F4): a layer for
+        // each one that holds its words. 4 px a minute, now at 2880 px.
+        it('holds beside the column only the words of the programmes at the visible start', () => {
+            const held = () =>
+                Array.from(
+                    (fixture.nativeElement as HTMLElement).querySelectorAll(
+                        '.epg-guide-row__block.is-at-start'
+                    )
+                ).map((element) => element.getAttribute('aria-label'));
+            const visibleStart = signal(2870);
+            const visibleEnd = signal(0);
+            fixture.componentRef.setInput('visibleStart', visibleStart);
+            fixture.componentRef.setInput('visibleEnd', visibleEnd);
+            render([
+                program('before', -180, -120),
+                program('on now', 0, 60),
+                program('next', 60, 120),
+                program('later', 120, 180),
+            ]);
+            expect(held()).toEqual([]);
+
+            visibleEnd.set(3900);
+            fixture.detectChanges();
+            expect(held()).toEqual(['on now']);
+            const before = component.atStart();
+            visibleStart.set(2875);
+            expect(component.atStart()).toBe(before);
+
+            visibleStart.set(3110);
+            visibleEnd.set(4110);
+            fixture.detectChanges();
+            expect(held()).toEqual(['on now', 'next']);
+        });
+
         // 5-GUIDE-ROUVERT-LIGNES-VIDES-F5: every row drew its whole day in
         // the one image that opens the guide. 4 px a minute, now at 2880 px.
         it('draws the programmes near the visible lane, those a scroll reaches, and the one that holds the keyboard', () => {

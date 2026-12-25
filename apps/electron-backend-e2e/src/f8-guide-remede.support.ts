@@ -24,29 +24,23 @@ const CARD = [
     '--use-angle=d3d11-warp',
 ];
 const CATEGORIES = ['devtools.timeline', 'toplevel', 'blink.user_timing', 'cc'];
-const TOURS = 12;
+const TOURS = 20;
 const CRANS = 50;
 const ZERO = 'f8-zero';
 const VUE = '.epg-guide__viewport';
 
-const MOTS_LIBRES =
-    '.epg-guide-row__words { position: static !important; container-type: normal !important }';
 const FACONS: Readonly<Record<string, string>> = {
-    base: '',
-    'sans question':
-        '.epg-guide-row__words { container-type: normal !important }',
-    'une seule par ligne':
-        '.epg-guide-row__block:not(:nth-of-type(3)) .epg-guide-row__words { position: static !important; container-type: normal !important }',
-    'mots libres': MOTS_LIBRES,
-    'tout libre': [
-        MOTS_LIBRES,
-        '.epg-guide-row__channel-cell { position: relative !important }',
-        '.epg-guide-row__empty > span, .epg-guide-row__tail > span, .epg-guide-row__loading-track { position: static !important }',
-    ].join('\n'),
-    'passé plein': '.epg-guide-row__block.is-past { opacity: 1 !important }',
-    'halo ôté': '.epg-guide__now-line { box-shadow: none !important }',
+    remède: '',
+    avant: '.epg-guide-row__words { position: sticky !important; left: calc(var(--epg-guide-channel-col, 186px) + 12px) !important; container-type: scroll-state !important }',
 };
-const GESTES = { bas: 1, haut: -1, rebas: 1 } as const;
+const GESTES = {
+    bas: [0, 1],
+    haut: [0, -1],
+    rebas: [0, 1],
+    côté: [1, 0],
+    retour: [-1, 0],
+} as const;
+type Sens = (typeof GESTES)[keyof typeof GESTES];
 
 interface TraceEvent {
     readonly name: string;
@@ -63,7 +57,7 @@ interface Roule {
     readonly px: number;
 }
 
-async function rouler(page: Page, sens: 1 | -1): Promise<Roule> {
+async function rouler(page: Page, [x, y]: Sens): Promise<Roule> {
     const centre = await page.evaluate(
         ({ vue, zero }) => {
             const boite = document.querySelector(vue);
@@ -77,7 +71,7 @@ async function rouler(page: Page, sens: 1 | -1): Promise<Roule> {
                 );
             const suivi = {
                 boite,
-                depart: boite.scrollTop,
+                depart: boite.scrollTop + boite.scrollLeft,
                 zero: performance.mark(zero).startTime,
                 images: [] as number[],
                 fini: false,
@@ -94,8 +88,8 @@ async function rouler(page: Page, sens: 1 | -1): Promise<Roule> {
     );
     await page.mouse.move(centre.x, centre.y);
     const envois: Promise<void>[] = [];
-    for (let cran = 0; cran < CRANS; cran++) {
-        envois.push(page.mouse.wheel(0, sens * 100));
+    for (let cran = 0; cran < (x ? 20 : CRANS); cran++) {
+        envois.push(page.mouse.wheel(x * 100, y * 100));
         await pause(25);
     }
     await Promise.all(envois);
@@ -114,7 +108,7 @@ async function rouler(page: Page, sens: 1 | -1): Promise<Roule> {
         return {
             zero: s.zero,
             images: s.images,
-            px: Math.abs(s.boite.scrollTop - s.depart),
+            px: Math.abs(s.boite.scrollTop + s.boite.scrollLeft - s.depart),
         };
     });
 }
@@ -192,7 +186,7 @@ function lire(
 async function mesurer(
     cdp: CDPSession,
     page: Page,
-    sens: 1 | -1
+    sens: Sens
 ): Promise<Record<string, number>> {
     const events: TraceEvent[] = [];
     const noter = ({ value }: { value: unknown[] }) => {
@@ -342,17 +336,42 @@ export async function jouer(
                     );
                 feuille.textContent = css;
             }, FACONS[nom]);
-            await page.locator(VUE).evaluate((e) => {
-                e.scrollTop = 0;
-            });
+            await page.locator(VUE).evaluate((e, avant) => {
+                (
+                    globalThis as unknown as {
+                        __f8avant: { set(on: boolean): void };
+                    }
+                ).__f8avant.set(avant);
+                const vue = e as HTMLElement;
+                vue.dataset['f8'] ??= String(vue.scrollLeft);
+                vue.scrollTo(Number(vue.dataset['f8']), 0);
+            }, nom === 'avant');
             await pause(900);
         };
         for (const nom of noms) {
             await poser(nom);
-            lignes.push(`${nom} : ${await couches(cdp, page)}`);
+            const mots = await page.evaluate(() => {
+                const tous = [
+                    ...document.querySelectorAll('.epg-guide-row__words'),
+                ];
+                return {
+                    tous: tous.length,
+                    collants: tous.filter(
+                        (e) => getComputedStyle(e).position === 'sticky'
+                    ).length,
+                };
+            });
+            lignes.push(
+                `${nom} : ${mots.collants} boîtes collantes sur ${mots.tous}, ${await couches(cdp, page)}`
+            );
+            if (nom === 'avant') expect(mots.collants).toBe(mots.tous);
+            else {
+                expect(mots.collants).toBeGreaterThan(0);
+                expect(mots.collants).toBeLessThan(mots.tous / 2);
+            }
         }
         // Down the whole list once: every row's programmes are known after it.
-        await poser('base');
+        await poser('remède');
         for (const geste of gestes) await mesurer(cdp, page, GESTES[geste]);
 
         let plusLong = 0;
@@ -400,7 +419,12 @@ export async function jouer(
         await ecrire(test.info().outputPath('guide.png'), lignes);
         await closeElectronAppAndConfirmExit(app);
     }
-    expect(releves.get('bas | base')?.every((lu) => lu['px'] > 3000)).toBe(
-        true
-    );
+    for (const [geste, px] of [
+        ['bas', 3000],
+        ['côté', 1000],
+    ] as const)
+        expect(
+            releves.get(`${geste} | remède`)?.every((lu) => lu['px'] > px),
+            geste
+        ).toBe(true);
 }
