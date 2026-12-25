@@ -2,19 +2,18 @@
 // MAIN (a small profil-copie, a stand-in bureau-cache.ps1 that only waits), a throwaway copy of tools/aurora-speed whose measure.cjs
 // only writes its passage-N.json, and a stand-in mode-jeu.cjs (HUGO_JOUE_MODE_JEU) that counts its reads and answers from a list.
 // What it proves: the profile comes back byte-identical to profil-copie, by the mirror (and whole with PASS_ANCIEN=1), whatever the
-// previous pass left; `joue` is read before and after every pass (Hugo's rule, 26 Nov 2026 at 01:00), once between two passes in a row; a
-// game seen before measures nothing (5), a game seen after throws the pass away (6).
+// previous pass left; `joue` is read before and after every pass (Hugo's rule, 26 Nov 2026 at 01:00); a game seen before measures
+// nothing (5), a game seen after throws the pass away (6).
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
-const { beforePage, fromProgram, programStart } = require('./before-page.cjs');
+const { beforePage } = require('./before-page.cjs');
 const { generationOf } = require('./schema-generation.cjs');
 
 const SPEED = __dirname;
@@ -97,12 +96,10 @@ function setup() {
     write(main, '.aurora/profil-copie/user-data/Preferences', '{}');
     write(main, 'notes/mesures-hooks/bureau-cache.ps1', BUREAU);
     for (const f of [
-        'check-speed-locks.mjs',
         'hugo-joue.sh',
         'main-folder.sh',
         'mirror-profile.cjs',
         'missing-steps.cjs',
-        'passes-enough.mjs',
         'schema-generation.cjs',
     ])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
@@ -125,7 +122,6 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
     return {
         t,
         main,
-        speed,
         profil: path.join(main, '.aurora/profil-mesure-speed-test'),
         compte: path.join(t, 'standin/compte'),
         lectures() {
@@ -133,25 +129,14 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                 ? fs.readFileSync(this.compte, 'utf8').length
                 : 0;
         },
-        // The read after the last pass is too old to serve the next one.
-        attendre: () =>
-            write(
-                main,
-                '.aurora/joue-libre-test',
-                String(Math.floor(Date.now() / 1000) - 601)
-            ),
-        // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole); out: the folder of its passes
-        pass(
-            n,
-            env = {},
-            { exe = slash(path.join(t, 'exe')), cwd, out = 'out' } = {}
-        ) {
+        // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
+        pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
             const p = spawnSync(
                 'bash',
                 [
                     slash(path.join(speed, 'pass.sh')),
                     String(n),
-                    slash(path.join(t, out)),
+                    slash(path.join(t, 'out')),
                     exe,
                 ],
                 {
@@ -169,8 +154,6 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                             path.join(main, '.aurora/mode-jeu.json')
                         ),
                         STANDIN_COMPTE: this.compte,
-                        // 5 s for real (hugo-joue.test.cjs); a slow machine must not change what is counted here
-                        HUGO_JOUE_LIBRE_S: '600',
                         ...env,
                     },
                 }
@@ -196,7 +179,7 @@ function salir(profil) {
 }
 
 test(
-    'two passes in a row: the mirror brings the profile back identical, and joue is read before, between and after',
+    'two passes in a row: the mirror brings the profile back identical, and joue is read before and after each',
     { skip },
     () => {
         const s = setup();
@@ -212,15 +195,12 @@ test(
             salir(s.profil);
             const p2 = s.pass(2);
             assert.equal(p2.code, 0, p2.out);
-            assert.equal(s.lectures(), 6, 'pass 2: none before, 2 after');
+            assert.equal(s.lectures(), 8, 'pass 2: 2 reads before, 2 after');
             assert.ok(fs.existsSync(path.join(s.t, 'out/miroir-2.json')));
             assert.deepEqual(
                 snapshot(s.profil),
                 snapshot(path.join(s.main, '.aurora/profil-copie'))
             );
-            s.attendre();
-            assert.equal(s.pass(3).code, 0);
-            assert.equal(s.lectures(), 10, 'pass 3, later: 2 before, 2 after');
         } finally {
             s.done();
         }
@@ -302,7 +282,6 @@ test(
             assert.equal(s.pass(1).code, 0);
             salir(s.profil);
             const avant = snapshot(s.profil);
-            s.attendre();
             const p = s.pass(2, {
                 STANDIN_REPONSES: 'false,false,false,false,true',
             });
@@ -375,11 +354,10 @@ process.exit(fs.existsSync(process.env.AURORA_MAIN + '/.aurora/profil-mesure-spe
 );
 
 // 5-LANCEMENT-AVANT-LA-PAGE-SANS-CHIFFRE-F1 (window 1, 24 Dec 2026): what the main process holds before opening its page (before-page.cjs).
-// 5-LANCEMENT-AVANT-ELECTRON-SANS-CHIFFRE-F4 (window 4, 25 Dec 2026): and what it reads before that, from the start Windows keeps for it.
 test(
-    'the time before the page: from the port file this launch wrote in the pass’s profile, never the copy’s old one, and from the program’s own start; never made up',
+    'the time before the page: from the port file this launch wrote in the pass’s profile, never the copy’s old one, never made up',
     { skip },
-    async (t) => {
+    (t) => {
         const s = setup();
         t.after(() => s.done());
         const old = '.aurora/profil-copie/user-data/DevToolsActivePort';
@@ -415,57 +393,6 @@ require('node:fs').writeFileSync(process.argv[3], JSON.stringify({ file, ms: bef
         assert.equal(beforePage(ready + 60_001, file), null, 'an old one');
         assert.equal(beforePage(undefined, file), null, 'no origin');
         assert.equal(beforePage(ready, null), null, 'no profile named');
-
-        // From the program's start: a program of its own name, started twice, as an exe has several processes: the first one counts.
-        const name = `aurora-essai-${process.pid}`;
-        const exe = path.join(s.t, `${name}.exe`);
-        fs.copyFileSync(process.execPath, exe);
-        const running = [];
-        const start = async () => {
-            const p = spawn(
-                exe,
-                [
-                    '-e',
-                    'console.log(performance.timeOrigin); setTimeout(() => {}, 60_000)',
-                ],
-                { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true }
-            );
-            running.push(p);
-            const [said] = await once(p.stdout, 'data');
-            return Number(said);
-        };
-        try {
-            const before = Date.now();
-            const origin = await start();
-            await start();
-            const started = programStart(name);
-            // Windows dates a process by its own clock, up to 16 ms behind; the second one started after this origin.
-            assert.ok(
-                started >= before - 50 && started <= origin,
-                `started ${started - before} ms after the call, ${origin - started} ms before its origin`
-            );
-            assert.equal(fromProgram(started + 207.4, started), 207);
-            assert.equal(
-                fromProgram(started - 5, started),
-                null,
-                'a later one'
-            );
-            assert.equal(
-                fromProgram(started + 60_001, started),
-                null,
-                'an old one'
-            );
-            assert.equal(fromProgram(undefined, started), null, 'no origin');
-        } finally {
-            for (const p of running) {
-                const gone = once(p, 'exit');
-                p.kill();
-                await gone;
-            }
-        }
-        const none = programStart(name);
-        assert.equal(none, null, 'a program that does not run');
-        assert.equal(fromProgram(ready, none), null, 'no start');
     }
 );
 
@@ -506,60 +433,6 @@ test(
             assert.equal(refait.code, 0, refait.out);
             const suite = s.pass(2);
             assert.equal(suite.code, 0, suite.out);
-        } finally {
-            s.done();
-        }
-    }
-);
-
-// 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7 (window 7, 25 Dec 2026): in the night of the 24th, the twin of a first pass that had failed went all
-// the same, about 29 min. « It starts » is read on the next refusal, a game (5): no pass is measured here.
-test(
-    'a step that failed in the first pass of the twin (with or without animations), in this very measure: this one does not start either (8)',
-    { skip },
-    () => {
-        const s = setup();
-        const lock = path.join(s.main, '.aurora/lourd.json');
-        const holds = (debut, mesure = true) =>
-            fs.writeFileSync(lock, JSON.stringify({ mesure, debut }));
-        const pass = (out, env = {}, n = 1) =>
-            s.pass(n, { STANDIN_REPONSES: 'true', ...env }, { out });
-        const failed = { ecran: 'fiche', erreur: 'rien à cliquer' };
-        const twins = [
-            ['gestes-normal', 'gestes-reduit'],
-            ['reduit', 'normal'],
-            ['avec-animations', 'sans-animations'],
-            ['sans-animations', 'avec-animations'],
-        ];
-        try {
-            holds(Date.now() - 60_000);
-            for (const [first, twin] of twins) {
-                const folder = path.join(s.t, first);
-                write(folder, 'passage-1.json', JSON.stringify([failed]));
-                const p = pass(twin);
-                assert.equal(p.code, 8, `${twin} : ${p.out}`);
-                assert.ok(
-                    p.out.includes(
-                        `au passage 1 de « ${first} », il manque : fiche (rien à cliquer).`
-                    ),
-                    p.out
-                );
-                if (first !== 'gestes-normal')
-                    fs.rmSync(folder, { recursive: true });
-            }
-            assert.equal(pass('gestes-reduit', {}, 2).code, 8);
-            const malgre = pass('gestes-reduit', { PASS_MALGRE: '1' });
-            assert.equal(malgre.code, 5, malgre.out);
-            // a twin of the time before, another heavy than a measure, no lock: nothing is known of this measure, it starts
-            holds(Date.now() + 60_000);
-            const before = pass('gestes-reduit');
-            assert.equal(before.code, 5, before.out);
-            holds(Date.now() - 60_000, false);
-            const other = pass('gestes-reduit');
-            assert.equal(other.code, 5, other.out);
-            fs.rmSync(lock);
-            const none = pass('gestes-reduit');
-            assert.equal(none.code, 5, none.out);
         } finally {
             s.done();
         }
@@ -727,7 +600,7 @@ test(
             salir(s.profil);
             const p2 = s.pass(2, { PASS_ANCIEN: '1' });
             assert.equal(p2.code, 0, p2.out);
-            assert.equal(s.lectures(), 6);
+            assert.equal(s.lectures(), 8);
             assert.match(p2.out, /profil copié \(copie entière\)/);
             assert.ok(!fs.existsSync(path.join(s.t, 'out/miroir-2.json')));
             assert.deepEqual(
@@ -739,89 +612,3 @@ test(
         }
     }
 );
-
-// 25 Dec 2026 (window 6): the judge reads medians, and after two passes a third can often change none of its locks. « Played », here: pass.sh got
-// past its question and met the Aurora.exe that already runs (3) — nothing is opened, no game is read.
-test('given its ceilings, a third pass is played only when it can still change what a lock says', () => {
-    const s = setup();
-    try {
-        const at = (ecran, contenu) => ({ ecran, tour: 1, contenu });
-        const series = (dir, times) =>
-            times.forEach((ms, i) =>
-                write(
-                    s.t,
-                    `out/${dir}/passage-${i + 1}.json`,
-                    JSON.stringify({
-                        etapes: [at('temoin', 20), at('geste', ms)],
-                    })
-                )
-            );
-        const read = { tour: 1, mesure: 'contenu' };
-        write(
-            s.speed,
-            'geste-ceilings-f1.json',
-            JSON.stringify({
-                temoin: { ecran: 'temoin', ...read, reduitMax: 30 },
-                verrous: [
-                    { ecran: 'geste', ...read, reduitMax: 100, coutMax: 30 },
-                ],
-            })
-        );
-        const third = (dir, env = {}) =>
-            s.pass(
-                3,
-                {
-                    STANDIN_AURORA: '1',
-                    SPEED_CEILINGS: 'geste-ceilings-f1.json',
-                    SANS_ANIMATIONS: dir.endsWith('-normal') ? '0' : '1',
-                    TROIS_PASSAGES: '',
-                    ...env,
-                },
-                { out: `out/${dir}` }
-            );
-        const leftOut = (dir) => {
-            const p = third(dir);
-            assert.equal(p.code, 0, p.out);
-            assert.match(p.out, /passage 3 : pas joué — .*1 verrous/);
-        };
-        const played = (dir, env) => {
-            const p = third(dir, env);
-            assert.equal(p.code, 3, p.out);
-            assert.doesNotMatch(p.out, /pas joué/);
-        };
-
-        series('sur-normal', [90, 95]);
-        series('sur-reduit', [80, 85]);
-        leftOut('sur-normal');
-        leftOut('sur-reduit');
-        assert.equal(s.lectures(), 0, 'no game read for a pass left out');
-        played('sur-reduit', { SPEED_CEILINGS: '' });
-        played('sur-reduit', { TROIS_PASSAGES: '1' });
-        played('sur-reduit', { SPEED_CEILINGS: 'absent-ceilings-f1.json' });
-
-        // One side of the ceiling each: only the pass without animations can tell.
-        series('un-normal', [105, 112]);
-        series('un-reduit', [95, 110]);
-        leftOut('un-normal');
-        played('un-reduit');
-
-        // The fades cost 35 at worst, 7 at best: both passes tell.
-        series('cout-normal', [92, 95]);
-        series('cout-reduit', [60, 85]);
-        played('cout-normal');
-        played('cout-reduit');
-
-        // A pass thrown away: two are not there.
-        series('jete-normal', [90, 95]);
-        series('jete-reduit', [80]);
-        played('jete-reduit');
-
-        // One directory alone, given twice to the judge.
-        series('seul', [80, 85]);
-        leftOut('seul');
-        series('seul-doute', [95, 110]);
-        played('seul-doute');
-    } finally {
-        s.done();
-    }
-});

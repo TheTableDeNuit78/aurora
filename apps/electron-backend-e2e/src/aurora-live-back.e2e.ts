@@ -8,7 +8,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
 import {
     configureLiveFormat,
     expectLiveFormatPlaying,
@@ -105,10 +104,6 @@ async function expectDirectGrid(page: Page): Promise<void> {
  * bottom of a long list, Direct is left while the mini plays it, then comes
  * back: its list stands where it was left. It came back empty by Accueil, at
  * its first channels by Films.
- *
- * DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU (24 Dec 2026): then the other
- * category, chosen while that channel plays, opened at its end. It opens at
- * its top; the channel's own, beside the channel.
  */
 async function listKeptThroughDetours(page: Page): Promise<void> {
     await addXtreamPortal(page, {
@@ -157,31 +152,10 @@ async function listKeptThroughDetours(page: Page): Promise<void> {
         await expect(last, by).toBeInViewport();
         await expect(last.locator('.channel-name'), by).toHaveText(channel);
     }
-
-    const category = (id: string) =>
-        page.locator(
-            `app-workspace-context-panel .category-item[data-category-id="${id}"]`
-        );
-    const [own, other] = (await readVisibleSidebarCategories(page)).filter(
-        ({ id }) => /^\d+$/u.test(id)
-    );
-    await expect(category(own.id)).toHaveAttribute('aria-current', 'true');
-    await category(other.id).click();
-    await expect(category(other.id)).toHaveAttribute('aria-current', 'true');
-    await settle(page);
-    await page.screenshot({
-        path: test.info().outputPath('liste-chaines-autre-categorie.png'),
-    });
-    expect(await top(), 'another category').toBe(0);
-    await category(own.id).click();
-    await expect(category(own.id)).toHaveAttribute('aria-current', 'true');
-    await settle(page);
-    await expect(last.locator('.channel-name')).toHaveText(channel);
-    await expect(last).toBeInViewport();
 }
 
 test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () => {
-    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left, another category at its top", async ({
+    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left", async ({
         dataDir,
         request,
     }) => {

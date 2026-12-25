@@ -1,9 +1,5 @@
 import { gridTopLine } from './grid-top-title';
-import {
-    countColumns,
-    GRID_WINDOW_KILL_SWITCH_KEY,
-    gridCards,
-} from './grid-window';
+import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
 /**
  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
@@ -270,6 +266,11 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
     );
 }
 
+export function gridCards(grid: HTMLElement | null): HTMLElement[] {
+    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
+    return Array.from(cards ?? []);
+}
+
 /** Top of the grid's first row within the scroll content. */
 export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
     const hostTop = host.getBoundingClientRect().top + host.clientTop;
@@ -286,7 +287,7 @@ export function readGridRows(
     grid: HTMLElement
 ): { layout: GridRowsLayout; tracks: readonly number[] } | null {
     const view = host.ownerDocument.defaultView;
-    const cards = gridCards(grid);
+    const cards = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
     if (!view || !(cards[0]?.offsetHeight > 0)) return null;
     const style = view.getComputedStyle(grid);
     const rows = style.gridTemplateRows?.trim().split(/\s+/) ?? [];
