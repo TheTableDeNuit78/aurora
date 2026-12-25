@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index 4391cd6..715ad7e 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -132,7 +132,7 @@ export class EpgGuideViewportController {
+ 
+     /** The same, unless nothing `changed`: the rows drawn stay. */
+     showNewListIf(changed: boolean): void {
+-        if (changed) this.showNewList();
++        this.showNewList();
+     }
+ 
+     private openListAt(wanted: number): void {

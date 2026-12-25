@@ -1,29 +1,144 @@
 {
- "source": "50611f73cd45d0c325535179f25253e6ea863761",
+ "source": "4ab9d103503d8a8ec77c5d0a7dcf9808640b212e",
  "lots": [
   "commit",
-  "epg-timeline-window.controller.spec.ts",
-  "tenir-e2e.json"
+  "jour-final.json",
+  "ecrans-e2e.json"
  ],
  "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-tenir.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "tenir.png"
-   ]
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/channel-entry-identity.util.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-guide-gating.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-foreign-left.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-tag-groups.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.component.spec.ts",
+   "libs/ui/components/src/lib/channel-list-container/groups-view/group-management-dialog/group-management-dialog.look.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-copy.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-archive-download.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-channel-panel.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-scroll.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-view-row/epg-list-view-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-view.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-list-view/epg-list-view.utils.spec.ts",
+   "libs/ui/epg/src/lib/epg-page-return.spec.ts",
+   "libs/ui/epg/src/lib/epg-program.utils.spec.ts",
+   "libs/ui/epg/src/lib/epg-programme-dialog.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-source-status/epg-source-status.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-archive.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-summary.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-empty-state.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-journey-geometry.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-scroll.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-zoom.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.utils.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "jour-final-1",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "« Maintenant » le même jour : les lignes voisines ôtées puis redessinées pour rien"
+   },
+   {
+    "id": "jour-final-2",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "le jour suivant : dix-huit lignes que personne ne voit se dessinent avant l’image"
+   },
+   {
+    "id": "jour-final-3",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "« Maintenant » depuis un autre jour : dix-huit lignes que personne ne voit se dessinent avant l’image"
+   },
+   {
+    "id": "jour-final-4",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+    ],
+    "tombe": "draws a list once, where it is about to be",
+    "dit": "l’état du Guide ne dit plus que le jour a changé"
+   }
+  ],
+  "formes": [
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec-fixtures.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
+  ]
  }
 }

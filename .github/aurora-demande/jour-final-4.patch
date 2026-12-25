@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 3e5a5fb..82cb665 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -218,7 +218,7 @@ export class EpgGuideViewState {
+         const before = this.dayKey();
+         this.dayKey.set(getTodayEpgDateKey());
+         this.nowMs.set(Date.now());
+-        return this.dayKey() !== before;
++        return false && before !== null;
+     }
+ 
+     /** Idea 57: select a programme's day; says where it starts on the lane. */

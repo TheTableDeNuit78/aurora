@@ -1,0 +1,175 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 3e5a5fbe..cd208e84 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -210,15 +210,10 @@ export class EpgGuideViewState {
+         this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
+     }
+ 
+-    /**
+-     * Select today and re-read the clock; the caller does the scrolling. Says
+-     * whether another day was shown.
+-     */
+-    goToToday(): boolean {
+-        const before = this.dayKey();
++    /** Select today and re-read the clock; the caller does the scrolling. */
++    goToToday(): void {
+         this.dayKey.set(getTodayEpgDateKey());
+         this.nowMs.set(Date.now());
+-        return this.dayKey() !== before;
+     }
+ 
+     /** Idea 57: select a programme's day; says where it starts on the lane. */
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index 4391cd6d..765cbfb7 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -120,21 +120,14 @@ export class EpgGuideViewportController {
+ 
+     /**
+      * The rows just became others: a word typed, a scope chosen, the channel
+-     * of a search hit (`row`) brought back, another day
+-     * (5-GUIDE-JOUR-LIGNES-CACHEES-F5: it draws every row again). Call it in
+-     * the same task: drawn at the old offset, then scrolled, the list drew
+-     * itself twice.
++     * of a search hit (`row`) brought back. Call it in the same task: drawn at
++     * the old offset, then scrolled, the list drew itself twice.
+      */
+     showNewList(row = -1): void {
+         const element = this.host.viewport()?.elementRef.nativeElement;
+         if (element) this.openListAt(this.topShowing(row, element.scrollTop));
+     }
+ 
+-    /** The same, unless nothing `changed`: the rows drawn stay. */
+-    showNewListIf(changed: boolean): void {
+-        if (changed) this.showNewList();
+-    }
+-
+     private openListAt(wanted: number): void {
+         const viewport = this.host.viewport();
+         const element = viewport?.elementRef.nativeElement;
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec-fixtures.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec-fixtures.ts
+index d37b8e01..827dee88 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec-fixtures.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec-fixtures.ts
+@@ -61,27 +61,6 @@ export async function pastTheImage(
+     await settle(fixture);
+ }
+ 
+-export function rowsDrawn(fixture: ComponentFixture<unknown>): number[] {
+-    return Array.from(
+-        (fixture.nativeElement as HTMLElement).querySelectorAll(
+-            'app-epg-guide-row'
+-        ),
+-        (row) => Number(row.getAttribute('aria-rowindex'))
+-    );
+-}
+-
+-/** How many rows a change draws at once, then once its image is there. */
+-export async function rowsDrawnBy(
+-    fixture: ComponentFixture<unknown>,
+-    change: () => void
+-): Promise<[number, number]> {
+-    change();
+-    fixture.detectChanges();
+-    const first = rowsDrawn(fixture).length;
+-    await pastTheImage(fixture);
+-    return [first, rowsDrawn(fixture).length];
+-}
+-
+ /** Every word is its own key. */
+ export function untranslated() {
+     return {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
+index 59096ebb..6db7f0a8 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
+@@ -23,8 +23,6 @@ import {
+     keydown,
+     nowProgram,
+     pastTheImage,
+-    rowsDrawn,
+-    rowsDrawnBy,
+     settle,
+     tomorrowNoon,
+     untranslated,
+@@ -649,6 +647,13 @@ describe('EpgGuideComponent', () => {
+             ]);
+ 
+             // A hit whose channel the words hide, in one render.
++            const rowsDrawn = (): number[] =>
++                Array.from(
++                    (opened.nativeElement as HTMLElement).querySelectorAll(
++                        'app-epg-guide-row'
++                    ),
++                    (row) => Number(row.getAttribute('aria-rowindex'))
++                );
+             const tenFrom = (first: number) =>
+                 Array.from({ length: 10 }, (_unused, index) => first + index);
+             const loadPrograms = jest.spyOn(
+@@ -659,7 +664,7 @@ describe('EpgGuideComponent', () => {
+                 loadPrograms.mock.calls.flatMap(([window]) => window.channels);
+             guide.setFilter('no such channel');
+             await pastTheImage(opened);
+-            expect(rowsDrawn(opened)).toEqual([]);
++            expect(rowsDrawn()).toEqual([]);
+             loadPrograms.mockClear();
+             guide.openSearchResult({
+                 channelId: 'c90',
+@@ -667,26 +672,16 @@ describe('EpgGuideComponent', () => {
+             });
+             expect(dialogOpen).toHaveBeenCalledTimes(1);
+             opened.detectChanges();
+-            expect(rowsDrawn(opened)).toEqual(tenFrom(89));
++            expect(rowsDrawn()).toEqual(tenFrom(89));
+             expect(guide.focus()).toEqual({ row: 90, block: null });
+             // Its neighbours' programmes, not those of the top of the list.
+             expect(asked().length).toBeGreaterThan(0);
+             expect(asked().filter(({ number }) => number < 79)).toEqual([]);
+ 
+-            // 5-GUIDE-JOUR-LIGNES-CACHEES-F5: another day, now, the same day.
+-            const now = () => guide.jumpNow();
+-            await pastTheImage(opened);
+-            now();
+-            expect(
+-                await rowsDrawnBy(opened, () => guide.stepDay('next'))
+-            ).toEqual([10, 28]);
+-            expect(await rowsDrawnBy(opened, now)).toEqual([10, 28]);
+-            expect(await rowsDrawnBy(opened, now)).toEqual([28, 28]);
+-
+             // Eleven channels keep these words: the last ten are on screen.
+             guide.setFilter('channel c1');
+             opened.detectChanges();
+-            expect(rowsDrawn(opened)).toEqual(tenFrom(2));
++            expect(rowsDrawn()).toEqual(tenFrom(2));
+             opened.destroy();
+ 
+             // Idea 57: its row and its day at once, nothing asked for today.
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+index a5a8abee..8993225e 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
+@@ -342,12 +342,11 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+ 
+     stepDay(direction: EpgDateNavigationDirection): void {
+         this.view.stepDay(direction);
+-        this.viewportController.showNewList();
+         this.focus.set(null);
+     }
+ 
+     jumpNow(animate = true): void {
+-        this.viewportController.showNewListIf(this.view.goToToday());
++        this.view.goToToday();
+         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
+     }
+ 
+@@ -412,7 +411,8 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
+         const { length } = this.rows();
+         this.view.filter.set(value);
+         // A letter more that hides no channel: the rows stay.
+-        this.viewportController.showNewListIf(this.rows().length !== length);
++        if (this.rows().length !== length)
++            this.viewportController.showNewList();
+     }
+ 
+     onSearchQueryChange(query: string): void {
