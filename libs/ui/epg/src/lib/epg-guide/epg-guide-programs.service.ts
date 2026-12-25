@@ -260,12 +260,13 @@ export class EpgGuideProgramsService {
         }
         if (this.range !== range) return;
         const rows = channels.filter(({ id }) => this.visibleRows.has(id));
-        // Their answer is on its way: it replaces this, and is not asked twice.
         const awaited = rows
             .map(({ id }) => id)
             .filter((id) => this.statusFor(id) === 'loading');
         this.showKnown(rows, range, Date.now());
-        if (awaited.length) this.rows.reading(awaited);
+        // Their answer is on its way: it replaces this, and is not asked twice.
+        const shown = awaited.filter((id) => this.statusFor(id) === 'loaded');
+        if (shown.length) this.rows.reading(shown);
     }
 
     private loadChunk(

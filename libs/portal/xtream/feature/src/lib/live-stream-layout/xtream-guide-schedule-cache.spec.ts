@@ -461,6 +461,10 @@ describe('XtreamGuideScheduleCache', () => {
         expect(schedulesHere.mock.lastCall?.[1]).toEqual(hours);
         expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
         expect(drawn()).toEqual([['Known here'], undefined]);
+        // Nothing here of the next ones: what was read of the others stays.
+        await service.readKnownPrograms(service.channels().slice(40), hours);
+        expect(asked().slice(-1)).toEqual([ids.slice(40)]);
+        expect(drawn()).toEqual([['Known here'], undefined]);
         expect(load).toHaveBeenCalledTimes(1);
         service.close();
 

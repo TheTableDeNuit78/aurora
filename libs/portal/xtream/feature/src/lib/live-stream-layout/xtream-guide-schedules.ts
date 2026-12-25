@@ -230,11 +230,13 @@ export function injectXtreamGuideSchedules(
     };
     /**
      * What this PC has of these rows then, in one reading, the provider never
-     * asked: `known` gives it until each has its own answer.
+     * asked: `known` gives it until each has its own answer. `onTop` of
+     * what was read of the others.
      */
     const readHere = async (
         rows: readonly XtreamLiveChannelItem[],
-        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>,
+        onTop = false
     ): Promise<void> => {
         const { playlist, origin } = revision();
         const playlistId = playlist?.id;
@@ -259,7 +261,7 @@ export function injectXtreamGuideSchedules(
             const programs = items.map(toSharedEpgProgram);
             read.set(scheduleKey(row), { items, programs });
         }
-        cache.foresee(rows.map(scheduleKey), read);
+        cache.foresee(rows.map(scheduleKey), read, onTop);
     };
     return {
         reader,
@@ -295,7 +297,8 @@ export function injectXtreamGuideSchedules(
             const listed = channels.map(({ id }) => rows.get(id));
             await readHere(
                 listed.filter((row) => row !== undefined),
-                window
+                window,
+                true
             );
         },
         async loadWindow(

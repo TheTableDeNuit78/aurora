@@ -1,11 +1,11 @@
 {
- "source": "415c59fe3325239e2c4846b953d17b85e2074942",
+ "source": "d5f112b99e7ba932e85d598f64d8d98e0f072857",
  "lots": [
   "commit",
   "guide-liste-neuve.json",
   "ecrans.json"
  ],
- "base": "a07e6c1ec6b3449a92dc424abd569aa8c9c79afb",
+ "base": "8f2cd1e0cda952589a666adc6e0cccf09b4d85ad",
  "copie": null,
  "verts": [
   {
@@ -185,10 +185,18 @@
      "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
     "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "les émissions d’un autre compte montrées"
+    "dit": "les lignes lues d’avance plus bas jetées (la 8, 11:57)"
    },
    {
     "id": "guide-liste-neuve-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "les émissions d’un autre compte montrées"
+   },
+   {
+    "id": "guide-liste-neuve-10",
     "specs": [
      "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
@@ -199,6 +207,7 @@
   "formes": [
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",

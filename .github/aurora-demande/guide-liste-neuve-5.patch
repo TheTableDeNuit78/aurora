@@ -1,5 +1,5 @@
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index 7df86d5..5b68516 100644
+index a38d2ba..b578e0b 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 @@ -227,7 +227,7 @@ export class EpgGuideProgramsService {

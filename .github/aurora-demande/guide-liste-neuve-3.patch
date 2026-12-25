@@ -1,5 +1,5 @@
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index 7df86d5..822436b 100644
+index a38d2ba..2e120b5 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 @@ -258,7 +258,7 @@ export class EpgGuideProgramsService {
@@ -9,5 +9,5 @@ index 7df86d5..822436b 100644
 -        if (this.range !== range) return;
 +        
          const rows = channels.filter(({ id }) => this.visibleRows.has(id));
-         // Their answer is on its way: it replaces this, and is not asked twice.
          const awaited = rows
+             .map(({ id }) => id)

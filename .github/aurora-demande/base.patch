@@ -11,10 +11,10 @@ index 3575f1672..8f54a6d41 100644
      readonly loadCoverage = this.schedules.loadCoverage;
      readonly programsExpireAt = this.schedules.rowExpiresAt;
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-index eb8bc2992..5bc4b0a3d 100644
+index d9d86463f..5bc4b0a3d 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-@@ -452,16 +452,6 @@ describe('XtreamGuideScheduleCache', () => {
+@@ -452,20 +452,6 @@ describe('XtreamGuideScheduleCache', () => {
          finish(here);
          await reading;
          expect(drawn()).toEqual([undefined, undefined]);
@@ -27,25 +27,54 @@ index eb8bc2992..5bc4b0a3d 100644
 -        expect(schedulesHere.mock.lastCall?.[1]).toEqual(hours);
 -        expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
 -        expect(drawn()).toEqual([['Known here'], undefined]);
+-        // Nothing here of the next ones: what was read of the others stays.
+-        await service.readKnownPrograms(service.channels().slice(40), hours);
+-        expect(asked().slice(-1)).toEqual([ids.slice(40)]);
+-        expect(drawn()).toEqual([['Known here'], undefined]);
 -        expect(load).toHaveBeenCalledTimes(1);
          service.close();
  
          // Another category: it would open on that one.
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
+index bb9c82eb5..ecb7ed17b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
+@@ -103,15 +103,10 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
+     /**
+      * What these are expected to answer, known otherwise: `last` shows it, and
+      * each is asked all the same. One answered meanwhile keeps its own, even
+-     * once it is old. Of the others, nothing foreseen is kept, unless these
+-     * come on top of them.
++     * once it is old. Of the others, nothing foreseen is kept.
+      */
+-    foresee(
+-        ids: readonly string[],
+-        values: ReadonlyMap<string, T>,
+-        onTop = false
+-    ): void {
+-        const foreseen = new Map<string, T>(onTop ? this.foreseen : []);
++    foresee(ids: readonly string[], values: ReadonlyMap<string, T>): void {
++        const foreseen = new Map<string, T>();
+         for (const id of ids) {
+             if (this.peek(id) !== undefined) continue;
+             const value = values.get(id) ?? this.foreseen.get(id);
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-index 52ff1a442..c6023e475 100644
+index 42e6e68d1..c6023e475 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-@@ -228,39 +228,6 @@ export function injectXtreamGuideSchedules(
+@@ -228,41 +228,6 @@ export function injectXtreamGuideSchedules(
              ? shown
              : undefined;
      };
 -    /**
 -     * What this PC has of these rows then, in one reading, the provider never
--     * asked: `known` gives it until each has its own answer.
+-     * asked: `known` gives it until each has its own answer. `onTop` of
+-     * what was read of the others.
 -     */
 -    const readHere = async (
 -        rows: readonly XtreamLiveChannelItem[],
--        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+-        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>,
+-        onTop = false
 -    ): Promise<void> => {
 -        const { playlist, origin } = revision();
 -        const playlistId = playlist?.id;
@@ -70,12 +99,12 @@ index 52ff1a442..c6023e475 100644
 -            const programs = items.map(toSharedEpgProgram);
 -            read.set(scheduleKey(row), { items, programs });
 -        }
--        cache.foresee(rows.map(scheduleKey), read);
+-        cache.foresee(rows.map(scheduleKey), read, onTop);
 -    };
      return {
          reader,
          /**
-@@ -275,28 +242,41 @@ export function injectXtreamGuideSchedules(
+@@ -277,29 +242,41 @@ export function injectXtreamGuideSchedules(
              playing: XtreamLiveChannelItem,
              offsetMinutes: number
          ): Promise<void> {
@@ -104,6 +133,8 @@ index 52ff1a442..c6023e475 100644
 -            const listed = channels.map(({ id }) => rows.get(id));
 -            await readHere(
 -                listed.filter((row) => row !== undefined),
+-                window,
+-                true
 +            };
 +            memory.open();
 +            memory.readFrom(origin);
@@ -115,7 +146,7 @@ index 52ff1a442..c6023e475 100644
 +                    epgChannelId: guideIdOf(row),
 +                    playlistId,
 +                })),
-                 window
++                window
              );
 +            // The guide opened meanwhile on another account, another catalogue.
 +            if (!memory.isFrom(origin)) return;
@@ -216,7 +247,7 @@ index 1858cbd29..2d763d765 100644
              jest.useRealTimers();
          }
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index 7df86d5dc..02896236b 100644
+index a38d2ba8b..02896236b 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 @@ -72,8 +72,6 @@ export class EpgGuideProgramsService {
@@ -240,7 +271,7 @@ index 7df86d5dc..02896236b 100644
          const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
          for (let start = 0; start < pending.length; start += batchSize) {
              const chunk = pending.slice(start, start + batchSize);
-@@ -240,34 +235,6 @@ export class EpgGuideProgramsService {
+@@ -240,35 +235,6 @@ export class EpgGuideProgramsService {
          );
      }
  
@@ -264,18 +295,19 @@ index 7df86d5dc..02896236b 100644
 -        }
 -        if (this.range !== range) return;
 -        const rows = channels.filter(({ id }) => this.visibleRows.has(id));
--        // Their answer is on its way: it replaces this, and is not asked twice.
 -        const awaited = rows
 -            .map(({ id }) => id)
 -            .filter((id) => this.statusFor(id) === 'loading');
 -        this.showKnown(rows, range, Date.now());
--        if (awaited.length) this.rows.reading(awaited);
+-        // Their answer is on its way: it replaces this, and is not asked twice.
+-        const shown = awaited.filter((id) => this.statusFor(id) === 'loaded');
+-        if (shown.length) this.rows.reading(shown);
 -    }
 -
      private loadChunk(
          request: EpgGuideWindow,
          controller: AbortController
-@@ -437,7 +404,6 @@ export class EpgGuideProgramsService {
+@@ -438,7 +404,6 @@ export class EpgGuideProgramsService {
      private invalidate(): void {
          this.cancelProgramRequests();
          this.visibleRows.clear();
