@@ -443,6 +443,39 @@ test('@web @playback the settings of the player: from the speed chip, from the k
             await expect.poll(corner).toEqual(at);
         };
 
+        // SONDE : le dernier clic droit, puis sur quoi tombe chaque clic gauche, et le voile a cet instant.
+        await page.evaluate(() => {
+            const seen: string[] = [];
+            let opened = 0;
+            Object.assign(window, { auroraClicks: seen });
+            document.addEventListener(
+                'contextmenu',
+                () => (opened = performance.now()),
+                true
+            );
+            document.addEventListener(
+                'click',
+                (event) => {
+                    const on = event.target as Element;
+                    const veil = document.querySelector(
+                        '.cdk-overlay-backdrop'
+                    );
+                    const late = Math.round(performance.now() - opened);
+                    seen.push(
+                        on === veil
+                            ? 'le voile'
+                            : `${on.tagName}.${on.getAttribute('class')} ; voile : ${
+                                  veil
+                                      ? getComputedStyle(veil).visibility +
+                                        ' ' +
+                                        veil.className
+                                      : 'absent'
+                              } ; ${late} ms apres le clic droit`
+                    );
+                },
+                true
+            );
+        });
         await openAt(300, 200);
         await expect(row('speed')).toContainText('2×');
         // Another one beside it, over its veil: the menu goes there (on the
@@ -470,6 +503,11 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await pictureForCase(page, 'MENU-CLIC-DROIT-plein-ecran');
         // The click that closes it is not one on the picture.
         await page.mouse.click(60, 60);
+        const clicks = await page.evaluate(
+            () =>
+                (window as unknown as { auroraClicks: string[] }).auroraClicks
+        );
+        expect(clicks.slice(-1)).toEqual(['le voile']);
         await expect(menu).toHaveCount(0);
         // read once: the click is over, waiting would hide a film it started.
         expect(await state()).toEqual({ paused: true, rate: 1 });
