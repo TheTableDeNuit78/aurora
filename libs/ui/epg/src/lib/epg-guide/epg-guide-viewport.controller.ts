@@ -17,6 +17,7 @@ import {
     GuideZoomFrame,
     scrollElementTo,
 } from './epg-guide-scroll.util';
+import { type EpgGuideLaneHost, EpgGuideSlide } from './epg-guide-slide';
 import { EpgGuideChannel } from './epg-guide-source';
 
 /** Rows kept above the keyboard focus when it is scrolled into view. */
@@ -26,7 +27,9 @@ const ACTIVE_ROW_MARGIN = 3;
 /** Rows requested before the viewport has reported a rendered range. */
 const INITIAL_LOAD_ROWS = 30;
 
-export interface EpgGuideViewportHost {
+/** `setScrollLeft`: the viewport's horizontal offset drives the ruler and
+ * the now-line. */
+export interface EpgGuideViewportHost extends EpgGuideLaneHost {
     guideElement(): HTMLElement;
     viewport(): CdkVirtualScrollViewport | undefined;
     rows(): readonly EpgGuideChannel[];
@@ -40,8 +43,6 @@ export interface EpgGuideViewportHost {
      * when the day shown is another. */
     openingLeftPx(): number | null;
     ensureLoaded(channels: readonly EpgGuideChannel[]): void;
-    /** Reports the viewport's horizontal offset; drives the ruler and now-line. */
-    setScrollLeft(left: number): void;
     /** Reports the visible lane right of the channel column (C65 A (1)). */
     setLaneWidth(px: number): void;
     /** Whether the rows around those on screen are drawn too. */
@@ -75,6 +76,7 @@ export class EpgGuideViewportController {
     private size = 0;
     /** Its first view (`follow`). */
     private arrive: () => void = () => undefined;
+    private readonly slide = new EpgGuideSlide(() => this.host);
 
     constructor(private readonly host: EpgGuideViewportHost) {}
 
@@ -258,8 +260,13 @@ export class EpgGuideViewportController {
                 // The rows' own place: the lane is still at midnight.
                 if (this.arriving || this.away) return;
                 this.placed = true;
-                this.host.setScrollLeft(element.scrollLeft);
+                this.slide.scrolled(element.scrollLeft);
             });
+        this.slide.watch(
+            element,
+            destroyRef,
+            () => !this.arriving && !this.away
+        );
         this.reportLaneWidth(element);
         this.expectNow(element.clientWidth);
         this.observeSize(viewport, element, destroyRef);
@@ -273,7 +280,7 @@ export class EpgGuideViewportController {
         const now = this.host.openingLeftPx();
         const column = this.host.channelColumnPx();
         if (now === null || width <= column) return;
-        this.host.setScrollLeft(guideNowScrollLeft(width, now, column));
+        this.slide.put(guideNowScrollLeft(width, now, column));
     }
 
     /**
@@ -327,10 +334,7 @@ export class EpgGuideViewportController {
         }
         const element = viewport.elementRef.nativeElement;
         const left = guideScrollLeftAcrossZoom(element.scrollLeft, from, to);
-        this.host.afterRender(() => {
-            scrollElementTo(element, { left }, false);
-            this.host.setScrollLeft(element.scrollLeft);
-        });
+        this.host.afterRender(() => this.slide.go(element, { left }, false));
     }
 
     /**
@@ -410,7 +414,7 @@ export class EpgGuideViewportController {
         }
         this.placed = true;
         const element = viewport.elementRef.nativeElement;
-        scrollElementTo(
+        this.slide.go(
             element,
             {
                 left: guideNowScrollLeft(
@@ -422,8 +426,6 @@ export class EpgGuideViewportController {
             },
             animate
         );
-        // Its event comes with the next frame: the rows draw there in this one.
-        if (!animate) this.host.setScrollLeft(element.scrollLeft);
     }
 
     /**
@@ -569,7 +571,7 @@ export class EpgGuideViewportController {
                 this.host.channelColumnPx()
             );
         if (typeof left === 'number') {
-            scrollElementTo(element, { left }, true);
+            this.slide.go(element, { left }, true);
         }
     }
 }

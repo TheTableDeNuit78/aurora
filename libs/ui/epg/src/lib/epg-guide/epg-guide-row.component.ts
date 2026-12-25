@@ -21,12 +21,17 @@ import {
     EPG_GUIDE_ZOOM_DEFAULT,
     EpgGuideDayAxis,
     EpgGuideDensity,
+    guideBlocksCutLeft,
     guideBlocksCutRight,
     guideBlocksNear,
     guideTrackWidthPx,
+    guideWordsHeld,
 } from './epg-guide-layout.util';
 import type { EpgGuideRowStatus } from './epg-guide-rows';
 import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+
+const sameKeys = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((key, i) => key === b[i]);
 
 /**
  * One channel row: the sticky channel cell and the lane with positioned
@@ -72,8 +77,13 @@ export class EpgGuideRowComponent {
      * programmes crosses the edge (`rightCut`).
      */
     readonly visibleEnd = input<Signal<number>>();
-    /** Where it starts, the signal too: the row draws what is near (`drawn`). */
+    /**
+     * Where it starts, the signal too: the row draws what is near (`drawn`) and
+     * marks what began before it (`leftCut`).
+     */
     readonly visibleStart = input<Signal<number>>();
+    /** Where it started when it last rested, the signal too (`held`). */
+    readonly restStart = input<Signal<number>>();
     /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
     readonly shown = input<Signal<boolean>>();
     /**
@@ -146,13 +156,24 @@ export class EpgGuideRowComponent {
     readonly trackWidthPx = computed(() =>
         guideTrackWidthPx(this.axis(), this.hourWidthPx())
     );
+    /** The programmes begun before the visible lane (« ‹ 20:00 – 20:45 »). */
+    readonly leftCut = computed(
+        () =>
+            guideBlocksCutLeft(
+                this.blocks(),
+                this.visibleStart()?.() ?? 0,
+                this.visibleEnd()?.() ?? 0
+            ),
+        { equal: sameKeys }
+    );
+    /** Their words, beside the channel column while the lane rests. */
+    readonly held = computed(() =>
+        guideWordsHeld(this.blocks(), this.restStart()?.() ?? 0, this.density())
+    );
     /** The programmes that go on past the visible lane (« 22:40 – 23:05 › »). */
     readonly rightCut = computed(
         () => guideBlocksCutRight(this.blocks(), this.visibleEnd()?.() ?? 0),
-        {
-            equal: (a, b) =>
-                a.length === b.length && a.every((key, i) => key === b[i]),
-        }
+        { equal: sameKeys }
     );
     /**
      * The hatched band of Idée 2 (`guide-tv.html`, `.vide`): from the end of

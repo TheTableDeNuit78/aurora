@@ -384,7 +384,70 @@ describe('EpgGuideViewportController', () => {
         test.element.scrollLeft = 640;
         test.scrolled$.next(new Event('scroll'));
 
-        expect(test.setScrollLeft).toHaveBeenCalledWith(640);
+        expect(test.setScrollLeft).toHaveBeenCalledWith(640, true);
+    });
+
+    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words
+    // of each programme to the browser, which took most of the wheel's frames.
+    it('says the lane slides from its first step sideways to its end, and never for the wheel', () => {
+        const test = harness();
+        test.controller.watch(test.viewport, test.destroyRef);
+        const scrollTo = (left: number) => {
+            test.element.scrollLeft = left;
+            test.scrolled$.next(new Event('scroll'));
+        };
+        const end = () => test.element.dispatchEvent(new Event('scrollend'));
+        const said = () => {
+            const { calls } = test.setScrollLeft.mock;
+            return calls.splice(0);
+        };
+        // The wheel: the lane stays where it is.
+        scrollTo(0);
+        scrollTo(0);
+        end();
+        expect(said()).toEqual([[0], [0], [0]]);
+
+        // Askew, a frame may move the rows only: still on its way.
+        scrollTo(40);
+        scrollTo(40);
+        scrollTo(90);
+        expect(said()).toEqual([
+            [40, true],
+            [40, true],
+            [90, true],
+        ]);
+        end();
+        scrollTo(90);
+        expect(said()).toEqual([[90], [90]]);
+
+        // Off the page an element measures nothing.
+        test.controller.rest();
+        test.element.scrollLeft = 0;
+        end();
+        expect(said()).toEqual([]);
+        test.destroy();
+    });
+
+    it('says it from the press on the lane scrollbar, before it moves; not from one on a programme', () => {
+        const test = harness();
+        test.controller.watch(test.viewport, test.destroyRef);
+        const press = (target: HTMLElement, offsetY: number) =>
+            target.dispatchEvent(
+                Object.assign(new Event('pointerdown', { bubbles: true }), {
+                    offsetY,
+                })
+            );
+        // The list is 400px high, its scrollbar under it.
+        press(test.spacer, 405);
+        press(test.element, 200);
+        expect(test.setScrollLeft).not.toHaveBeenCalled();
+        press(test.element, 405);
+        expect(test.setScrollLeft.mock.calls).toEqual([[0, true]]);
+
+        test.destroy();
+        press(test.element, 405);
+        test.element.dispatchEvent(new Event('scrollend'));
+        expect(test.setScrollLeft).toHaveBeenCalledTimes(1);
     });
 
     it('stops mirroring and loading once the host is destroyed', () => {
@@ -413,7 +476,13 @@ describe('EpgGuideViewportController', () => {
             behavior: 'smooth',
         });
         expect(test.scrollToIndex).not.toHaveBeenCalled();
-        // A smooth scroll reports its own way there.
+        // A smooth scroll reports its own way there: said to slide first.
+        expect(test.setScrollLeft.mock.calls).toEqual([[0, true]]);
+
+        // The lane already there: only the rows move.
+        test.setScrollLeft.mockClear();
+        test.element.scrollLeft = 900 - 800 / 3;
+        test.controller.scrollToNow(900, true);
         expect(test.setScrollLeft).not.toHaveBeenCalled();
 
         test.scrollTo.mockClear();
@@ -457,8 +526,9 @@ describe('EpgGuideViewportController', () => {
         render();
         expect(test.spacer.style.height).toBe('6000px');
         expect(test.element.scrollTop).toBe(37 * 60);
-        // Its event says nothing of the lane, still at midnight.
+        // Its events say nothing of the lane, still at midnight.
         test.scrolled$.next(new Event('scroll'));
+        test.element.dispatchEvent(new Event('scrollend'));
         expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
 
         // The CDK reports an empty range before it has measured itself.
@@ -472,7 +542,7 @@ describe('EpgGuideViewportController', () => {
         expect(callback).toHaveBeenCalledTimes(1);
         test.element.scrollLeft = 640;
         test.scrolled$.next(new Event('scroll'));
-        expect(test.setScrollLeft).toHaveBeenLastCalledWith(640);
+        expect(test.setScrollLeft).toHaveBeenLastCalledWith(640, true);
         // The rows around come after the image (epg-guide.component.spec.ts).
         expect(test.drawNearRows.mock.calls).toEqual([[false]]);
         test.destroy();

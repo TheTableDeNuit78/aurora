@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+index bccc5fd..4177cc8 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
+@@ -265,7 +265,7 @@ export class EpgGuideViewportController {
+         this.slide.watch(
+             element,
+             destroyRef,
+-            () => !this.arriving && !this.away
++            () => !this.away
+         );
+         this.reportLaneWidth(element);
+         this.expectNow(element.clientWidth);

@@ -25,7 +25,9 @@ import {
 // The validated maquette puts the words at the window's edge with « ‹ »
 // before the hours (`notes/maquettes-validees/guide-tv.html:289`,
 // « ‹ 20:00 – 20:45 »). Now the title and the hours slide together beside
-// the column, inside their chip, and « ‹ » shows while they are held there.
+// the column, inside their chip, and « ‹ » shows on a programme begun before
+// the visible lane. The guide puts them there at rest, exactly where the
+// browser holds them while the lane slides (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 //
 // #18 of window 4 (seen in the app on 21 Nov 2026 at 02:39, with the real
 // provider): a programme nearly over — less of its chip left beside the
@@ -66,7 +68,8 @@ interface CutLook {
  */
 async function cutWidestProgramme(
     page: Page,
-    density: 'comfortable' | 'compact'
+    density: 'comfortable' | 'compact',
+    hiddenPx?: number
 ) {
     const widest = await page.evaluate(() =>
         Math.max(
@@ -80,7 +83,7 @@ async function cutWidestProgramme(
                 .map((block) => block.getBoundingClientRect().width)
         )
     );
-    const hidden = hiddenFor(density, widest);
+    const hidden = hiddenPx ?? hiddenFor(density, widest);
     const chosen = await page.evaluate((hidden) => {
         const viewport = document.querySelector(
             '.epg-guide__viewport'
@@ -244,6 +247,88 @@ function titleAtEdge(page: Page, row: number, title: string) {
         },
         { rowIndex: row, name: title }
     );
+}
+
+/**
+ * The words in view, the lane at rest, then left to the browser as while it
+ * slides: how many are sticky each time, and the farthest one moves, in px.
+ */
+async function restAgainstSlide(page: Page) {
+    await expect(page.locator('.epg-guide__viewport')).not.toHaveClass(
+        /is-sliding/
+    );
+    return page.evaluate(() => {
+        const viewport = document.querySelector(
+            '.epg-guide__viewport'
+        ) as HTMLElement;
+        const { right } = viewport.getBoundingClientRect();
+        const words = [
+            ...document.querySelectorAll<HTMLElement>('app-epg-guide-row'),
+        ].flatMap((row) => {
+            const column =
+                row
+                    .querySelector('.epg-guide-row__channel-cell')
+                    ?.getBoundingClientRect().right ?? 0;
+            return [
+                ...row.querySelectorAll<HTMLElement>(
+                    '.epg-guide-row__block:not([data-tier="micro"])'
+                ),
+            ].flatMap((chip) => {
+                const box = chip.getBoundingClientRect();
+                const inside = chip.querySelector('.epg-guide-row__words');
+                return inside && box.right > column && box.left < right
+                    ? [inside]
+                    : [];
+            });
+        });
+        const look = () => ({
+            lefts: words.map((word) => word.getBoundingClientRect().left),
+            sticky: words.filter(
+                (word) => getComputedStyle(word).position === 'sticky'
+            ).length,
+        });
+        const rest = look();
+        viewport.classList.add('is-sliding');
+        const slide = look();
+        viewport.classList.remove('is-sliding');
+        return {
+            seen: words.length,
+            atRest: rest.sticky,
+            sliding: slide.sticky,
+            apart: Math.max(
+                ...rest.lefts.map((left, i) => Math.abs(left - slide.lefts[i]))
+            ),
+        };
+    });
+}
+
+/** Turns the wheel sideways; whether the lane was said to slide on the way. */
+async function slidesOnTheWay(page: Page): Promise<boolean> {
+    const slid = page.evaluate(
+        () =>
+            new Promise<boolean>((resolve) => {
+                const viewport = document.querySelector(
+                    '.epg-guide__viewport'
+                ) as HTMLElement;
+                let seen = false;
+                const watch = new MutationObserver(() => {
+                    seen ||= viewport.classList.contains('is-sliding');
+                });
+                watch.observe(viewport, { attributeFilter: ['class'] });
+                viewport.addEventListener(
+                    'scrollend',
+                    () =>
+                        requestAnimationFrame(() => {
+                            watch.disconnect();
+                            resolve(seen);
+                        }),
+                    { once: true }
+                );
+            })
+    );
+    await page.locator('.epg-guide__viewport').hover();
+    await page.mouse.wheel(-300, 0);
+    return slid;
 }
 
 /** A programme whose whole chip is in view, right of the column. */
@@ -487,6 +572,8 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                 path: test.info().outputPath('guide-bord-droit.png'),
             });
 
+            expect(await slidesOnTheWay(page)).toBe(true);
+
             // The other edge: a programme begun before the visible lane.
             for (const density of ['comfortable', 'compact'] as const) {
                 if (density === 'compact') {
@@ -512,6 +599,34 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         });
                     }).toPass();
                     await expect(guide).toBeVisible();
+                }
+                const sameHeld = async (when: string) => {
+                    const { seen, atRest, sliding, apart } =
+                        await restAgainstSlide(page);
+                    expect(seen, `${density}, ${when}`).toBeGreaterThan(3);
+                    expect({ atRest, sliding }, `${density}, ${when}`).toEqual({
+                        atRest: 0,
+                        sliding: seen,
+                    });
+                    expect(apart, `${density}, ${when}`).toBeLessThan(1);
+                };
+                if (density === 'compact') {
+                    // Begun before the lane, its centred words still away from
+                    // the column: « ‹ » too.
+                    const begun = await cutWidestProgramme(page, density, 40);
+                    const begunLook = () =>
+                        lookOf(page, begun.row, begun.title);
+                    await expect
+                        .poll(async () => (await begunLook()).marker)
+                        .toBe('"‹ "');
+                    const { title, column } = await begunLook();
+                    expect(title.left - column).toBeGreaterThan(12);
+                    await sameHeld('barely begun before');
+                    await page.screenshot({
+                        path: test
+                            .info()
+                            .outputPath('guide-commencee-avant-compact.png'),
+                    });
                 }
                 const chosen = await cutWidestProgramme(page, density);
                 expect(
@@ -545,7 +660,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                     // On one line, the hours after the title, never on it.
                     expect(look.time.left).toBeGreaterThan(look.title.right);
                 }
-                // A scroll-state query follows the scroll on the next frame.
+                // The row hears of the scroll on the next frame.
                 await expect
                     .poll(
                         async () =>
@@ -554,6 +669,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         { message: density }
                     )
                     .toBe('"‹ "');
+                await sameHeld('begun before');
                 await page.screenshot({
                     path: test.info().outputPath(`guide-coupe-${density}.png`),
                 });
@@ -607,6 +723,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         { message: `${density}: nearly over` }
                     )
                     .toEqual({ room: true, title: 12, marker: '"‹ "' });
+                await sameHeld('nearly over');
                 expect(
                     await titleAtEdge(page, chosen.row, chosen.title),
                     density

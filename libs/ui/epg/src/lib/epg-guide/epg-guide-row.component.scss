@@ -234,7 +234,8 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     bottom: 5px;
     box-sizing: border-box;
     border-radius: 9px;
-    padding: 5px 10px;
+    --epg-guide-chip-pad: 10px;
+    padding: 5px var(--epg-guide-chip-pad);
     background: $surface-1;
     color: $text-primary;
     cursor: pointer;
@@ -296,7 +297,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
         }
     }
     &[data-tier='narrow'] {
-        padding: 5px 8px;
+        --epg-guide-chip-pad: 8px;
 
         .epg-guide-row__time {
             display: none;
@@ -321,13 +322,17 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     }
 }
 
-// The title and the hours in one box, sticky beside the channel column as
-// the hatched band's words: a programme begun before the visible lane keeps
-// them in view, as the maquette's chip at the window's edge
-// (`guide-tv.html:289`), not under the column (#19 of window 5, seen on
-// 20 Nov 2026 at 22:22). `flex-start`: as narrow as its words. One box, not
-// two: two sticky boxes at the same `left` would land on each other in
-// compact rows.
+// The title and the hours in one box, held beside the channel column as the
+// hatched band's words: a programme begun before the visible lane keeps them
+// in view, as the maquette's chip at the window's edge (`guide-tv.html:289`),
+// not under the column (#19 of window 5, seen on 20 Nov 2026 at 22:22).
+// `flex-start`: as narrow as its words. One box, not two: two held at the
+// same place would land on each other in compact rows.
+//
+// At rest the guide puts them there (`guideWordsHeld`; the others have no
+// `--epg-guide-held`, and stay where they are). They are sticky only while the
+// lane slides sideways: for every programme drawn, on every frame, that took
+// most of the wheel's frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 //
 // A sticky box never leaves its chip by its margin box: with a plain margin,
 // a programme nearly over — less of it left than its words — pushed them back
@@ -336,25 +341,35 @@ $faint: var(--app-faint-color, #{$text-tertiary});
 // the column and the chip cuts them. An ellipsis there, following the scroll
 // (a view timeline), cost ×10 style and ×6 layout per frame in the app.
 .epg-guide-row__words {
-    position: sticky;
-    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+    position: relative;
+    left: max(0px, calc(var(--epg-guide-held) - var(--epg-guide-chip-pad)));
     align-self: flex-start;
     display: flex;
     flex-direction: column;
     min-width: 0;
     max-width: 100%;
     margin-right: -100%;
-    container-type: scroll-state;
 
     // Compact rows centre the words (`justify-content: center`): the same
-    // margin on both sides keeps them in the middle.
+    // margin on both sides keeps them in the middle, and they are held from
+    // there, half their width further.
     :host(.is-compact) & {
+        left: auto;
+        transform: translateX(max(0px, calc(var(--epg-guide-held) + 50%)));
         flex-direction: row;
         align-items: center;
         align-self: center;
         gap: 8px;
         margin-left: -100%;
     }
+}
+
+// The lane slides sideways (`EpgGuideSlide`): the browser holds them, on the
+// very frame it moves. After the two rules above, as heavy as this one.
+:host-context(.is-sliding) .epg-guide-row__words {
+    position: sticky;
+    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+    transform: none;
 }
 
 // The replay button of a past programme stands at the chip's end: the words
@@ -368,13 +383,10 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     }
 }
 
-// The maquette's « ‹ 20:00 – 20:45 »: begun before what the lane shows —
-// only while the words are held beside the column. A browser without
-// scroll-state queries shows the hours alone.
-@container scroll-state(stuck: left) {
-    .epg-guide-row__time::before {
-        content: '‹ ';
-    }
+// The maquette's « ‹ 20:00 – 20:45 »: begun before what the lane shows
+// (`guideBlocksCutLeft`).
+.epg-guide-row__block.is-cut-left .epg-guide-row__time::before {
+    content: '‹ ';
 }
 
 // The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programme

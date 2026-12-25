@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+index ea057d6..82c8b71 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+@@ -66,7 +66,7 @@ export class EpgGuideSlide {
+             if (settled()) this.put(element.scrollLeft);
+         };
+         const press = ({ target, offsetY }: PointerEvent) => {
+-            if (target === element && offsetY >= element.clientHeight) {
++            if (target === element) {
+                 this.slideFrom(element.scrollLeft);
+             }
+         };

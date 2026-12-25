@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 143d6c6..b62a907 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -168,7 +168,7 @@ export class EpgGuideRowComponent {
+     );
+     /** Their words, beside the channel column while the lane rests. */
+     readonly held = computed(() =>
+-        guideWordsHeld(this.blocks(), this.restStart()?.() ?? 0, this.density())
++        guideWordsHeld(this.blocks(), this.visibleStart()?.() ?? 0, this.density())
+     );
+     /** The programmes that go on past the visible lane (« 22:40 – 23:05 › »). */
+     readonly rightCut = computed(

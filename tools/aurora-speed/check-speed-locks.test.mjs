@@ -349,17 +349,42 @@ test('the launch has no step: its measures are read from each pass’s demarrage
         demarrage: { accueilContenu: ms },
         etapes: [{ ecran: 'direct', tour: 2, contenu: 30 }],
     }));
-    const result = judge(passes, reduced, {
-        temoin: {
-            nom: 'témoin',
-            ecran: 'direct',
-            tour: 2,
-            mesure: 'contenu',
-            reduitMax: 45,
-        },
-        verrous: [lock],
-    });
-    assert.deepEqual(result.rows[0].faults, ['coût 35 > 30']);
+    const faults = (normal, sans, verrou) =>
+        judge(normal, sans, {
+            temoin: {
+                nom: 'témoin',
+                ecran: 'direct',
+                tour: 2,
+                mesure: 'contenu',
+                reduitMax: 45,
+            },
+            verrous: [verrou],
+        }).rows[0].faults;
+    assert.deepEqual(faults(passes, reduced, lock), ['coût 35 > 30']);
+
+    // Counted from the program's start (5-LANCEMENT-CHRONO-PART-DE-LA-PAGE-F4), pass by pass; the page's own time does not move.
+    const from = (list, [a, b, c]) =>
+        list.map((p, i) => ({
+            ...p,
+            demarrage: { ...p.demarrage, duProgramme: [a, b, c][i] },
+        }));
+    const started = from(passes, [170, 160, 300]);
+    const whole = { ...launch, depuis: 'programme' };
+    assert.deepEqual(stat(started, whole), { med: 1005, min: 972, max: 1160 });
+    assert.deepEqual(stat(started, launch), { med: 835, min: 812, max: 860 });
+    const early = from(reduced, [150, 150, 150]);
+    assert.deepEqual(faults(started, early, { ...whole, reduitMax: 940 }), [
+        'sans animations 950 > 940',
+    ]);
+    // One pass that does not say it: nothing measured, never the page's time alone, which would hold.
+    for (const unknown of [null, undefined]) {
+        const missing = from(passes, [170, 160, unknown]);
+        assert.equal(stat(missing, whole), null);
+        assert.deepEqual(
+            faults(missing, early, { ...whole, reduitMax: 5000 }),
+            ['rien mesuré']
+        );
+    }
 });
 
 test('a calm ceiling is judged only when the witness is at or under its temoinMax', () => {
@@ -1523,20 +1548,30 @@ test('the command says « inconnue » for the sheet of an older series, and noth
     assert.doesNotMatch(older.stdout, /fiche mesurée, tour 2/);
 });
 
-test('every ceilings file: a lock says its sheet only on a « fiche » tour, by a name the judge knows', () => {
+test('every ceilings file: a lock says its sheet only on a « fiche » tour, by a name the judge knows, and a time of the launch counts from the program', () => {
     const files = fs
         .readdirSync(HERE)
         .filter((f) => /^(series-first-)?ceilings-.+\.json$/.test(f));
     assert.ok(files.length >= 4, files.join(', '));
+    // What happens before the page has its own times, which are not the page's.
+    const beforeThePage = ['avantLaPage', 'duProgramme'];
     for (const f of files)
         for (const v of JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8'))
-            .verrous)
+            .verrous) {
             if ('fiche' in v)
                 assert.deepEqual(
                     [v.ecran, ['tete', 'entiere'].includes(v.fiche)],
                     ['fiche', true],
                     `${f} : ${v.nom}`
                 );
+            assert.equal(
+                v.depuis,
+                v.ecran === 'demarrage' && !beforeThePage.includes(v.mesure)
+                    ? 'programme'
+                    : undefined,
+                `${f} : ${v.nom}`
+            );
+        }
     // 3R-VERROUS-VITESSE-APRES-G22-F4: the head keeps its ceilings of 27 Nov, and the sheet drawn whole has its own, under 100 ms.
     assert.deepEqual(
         allCeilingsF4.verrous
@@ -1567,6 +1602,13 @@ test("today's ceilings are the ones posed then, or lower: what fell on a frozen 
         for (const then of read(POSED, f).verrous) {
             const lock = now.find((v) => v.nom === then.nom);
             assert.ok(lock, `${f}: no lock « ${then.nom} » any more`);
+            // Counted from the program since: other ms. A series frozen before « duProgramme » makes it fall, whatever it reads.
+            if (lock.depuis !== then.depuis) {
+                const frozen = series('1-h/after-reduced');
+                assert.ok(stat(frozen, then), then.nom);
+                assert.equal(stat(frozen, lock), null, then.nom);
+                continue;
+            }
             const today = limits(lock);
             for (const [limit, max] of Object.entries(limits(then)))
                 if (max !== undefined)
