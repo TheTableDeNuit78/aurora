@@ -290,6 +290,25 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(0);
     });
 
+    // 5-PAGE-DEJA-EN-HAUT-SANS-RECALCUL-F5: to write the place, a browser
+    // lays the whole page out.
+    it('never writes the place of a scroller already at its top', () => {
+        navigate({});
+        const place = jest.spyOn(container, 'scrollTop', 'set');
+        navigate(home);
+        expect(place).not.toHaveBeenCalled();
+    });
+
+    it('opens home at the top even when the page moved while it was on its way', () => {
+        navigate({});
+        events.next(new NavigationStart(nextId, '/page', 'imperative', null));
+        container.scrollTop = 300;
+        container.dispatchEvent(new Event('scroll'));
+        leafData = home;
+        events.next(new NavigationEnd(nextId++, '/page', '/page'));
+        expect(container.scrollTop).toBe(0);
+    });
+
     it('leaves a new visit to a page without the flag where it is', () => {
         navigate(home);
         container.scrollTop = 1200;

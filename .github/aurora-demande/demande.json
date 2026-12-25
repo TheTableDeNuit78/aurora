@@ -1,194 +1,43 @@
 {
- "source": "331ee0a9220ea4f71e457436496d23dfc8556f66",
+ "source": "e5fcf0b2f5641bc36046416ed842b4063f8f367f",
  "lots": [
   "commit",
-  "rangees.json",
-  "ecrans.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-sheet-return.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 2,
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-new-rows.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-accueil-portail-indisponible.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/rails-source-text.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
-   "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/startup-bar.spec.ts",
-   "libs/workspace/shell/util/src/lib/startup-intro-state.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/touch-phone.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-bar-overlay.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-modal-cover.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-shell-context-drawer.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-startup-preferences.service.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "rangees-1",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "builds no row under the window before the first image, the room of each kept",
-    "dit": "la page bâtit ses rangées sous l’écran avant la première image"
-   },
-   {
-    "id": "rangees-2",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "builds no row under the window before the first image, the room of each kept",
-    "dit": "les rangées se bâtissent avant que l’image soit dessinée"
-   },
-   {
-    "id": "rangees-3",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "builds no row under the window before the first image, the room of each kept",
-    "dit": "la place de deux rangées n’a que la hauteur de la première"
-   },
-   {
-    "id": "rangees-4",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "builds a place at once when the window may show one of its rows",
-    "dit": "une rangée visible reste vide, parce que sa voisine est sous l’écran"
-   },
-   {
-    "id": "rangees-5",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "counts from where a Back opens the page",
-    "dit": "un Retour plus bas montre des places vides"
-   },
-   {
-    "id": "rangees-6",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "forgets the rooms once the covers are of another size",
-    "dit": "des affiches d’une autre taille gardent les anciennes places"
-   },
-   {
-    "id": "rangees-7",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "never takes away a row already built, seen under the window for the first time",
-    "dit": "une rangée déjà bâtie est retirée, puis rebâtie"
-   },
-   {
-    "id": "rangees-8",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts"
-    ],
-    "tombe": "knows every row of the page, each in its place",
-    "dit": "une rangée de la page n’est pas connue"
-   }
-  ],
-  "formes": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rails-below.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
