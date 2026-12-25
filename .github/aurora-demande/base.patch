@@ -1,5 +1,5 @@
 diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index a3270d9c3..b97cfd9a8 100644
+index c2c3b9a1d..b97cfd9a8 100644
 --- a/tools/aurora-speed/measure-gestes.test.cjs
 +++ b/tools/aurora-speed/measure-gestes.test.cjs
 @@ -9,7 +9,7 @@ const path = require('node:path');
@@ -11,37 +11,55 @@ index a3270d9c3..b97cfd9a8 100644
  const { lire } = require('./measure-vitrine.cjs');
  const { missingSteps } = require('./missing-steps.cjs');
  
-@@ -201,58 +201,6 @@ test("a sheet's probe rests on the similar series before the creator's is opened
+@@ -201,76 +201,6 @@ test("a sheet's probe rests on the similar series before the creator's is opened
      assert.ok(step.survole >= 3 && !done.join().includes('click'));
  });
  
--test('a category under the window: the grid scrolls and the column follows; one in the window moves nothing', async () => {
--    const bring = async (at, target = '.category-item') => {
+-test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+-    // How far the column rises before it stops under the bar.
+-    const LIFT = 386;
+-    const bring = async (at, { target = '.category-item', held } = {}) => {
 -        const { window } = new JSDOM(
 -            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
--            { runScripts: 'outside-only' }
+-            { runScripts: 'outside-only', pretendToBeVisual: true }
 -        );
 -        window.innerHeight = 681;
 -        const grid = window.document.querySelector('app-grid-list');
+-        const column = window.document.querySelector('nav');
 -        Object.defineProperties(grid, {
 -            clientHeight: { value: 681 },
 -            scrollHeight: { value: 9000 },
 -        });
--        window.Element.prototype.getBoundingClientRect = () => ({
--            width: 234,
--            height: 32,
--            top: at - grid.scrollTop,
--        });
+-        // It follows the page a frame later, then only its own box scrolls.
+-        let risen = 0;
+-        const rise = () => {
+-            risen = held ? 0 : Math.min(grid.scrollTop, LIFT);
+-            window.requestAnimationFrame(rise);
+-        };
+-        rise();
+-        window.Element.prototype.getBoundingClientRect = () => {
+-            const top = at - risen - column.scrollTop;
+-            return { width: 234, height: 32, top, bottom: top + 32 };
+-        };
+-        window.Element.prototype.scrollIntoView = () => {
+-            column.scrollTop = Math.max(0, at + 32 - (681 + LIFT));
+-        };
 -        const asked = JSON.stringify([target, 'app-grid-list']);
 -        const brought = await window.eval(`(${amener})(${asked})`);
--        const { scrollTop } = grid;
+-        const moved = [brought, grid.scrollTop, column.scrollTop];
 -        window.close();
--        return [brought, scrollTop];
+-        return moved;
 -    };
--    // Its middle comes to the window's.
--    assert.deepEqual(await bring(735), [true, 735 + 16 - 340.5]);
--    assert.deepEqual(await bring(680), [false, 0]);
--    assert.deepEqual(await bring(735, '.category-group__head'), [false, 0]);
+-    // Its foot comes to the window's: further down, the app itself would put
+-    // the new list under its header, in the measured time.
+-    assert.deepEqual(await bring(735), [true, 86, 0]);
+-    // Far down a long column: its own box first, then all of the rise.
+-    assert.deepEqual(await bring(2000), [true, LIFT, 965]);
+-    assert.deepEqual(await bring(680), [false, 0, 0]);
+-    // Nothing brings it: the page goes back where it was.
+-    assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
+-    const absent = { target: '.category-group__head' };
+-    assert.deepEqual(await bring(735, absent), [false, 0, 0]);
 -});
 -
 -test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
@@ -71,7 +89,7 @@ index a3270d9c3..b97cfd9a8 100644
      const said = await Promise.all(
          Object.entries(GRID_PROBES).map(async ([name, probe]) => [
 diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index 2c1c699fb..bcd1279b1 100644
+index 3460074d7..bcd1279b1 100644
 --- a/tools/aurora-speed/measure-listes.cjs
 +++ b/tools/aurora-speed/measure-listes.cjs
 @@ -227,8 +227,7 @@ const FILMS_SEULS = [
@@ -104,14 +122,15 @@ index 2c1c699fb..bcd1279b1 100644
              .join('|');
      const avantTexte = change && texte(change);
      const avantAttribut = bascule && element.getAttribute(bascule);
-@@ -1035,33 +1025,6 @@ function descendre([sur, px]) {
+@@ -1035,42 +1025,6 @@ function descendre([sur, px]) {
              return void (e.scrollTop += px);
  }
  
 -/**
 - * Ce qu'un geste va toucher, sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la page descend jusqu'à lui. Rend si elle l'a fait. Dans la page.
 - * La colonne des catégories n'est pas dans la boîte qui défile, elle la suit par une animation (workspace-shell.component.scss) : scrollIntoView
-- * n'y déplaçait rien (25 déc. 2026, 08:17). C'est la boîte de la grille qui descend.
+- * n'y déplaçait rien (25 déc. 2026, 08:17). Sa propre boîte défile d'abord (une longue colonne), puis celle de la grille, du strict nécessaire :
+- * passé l'en-tête, l'app remettrait la liste neuve en place dans le temps mesuré (catalog-new-list-scroll.ts).
 - */
 -async function amener([sur, grille]) {
 -    const la = (e) => e.getBoundingClientRect();
@@ -130,21 +149,32 @@ index 2c1c699fb..bcd1279b1 100644
 -    )
 -        boite = boite.parentElement;
 -    if (!boite) return false;
--    const { top, height } = la(posees[0]);
--    boite.scrollTop += top + height / 2 - innerHeight / 2;
--    return true;
+-    const [vise] = posees;
+-    const avant = boite.scrollTop;
+-    vise.scrollIntoView({ block: 'nearest' });
+-    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight);
+-    // La colonne suit la page à l'image d'après
+-    await new Promise((r) =>
+-        requestAnimationFrame(() => requestAnimationFrame(r))
+-    );
+-    if (la(vise).bottom <= innerHeight + 1) return true;
+-    boite.scrollTop = avant;
+-    return false;
 -}
 -
  /** Le menu d'une carte qu'on voit, au clic droit, et sa clé retenue pour le geste d'après. Dans la page. */
  function ouvrirMenu([sur, cle]) {
      for (const c of document.querySelectorAll(sur)) {
-@@ -1288,10 +1251,19 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+@@ -1297,13 +1251,19 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                      .catch(() => undefined);
                  await pause(500);
              }
 -            // Sous le bord de la fenêtre : la page descend jusqu'à ce que le geste touche, hors du temps mesuré
 -            const amene =
--                !e.glisse && (await page.evaluate(amener, [e.sur, GRILLE]));
+-                !e.glisse &&
+-                (await page
+-                    .evaluate(amener, [e.sur, GRILLE])
+-                    .catch(() => false));
 -            if (amene) await pause(700);
 +            // Sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la 1re catégorie vient au milieu, hors du temps mesuré
 +            if (e.deplie) {
@@ -162,7 +192,7 @@ index 2c1c699fb..bcd1279b1 100644
              const r = await (
                  e.glisse ? glisser(page, e) : page.evaluate(gesteDansLaListe, e)
              ).catch((x) => ({
-@@ -1303,7 +1275,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+@@ -1315,7 +1275,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                  r.passe = 'absent de ce compte ou à cette taille de fenêtre';
              }
              Object.assign(r, { tour, ligne: e.ligne });
@@ -170,7 +200,7 @@ index 2c1c699fb..bcd1279b1 100644
              resultat.etapes.push(r);
              console.log(JSON.stringify(r));
              if (tour === 1)
-@@ -1339,7 +1310,6 @@ module.exports = {
+@@ -1351,7 +1310,6 @@ module.exports = {
      remonter,
      choisir,
      descendre,

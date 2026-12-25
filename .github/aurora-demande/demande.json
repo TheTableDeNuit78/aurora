@@ -1,5 +1,5 @@
 {
- "source": "8e78d0407a27a846d20d1c2ba203635ed6fe0ce7",
+ "source": "7d839af1acb7da0e2746d8f96bdb8c122d73e510",
  "lots": [
   "commit",
   "fausses.cjs"
@@ -18,7 +18,7 @@
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a category under the window: the grid scrolls and the column follows; one in the window moves nothing",
+    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
     "dit": "la catégorie défile, pas la grille : la colonne ne bouge pas"
    },
    {
@@ -26,11 +26,35 @@
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a category under the window: the grid scrolls and the column follows; one in the window moves nothing",
-    "dit": "la page descend même quand la catégorie se voit"
+    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
+    "dit": "la page descend jusqu’au milieu : l’app y replacerait la liste neuve"
    },
    {
     "id": "sous-le-bord-3",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
+    "dit": "la colonne ne défile pas dans sa propre boîte"
+   },
+   {
+    "id": "sous-le-bord-4",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
+    "dit": "la page reste descendue quand rien n’y fait"
+   },
+   {
+    "id": "sous-le-bord-5",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
+    "dit": "la page descend même quand la catégorie se voit"
+   },
+   {
+    "id": "sous-le-bord-6",
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
@@ -38,7 +62,7 @@
     "dit": "la vitrine qui tourne compte pour la liste"
    },
    {
-    "id": "sous-le-bord-4",
+    "id": "sous-le-bord-7",
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],

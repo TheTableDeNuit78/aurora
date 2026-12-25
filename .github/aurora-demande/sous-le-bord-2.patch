@@ -1,13 +1,13 @@
 diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index 2c1c699fb..f491cd5fe 100644
+index 3460074d7..5529006bc 100644
 --- a/tools/aurora-speed/measure-listes.cjs
 +++ b/tools/aurora-speed/measure-listes.cjs
-@@ -1045,7 +1045,7 @@ async function amener([sur, grille]) {
-     const posees = [...document.querySelectorAll(sur)].filter(
-         (e) => la(e).width > 0 && la(e).height > 0
-     );
--    if (!posees.length || posees.some((e) => la(e).top < innerHeight))
-+    if (!posees.length || posees.some((e) => la(e).top < 0))
-         return false;
-     let boite = document.querySelector(grille);
-     while (
+@@ -1061,7 +1061,7 @@ async function amener([sur, grille]) {
+     const [vise] = posees;
+     const avant = boite.scrollTop;
+     vise.scrollIntoView({ block: 'nearest' });
+-    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight);
++    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight / 2);
+     // La colonne suit la page à l'image d'après
+     await new Promise((r) =>
+         requestAnimationFrame(() => requestAnimationFrame(r))

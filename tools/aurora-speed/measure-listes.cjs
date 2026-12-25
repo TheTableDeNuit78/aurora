@@ -1038,7 +1038,8 @@ function descendre([sur, px]) {
 /**
  * Ce qu'un geste va toucher, sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la page descend jusqu'à lui. Rend si elle l'a fait. Dans la page.
  * La colonne des catégories n'est pas dans la boîte qui défile, elle la suit par une animation (workspace-shell.component.scss) : scrollIntoView
- * n'y déplaçait rien (25 déc. 2026, 08:17). C'est la boîte de la grille qui descend.
+ * n'y déplaçait rien (25 déc. 2026, 08:17). Sa propre boîte défile d'abord (une longue colonne), puis celle de la grille, du strict nécessaire :
+ * passé l'en-tête, l'app remettrait la liste neuve en place dans le temps mesuré (catalog-new-list-scroll.ts).
  */
 async function amener([sur, grille]) {
     const la = (e) => e.getBoundingClientRect();
@@ -1057,9 +1058,17 @@ async function amener([sur, grille]) {
     )
         boite = boite.parentElement;
     if (!boite) return false;
-    const { top, height } = la(posees[0]);
-    boite.scrollTop += top + height / 2 - innerHeight / 2;
-    return true;
+    const [vise] = posees;
+    const avant = boite.scrollTop;
+    vise.scrollIntoView({ block: 'nearest' });
+    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight);
+    // La colonne suit la page à l'image d'après
+    await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r))
+    );
+    if (la(vise).bottom <= innerHeight + 1) return true;
+    boite.scrollTop = avant;
+    return false;
 }
 
 /** Le menu d'une carte qu'on voit, au clic droit, et sa clé retenue pour le geste d'après. Dans la page. */
@@ -1290,7 +1299,10 @@ async function mesurer(port, sortie, sansAnimations, profil) {
             }
             // Sous le bord de la fenêtre : la page descend jusqu'à ce que le geste touche, hors du temps mesuré
             const amene =
-                !e.glisse && (await page.evaluate(amener, [e.sur, GRILLE]));
+                !e.glisse &&
+                (await page
+                    .evaluate(amener, [e.sur, GRILLE])
+                    .catch(() => false));
             if (amene) await pause(700);
             const r = await (
                 e.glisse ? glisser(page, e) : page.evaluate(gesteDansLaListe, e)

@@ -201,33 +201,51 @@ test("a sheet's probe rests on the similar series before the creator's is opened
     assert.ok(step.survole >= 3 && !done.join().includes('click'));
 });
 
-test('a category under the window: the grid scrolls and the column follows; one in the window moves nothing', async () => {
-    const bring = async (at, target = '.category-item') => {
+test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+    // How far the column rises before it stops under the bar.
+    const LIFT = 386;
+    const bring = async (at, { target = '.category-item', held } = {}) => {
         const { window } = new JSDOM(
             '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
-            { runScripts: 'outside-only' }
+            { runScripts: 'outside-only', pretendToBeVisual: true }
         );
         window.innerHeight = 681;
         const grid = window.document.querySelector('app-grid-list');
+        const column = window.document.querySelector('nav');
         Object.defineProperties(grid, {
             clientHeight: { value: 681 },
             scrollHeight: { value: 9000 },
         });
-        window.Element.prototype.getBoundingClientRect = () => ({
-            width: 234,
-            height: 32,
-            top: at - grid.scrollTop,
-        });
+        // It follows the page a frame later, then only its own box scrolls.
+        let risen = 0;
+        const rise = () => {
+            risen = held ? 0 : Math.min(grid.scrollTop, LIFT);
+            window.requestAnimationFrame(rise);
+        };
+        rise();
+        window.Element.prototype.getBoundingClientRect = () => {
+            const top = at - risen - column.scrollTop;
+            return { width: 234, height: 32, top, bottom: top + 32 };
+        };
+        window.Element.prototype.scrollIntoView = () => {
+            column.scrollTop = Math.max(0, at + 32 - (681 + LIFT));
+        };
         const asked = JSON.stringify([target, 'app-grid-list']);
         const brought = await window.eval(`(${amener})(${asked})`);
-        const { scrollTop } = grid;
+        const moved = [brought, grid.scrollTop, column.scrollTop];
         window.close();
-        return [brought, scrollTop];
+        return moved;
     };
-    // Its middle comes to the window's.
-    assert.deepEqual(await bring(735), [true, 735 + 16 - 340.5]);
-    assert.deepEqual(await bring(680), [false, 0]);
-    assert.deepEqual(await bring(735, '.category-group__head'), [false, 0]);
+    // Its foot comes to the window's: further down, the app itself would put
+    // the new list under its header, in the measured time.
+    assert.deepEqual(await bring(735), [true, 86, 0]);
+    // Far down a long column: its own box first, then all of the rise.
+    assert.deepEqual(await bring(2000), [true, LIFT, 965]);
+    assert.deepEqual(await bring(680), [false, 0, 0]);
+    // Nothing brings it: the page goes back where it was.
+    assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
+    const absent = { target: '.category-group__head' };
+    assert.deepEqual(await bring(735, absent), [false, 0, 0]);
 });
 
 test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {

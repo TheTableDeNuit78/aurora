@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 3460074d7..ef3b25e3c 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -1046,7 +1046,7 @@ async function amener([sur, grille]) {
+     const posees = [...document.querySelectorAll(sur)].filter(
+         (e) => la(e).width > 0 && la(e).height > 0
+     );
+-    if (!posees.length || posees.some((e) => la(e).top < innerHeight))
++    if (!posees.length || posees.some((e) => la(e).top < 0))
+         return false;
+     let boite = document.querySelector(grille);
+     while (

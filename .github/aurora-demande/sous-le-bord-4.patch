@@ -1,13 +1,12 @@
 diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index 2c1c699fb..c517f912b 100644
+index 3460074d7..ed33fd2c7 100644
 --- a/tools/aurora-speed/measure-listes.cjs
 +++ b/tools/aurora-speed/measure-listes.cjs
-@@ -228,7 +228,7 @@ const FILMS_SEULS = [
-         par: 'ecrire',
-         valeur: '',
-         // Des cartes de nouveau là, vues ou non : la page revient en haut, et la grille y commence sous le bord d'une petite fenêtre
--        compte: CARTE,
-+        vu: CARTE,
-     },
-     {
-         nom: 'vue-en-liste',
+@@ -1067,7 +1067,6 @@ async function amener([sur, grille]) {
+         requestAnimationFrame(() => requestAnimationFrame(r))
+     );
+     if (la(vise).bottom <= innerHeight + 1) return true;
+-    boite.scrollTop = avant;
+     return false;
+ }
+ 
