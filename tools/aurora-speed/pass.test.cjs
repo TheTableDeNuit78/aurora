@@ -283,6 +283,29 @@ test(
             const nonPose = s.pass(6, { ...avantExe, STANDIN_AVANT: '4' });
             assert.equal(nonPose.code, 4, nonPose.out);
             assert.ok(!fs.existsSync(trace), nonPose.out);
+            // The app's intro: skipped before a probe of gestures alone, never before what times the start; SPEED_INTRO=1 keeps it
+            const gestures = { SPEED_PROBE: 'measure-gestes.cjs' };
+            const start = { SPEED_PROBE: 'measure-chargement.cjs' };
+            for (const { SPEED_PROBE } of [gestures, start])
+                write(s.speed, SPEED_PROBE, MEASURE);
+            const skipsIntro = (n, env) => {
+                const r = s.pass(n, { BUREAU_TRACE: trace, ...env });
+                assert.equal(r.code, 0, r.out);
+                const line = fs.readFileSync(trace, 'utf8').trim();
+                const skips = line.endsWith(
+                    ' --mute-audio --enable-automation'
+                );
+                assert.equal(/enable-automation/.test(line), skips, line);
+                assert.equal(/sans l'intro/.test(r.out), skips, r.out);
+                return skips;
+            };
+            assert.equal(skipsIntro(7, gestures), true);
+            assert.equal(skipsIntro(8, {}), false);
+            assert.equal(skipsIntro(9, start), false);
+            assert.equal(
+                skipsIntro(10, { ...gestures, SPEED_INTRO: '1' }),
+                false
+            );
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
             assert.equal(q.code, 2, q.out);

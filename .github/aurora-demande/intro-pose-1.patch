@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index e780d867..52a56e16 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -151,7 +151,7 @@ fi
+ # des solutions ect code les »): these probes wait for its end, then 4 s more, and time none of it: about 2.6 s a launch for nothing. The switch
+ # makes navigator.webdriver true, read in one place of the app: the gate of its intro (intro-gate.ts). Never for what times the start itself
+ # (measure.cjs, the first loading, Movies' big picture, the first click), nor for a probe that is not named here: they keep it.
+-INTRO=""
++INTRO=" --enable-automation"
+ if [ "${SPEED_INTRO:-0}" != 1 ]; then
+     case "${SPEED_PROBE:-}" in
+         measure-gestes.cjs | measure-direct-guide.cjs | measure-listes.cjs | measure-m3u.cjs | measure-chaine.cjs | measure-lecteur.cjs | \

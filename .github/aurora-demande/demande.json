@@ -1,134 +1,55 @@
 {
- "source": "9aaae16935e59d821f27c940dd9508efb5ed81ed",
+ "source": "06052cf99f189722f3c3c0fda71098e54bbd1ccb",
  "lots": [
   "commit",
-  "player-controls.component.dock.spec.ts",
-  "player-controls.component.ends-at.spec.ts",
-  "player-controls.component.timeline.spec.ts",
-  "player-controls.component.jumps-refused.spec.ts",
-  "player-controls.look.spec.ts",
-  "player-timeline-phone.spec.ts",
-  "fausses.cjs",
-  "ecran.json"
+  "pass.test.cjs",
+  "fausses.cjs"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-1-apres.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-2-apres.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-3-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  }
- ],
- "fausses": [
-  {
-   "id": "avant",
-   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’app d’avant : la barre se décale sous le glisser",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-    "de": 527,
-    "a": 540
-   },
-   "captures": "avant",
-   "images": [
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-1-avant.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-2-avant.png"
-   ]
-  },
-  {
-   "id": "sans-fin",
-   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "nom": "« fini à » disparaît encore au bout du glisser : la barre s’élargit",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-    "de": 539,
-    "a": 540
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts"
+   "tools/aurora-speed/pass.test.cjs"
   ],
   "fausses": [
    {
-    "id": "barre-1",
+    "id": "intro-pose-1",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "la place du temps lu n’est plus tenue (l’ancien défaut, à gauche)"
+    "tombe": "a relative exe dir is made whole",
+    "dit": "l’intro sautée partout, le démarrage mesuré sans elle"
    },
    {
-    "id": "barre-2",
+    "id": "intro-pose-2",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "la place du temps restant n’est plus tenue (l’ancien défaut, à droite)"
+    "tombe": "a relative exe dir is made whole",
+    "dit": "l’intro sautée devant une sonde qui n’est pas nommée"
    },
    {
-    "id": "barre-3",
+    "id": "intro-pose-3",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "la place comptée sans arrondir vers le haut : 59:59 pour un temps restant de 1:00:00"
+    "tombe": "a relative exe dir is made whole",
+    "dit": "l’intro jamais sautée"
    },
    {
-    "id": "barre-4",
+    "id": "intro-pose-4",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "« fini à » disparaît au bout du glisser"
-   },
-   {
-    "id": "barre-5",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
-    ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "une heure de fin inventée se voit au bout du glisser"
-   },
-   {
-    "id": "barre-6",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
-    ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "une chaîne en direct garde un vide pour une fin qu’elle n’a pas"
+    "tombe": "a relative exe dir is made whole",
+    "dit": "SPEED_INTRO=1 ignoré"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.html",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.ts"
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index e780d867..84427168 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -152,7 +152,7 @@ fi
+ # makes navigator.webdriver true, read in one place of the app: the gate of its intro (intro-gate.ts). Never for what times the start itself
+ # (measure.cjs, the first loading, Movies' big picture, the first click), nor for a probe that is not named here: they keep it.
+ INTRO=""
+-if [ "${SPEED_INTRO:-0}" != 1 ]; then
++if true; then
+     case "${SPEED_PROBE:-}" in
+         measure-gestes.cjs | measure-direct-guide.cjs | measure-listes.cjs | measure-m3u.cjs | measure-chaine.cjs | measure-lecteur.cjs | \
+             measure-programmes.cjs | measure-defile.cjs | measure-fiches-rouvertes.cjs | gestures-f4/*.cjs | gestures-f6/*.cjs)

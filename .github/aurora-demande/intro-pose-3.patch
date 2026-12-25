@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index e780d867..626d7765 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -166,7 +166,7 @@ EW=$(cygpath -w "$E")
+     powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
+         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
+         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
+-        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
++        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
+     echo "code $?"
+ ) > "$OUT/exe-$N.txt" 2>&1 &
+ EXE=$!
