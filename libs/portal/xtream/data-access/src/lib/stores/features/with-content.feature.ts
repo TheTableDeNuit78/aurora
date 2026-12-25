@@ -38,7 +38,6 @@ import {
     XtreamCategoryFromDb,
 } from '../../data-sources/xtream-data-source.interface';
 import { ASKED_MS } from '../../data-sources/catalog-read-ahead';
-import { workOutRowsAhead } from '../../data-sources/catalog-rows-ahead';
 import {
     XtreamApiService,
     XtreamCredentials,
@@ -1097,14 +1096,6 @@ export function withContent() {
                     },
                     () => ({ items: content.length })
                 );
-                // Read elsewhere than behind the resting home, its titles are
-                // worked out from here, not in one go at the click.
-                if (type !== 'live') {
-                    workOutRowsAhead(
-                        toStreamType(type),
-                        rows as readonly object[]
-                    );
-                }
                 updateContentTypeLoadState(type, 'ready');
             };
 
@@ -2407,7 +2398,6 @@ export function withContent() {
                                 ),
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
-                            workOutRowsAhead('movie', store.vodStreams());
                         } else {
                             patchState(store, {
                                 serialStreams: keepUnchangedRows(
@@ -2416,7 +2406,6 @@ export function withContent() {
                                 ),
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
-                            workOutRowsAhead('series', store.serialStreams());
                         }
                     }
                 },

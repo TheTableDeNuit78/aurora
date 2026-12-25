@@ -79,11 +79,14 @@ export class HtmlVideoMpegTs {
     }
 
     private startEngine(url: string, beforeLoad?: () => void): void {
-        const engine = mpegts.createPlayer({
-            type: 'mpegts',
-            isLive: this.config.isLive(),
-            url: url,
-        });
+        const engine = mpegts.createPlayer(
+            {
+                type: 'mpegts',
+                isLive: this.config.isLive(),
+                url: url,
+            },
+            { deferLoadAfterSourceOpen: ((globalThis as { __f5d?: number }).__f5d ?? 0) < 1 }
+        );
         this.player = engine;
         let parsed = false;
         engine.attachMediaElement(this.config.video());
