@@ -1,88 +1,48 @@
 {
- "source": "7c33de7662404a814e897891a025932297e0f2fc",
+ "source": "ca0bde71aed57a722df5dcca8c8fa7daaa60d347",
  "lots": [
   "commit",
   "warm-player-chunk.spec.ts",
-  "sonde-ecrans-e2e.json"
+  "intro-e2e.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-ecrans-un.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-intro-un.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png",
-    "sonde-liste-1.png",
-    "sonde-liste-2.png",
-    "sonde-liste-3.png",
-    "sonde-liste-4.png",
-    "sonde-liste-5.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-ecrans-deux.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png",
-    "sonde-liste-1.png",
-    "sonde-liste-2.png",
-    "sonde-liste-3.png",
-    "sonde-liste-4.png",
-    "sonde-liste-5.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-ecrans-trois.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png",
-    "sonde-liste-1.png",
-    "sonde-liste-2.png",
-    "sonde-liste-3.png",
-    "sonde-liste-4.png",
-    "sonde-liste-5.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-ecrans-quatre.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png",
-    "sonde-liste-1.png",
-    "sonde-liste-2.png",
-    "sonde-liste-3.png",
-    "sonde-liste-4.png",
-    "sonde-liste-5.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-ecrans-cinq.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
    "images": [
     "sonde-mesures.png",
     "sonde-details.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-ecrans-six.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f7-intro-deux.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 6,
+   "machine": 2,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-intro-trois.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "sonde-mesures.png",
+    "sonde-details.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f7-intro-quatre.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
    "images": [
     "sonde-mesures.png",
     "sonde-details.png"

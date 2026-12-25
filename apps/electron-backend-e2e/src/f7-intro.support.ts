@@ -1,5 +1,10 @@
-import type { APIRequestContext, Page } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
+import {
+    chromium,
+    type APIRequestContext,
+    type Browser,
+    type Page,
+} from '@playwright/test';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
     cpSync,
     mkdtempSync,
@@ -16,6 +21,8 @@ import { brotliCompressSync } from 'node:zlib';
 import sharp = require('sharp');
 import {
     addXtreamPortal,
+    buildElectronLaunchArgs,
+    buildElectronLaunchEnvironment,
     closeElectronApp,
     launchElectronApp,
     resetMockServers,
@@ -610,225 +617,6 @@ async function preparer(app: App) {
     return page;
 }
 
-/** Les fonctions que le premier tour appelle, et que la page n'avait jamais appelées. */
-async function releverLeTour(
-    profil: string,
-    ecrans: Ecrans,
-    parcours: (page: Page) => Promise<unknown> = (page) => untour(page, 0)
-) {
-    const app = await launchElectronApp(profil, {
-        args: ['--js-flags=--no-flush-bytecode'],
-    });
-    try {
-        const cdp = await app.electronApp
-            .context()
-            .newCDPSession(app.mainWindow);
-        const fichier = (url: string) =>
-            /\/web\/([^/?#]+\.js)$/.exec(url)?.[1] ?? '';
-        // Ce que le lancement a chargé : le reste vient au repos.
-        const lancement = new Set<string>();
-        cdp.on('Debugger.scriptParsed', ({ url }) =>
-            lancement.add(fichier(url))
-        );
-        await cdp.send('Debugger.enable');
-        await cdp.send('Debugger.disable');
-        await cdp.send('Profiler.enable');
-        await cdp.send('Profiler.startPreciseCoverage', {
-            callCount: true,
-            detailed: false,
-        });
-        const page = await preparer(app);
-        const prendre = async () => {
-            const { result } = await cdp.send('Profiler.takePreciseCoverage');
-            const vues = new Set<string>();
-            for (const { url, functions } of result)
-                for (const { ranges } of functions)
-                    if (fichier(url) && ranges[0].count)
-                        vues.add(
-                            `${fichier(url)}|${ranges[0].startOffset}|${ranges[0].endOffset}`
-                        );
-            return vues;
-        };
-        const avant = await prendre();
-        await parcours(page);
-        const pendant = [...(await prendre())].filter((f) => !avant.has(f));
-
-        const demarrage = readStartupFunctions();
-        const fois = new Map<string, number>();
-        for (const { fonctions } of ecrans.values())
-            for (const { fingerprint } of fonctions)
-                fois.set(fingerprint, (fois.get(fingerprint) ?? 0) + 1);
-        const garder = (cles: string[]) => {
-            const appelees = new Map<string, number>();
-            for (const cle of cles) {
-                const [nom, debut, fin] = cle.split('|');
-                const f = ecrans
-                    .get(nom)
-                    ?.fonctions.find(
-                        (x) =>
-                            x.end === Number(fin) &&
-                            Number(debut) >= x.start &&
-                            Number(debut) <= x.position
-                    );
-                if (f && !demarrage.has(f.fingerprint))
-                    appelees.set(
-                        f.fingerprint,
-                        (appelees.get(f.fingerprint) ?? 0) + 1
-                    );
-            }
-            return new Set(
-                [...appelees]
-                    .filter(([e, n]) => n * 2 >= (fois.get(e) ?? 0))
-                    .map(([e]) => e)
-            );
-        };
-        const auRepos = pendant.filter((c) => !lancement.has(c.split('|')[0]));
-        const parFichier = new Map<string, number[]>();
-        for (const cle of pendant) {
-            const [nom, debut, fin] = cle.split('|');
-            const [n, o] = parFichier.get(nom) ?? [0, 0];
-            parFichier.set(nom, [n + 1, o + Number(fin) - Number(debut)]);
-        }
-        const partout = garder(pendant);
-        const nomme = garder(auRepos);
-        const dit = [
-            `appelées au 1er tour, jamais avant : ${pendant.length}, dont ${auRepos.length} dans un fichier chargé au repos ; ${lancement.size} fichiers au lancement`,
-            `à nommer : ${nomme.size} (au repos), ${partout.size} (partout) ; le démarrage en nomme déjà ${demarrage.size}`,
-            ...[...parFichier]
-                .sort((a, b) => b[1][0] - a[1][0])
-                .slice(0, 25)
-                .map(
-                    ([nom, [n, o]]) =>
-                        `  ${nom} ${lancement.has(nom) ? 'LANCEMENT' : 'repos'} : ${n} fonctions, ${Math.round(o / 1024)} ko (les imbriquées comptées deux fois)`
-                ),
-        ];
-        return { nomme, partout, dit };
-    } finally {
-        await closeElectronApp(app);
-    }
-}
-
-/** Une part de la mesure : ces côtés-là, l'un après l'autre, sur la même machine. */
-export async function mesurer(
-    cotes: Cote[],
-    vraieDuree: boolean,
-    { dataDir, request }: { dataDir: string; request: APIRequestContext }
-): Promise<void> {
-    test.setTimeout(1_500_000);
-    await resetMockServers(request, ['xtream']);
-    const serveur = await fournisseur(
-        fabriquer(40, '1920x1080'),
-        fabriquer(1, '160x90')
-    );
-    const copies = mkdtempSync(join(tmpdir(), 'aurora-code-garde-profils-'));
-    const mesures: string[] = [];
-    const details: string[] = [];
-    const temps = new Map<string, number[]>();
-    const noter = (cle: string, ms: number) =>
-        temps.set(cle, [...(temps.get(cle) ?? []), ms]);
-    let ecrans: Ecrans | undefined;
-    try {
-        ecrans = lireLesEcrans();
-        const depart = await launchElectronApp(dataDir);
-        await addXtreamPortal(depart.mainWindow, {
-            username: 'user1',
-            password: 'pass1',
-            serverUrl: serveur.origine,
-        });
-        await waitForXtreamWorkspaceReady(depart.mainWindow);
-        await pause(3000);
-        await closeElectronApp(depart);
-        const profil = (nom: string) => {
-            cpSync(dataDir, join(copies, nom), { recursive: true });
-            return join(copies, nom);
-        };
-
-        const demarrage = readStartupFunctions();
-        const listes: Partial<Record<Cote, Set<string>>> = {};
-        if (cotes.includes('nommé') || cotes.includes('partout')) {
-            nommer(ecrans, new Set());
-            const releve = await releverLeTour(profil('releve'), ecrans);
-            details.push(...releve.dit);
-            listes['nommé'] = new Set([...demarrage, ...releve.nomme]);
-            listes['partout'] = new Set([...demarrage, ...releve.partout]);
-        }
-        for (const [rang, cote] of cotes.entries()) {
-            const nommees = nommer(ecrans, listes[cote] ?? demarrage);
-            const jeter = vraieDuree ? '' : '--bytecode-old-time=40';
-            const reglages = [
-                vraieDuree ? '' : '--expose-gc',
-                cote === 'jeté' ? '--flush-bytecode' : '',
-                cote === 'exe' || cote === 'jeté'
-                    ? jeter
-                    : '--no-flush-bytecode',
-            ]
-                .filter(Boolean)
-                .join(' ');
-            const app = await launchElectronApp(profil(String(rang)), {
-                args: [
-                    '--enable-precise-memory-info',
-                    ...(reglages ? [`--js-flags=${reglages}`] : []),
-                ],
-            });
-            try {
-                const page = await preparer(app);
-                const [une, grande] = await page.evaluate(premieresImages);
-                noter(`${cote}|lancement : 1re peinture|1`, une);
-                noter(`${cote}|lancement : la plus grande|1`, grande);
-                const tour = async (n: number, carte: number, rester = 0) => {
-                    const { ms, vie } = await untour(page, carte, rester);
-                    for (const [quoi, x] of Object.entries(ms))
-                        noter(`${cote}|${quoi}|${n}`, x);
-                    if (vie) details.push(`${cote}, ${rester} s : ${vie}`);
-                };
-                await tour(1, 0);
-                await tour(2, 1, vraieDuree ? 300 : 0);
-                if (!vraieDuree) {
-                    const mo = [await page.evaluate(ramasser)];
-                    await pause(45_000);
-                    mo.push(await page.evaluate(ramasser));
-                    await pause(1200);
-                    mo.push(await page.evaluate(ramasser));
-                    details.push(
-                        `${cote}, ${nommees} fonctions nommées ; mémoire après chaque ramassage : ${mo.map((x) => x.toFixed(1)).join(' ')} Mo`
-                    );
-                }
-                await tour(3, 0);
-            } finally {
-                await closeElectronApp(app);
-            }
-        }
-    } catch (erreur) {
-        mesures.unshift(`ERREUR : ${String(erreur).slice(0, 900)}`);
-        throw erreur;
-    } finally {
-        if (ecrans) nommer(ecrans, new Set());
-        const quois = [
-            ...new Set(
-                [...temps.keys()].map((c) => c.split('|').slice(1).join('|'))
-            ),
-        ];
-        mesures.push(
-            `${vraieDuree ? 'VRAIE DURÉE (300 s de film)' : 'SEUIL À 40 s'} — ${cotes.join(' ; ')} ; tour 1 : la 1re fois, 2 : aussitôt, 3 : après l'attente`
-        );
-        for (const quoi of quois.sort())
-            mesures.push(
-                `${quoi} : ${cotes
-                    .map((c) =>
-                        (temps.get(`${c}|${quoi}`) ?? [])
-                            .map((x) => x.toFixed(0))
-                            .join(' ')
-                    )
-                    .join(' ; ')}`
-            );
-        const ranger = (nom: string) => test.info().outputPath(nom);
-        await ecrire(ranger('sonde-mesures.png'), mesures);
-        await ecrire(ranger('sonde-details.png'), details);
-        serveur.fermer();
-        rmSync(copies, { recursive: true, force: true });
-    }
-}
-
 const onglet = (cle: string) =>
     `${id(`bar-tab-${cle}`)}, ${id(`rail-more-tab-${cle}`)}`;
 /** Son nom, ce qui se clique, ce qui doit se voir ; `dedans` : depuis l'écran d'avant. */
@@ -915,70 +703,109 @@ async function parcourir(
     await toucher(page, ACCUEIL, '.rails-page');
 }
 
-const PAR_IMAGE = 550;
-/** Une image pleine prend 5 des 36 morceaux d'une machine : 5 listes et les 2 relevés, pas une de plus. */
-const IMAGES_DE_LISTE = 5;
-/** La liste se partage entre ces machines (la dernière lettre de l'empreinte) ; les suivantes ne font que lancer l'app. */
-const PARTS = 4;
-/** Le premier lancement de chaque côté chauffe le disque : il ne compte pas. */
-const LANCEMENTS = 13;
-/** GitHub coupe un essai à 20 min : passé ce temps, un côté ne part plus, et c'est dit. */
-const DERNIER_DEPART = 15.5 * 60_000;
-/** Moins, et la page n'est pas celle de l'exe (39 sur 4 209 sur celle des essais, vu à 01:12 le 25 déc.). */
-const DU_DEMARRAGE = 3_300;
+const ELECTRON = join(
+    __dirname,
+    '../../../node_modules/electron/dist/electron.exe'
+);
+/** L'entrée de l'app, telle que les essais la lancent. */
+const ENTREE = buildElectronLaunchArgs().slice(-1)[0];
+/** GitHub coupe un essai à 20 min : passé ce temps, un lancement ne part plus, et c'est dit. */
+const DERNIER_DEPART = 16 * 60_000;
+const TOURS = 8;
 
-/** La page de l'exe : les essais se jouent d'ordinaire sur une page non réduite (« electron-e2e »). Le modèle : ab-gestes.ts, de la 3. */
-function batirCommeLExe(): void {
-    execFileSync(
-        'pnpm nx run web:build:production --excludeTaskDependencies --output-style=static',
-        [],
-        { cwd: join(__dirname, '../../..'), shell: true, stdio: 'inherit' }
+export type Lancement = 'intro' | 'sautée';
+
+/** L'app lancée comme pass.sh lance l'exe : la même ligne de commande, le drapeau en plus d'un côté. */
+async function lancerCommeLExe(profil: string, port: number, cote: Lancement) {
+    const parti = Date.now();
+    const app = spawn(
+        ELECTRON,
+        [
+            '-r',
+            join(__dirname, 'f7-intro-loader.cjs'),
+            `--remote-debugging-port=${port}`,
+            '--mute-audio',
+            ...(cote === 'sautée' ? ['--enable-automation'] : []),
+            ENTREE,
+        ],
+        { env: buildElectronLaunchEnvironment(profil), stdio: 'ignore' }
     );
+    const sortie = new Promise<void>((fini) => app.once('exit', () => fini()));
+    let nav: Browser | null = null;
+    const fermer = async () => {
+        const cdp = await nav?.newBrowserCDPSession().catch(() => null);
+        await cdp?.send('Browser.close').catch(() => undefined);
+        await Promise.race([sortie, pause(15_000)]);
+        if (app.exitCode === null && app.pid)
+            spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)]);
+    };
+    try {
+        for (let i = 0; i < 240 && !nav; i++)
+            nav = await chromium
+                .connectOverCDP(`http://127.0.0.1:${port}`)
+                .catch(() => pause(100).then(() => null));
+        if (!nav) throw new Error(`CDP ${port} jamais prêt`);
+        let page: Page | undefined;
+        for (let i = 0; i < 600 && !page; i++) {
+            page = nav
+                .contexts()[0]
+                ?.pages()
+                .find((p) => p.url().startsWith('file://'));
+            if (!page) await pause(50);
+        }
+        if (!page) throw new Error('aucune page file:// de l’app');
+        // L'attente des sondes (measure-gestes.cjs) : la barre là, l'intro partie ; et si l'intro a été vue.
+        const vu = await page.evaluate(
+            (marque) =>
+                new Promise<{ intro: boolean; ms: number; robot: boolean }>(
+                    (fini) => {
+                        let intro = false;
+                        const voir = () => {
+                            const la =
+                                !!document.querySelector('.aurora-intro');
+                            intro ||= la;
+                            if (la || !document.querySelector(marque))
+                                return void requestAnimationFrame(voir);
+                            fini({
+                                intro,
+                                ms: performance.now(),
+                                robot: navigator.webdriver,
+                            });
+                        };
+                        voir();
+                    }
+                ),
+            ACCUEIL
+        );
+        return { fermer, page, prete: Date.now() - parti, vu };
+    } catch (erreur) {
+        await fermer();
+        throw erreur;
+    }
 }
 
-const milieu = (valeurs: number[]) =>
-    [...valeurs].sort((a, b) => a - b)[valeurs.length >> 1];
-
-/** Chaque écran ouvert pour la première fois, aussitôt puis après trois minutes sans y toucher ; ou (part 4 et plus) l'app lancée, rien d'autre. */
-export async function mesurerLesEcrans(
-    cotes: Cote[],
-    part: number,
+/** Les mêmes gestes, l'app ouverte avec son intro puis sans, en alternant. */
+export async function comparerLIntro(
+    premier: Lancement,
     { dataDir, request }: { dataDir: string; request: APIRequestContext }
 ): Promise<void> {
     test.setTimeout(1_190_000);
     const parti = Date.now();
-    const copies = mkdtempSync(join(tmpdir(), 'aurora-code-ecrans-profils-'));
+    const copies = mkdtempSync(join(tmpdir(), 'aurora-intro-profils-'));
     const mesures: string[] = [];
     const details: string[] = [];
-    let liste: string[] = [];
-    let total = 0;
     const temps = new Map<string, number[]>();
-    let ecrans: Ecrans | undefined;
+    const garder = (cle: string, ms: number) => {
+        if (Number.isFinite(ms))
+            temps.set(cle, [...(temps.get(cle) ?? []), ms]);
+    };
     let serveur: Awaited<ReturnType<typeof fournisseur>> | undefined;
-    const tropTard = () => Date.now() - parti > DERNIER_DEPART;
     try {
-        batirCommeLExe();
-        details.push(
-            `la page bâtie en ${Math.round((Date.now() - parti) / 1000)} s`
-        );
         await resetMockServers(request, ['xtream']);
         serveur = await fournisseur(
             fabriquer(40, '1920x1080'),
             fabriquer(1, '160x90')
         );
-        ecrans = lireLesEcrans();
-        const demarrage = readStartupFunctions();
-        const connues = new Set<string>();
-        for (const { fonctions } of ecrans.values())
-            for (const { fingerprint } of fonctions) connues.add(fingerprint);
-        const la = [...demarrage].filter((e) => connues.has(e)).length;
-        details.push(
-            `la page porte ${la} des ${demarrage.size} fonctions du démarrage`
-        );
-        if (la < DU_DEMARRAGE)
-            throw new Error(
-                `pas la page de l'exe : ${la} fonctions du démarrage sur ${demarrage.size}`
-            );
         const depart = await launchElectronApp(dataDir);
         await addXtreamPortal(depart.mainWindow, {
             username: 'user1',
@@ -988,137 +815,78 @@ export async function mesurerLesEcrans(
         await waitForXtreamWorkspaceReady(depart.mainWindow);
         await pause(3000);
         await closeElectronApp(depart);
-        const profil = (nom: string) => {
-            cpSync(dataDir, join(copies, nom), { recursive: true });
-            return join(copies, nom);
-        };
-        nommer(ecrans, new Set());
-        const releve = await releverLeTour(profil('releve'), ecrans, (page) =>
-            parcourir(
-                page,
-                () => undefined,
-                (quoi) => details.push(`relevé, RATÉ ${quoi}`)
-            )
-        );
-        details.push(...releve.dit);
-        total = releve.partout.size;
-        liste = [...releve.partout]
-            .filter((e) => e.charCodeAt(e.length - 1) % PARTS === part)
-            .sort();
-        const listes: Partial<Record<Cote, Set<string>>> = {
-            exe: demarrage,
-            nommé: new Set([...demarrage, ...releve.nomme]),
-            partout: new Set([...demarrage, ...releve.partout]),
-        };
-        const garder = (cle: string, ms: number) => {
-            if (Number.isFinite(ms))
-                temps.set(cle, [...(temps.get(cle) ?? []), ms]);
-        };
 
-        if (part >= PARTS) {
-            const dossiers = new Map(cotes.map((c) => [c, profil(`l-${c}`)]));
-            for (let n = 0; n < LANCEMENTS; n++)
-                for (const cote of n % 2 ? [...cotes].reverse() : cotes) {
-                    if (tropTard()) {
-                        details.push(`PAS LANCÉ : ${cote}, n° ${n + 1}`);
-                        continue;
-                    }
-                    nommer(ecrans, listes[cote] ?? demarrage);
-                    const app = await launchElectronApp(
-                        dossiers.get(cote) ?? dataDir
-                    );
-                    try {
-                        await app.mainWindow
-                            .locator(ONGLET)
-                            .first()
-                            .waitFor({ state: 'visible', timeout: 60_000 });
-                        await pause(3000);
-                        const [une, grande] =
-                            await app.mainWindow.evaluate(premieresImages);
-                        if (!n) continue;
-                        garder(`${cote}|lancement|1re peinture`, une);
-                        garder(`${cote}|lancement|la plus grande`, grande);
-                    } finally {
-                        await closeElectronApp(app);
-                    }
-                }
-            return;
-        }
-
-        for (const [rang, cote] of cotes.entries())
-            for (const attendre of [false, true]) {
-                const quand = attendre ? 'après 3 min' : 'aussitôt';
-                if (tropTard()) {
-                    details.push(
-                        `PAS JOUÉ : ${cote}, n° ${rang + 1}, ${quand}`
-                    );
+        const autre: Lancement = premier === 'intro' ? 'sautée' : 'intro';
+        for (let n = 0; n < TOURS; n++)
+            for (const cote of n % 2 ? [autre, premier] : [premier, autre]) {
+                if (Date.now() - parti > DERNIER_DEPART) {
+                    details.push(`PAS LANCÉ : ${cote}, n° ${n + 1}`);
                     continue;
                 }
-                const nommees = nommer(ecrans, listes[cote] ?? demarrage);
-                const app = await launchElectronApp(
-                    profil(`${rang}-${attendre}`),
-                    {
-                        args: [
-                            '--enable-precise-memory-info',
-                            `--js-flags=--expose-gc${attendre ? ' --bytecode-old-time=40' : ''}`,
-                        ],
-                    }
+                const profil = join(copies, `${n}-${cote}`);
+                cpSync(dataDir, profil, { recursive: true });
+                const app = await lancerCommeLExe(
+                    profil,
+                    9700 + n * 2 + (cote === 'intro' ? 0 : 1),
+                    cote
                 );
                 try {
-                    const page = await preparer(app);
-                    const mo = [await page.evaluate(ramasser)];
-                    if (attendre) {
-                        await pause(45_000);
-                        mo.push(await page.evaluate(ramasser));
-                        await pause(1200);
-                        mo.push(await page.evaluate(ramasser));
-                    }
-                    await parcourir(
-                        page,
-                        (nom, ms) => garder(`${cote}|${quand}|${nom}`, ms),
-                        (quoi) =>
-                            details.push(`${cote}, ${quand}, RATÉ ${quoi}`)
-                    );
+                    const { page, prete, vu } = app;
                     details.push(
-                        `${cote}, ${quand}, ${nommees} fonctions nommées ; mémoire avant le 1er clic : ${mo.map((x) => x.toFixed(1)).join(' ')} Mo`
+                        `${cote}, n° ${n + 1} : intro vue ${vu.intro}, robot ${vu.robot}, prête à ${Math.round(vu.ms)} ms de la page, ${prete} ms du lancement`
+                    );
+                    if (vu.intro && cote === 'sautée')
+                        throw new Error('le drapeau ne saute pas l’intro');
+                    if (!vu.intro && cote === 'intro') {
+                        details.push('  PAS COMPTÉ : intro pas vue');
+                        continue;
+                    }
+                    // Le premier lancement de chaque côté chauffe le disque : il ne compte pas.
+                    const noter = (nom: string, ms: number) =>
+                        n && garder(`${cote}|${nom}`, ms);
+                    noter('prête, du lancement', prete);
+                    await pause(4000);
+                    await page.evaluate(guetter);
+                    await parcourir(page, noter, (quoi) =>
+                        details.push(`${cote}, n° ${n + 1}, RATÉ ${quoi}`)
                     );
                 } finally {
-                    await closeElectronApp(app);
+                    await app.fermer();
+                    rmSync(profil, {
+                        force: true,
+                        maxRetries: 40,
+                        recursive: true,
+                        retryDelay: 250,
+                    });
                 }
             }
     } catch (erreur) {
-        mesures.unshift(`ERREUR : ${String(erreur).slice(0, 900)}`);
+        mesures.push(`ERREUR : ${String(erreur).slice(0, 900)}`);
         throw erreur;
     } finally {
-        if (ecrans) nommer(ecrans, new Set());
-        const cles = [...temps.keys()].map((c) => c.split('|'));
-        const colonnes = [
-            ...new Set(cles.map(([cote, quand]) => `${cote}|${quand}`)),
-        ].sort();
-        mesures.push(`${colonnes.join(' ; ')} — chaque valeur, puis le milieu`);
-        for (const nom of new Set(cles.map((c) => c[2])))
+        const milieu = (v: number[]) =>
+            [...v].sort((a, b) => a - b)[v.length >> 1]?.toFixed(0) ?? '-';
+        mesures.push('intro ; sautée — chaque valeur, puis le milieu');
+        for (const nom of new Set(
+            [...temps.keys()].map((c) => c.split('|')[1])
+        ))
             mesures.push(
-                `${nom} : ${colonnes
-                    .map((c) => {
-                        const v = temps.get(`${c}|${nom}`) ?? [];
-                        return v.length
-                            ? `${v.map((x) => x.toFixed(0)).join(' ')} (${milieu(v).toFixed(0)})`
-                            : '-';
-                    })
+                `${nom} : ${(['intro', 'sautée'] as const)
+                    .map((c) => temps.get(`${c}|${nom}`) ?? [])
+                    .map(
+                        (v) =>
+                            `${v.map((x) => x.toFixed(0)).join(' ')} (${milieu(v)})`
+                    )
                     .join(' ; ')}`
             );
-        const ranger = (nom: string) => test.info().outputPath(nom);
-        await ecrire(ranger('sonde-mesures.png'), mesures);
-        await ecrire(ranger('sonde-details.png'), [
-            ...details,
-            `la liste : ${total} fonctions, ${liste.length} dites par cette machine, ${PAR_IMAGE * IMAGES_DE_LISTE} au plus`,
-        ]);
-        for (let i = 0; part < PARTS && i < IMAGES_DE_LISTE; i++)
-            await ecrire(
-                ranger(`sonde-liste-${i + 1}.png`),
-                liste.slice(i * PAR_IMAGE, (i + 1) * PAR_IMAGE)
-            );
+        await ecrire(test.info().outputPath('sonde-mesures.png'), mesures);
+        await ecrire(test.info().outputPath('sonde-details.png'), details);
         serveur?.fermer();
-        rmSync(copies, { recursive: true, force: true });
+        rmSync(copies, {
+            force: true,
+            maxRetries: 40,
+            recursive: true,
+            retryDelay: 250,
+        });
     }
 }
