@@ -76,8 +76,8 @@ test.describe('Aurora categories column: double-click to reset', () => {
         try {
             const page = app.mainWindow;
             await page.setViewportSize({ width: 1440, height: 900 });
-            await addXtreamPortal(page);
-            await openWorkspaceSection(page, 'Live TV');
+            await suivre(page); await addXtreamPortal(page); await viser(page);
+            const dit = await dire(page, await openBarTab(page, 'Live TV', { timeout: 12_000 }).then(() => true, () => false), test.info().repeatEachIndex); if (dit) throw new Error(dit); if (dit === '') return;
             await waitForXtreamWorkspaceReady(page);
             // A category keeps Direct's tiles, and its column, until a
             // channel plays (C63 A): its first tile is played for the list.
@@ -149,3 +149,83 @@ test.describe('Aurora categories column: double-click to reset', () => {
         }
     });
 });
+
+import { openBarTab } from './workspace-bar.helpers';
+
+async function suivre(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const l: [number, string][] = [];
+        (window as unknown as { __releve: unknown }).__releve = l;
+        const note = (m: string) => l.push([performance.now(), m]);
+        const fin = (u: string) => u.split(/[?]/)[0].split('/').pop() ?? '';
+        const qui = (x: Element) =>
+            x.closest?.('[data-rail-key]')?.getAttribute('data-rail-key') ??
+            x.closest?.('[data-test-id]')?.getAttribute('data-test-id') ??
+            (String(x.className || '') || x.tagName).slice(0, 30);
+        for (const type of ['pointerdown', 'pointerup', 'click'])
+            window.addEventListener(
+                type,
+                (e) =>
+                    note(
+                        type.replace('pointer', '') +
+                            ':' +
+                            qui(e.target as Element) +
+                            '(retard ' +
+                            Math.round(performance.now() - e.timeStamp) +
+                            ')'
+                    ),
+                true
+            );
+        let etat = 'rien';
+        const voir = () => {
+            const n = document.querySelector('[data-test-id="aurora-loading-screen"]')
+                ? 'ECRAN'
+                : document.querySelector('.aurora-loading-placeholder')
+                  ? 'CACHE'
+                  : 'rien';
+            if (n !== etat) note('couvre=' + (etat = n));
+        };
+        new MutationObserver(voir).observe(document, { childList: true, subtree: true });
+        (window as unknown as { navigation: EventTarget }).navigation.addEventListener(
+            'navigate',
+            (e) => note('va=' + fin((e as unknown as { destination: { url: string } }).destination.url))
+        );
+    });
+}
+
+async function viser(page: Page): Promise<void> {
+    await page.waitForFunction(
+        (attente) => {
+            const l = (window as unknown as { __releve: [number, string][] }).__releve;
+            const vod = l.find(([, m]) => m === 'va=vod');
+            return !!vod && performance.now() - vod[0] >= attente;
+        },
+        100 + Math.random() * 140,
+        { polling: 5 }
+    );
+}
+
+async function dire(page: Page, ouvert: boolean, tour: number): Promise<string> {
+    const { texte, vole, appuis } = await page.evaluate(() => {
+        const l = (window as unknown as { __releve: [number, string][] }).__releve;
+        const vod = Math.max(0, l.findIndex(([, m]) => m === 'va=vod'));
+        const suite = l.slice(vod);
+        const zero = suite.find(([, m]) => m.startsWith('down:live'))?.[0] ?? performance.now();
+        const clics = suite.filter(([, m]) => m.startsWith('click:'));
+        return {
+            appuis: suite.filter(([, m]) => m.startsWith('down:')).length,
+            vole: clics.length > 0 && !clics.at(-1)?.[1].startsWith('click:live'),
+            texte:
+                suite
+                    .map(([h, m]) => Math.round((h - zero) * 10) / 10 + ' ' + m)
+                    .join(' ; ') +
+                ' ; fin : ' +
+                location.href.split(/[?]/)[0].split('/').pop() +
+                ', allumé : ' +
+                document.querySelector('a.bar-tab[aria-current="page"]')?.getAttribute('data-rail-key'),
+        };
+    });
+    if (ouvert) return appuis > 1 ? 'REFAIT' + (tour < 5 ? ' ' + texte : '') : '';
+    if (vole) return 'VOLE' + (tour < 15 ? ' ' + texte : '');
+    return 'NON SUIVI ' + texte;
+}

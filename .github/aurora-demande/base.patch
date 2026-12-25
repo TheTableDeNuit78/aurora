@@ -1,197 +1,99 @@
-diff --git a/apps/electron-backend-e2e/src/workspace-bar-landing.e2e.ts b/apps/electron-backend-e2e/src/workspace-bar-landing.e2e.ts
-index e8887d2b2..91d0632b2 100644
---- a/apps/electron-backend-e2e/src/workspace-bar-landing.e2e.ts
-+++ b/apps/electron-backend-e2e/src/workspace-bar-landing.e2e.ts
-@@ -80,23 +80,6 @@ function routeClicks(delay: number): void {
-     }
- }
- 
--/**
-- * In the page: a cover comes up between the next press and its release, and
-- * leaves a moment later — Aurora's loading screen over an account just added.
-- */
--function coverNextRelease(): void {
--    document.addEventListener(
--        'pointerdown',
--        () => {
--            const cover = document.createElement('div');
--            cover.style.cssText = 'position: fixed; inset: 0; z-index: 1000';
--            document.body.append(cover);
--            setTimeout(() => cover.remove(), 300);
+diff --git a/apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts b/apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts
+index c9d264701..68d1f86f8 100644
+--- a/apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts
+@@ -76,8 +76,8 @@ test.describe('Aurora categories column: double-click to reset', () => {
+         try {
+             const page = app.mainWindow;
+             await page.setViewportSize({ width: 1440, height: 900 });
+-            await suivre(page); await addXtreamPortal(page); await viser(page);
+-            const dit = await dire(page, await openBarTab(page, 'Live TV', { timeout: 12_000 }).then(() => true, () => false), test.info().repeatEachIndex); if (dit) throw new Error(dit); if (dit === '') return;
++            await addXtreamPortal(page);
++            await openWorkspaceSection(page, 'Live TV');
+             await waitForXtreamWorkspaceReady(page);
+             // A category keeps Direct's tiles, and its column, until a
+             // channel plays (C63 A): its first tile is played for the list.
+@@ -149,83 +149,3 @@ test.describe('Aurora categories column: double-click to reset', () => {
+         }
+     });
+ });
+-
+-import { openBarTab } from './workspace-bar.helpers';
+-
+-async function suivre(page: Page): Promise<void> {
+-    await page.evaluate(() => {
+-        const l: [number, string][] = [];
+-        (window as unknown as { __releve: unknown }).__releve = l;
+-        const note = (m: string) => l.push([performance.now(), m]);
+-        const fin = (u: string) => u.split(/[?]/)[0].split('/').pop() ?? '';
+-        const qui = (x: Element) =>
+-            x.closest?.('[data-rail-key]')?.getAttribute('data-rail-key') ??
+-            x.closest?.('[data-test-id]')?.getAttribute('data-test-id') ??
+-            (String(x.className || '') || x.tagName).slice(0, 30);
+-        for (const type of ['pointerdown', 'pointerup', 'click'])
+-            window.addEventListener(
+-                type,
+-                (e) =>
+-                    note(
+-                        type.replace('pointer', '') +
+-                            ':' +
+-                            qui(e.target as Element) +
+-                            '(retard ' +
+-                            Math.round(performance.now() - e.timeStamp) +
+-                            ')'
+-                    ),
+-                true
+-            );
+-        let etat = 'rien';
+-        const voir = () => {
+-            const n = document.querySelector('[data-test-id="aurora-loading-screen"]')
+-                ? 'ECRAN'
+-                : document.querySelector('.aurora-loading-placeholder')
+-                  ? 'CACHE'
+-                  : 'rien';
+-            if (n !== etat) note('couvre=' + (etat = n));
+-        };
+-        new MutationObserver(voir).observe(document, { childList: true, subtree: true });
+-        (window as unknown as { navigation: EventTarget }).navigation.addEventListener(
+-            'navigate',
+-            (e) => note('va=' + fin((e as unknown as { destination: { url: string } }).destination.url))
+-        );
+-    });
+-}
+-
+-async function viser(page: Page): Promise<void> {
+-    await page.waitForFunction(
+-        (attente) => {
+-            const l = (window as unknown as { __releve: [number, string][] }).__releve;
+-            const vod = l.find(([, m]) => m === 'va=vod');
+-            return !!vod && performance.now() - vod[0] >= attente;
 -        },
--        { once: true }
+-        100 + Math.random() * 140,
+-        { polling: 5 }
 -    );
 -}
 -
- /** The page each click led to, read now — never waited for. */
- function routeNow(page: Page): Promise<string | null> {
-     return page.evaluate(() => document.body.getAttribute('data-route'));
-@@ -112,9 +95,7 @@ test('openBarTab returns once the page it opens is the bar’s current one', asy
-         await page.setContent(BAR);
-         await page.evaluate(routeClicks, ROUTED_AFTER_MS);
- 
--        // A tab of the bar, its first click taken by a cover: clicked again,
--        // back once its page is open.
--        await page.evaluate(coverNextRelease);
-+        // A tab of the bar: back once its page is open.
-         await openBarTab(page, 'Live TV');
-         expect(await routeNow(page)).toBe('Live TV');
- 
-diff --git a/apps/electron-backend-e2e/src/workspace-bar.helpers.ts b/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
-index 09e0a0913..f70b4511c 100644
---- a/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
-+++ b/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
-@@ -181,37 +181,6 @@ async function landingOf(link: Locator): Promise<string | null> {
-         : null;
- }
- 
--/**
-- * Clicks `link` and says whether a link got the click. Playwright looks at
-- * what is under the pointer as it presses, never as it releases: Aurora's
-- * loading screen, up as soon as the import of an account just added starts,
-- * came between the two and took the release; the browser gave the click to
-- * the page, `click()` said done, and « Live TV » never opened
-- * (aurora-categories-resize-reset.e2e.ts, 25 Dec 2026). Only such a click is
-- * made again: one the app got and did not follow still fails its test.
-- * (The web e2e's own copy does the same.)
-- */
--async function clickReachesLink(
--    page: Page,
--    link: Locator,
--    options: { timeout?: number }
--): Promise<boolean> {
--    const got = await page.evaluateHandle(() => {
--        const click = { link: false };
--        window.addEventListener(
--            'click',
--            ({ target }) => {
--                click.link =
--                    target instanceof Element && target.closest('a') !== null;
--            },
--            { capture: true, once: true }
--        );
--        return click;
+-async function dire(page: Page, ouvert: boolean, tour: number): Promise<string> {
+-    const { texte, vole, appuis } = await page.evaluate(() => {
+-        const l = (window as unknown as { __releve: [number, string][] }).__releve;
+-        const vod = Math.max(0, l.findIndex(([, m]) => m === 'va=vod'));
+-        const suite = l.slice(vod);
+-        const zero = suite.find(([, m]) => m.startsWith('down:live'))?.[0] ?? performance.now();
+-        const clics = suite.filter(([, m]) => m.startsWith('click:'));
+-        return {
+-            appuis: suite.filter(([, m]) => m.startsWith('down:')).length,
+-            vole: clics.length > 0 && !clics.at(-1)?.[1].startsWith('click:live'),
+-            texte:
+-                suite
+-                    .map(([h, m]) => Math.round((h - zero) * 10) / 10 + ' ' + m)
+-                    .join(' ; ') +
+-                ' ; fin : ' +
+-                location.href.split(/[?]/)[0].split('/').pop() +
+-                ', allumé : ' +
+-                document.querySelector('a.bar-tab[aria-current="page"]')?.getAttribute('data-rail-key'),
+-        };
 -    });
--    await link.click(options);
--    return got.evaluate((click) => click.link);
+-    if (ouvert) return appuis > 1 ? 'REFAIT' + (tour < 5 ? ' ' + texte : '') : '';
+-    if (vole) return 'VOLE' + (tour < 15 ? ' ' + texte : '');
+-    return 'NON SUIVI ' + texte;
 -}
--
- /**
-  * Clicks a screen of the bar and returns once the app is on it. A click
-  * alone returned before the route: the next step read the page left behind —
-@@ -226,13 +195,8 @@ async function clickAndLand(
-     options: { timeout?: number }
- ): Promise<void> {
-     const landing = await landingOf(link);
--    if (!landing) {
--        await link.click(options);
--        return;
--    }
--    for (let press = 1; press <= 3; press += 1) {
--        if (await clickReachesLink(page, link, options)) break;
--    }
-+    await link.click(options);
-+    if (!landing) return;
-     await page
-         .locator(`${landing}, mat-dialog-container`)
-         .first()
-diff --git a/apps/web-e2e/src/workspace-bar-landing.e2e.ts b/apps/web-e2e/src/workspace-bar-landing.e2e.ts
-index 974a00a50..9b6398314 100644
---- a/apps/web-e2e/src/workspace-bar-landing.e2e.ts
-+++ b/apps/web-e2e/src/workspace-bar-landing.e2e.ts
-@@ -76,23 +76,6 @@ function routeClicks(delay: number): void {
-     }
- }
- 
--/**
-- * In the page: a cover comes up between the next press and its release, and
-- * leaves a moment later — Aurora's loading screen over an account just added.
-- */
--function coverNextRelease(): void {
--    document.addEventListener(
--        'pointerdown',
--        () => {
--            const cover = document.createElement('div');
--            cover.style.cssText = 'position: fixed; inset: 0; z-index: 1000';
--            document.body.append(cover);
--            setTimeout(() => cover.remove(), 300);
--        },
--        { once: true }
--    );
--}
--
- /** The page each click led to, read now — never waited for. */
- function routeNow(page: Page): Promise<string | null> {
-     return page.evaluate(() => document.body.getAttribute('data-route'));
-@@ -107,9 +90,7 @@ test('openBarTab returns once the page it opens is the bar’s current one', asy
-     await page.setContent(BAR);
-     await page.evaluate(routeClicks, ROUTED_AFTER_MS);
- 
--    // A tab of the bar, its first click taken by a cover: clicked again,
--    // back once its page is open.
--    await page.evaluate(coverNextRelease);
-+    // A tab of the bar: back once its page is open.
-     await openBarTab(page, 'Live TV');
-     expect(await routeNow(page)).toBe('Live TV');
- 
-diff --git a/apps/web-e2e/src/workspace-bar.helpers.ts b/apps/web-e2e/src/workspace-bar.helpers.ts
-index 821207e44..1edaa0790 100644
---- a/apps/web-e2e/src/workspace-bar.helpers.ts
-+++ b/apps/web-e2e/src/workspace-bar.helpers.ts
-@@ -266,37 +266,6 @@ async function landingOf(link: Locator): Promise<string | null> {
-         : null;
- }
- 
--/**
-- * Clicks `link` and says whether a link got the click. Playwright looks at
-- * what is under the pointer as it presses, never as it releases: Aurora's
-- * loading screen, up as soon as the import of an account just added starts,
-- * came between the two and took the release; the browser gave the click to
-- * the page, `click()` said done, and « Live TV » never opened
-- * (aurora-categories-resize-reset.e2e.ts, 25 Dec 2026). Only such a click is
-- * made again: one the app got and did not follow still fails its test.
-- * (The Electron e2e's own copy does the same.)
-- */
--async function clickReachesLink(
--    page: Page,
--    link: Locator,
--    options: { timeout?: number }
--): Promise<boolean> {
--    const got = await page.evaluateHandle(() => {
--        const click = { link: false };
--        window.addEventListener(
--            'click',
--            ({ target }) => {
--                click.link =
--                    target instanceof Element && target.closest('a') !== null;
--            },
--            { capture: true, once: true }
--        );
--        return click;
--    });
--    await link.click(options);
--    return got.evaluate((click) => click.link);
--}
--
- /**
-  * A bar screen, or another page of the account, by its name: in the bar
-  * while it fits, under "More" otherwise. Returns once its page is open — a
-@@ -356,14 +325,14 @@ export async function openBarTab(
-         }
-         if (await tab.isVisible()) {
-             clicked.landing = await landingOf(tab);
--            if (await clickReachesLink(page, tab, press())) return;
--            throw new Error(`« ${name} »: a cover took the click`);
-+            await tab.click(press());
-+            return;
-         }
-         await openBarMore(page, press());
-         if (await underMore.isVisible()) {
-             clicked.landing = await landingOf(underMore);
--            if (await clickReachesLink(page, underMore, press())) return;
--            throw new Error(`« ${name} »: a cover took the click`);
-+            await underMore.click(press());
-+            return;
-         }
-         await closeBarMore(page, press());
-         throw new Error(`« ${name} » is neither in the bar nor under "More"`);
