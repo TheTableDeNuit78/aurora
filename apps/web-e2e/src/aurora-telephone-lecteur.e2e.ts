@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { importFini } from './telephone-import.fixture';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -682,6 +683,8 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await fluxIllisible(page, 'movie');
         await page.reload();
         await expect(lire).toBeVisible({ timeout: 20_000 });
+        // Le compte relu : son écran de chargement s'ouvrirait par-dessus.
+        await importFini(page);
         await lire.click();
         await expect(lecteur(page)).toBeVisible({ timeout: 15_000 });
         await expect(
@@ -741,6 +744,10 @@ test.describe('@telephone le lecteur des fiches au téléphone', () => {
         await page.reload();
         const premier = page.locator('.episode-item').first();
         await expect(premier).toBeVisible({ timeout: 20_000 });
+        // 5-SUITE-ENTIERE-DOUZE-ROUGES-F2 : la page rechargée relit le compte ;
+        // plus long que 450 ms, son écran de chargement s'ouvrait par-dessus le
+        // lecteur (3 tours sur 10, son logo devant Retour).
+        await importFini(page);
         await premier.click();
         await expect(
             page.getByTestId('playback-diagnostic-banner')

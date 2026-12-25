@@ -251,10 +251,15 @@ describe('DashboardHeroTmdbService', () => {
     it('memoizes results per lookup identity', async () => {
         const service = createService();
 
-        await service.getExtras({ title: 'The Boys', type: 'series' });
-        await service.getExtras({ title: 'The Boys', type: 'series' });
+        const boys = { title: 'The Boys', type: 'series' } as const;
+        const asked = service.getExtras(boys);
+        expect(service.answers.size).toBe(0);
+        const extras = await asked;
+        await service.getExtras(boys);
 
         expect(enrichTv).toHaveBeenCalledTimes(1);
+        // What a showcase opened again starts from.
+        expect([...service.answers]).toEqual([[service.keyFor(boys), extras]]);
     });
 
     describe('stalker items', () => {

@@ -23,6 +23,7 @@ const MENU = '.catalog-card-menu-panel';
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
 //   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
+// sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
     // Une étoile éteinte : ôtée dans « Mes favoris », la carte quitte la rangée, et l'étoile touchée avec elle (essai de 18:03).
@@ -264,6 +265,7 @@ const SUITE = [
     ...({
         2: () => require('./gestes-suite-2.cjs'),
         3: () => require('./gestes-suite-3.cjs'),
+        rouvrir: () => require('./gestes-rouvrir.cjs'),
     }[process.env.GESTES_SUITE]?.() ?? SUITE_1),
 ];
 const GESTES = SUITE.filter((e) => e.geste);
@@ -281,6 +283,7 @@ function gesteDansLaPage({
     change,
     tire,
     ranger,
+    sousLeBord,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -294,8 +297,7 @@ function gesteDansLaPage({
             r.left < innerWidth
         );
     };
-    const vis = (e) => {
-        if (!place(e)) return false;
+    const montre = (e) => {
         for (let n = e; n && n !== document.body; n = n.parentElement) {
             const s = getComputedStyle(n);
             if (
@@ -307,7 +309,13 @@ function gesteDansLaPage({
         }
         return true;
     };
-    const voir = (sel) => [...document.querySelectorAll(sel)].some(vis);
+    const vis = (e) => place(e) && montre(e);
+    const rendu = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && montre(e);
+    };
+    const voir = (sel, juge = vis) =>
+        [...document.querySelectorAll(sel)].some(juge);
     // L'étoile d'une carte ne se montre qu'au survol : à sa place suffit pour la toucher.
     const element = [...document.querySelectorAll(sur)].find(place);
     if (!element)
@@ -453,7 +461,7 @@ function gesteDansLaPage({
     const avantAttribut = bascule && element.getAttribute(bascule);
     const avantNombre = compte && nombre();
     const fait = () => {
-        if (vu) return voir(vu);
+        if (vu) return voir(vu, sousLeBord ? rendu : vis);
         if (parti) return !voir(parti);
         if (change) return lu() !== avantTexte;
         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
@@ -772,6 +780,11 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                         erreur: rate,
                     });
                 }
+                continue;
+            }
+            // Une préparation écrite dans la série même (gestes-rouvrir.cjs) : l'heure avancée, une rangée amenée à l'écran.
+            if (typeof e.prepare === 'function') {
+                await e.prepare(page, profil);
                 continue;
             }
             if (e.prepare && e.prepare !== 'nouveautes') {

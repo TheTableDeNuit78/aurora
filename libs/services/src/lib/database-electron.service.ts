@@ -544,6 +544,11 @@ export class DatabaseService {
         }
     }
 
+    /** The saved catalogs' revision; null: nothing sure, read them again. */
+    async getCatalogRevision(): Promise<number | null> {
+        return (await window.electron?.dbGetCatalogRevision?.()) ?? null;
+    }
+
     /**
      * Get content for a playlist
      */

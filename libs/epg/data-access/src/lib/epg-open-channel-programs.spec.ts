@@ -125,11 +125,13 @@ describe('the open channel programmes', () => {
         service.getChannelPrograms('silent');
         expect(shown()).toEqual({ titles: [], awaited: false });
 
-        // The last five, no more: « one » is the oldest still there.
+        // The last five, no more: « silent » is the oldest still there.
         for (const id of ['two', 'three', 'four']) {
             service.getChannelPrograms(id);
             await asked[asked.length - 1].answer(`${id} now`);
         }
+        service.getChannelPrograms('silent');
+        expect(shown()).toEqual({ titles: [], awaited: false });
         service.getChannelPrograms('one');
         expect(titles).toEqual(['One now', 'One added']);
         service.getChannelPrograms('five');
@@ -154,10 +156,20 @@ describe('the open channel programmes', () => {
         expect(shown()).toEqual({ titles: [], awaited: true });
 
         const sources = TestBed.inject(EpgSourceSettingsService);
-        sources.revision.update((revision) => revision + 1);
-        sources.changed$.next();
+        const changeSources = () => {
+            sources.revision.update((revision) => revision + 1);
+            sources.changed$.next();
+        };
+        changeSources();
         expect(shown()).toEqual({ titles: [], awaited: false });
         await asked[3].answer('Two, removed guide');
+        expect(shown()).toEqual({ titles: [], awaited: false });
+
+        // What a removed guide had said leaves the screen as well.
+        service.getChannelPrograms('two');
+        await asked[4].answer('Two, other guide');
+        expect(titles).toEqual(['Two, other guide']);
+        changeSources();
         expect(shown()).toEqual({ titles: [], awaited: false });
     });
 

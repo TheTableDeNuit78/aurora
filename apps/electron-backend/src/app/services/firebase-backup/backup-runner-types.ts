@@ -58,7 +58,7 @@ export interface BackupRunnerDeps {
     readonly readItem: (
         mark: BackupMark
     ) => Awaitable<Record<string, unknown> | null>;
-    readonly clearMark: (mark: BackupMark) => Awaitable<boolean>;
+    readonly clearMarks: (marks: readonly BackupMark[]) => Awaitable<unknown>;
     readonly localAccountIds: () => readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     readonly localKeys?: (kind: string) => readonly string[];

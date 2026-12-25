@@ -37,6 +37,23 @@ const descendre = (fois) => async (page) => {
     }
 };
 
+/** Une carte de l'écran ouverte comme au PC : jamais par « aller », qui peut ouvrir « ⋯ » et lui laisser le clavier ; l'app ignore alors Échap. */
+const ouvrirUneFiche = async (page) => {
+    await page.evaluate((sur) => {
+        document.activeElement?.blur?.();
+        const carte = [...document.querySelectorAll(sur)].find((e) => {
+            const { top, bottom, width } = e.getBoundingClientRect();
+            return width > 0 && bottom > top && top >= 0 && bottom <= innerHeight;
+        });
+        if (!carte) throw new Error('aucune carte entière à l’écran');
+        carte.click();
+    }, CARTE);
+    await page.locator(FICHE).first().waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForTimeout(1200);
+    if (!(await page.evaluate(() => !!document.activeElement?.closest('app-portal-detail-shell'))))
+        throw new Error('la fiche n’a pas le clavier : Échap ne la quitterait pas');
+};
+
 const catalogue = (nom, cle) => [
     { va: T('bar-brand'), jusqua: '.rails-page' },
     {
@@ -47,13 +64,14 @@ const catalogue = (nom, cle) => [
         sousLeBord: true,
     },
     { prepare: descendre(5) },
-    { va: CARTE, jusqua: FICHE },
+    { prepare: ouvrirUneFiche, neuf: true },
     {
         geste: `${nom}-fiche-quitter`,
         ligne: 54,
         sur: 'body',
         par: 'Escape',
         vu: CARTE,
+        neuf: true,
     },
 ];
 

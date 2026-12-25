@@ -83,6 +83,9 @@ describe('the filmography rows', () => {
             'd',
         ]);
         expect(filterByKind(items, 'all')).toHaveLength(4);
+        // One kind left, its row hides the pills: the one chosen before
+        // must not empty it.
+        expect(filterByKind(items.slice(1, 3), 'movie')).toHaveLength(2);
     });
 
     it('words the grey line of a card: « Série · 2022 · Léger »', () => {

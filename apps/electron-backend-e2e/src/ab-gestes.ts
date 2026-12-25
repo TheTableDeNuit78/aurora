@@ -1,4 +1,4 @@
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type APIRequestContext, type Page } from '@playwright/test';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
     cpSync,
@@ -438,173 +438,174 @@ function table(
         .join('\n');
 }
 
-export function compareGestures(name: string, machine: number): void {
-    test(`@electron the gestures « ${name} », before against after (${machine})`, async ({
-        dataDir,
-        request,
-    }) => {
-        test.setTimeout(19 * 60_000);
-        const started = Date.now();
-        const seconds = () => Math.round((Date.now() - started) / 1000);
-        const before = JSON.parse(
-            readFileSync(join(__dirname, 'ab-gestes-avant.json'), 'utf8')
-        ) as Before;
-        const suite = (
-            require(join(PROBE, 'ab-suites.cjs')) as Record<string, Suite>
-        )[name];
-        const { jouer } = require(join(PROBE, 'measure-gestes.cjs')) as {
-            jouer: (
-                page: Page,
-                steps: unknown[],
-                said: Step[],
-                output: string,
-                profile: string
-            ) => Promise<void>;
-        };
-        const gestures = suite.etapes.flatMap(({ geste }) => geste ?? []);
-        const built = builtFolders(before.backend);
-        // The sowings refuse any other name.
-        const profile = join(dataDir, 'profil-essai');
-        const template = (of: string) => join(dataDir, `modele-${of}`);
-        const launches: Record<Tree, Step[][]> = { B: [], C: [], D: [] };
-        const trouble = new Map<string, number>();
-        const say = (text: string) =>
-            trouble.set(text, (trouble.get(text) ?? 0) + 1);
-        let stage = 'the portal';
-        const { origin, server } = await servePortal(suite.etranger);
+/** Called from a test() of the e2e file itself: GitHub files a test under the file that declares it. */
+export async function compareGestures(
+    name: string,
+    machine: number,
+    dataDir: string,
+    request: APIRequestContext
+): Promise<void> {
+    test.setTimeout(19 * 60_000);
+    const started = Date.now();
+    const seconds = () => Math.round((Date.now() - started) / 1000);
+    const before = JSON.parse(
+        readFileSync(join(__dirname, 'ab-gestes-avant.json'), 'utf8')
+    ) as Before;
+    const suite = (
+        require(join(PROBE, 'ab-suites.cjs')) as Record<string, Suite>
+    )[name];
+    const { jouer } = require(join(PROBE, 'measure-gestes.cjs')) as {
+        jouer: (
+            page: Page,
+            steps: unknown[],
+            said: Step[],
+            output: string,
+            profile: string
+        ) => Promise<void>;
+    };
+    const gestures = suite.etapes.flatMap(({ geste }) => geste ?? []);
+    const built = builtFolders(before.backend);
+    // The sowings refuse any other name.
+    const profile = join(dataDir, 'profil-essai');
+    const template = (of: string) => join(dataDir, `modele-${of}`);
+    const launches: Record<Tree, Step[][]> = { B: [], C: [], D: [] };
+    const trouble = new Map<string, number>();
+    const say = (text: string) =>
+        trouble.set(text, (trouble.get(text) ?? 0) + 1);
+    let stage = 'the portal';
+    const { origin, server } = await servePortal(suite.etranger);
 
-        const copy = (from: string, to: string) => {
-            rmSync(to, {
-                force: true,
-                maxRetries: 40,
-                recursive: true,
-                retryDelay: 250,
-            });
-            cpSync(from, to, { recursive: true });
-        };
-        const place = async (tree: Tree, inPlace: boolean) => {
-            mkdirSync(join(TREES, tree), { recursive: true });
-            for (const [part, folder] of Object.entries(built)) {
-                const kept = join(TREES, tree, part);
-                await (inPlace ? move(kept, folder) : move(folder, kept));
-            }
-        };
-        let port = 9400;
-        const open = async (
-            tree: Tree,
-            from: string,
-            use: (page: Page) => Promise<void>
-        ) => {
-            copy(from, profile);
-            await place(tree, true);
-            try {
-                await withApp(profile, ++port, use);
-            } finally {
-                await place(tree, false);
-            }
-        };
-
-        try {
-            stage = 'the profile';
-            await resetMockServers(request, ['xtream']);
-            const counts = await makeProfile(profile, suite, origin);
-            const profileDone = seconds();
-            copy(profile, template('neuf'));
-
-            stage = 'the builds';
-            rmSync(TREES, { force: true, recursive: true });
-            mkdirSync(TREES, { recursive: true });
-            buildApp(before.backend);
-            for (const tree of ['C', 'D'])
-                for (const [part, folder] of Object.entries(built))
-                    cpSync(folder, join(TREES, tree, part), {
-                        recursive: true,
-                    });
-            const comeBack = goBack(before);
-            try {
-                buildApp(before.backend);
-            } finally {
-                comeBack();
-            }
-            await place('B', false);
-            const changed = differences('B', 'C');
-            if (!changed) throw new Error('B and C are the same build');
-            if (differences('D', 'C')) throw new Error('D is not C');
-            const buildDone = seconds();
-
-            stage = 'the first launch of each build';
-            let view = '';
-            for (const tree of TREE_NAMES) {
-                await open(tree, template('neuf'), async (page) => {
-                    await pause(4000);
-                    view = await page.evaluate(
-                        () =>
-                            `${innerWidth}x${innerHeight} dpr ${devicePixelRatio}`
-                    );
-                });
-                copy(profile, template(tree));
-            }
-
-            stage = 'the rounds';
-            let rounds = 0;
-            let longest = 0;
-            while (Date.now() - started + longest < LAST_ROUND_ENDS_MS) {
-                const roundStarted = Date.now();
-                const order = ORDERS[(rounds + machine - 1) % ORDERS.length];
-                for (const tree of order) {
-                    const steps: Step[] = [];
-                    try {
-                        await open(tree, template(tree), (page) =>
-                            jouer(
-                                page,
-                                suite.etapes,
-                                steps,
-                                test.info().outputPath('ab.json'),
-                                profile
-                            )
-                        );
-                    } catch (error) {
-                        say(`${tree}: ${(error as Error).message}`);
-                    }
-                    for (const { ecran, erreur, passe } of steps)
-                        if (erreur || passe)
-                            say(`${tree} ${ecran}: ${erreur ?? passe}`);
-                    launches[tree].push(steps);
-                }
-                rounds++;
-                longest = Math.max(longest, Date.now() - roundStarted);
-            }
-
-            const head = [
-                `${before.avant.slice(0, 10)} ${before.apres.slice(0, 10)}`,
-                `${name}`,
-                `machine ${machine}`,
-                `tours ${suite.tours ?? 'ensemble'}`,
-            ].join(' ; ');
-            for (const time of ['contenu', 'complet'] as const)
-                announce(
-                    `AB ${name} ${machine} ${time}`,
-                    `${head}\n${table(launches, gestures, time)}`
-                );
-            announce(
-                `AB ${name} ${machine} machine`,
-                `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; ${counts}`
-            );
-            announce(
-                `AB ${name} ${machine} rates`,
-                [...trouble]
-                    .map(([text, n]) => `${n} x ${text.slice(0, 300)}`)
-                    .join('\n') || 'aucun'
-            );
-        } catch (error) {
-            announce(
-                `AB ${name} ${machine} panne`,
-                `${stage}, ${seconds()} s : ${((error as Error).stack ?? String(error)).slice(0, 2500)}`
-            );
-            throw error;
-        } finally {
-            server.closeAllConnections();
-            server.close();
+    const copy = (from: string, to: string) => {
+        rmSync(to, {
+            force: true,
+            maxRetries: 40,
+            recursive: true,
+            retryDelay: 250,
+        });
+        cpSync(from, to, { recursive: true });
+    };
+    const place = async (tree: Tree, inPlace: boolean) => {
+        mkdirSync(join(TREES, tree), { recursive: true });
+        for (const [part, folder] of Object.entries(built)) {
+            const kept = join(TREES, tree, part);
+            await (inPlace ? move(kept, folder) : move(folder, kept));
         }
-    });
+    };
+    let port = 9400;
+    const open = async (
+        tree: Tree,
+        from: string,
+        use: (page: Page) => Promise<void>
+    ) => {
+        copy(from, profile);
+        await place(tree, true);
+        try {
+            await withApp(profile, ++port, use);
+        } finally {
+            await place(tree, false);
+        }
+    };
+
+    try {
+        stage = 'the profile';
+        await resetMockServers(request, ['xtream']);
+        const counts = await makeProfile(profile, suite, origin);
+        const profileDone = seconds();
+        copy(profile, template('neuf'));
+
+        stage = 'the builds';
+        rmSync(TREES, { force: true, recursive: true });
+        mkdirSync(TREES, { recursive: true });
+        buildApp(before.backend);
+        for (const tree of ['C', 'D'])
+            for (const [part, folder] of Object.entries(built))
+                cpSync(folder, join(TREES, tree, part), {
+                    recursive: true,
+                });
+        const comeBack = goBack(before);
+        try {
+            buildApp(before.backend);
+        } finally {
+            comeBack();
+        }
+        await place('B', false);
+        const changed = differences('B', 'C');
+        if (!changed) throw new Error('B and C are the same build');
+        if (differences('D', 'C')) throw new Error('D is not C');
+        const buildDone = seconds();
+
+        stage = 'the first launch of each build';
+        let view = '';
+        for (const tree of TREE_NAMES) {
+            await open(tree, template('neuf'), async (page) => {
+                await pause(4000);
+                view = await page.evaluate(
+                    () =>
+                        `${innerWidth}x${innerHeight} dpr ${devicePixelRatio}`
+                );
+            });
+            copy(profile, template(tree));
+        }
+
+        stage = 'the rounds';
+        let rounds = 0;
+        let longest = 0;
+        while (Date.now() - started + longest < LAST_ROUND_ENDS_MS) {
+            const roundStarted = Date.now();
+            const order = ORDERS[(rounds + machine - 1) % ORDERS.length];
+            for (const tree of order) {
+                const steps: Step[] = [];
+                try {
+                    await open(tree, template(tree), (page) =>
+                        jouer(
+                            page,
+                            suite.etapes,
+                            steps,
+                            test.info().outputPath('ab.json'),
+                            profile
+                        )
+                    );
+                } catch (error) {
+                    say(`${tree}: ${(error as Error).message}`);
+                }
+                for (const { ecran, erreur, passe } of steps)
+                    if (erreur || passe)
+                        say(`${tree} ${ecran}: ${erreur ?? passe}`);
+                launches[tree].push(steps);
+            }
+            rounds++;
+            longest = Math.max(longest, Date.now() - roundStarted);
+        }
+
+        const head = [
+            `${before.avant.slice(0, 10)} ${before.apres.slice(0, 10)}`,
+            `${name}`,
+            `machine ${machine}`,
+            `tours ${suite.tours ?? 'ensemble'}`,
+        ].join(' ; ');
+        for (const time of ['contenu', 'complet'] as const)
+            announce(
+                `AB ${name} ${machine} ${time}`,
+                `${head}\n${table(launches, gestures, time)}`
+            );
+        announce(
+            `AB ${name} ${machine} machine`,
+            `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; ${counts}`
+        );
+        announce(
+            `AB ${name} ${machine} rates`,
+            [...trouble]
+                .map(([text, n]) => `${n} x ${text.slice(0, 300)}`)
+                .join('\n') || 'aucun'
+        );
+    } catch (error) {
+        announce(
+            `AB ${name} ${machine} panne`,
+            `${stage}, ${seconds()} s : ${((error as Error).stack ?? String(error)).slice(0, 2500)}`
+        );
+        throw error;
+    } finally {
+        server.closeAllConnections();
+        server.close();
+    }
 }

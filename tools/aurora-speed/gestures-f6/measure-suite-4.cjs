@@ -92,6 +92,11 @@ const SUITE_1 = [
     {
         attendre: '[data-test-id="live-view-toggle"]',
     },
+    // La souris arrive sur l’onglet avant le clic : la liste est lue là (5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3).
+    {
+        survoler:
+            '[data-test-id="bar-tab-favorites"], [data-test-id="rail-more-tab-favorites"]',
+    },
     {
         geste: 'onglet-favorites',
         ligne: 8,
@@ -111,6 +116,10 @@ const SUITE_1 = [
     },
     {
         attendre: '[data-test-id="downloads-tabs"]',
+    },
+    {
+        survoler:
+            '[data-test-id="bar-tab-history"], [data-test-id="rail-more-tab-history"]',
     },
     {
         geste: 'onglet-history',

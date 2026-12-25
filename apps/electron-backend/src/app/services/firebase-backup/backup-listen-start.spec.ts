@@ -107,7 +107,7 @@ function setup(firebase: Record<string, unknown>) {
         }),
         readMarks: () => [],
         readItem: () => null,
-        clearMark: () => true,
+        clearMarks: () => undefined,
         localAccountIds: () => [ACCOUNT],
         apply,
         createListenClient: () => listenClient,

@@ -1,4 +1,4 @@
-import { inject, type Type } from '@angular/core';
+import { inject, Injector, type Type } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlTree } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { filter, firstValueFrom, of, timeout } from 'rxjs';
@@ -13,6 +13,8 @@ import {
     type CatalogShowcaseLoader,
 } from '@iptvnator/portal/shared/util/tokens';
 import {
+    BAR_PAGE_AHEAD,
+    type BarPageAhead,
     TOUCH_PHONE_MEDIA,
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WorkspaceStartupPreferencesService,
@@ -125,6 +127,26 @@ export function resolveCatalogShowcase(
     return Object.assign(load, { loaded: () => loaded });
 }
 
+/**
+ * Favoris and Historique, read as the pointer reaches their tab
+ * (`GlobalCollectionAhead`): that code and the page's own load then, not as the
+ * app starts. The desktop app only: elsewhere no base of this PC answers.
+ */
+export function resolveBarPageAhead(
+    runtime: Pick<RuntimeCapabilitiesService, 'supportsPortalActivityStorage'>,
+    injector: Injector
+): (page: BarPageAhead) => void {
+    // What fails here is asked again by the click.
+    const unheard = () => undefined;
+    if (!runtime.supportsPortalActivityStorage) return unheard;
+    return (page) => {
+        import('./global-collection-route.component').catch(unheard);
+        import('./global-collection-ahead')
+            .then((c) => injector.get(c.GlobalCollectionAhead).ask(page))
+            .catch(unheard);
+    };
+}
+
 export const routes: Routes = [
     {
         path: '',
@@ -142,6 +164,14 @@ export const routes: Routes = [
                         inject(RuntimeCapabilitiesService),
                         typeof globalThis.matchMedia === 'function' &&
                             globalThis.matchMedia(TOUCH_PHONE_MEDIA).matches
+                    ),
+            },
+            {
+                provide: BAR_PAGE_AHEAD,
+                useFactory: () =>
+                    resolveBarPageAhead(
+                        inject(RuntimeCapabilitiesService),
+                        inject(Injector)
                     ),
             },
         ],

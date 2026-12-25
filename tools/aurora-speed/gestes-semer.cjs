@@ -255,6 +255,31 @@ function semerEmission(profil) {
     }
 }
 
+/** Des chaînes au guide, comme dans le sien : la copie n'en a aucune, et lier une chaîne à son guide n'y trouverait rien (séries 2 et 5). */
+const CHAINES_DU_GUIDE = ['TF1', 'TF1 4K', 'TF1 HD', 'TF1 Séries Films'];
+function semerGuide(profil) {
+    const refus = refuser(profil);
+    if (refus) throw new Error(`REFUS : ${refus}`);
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(path.join(profil, 'databases', 'iptvnator.db'));
+    try {
+        db.exec('PRAGMA busy_timeout = 5000');
+        const poser = db.prepare(
+            "INSERT OR IGNORE INTO epg_channels (id, display_name, source_url) VALUES (?, ?, 'mesure')"
+        );
+        for (const nom of CHAINES_DU_GUIDE) poser.run(`mesure ${nom}`, nom);
+    } finally {
+        db.close();
+    }
+}
+
+/** Ce qui s'écrit dans la base de la copie, entre deux gestes. */
+const DANS_LA_BASE = {
+    telechargements: semer,
+    'emission-a-la-tele': semerEmission,
+    'chaines-au-guide': semerGuide,
+};
+
 /** Dans la page, pour gestes-suite-5.cjs : rien ne s'écrit dans la base. */
 const DANS_LA_PAGE = {
     // Le presse-papiers du PC est celui de Hugo : l'app croit copier. Un lien vide, ou aucun, ne pose pas la marque que le geste attend.
@@ -293,10 +318,9 @@ const DANS_LA_PAGE = {
 };
 
 async function preparer(page, profil, quoi) {
-    if (quoi === 'telechargements') semer(profil);
+    if (Object.hasOwn(DANS_LA_BASE, quoi)) DANS_LA_BASE[quoi](profil);
     else if (Object.hasOwn(DANS_LA_PAGE, quoi))
         await page.evaluate(DANS_LA_PAGE[quoi]);
-    else if (quoi === 'emission-a-la-tele') semerEmission(profil);
     else if (quoi === 'titres-caches')
         // Des noms que rien ne porte : aucun film ni aucune série ne se cache pour de vrai (xtream-hidden-titles.service.ts).
         await page.evaluate(() => {
@@ -337,6 +361,7 @@ module.exports = {
     semer,
     semerEmission,
     preparer,
+    DANS_LA_BASE,
     DANS_LA_PAGE,
     refuser,
     FILMS,

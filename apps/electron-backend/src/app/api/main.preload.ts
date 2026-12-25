@@ -888,6 +888,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_HAS_CONTENT', playlistId, type),
     dbCountContentByType: (playlistId: string) =>
         ipcRenderer.invoke('DB_COUNT_CONTENT_BY_TYPE', playlistId),
+    dbGetCatalogRevision: () => ipcRenderer.invoke('DB_GET_CATALOG_REVISION'),
     dbTitlesToldApartByCountry: (playlistId: string) =>
         ipcRenderer.invoke('DB_TITLES_TOLD_APART_BY_COUNTRY', playlistId),
     dbSearchProgrammes: (request: ProgrammeSearchRequest) =>
