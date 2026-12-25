@@ -1,283 +1,52 @@
 {
- "source": "02e83385d766afff346413640fbef072b12775af",
+ "source": "5336791e1f79fb8cf472d6eed7e1ba177a6ee8f4",
  "lots": [
   "commit",
-  "grille.json",
-  "ligne.json",
-  "outil.json",
-  "ab.json",
-  "colonne-e2e-6.json",
-  "ligne-e2e-6.json"
+  "grid-near-rows.spec.ts",
+  "ab.json"
  ],
  "base": "df937e6cf59685ae0c97a5350f094971b3846ba6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-colonne-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil0-colonne-profil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-colonne-bas-160.png",
     "ab-panne.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-colonne-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil0-colonne-profil-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-colonne-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-colonne-profil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "captures": "apres",
    "images": [
-    "colonne-tiree.png",
-    "colonne-rangees-refaites.png"
+    "ab-panne.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "direct-sans-autre-langue.png",
-    "direct-sans-autre-langue-ensuite.png",
-    "series-premiere-fois-avant-la-base.png",
-    "series-premiere-fois.png"
-   ],
-   "machine": 6
-  }
- ],
- "fausses": [
-  {
-   "id": "colonne-d-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-colonne-profil-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
-   "captures": "avant",
-   "images": [
-    "colonne-tiree.png"
-   ],
-   "nom": "la grille refaite à chaque pixel, comme avant",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 611,
-    "a": 617
-   }
-  },
-  {
-   "id": "ecran-place-lachee",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "nom": "le titre du haut pas tenu",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 617,
-    "a": 625
-   }
-  },
-  {
-   "id": "ecran-d-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "captures": "avant",
-   "images": [
-    "direct-sans-autre-langue.png",
-    "series-premiere-fois-avant-la-base.png",
-    "series-premiere-fois.png"
-   ],
-   "nom": "la ligne pousse la liste à la toute première ouverture, comme avant",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
-    "de": 179,
-    "a": 180
-   },
-   "machine": 6
+   "images": []
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-french-hidden-notice.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "app-d-avant",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the cards alone while the column beside them is dragged",
-    "dit": ""
-   },
-   {
-    "id": "sans-attente",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
-    "dit": ""
-   },
-   {
-    "id": "place-lachee",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the cards alone while the column beside them is dragged",
-    "dit": ""
-   },
-   {
-    "id": "main-ignoree",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the cards alone while the column beside them is dragged",
-    "dit": ""
-   },
-   {
-    "id": "bas-pris-pour-une-main",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the cards alone while the column beside them is dragged",
-    "dit": ""
-   },
-   {
-    "id": "taille-attendue",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "moves nothing at the top of the page when the columns change",
-    "dit": ""
-   },
-   {
-    "id": "cachee-tenue",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
-    "dit": ""
-   },
-   {
-    "id": "colonnes-relues-aussitot",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
-    "dit": ""
-   },
-   {
-    "id": "rangees-jetees",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
-    "dit": ""
-   },
-   {
-    "id": "ecran-vide",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "moves nothing at the top of the page when the columns change",
-    "dit": ""
-   },
-   {
-    "id": "jamais-comptee-sans-place",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "liste-qui-remonte",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "vide-jamais-rendu",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "aucune-oubliee",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "place-sans-la-base",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "base-vide-comptee",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
-    ],
-    "tombe": "keeps the place of the line under « Tout » while it comes",
-    "dit": ""
-   },
-   {
-    "id": "sonde-d-avant",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame",
-    "dit": ""
-   },
-   {
-    "id": "sans-suite",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": []
  }
 }

@@ -58,7 +58,7 @@ const ORDERS = ['BCD', 'DCB', 'CDB', 'BDC', 'DBC', 'CBD'].map(
     (order) => order.split('') as Tree[]
 );
 
-interface Before {
+export interface Before {
     avant: string;
     apres: string;
     backend: boolean;
@@ -195,7 +195,7 @@ function buildApp(backend: boolean): void {
 }
 
 /** The files of before in place; gives back what puts those of after again. */
-function goBack(before: Before): () => void {
+export function goBack(before: Before): () => void {
     const after = Object.keys(before.files).map((file) => {
         const path = join(workspaceRoot, file);
         return { content: existsSync(path) ? readFileSync(path) : null, path };

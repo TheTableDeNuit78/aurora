@@ -203,6 +203,20 @@ const suites = {
             ]),
         ],
     },
+    // Le même, pour le profil : les 160 px seuls (le texte rendu par GitHub est compté).
+    'colonne-profil': {
+        compte: 'performance',
+        tours: 'a-part',
+        etapes: [
+            { va: T('bar-brand'), jusqua: '.rails-page' },
+            { va: onglet('movies'), jusqua: CARTE },
+            ...['haut', 'bas'].flatMap((ou) => [
+                { prepare: ou === 'bas' ? descendre(2) : (page) => page.waitForTimeout(1000), neuf: true },
+                { prepare: (page) => page.waitForTimeout(4000), neuf: true },
+                { geste: `colonne-${ou}-160`, ligne: 14, sur: 'aside.context-panel .resize-handle', tire: 160, neuf: true },
+            ]),
+        ],
+    },
     // Les cinq gestes cédés par la 3 à la 6 (cinq.cjs) : à part, le 1er tour charge le code des pages.
     listes: {
         compte: 'performance',
