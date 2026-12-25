@@ -1,0 +1,49 @@
+{
+ "source": "352cae17cdb2f356f78da5384f7a11dc32d6a768",
+ "lots": [
+  "commit",
+  "direct-vides.json"
+ ],
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "direct-vides-ordre-ecran",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "asks first for the rows showing nothing, those with a guide to their name ahead",
+    "dit": "l’ordre de l’écran, comme avant"
+   },
+   {
+    "id": "direct-vides-nom-ignore",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "asks first for the rows showing nothing, those with a guide to their name ahead",
+    "dit": "un nom de guide ne passe plus devant"
+   },
+   {
+    "id": "direct-vides-montrees-d-abord",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+    ],
+    "tombe": "asks first for the rows showing nothing, those with a guide to their name ahead",
+    "dit": "celles qui montrent déjà leur émission repassent devant"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts"
+  ]
+ }
+}
