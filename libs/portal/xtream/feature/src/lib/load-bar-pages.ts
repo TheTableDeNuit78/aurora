@@ -76,6 +76,20 @@ export async function loadBarPages(
     }
 }
 
+/**
+ * Then the grid of Films, Series and Direct, drawn once at rest
+ * (`grid-rehearsal.ts`). Never on the TV, whose rows are its own.
+ */
+export async function drawGridAhead(injector: Injector): Promise<void> {
+    if (document.documentElement.classList.contains('tv-shell')) return;
+    try {
+        const { rehearseGrid } = await import('./grid-rehearsal');
+        await rehearseGrid(injector, nextIdle);
+    } catch {
+        // The click draws it as before.
+    }
+}
+
 /** « Nouveautés » opens on titles read ahead, the pages' code once there. */
 export function keepNewTitlesReady(injector: Injector): void {
     injector.get(NewTitlesKept).follow(nextIdle);
