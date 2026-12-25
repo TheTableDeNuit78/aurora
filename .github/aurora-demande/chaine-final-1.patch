@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+--- a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+@@ -104,7 +104,7 @@
+                 return true;
+             })
+             .then(() => sequence === this.syncSequence);
+-        return wasEmpty && this.slotIsEmpty ? null : configured;
++        return configured;
+     }
+ 
+     /**

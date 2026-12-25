@@ -10,6 +10,8 @@
 //   - calme { temoinMax, reduitMax }: a tighter ceiling without animations, judged only when the witness is at or under
 //     temoinMax — a quiet machine. The launch needs both: 404 ms on a quiet machine (witness 23), 527-536 ms under the
 //     other windows' load (witness 32-34), so one ceiling is either too loose to see a slip or falls on load alone.
+//   - seulAvecAnimations: a button drawn only with the animations (the hero's pause and play, window 1, 24 Dec 2026): the reduced series
+//     has nothing to read, normalMax alone judges it. Without that word on the lock, a side that saw nothing still makes it fall.
 // Every window keeps its own ceilings-<window>.json (never the same file); a ceiling is raised only with a written reason.
 // Usage: node tools/aurora-speed/check-speed-locks.mjs <normal dir> <reduced dir> [ceilings-*.json …]
 // The window measured (measure.cjs's « vue », window 4, 15 Dec 2026, 3R-VERROUS-TOMBES-12DEC-F5): printed first; when the passes
@@ -169,7 +171,10 @@ export function judge(normalPasses, reducedPasses, ceilings) {
         const n = stat(normalPasses, lock);
         const r = stat(reducedPasses, lock);
         const faults = [];
-        if (!n || !r) faults.push('rien mesuré');
+        const oneSide = lock.seulAvecAnimations === true;
+        if (!n || (!r && !oneSide)) faults.push('rien mesuré');
+        else if (oneSide && typeof lock.normalMax !== 'number')
+            faults.push('aucun plafond à juger');
         const cost = n && r ? n.med - r.med : null;
         const mismatch = sheetMismatch(
             sheetSeen([...normalPasses, ...reducedPasses], lock).state,

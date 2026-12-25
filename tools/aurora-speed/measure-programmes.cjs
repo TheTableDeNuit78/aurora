@@ -1,9 +1,9 @@
 // La 2, 24 déc. 2026 (5-DIRECT-LIGNES-… et 5-DIRECT-TUILES-PROGRAMME-300-MS-F6) — Direct descendu sans s'arrêter, dans L'EXE, sur le bureau caché, avec la copie du
 // profil branchée sur le faux fournisseur de ce PC, qui n'a AUCUN programme (defile-serveur.cjs --sans-programme) : ce qui s'écrit sous une chaîne vient du guide
 // inventé de la copie (semer-programmes.cjs). Le chiffre du verrou : une chaîne qui passe à l'écran, le temps qu'elle y reste sans son programme.
-//   Direct, « Tout », en tuiles : trois descentes de 4 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à côté
-//   d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant, les
-//   programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
+//   Direct, « Tout », en tuiles : trois descentes de 2,2 s à 1 500 px par seconde, chacune sur des chaînes jamais vues ; puis une chaîne joue, et la liste à
+//   côté d'elle, passée à une catégorie que les tuiles n'ont pas montrée, descend de même, 1,4 s à chaque fois : elle n'a qu'une centaine de lignes. Avant,
+//   les programmes attendaient que la liste s'arrête, plus 0,3 s : les chaînes passaient sans le leur.
 //   « attente »  le milieu, sur les chaînes d'une descente, de ce temps ; le milieu des trois descentes ;
 //   « arret »    la liste arrêtée, le temps jusqu'au dernier programme de l'écran ;
 //   « perdues »  les images perdues pendant une descente : ce que coûte d'écrire les programmes en route.
@@ -24,7 +24,8 @@ const GENRES = {
         carte: TUILE,
         titre: '.channel-tile-now-title',
         nom: '.channel-tile-title',
-        duree: 4000,
+        // 110 tuiles. À 4 s, la troisième descente finirait dans les radios, sans programme, depuis qu'une chaîne n'a qu'une ligne (idée 44).
+        duree: 2200,
     },
     lignes: {
         carte: 'cdk-virtual-scroll-viewport [data-test-id="channel-item"]',
@@ -36,12 +37,12 @@ const GENRES = {
 const DESCENTES = 3;
 const VITESSE = 1500;
 /**
- * La catégorie des lignes, dans la copie du profil : 105 chaînes montrées, neuf sur dix avec un programme, loin après celles que les tuiles de « Tout »
- * descendent. Celle de la chaîne ouverte n'en a que quelques dizaines ; |EU| FRANCE GÉNÉRAL en a 322, dont une sur cinq seulement a un programme.
+ * La catégorie des lignes, dans la copie du profil : 115 lignes (133 avant l'idée 44), dont 17 à 26 avec un programme à chaque descente, loin après celles
+ * que les tuiles de « Tout » descendent. Il en faut 97 pour trois descentes ; |EU| BELGIUM VL, prise d'abord, n'en a plus que 61.
  */
-const CATEGORIE_DES_LIGNES = 'BELGIUM VL';
+const CATEGORIE_DES_LIGNES = 'CANADA FR';
 /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
-const AU_MOINS = 20;
+const AU_MOINS = 12;
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const auDixieme = (ms) => Math.round(ms * 10) / 10;
@@ -217,6 +218,13 @@ async function etapes(page, sortie, noter) {
         .first()
         .waitFor({ state: 'visible', timeout: 20000 });
     await vue(GENRES.lignes.carte);
+    // La liste a pu garder sa place dans la catégorie d'avant : la dernière descente n'aurait plus assez de lignes sous elle.
+    await page
+        .locator('.sidebar cdk-virtual-scroll-viewport:visible')
+        .first()
+        .evaluate((liste) => {
+            liste.scrollTop = 0;
+        });
     await attendreLeCalme(page, flux);
     await pause(1500);
     await genre('lignes');

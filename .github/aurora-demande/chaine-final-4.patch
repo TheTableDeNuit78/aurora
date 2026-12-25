@@ -1,0 +1,15 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+--- a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+@@ -83,9 +83,8 @@
+             userAgent,
+             referer,
+             origin,
+-            cookie,
+-            authorization,
+-        ].some(Boolean);
++            authorization,
++        ].some(Boolean);
+         this.currentOwner = owner;
+         this.currentScopeUrl = playback.streamUrl;
+         const configured = window.electron

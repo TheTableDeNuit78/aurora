@@ -1,5 +1,5 @@
 diff --git a/libs/ui/components/src/lib/check-list/after-the-image.ts b/libs/ui/components/src/lib/check-list/after-the-image.ts
-index 920c4c05a..fa3575d22 100644
+index 920c4c05..fa3575d2 100644
 --- a/libs/ui/components/src/lib/check-list/after-the-image.ts
 +++ b/libs/ui/components/src/lib/check-list/after-the-image.ts
 @@ -1,2 +1,22 @@
@@ -28,7 +28,7 @@ index 920c4c05a..fa3575d22 100644
 +    };
 +}
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
-index c6ccfe9b9..61a3d18f2 100644
+index c6ccfe9b..61a3d18f 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts
 @@ -114,23 +114,18 @@ export class EpgGuideDialogController {
@@ -62,7 +62,7 @@ index c6ccfe9b9..61a3d18f2 100644
              this.host.focusRow(rowIndex);
          }
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
-index 97f9efab1..43abaa083 100644
+index 97f9efab..43abaa08 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.ts
 @@ -39,27 +39,6 @@ export interface EpgGuideKeyboardHost {
@@ -94,7 +94,7 @@ index 97f9efab1..43abaa083 100644
   * Controls the guide must not steal keys from: form fields, buttons, menu and
   * listbox items, links and editable content — anywhere the browser or a
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
-index cd208e847..3e960f36a 100644
+index cd208e84..3e960f36 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
 @@ -194,18 +194,6 @@ export class EpgGuideViewState {
@@ -117,7 +117,7 @@ index cd208e847..3e960f36a 100644
          this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
      }
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-index b7d267e18..84c8d2543 100644
+index b7d267e1..84c8d254 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
 @@ -63,10 +63,7 @@ interface Harness {
@@ -288,7 +288,7 @@ index b7d267e18..84c8d2543 100644
          expect(test.scrollTo).toHaveBeenCalledWith({
              left: 1234,
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-index 765cbfb7b..bcc121098 100644
+index 765cbfb7..bcc12109 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
 @@ -2,7 +2,6 @@ import { ListRange } from '@angular/cdk/collections';
@@ -548,7 +548,7 @@ index 765cbfb7b..bcc121098 100644
       * The fixed-size strategy's `scrollToIndex` offset for the playing row,
       * applied in the same call as the horizontal one (see `scrollElementTo`);
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
-index a8562eeb3..97609dbc5 100644
+index a8562eeb..97609dbc 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
 @@ -150,8 +150,8 @@
@@ -563,7 +563,7 @@ index a8562eeb3..97609dbc5 100644
          <app-epg-guide-row
              *cdkVirtualFor="
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
-index 6db7f0a82..5a768890d 100644
+index 6db7f0a8..5a768890 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts
 @@ -1,4 +1,3 @@
@@ -771,7 +771,7 @@ index 6db7f0a82..5a768890d 100644
          // Found on 19 Nov 2026 at 20:36: from « News » to « All channels »,
          // the guide kept the old list's vertical offset and showed channels
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
-index 8993225e3..b124643e4 100644
+index 8993225e..b124643e 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts
 @@ -17,9 +17,7 @@ import {
@@ -975,7 +975,7 @@ index 8993225e3..b124643e4 100644
          this.focus.set({ row: rowIndex, block: null });
          this.viewportController.revealFocus(this.focus());
 diff --git a/libs/ui/epg/tsconfig.lib.json b/libs/ui/epg/tsconfig.lib.json
-index 83ed32cf4..03dbd1884 100644
+index 83ed32cf..03dbd188 100644
 --- a/libs/ui/epg/tsconfig.lib.json
 +++ b/libs/ui/epg/tsconfig.lib.json
 @@ -8,9 +8,5 @@
@@ -990,7 +990,7 @@ index 83ed32cf4..03dbd1884 100644
 +    "exclude": ["src/**/*.spec.ts", "src/**/*.test.ts"]
  }
 diff --git a/libs/ui/pipes/src/index.ts b/libs/ui/pipes/src/index.ts
-index fc4e3ba6b..dc356dee0 100644
+index fc4e3ba6..dc356dee 100644
 --- a/libs/ui/pipes/src/index.ts
 +++ b/libs/ui/pipes/src/index.ts
 @@ -1,4 +1,3 @@
@@ -998,3 +998,105 @@ index fc4e3ba6b..dc356dee0 100644
  export * from './lib/count-format.util';
  export * from './lib/date-format.util';
  export * from './lib/logo-loaded.directive';
+diff --git a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts
+index 9a637eab..7c5fe3f4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts
+@@ -86,32 +86,6 @@ describe('ElectronStreamHeadersService', () => {
+         expect(setUserAgent).not.toHaveBeenCalled();
+     });
+ 
+-    // 5-DIRECT-F5: a channel waited for an answer nothing depended on.
+-    it('waits for nothing between two playbacks without a header', async () => {
+-        const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+-        // What the slot holds is not known before the first one.
+-        await expect(service.apply(plain, PLAYER)).resolves.toBe(true);
+-        expect(service.apply(plain, OTHER_PLAYER)).toBeNull();
+-        // Told all the same: the slot has other owners (M3U).
+-        expect(setUserAgent).toHaveBeenCalledTimes(2);
+-
+-        // The headers of the one before could still be there.
+-        expect(service.apply(GATED_PLAYBACK, PLAYER)).not.toBeNull();
+-        service.clear(PLAYER);
+-        expect(service.apply(plain, OTHER_PLAYER)).not.toBeNull();
+-        expect(service.apply(plain, PLAYER)).toBeNull();
+-    });
+-
+-    it.each(['User-Agent', 'Referer', 'Origin', 'Cookie', 'Authorization'])(
+-        'waits for its %s alone',
+-        (name) => {
+-            const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+-            void service.apply(plain, PLAYER);
+-            const gated = { ...plain, headers: { [name]: 'one' } };
+-            expect(service.apply(gated, PLAYER)).not.toBeNull();
+-        }
+-    );
+-
+     it('extracts the full header set and scopes it to the stream URL', async () => {
+         await expect(service.apply(GATED_PLAYBACK, PLAYER)).resolves.toBe(true);
+ 
+diff --git a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+index aeb37450..46802c87 100644
+--- a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+@@ -42,18 +42,14 @@ export class ElectronStreamHeadersService {
+     private currentOwner: object | null = null;
+     /** The stream URL it is scoped to. */
+     private currentScopeUrl: string | null = null;
+-    /** The last playback had no header to set; unknown before the first one. */
+-    private slotIsEmpty = false;
+ 
+     /**
+      * Configures the scoped override for this playback. Resolves `true` when
+      * this apply is still the newest one at the time the main process
+      * acknowledged it — callers must only hand the source to a player on
+      * `true`, so the first media request already carries the headers. Returns
+-     * null when there is nothing to wait for, and the source applies
+-     * synchronously: no Electron bridge (PWA), or no header for this playback
+-     * and none left by the one before (5-DIRECT-F5: each channel waited for
+-     * that answer, then for one more render). `owner`: the player itself, the
++     * null when there is no Electron bridge (PWA), where sources apply
++     * synchronously and no override exists. `owner`: the player itself, the
+      * one `clear()` answers to.
+      */
+     apply(
+@@ -78,17 +74,9 @@ export class ElectronStreamHeadersService {
+         const cookie = getHeaderValue(playback.headers, 'Cookie');
+         const authorization = getHeaderValue(playback.headers, 'Authorization');
+ 
+-        const wasEmpty = this.slotIsEmpty;
+-        this.slotIsEmpty = ![
+-            userAgent,
+-            referer,
+-            origin,
+-            cookie,
+-            authorization,
+-        ].some(Boolean);
+         this.currentOwner = owner;
+         this.currentScopeUrl = playback.streamUrl;
+-        const configured = window.electron
++        return window.electron
+             .setUserAgent(
+                 userAgent,
+                 referer,
+@@ -104,7 +92,6 @@ export class ElectronStreamHeadersService {
+                 return true;
+             })
+             .then(() => sequence === this.syncSequence);
+-        return wasEmpty && this.slotIsEmpty ? null : configured;
+     }
+ 
+     /**
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts
+index cbd37256..6407d868 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.shared-controls.spec.ts
+@@ -358,8 +358,6 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
+         const RootHostComponent = createOnPushHostTree(WebPlayerViewComponent, {
+             streamUrl: 'https://example.com/episode-1.mp4',
+             title: 'Episode 1',
+-            // Without a header, there is no answer to wait for.
+-            userAgent: 'Provider/1.0',
+             contentInfo: createVodContentInfo(),
+         });
+         const hostFixture = TestBed.createComponent(RootHostComponent);
