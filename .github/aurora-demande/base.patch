@@ -1,0 +1,244 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts
+index 7b8e69ad..913dcfd4 100644
+--- a/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts
+@@ -33,23 +33,6 @@ async function showAllChannels(page: Page, guide: Locator): Promise<void> {
+     await expect(page.locator('.guide-toolbar__display-menu')).toHaveCount(0);
+ }
+ 
+-/** Our components' style sheets on the page, by their first class. */
+-function sheets(page: Page): Promise<string[]> {
+-    return page.evaluate(() =>
+-        Array.from(
+-            document.head.querySelectorAll('style'),
+-            ({ textContent }) => textContent ?? ''
+-        )
+-            .filter((css) => /\[_ng(?:content|host)-/.test(css))
+-            .map((css) =>
+-                [/\.[a-z][\w-]*/, /ng-c\d+/]
+-                    .map((part) => part.exec(css)?.[0])
+-                    .join(' ')
+-            )
+-            .sort()
+-    );
+-}
+-
+ async function labels(cells: Locator, attribute: string): Promise<string[]> {
+     const all = await cells.evaluateAll(
+         (elements, name) =>
+@@ -111,22 +94,6 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
+             const shortcut = page.getByTestId('xtream-epg-guide');
+             await expect(shortcut).toBeEnabled({ timeout: 30_000 });
+             const guide = page.locator('app-epg-guide');
+-            // 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets are there before
+-            // the click; opening then closing it adds none and takes none off.
+-            await expect
+-                .poll(async () => (await sheets(page)).join('\n'), {
+-                    timeout: 15_000,
+-                })
+-                .toContain('.epg-guide__head ');
+-            const ready = await sheets(page);
+-            await shortcut.click();
+-            await expect(
+-                guide.locator('app-epg-guide-row').first()
+-            ).toBeVisible();
+-            expect(await sheets(page)).toEqual(ready);
+-            await shortcut.click();
+-            await expect(guide).toHaveCount(0);
+-            expect(await sheets(page)).toEqual(ready);
+             await shortcut.click();
+             await showAllChannels(page, guide);
+             await guide
+@@ -166,9 +133,7 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
+             ).toBeInViewport();
+             await page.mouse.move(8, 990);
+             await page.screenshot({
+-                path: test
+-                    .info()
+-                    .outputPath('guide-portee-chaine-qui-joue.png'),
++                path: test.info().outputPath('guide-portee-chaine-qui-joue.png'),
+             });
+             await expect.poll(() => topRows(guide)).toEqual(descending);
+             await page.mouse.move(8, 990);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
+index 9de4db40..35d51cfb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
+@@ -1,10 +1,5 @@
+ import { FocusMonitor } from '@angular/cdk/a11y';
+-import {
+-    ElementRef,
+-    type Renderer2,
+-    RendererFactory2,
+-    signal,
+-} from '@angular/core';
++import { ElementRef, signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+ import { WorkspaceHeaderContextService } from '@iptvnator/portal/shared/util';
+ import {
+@@ -17,32 +12,7 @@ import { Subject } from 'rxjs';
+ import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
+ import { XtreamLiveGuideService } from './xtream-live-guide.service';
+ 
+-/** A phone held upright until it is set down: `phoneUpright`'s media. */
+-function phoneThenPc(): { putDown(): void } {
+-    let turned = () => undefined as void;
+-    const media = {
+-        matches: true,
+-        addEventListener: (_: string, listener: () => void) =>
+-            (turned = listener),
+-        removeEventListener: () => undefined,
+-    };
+-    Object.assign(globalThis, { matchMedia: () => media });
+-    return {
+-        putDown: () => {
+-            media.matches = false;
+-            turned();
+-        },
+-    };
+-}
+-
+-afterEach(() => {
+-    jest.useRealTimers();
+-    delete (globalThis as { matchMedia?: unknown }).matchMedia;
+-});
+-
+ it('hides the header contribution and closes the guide when EPG is disabled', () => {
+-    jest.useFakeTimers();
+-    const device = phoneThenPc();
+     const onTv = { channelId: '7', program: {} as EpgProgram };
+     const enabled = signal(false);
+     const playing = signal(false);
+@@ -70,10 +40,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
+             },
+         ],
+     });
+-    const drawn = jest.spyOn(
+-        TestBed.inject(RendererFactory2),
+-        'createRenderer'
+-    );
+     const guide = TestBed.inject(XtreamLiveGuideService);
+     const header = TestBed.inject(WorkspaceHeaderContextService);
+     guide.bind(playing);
+@@ -119,35 +85,11 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
+     expect(guide.collapsed()).toBe(true);
+     guide.setCollapsed(false);
+     expect(guide.collapsed()).toBe(false);
+-    // The lock of the cause: its style sheets are on the page before the
+-    // click. Never on a phone; on a PC once the channel had time to start.
+-    drawn.mockClear();
+-    jest.advanceTimersByTime(10_000);
+-    expect(drawn).not.toHaveBeenCalled();
+-    device.putDown();
+-    TestBed.flushEffects();
+-    jest.advanceTimersByTime(1_900);
+-    expect(drawn).not.toHaveBeenCalled();
+-    jest.advanceTimersByTime(200);
+-    const held = drawn.mock.results.map(({ value }) =>
+-        jest.spyOn(value as Renderer2, 'destroy')
+-    );
+-    expect(held.length).toBeGreaterThan(0);
+-    const letGo = () => held.map(({ mock }) => mock.calls.length);
+     enabled.set(false);
+     TestBed.flushEffects();
+     expect(header.action()).toBeNull();
+     expect(guide.isOpen()).toBe(false);
+     expect(source.close).toHaveBeenCalledTimes(1);
+-    // One more channel holds them no second time; the closed guide keeps
+-    // them, and they go with the page.
+-    enabled.set(true);
+-    TestBed.flushEffects();
+-    jest.advanceTimersByTime(10_000);
+-    expect(drawn).toHaveBeenCalledTimes(held.length);
+-    expect(letGo()).toEqual(held.map(() => 0));
+-    TestBed.resetTestingModule();
+-    expect(letGo()).toEqual(held.map(() => 1));
+ });
+ 
+ it.each([true, false])(
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index 2b191768..d93b6c6c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -8,7 +8,6 @@ import {
+     inject,
+     Injectable,
+     Injector,
+-    RendererFactory2,
+     Signal,
+     signal,
+     untracked,
+@@ -25,20 +24,15 @@ import {
+     WorkspaceHeaderAction,
+     WorkspaceHeaderContextService,
+ } from '@iptvnator/portal/shared/util';
+-import { whenIdle } from '@iptvnator/portal/xtream/data-access';
+-import { phoneUpright } from '@iptvnator/ui/components';
+ import {
+     type EpgGuideSearchHit,
+     EpgProgrammeDialogService,
+-    holdEpgGuideStyles,
+     persistEpgGuideDockCollapsed,
+     restoreEpgGuideDockCollapsed,
+ } from '@iptvnator/ui/epg';
+ import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
+ 
+ const ACTION = 'xtream-epg-guide';
+-/** Well after the click on a channel: its first image comes first. */
+-const STYLES_AFTER_MS = 2000;
+ 
+ @Injectable()
+ export class XtreamLiveGuideService {
+@@ -112,7 +106,6 @@ export class XtreamLiveGuideService {
+             });
+         });
+         this.destroyRef.onDestroy(() => this.source.close());
+-        this.holdStyles();
+     }
+ 
+     bind(playing: Signal<boolean>): void {
+@@ -235,32 +228,6 @@ export class XtreamLiveGuideService {
+         if (document.fullscreenElement) this.close();
+     }
+ 
+-    /**
+-     * 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets come in while nobody
+-     * waits and stay as long as Direct does, so neither its opening nor its
+-     * closing restyles the page for them. No guide on a phone.
+-     */
+-    private holdStyles(): void {
+-        const phone = phoneUpright();
+-        const renderers = inject(RendererFactory2);
+-        let held = false;
+-        effect((onCleanup) => {
+-            if (held || phone() || !this.available()) return;
+-            const wait = setTimeout(
+-                () =>
+-                    whenIdle(() => {
+-                        if (held || this.destroyRef.destroyed) return;
+-                        held = true;
+-                        this.destroyRef.onDestroy(
+-                            holdEpgGuideStyles(renderers)
+-                        );
+-                    }),
+-                STYLES_AFTER_MS
+-            );
+-            onCleanup(() => clearTimeout(wait));
+-        });
+-    }
+-
+     private blocked(): boolean {
+         return (
+             !!document.fullscreenElement ||
+diff --git a/libs/ui/epg/src/index.ts b/libs/ui/epg/src/index.ts
+index 69212f7d..3f0dafc2 100644
+--- a/libs/ui/epg/src/index.ts
++++ b/libs/ui/epg/src/index.ts
+@@ -25,7 +25,6 @@ export * from './lib/epg-guide/epg-guide-layout.util';
+ export * from './lib/epg-guide/epg-guide-preferences';
+ export * from './lib/epg-guide/epg-guide.component';
+ export * from './lib/epg-guide/epg-guide-now-playing.component';
+-export * from './lib/epg-guide/epg-guide-styles';
+ 
+ export * from './lib/epg-archive-copy.service';
+ 
