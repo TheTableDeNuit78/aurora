@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index c4bc5a4..7684ddd 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -156,7 +156,7 @@ export class EpgGuideViewState {
+     );
+     /** Where it ended when it last rested (`restLeft`). */
+     readonly restEndPx = computed(() =>
+-        this.laneWidthPx() > 0 ? this.restLeft() + this.laneWidthPx() : 0
++        this.laneWidthPx() > 0 ? this.scrollLeft() + this.laneWidthPx() : 0
+     );
+     readonly rowHeightPx = computed(
+         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index fcb13da..0051503 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -293,7 +293,7 @@ export function guideWordsHeld(
+                 return (
+                     rightPx > laneStartPx &&
+                     (leftPx < from ||
+-                        (to !== null && rightPx > to && leftPx < laneEndPx))
++                        (to !== null && rightPx > to))
+                 );
+             })
+             .map(({ key, leftPx, widthPx }): [string, GuideHeldWords] => {

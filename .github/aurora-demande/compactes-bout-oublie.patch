@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 07a267b..512157c 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -46,7 +46,7 @@ const sameWords = (
+     a.size === b.size &&
+     [...a].every(([key, { start, end }]) => {
+         const other = b.get(key);
+-        return nearPx(start, other?.start) && nearPx(end, other?.end);
++        return nearPx(start, other?.start);
+     });
+ 
+ /**

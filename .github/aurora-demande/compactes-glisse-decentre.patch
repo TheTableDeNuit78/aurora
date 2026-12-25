@@ -1,0 +1,15 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index e22f57e..5201552 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -390,10 +390,6 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ :host(.is-compact) {
+     --epg-guide-slide-room: '';
+ }
+-:host-context(.is-sliding) .epg-guide-row__block::after {
+-    content: var(--epg-guide-slide-room, none);
+-    margin-left: calc(100% - 8px);
+-}
+ 
+ // The replay button of a past programme stands at the chip's end: the words
+ // end before it (it lay on the last letters of a long title). Compact rows

@@ -1,29 +1,224 @@
 {
- "source": "a9b230342339aa520903ca8ab6dc23ea43c36d97",
+ "source": "830687e1365af3b02f44e964b1db17aae5eddd63",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "guide-libres-photo.json"
+  "compactes.json",
+  "compactes-ecrans.json"
  ],
- "base": "576c145707b5de8fb77378f161d11b5c63e3cdd8",
+ "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-guide-photo.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "guide-photo.png"
+    "guide-bord-droit.png",
+    "guide-coupe-comfortable.png",
+    "guide-coupe-compact.png",
+    "guide-commencee-avant-compact.png",
+    "guide-presque-fini-comfortable.png",
+    "guide-presque-fini-compact.png",
+    "guide-entre-whole.png",
+    "guide-entre-first.png"
    ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "compactes-guide-muet",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [],
+   "nom": "le Guide ne dit pas aux lignes où il s’arrête : le titre reste hors de vue",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+    "de": 773,
+    "a": 799
+   }
+  },
+  {
+   "id": "compactes-feuille-sans-bout",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [],
+   "nom": "la feuille n’écoute pas le bord droit : le titre reste hors de vue",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+    "de": 773,
+    "a": 799
+   }
+  },
+  {
+   "id": "compactes-glisse-decentre",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
+   "images": [],
+   "nom": "au premier pas de côté, chaque titre saute hors du milieu de son bloc",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+    "de": 626,
+    "a": 627
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "apps/web/src/aurora-violet-words.spec.ts",
+   "apps/web/src/tight-lines.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "compactes-bout-jamais",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "holds the words of compact rows before the lane end too, never past their chip start",
+    "dit": "le défaut d’avant : au bord droit, rien ne retient le titre"
+   },
+   {
+    "id": "compactes-lignes-normales",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "holds the words of compact rows before the lane end too, never past their chip start",
+    "dit": "en lignes normales, des émissions reçoivent un réglage pour rien"
+   },
+   {
+    "id": "compactes-pas-encore-vue",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "holds the words of compact rows before the lane end too, never past their chip start",
+    "dit": "chaque émission de la soirée, hors de vue, reçoit un réglage pour rien"
+   },
+   {
+    "id": "compactes-premiere-lettre",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "holds the words of compact rows before the lane end too, never past their chip start",
+    "dit": "le titre d’une émission à peine en vue sort de son bloc par la gauche"
+   },
+   {
+    "id": "compactes-bout-pas-pose",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "holds the words of that programme beside the column, where the lane rests",
+    "dit": "le bord droit calculé, jamais donné à la page"
+   },
+   {
+    "id": "compactes-bout-oublie",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "holds the words of that programme beside the column, where the lane rests",
+    "dit": "le bord droit bouge, le titre reste où il était"
+   },
+   {
+    "id": "compactes-bout-fraction",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "holds the words of that programme beside the column, where the lane rests",
+    "dit": "une fraction de pixel redessine toutes les lignes"
+   },
+   {
+    "id": "compactes-bout-qui-suit",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+    ],
+    "tombe": "keeps where the lane last rested while it slides",
+    "dit": "chaque ligne se redessine à chaque pas du glissement de côté"
+   },
+   {
+    "id": "compactes-glisse-sans-bout",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "leaves the words to the browser only while the lane slides",
+    "dit": "de côté, le navigateur ne tient plus le titre au bord droit"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.html"
+  ]
  }
 }

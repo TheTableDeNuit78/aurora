@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 07a267b..6cbb0e0 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -38,7 +38,7 @@ const sameKeys = (a: readonly string[], b: readonly string[]) =>
+     a.length === b.length && a.every((key, i) => key === b[i]);
+ 
+ /** An opening guide says where it will be, then where it is: a hair apart. */
+-const nearPx = (a = NaN, b = NaN) => Object.is(a, b) || Math.abs(a - b) <= 0.5;
++const nearPx = (a = NaN, b = NaN) => Object.is(a, b);
+ const sameWords = (
+     a: ReadonlyMap<string, GuideHeldWords>,
+     b: ReadonlyMap<string, GuideHeldWords>

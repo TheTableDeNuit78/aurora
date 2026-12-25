@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index fcb13da..a0efe69 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -285,7 +285,7 @@ export function guideWordsHeld(
+     const from = laneStartPx + GUIDE_HELD_WORDS_PX;
+     const compact = density === 'compact';
+     const to =
+-        compact && laneEndPx > 0 ? laneEndPx - GUIDE_HELD_WORDS_PX : null;
++        laneEndPx > 0 ? laneEndPx - GUIDE_HELD_WORDS_PX : null;
+     return new Map(
+         blocks
+             .filter(({ leftPx, widthPx }) => {

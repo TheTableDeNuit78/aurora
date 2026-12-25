@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index e22f57e..627e8a1 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -379,7 +379,6 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ :host-context(.is-sliding) .epg-guide-row__words {
+     position: sticky;
+     left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+-    right: 12px;
+     margin-left: 0;
+     transform: none;
+ }

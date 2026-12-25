@@ -1,0 +1,567 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
+index e1cb06527..661408614 100644
+--- a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
+@@ -34,11 +34,6 @@ import {
+ // column than its words — had them pushed back under the column again
+ // (France 5's « C à vous » read « vous »). They stay beside the column and
+ // the chip cuts them, as close to its edge as its replay button.
+-//
+-// 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 (seen in the app on 25 Dec 2026 at
+-// 13:07, « Lignes compactes », 6TER): centred in its chip, the title of a long
+-// programme was nowhere when that middle lay past the window's right edge. The
+-// words stay before that edge too.
+ // ---------------------------------------------------------------------------
+ 
+ const credentials = { username: 'epg', password: 'epg' };
+@@ -60,8 +55,6 @@ interface Box {
+ 
+ interface CutLook {
+     readonly column: number;
+-    /** Where the visible lane ends, its scrollbar aside. */
+-    readonly end: number;
+     readonly block: Box;
+     readonly title: Box;
+     readonly time: Box;
+@@ -164,13 +157,7 @@ function lookOf(page: Page, row: number, title: string) {
+                 };
+             };
+             const time = block.querySelector('.epg-guide-row__time');
+-            const viewport = document.querySelector(
+-                '.epg-guide__viewport'
+-            ) as HTMLElement;
+             return {
+-                end: Math.round(
+-                    viewport.getBoundingClientRect().left + viewport.clientWidth
+-                ),
+                 column: Math.round(
+                     rowElement
+                         .querySelector('.epg-guide-row__channel-cell')
+@@ -190,18 +177,11 @@ function lookOf(page: Page, row: number, title: string) {
+ 
+ /**
+  * Scrolls the lane so only `room` px of the named chip are left beside the
+- * channel column (#18), or its first `room` px are in view at the lane's end;
+- * returns how wide its words are.
++ * channel column (#18); returns how wide its words are.
+  */
+-function leaveRoom(
+-    page: Page,
+-    row: number,
+-    title: string,
+-    room: number,
+-    edge: 'column' | 'end' = 'column'
+-) {
++function leaveRoom(page: Page, row: number, title: string, room: number) {
+     return page.evaluate(
+-        ({ rowIndex, name, room, edge }) => {
++        ({ rowIndex, name, room }) => {
+             const viewport = document.querySelector(
+                 '.epg-guide__viewport'
+             ) as HTMLElement;
+@@ -220,22 +200,18 @@ function leaveRoom(
+             if (!block || column === undefined) {
+                 throw new Error(`« ${name} » or its column is gone`);
+             }
+-            const { left, right } = block.getBoundingClientRect();
+-            const end =
+-                viewport.getBoundingClientRect().left + viewport.clientWidth;
+             viewport.scrollTo({
+                 left:
+                     viewport.scrollLeft +
+-                    (edge === 'column'
+-                        ? right - (column + room)
+-                        : left - (end - room)),
++                    block.getBoundingClientRect().right -
++                    (column + room),
+                 behavior: 'instant',
+             });
+             return (
+                 block.querySelector('.epg-guide-row__words') as HTMLElement
+             ).getBoundingClientRect().width;
+         },
+-        { rowIndex: row, name: title, room, edge }
++        { rowIndex: row, name: title, room }
+     );
+ }
+ 
+@@ -295,9 +271,7 @@ async function restAgainstSlide(page: Page) {
+         const viewport = document.querySelector(
+             '.epg-guide__viewport'
+         ) as HTMLElement;
+-        // Its scrollbar hides what starts under it.
+-        const right =
+-            viewport.getBoundingClientRect().left + viewport.clientWidth;
++        const { right } = viewport.getBoundingClientRect();
+         const words = [
+             ...document.querySelectorAll<HTMLElement>('app-epg-guide-row'),
+         ].flatMap((row) => {
+@@ -613,12 +587,10 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                     }).toPass();
+                     await expect(guide).toBeVisible();
+                 }
+-                const sameHeld = async (when: string, least = 4) => {
++                const sameHeld = async (when: string) => {
+                     const { seen, atRest, sliding, apart } =
+                         await restAgainstSlide(page);
+-                    expect(seen, `${density}, ${when}`).toBeGreaterThanOrEqual(
+-                        least
+-                    );
++                    expect(seen, `${density}, ${when}`).toBeGreaterThan(3);
+                     expect({ atRest, sliding }, `${density}, ${when}`).toEqual({
+                         atRest: 0,
+                         sliding: seen,
+@@ -748,64 +720,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                         .info()
+                         .outputPath(`guide-presque-fini-${density}.png`),
+                 });
+-
+-                if (density === 'compact') {
+-                    // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8: its middle past
+-                    // the lane's end, room for its words before it: they stand
+-                    // there, whole. Then less room: their first letters stay
+-                    // in the chip.
+-                    for (const [when, inView] of [
+-                        ['whole words', Math.round(wordsWidth) + 60],
+-                        ['first letters', 60],
+-                    ] as const) {
+-                        await leaveRoom(
+-                            page,
+-                            chosen.row,
+-                            chosen.title,
+-                            inView,
+-                            'end'
+-                        );
+-                        await rowsMove(page);
+-                        // Centred, they would pass the lane's end.
+-                        expect(inView - 12).toBeLessThan(
+-                            (chosen.width + wordsWidth) / 2
+-                        );
+-                        await expect
+-                            .poll(
+-                                async () => {
+-                                    const { block, title, time, end } =
+-                                        await lookOf(
+-                                            page,
+-                                            chosen.row,
+-                                            chosen.title
+-                                        );
+-                                    return {
+-                                        inView:
+-                                            Math.abs(
+-                                                end - block.left - inView
+-                                            ) <= 1,
+-                                        words:
+-                                            when === 'whole words'
+-                                                ? end - time.right
+-                                                : title.left - block.left,
+-                                    };
+-                                },
+-                                { message: `compact: ${when} at the end` }
+-                            )
+-                            .toEqual({
+-                                inView: true,
+-                                words: when === 'whole words' ? 12 : 9,
+-                            });
+-                        await sameHeld(`${when} at the end`, 1);
+-                        await page.screenshot({
+-                            path: test
+-                                .info()
+-                                .outputPath(
+-                                    `guide-entre-${when.split(' ')[0]}.png`
+-                                ),
+-                        });
+-                    }
+-                }
+             }
+         } finally {
+             await closeElectronApp(app);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts
+index ac0e8d5d1..516772cc7 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts
+@@ -267,52 +267,14 @@ describe('guideBlocksCutRight', () => {
+     // from its middle (200).
+     it('holds the words of that one 12px in the lane, and of no other', () => {
+         const held = (start: number, density: 'comfortable' | 'compact') => [
+-            ...guideWordsHeld(row, start, 0, density),
++            ...guideWordsHeld(row, start, density),
+         ];
+-        expect(held(200, 'comfortable')).toEqual([['cut', { start: 110 }]]);
+-        expect(held(200, 'compact')).toEqual([['cut', { start: 12 }]]);
++        expect(held(200, 'comfortable')).toEqual([['cut', 110]]);
++        expect(held(200, 'compact')).toEqual([['cut', 12]]);
+         // Barely begun: its words start at 112, and go 8px further.
+-        expect(held(108, 'comfortable')).toEqual([['cut', { start: 18 }]]);
+-        expect(held(298, 'comfortable')).toEqual([['after', { start: 8 }]]);
+-        expect(held(90, 'comfortable')).toEqual([['before', { start: 100 }]]);
+-    });
+-
+-    // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 (seen in the app on 25 Dec 2026
+-    // at 13:07, 6TER): a long programme whose middle is out of the lane showed
+-    // no title in compact rows, which centre it.
+-    it('holds the words of compact rows before the lane end too, never past their chip start', () => {
+-        const held = (
+-            start: number,
+-            end: number,
+-            density: 'comfortable' | 'compact' = 'compact',
+-            blocks = row
+-        ) => [...guideWordsHeld(blocks, start, end, density)];
+-        // The lane ends at 140: from its middle (200), « cut » goes back to
+-        // 128, but no further than its first letter (102 + 9).
+-        expect(held(0, 140)).toEqual([
+-            ['before', { start: -38, end: 78 }],
+-            ['cut', { start: -89, end: -72 }],
+-        ]);
+-        // Across both edges: its middle (1500) past the end, then before the
+-        // start.
+-        const long = [block('long', -1000, 5000)];
+-        expect(held(0, 1000, 'compact', long)).toEqual([
+-            ['long', { start: -1488, end: -512 }],
+-        ]);
+-        expect(held(2000, 3000, 'compact', long)).toEqual([
+-            ['long', { start: 512, end: 1488 }],
+-        ]);
+-        // « after » (302) from the moment it shows, not before.
+-        expect(held(110, 302).map(([key]) => key)).toEqual(['cut']);
+-        expect(held(110, 310)).toEqual([
+-            ['cut', { start: -78, end: 98 }],
+-            ['after', { start: -39, end: -52 }],
+-        ]);
+-        // Comfortable rows start their words at the chip's: always in view,
+-        // nothing to hold at the end (« cut » crosses it).
+-        expect(held(0, 140, 'comfortable')).toEqual([
+-            ['before', { start: 10 }],
+-        ]);
++        expect(held(108, 'comfortable')).toEqual([['cut', 18]]);
++        expect(held(298, 'comfortable')).toEqual([['after', 8]]);
++        expect(held(90, 'comfortable')).toEqual([['before', 100]]);
+     });
+ });
+ 
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index fcb13da87..a6b228efa 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -253,59 +253,31 @@ export function guideBlocksCutLeft(
+         .map(({ key }) => key);
+ }
+ 
+-/** The words held at an edge of the visible lane: 12px in it. */
++/** The words of a programme begun before the visible lane: 12px in it. */
+ const GUIDE_HELD_WORDS_PX = 12;
+-/** What a compact chip leaves on each side of its words (the row's sheet). */
+-const GUIDE_COMPACT_CHIP_PAD_PX = 9;
+-
+-/** How far the words of a chip across an edge go, from their own place. */
+-export interface GuideHeldWords {
+-    /** Beside the channel column. */
+-    readonly start: number;
+-    /** Before the lane's end: compact rows, once the lane is measured. */
+-    readonly end?: number;
+-}
+ 
+ /**
+  * 5-GUIDE-MOLETTE-PAS-MESUREE-F4 — how far those words go to stay beside the
+  * channel column, by key: from their chip's start, or from its middle in
+  * compact rows, which centre them. The row's sheet takes the chip's padding
+  * or half the words off, and never moves them back (below 0).
+- *
+- * 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 — centred, the words of a long
+- * programme could lie past the lane's end, and its chip showed none: compact
+- * rows hold them before that end too, never past their chip's start.
+  */
+ export function guideWordsHeld(
+     blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
+     laneStartPx: number,
+-    laneEndPx: number,
+     density: EpgGuideDensity
+-): ReadonlyMap<string, GuideHeldWords> {
+-    const from = laneStartPx + GUIDE_HELD_WORDS_PX;
+-    const compact = density === 'compact';
+-    const to =
+-        compact && laneEndPx > 0 ? laneEndPx - GUIDE_HELD_WORDS_PX : null;
++): ReadonlyMap<string, number> {
++    const heldPx = laneStartPx + GUIDE_HELD_WORDS_PX;
+     return new Map(
+         blocks
+-            .filter(({ leftPx, widthPx }) => {
+-                const rightPx = leftPx + widthPx;
+-                return (
+-                    rightPx > laneStartPx &&
+-                    (leftPx < from ||
+-                        (to !== null && rightPx > to && leftPx < laneEndPx))
+-                );
+-            })
+-            .map(({ key, leftPx, widthPx }): [string, GuideHeldWords] => {
+-                if (!compact) return [key, { start: from - leftPx }];
+-                const middle = leftPx + widthPx / 2;
+-                const start =
+-                    Math.max(from, leftPx + GUIDE_COMPACT_CHIP_PAD_PX) - middle;
+-                return [
+-                    key,
+-                    to === null ? { start } : { start, end: to - middle },
+-                ];
+-            })
++            .filter(
++                ({ leftPx, widthPx }) =>
++                    leftPx < heldPx && leftPx + widthPx > laneStartPx
++            )
++            .map(({ key, leftPx, widthPx }) => [
++                key,
++                heldPx - leftPx - (density === 'compact' ? widthPx / 2 : 0),
++            ])
+     );
+ }
+ 
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index ad8d9690c..79aa12a6f 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -85,7 +85,6 @@
+         @let item = near.item;
+         @let index = near.index;
+         @let replay = item.canCatchUp && item.block.when === 'past';
+-        @let words = held().get(item.key);
+         <div
+             #card
+             class="epg-guide-row__block"
+@@ -102,8 +101,7 @@
+             [class.is-focused]="focusedBlock() === index"
+             [style.left.px]="item.leftPx"
+             [style.width.px]="item.widthPx"
+-            [style.--epg-guide-held.px]="words?.start ?? null"
+-            [style.--epg-guide-held-end.px]="words?.end ?? null"
++            [style.--epg-guide-held.px]="held().get(item.key) ?? null"
+             [matTooltip]="
+                 item.tier === 'micro' || item.tier === 'narrow'
+                     ? item.block.program.title
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index e22f57e46..73eed1fbc 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -352,18 +352,10 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ 
+     // Compact rows centre the words (`justify-content: center`): the same
+     // margin on both sides keeps them in the middle, and they are held from
+-    // there, half their width further. Before the lane's end as well: the
+-    // middle of a long programme may lie past it, and its chip showed no
+-    // title (5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8). Where the two edges
+-    // leave less room than the words, their first letters stay.
++    // there, half their width further.
+     :host(.is-compact) & {
+         left: auto;
+-        transform: translateX(
+-            max(
+-                calc(var(--epg-guide-held) + 50%),
+-                min(0px, calc(var(--epg-guide-held-end, 100%) - 50%))
+-            )
+-        );
++        transform: translateX(max(0px, calc(var(--epg-guide-held) + 50%)));
+         flex-direction: row;
+         align-items: center;
+         align-self: center;
+@@ -373,28 +365,13 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ }
+ 
+ // The lane slid sideways (`EpgGuideSlide`): the browser holds them, on the
+-// very frame it moves, at the same two edges. After the two rules above, as
+-// heavy as this one. No margin at their start: going back from the lane's end,
+-// they stop at their chip's start (comfortable rows never leave it).
++// very frame it moves. After the two rules above, as heavy as this one.
+ :host-context(.is-sliding) .epg-guide-row__words {
+     position: sticky;
+     left: calc(var(--epg-guide-channel-col, 186px) + 12px);
+-    right: 12px;
+-    margin-left: 0;
+     transform: none;
+ }
+ 
+-// Compact words without that margin would leave the middle of their chip: this
+-// gives back what the other one takes (100%, and the row's 8px gap). Only while
+-// the lane slides: nothing more to draw for the wheel.
+-:host(.is-compact) {
+-    --epg-guide-slide-room: '';
+-}
+-:host-context(.is-sliding) .epg-guide-row__block::after {
+-    content: var(--epg-guide-slide-room, none);
+-    margin-left: calc(100% - 8px);
+-}
+-
+ // The replay button of a past programme stands at the chip's end: the words
+ // end before it (it lay on the last letters of a long title). Compact rows
+ // centre the words: the same room on both sides.
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+index 0ae3efab7..01bc06a0d 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+@@ -523,19 +523,21 @@ describe('EpgGuideRowComponent', () => {
+         // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: where the lane rests, not where a
+         // slide has it now: the browser holds them on the way.
+         it('holds the words of that programme beside the column, where the lane rests', () => {
+-            const held = (edge = '--epg-guide-held') =>
++            const held = () =>
+                 Array.from(
+                     (
+                         fixture.nativeElement as HTMLElement
+                     ).querySelectorAll<HTMLElement>('.epg-guide-row__block')
+-                ).map((element) => element.style.getPropertyValue(edge));
++                ).map((element) =>
++                    element.style.getPropertyValue('--epg-guide-held')
++                );
+             const restStart = signal(0);
+             fixture.componentRef.setInput('restStart', restStart);
+             fixture.componentRef.setInput('visibleStart', signal(0));
+             render([program('on now', -20, 40), program('later', 40, 100)]);
+             expect(held()).toEqual(['', '']);
+ 
+-            const [onNow, later] = component.blocks();
++            const [onNow] = component.blocks();
+             restStart.set(onNow.leftPx + 30);
+             fixture.detectChanges();
+             expect(held()).toEqual(['42px', '']);
+@@ -550,23 +552,6 @@ describe('EpgGuideRowComponent', () => {
+             fixture.componentRef.setInput('density', 'compact');
+             fixture.detectChanges();
+             expect(held()).toEqual(['-76px', '']);
+-
+-            // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8: once the lane is
+-            // measured, before its end too. The next one, 30px of it in view,
+-            // goes back to its first letter at most (9px in).
+-            const ends = () => held('--epg-guide-held-end');
+-            expect(ends()).toEqual(['', '']);
+-            const restEnd = signal(later.leftPx + 30);
+-            fixture.componentRef.setInput('restEnd', restEnd);
+-            fixture.detectChanges();
+-            expect(held()).toEqual(['-76px', '-109px']);
+-            expect(ends()).toEqual(['140px', '-100px']);
+-            restEnd.set(later.leftPx + 60);
+-            fixture.detectChanges();
+-            expect(ends()).toEqual(['170px', '-70px']);
+-            const measured = component.held();
+-            restEnd.set(later.leftPx + 60.4);
+-            expect(component.held()).toBe(measured);
+         });
+ 
+         // The lock of the cause (5-GUIDE-MOLETTE-PAS-MESUREE-F4): a box the
+@@ -594,8 +579,6 @@ describe('EpgGuideRowComponent', () => {
+             expect(atRest.rule).toContain('position: relative;');
+             expect(atRest.rule).not.toContain('sticky');
+             expect(sliding.rule).toContain('position: sticky;');
+-            // At both edges, as the guide itself holds them at rest.
+-            expect(sliding.rule).toMatch(/\n {4}left: .+;\n {4}right: 12px;/);
+             // As heavy as the compact rule: the last one wins.
+             expect(sliding.start).toBeGreaterThan(atRest.start);
+             expect(sheet).not.toMatch(/container-type|@container/);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+index 07a267b6e..8654c7403 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts
+@@ -27,7 +27,6 @@ import {
+     guideBlocksCutLeft,
+     guideBlocksCutRight,
+     guideBlocksNear,
+-    type GuideHeldWords,
+     guideTrackWidthPx,
+     guideWordsHeld,
+ } from './epg-guide-layout.util';
+@@ -38,16 +37,12 @@ const sameKeys = (a: readonly string[], b: readonly string[]) =>
+     a.length === b.length && a.every((key, i) => key === b[i]);
+ 
+ /** An opening guide says where it will be, then where it is: a hair apart. */
+-const nearPx = (a = NaN, b = NaN) => Object.is(a, b) || Math.abs(a - b) <= 0.5;
+ const sameWords = (
+-    a: ReadonlyMap<string, GuideHeldWords>,
+-    b: ReadonlyMap<string, GuideHeldWords>
++    a: ReadonlyMap<string, number>,
++    b: ReadonlyMap<string, number>
+ ) =>
+     a.size === b.size &&
+-    [...a].every(([key, { start, end }]) => {
+-        const other = b.get(key);
+-        return nearPx(start, other?.start) && nearPx(end, other?.end);
+-    });
++    [...a].every(([key, px]) => Math.abs(px - (b.get(key) ?? NaN)) <= 0.5);
+ 
+ /**
+  * One channel row: the sticky channel cell and the lane with positioned
+@@ -100,8 +95,6 @@ export class EpgGuideRowComponent {
+     readonly visibleStart = input<Signal<number>>();
+     /** Where it started when it last rested, the signal too (`held`). */
+     readonly restStart = input<Signal<number>>();
+-    /** And where it ended then (`held`). */
+-    readonly restEnd = input<Signal<number>>();
+     /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
+     readonly shown = input<Signal<boolean>>();
+     /**
+@@ -184,16 +177,12 @@ export class EpgGuideRowComponent {
+             ),
+         { equal: sameKeys }
+     );
+-    /**
+-     * Their words, beside the channel column while the lane rests; in compact
+-     * rows, those of the programmes across its end too, before that end.
+-     */
++    /** Their words, beside the channel column while the lane rests. */
+     readonly held = computed(
+         () =>
+             guideWordsHeld(
+                 this.blocks(),
+                 this.restStart()?.() ?? 0,
+-                this.restEnd()?.() ?? 0,
+                 this.density()
+             ),
+         { equal: sameWords }
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+index 92f0648a3..11a28eb94 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+@@ -315,18 +315,14 @@ describe('EpgGuideViewState', () => {
+         const lane = () => [
+             state.scrollLeft(),
+             state.restLeft(),
+-            state.restEndPx(),
+             state.sliding(),
+         ];
+-        // Its end too, once the lane is measured.
+         state.putLane(500);
+-        expect(lane()).toEqual([500, 500, 0, false]);
+-        state.laneWidthPx.set(1000);
+-        expect(lane()).toEqual([500, 500, 1500, false]);
++        expect(lane()).toEqual([500, 500, false]);
+         state.putLane(540, true);
+-        expect(lane()).toEqual([540, 500, 1500, true]);
++        expect(lane()).toEqual([540, 500, true]);
+         state.putLane(620);
+-        expect(lane()).toEqual([620, 620, 1620, false]);
++        expect(lane()).toEqual([620, 620, false]);
+     });
+ 
+     it('stops its clock when destroyed', () => {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index c4bc5a448..9a6faa2cc 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -154,10 +154,6 @@ export class EpgGuideViewState {
+     readonly visibleEndPx = computed(() =>
+         this.laneWidthPx() > 0 ? this.scrollLeft() + this.laneWidthPx() : 0
+     );
+-    /** Where it ended when it last rested (`restLeft`). */
+-    readonly restEndPx = computed(() =>
+-        this.laneWidthPx() > 0 ? this.restLeft() + this.laneWidthPx() : 0
+-    );
+     readonly rowHeightPx = computed(
+         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]
+     );
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+index 94f51e122..db99dda65 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+@@ -176,7 +176,6 @@
+             [tabbable]="tabbableRow() === index"
+             [visibleStart]="view.scrollLeft"
+             [restStart]="view.restLeft"
+-            [restEnd]="view.restEndPx"
+             [visibleEnd]="view.visibleEndPx"
+             [shown]="shown"
+             [style.height.px]="rowHeightPx()"

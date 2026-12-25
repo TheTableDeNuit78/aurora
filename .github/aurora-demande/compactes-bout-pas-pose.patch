@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index ad8d969..8e18b06 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -103,7 +103,6 @@
+             [style.left.px]="item.leftPx"
+             [style.width.px]="item.widthPx"
+             [style.--epg-guide-held.px]="words?.start ?? null"
+-            [style.--epg-guide-held-end.px]="words?.end ?? null"
+             [matTooltip]="
+                 item.tier === 'micro' || item.tier === 'narrow'
+                     ? item.block.program.title
