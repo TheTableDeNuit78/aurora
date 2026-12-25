@@ -1,216 +1,91 @@
 {
- "source": "dbc21479d45c8e0001185e8a11a3d82f2b1496f1",
+ "source": "d236d23d055d7efa13d2bc0260b9ed30fa371338",
  "lots": [
   "commit",
-  "suite.json"
+  "pc-library.spec.ts",
+  "pc-library-titles.spec.ts",
+  "socle-fausses.cjs"
  ],
- "base": "7188bd7031b64864529bd310b209ab017a17f2fb",
+ "base": "334919c9d3655189be0d4931346b3224f98a2c84",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
+   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
+   "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts"
   ],
   "fausses": [
    {
-    "id": "suite-1",
+    "id": "mes-fichiers-socle-1",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "keeps a film begun earlier when a shorter file, from its beginning, comes in its place",
-    "dit": "la réponse 200 d’un autre fichier vide le film"
+    "tombe": "shows nothing before he chooses a folder, then what it holds, without its path",
+    "dit": "un champ de plus du disque sort vers la page"
    },
    {
-    "id": "suite-2",
+    "id": "mes-fichiers-socle-2",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "keeps a film begun earlier when a file that ends before it comes in its place",
-    "dit": "le 416 d’un fichier plus court vide le film"
+    "tombe": "opens only a file of its list, while the disk has it",
+    "dit": "un numéro hors de la liste ouvre"
    },
    {
-    "id": "suite-3",
+    "id": "mes-fichiers-socle-3",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "keeps a film begun earlier when a file of other bytes comes in its place",
-    "dit": "des octets différents vident le film"
+    "tombe": "opens only a file of its list, while the disk has it",
+    "dit": "un fichier parti garde une adresse"
    },
    {
-    "id": "suite-4",
+    "id": "mes-fichiers-socle-4",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "keeps a film begun earlier when a whole shorter file, then a reset, comes in its place",
-    "dit": "un fichier plus court, coupé après sa fin, vide le film"
+    "tombe": "asks a disk that refuses, or is slow, once: the page asks again at its end",
+    "dit": "le disque qui refuse est relu sans fin"
    },
    {
-    "id": "suite-5",
+    "id": "mes-fichiers-socle-5",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "keeps a film begun earlier when a file cut from the same bytes comes in its place",
-    "dit": "un fichier raccourci vide le film"
+    "tombe": "asks a disk that refuses, or is slow, once: the page asks again at its end",
+    "dit": "un disque lent est relu sans fin (daté du début)"
    },
    {
-    "id": "suite-6",
+    "id": "mes-fichiers-socle-6",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "keeps a film begun earlier when a file of an unsaid size comes in its place",
-    "dit": "une réponse qui ne dit pas sa taille vide le film (cas 3)"
+    "tombe": "shows a folder just added while its films are looked for",
+    "dit": "le début d’une lecture n’est pas dit"
    },
    {
-    "id": "suite-7",
+    "id": "mes-fichiers-socle-7",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
+     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "restarts from scratch when the resume range is beyond the shrunken entity (416)",
-    "dit": "un film dont la taille n’est pas connue est refusé à tort"
+    "tombe": "reads the disk again when a page asks later, not at each answer",
+    "dit": "jamais relu après la première fois"
    },
    {
-    "id": "suite-8",
+    "id": "mes-fichiers-socle-8",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
+     "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts"
     ],
-    "tombe": "discards the partial and restarts when the overlap does not match",
-    "dit": "le bon film, un bout abîmé, est refusé à tort"
-   },
-   {
-    "id": "suite-9",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "restarts when a resume request does not confirm the validator, the clip begun before it",
-    "dit": "le clip venu d’abord : le vrai film est refusé à chaque clic"
-   },
-   {
-    "id": "suite-10",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
-    ],
-    "tombe": "keeps a film begun earlier when a shorter file comes in its place",
-    "dit": "un film à peine commencé est remplacé par le clip"
-   },
-   {
-    "id": "suite-11",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
-    ],
-    "tombe": "keeps a film begun earlier when a shorter file, from its beginning, comes in its place",
-    "dit": "la réponse refusée garde la place du compte"
-   },
-   {
-    "id": "suite-12",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "fails the transfer, the partial kept, when the 206 response starts at the wrong offset",
-    "dit": "un 206 qui part d’ailleurs supprime le film (cas 1)"
-   },
-   {
-    "id": "suite-13",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
-    ],
-    "tombe": "retains a validator-backed partial whose EOF resume collects a length-less 416",
-    "dit": "un 416 sans taille fait oublier celle du film (cas 2)"
-   },
-   {
-    "id": "suite-14",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
-    ],
-    "tombe": "keeps a film begun earlier when the rest of a longer file comes in its place",
-    "dit": "la fin d’un autre fichier est collée au film (cas 4)"
-   },
-   {
-    "id": "suite-15",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "goes on when a resume request does not confirm the validator, another server dating it",
-    "dit": "le même film, daté autrement par un autre serveur, est vidé"
-   },
-   {
-    "id": "suite-16",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
-    ],
-    "tombe": "resumes without a validator by verifying the overlap window",
-    "dit": "un film qui a grandi depuis n’est jamais fini"
-   },
-   {
-    "id": "suite-17",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "restarts when a resume request does not confirm the validator, the server calling it a part",
-    "dit": "un 206 qui repart toujours du début est refusé à chaque clic"
-   },
-   {
-    "id": "suite-18",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "goes on when a resume request does not confirm the validator, another size said of its rest",
-    "dit": "redemandé avec le même validateur, le film ne reprend jamais"
-   },
-   {
-    "id": "suite-19",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "goes on when a resume request does not confirm the validator, another server dating it",
-    "dit": "la réponse mise de côté garde la place du compte"
-   },
-   {
-    "id": "suite-20",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
-    ],
-    "tombe": "retains received bytes when the connection resets mid-transfer",
-    "dit": "le même film, sous la même signature, est redemandé pour rien"
-   },
-   {
-    "id": "suite-21",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
-    ],
-    "tombe": "keeps a film begun earlier when the rest of a shorter file, then its beginning, comes in its place",
-    "dit": "la sonde de fin écrase la taille du film (A de la 7)"
-   },
-   {
-    "id": "suite-22",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
-    ],
-    "tombe": "keeps a film begun earlier when a longer file that hides its size comes in its place",
-    "dit": "une réponse qui cache sa taille fait oublier celle du film (B de la 7)"
+    "tombe": "goes on with the episode left halfway, then with the one after it",
+    "dit": "un épisode remis à non vu ramène la série au début"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/database/download-not-a-film.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume-validation.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer.ts"
+   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
+   "apps/electron-backend/src/app/services/pc-library/pc-library.ts",
+   "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts",
+   "libs/portal/shared/util/src/lib/pc-library-titles.ts"
   ]
  }
 }

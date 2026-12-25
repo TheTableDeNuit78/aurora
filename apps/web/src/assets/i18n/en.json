@@ -3011,6 +3011,7 @@
         "MOVE_DOWNLOADS": "Move to which folder?",
         "FIND_DOWNLOAD": "Find “{{name}}”",
         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
+        "ADD_LIBRARY_FOLDER": "Which folder holds your films and series?",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "All Files",
         "LOCAL_EPG_TITLE": "Allow local EPG file?",
@@ -3067,7 +3068,11 @@
     },
     "TRAY": {
         "OPEN": "Open Aurora",
-        "QUIT": "Quit Aurora"
+        "QUIT": "Quit Aurora",
+        "DOWNLOADING": "Downloading: {{percent}}%",
+        "DOWNLOAD_STARTING": "Downloading…",
+        "DOWNLOAD_PAUSED": "Download paused: {{percent}}%",
+        "DOWNLOAD_FAILED": "A download failed"
     },
     "CAST": {
         "SEND": "On the TV",

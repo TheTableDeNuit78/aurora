@@ -1,698 +1,330 @@
-diff --git a/apps/electron-backend/src/app/events/database/download-not-a-film.ts b/apps/electron-backend/src/app/events/database/download-not-a-film.ts
-index a3b2c4a89..71eae883c 100644
---- a/apps/electron-backend/src/app/events/database/download-not-a-film.ts
-+++ b/apps/electron-backend/src/app/events/database/download-not-a-film.ts
-@@ -45,12 +45,11 @@ export async function refuseAPage(
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
+index 3c6f9cdb5..858de1625 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
+@@ -29,7 +29,8 @@ const film = (name: string, folder = FILMS): FileOnDisk => ({
+ describe('« Mes fichiers », on this PC', () => {
+     let folder: string;
+     let disk: DiskReading;
+-    let gone: string[];
++    let onChange: () => void;
++    let stopped: number;
+     let changed: jest.Mock;
+     let scan: jest.Mock;
+ 
+@@ -52,38 +53,31 @@ describe('« Mes fichiers », on this PC', () => {
+                 (value) => (value as KeptPlaces) ?? {}
+             ),
+             scan,
+-            there: async (path) => !gone.includes(path),
++            watch: (_folders, listener) => {
++                onChange = listener;
++                return () => (stopped += 1);
++            },
+         });
+     };
+ 
+-    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+-
+     const titles = async (library: PcLibrary) =>
+         (await library.contents()).files.map(({ title }) => title);
+ 
+     beforeEach(async () => {
+         folder = await mkdtemp(join(tmpdir(), 'pc-library-'));
+         disk = { files: [film('Dune'), film('Alien')], missingRoots: [] };
+-        gone = [];
++        stopped = 0;
+         changed = jest.fn();
+         scan = jest.fn(async () => disk);
+     });
+ 
+-    afterEach(() => {
+-        jest.restoreAllMocks();
+-        return rm(folder, { force: true, recursive: true });
+-    });
++    afterEach(() => rm(folder, { force: true, recursive: true }));
+ 
+     it('shows nothing before he chooses a folder, then what it holds, without its path', async () => {
+         const library = start();
+         scan.mockResolvedValueOnce({ files: [], missingRoots: [] });
+         expect((await library.rescan()).files).toEqual([]);
+ 
+-        const beside = { subtitles: [{ path: join(FILMS, 'Dune.fr.srt') }] };
+-        disk = {
+-            files: [{ ...film('Dune'), ...beside }, film('Alien')],
+-            missingRoots: [],
+-        };
+         const { files, folders } = await library.addFolder(FILMS);
+ 
+         expect(folders).toEqual([{ missing: false, path: FILMS }]);
+@@ -181,65 +175,33 @@ describe('« Mes fichiers », on this PC', () => {
+         ).toEqual(['dune', 'alien']);
+     });
+ 
+-    it('opens only a file of its list, while the disk has it', async () => {
++    it('opens only a file of its list', async () => {
+         const library = start();
+         await library.addFolder(FILMS);
+         expect(await library.pathOf('dune')).toBe(join(FILMS, 'Dune.mkv'));
+         expect(await library.pathOf('C:/Windows/notepad.exe')).toBeNull();
+-
+-        gone = [join(FILMS, 'Dune.mkv')];
+-        expect(await library.pathOf('dune')).toBeNull();
+-        expect(await library.pathOf('alien')).not.toBeNull();
+     });
+ 
+-    it('reads the disk again when a page asks later, not at each answer', async () => {
++    it('reads the disk again when something moves, even during a reading', async () => {
+         const library = start();
+         await library.addFolder(FILMS);
++        scan.mockClear();
++        changed.mockClear();
++
++        scan.mockImplementationOnce(async () => {
++            // A film is copied while the disk is being read.
++            onChange();
++            return disk;
++        });
+         disk = { files: [film('Dune'), film('Neuf')], missingRoots: [] };
+-        await wait(30);
++        onChange();
++        await new Promise((done) => setTimeout(done, 100));
+ 
+-        expect(await titles(library)).toEqual(['Dune', 'Alien']);
+-        expect(scan).toHaveBeenCalledTimes(1);
+-        // He comes back from the Explorer.
+-        expect((await library.contents(10)).reading).toBe(true);
+-        await wait(50);
+         expect(scan).toHaveBeenCalledTimes(2);
++        expect(changed).toHaveBeenCalledTimes(2);
+         expect(await titles(library)).toEqual(['Dune', 'Neuf']);
+-    });
+-
+-    it('shows a folder just added while its films are looked for', async () => {
+-        const library = start();
+-        const told: Promise<unknown>[] = [];
+-        changed.mockImplementation(() => {
+-            if (told.length < 5) told.push(library.contents());
+-        });
+-        await library.addFolder(FILMS);
+-
+-        const [first, last] = await Promise.all(told);
+-        expect(told).toHaveLength(2);
+-        expect(first).toMatchObject({
+-            files: [],
+-            folders: [{ missing: false, path: FILMS }],
+-            reading: true,
+-        });
+-        expect(last).toMatchObject({ reading: false });
+-    });
+-
+-    it('asks a disk that refuses, or is slow, once: the page asks again at its end', async () => {
+-        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+-        const library = start();
+-        changed.mockImplementation(() => {
+-            if (scan.mock.calls.length < 4) void library.contents(20);
+-        });
+-        scan.mockImplementation(async () => {
+-            await wait(40);
+-            throw new Error('EIO');
+-        });
+-
+-        expect((await library.contents(20)).files).toEqual([]);
+-        await wait(200);
+-        expect(scan).toHaveBeenCalledTimes(1);
+-        await expect(library.rescan()).rejects.toThrow('EIO');
++        // One listener at a time.
++        expect(stopped).toBe(2);
+     });
+ 
+     it('never takes a file the disk refuses for an empty one', async () => {
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
+index b717dddd8..37e7c41a4 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
+@@ -33,8 +33,11 @@ export type KeptPlaces = Readonly<Record<string, PcLibraryPlace>>;
+ 
+ export interface PcLibraryDeps {
+     readonly scan: (folders: readonly string[]) => Promise<DiskReading>;
+-    /** Whether the disk still has this file. */
+-    readonly there: (path: string) => Promise<boolean>;
++    /** Tells when something moves in them; the answer stops it. */
++    readonly watch: (
++        folders: readonly string[],
++        onChange: () => void
++    ) => () => void;
+     /** An address of this PC for a file of its disk. */
+     readonly address: (path: string) => Promise<string>;
+     readonly folders: KeptJson<readonly string[]>;
+@@ -56,23 +59,21 @@ const isUnder = (path: string, folder: string): boolean => {
+ 
  /**
-  * The address gives another file than the film begun: a clip in its place, or
-  * a film the provider replaced. Starting over would empty what is on the disk
-- * for it, so that stays and the row says why. Only an answer of the film's
-- * own size may start it over, or any when that size was never known. A bigger
-- * file of which the disk would hold less than a tenth starts over all the
-- * same: the clip came first, or almost nothing was here. To call once the
-- * bytes were compared, when the server lets them be. Refused, the answer is
-- * left unread.
-+ * for it, so that stays and the row says why. Two known sizes that differ
-+ * prove it; the same size, or an unknown one, says nothing. A bigger file of
-+ * which the disk would hold less than a tenth starts over all the same: the
-+ * clip came first, or almost nothing was here. Refused, the answer is left
-+ * unread.
+  * « Mes fichiers »: the films and episodes of the folders he chose. Only read:
+- * nothing here renames, moves or deletes a file of his. The folders are not
+- * watched: Windows would hold a USB disk he wants to eject. They are read again
+- * when a page asks.
++ * nothing here renames, moves or deletes a file of his.
   */
- export function refuseAnotherFile(
-     task: DownloadTask,
-@@ -58,15 +57,20 @@ export function refuseAnotherFile(
-     retainedBytes: number,
-     answer?: Readable
- ): void {
--    const known = task.totalBytes ?? null;
--    if (known === null || answeredBytes === known) return;
--    if ((answeredBytes ?? 0) > Math.max(known, retainedBytes * 10)) return;
-+    if (
-+        answeredBytes === null ||
-+        task.totalBytes == null ||
-+        answeredBytes === task.totalBytes ||
-+        (answeredBytes > task.totalBytes && retainedBytes * 10 < answeredBytes)
-+    ) {
-+        return;
-+    }
-     const refusal = toRefusedTransfer(
-         new Error(
-             'DOWNLOAD_ANOTHER_FILE: The provider answered with another file'
-         ),
-         retainedBytes,
--        known
-+        task.totalBytes
-     );
-     if (!refusal) return;
-     if (answer) abandonAnswer(answer);
-diff --git a/apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts b/apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts
-index 026476e96..b850a1ef6 100644
---- a/apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts
-@@ -440,7 +440,6 @@ describe('download overlap resume', () => {
-                 createTask({
-                     filePath: '/downloads/movie.mp4',
-                     resumeValidator: '"etag-1"',
--                    totalBytes: 250,
-                 })
+ export class PcLibrary {
+     private reading: Promise<void> | null = null;
+-    /**
+-     * When the last reading ended, even refused by the disk: the page asks
+-     * again at its end, and would start another without end.
+-     */
+-    private readAt = -Infinity;
++    /** Read at least once since the app started. */
++    private read = false;
++    /** Something moved while the disk was being read. */
++    private movedMeanwhile = false;
++    private stopWatching: (() => void) | null = null;
+ 
+     constructor(private readonly deps: PcLibraryDeps) {}
+ 
+-    /** What is known at once; read again behind it when it is older. */
+-    async contents(maxAgeMs = 5_000): Promise<PcLibraryContents> {
+-        if (!this.reading && Date.now() - this.readAt > maxAgeMs) {
++    /** What is known at once; the first call wakes the disk behind it. */
++    async contents(): Promise<PcLibraryContents> {
++        if (!this.read && !this.reading) {
+             void this.readDisk().catch((error: unknown) =>
+                 console.error('[Mes fichiers] The disk was not read:', error)
              );
-             await waitForStatus(harness.set, 'failed');
-@@ -453,8 +452,7 @@ describe('download overlap resume', () => {
-                 expect.objectContaining({
-                     bytesDownloaded: 200,
-                     status: 'failed',
--                    // Forgotten, any other file could then take its place.
--                    totalBytes: 250,
-+                    totalBytes: null,
-                 })
-             );
-             expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-@@ -748,8 +746,7 @@ describe('download overlap resume', () => {
-         harness.runtime.enqueueDownload(
-             createTask({
-                 filePath: '/downloads/movie.mp4',
--                // It grew since: its bytes prove it is the film, not its size.
--                totalBytes: 300_008,
-+                totalBytes: 300_016,
-             })
-         );
-         await waitForStatus(harness.set, 'completed');
-diff --git a/apps/electron-backend/src/app/events/database/download-resume-validation.ts b/apps/electron-backend/src/app/events/database/download-resume-validation.ts
-index cb8883c02..b4ac7fdb4 100644
---- a/apps/electron-backend/src/app/events/database/download-resume-validation.ts
-+++ b/apps/electron-backend/src/app/events/database/download-resume-validation.ts
-@@ -45,8 +45,8 @@ export function getTransferHeaders(
- /**
-  * Validates the response to a resume request. Returns the offset the transfer
-  * may append from: the requested offset for a correct `206`, or zero when the
-- * answer starts there: the server ignored `Range`, or `If-Range` detected a
-- * changed entity.
-+ * server ignored `Range` (or `If-Range` detected a changed entity) and the
-+ * transfer must restart over the same `.part`.
-  */
- export function validateResumeResponse(
-     reservation: ReservedPartialDownloadFile,
-@@ -58,52 +58,27 @@ export function validateResumeResponse(
-         return 0;
+@@ -107,10 +108,10 @@ export class PcLibrary {
+         return this.rescan();
      }
  
-+    if (status !== 206) {
-+        // Either the server ignored Range or If-Range detected that the
-+        // remote entity changed. The retained partial is unusable either way,
-+        // so restart from byte zero instead of failing the download.
-+        console.warn(
-+            `[Downloads] Restarting ${reservation.filename} from the beginning (resume request answered with HTTP ${status})`
-+        );
-+        return 0;
+-    /** Of a file of the list the disk still has, `null` for any other. */
++    /** Of a file of the list, `null` for any other. */
+     async pathOf(id: string): Promise<string | null> {
+-        const path = (await this.fileOf(id))?.path;
+-        return path && (await this.deps.there(path)) ? path : null;
++        const { files } = await this.deps.lastReading.read();
++        return files.find((file) => file.id === id)?.path ?? null;
+     }
+ 
+     async savePlace(
+@@ -122,36 +123,50 @@ export class PcLibrary {
+         const sound = [durationSeconds, positionSeconds].every(
+             (seconds) => Number.isFinite(seconds) && seconds >= 0
+         );
+-        if (!sound || !(await this.fileOf(id))) return;
++        if (!sound || (await this.pathOf(id)) === null) return;
+         await this.deps.places.update((places) => ({
+             ...places,
+             [id]: { at, durationSeconds, positionSeconds },
+         }));
+     }
+ 
+-    private async fileOf(id: string): Promise<FileOnDisk | undefined> {
+-        const { files } = await this.deps.lastReading.read();
+-        return files.find((file) => file.id === id);
++    stop(): void {
++        this.stopWatching?.();
++        this.stopWatching = null;
+     }
+ 
+     private readDisk(): Promise<void> {
+-        if (this.reading) return this.reading;
+-        const reading = this.readFolders().finally(() => {
++        this.reading ??= this.readFolders().finally(() => {
+             this.reading = null;
+-            this.readAt = Date.now();
+             this.deps.changed();
++            if (this.movedMeanwhile) this.readAgain();
+         });
+-        this.reading = reading;
+-        // A folder just added shows while its films are looked for.
+-        this.deps.changed();
+-        return reading;
++        return this.reading;
+     }
+ 
+     private async readFolders(): Promise<void> {
+-        const found = await this.deps.scan(await this.deps.folders.read());
++        this.movedMeanwhile = false;
++        const folders = await this.deps.folders.read();
++        this.stop();
++        // Heard before the reading: a film copied during it is not missed.
++        if (folders.length > 0) {
++            this.stopWatching = this.deps.watch(folders, () =>
++                this.readAgain()
++            );
++        }
++        const found = await this.deps.scan(folders);
+         await this.deps.lastReading.update((before) =>
+             withUnplugged(found, before)
+         );
++        this.read = true;
 +    }
 +
-     const contentRange = getHeaderValue(
-         headers as Record<string, unknown>,
-         'content-range'
-     );
-     const start = contentRange?.match(/^bytes\s+(\d+)-/i)?.[1];
--    if (status !== 206 || Number(start) === 0) {
--        console.warn(
--            `[Downloads] ${reservation.filename}: the resume request got the file from its beginning (HTTP ${status})`
--        );
--        return 0;
--    }
-     if (start === undefined || Number(start) !== resumeOffset) {
-         throw new Error('Server returned an invalid resume range');
++    private readAgain(): void {
++        if (this.reading) {
++            this.movedMeanwhile = true;
++            return;
++        }
++        void this.readDisk().catch(() => undefined);
      }
-     return resumeOffset;
- }
  
--/**
-- * `If-Range` was to say whether the film is still the one begun. A file sent
-- * from its beginning under another validator says no; so does another size,
-- * from a server that did not look at it. Neither proves it: two servers of one
-- * provider may date the same film differently, and a clip may have come before
-- * the film. The bytes tell. Under the same validator it is the same film, from
-- * a server that resumes nothing: asking again would change nothing.
-- */
--export function doubtsResumeValidator(
--    task: DownloadTask,
--    startsAt: number,
--    headers: unknown
--): boolean {
--    if (!task.resumeValidator) return false;
--    if (startsAt === 0) {
--        return getResponseValidator(headers) !== task.resumeValidator;
--    }
--    const total = getTotalBytes(headers, startsAt);
--    return total !== null && total !== (task.totalBytes ?? total);
--}
--
--/** A size already known, as long as the bytes have not reached it. */
--export function totalAhead(
--    total: number | null | undefined,
--    bytes: number
--): number | null {
--    return total != null && bytes < total ? total : null;
--}
--
- export function getResponseValidator(headers: unknown): string | null {
-     const headerMap = headers as Record<string, unknown>;
-     const etag = getHeaderValue(headerMap, 'etag');
-diff --git a/apps/electron-backend/src/app/events/database/download-resume.spec.ts b/apps/electron-backend/src/app/events/database/download-resume.spec.ts
-index 83360202d..4c2e64ba6 100644
---- a/apps/electron-backend/src/app/events/database/download-resume.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-resume.spec.ts
-@@ -160,108 +160,65 @@ describe('download resume validation', () => {
+     private async known(): Promise<PcLibraryContents> {
+@@ -184,20 +199,10 @@ export class PcLibrary {
+         file: FileOnDisk,
+         place: PcLibraryPlace | undefined
+     ): Promise<PcLibraryFile> {
+-        const { path, posterPath } = file;
+-        // Field by field: whatever else the reading knows stays on this PC.
++        const { path, posterPath, ...said } = file;
+         return {
+-            episode: file.episode,
+-            id: file.id,
+-            kind: file.kind,
+-            modifiedAt: file.modifiedAt,
++            ...said,
+             playsHere: playsInApp(path),
+-            season: file.season,
+-            seriesTitle: file.seriesTitle,
+-            sizeBytes: file.sizeBytes,
+-            title: file.title,
+-            tmdbId: file.tmdbId,
+-            year: file.year,
+             ...(posterPath
+                 ? { posterUrl: await this.deps.address(posterPath) }
+                 : {}),
+diff --git a/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts b/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts
+index e23d3140b..795b8cd50 100644
+--- a/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts
++++ b/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts
+@@ -123,8 +123,7 @@ describe('pcLibraryUpNext', () => {
+         const halfway = seriesOf(
+             episode('Lost', 1, 1, left(100, 10)),
+             episode('Lost', 1, 2, left(50, 20)),
+-            // Marked as not watched since.
+-            episode('Lost', 1, 3, left(0, 30))
++            episode('Lost', 1, 3)
          );
-         expect(harness.truncate).not.toHaveBeenCalled();
-     });
--    const film = (size: number, headers = {}, status = 200) => ({
--        data: Readable.from([Buffer.alloc(size, 'f')]),
--        headers: {
--            'content-length': String(size),
--            etag: '"etag-2"',
--            ...headers,
--        },
--        status,
--    });
--    const inPart = (size: number, range: string) =>
--        film(size, { 'content-range': `bytes ${range}` }, 206);
--    // The validator not confirmed, the film is asked again without it and its
--    // bytes decide. Another file never takes its place
--    // (download-retained-partial.spec.ts), unless a clip came before the film.
-+    // Another size keeps the partial (download-retained-partial.spec.ts),
-+    // unless it was the clip that came before the film.
-     it.each([
--        ['restarts', 'its size never known', 50, 'k', undefined, film, 4],
--        ['restarts', 'the clip begun before it', 50, 'k', 54, film, 600],
--        [
--            'restarts',
--            'the server resuming nothing',
--            300_000,
--            'f',
--            300_004,
--            film,
--            300_004,
--        ],
--        [
--            'restarts',
--            'the server calling it a part',
--            300_000,
--            'f',
--            300_004,
--            (size: number) => inPart(size, `0-${size - 1}/${size}`),
--            300_004,
--        ],
--        ['goes on', 'another server dating it', 50, 'f', 100, film, 100],
--        [
--            'goes on',
--            'another size said of its rest',
--            50,
--            'f',
--            100,
--            () => inPart(60, '50-109/110'),
--            110,
--        ],
-+        ['of an unknown size', 4, null],
-+        ['ten times as large', 600, 600],
-     ])(
--        '%s when a resume request does not confirm the validator, %s',
--        async (ends, _label, partialSize, byte, begunSize, first, size) => {
--            const answers = [
--                first(size),
--                // Longer than the window, the film is asked from an offset:
--                // the same server then answers the same.
--                partialSize > 50 ? first(size) : film(size),
--                film(size),
--            ];
-+        'restarts from byte zero when a resume request is answered with 200, %s',
-+        async (_label, size, totalBytes) => {
-             const harness = await setupResumeHarness({
-                 finalSize: size,
--                partialSize,
--                partialTail: Buffer.alloc(Math.min(partialSize, 262_144), byte),
--                responses: answers,
-+                partialSize: 50,
-+                response: {
-+                    data: Readable.from([Buffer.alloc(size)]),
-+                    headers: {
-+                        etag: '"etag-2"',
-+                        ...(totalBytes && {
-+                            'content-length': String(totalBytes),
-+                        }),
-+                    },
-+                    status: 200,
-+                },
-             });
-+            const consoleWarn = jest
-+                .spyOn(console, 'warn')
-+                .mockImplementation(() => undefined);
- 
--            harness.runtime.enqueueDownload(
--                createTask({
--                    filePath: '/downloads/movie.mp4',
--                    resumeValidator: '"etag-1"',
--                    totalBytes: begunSize,
--                })
--            );
--            await waitForStatus(harness.set, 'completed');
-+            try {
-+                harness.runtime.enqueueDownload(
-+                    createTask({
-+                        filePath: '/downloads/movie.mp4',
-+                        resumeValidator: '"etag-1"',
-+                        totalBytes: 54,
-+                    })
-+                );
-+                await waitForStatus(harness.set, 'completed');
- 
--            const kept = ends === 'goes on' ? partialSize : 0;
--            expect(harness.createWriteStream).toHaveBeenLastCalledWith(
--                '/downloads/movie.mp4.part',
--                { flags: kept ? 'a' : 'w' }
--            );
--            expect(Buffer.concat(harness.writtenChunks)).toHaveLength(
--                size - kept
--            );
--            expect(harness.set).toHaveBeenCalledWith(
--                expect.objectContaining(
--                    kept
--                        ? { status: 'completed', totalBytes: size }
--                        : {
--                              bytesDownloaded: 0,
--                              resumeValidator: '"etag-2"',
--                              totalBytes: size,
--                          }
--                )
--            );
--            expect(
--                harness.requestWithValidatedRedirects.mock.calls[1][1].headers
--            ).not.toHaveProperty('If-Range');
--            // Left open, it would keep the account's place.
--            expect(answers[0].data.destroyed).toBe(true);
--            expect(harness.set).not.toHaveBeenCalledWith(
--                expect.objectContaining({ status: 'failed' })
--            );
--            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-+                expect(harness.createWriteStream).toHaveBeenCalledWith(
-+                    '/downloads/movie.mp4.part',
-+                    { flags: 'w' }
-+                );
-+                expect(harness.set).toHaveBeenCalledWith(
-+                    expect.objectContaining({
-+                        bytesDownloaded: 0,
-+                        resumeValidator: '"etag-2"',
-+                        totalBytes,
-+                    })
-+                );
-+                expect(harness.set).not.toHaveBeenCalledWith(
-+                    expect.objectContaining({ status: 'failed' })
-+                );
-+                expect(
-+                    harness.removePartialDownloadFile
-+                ).not.toHaveBeenCalled();
-+            } finally {
-+                consoleWarn.mockRestore();
-+            }
-         }
-     );
--    it('fails the transfer, the partial kept, when the 206 response starts at the wrong offset', async () => {
-+    it('fails the transfer when the 206 response starts at the wrong offset', async () => {
-         const body = new PassThrough();
-         body.write('rest');
-         const harness = await setupResumeHarness({
-@@ -269,7 +226,7 @@ describe('download resume validation', () => {
-             partialSize: 50,
-             response: {
-                 data: body,
--                headers: { 'content-range': 'bytes 10-53/54' },
-+                headers: { 'content-range': 'bytes 0-53/54' },
-                 status: 206,
-             },
-         });
-@@ -289,12 +246,10 @@ describe('download resume validation', () => {
- 
-             expect(harness.set).toHaveBeenCalledWith(
-                 expect.objectContaining({
--                    bytesDownloaded: 50,
-                     errorMessage: 'Server returned an invalid resume range',
-                     status: 'failed',
-                 })
-             );
--            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-             expect(body.destroyed).toBe(true);
-         } finally {
-             consoleError.mockRestore();
-diff --git a/apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts b/apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts
-index 3d4320399..a8c1d59f6 100644
---- a/apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts
-@@ -6,7 +6,6 @@ import {
-     waitForStatus as waitForResumeStatus,
-     type ResumeHarness,
-     type ResumeHarnessOptions,
--    type ResumeHarnessResponse,
- } from './download-resume.test-helpers';
- 
- describe('retained completed partials', () => {
-@@ -227,8 +226,7 @@ describe('partials kept when the disk refuses the writing', () => {
-     });
- 
-     async function downloadOnto(
--        /** Asked more than once, a film needs a new one each time. */
--        disk: Writable | (() => Writable),
-+        disk: Writable,
-         options: Partial<ResumeHarnessOptions>,
-         task: Partial<DownloadTask> = {},
-         /** The disk was unplugged: what reading its file answers then. */
-@@ -245,9 +243,7 @@ describe('partials kept when the disk refuses the writing', () => {
-             },
-             ...options,
-         });
--        harness.createWriteStream.mockImplementation(() =>
--            typeof disk === 'function' ? disk() : disk
--        );
-+        harness.createWriteStream.mockReturnValue(disk);
-         const fs = await import('node:fs');
-         (fs.existsSync as jest.Mock).mockImplementation(
-             (path: string) => !sizeOnceUnplugged && path === '/downloads'
-@@ -718,11 +714,6 @@ describe('partials kept when the disk refuses the writing', () => {
-         headers: { 'content-length': String(length), ...(etag && { etag }) },
-         status: 200,
-     });
--    const part = (length: number, range: string) => ({
--        ...other(length),
--        headers: { 'content-range': range },
--        status: 206,
--    });
-     const endsBefore = {
-         requestError: Object.assign(
-             new Error('Request failed with status code 416'),
-@@ -746,93 +737,32 @@ describe('partials kept when the disk refuses the writing', () => {
-         data: Readable.from(cutOnceWhole(), { objectMode: false }),
-     });
-     const had = (length: number, byte = 'k') => Buffer.alloc(length, byte);
--    it.each<
--        [
--            string,
--            string | null,
--            Buffer,
--            (asked: number) => ResumeHarnessResponse,
--            boolean?,
--        ]
--    >([
-+    it.each([
-         // Hardly begun, it is no reason to save the clip as the film.
-         ['a shorter file', '"etag-disk"', had(2), () => other(30, '"new"')],
-         ['a longer file', '"etag-disk"', had(40), () => other(200, '"new"')],
--        [
--            'a file of an unsaid size',
--            '"etag-disk"',
--            had(40),
--            () => ({ ...other(30), headers: {} }),
--        ],
--        [
--            'a shorter file, said to be its rest,',
--            '"etag-disk"',
--            had(40),
--            () => part(30, 'bytes 0-29/30'),
--        ],
--        // `If-Range` not looked at: it would go after the film's bytes.
--        [
--            'the rest of a longer file',
--            '"etag-disk"',
--            had(40),
--            (asked: number) =>
--                asked > 1 ? other(200) : part(160, 'bytes 40-199/200'),
--        ],
-         [
-             'a file that ends before it',
-             '"etag-disk"',
-             had(40),
-             () => endsBefore,
-         ],
--        // Sent whole to who asks for the rest: nothing to compare it with.
--        [
--            'a shorter file, from its beginning,',
--            null,
--            had(300_000),
--            () => other(30),
--        ],
-         // Without a validator, its bytes are compared with the film's first.
-         ['a file of other bytes', null, had(40), () => other(30)],
-         ['a file cut from the same bytes', null, had(40, 'r'), () => other(30)],
-         ['a whole shorter file, then a reset,', null, had(40, 'r'), reset],
--        // The film's size is not forgotten before the bytes are compared: any
--        // file could then take its place.
--        [
--            'a longer file that hides its size',
--            null,
--            had(40),
--            () => part(200, 'bytes 0-199/*'),
--        ],
--        // Nor when the byte after them was asked, to know if the film ends.
--        [
--            'the rest of a shorter file, then its beginning,',
--            null,
--            had(40),
--            (asked: number) =>
--                asked > 1 ? other(60) : part(20, 'bytes 40-59/60'),
--            true,
--        ],
-     ])(
-         'keeps a film begun earlier when %s comes in its place',
--        async (_label, resumeValidator, onDisk, answers, probeEof = false) => {
--            const responses: ResumeHarnessResponse[] = [1, 2, 3, 4].map(
--                (asked) => answers(asked)
--            );
--            // Its validator not confirmed, or more bytes after its own, the
--            // film is asked again without it; refused then, it is asked like
--            // one that was coming.
--            const askedAgain =
--                probeEof || (!!resumeValidator && 'data' in responses[0]);
--            const requests = askedAgain ? 4 : 1;
--            const totalBytes = onDisk.length + 60;
-+        async (_label, resumeValidator, onDisk, answers) => {
-+            const response = answers();
-             const { failed, harness } = await downloadOnto(
--                soundDisk,
-+                soundDisk(),
-                 {
-                     partialSize: onDisk.length,
-                     partialTail: onDisk,
--                    responses,
-+                    response,
-                 },
--                { ...begun, probeEof, resumeValidator, totalBytes }
-+                { ...begun, resumeValidator }
-             );
- 
-             expect(harness.createWriteStream).not.toHaveBeenCalledWith(
-@@ -842,18 +772,16 @@ describe('partials kept when the disk refuses the writing', () => {
-             expect(harness.truncate).not.toHaveBeenCalled();
-             expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-             // Left open, it would keep the account's place.
--            for (const response of responses.slice(0, requests)) {
--                expect(response).not.toHaveProperty('data.destroyed', false);
--            }
-+            expect(response).not.toHaveProperty('data.destroyed', false);
-             expect(failed).toMatchObject({
-                 bytesDownloaded: onDisk.length,
-                 errorMessage: expect.stringContaining('DOWNLOAD_ANOTHER_FILE'),
-                 filePath: '/downloads/movie.mp4',
--                resumeValidator: askedAgain ? null : resumeValidator,
--                totalBytes,
-+                resumeValidator,
-+                totalBytes: 100,
-             });
-             expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
--                requests
-+                1
-             );
-         }
-     );
-diff --git a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
-index c10e4d991..01969c3f8 100644
---- a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
-+++ b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
-@@ -3,7 +3,7 @@ import {
-     type ReservedPartialDownloadFile,
- } from './download-file-path';
- import { SlowConnectionError } from './download-slow-relaunch';
--import type { DownloadTask, TransferProgress } from './download-task';
-+import type { TransferProgress } from './download-task';
- 
- /**
-  * Log transfer failures by message only: a raw AxiosError dumps its request
-@@ -151,22 +151,6 @@ export function toRefusedTransfer(
-     );
+         expect(pcLibraryUpNext(halfway)).toMatchObject({
+             episode: { episode: 2 },
+diff --git a/libs/portal/shared/util/src/lib/pc-library-titles.ts b/libs/portal/shared/util/src/lib/pc-library-titles.ts
+index 9bc4cd068..a12f24597 100644
+--- a/libs/portal/shared/util/src/lib/pc-library-titles.ts
++++ b/libs/portal/shared/util/src/lib/pc-library-titles.ts
+@@ -246,19 +246,11 @@ function lastNumber({ episodes }: PcLibrarySeason): number | undefined {
+     return episodes[episodes.length - 1].episode;
  }
  
--/**
-- * The answer settles nothing: the film is asked again, the bytes on the disk
-- * kept. Its size stays known, or any other file could take its place; never
-- * N/N, which would pass for a whole film.
-- */
--export function toAskAgain(
--    task: DownloadTask,
--    retainedBytes: number
--): TruncatedTransferError {
--    if (task.totalBytes === retainedBytes) task.totalBytes = null;
--    return new TruncatedTransferError({
--        bytesDownloaded: retainedBytes,
--        totalBytes: task.totalBytes ?? null,
--    });
--}
--
- export type RangeNotSatisfiableAction = 'complete' | 'restart' | 'retain';
- 
- /**
-diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
-index 866839e38..79e948359 100644
---- a/apps/electron-backend/src/app/events/database/download-transfer.ts
-+++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
-@@ -26,14 +26,12 @@ import {
- } from './download-overlap';
- import {
-     acceptsByteRanges,
--    doubtsResumeValidator,
-     getIndeterminateRangeEnd,
-     getResponseValidator,
-     getResumeOffset,
-     getTotalBytes,
-     getTransferHeaders,
-     getUnsatisfiedRangeTotal,
--    totalAhead,
-     validateResumeResponse,
- } from './download-resume-validation';
- import type {
-@@ -52,7 +50,6 @@ import {
-     getNetworkErrorCode,
-     isRangeNotSatisfiable,
-     isRetainableNetworkCode,
--    toAskAgain,
-     toRefusedTransfer,
-     toRetainedInterruption,
-     TruncatedTransferError,
-@@ -107,9 +104,6 @@ export async function transferToPartialFile(
-     if (task.cancelRequested || task.pauseRequested) {
-         abortController.abort();
-     }
--    /** Whatever the answer was, it says nothing against the bytes kept. */
--    const refused = (error: unknown) =>
--        toRefusedTransfer(error, retainedOffset, task.totalBytes) ?? error;
-     const restartFromScratch = async (
-         answeredBytes: number | null,
-         reason = 'retained partial does not match the server content'
-@@ -164,15 +158,24 @@ export async function transferToPartialFile(
-                 };
-             }
-             if (action === 'retain') {
--                throw toAskAgain(task, retainedOffset);
-+                task.totalBytes = null;
-+                throw new TruncatedTransferError({
-+                    bytesDownloaded: retainedOffset,
-+                    totalBytes: null,
-+                });
-             }
-             // The remote entity shrank below the resume offset: a
-             // representation change, not a transport failure. Restart against
-             // the current entity instead of deleting the partial as a
-             // generic failure.
--            return restartFromScratch(confirmedTotal, 'a shorter file');
-+            return restartFromScratch(
-+                confirmedTotal,
-+                'the resume range is beyond the server content'
-+            );
+-/** One marked as not watched, or opened for a second, moves nothing. */
+ function lastWatched({ seasons }: PcLibrarySeries): PcLibraryFile | undefined {
+     let last: PcLibraryFile | undefined;
+     for (const { episodes } of seasons) {
+         for (const file of episodes) {
+-            const position = pcLibraryPosition(file.place);
+-            if (
+-                (file.place?.at ?? 0) > (last?.place?.at ?? 0) &&
+-                (isPortalPlaybackInProgress(position) ||
+-                    isPortalPlaybackWatched(position))
+-            ) {
+-                last = file;
+-            }
++            if ((file.place?.at ?? 0) > (last?.place?.at ?? 0)) last = file;
          }
--        throw refused(error);
-+        throw (
-+            toRefusedTransfer(error, retainedOffset, task.totalBytes) ?? error
-+        );
      }
- 
-     const readable = response.data;
-@@ -207,32 +210,25 @@ export async function transferToPartialFile(
-         }
-     } catch (error) {
-         abandonAnswer(readable);
--        throw refused(error);
-+        throw error;
-     }
-     task.hasPlace = true;
- 
--    const responseTotal = getTotalBytes(response.headers, effectiveOffset);
--    if (
--        retainedOffset > 0 &&
--        doubtsResumeValidator(task, effectiveOffset, response.headers)
--    ) {
--        // Asked again without it: the overlap is compared, and the film goes
--        // on, starts over or is refused on its bytes.
--        abandonAnswer(readable);
--        task.resumeValidator = null;
--        throw toAskAgain(task, retainedOffset);
--    }
-     if (probingEof && effectiveOffset === resumeOffset) {
-         // The EOF probe found MORE bytes at the offset the previous verified
-         // replay treated as the end. They cannot be appended without a fresh
-         // overlap proof, so retire this response and let the next attempt
--        // resume through the ordinary rewound verification. Nor do they say
--        // the film's size, when it was known: it may be another file.
-+        // resume through the ordinary rewound verification.
-         abandonAnswer(readable);
--        task.totalBytes ??= responseTotal;
--        throw toAskAgain(task, retainedOffset);
-+        const probeTotal = getTotalBytes(response.headers, effectiveOffset);
-+        task.totalBytes = probeTotal;
-+        throw new TruncatedTransferError({
-+            bytesDownloaded: retainedOffset,
-+            totalBytes: probeTotal,
-+        });
-     }
- 
-+    const responseTotal = getTotalBytes(response.headers, effectiveOffset);
-     const appendsToRetained = effectiveOffset > 0 || verifyOverlap;
-     if (!appendsToRetained && retainedOffset > 0) {
-         refuseAnotherFile(task, responseTotal, retainedOffset, readable);
-@@ -250,18 +246,21 @@ export async function transferToPartialFile(
-     const indeterminateEnd = getIndeterminateRangeEnd(response.headers);
-     const indeterminateRange =
-         responseTotal === null && indeterminateEnd !== null;
--    const begunTotal = totalAhead(task.totalBytes, retainedOffset);
-     // A carried total is dropped the moment ANY evidence contradicts it: the
-     // bytes already on disk reaching it, or this response's advertised range
-     // extending past it — waiting for the bytes to arrive would leave a
-     // pause/exit window in which an N/N row lets the completed-partial
-     // shortcut finalize a truncated file.
--    // STRICTLY below: an indeterminate range that can even REACH the carried
--    // total could leave an N/N row (mid-stream pause included) for the
--    // completed-partial shortcut, though `/*` withheld the total.
--    const carriedTotal = appendsToRetained
--        ? totalAhead(begunTotal, indeterminateEnd ?? 0)
--        : null;
-+    const carriedTotal =
-+        appendsToRetained &&
-+        task.totalBytes != null &&
-+        retainedOffset < task.totalBytes &&
-+        // STRICTLY below: an indeterminate range that can even REACH the
-+        // carried total could leave an N/N row (mid-stream pause included)
-+        // for the completed-partial shortcut, though `/*` withheld the total.
-+        (indeterminateEnd === null || indeterminateEnd < task.totalBytes)
-+            ? task.totalBytes
-+            : null;
-     const totalBytes = responseTotal ?? carriedTotal;
-     // Completion decisions use only what THIS response proves: its own total,
-     // or the end of its advertised indeterminate range. A carried total can
-@@ -292,13 +291,10 @@ export async function transferToPartialFile(
-     // Like the validator, the response's total stays uncommitted (task and
-     // row) until the complete overlap has matched: a persisted total equal to
-     // the unverified partial's size would let the completed-partial shortcut
--    // finalize unproven bytes after a pause, crash, or retained failure. Until
--    // then the size already known holds, whatever this response says: it may be
--    // another file, which could take the film's place were it forgotten. Never
--    // N/N: nothing is appended yet.
-+    // finalize unproven bytes after a pause, crash, or retained failure.
-     const provenTotal = () =>
-         overlapVerifier && !overlapVerifier.isComplete()
--            ? begunTotal
-+            ? carriedTotal
-             : totalBytes;
-     task.totalBytes = provenTotal();
-     // Reported progress never drops below what the .part already holds: the
+     return last;

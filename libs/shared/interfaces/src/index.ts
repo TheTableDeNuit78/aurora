@@ -150,6 +150,7 @@ export * from './lib/playback-cut';
 export * from './lib/account-stream.util';
 export * from './lib/relay-start-name';
 export * from './lib/local-film.util';
+export * from './lib/pc-library';
 export * from './lib/aurora-catalog';
 export * from './lib/aurora-recent';
 export * from './lib/shared-app-settings';

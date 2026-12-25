@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
+index b717dddd8..8518e3452 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
+@@ -72,7 +72,7 @@ export class PcLibrary {
+ 
+     /** What is known at once; read again behind it when it is older. */
+     async contents(maxAgeMs = 5_000): Promise<PcLibraryContents> {
+-        if (!this.reading && Date.now() - this.readAt > maxAgeMs) {
++        if (!this.reading && this.readAt < 0) {
+             void this.readDisk().catch((error: unknown) =>
+                 console.error('[Mes fichiers] The disk was not read:', error)
+             );

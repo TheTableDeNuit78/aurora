@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-    CATALOG_HEADER_BLOCK,
-    readCatalogHeaderLine,
-    watchCatalogHeaderLine,
-} from './catalog-header-line';
+import { CATALOG_HEADER_BLOCK } from './catalog-header-line';
 
 type Callback = (entries: Partial<ResizeObserverEntry>[]) => void;
 
@@ -56,7 +52,15 @@ function page(withHeader = true) {
 }
 
 describe('the line the cards scroll under: the header’s real bottom (4-12)', () => {
-    beforeEach(() => {
+    let readCatalogHeaderLine: typeof import('./catalog-header-line').readCatalogHeaderLine;
+    let watchCatalogHeaderLine: typeof import('./catalog-header-line').watchCatalogHeaderLine;
+
+    beforeEach(async () => {
+        // The heights read live as long as the app does: another test's would
+        // already be on the page here, whatever order they are played in.
+        jest.resetModules();
+        ({ readCatalogHeaderLine, watchCatalogHeaderLine } =
+            await import('./catalog-header-line'));
         FakeObserver.last = null;
         jest.useFakeTimers();
     });
@@ -64,32 +68,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
 
     /** The frame is drawn: what waited for it runs. */
     const drawn = () => jest.runOnlyPendingTimers();
-
-    it('writes the header’s border-box height on its scroller once drawn, as it changes', () => {
-        const { scroller, lead, header } = page();
-        watchCatalogHeaderLine(lead, 'vod', Observer);
-
-        const observer = FakeObserver.last as FakeObserver;
-        expect(observer.observed).toEqual([
-            { target: header, options: { box: 'border-box' } },
-        ]);
-        observer.resize(97.5);
-        // Not in the frame that opens the page: it would be restyled twice.
-        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).not.toBe(
-            '97.5px'
-        );
-        drawn();
-        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
-            '97.5px'
-        );
-        // The toolbar back on one row: the line follows, the last height read.
-        observer.resize(80);
-        observer.resize(68);
-        drawn();
-        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
-            '68px'
-        );
-    });
 
     // 5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5
     it('gives the next page that line before its first layout, with nothing left to write', () => {
@@ -219,6 +197,33 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
         drawn();
         expect(observer.disconnected).toBe(true);
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe('');
+    });
+
+    // After two tests that read 97.5 too, on purpose: none of it is left here.
+    it('writes the header’s border-box height on its scroller once drawn, as it changes', () => {
+        const { scroller, lead, header } = page();
+        watchCatalogHeaderLine(lead, 'vod', Observer);
+
+        const observer = FakeObserver.last as FakeObserver;
+        expect(observer.observed).toEqual([
+            { target: header, options: { box: 'border-box' } },
+        ]);
+        observer.resize(97.5);
+        // Not in the frame that opens the page: it would be restyled twice.
+        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).not.toBe(
+            '97.5px'
+        );
+        drawn();
+        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
+            '97.5px'
+        );
+        // The toolbar back on one row: the line follows, the last height read.
+        observer.resize(80);
+        observer.resize(68);
+        drawn();
+        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
+            '68px'
+        );
     });
 
     it('watches nothing without a header, or without ResizeObserver', () => {

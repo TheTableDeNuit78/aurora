@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
+index b717dddd8..dd3212a87 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
+@@ -110,7 +110,7 @@ export class PcLibrary {
+     /** Of a file of the list the disk still has, `null` for any other. */
+     async pathOf(id: string): Promise<string | null> {
+         const path = (await this.fileOf(id))?.path;
+-        return path && (await this.deps.there(path)) ? path : null;
++        return path ?? null;
+     }
+ 
+     async savePlace(
