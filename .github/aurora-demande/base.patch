@@ -1,492 +1,401 @@
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-index f333f3b9..f4a5c423 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts
-@@ -1,29 +1,16 @@
--import { NgTemplateOutlet } from '@angular/common';
--import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
-+import { signal } from '@angular/core';
- import { ComponentFixture, TestBed } from '@angular/core/testing';
--import { MatSnackBar } from '@angular/material/snack-bar';
- import { provideRouter } from '@angular/router';
- import { TranslateModule } from '@ngx-translate/core';
- import { SettingsStore } from '@iptvnator/services';
- import {
--    type CoverSize,
-     DASHBOARD_RAIL_DEFAULT_ORDER,
-     DEFAULT_DASHBOARD_RAILS_SETTINGS,
- } from '@iptvnator/shared/interfaces';
--import { DialogService, PosterTwins } from '@iptvnator/ui/components';
--import {
--    DashboardDataService,
--    DashboardRecommendationsService,
--    DashboardTrendingService,
--    DashboardUpcomingService,
--} from '@iptvnator/workspace/dashboard/data-access';
--import {
--    WORKSPACE_SHELL_ACTIONS,
--    WorkspaceScrollMemoryService,
--} from '@iptvnator/workspace/shell/util';
-+import { PosterTwins } from '@iptvnator/ui/components';
-+import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
- import { readFileSync } from 'node:fs';
- import { resolve } from 'node:path';
--import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
- import {
-     DASHBOARD_RAIL_COVERS,
-     DASHBOARD_RAIL_STEPS,
-@@ -33,8 +20,6 @@ import {
-     DashboardRailCard,
-     DashboardRailComponent,
- } from './dashboard-rail.component';
--import { DASHBOARD_RAIL_ROWS } from './dashboard-rails-below';
--import { WorkspaceDashboardRailsComponent } from './workspace-dashboard-rails.component';
- 
- const film = (id: number, more: Partial<DashboardRailCard> = {}) =>
-     ({
-@@ -55,8 +40,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-     let frames: FrameRequestCallback[];
-     const rowOrder = signal([...DASHBOARD_RAIL_DEFAULT_ORDER]);
-     const rowSwitches = signal({ ...DEFAULT_DASHBOARD_RAILS_SETTINGS });
--    const covers = signal<CoverSize>('medium');
--    const favorites = signal<object[]>([]);
-     const width = window.innerWidth;
-     const observers = globalThis as unknown as { ResizeObserver: unknown };
-     const resizeObserver = observers.ResizeObserver;
-@@ -75,9 +58,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-             disconnect = jest.fn();
-         };
-         setWidth(1024);
--        rowOrder.set([...DASHBOARD_RAIL_DEFAULT_ORDER]);
--        rowSwitches.set({ ...DEFAULT_DASHBOARD_RAILS_SETTINGS });
--        covers.set('medium');
-         await TestBed.configureTestingModule({
-             imports: [DashboardRailComponent, TranslateModule.forRoot()],
-             providers: [
-@@ -86,22 +66,13 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-                     provide: SettingsStore,
-                     useValue: {
-                         stripCountryPrefix: signal(false),
--                        coverSize: covers,
-+                        coverSize: signal('medium'),
-                         dashboardRailOrder: rowOrder,
-                         dashboardRails: rowSwitches,
-                     },
-                 },
--                ...homeProviders(),
-             ],
--        })
--            .overrideComponent(WorkspaceDashboardRailsComponent, {
--                set: {
--                    imports: [NgTemplateOutlet, TranslateModule],
--                    providers: [],
--                    schemas: [NO_ERRORS_SCHEMA],
--                },
--            })
--            .compileComponents();
-+        }).compileComponents();
-     });
- 
-     afterEach(() => {
-@@ -113,58 +84,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-         setWidth(width);
-     });
- 
--    /** What the page itself reads: one saved film, one new, one new series. */
--    function homeProviders() {
--        const title = (id: number, type: 'movie' | 'series') => ({
--            id,
--            xtream_id: id,
--            title: `Title ${id}`,
--            type,
--            playlist_id: 'p1',
--            playlist_name: 'Portal',
--            category_id: '1',
--            added_at: '2026-12-01',
--            source: 'xtream',
--        });
--        favorites.set([title(1, 'movie')]);
--        const known: Record<string, unknown> = {
--            globalFavoriteItems: favorites,
--            xtreamRecentlyAddedMovies: signal([title(2, 'movie')]),
--            xtreamRecentlyAddedSeries: signal([title(3, 'series')]),
--            playlists: signal([{}]),
--            xtreamPlaylistCount: signal(1),
--            globalFavoritesLoading: signal(false),
--            globalRecentLoading: signal(false),
--            xtreamRecentlyAddedLoading: signal(false),
--        };
--        // Whatever else it asks: an empty list, and what it loads is loaded.
--        const data = new Proxy(known, {
--            get: (from, name) => from[name as string] ?? (() => []),
--        });
--        const none = {
--            isAvailable: false,
--            loading: () => false,
--            items: () => [],
--            answers: [],
--        };
--        return [
--            { provide: DashboardDataService, useValue: data },
--            { provide: DashboardTrendingService, useValue: none },
--            { provide: DashboardRecommendationsService, useValue: none },
--            { provide: DashboardUpcomingService, useValue: none },
--            {
--                provide: DashboardLiveEpgPresenter,
--                useValue: {
--                    connect: jest.fn(),
--                    enrich: (items: unknown) => items,
--                },
--            },
--            ...[MatSnackBar, DialogService, WORKSPACE_SHELL_ACTIONS].map(
--                (provide) => ({ provide, useValue: {} })
--            ),
--        ];
--    }
--
-     function setWidth(value: number): void {
-         Object.defineProperty(window, 'innerWidth', {
-             configurable: true,
-@@ -344,12 +263,7 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-         }
- 
-         /** A visit: the row stood `top` px down the page, itself scrolled. */
--        function visit(
--            testId: string,
--            top: number,
--            scrolled = 0,
--            tall = 300
--        ): void {
-+        function visit(testId: string, top: number, scrolled = 0): void {
-             const fixture = TestBed.createComponent(DashboardRailComponent);
-             page.append(host(fixture));
-             fixture.componentRef.setInput('label', 'Films');
-@@ -365,10 +279,7 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-                 [
-                     {
-                         target: host(fixture),
--                        boundingClientRect: {
--                            top: pageTop + top,
--                            bottom: pageTop + top + tall,
--                        },
-+                        boundingClientRect: { top: pageTop + top },
-                     } as unknown as IntersectionObserverEntry,
-                 ],
-                 {} as IntersectionObserver
-@@ -442,101 +353,6 @@ describe('the cards a row builds first (5-ACCUEIL-F4)', () => {
-             visit('resume', 2000);
-             expect(cards(row(FILMS, 'resume', true))).toHaveLength(24);
-         });
--
--        // The lock of the cause: with one card, a row under the window still
--        // built its title, its buttons and its menu before the first image.
--        describe('on the page itself (5-ACCUEIL-RANGEES-SOUS-L-ECRAN-PAS-BATIES-F5)', () => {
--            const SAVED = 'dashboard-favorite-vod-rail';
--            const NEW_FILMS = 'dashboard-xtream-recently-added-rail';
--            const NEW_SERIES = 'dashboard-xtream-recent-series-rail';
--            const ALL = [SAVED, NEW_FILMS, NEW_SERIES];
--
--            /** Home, whose rows only tell their name; what each holds first. */
--            function home() {
--                const fixture = TestBed.createComponent(
--                    WorkspaceDashboardRailsComponent
--                );
--                fixture.detectChanges();
--                return fixture;
--            }
--            /** From the top: the name of a row, the height of an empty room. */
--            const held = (fixture: ComponentFixture<unknown>) =>
--                Array.from(
--                    host(fixture).querySelectorAll<
--                        HTMLElement & { testId?: string }
--                    >('lib-dashboard-rail, .rails-room')
--                ).map((part) => part.testId ?? part.style.height);
--
--            it('builds no row under the window before the first image, the room of each kept', () => {
--                visit(SAVED, 400);
--                visit(NEW_FILMS, 728);
--                visit(NEW_SERIES, 1056, 0, 340);
--                const fixture = home();
--                // Both rows of new titles hold one place: 728 to 1,396 px.
--                expect(held(fixture)).toEqual([SAVED, '668px']);
--
--                runFrame(fixture);
--                expect(held(fixture)).toEqual([SAVED, '668px']);
--
--                drawFirstImage(fixture);
--                expect(held(fixture)).toEqual(ALL);
--            });
--
--            it('builds a place at once when the window may show one of its rows', () => {
--                visit(NEW_FILMS, 699);
--                visit(NEW_SERIES, 1027);
--                expect(held(home())).toEqual(ALL);
--            });
--
--            it('counts from where a Back opens the page', () => {
--                visit(NEW_FILMS, 1500);
--                expect(held(home())).toEqual([SAVED, '300px']);
--                openingTop.mockReturnValue(900);
--                expect(held(home())).toEqual(ALL);
--            });
--
--            it('forgets the rooms once the covers are of another size', () => {
--                visit(NEW_FILMS, 728);
--                covers.set('small');
--                expect(held(home())).toEqual(ALL);
--            });
--
--            it('never takes away a row already built, seen under the window for the first time', () => {
--                const fixture = home();
--                const built = host(fixture).querySelector('lib-dashboard-rail');
--                visit(SAVED, 728);
--                favorites.update((items) => [...items]);
--                fixture.detectChanges();
--                expect(held(fixture)).toEqual(ALL);
--                expect(host(fixture).contains(built)).toBe(true);
--            });
--
--            it('knows every row of the page, each in its place', () => {
--                const page = readFileSync(
--                    resolve(
--                        __dirname,
--                        'workspace-dashboard-rails.component.html'
--                    ),
--                    'utf8'
--                );
--                const places = page.matchAll(
--                    /<ng-template #(\w+)>([\s\S]*?)<\/ng-template>/g
--                );
--                expect(
--                    Object.fromEntries(
--                        [...places].map(([, place, rows]) => [
--                            place,
--                            Array.from(
--                                rows.matchAll(
--                                    /testId\]?="'?(dashboard-[\w-]+-rail)'?"/g
--                                ),
--                                ([, id]) => id
--                            ),
--                        ])
--                    )
--                ).toEqual(DASHBOARD_RAIL_ROWS);
--            });
--        });
-     });
- 
-     it('leaves nothing behind when its page goes before the first image', () => {
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-index 33d86d39..29d897a9 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
-@@ -99,13 +99,10 @@ export class DashboardRailWindow {
-     private height = this.view?.innerHeight ?? 0;
-     private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
-     private readonly settings = inject(SettingsStore);
--    /** The rows' order, switches and covers `places` was noted under. */
-+    /** The rows' order and switches `tops` was noted under. */
-     private notedUnder: readonly unknown[] = [];
--    /** From the page's top to each row's two ends, in CSS pixels, by `testId`. */
--    private readonly places = new Map<
--        string,
--        { readonly top: number; readonly bottom: number }
--    >();
-+    /** From the page's top to each row's, in CSS pixels, by `testId`. */
-+    private readonly tops = new Map<string, number>();
-     private readonly rows = new Map<
-         Element,
-         { readonly page: Element; readonly id: () => string | null }
-@@ -152,45 +149,27 @@ export class DashboardRailWindow {
-      */
-     opensAbove(id: string | null): boolean {
-         this.forgetMovedRows();
--        const place = id === null ? undefined : this.places.get(id);
--        return place !== undefined && place.top >= this.openingBottom();
--    }
--
--    /**
--     * The room these rows took together at the last visit, once the window
--     * will open above them all; null when it may show one of them, or when
--     * none was ever seen laid out.
--     */
--    roomBelow(ids: readonly string[]): number | null {
--        this.forgetMovedRows();
--        const seen = ids
--            .map((id) => this.places.get(id))
--            .filter((place) => place !== undefined);
--        const top = Math.min(...seen.map((place) => place.top));
--        if (!seen.length || top < this.openingBottom()) return null;
--        return Math.max(...seen.map((place) => place.bottom)) - top;
--    }
--
--    private openingBottom(): number {
--        return this.scrollMemory.openingTop() + this.height;
-+        const top = id === null ? undefined : this.tops.get(id);
-+        return (
-+            top !== undefined &&
-+            top >= this.scrollMemory.openingTop() + this.height
-+        );
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
+index 6dd921aa..bad44e40 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
+@@ -1,7 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+-import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
+ import type { EpgProgram } from '@iptvnator/shared/interfaces';
+-import { HlsListAhead } from '@iptvnator/ui/playback';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+ import { sampleChannel } from './live-stream-layout-stubs.spec-data';
+@@ -15,7 +13,6 @@ describe('Direct asks « Compte plein » before the first start on an account',
+     const {
+         accountFull,
+         emptyList,
+-        knownToFail,
+         restoreElectron,
+         streamFailover,
+         xtreamStore,
+@@ -34,8 +31,7 @@ describe('Direct asks « Compte plein » before the first start on an account',
+         xtreamStore.constructStreamUrl.mockClear();
+         xtreamStore.addRecentItem.mockClear();
+         accountFull.confirmStart.mockClear();
+-        const page: HTMLElement = fixture.nativeElement;
+-        return { component: fixture.componentInstance, next, page };
++        return { component: fixture.componentInstance, next };
      }
+ 
+     it('zaps at once, without asking, while a player of this app reads this account', () => {
+@@ -66,66 +62,6 @@ describe('Direct asks « Compte plein » before the first start on an account',
+         expect(accountFull.confirmStart).not.toHaveBeenCalled();
+     });
+ 
+-    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
+-        const { component, next, page } = open();
+-        const list = (id: number) => `http://demo.example/${id}.m3u8`;
+-        Object.assign(TestBed.inject(XtreamUrlService), {
+-            constructLiveUrl: (_account: unknown, id: number) => list(id),
+-        });
+-        const ask = jest
+-            .spyOn(TestBed.inject(HlsListAhead), 'ask')
+-            .mockImplementation(() => undefined);
+-        // What the column and the guide write on each of their channels.
+-        const row = document.createElement('div');
+-        row.innerHTML =
+-            '<button class="channel-content"><b></b></button>' +
+-            '<button class="favorite-button"></button>' +
+-            // The player's « previous channel » names its own.
+-            `<button class="previous" data-live-channel="${next.xtream_id}">`;
+-        page.append(row);
+-        const asked = (
+-            id: number,
+-            { on = 'b', button = 0, pointerType = 'mouse' } = {}
+-        ) => {
+-            ask.mockClear();
+-            row.dataset['liveChannel'] = String(id);
+-            row.querySelector(on)?.dispatchEvent(
+-                Object.assign(
+-                    new MouseEvent('pointerdown', { bubbles: true, button }),
+-                    { pointerType }
+-                )
+-            );
+-            return ask.mock.calls.flat();
+-        };
+-        const id = next.xtream_id;
+-        const account = xtreamStore.currentPlaylist();
+-
+-        // Nothing plays: « Compte plein » is asked first.
+-        expect(asked(id)).toEqual([]);
+-        component.playLive(sampleChannel, true);
+-        expect(asked(id)).toEqual([list(id)]);
+-        // The channel playing, its star, another button, a finger.
+-        expect(asked(sampleChannel.xtream_id)).toEqual([]);
+-        expect(asked(id, { on: '.favorite-button' })).toEqual([]);
+-        expect(asked(id, { button: 2 })).toEqual([]);
+-        expect(asked(id, { pointerType: 'touch' })).toEqual([]);
+-        expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
+-        // Someone else has the account; a header is set before the stream.
+-        accountFull.holds.mockReturnValue(false);
+-        expect(asked(id)).toEqual([]);
+-        accountFull.holds.mockReturnValue(true);
+-        xtreamStore.currentPlaylist.set({
+-            ...account,
+-            userAgent: 'TV',
+-        } as typeof account);
+-        expect(asked(id)).toEqual([]);
+-        xtreamStore.currentPlaylist.set(account);
+-        expect(asked(id)).toEqual([list(id)]);
+-        // It just failed: another version may start in its place.
+-        knownToFail(id);
+-        expect(asked(id)).toEqual([]);
+-    });
+-
+     it('never asks when the click only selects the channel', () => {
+         accountFull.holds.mockReturnValue(false);
+         const { component } = open();
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts
+index 7938513a..eedd5c6b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts
+@@ -50,7 +50,6 @@ describe('Direct goes back to the previous channel', () => {
+ 
+         const recall = player.injector.get(PLAYER_CHANNEL_RECALL);
+         expect(recall.previousName()).toBe('Channel 101');
+-        expect(recall.previousId?.()).toBe(sampleChannel.xtream_id);
+     });
+ 
+     it('zaps back on ⌫, and back again on a second ⌫', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 866fe466..2ebfa99d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -137,7 +137,6 @@ import {
+ } from '@iptvnator/playback/util';
+ import { AccountFullCheckService } from '../account-full/account-full-check.service';
+ import { askPlaceAhead } from '../account-full/ask-place-ahead';
+-import { askListAhead } from './ask-list-ahead';
+ import { injectHeldAside, keepSelectionThroughAside } from './live-page-return';
+ import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+ import { LiveStartSlowNotice } from './live-start-slow-notice';
+@@ -730,12 +729,6 @@ export class LiveStreamLayoutComponent
+             startable: signal(true),
+             channels: true,
+         });
+-        // The next channel's list, as the button goes down on it.
+-        askListAhead({
+-            playing: () =>
+-                this.activePlayback()?.isLive ? this.activeLiveItemId() : null,
+-            failed: (id) => this.liveStarts.failed(id),
+-        });
+         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
+         // direct, je clique sur un direct et que je fais bouton de souris,
+         // bah, ça me remet dans le direct et non pas dans Serie ou autre »):
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+index 1e569130..9b1ba065 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+@@ -82,8 +82,6 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
+             : null;
+     });
+ 
+-    readonly previousId = computed(() => this.previous()?.xtream_id ?? null);
+-
+     /** Direct's way to tune a channel. */
+     tuneWith(tune: (channel: XtreamLiveChannelItem) => void): void {
+         this.tune = tune;
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+index ffb72870..5d4eea62 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+@@ -29,7 +29,6 @@
+                     trackBy: trackBy;
+                     templateCacheSize: 0
+                 "
+-                [attr.data-live-channel]="item.xtream_id"
+                 [name]="item.title || item.name || ''"
+                 [logo]="item.stream_icon ?? item.poster_url"
+                 [selected]="
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+index 47b9022f..8bc34cc3 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+@@ -1014,9 +1014,8 @@ describe('PortalChannelsListComponent', () => {
+         fixture.detectChanges();
+         await fixture.whenStable();
+         fixture.detectChanges();
+-        // Found by what Direct reads as the button goes down (`askListAhead`).
+         const channelRow = fixture.debugElement
+-            .query(By.css('app-channel-list-item[data-live-channel="50"]'))
++            .query(By.directive(ChannelListItemComponent))
+             .injector.get(ChannelListItemComponent);
+         expect(virtualScroll.itemSize).toBe(52);
+         expect(channelRow.showEpg()).toBe(false);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index b6717ed3..9eeea0e3 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -3,7 +3,6 @@
+         class="epg-guide-row__channel"
+         role="button"
+         data-epg-guide-grid
+-        [attr.data-live-channel]="channel().id"
+         [attr.tabindex]="channelTabIndex()"
+         [attr.aria-label]="channel().name"
+         [attr.aria-pressed]="active()"
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+index b3c46b8c..cafc976f 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+@@ -129,8 +129,6 @@ describe('EpgGuideRowComponent', () => {
+         const channel = fixture.nativeElement.querySelector(
+             '.epg-guide-row__channel'
+         ) as HTMLElement;
+-        // What Direct reads as the button goes down (`askListAhead`).
+-        expect(channel.dataset['liveChannel']).toBe(CHANNEL.id);
+         const click = (detail: number) =>
+             channel.dispatchEvent(
+                 new MouseEvent('click', { detail, bubbles: true })
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 82dbffd3..6dbe2bf6 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -22,4 +22,3 @@ export * from './lib/web-player-view/downloads-just-ended.service';
+ export * from './lib/web-player-view/playing-anywhere.service';
+ export * from './lib/web-player-view/playing-streams.service';
+ export * from './lib/web-player-view/seen-this-evening.service';
+-export * from './lib/web-video-support/hls-list-ahead';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index 98cd0aa1..dd766672 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -4,7 +4,6 @@ import {
+     HLS_LIVE_FIRST_PIECE,
+     showFirstPieceAsItComes,
+ } from '../web-video-support/hls-live-first-piece';
+-import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
+ import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+ import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+ import { PausedCut } from '../web-video-support/paused-cut';
+@@ -27,13 +26,11 @@ export class HtmlVideoHls {
  
      /**
-      * Idea 195: once the rows are put in another order, or one is switched
-      * on or off, each may stand elsewhere: a row moved up to the window
--     * would open with a single card, or none. Covers of another size move
--     * them all.
-+     * would open with a single card.
+      * What both live engines ask of the player is the same; `handover` hands
+-     * the worker that cuts a channel up to the next channel, `ahead` a
+-     * channel's list asked as the button went down on it.
++     * the worker that cuts a channel up to the next channel.
       */
-     private forgetMovedRows(): void {
-         const now = [
-             this.settings.dashboardRailOrder?.(),
-             this.settings.dashboardRails?.(),
--            this.settings.coverSize?.(),
-         ];
-         if (now.every((value, index) => value === this.notedUnder[index]))
-             return;
-         this.notedUnder = now;
--        this.places.clear();
-+        this.tops.clear();
-     }
+     constructor(
+         private readonly config: HtmlVideoMpegTsConfig,
+-        private readonly handover: HlsWorkerHandover,
+-        private readonly ahead: HlsListAhead
++        private readonly handover: HlsWorkerHandover
+     ) {}
  
-     private note(entries: readonly IntersectionObserverEntry[]): void {
-@@ -199,37 +178,14 @@ export class DashboardRailWindow {
-             const row = this.rows.get(target);
-             const id = row?.id();
-             if (!row || !id) continue;
--            const pageTop = row.page.getBoundingClientRect().top;
--            this.places.set(id, {
--                top: boundingClientRect.top - pageTop,
--                bottom: boundingClientRect.bottom - pageTop,
--            });
-+            this.tops.set(
-+                id,
-+                boundingClientRect.top - row.page.getBoundingClientRect().top
-+            );
-         }
-     }
- }
- 
--/** True once the first image of what asks is drawn. */
--export function injectFirstImageDrawn(): Signal<boolean> {
--    const view = inject(DOCUMENT).defaultView;
--    const drawn = signal(!view);
--    if (view) {
--        let frame = 0;
--        let timer = 0;
--        // The frame's own callback runs before it is drawn; the task after
--        // it, once it is.
--        afterNextRender(() => {
--            frame = view.requestAnimationFrame(() => {
--                timer = view.setTimeout(() => drawn.set(true));
--            });
--        });
--        inject(DestroyRef).onDestroy(() => {
--            view.cancelAnimationFrame(frame);
--            view.clearTimeout(timer);
--        });
--    }
--    return drawn;
--}
--
- /**
-  * 5-ACCUEIL-F4: a row builds the cards its window shows, and the others right
-  * after the page's first image. Home built up to 24 cards for each of its
-@@ -250,14 +206,28 @@ export function dashboardRailFirstCards(
-     const shared = inject(DashboardRailWindow);
-     const settings = inject(SettingsStore);
-     const destroyRef = inject(DestroyRef);
-+    const view = shared.view;
-     const row = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
--    const painted = injectFirstImageDrawn();
--    let unwatch: (() => void) | undefined;
--    afterNextRender(() => {
--        unwatch = shared.watch(row, rail.testId);
--    });
-+    const painted = signal(!view);
-+    if (view) {
-+        let frame = 0;
-+        let timer = 0;
-+        let unwatch: (() => void) | undefined;
-+        // The frame's own callback runs before it is drawn; the task after
-+        // it, once it is.
-+        afterNextRender(() => {
-+            unwatch = shared.watch(row, rail.testId);
-+            frame = view.requestAnimationFrame(() => {
-+                timer = view.setTimeout(() => painted.set(true));
-+            });
-+        });
-+        destroyRef.onDestroy(() => {
-+            view.cancelAnimationFrame(frame);
-+            view.clearTimeout(timer);
-+            unwatch?.();
-+        });
-+    }
-     destroyRef.onDestroy(() => {
--        unwatch?.();
-         const id = rail.testId();
-         if (id === null) return;
-         if (rail.canScrollLeft()) shared.leftScrolled.add(id);
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
-index faf1ed80..bee008e2 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
-@@ -346,24 +346,20 @@
-         </ng-template>
- 
-         @for (rail of railOrder(); track rail) {
--            @if (roomBelow(rail); as room) {
--                <div class="rails-room" [style.height.px]="room"></div>
--            } @else {
--                <ng-container
--                    [ngTemplateOutlet]="
--                        {
--                            continueWatching,
--                            recentlyWatchedLive,
--                            upcomingEpisodes,
--                            liveFavorites,
--                            favoriteMoviesAndSeries,
--                            xtreamRecentlyAdded,
--                            tmdbRecommendations,
--                            tmdbTrending,
--                        }[rail]
--                    "
--                />
--            }
-+            <ng-container
-+                [ngTemplateOutlet]="
-+                    {
-+                        continueWatching,
-+                        recentlyWatchedLive,
-+                        upcomingEpisodes,
-+                        liveFavorites,
-+                        favoriteMoviesAndSeries,
-+                        xtreamRecentlyAdded,
-+                        tmdbRecommendations,
-+                        tmdbTrending,
-+                    }[rail]
-+                "
-+            />
-         }
-     }
- </section>
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
-index 2794ef26..8e1ea566 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
-@@ -55,7 +55,6 @@ import {
- } from './dashboard-image-quality';
- import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
- import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
--import { injectDashboardRailsBelow } from './dashboard-rails-below';
+     /**
+@@ -43,15 +40,8 @@ export class HtmlVideoHls {
+     start(url: string, beforeLoad: (hls: Hls) => void): void {
+         const isLive = this.config.isLive();
+         const hls = this.handover.start(
+-            isLive
+-                ? {
+-                      ...HLS_LIVE_HELD,
+-                      ...HLS_LIVE_FIRST_PIECE,
+-                      pLoader: this.ahead.loader(),
+-                  }
+-                : {}
++            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
+         );
+-        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
+         this.player = hls;
+         this.recovery = new HlsFatalRecovery(hls, {
+             url,
+@@ -81,7 +71,6 @@ export class HtmlVideoHls {
+     stop(): void {
+         this.recovery?.dispose();
+         this.recovery = null;
+-        this.ahead.stopped(this);
+         const hls = this.player;
+         this.player = null;
+         if (hls) this.handover.leave(hls);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index 39f68c9b..c8c86b5e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -1,4 +1,3 @@
+-import { TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
  import {
-     injectDashboardCategoryNames,
-     injectDashboardTitleCountries,
-@@ -187,8 +186,6 @@ export class WorkspaceDashboardRailsComponent {
-     readonly railOrder = computed(() =>
-         normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
-     );
--    /** The height kept for the rows under the window, until the first image. */
--    protected readonly roomBelow = injectDashboardRailsBelow();
+     PlaybackDiagnosticCode,
+@@ -440,39 +439,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+             expect(ended()).toEqual([1, 0]);
+             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+         });
+-
+-        it('takes the list asked as the button went down, asked only while a channel plays (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+-            const { HlsListAhead } =
+-                await import('../web-video-support/hls-list-ahead');
+-            const asked: string[] = [];
+-            class UsualLoader {
+-                load = ({ url }: { url: string }) => asked.push(url);
+-                destroy = () => undefined;
+-            }
+-            jest.replaceProperty(MockHls, 'DefaultConfig', {
+-                loader: UsualLoader,
+-                manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
+-            } as never);
+-            const next = other('second');
+-            const press = () => {
+-                TestBed.inject(HlsListAhead).ask(next.url);
+-                return asked.splice(0);
+-            };
+-
+-            expect(press()).toEqual([]);
+-            watch();
+-            expect(press()).toEqual([next.url]);
+-
+-            watch(next);
+-            const { pLoader } = hlsInstances[1].config as {
+-                pLoader: new (config: object) => UsualLoader;
+-            };
+-            new pLoader(MockHls.DefaultConfig).load(next);
+-            expect(asked).toEqual([]);
+-
+-            close();
+-            expect(press()).toEqual([]);
+-        });
+     });
  
-     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
-         this.languageTick();
+     describe('the first piece of a channel', () => {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 330262c0..2612de0b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -41,7 +41,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
+ import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
+ import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
+ import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+-import { HlsListAhead } from '../web-video-support/hls-list-ahead';
+ import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import {
+@@ -184,8 +183,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** hls.js, back after a fatal error (H26-5-1). */
+     private readonly hls = new HtmlVideoHls(
+         this.engineConfig,
+-        inject(HlsWorkerHandover),
+-        inject(HlsListAhead)
++        inject(HlsWorkerHandover)
+     );
+     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
+     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts b/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
+index 1f1f1c94..1262ea9f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
+@@ -48,11 +48,6 @@ export class ControlsTopChrome {
+             : null
+     );
+ 
+-    /** Its number, when the host tells it. */
+-    readonly previousChannelId = computed(
+-        () => this.channelRecall?.previousId?.() ?? null
+-    );
+-
+     /** The programme on air the corner replays from its start (idea 17). */
+     readonly startOverTitle = computed(() =>
+         this.deps.showControls() && this.deps.state().isLive
+diff --git a/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts b/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts
+index ce181c7c..c41f350c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts
+@@ -16,11 +16,6 @@ export interface PlayerChannelRecallHost {
+      * while there is none.
+      */
+     readonly previousName: Signal<string | null>;
+-    /**
+-     * Its number, written on the button for a host that asks its list as the
+-     * button goes down (5-CHAINE-PRECEDENTE-DES-L-APPUI-F5).
+-     */
+-    readonly previousId?: Signal<number | null>;
+     /**
+      * Tunes it. The channel left becomes the previous one, so a second press
+      * comes back.
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
+index 612a6451..f5ff1257 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
+@@ -57,9 +57,8 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
+     let fake: ReturnType<typeof createFakeController>;
+     let surface: HTMLElement;
+     const previousName = signal<string | null>('TF1 HD');
+-    const previousId = signal<number | null>(101);
+     const goBack = jest.fn();
+-    const host: PlayerChannelRecallHost = { previousName, previousId, goBack };
++    const host: PlayerChannelRecallHost = { previousName, goBack };
+ 
+     const query = (testId: string): HTMLElement | null =>
+         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
+@@ -120,9 +119,6 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
+             corner()?.classList.contains('player-controls__corner--wide')
+         ).toBe(false);
+ 
+-        // What Direct reads as the button goes down (`askListAhead`).
+-        expect(button?.dataset['liveChannel']).toBe('101');
+-
+         button?.click();
+         expect(goBack).toHaveBeenCalledTimes(1);
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index f42c5096..84db791c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -100,7 +100,6 @@
+                 type="button"
+                 class="player-controls__button"
+                 data-test-id="player-controls-previous-channel"
+-                [attr.data-live-channel]="topChrome.previousChannelId()"
+                 (click)="topChrome.goBackToPreviousChannel()"
+                 [attr.aria-label]="
+                     'EMBEDDED_MPV.PLAYER.PREVIOUS_CHANNEL' | translate: { name }

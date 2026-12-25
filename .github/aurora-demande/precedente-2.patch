@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+index 1e56913..f7d3112 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+@@ -82,7 +82,7 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
+             : null;
+     });
+ 
+-    readonly previousId = computed(() => this.previous()?.xtream_id ?? null);
++    readonly previousId = computed((): number | null => null);
+ 
+     /** Direct's way to tune a channel. */
+     tuneWith(tune: (channel: XtreamLiveChannelItem) => void): void {

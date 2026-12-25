@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
 import type { EpgProgram } from '@iptvnator/shared/interfaces';
+import { HlsListAhead } from '@iptvnator/ui/playback';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
 import { sampleChannel } from './live-stream-layout-stubs.spec-data';
@@ -13,6 +15,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
     const {
         accountFull,
         emptyList,
+        knownToFail,
         restoreElectron,
         streamFailover,
         xtreamStore,
@@ -31,7 +34,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         xtreamStore.constructStreamUrl.mockClear();
         xtreamStore.addRecentItem.mockClear();
         accountFull.confirmStart.mockClear();
-        return { component: fixture.componentInstance, next };
+        const page: HTMLElement = fixture.nativeElement;
+        return { component: fixture.componentInstance, next, page };
     }
 
     it('zaps at once, without asking, while a player of this app reads this account', () => {
@@ -60,6 +64,66 @@ describe('Direct asks « Compte plein » before the first start on an account', 
             [playlist],
         ]);
         expect(accountFull.confirmStart).not.toHaveBeenCalled();
+    });
+
+    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
+        const { component, next, page } = open();
+        const list = (id: number) => `http://demo.example/${id}.m3u8`;
+        Object.assign(TestBed.inject(XtreamUrlService), {
+            constructLiveUrl: (_account: unknown, id: number) => list(id),
+        });
+        const ask = jest
+            .spyOn(TestBed.inject(HlsListAhead), 'ask')
+            .mockImplementation(() => undefined);
+        // What the column and the guide write on each of their channels.
+        const row = document.createElement('div');
+        row.innerHTML =
+            '<button class="channel-content"><b></b></button>' +
+            '<button class="favorite-button"></button>' +
+            // The player's « previous channel » names its own.
+            `<button class="previous" data-live-channel="${next.xtream_id}">`;
+        page.append(row);
+        const asked = (
+            id: number,
+            { on = 'b', button = 0, pointerType = 'mouse' } = {}
+        ) => {
+            ask.mockClear();
+            row.dataset['liveChannel'] = String(id);
+            row.querySelector(on)?.dispatchEvent(
+                Object.assign(
+                    new MouseEvent('pointerdown', { bubbles: true, button }),
+                    { pointerType }
+                )
+            );
+            return ask.mock.calls.flat();
+        };
+        const id = next.xtream_id;
+        const account = xtreamStore.currentPlaylist();
+
+        // Nothing plays: « Compte plein » is asked first.
+        expect(asked(id)).toEqual([]);
+        component.playLive(sampleChannel, true);
+        expect(asked(id)).toEqual([list(id)]);
+        // The channel playing, its star, another button, a finger.
+        expect(asked(sampleChannel.xtream_id)).toEqual([]);
+        expect(asked(id, { on: '.favorite-button' })).toEqual([]);
+        expect(asked(id, { button: 2 })).toEqual([]);
+        expect(asked(id, { pointerType: 'touch' })).toEqual([]);
+        expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
+        // Someone else has the account; a header is set before the stream.
+        accountFull.holds.mockReturnValue(false);
+        expect(asked(id)).toEqual([]);
+        accountFull.holds.mockReturnValue(true);
+        xtreamStore.currentPlaylist.set({
+            ...account,
+            userAgent: 'TV',
+        } as typeof account);
+        expect(asked(id)).toEqual([]);
+        xtreamStore.currentPlaylist.set(account);
+        expect(asked(id)).toEqual([list(id)]);
+        // It just failed: another version may start in its place.
+        knownToFail(id);
+        expect(asked(id)).toEqual([]);
     });
 
     it('never asks when the click only selects the channel', () => {

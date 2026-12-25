@@ -55,7 +55,6 @@ import {
 } from './dashboard-image-quality';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
-import { injectDashboardRailsBelow } from './dashboard-rails-below';
 import {
     injectDashboardCategoryNames,
     injectDashboardTitleCountries,
@@ -187,8 +186,6 @@ export class WorkspaceDashboardRailsComponent {
     readonly railOrder = computed(() =>
         normalizeDashboardRailOrder(this.settingsStore.dashboardRailOrder?.())
     );
-    /** The height kept for the rows under the window, until the first image. */
-    protected readonly roomBelow = injectDashboardRailsBelow();
 
     readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
         this.languageTick();

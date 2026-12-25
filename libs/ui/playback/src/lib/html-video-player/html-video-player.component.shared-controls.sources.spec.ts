@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
     PlaybackDiagnosticCode,
@@ -438,6 +439,39 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances[0].config).not.toHaveProperty('workerPath');
             expect(ended()).toEqual([1, 0]);
             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+        });
+
+        it('takes the list asked as the button went down, asked only while a channel plays (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+            const { HlsListAhead } =
+                await import('../web-video-support/hls-list-ahead');
+            const asked: string[] = [];
+            class UsualLoader {
+                load = ({ url }: { url: string }) => asked.push(url);
+                destroy = () => undefined;
+            }
+            jest.replaceProperty(MockHls, 'DefaultConfig', {
+                loader: UsualLoader,
+                manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
+            } as never);
+            const next = other('second');
+            const press = () => {
+                TestBed.inject(HlsListAhead).ask(next.url);
+                return asked.splice(0);
+            };
+
+            expect(press()).toEqual([]);
+            watch();
+            expect(press()).toEqual([next.url]);
+
+            watch(next);
+            const { pLoader } = hlsInstances[1].config as {
+                pLoader: new (config: object) => UsualLoader;
+            };
+            new pLoader(MockHls.DefaultConfig).load(next);
+            expect(asked).toEqual([]);
+
+            close();
+            expect(press()).toEqual([]);
         });
     });
 
