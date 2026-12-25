@@ -1,56 +1,38 @@
 {
- "source": "448c111122ecd73e09fdbe553c04385e5b90cc1d",
+ "source": "1a05bfbe9078ffa871c29dcd3ca3597a220f727d",
  "lots": [
   "commit",
   "xtream-feature.routes.spec.ts",
-  "lancement.json"
+  "gestes.json"
  ],
  "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-6.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "lancement-seul-1.png"
+    "lancement-seul-6.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-7.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "lancement-seul-2.png"
+    "lancement-seul-7.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-8.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": [
-    "lancement-seul-3.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "lancement-seul-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "lancement-seul-5.png"
+    "lancement-seul-8.png"
    ]
   }
  ],

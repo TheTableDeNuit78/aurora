@@ -31,7 +31,7 @@ import { liveChannels } from './xtream-live-format.fixture';
 // THROWAWAY (window 4, Dec 25): never on master. Does naming to V8 the functions
 // of the first channel and of the first guide slow the launch down?
 /** Machines 1 to 5 time the launch and nothing else; 6 to 8 the first gestures of a session. */
-const MACHINE: number = 3;
+const MACHINE: number = 8;
 const ALONE = MACHINE <= 5;
 type Way = 'today' | 'again' | 'guide' | 'both' | 'late';
 const WAYS: readonly Way[] = ALONE
