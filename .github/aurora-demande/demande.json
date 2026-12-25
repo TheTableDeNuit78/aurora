@@ -1,0 +1,35 @@
+{
+ "source": "2899247c45620df67616a5046637759b1e0ee58f",
+ "lots": [
+  "commit",
+  "phone-page-scroll.spec.ts",
+  "bouge-ecran.json"
+ ],
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/bouge-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "bouge-films.png",
+    "bouge-film-fiche.png",
+    "bouge-series.png",
+    "bouge-serie-fiche.png",
+    "bouge-direct.png"
+   ]
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/bouge-jetable.e2e.ts"
+  ]
+ }
+}
