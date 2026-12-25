@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 0496a0d..113fce4 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -99,7 +99,7 @@ export class HtmlVideoMpegTs {
+             // Asked for at once: by default, it waits until the element has
+             // opened its media source, once the page is drawn. What comes
+             // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
+-            { deferLoadAfterSourceOpen: false }
++            { deferLoadAfterSourceOpen: true }
+         );
+         this.player = engine;
+         let parsed = false;

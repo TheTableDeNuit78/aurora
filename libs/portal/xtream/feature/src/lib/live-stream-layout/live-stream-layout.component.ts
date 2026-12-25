@@ -1988,11 +1988,7 @@ export class LiveStreamLayoutComponent
             isLive: false,
         };
         if (displayedChannels) {
-            if (
-                ((globalThis as { __f5d?: number }).__f5d ?? 0) < 2 ||
-                this.activeLiveItemId() !== item.xtream_id
-            )
-                this.selectGuideLiveItem(item);
+            this.selectGuideLiveItem(item);
             this.channelNavigation.capture(item, queue, 'replace');
         }
         this.activeLiveItemId.set(item.xtream_id);

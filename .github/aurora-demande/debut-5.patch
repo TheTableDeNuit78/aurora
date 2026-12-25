@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 0496a0d..b07cce6 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -147,8 +147,7 @@ export class HtmlVideoMpegTs {
+     private sayIfSilent(): void {
+         this.emptyTimer = setTimeout(() => {
+             const video = this.config.video();
+-            if (!video.error && !video.readyState)
+-                this.config.onAnsweredEmpty?.();
++            if (!video.readyState) this.config.onAnsweredEmpty?.();
+         }, EMPTY_ANSWER_SAID_MS);
+     }
+ 

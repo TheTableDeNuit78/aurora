@@ -128,11 +128,16 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                 isLive,
             });
 
-            expect(mpegTsCreatePlayer).toHaveBeenCalledWith({
-                type: 'mpegts',
-                isLive,
-                url: 'https://example.test/raw.ts',
-            });
+            expect(mpegTsCreatePlayer).toHaveBeenCalledWith(
+                {
+                    type: 'mpegts',
+                    isLive,
+                    url: 'https://example.test/raw.ts',
+                },
+                // 5-TS-DEMANDE-DES-LE-DEPART-F5: asked for at once, not once
+                // the page is drawn and the element's media source open.
+                { deferLoadAfterSourceOpen: false }
+            );
         }
     );
 
