@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts
+index 586d060..a26d33e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts
+@@ -90,8 +90,7 @@ export class DashboardHeroThumbnails {
+         if (!wanted) {
+             return null;
+         }
+-        this.wanted = null;
+-        return wanted.id;
++        return null;
+     }
+ 
+     /** `step` thumbnails further round the row; says which one that is. */

@@ -1,29 +1,214 @@
 {
- "source": "fa49090198cd3fd4748b9216efa23d8e57a5f99a",
+ "source": "20326468088cbf8956485f23cb3ae3b2856e2f91",
  "lots": [
   "commit",
-  "epg-queue.service.spec.ts",
-  "tuiles-e2e.json"
+  "vignettes.json",
+  "ecrans.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-tuiles.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "tuiles.png"
-   ]
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-legibility.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-sheet-return.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-new-rows.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 1
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/rails-source-text.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "vignettes-1",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "opened again, shows its first title at once on the image the last visit drew, decoding it no more",
+    "dit": "la cause : une vignette attend de nouveau que la grande image de son titre soit décodée"
+   },
+   {
+    "id": "vignettes-2",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le bouton refait à chaque image arrivée : la vignette clignote"
+   },
+   {
+    "id": "vignettes-3",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le clic sur une vignette dont l’image se décode encore est perdu"
+   },
+   {
+    "id": "vignettes-4",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "keeps in the thumbnails’ row the place of each title whose image is on its way",
+    "dit": "la grande image d’un fournisseur mise dans la page avant d’être décodée (#11)"
+   },
+   {
+    "id": "vignettes-5",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "un autre clic n’annule plus celui qui attend : la vitrine change toute seule"
+   },
+   {
+    "id": "vignettes-6",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le lecteur d’écran entend « 1 sur 1 », puis un autre compte à chaque image"
+   },
+   {
+    "id": "vignettes-7",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
+    ],
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le bouton pause arrive encore après les vignettes"
+   }
+  ],
+  "formes": [
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts"
+  ]
  }
 }

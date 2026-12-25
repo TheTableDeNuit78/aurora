@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts
+index 586d060..a8cf49a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts
+@@ -78,7 +78,7 @@ export class DashboardHeroThumbnails {
+     /** Shows its title: at once, or once its wide image is decoded. */
+     pick({ id }: DashboardHeroThumbnail): void {
+         const index = this.hero.slides().findIndex((slide) => slide.id === id);
+-        this.wanted = index < 0 ? id : null;
++        if (index < 0) this.wanted = id;
+         if (index >= 0) {
+             this.hero.show(index);
+         }

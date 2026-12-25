@@ -113,8 +113,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
         () => preferences.enabled() && runtime.supportsProviderEpg
     );
     const shown = signal<ReadonlyMap<string, GridTileProgram>>(new Map());
-    (globalThis as { __f5tuiles?: () => void }).__f5tuiles = () =>
-        shown.set(new Map());
     /** The tiles the provider was last asked for. */
     let visible: TileChannel[] = [];
     /** Those on screen now, a scroll under way or not. */

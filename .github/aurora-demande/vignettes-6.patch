@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index 3738745..37de8bb 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -497,7 +497,7 @@
+                     | translate
+                         : {
+                               index: thumbnails.position(),
+-                              count: thumbnails.count(),
++                              count: slides().length,
+                           }
+             }}
+             {{ active.title }}

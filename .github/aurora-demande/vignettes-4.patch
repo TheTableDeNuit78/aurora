@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+index 43bbbdd..79b4d41 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+@@ -45,7 +45,7 @@ export function dashboardHeroTitleAhead(
+     picture: string | undefined,
+     titleOf: () => string
+ ): Omit<DashboardHeroTitleAhead, 'place'> | null {
+-    return picture && isTmdbImage(picture)
++    return picture
+         ? { id: dashboardHeroSlideId(source), title: titleOf(), picture }
+         : null;
+ }
