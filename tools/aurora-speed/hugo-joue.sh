@@ -32,36 +32,6 @@ joue() {
     respirer_ici || return 1
     joue_lu
 }
-# Between two passes, the games are read once, not twice in a row (window 7, 25 Dec 2026, 5-MESURE-JEU-LU-UNE-FOIS-F7; Hugo at 00:33: « pour les
-# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the read that judges pass N and the one that lets pass N+1
-# open came one after the other, the app closed, about 3 s each.
-#   - `joue_apres`, after a pass: `joue`; free, it leaves the time of that read in a note of this window;
-#   - `joue_avant`, before a pass: a note of 5 s at most is that read, and serves once. No note, an older one, or a game that mode-jeu saw
-#     meanwhile (its guard): `joue`.
-# pass.sh alone asks them: `joue` never writes the note, or a bench shorter than 5 s would skip its own read of after. A game started in those
-# 5 s is seen by the read after the pass, which throws the pass away, as before.
-HUGO_JOUE_LIBRE=$MAIN/.aurora/joue-libre-${SPEED_WINDOW:-main}
-joue_apres() {
-    rm -f "$HUGO_JOUE_LIBRE"
-    joue && return 0
-    date +%s 2>/dev/null > "$HUGO_JOUE_LIBRE"
-    return 1
-}
-joue_avant() {
-    local lu="" age=-1
-    read -r lu 2>/dev/null < "$HUGO_JOUE_LIBRE"
-    rm -f "$HUGO_JOUE_LIBRE"
-    case "$lu" in
-        '' | *[!0-9]*) ;;
-        *) age=$(($(date +%s) - lu)) ;;
-    esac
-    [ "$age" -ge 0 ] && [ "$age" -le "${HUGO_JOUE_LIBRE_S:-5}" ] && ! jeu_garde && return 1
-    joue
-}
-# A game that mode-jeu saw less than 60 s ago.
-jeu_garde() {
-    node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null
-}
 # Succeeds only when a pause took place.
 respirer_ici() {
     local moi="" dit
@@ -74,7 +44,7 @@ respirer_ici() {
 }
 joue_lu() {
     local r i sortie libres=0 lignes=""
-    if jeu_garde; then
+    if node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null; then
         echo "joue : un jeu gardé il y a moins de 60 s ($(head -c 300 "$HUGO_JOUE_GARDE" 2>/dev/null))" >&2
         return 0
     fi

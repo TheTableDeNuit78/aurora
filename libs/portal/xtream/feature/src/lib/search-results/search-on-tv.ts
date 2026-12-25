@@ -127,27 +127,12 @@ export function injectSearchOnTv(
             : null;
     });
 
-    /**
-     * 5-RECHERCHE-TELE-ATTENTE-APRES-LES-TITRES-F6: when what is searched last
-     * changed, a letter most often. The pause runs from there, while the
-     * titles are read; counted from their answer, it came after their time.
-     */
-    const changedAt = computed(() => {
-        languageChanges();
-        page.term();
-        page.playlistId();
-        page.live();
-        page.excludeHidden();
-        return performance.now();
-    });
-
     // Back from the channel: the page opens on titles found before, and the
     // guide is read at once. Never a term being typed: read at its third
     // letter, the guide was read twice.
     let foundBefore: string | null | undefined;
     effect((onCleanup) => {
-        // Read before anything is left out: at the letter, not at the answer.
-        const since = changedAt();
+        languageChanges();
         const term = page.term();
         if (foundBefore === undefined) foundBefore = page.answeredTerm();
         const playlistId = page.playlistId();
@@ -157,9 +142,7 @@ export function injectSearchOnTv(
         if (page.answeredTerm() !== term) return;
         if (!injector.get(EpgPreferencesService).enabled()) return;
         let current = true;
-        const waited = Math.round(performance.now() - since);
-        const pause =
-            term === foundBefore ? 0 : Math.max(0, SEARCH_PAUSE_MS - waited);
+        const pause = term === foundBefore ? 0 : SEARCH_PAUSE_MS;
         const timer = setTimeout(async () => {
             foundBefore = null;
             try {

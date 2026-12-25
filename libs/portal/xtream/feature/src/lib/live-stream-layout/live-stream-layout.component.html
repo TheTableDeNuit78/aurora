@@ -516,13 +516,7 @@
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
         "
-        (versionChosen)="
-            chooseLiveVersion(
-                $event,
-                undefined,
-                fullscreenList.filteredChannels
-            )
-        "
+        (versionChosen)="chooseLiveVersion($event)"
     />
 </ng-template>
 

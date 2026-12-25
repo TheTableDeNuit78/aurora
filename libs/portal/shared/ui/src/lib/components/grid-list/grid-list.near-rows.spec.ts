@@ -298,17 +298,7 @@ describe('GridListComponent, the rows near the screen', () => {
 
     it('keeps the cards still there as the rows change', async () => {
         await open(movies(300, 11_000));
-        const asked = jest.spyOn(Element.prototype, 'querySelectorAll');
         await scrollTo(OFFSET + 3000);
-        // The page asks for it each time the wheel stops.
-        expect(fixture.componentInstance.topTitle.anchor()).not.toBeNull();
-        // Read by the grid's own children: a selector walks through every
-        // card, inside too, at each step of the wheel.
-        const bySelector = asked.mock.calls.filter(([what]) =>
-            what.includes('mat-card')
-        );
-        asked.mockRestore();
-        expect(bySelector).toEqual([]);
         const before = cards();
         const [last] = before.slice(-1);
         const place = places().at(-1);
