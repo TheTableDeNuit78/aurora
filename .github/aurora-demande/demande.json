@@ -1,64 +1,30 @@
 {
- "source": "1c2a51e29c2488e58ae11622cfcc13d67743ae0a",
+ "source": "64b8d7df00700689f03cb5ccb3c2390c68fec118",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
   "ab.json"
  ],
- "base": "bd39e913938f06100f77a6e9f37a061d72aa8ac9",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-retour-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-films-fiche-quitter.png",
+    "ab-films-retour-autre-langue.png",
     "ab-panne.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-preuve-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-1-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
    "images": [
-    "ab-nouveautes-retour.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-2-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "ab-favoris-retour-emission.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-3-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "ab-direct-retour-emission.png",
+    "ab-films-fiche-quitter.png",
     "ab-panne.png"
    ]
   }

@@ -4,6 +4,7 @@
 'use strict';
 const { VERS_LE_TEMOIN, TEMOIN } = require('./measure-gestes.cjs');
 const rouvrir = require('./gestes-rouvrir.cjs');
+const suite4 = require('./gestes-suite-4.cjs');
 const T = (id) => `[data-test-id="${id}"]`;
 const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
@@ -64,6 +65,24 @@ const part = (apres, dernier) => {
     return rouvrir.slice(apres ? place(apres) + 1 : 0, place(dernier) + 1);
 };
 
+/** Revenir sur Films (la 4e série du PC) : trié par nom, jusqu'à l'étoile d'un favori, sa fiche, puis la ligne « d'une autre langue ». */
+const retour = () => {
+    const ou = (juge) => {
+        const i = suite4.findIndex(juge);
+        if (i < 0) throw new Error('la 4e série du PC a changé');
+        return i;
+    };
+    const langue = ou((e) => e.geste === 'films-retour-autre-langue');
+    return [
+        ...suite4.slice(0, 2),
+        ...suite4.slice(
+            ou((e) => e.prepare === 'films-par-nom'),
+            ou((e) => e.prepare === 'films-par-date') + 1
+        ),
+        ...suite4.slice(langue - 2, langue + 1),
+    ];
+};
+
 const suites = {
     preuve: {
         compte: 'performance',
@@ -73,6 +92,7 @@ const suites = {
             ...catalogue('series', 'series'),
         ],
     },
+    retour: { compte: 'performance', etranger: true, etapes: retour() },
     'rouvrir-1': {
         compte: 'large',
         liste: true,

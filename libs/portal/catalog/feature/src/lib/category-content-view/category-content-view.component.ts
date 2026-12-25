@@ -59,6 +59,7 @@ import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
 import { createCatalogListBack } from './catalog-list-back';
+import { keepCatalogPlaceUnderNotice } from './catalog-notice-place';
 
 @Component({
     selector: 'app-category-content-view',
@@ -266,6 +267,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     } | null = null;
 
     constructor() {
+        keepCatalogPlaceUnderNotice(() => this.gridList());
         effect(() => {
             const category = this.routeCategory();
             if (!category || this.catalog.routeReady?.() === false) {

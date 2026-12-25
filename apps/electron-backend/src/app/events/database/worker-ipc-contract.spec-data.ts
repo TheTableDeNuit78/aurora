@@ -116,6 +116,11 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         payload: { playlistId },
     },
     {
+        operation: 'DB_GET_APP_PLAYLIST',
+        args: [playlistId, true],
+        payload: { playlistId, asStored: true },
+    },
+    {
         operation: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
         args: [playlistId],
         payload: { playlistId },

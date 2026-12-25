@@ -359,6 +359,26 @@ describe('ActorViewComponent', () => {
             });
         });
 
+        // DEFAUT-ACTEUR-ROND-SANS-FIN: without a person the page was blank.
+        it('says the person did not come, once its spinner ends', () => {
+            const fixture = render({ profile: null, isLoading: true });
+            const root: Element = fixture.nativeElement;
+            const said = () => [
+                root.querySelectorAll('mat-spinner').length,
+                root.querySelector('.actor-view__failed')?.textContent?.trim(),
+            ];
+            const set = (inputs: Record<string, unknown>) => {
+                for (const [name, value] of Object.entries(inputs))
+                    fixture.componentRef.setInput(name, value);
+                fixture.detectChanges();
+            };
+            expect(said()).toEqual([1, undefined]);
+            set({ isLoading: false, failed: true });
+            expect(said()).toEqual([0, 'XTREAM.ACTOR_LOAD_FAILED']);
+            set({ profile: mara, failed: false });
+            expect(said()).toEqual([0, undefined]);
+        });
+
         it('says nothing of the IPTV while it is not known', () => {
             const element = render({ showAvailabilityFilter: false })
                 .nativeElement as HTMLElement;

@@ -17,6 +17,7 @@ import { ensureBackupOutbox } from './backup-outbox';
 import {
     ensureHeardFrenchTable,
     HEARD_FRENCH_TABLE_SQL,
+    tidyHeardFrenchRows,
 } from './heard-french-store';
 import {
     ensureHeardFrenchKept,
@@ -70,6 +71,7 @@ import {
     markSchemaGeneration,
     tooRecentDatabaseHandler,
 } from './schema-generation';
+import { noteSchemaStepFailed, setUpSchemaUnlessWhole } from './schema-whole';
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
 
@@ -752,6 +754,7 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `Xtream added timestamp normalization failed (continuing): ${message}`
         );
@@ -900,6 +903,7 @@ function upgradeContentTitleFtsTokenizer(sqliteDb: Database.Database): boolean {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `Content title FTS tokenizer upgrade failed (continuing): ${message}`
         );
@@ -944,6 +948,7 @@ function ensureContentTitleFts(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `Content title FTS rebuild failed (continuing): ${message}`
         );
@@ -1001,6 +1006,7 @@ function narrowUpdateTrigger(
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `${trigger.label} update trigger upgrade failed (continuing): ${message}`
         );
@@ -1100,6 +1106,7 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
+        noteSchemaStepFailed();
         console.warn(
             `EPG program source URL backfill failed (continuing): ${message}`
         );
@@ -1127,6 +1134,7 @@ function runMigrationStatements(
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
+            noteSchemaStepFailed();
             console.warn(
                 `Migration failed (continuing): ${compactStmt} :: ${message}`
             );
@@ -1162,6 +1170,7 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
             '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
         );
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
     }
 }
@@ -1247,6 +1256,7 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
+            noteSchemaStepFailed();
             console.warn(
                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
             );
@@ -1373,7 +1383,23 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
         rebuild();
         console.log('[DB] Rebuilt downloads table with local ownership schema');
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] downloads ownership migration failed:', error);
+    }
+}
+
+/**
+ * What the setup does that is no change of the schema, done on each start,
+ * the setup run or not: the listening's rows of an account back or gone. One
+ * that fails leaves the rows as they were and the other still runs.
+ */
+function tidyHeardFrench(sqliteDb: Database.Database): void {
+    for (const tidy of [tidyHeardFrenchRows, refreshTakenBackHeardFrench]) {
+        try {
+            tidy(sqliteDb);
+        } catch (error) {
+            console.warn('[DB] heard_french tidying failed:', error);
+        }
     }
 }
 
@@ -1411,6 +1437,7 @@ function runMigrations(sqliteDb: Database.Database): void {
     try {
         ensureHeardFrenchTable(sqliteDb);
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] heard_french setup failed:', error);
     }
     // C335 c: a deleted account's titles kept under its provider, taken back
@@ -1421,6 +1448,7 @@ function runMigrations(sqliteDb: Database.Database): void {
         ensureHeardFrenchKept(sqliteDb);
         refreshTakenBackHeardFrench(sqliteDb);
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] heard_french_kept setup failed:', error);
     }
     // Last: the first marks see the tables as the migrations above left them
@@ -1428,6 +1456,7 @@ function runMigrations(sqliteDb: Database.Database): void {
     try {
         ensureBackupOutbox(sqliteDb);
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] backup outbox setup failed:', error);
     }
 }
@@ -1515,10 +1544,16 @@ export async function initDatabase(
                     setUpSchema: skipTableCreation
                         ? null
                         : (connection) => {
-                              createTables(connection);
-                              runMigrations(connection);
-                              // 4-24 b: last, once the schema is whole.
-                              markSchemaGeneration(connection);
+                              const ran = setUpSchemaUnlessWhole(
+                                  connection,
+                                  () => {
+                                      createTables(connection);
+                                      runMigrations(connection);
+                                      // 4-24 b: last, once the schema is whole.
+                                      markSchemaGeneration(connection);
+                                  }
+                              );
+                              if (!ran) tidyHeardFrench(connection);
                           },
                     replaceTooRecent: replace,
                     // 4-24 d: his tables copied before an update writes.

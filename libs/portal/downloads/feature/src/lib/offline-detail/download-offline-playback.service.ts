@@ -15,7 +15,11 @@ import {
     portalStartSeconds,
     readPlayOnArrival,
 } from '@iptvnator/portal/shared/util';
-import { DownloadsService, SettingsStore } from '@iptvnator/services';
+import {
+    type DownloadItem,
+    DownloadsService,
+    SettingsStore,
+} from '@iptvnator/services';
 import type {
     PlayerContentInfo,
     ResolvedPortalPlayback,
@@ -25,6 +29,7 @@ import {
     type SeriesEpisodeMetadata,
     formatSeriesEpisodeLabel,
 } from '@iptvnator/ui/playback';
+import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import type { OfflineDetailItem } from './download-offline-detail.presentation';
 import type {
     DownloadOfflineEpisode,
@@ -46,6 +51,7 @@ interface OfflinePlaybackInputs {
 export class DownloadOfflinePlaybackService {
     private readonly downloads = inject(DownloadsService);
     private readonly settings = inject(SettingsStore);
+    private readonly catalogue = inject(DownloadLibraryNavigationService);
     private readonly positions = inject(PORTAL_PLAYBACK_POSITIONS, {
         optional: true,
     });
@@ -117,11 +123,13 @@ export class DownloadOfflinePlaybackService {
         item: OfflineDetailItem
     ): Promise<{ success: boolean; error?: string }> {
         const start = ++this.starts;
+        const contentInfo = contentInfoOf(item);
+        // Read while the file opens: the film never waits for it alone.
+        const sheet = contentInfo && this.sheetUrlOf(item);
         const opened = await this.downloads.openDownloadHere(
             item.filePath ?? ''
         );
         if (!opened.url) return { error: opened.error, success: false };
-        const contentInfo = contentInfoOf(item);
         const saved =
             contentInfo &&
             (await this.positions
@@ -131,6 +139,7 @@ export class DownloadOfflinePlaybackService {
                     contentInfo.contentType
                 )
                 .catch(() => null));
+        const sheetUrl = await sheet;
         if (start !== this.starts) return { success: true };
         // The one being replaced keeps where it was left.
         this.writer.flush();
@@ -138,6 +147,7 @@ export class DownloadOfflinePlaybackService {
         this.playing.set(item);
         this.playback.set({
             localFile: item.filePath,
+            sheetUrl,
             streamUrl: opened.url,
             title: this.inputs?.title() || item.title,
             thumbnail: this.inputs?.posterUrl() ?? null,
@@ -148,6 +158,18 @@ export class DownloadOfflinePlaybackService {
                 : {}),
         });
         return { success: true };
+    }
+
+    /**
+     * Idea 174: its sheet in the catalogue, where the phone that takes the
+     * film goes on; this page is the PC's alone. A Stalker sheet needs more
+     * than its address: null, its film stays here.
+     */
+    private async sheetUrlOf(item: OfflineDetailItem): Promise<string | null> {
+        const target = await this.catalogue
+            .resolveProviderTarget(item as DownloadItem)
+            .catch(() => null);
+        return target?.link[1] === 'xtreams' ? target.link.join('/') : null;
     }
 
     /** A function of its own: the player's `hearTime` is handed it. */

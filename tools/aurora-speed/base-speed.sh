@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The speed lock of six requests of the database worker (window 6, 23 Dec 2026): a search by the French names, « À la télé », the countries
-# of Home's titles, a batch of TMDB names, « does the account hold films », TMDB titles looked for in the accounts — base-speed.mts in this
+# The speed lock of seven requests of the database worker (window 6, 23 Dec 2026): a search by the French names, « À la télé », the countries
+# of Home's titles, a batch of TMDB names, « does the account hold films », TMDB titles looked for in the accounts, « French only » put on 100 reads — base-speed.mts in this
 # copy's Electron as node (better-sqlite3 is built for Electron), judged on base-ceilings-f6.json. No window, no Aurora.exe, no network: a
 # synthetic base the size of Hugo's in the temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when
 # he started meanwhile.
@@ -18,7 +18,7 @@ ROUNDS=${2:-7}
 mkdir -p "$OUT"
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
 if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
-echo "six demandes de la base : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
+echo "sept demandes de la base : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 # Electron is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…).
 W=$(cygpath -m "$ROOT")
 ELECTRON_RUN_AS_NODE=1 TSX_TSCONFIG_PATH="${BASE_SPEED_ROOT:-$W}/tsconfig.base.json" "$ROOT/node_modules/electron/dist/electron.exe" \

@@ -65,7 +65,7 @@ export interface DownloadTask {
      * then written as waiting and queued again, to resume where it was.
      */
     yieldRequested?: boolean;
-    /** Somebody has the account's place: nothing is open (`download-place.ts`). */
+    /** His film has the account's place: nothing is open (`download-place.ts`). */
     waitsForPlace?: boolean;
     /**
      * The account's place is this download's, since the film came and until
@@ -78,6 +78,16 @@ export interface DownloadTask {
     filmEnd?: FilmEnd & { readonly restarts: number };
     /** Closes the running answer, for that end to be asked. */
     reopen?: () => void;
+}
+
+/** The database wrote no row: it is gone, or no longer in the state asked. */
+export function hasNoChanges(result: unknown): boolean {
+    return (
+        typeof result === 'object' &&
+        result !== null &&
+        'changes' in result &&
+        (result as { changes: number }).changes === 0
+    );
 }
 
 export function requestDownloadCancellation(task: DownloadTask): boolean {

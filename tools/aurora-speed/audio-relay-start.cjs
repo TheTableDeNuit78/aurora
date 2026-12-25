@@ -13,6 +13,9 @@
 //     MP4, its 3 MB table last, « from 0 » and « resume at 1 h » (5-REPRISE-RELAYEE-TROIS-DEMANDES-F3, 24 Dec 2026): the same
 //     time, by THE APP'S OWN `AudioRelayServer`, set as the player's (audio-relay.events.ts). It lists the film's tracks first, as
 //     at each opening, out of the time: what that listing read of the film is not asked of the provider again;
+//   - « resume at 60 s, led elsewhere » (5-SAUT-RELAYE-ADRESSE-REDEMANDEE-F4, 24 Dec 2026): the same resume at a panel that answers
+//     the film's address by a redirect, 120 ms later. The listing was led there already: the resume must cost what the one above does.
+//     The lock of the cause is `audio-relay-source.spec.ts`;
 //   - « restart from 60 s » (« Recommencer depuis le début », 5-6): the relay plays at 1 min, then the same <video> swaps to
 //     the relay at 0, as `HtmlVideoAudioRelay.seek` does; from the swap to its first sound;
 //   - « jump of 10 s, kept » (5-LECTEUR-GESTES-F5, 22 Dec 2026; Hugo: « convertisseur son, image, avant c'est de 10 secondes »): the
@@ -22,10 +25,12 @@
 //     converted too (`convertVideo`, C367 C). Its ceilings read `playing`: the picture and the sound are both there.
 // The server plays a provider: 40 ms before each answer, one 2.5 MB/s line shared by all connections; the film is 120 s of
 // 1280×720 at 25 i/s, one keyframe every 4 s, ≈ 4 Mb/s, AC-3 sound (made once, in <main>/.aurora/audio-relay-start/).
-// Usage: <electron.exe> audio-relay-start.cjs <out.json> [passes=3] [--old-args | --direct]
+// Usage: <electron.exe> audio-relay-start.cjs <out.json> [passes=3] [--old-args | --direct | --ask-again]
 //   --old-args: the arguments without `-frag_duration`, as before 5-5, nothing kept, a resume exact — every ceiling must fall there.
 //   --direct: ffmpeg straight at the provider, nothing of the film kept, as before 5-REPRISE-RELAYEE-TROIS-DEMANDES-F3 — the resume's
 //   ceiling and the MP4's must fall there.
+//   --ask-again: the address a film led to never answers in time, so its own is asked at each start, as before
+//   5-SAUT-RELAYE-ADRESSE-REDEMANDEE-F4 — the ceiling of the resume led elsewhere must fall there, and it alone.
 const { app, BrowserWindow } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -41,8 +46,11 @@ const OUT = process.argv[2] || path.join(FOLDER, 'result.json');
 const PASSES = Number(process.argv[3] || 3);
 const OLD_ARGS = process.argv.includes('--old-args');
 const DIRECT = OLD_ARGS || process.argv.includes('--direct');
+const ASK_AGAIN = process.argv.includes('--ask-again');
 const RATE = 2500000;
 const LATENCY = 40;
+/** A panel's own answer, when it leads a film elsewhere. */
+const LED_LATENCY = 120;
 
 // Every `.ts` it requires is transpiled the same way: since 3R-SOUS-TITRES-FILM (3 Dec 2026), `audio-relay-args.ts` imports
 // `./audio-relay-subtitles`, which plain require() could not find — the lock threw at load, and Electron's error box held the
@@ -296,6 +304,7 @@ const CHAINS = {
 /** By the app's own server, the film's tracks listed first. */
 const OPENED = {
     resume_60: ['film-ac3.mkv', 60],
+    resume_60_led: ['led/film-ac3.mkv', 60],
     mp4_from_0: ['film-2h-ac3.mp4', 0],
     mp4_resume_1h: ['film-2h-ac3.mp4', 3600],
 };
@@ -335,7 +344,14 @@ app.whenReady().then(async () => {
             filmSubtitles: true,
             keepConverted: !OLD_ARGS,
             endsWhenCut: true,
-            sources: DIRECT ? undefined : new appSource.RelaySources(),
+            sources: DIRECT
+                ? undefined
+                : new appSource.RelaySources(
+                      undefined,
+                      undefined,
+                      undefined,
+                      ASK_AGAIN ? 0 : undefined
+                  ),
             spawnProcess: (binary, given, extraPipes = 0) => {
                 const args = asAsked(given);
                 if (args.includes('-ss')) resumeArgs ??= args;
@@ -387,6 +403,13 @@ app.whenReady().then(async () => {
         const url = new URL(req.url, 'http://127.0.0.1');
         if (films[url.pathname]) {
             void serveFile(req, res, films[url.pathname]);
+            return;
+        }
+        if (url.pathname.startsWith('/led/')) {
+            const Location = url.pathname.slice('/led'.length);
+            void wait(LED_LATENCY).then(() =>
+                res.writeHead(302, { Location }).end()
+            );
             return;
         }
         const start = Number(url.searchParams.get('start') || 0);
@@ -467,6 +490,7 @@ app.whenReady().then(async () => {
                 electron: process.versions.electron,
                 oldArgs: OLD_ARGS,
                 direct: DIRECT,
+                askAgain: ASK_AGAIN,
                 rate: RATE,
                 latency: LATENCY,
                 args: resumeArgs,
@@ -480,7 +504,7 @@ app.whenReady().then(async () => {
     app.exit(judge(passes));
 });
 
-// The verdict against audio-relay-ceilings-f5.json: 0 every lock holds, 1 one falls, 3 the witness says the machine is loaded
+// The verdict against audio-relay-ceilings-f5.json, and window 4's beside it: 0 every lock holds, 1 one falls, 3 the witness says the machine is loaded
 // (run again on a calm machine: nothing is judged).
 function judge(passes) {
     const median = (xs) => {
@@ -489,16 +513,17 @@ function judge(passes) {
     };
     const range = (xs) =>
         `${Math.min(...xs.filter((x) => x != null))}–${Math.max(...xs.filter((x) => x != null))}`;
-    const ceilings = JSON.parse(
-        fs.readFileSync(
-            path.join(__dirname, 'audio-relay-ceilings-f5.json'),
-            'utf8'
-        )
-    );
+    const read = (name) =>
+        JSON.parse(fs.readFileSync(path.join(__dirname, name), 'utf8'));
+    const ceilings = read('audio-relay-ceilings-f5.json');
+    const beside = 'audio-relay-ceilings-f4.json';
+    const locks = fs.existsSync(path.join(__dirname, beside))
+        ? [...ceilings.verrous, ...read(beside).verrous]
+        : ceilings.verrous;
     const witness = passes.map((p) => p.witness);
     const w = median(witness);
     console.log(
-        `audio-relay-ceilings-f5.json${OLD_ARGS ? ' (OLD ARGS, without -frag_duration, nothing kept)' : DIRECT ? ' (DIRECT, straight at the provider)' : ''} — witness: ${ceilings.temoin.nom}: ${w} (${range(witness)}) ms, ceiling ${ceilings.temoin.max}`
+        `audio-relay-ceilings-f5.json${OLD_ARGS ? ' (OLD ARGS, without -frag_duration, nothing kept)' : DIRECT ? ' (DIRECT, straight at the provider)' : ASK_AGAIN ? " (the film's own address asked at each start)" : ''} — witness: ${ceilings.temoin.nom}: ${w} (${range(witness)}) ms, ceiling ${ceilings.temoin.max}`
     );
     if (w == null || w > ceilings.temoin.max) {
         console.log(
@@ -508,7 +533,7 @@ function judge(passes) {
     }
     let fell = false;
     console.log('| Lock | ms (min–max) | ceiling | |\n|---|---|---|---|');
-    for (const lock of ceilings.verrous) {
+    for (const lock of locks) {
         const values = passes.map((p) =>
             p[lock.chaine] && !p[lock.chaine].error
                 ? p[lock.chaine][lock.mesure]

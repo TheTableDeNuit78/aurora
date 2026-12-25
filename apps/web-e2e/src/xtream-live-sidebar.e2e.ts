@@ -108,5 +108,22 @@ test('@xtream each live category opens its tiles at their top, and folded catego
                 .locator('app-live-stream-layout [data-test-id="channel-item"]')
                 .first()
         ).toBeVisible();
+
+        // Ctrl+B hands the focus to the way back while the list still slides:
+        // its tooltip opened where it stood then, over the picture, and stayed
+        // there until a click (24 Dec 2026).
+        await page.keyboard.press('Control+b');
+        await expect(
+            page.locator('.content-container > .sidebar-restore')
+        ).toBeFocused();
+        // Folded, the sidebar keeps its 1px transparent border.
+        const sidebar = page.locator('app-live-stream-layout .sidebar');
+        await expect
+            .poll(async () => (await sidebar.boundingBox())?.width ?? -1)
+            .toBeLessThanOrEqual(1);
+        await page.screenshot({
+            path: testInfo.outputPath('direct-panneaux-replies.png'),
+        });
+        await expect(page.locator('.mat-mdc-tooltip-panel')).toHaveCount(0);
     });
 });

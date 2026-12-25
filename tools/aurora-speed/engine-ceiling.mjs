@@ -1,4 +1,4 @@
-// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times nine gestures of the app's
+// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times twelve gestures of the app's
 // own code, and a witness that runs none of it beside them in each round. A loaded machine only slows a gesture, so a median under its
 // ceiling passes whatever the witness says; over it, a witness over its own ceiling says « machine chargée » (run again), a calm one
 // « tombé ». A gesture that fell wins over a loaded one. Pure.

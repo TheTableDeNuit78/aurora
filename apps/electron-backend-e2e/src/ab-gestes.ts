@@ -45,9 +45,9 @@ import {
 // ---------------------------------------------------------------------------
 
 const LAST_ROUND_ENDS_MS = 17.5 * 60_000;
-const WEB = join(workspaceRoot, 'dist/apps/web');
+export const WEB = join(workspaceRoot, 'dist/apps/web');
 const TREES = join(workspaceRoot, 'dist/ab-gestes');
-const PROBE = join(workspaceRoot, 'tools/aurora-speed-ab');
+export const PROBE = join(workspaceRoot, 'tools/aurora-speed-ab');
 const ELECTRON = join(workspaceRoot, 'node_modules/electron/dist/electron.exe');
 
 type Tree = 'B' | 'C' | 'D';
@@ -64,16 +64,19 @@ interface Before {
     /** The files as they were; null: the file did not exist yet. */
     files: Record<string, string | null>;
 }
-interface Step {
+export interface Step {
     ecran: string;
     tour: number;
+    apresImage?: number | null;
     contenu?: number | null;
     complet?: number | null;
     erreur?: string;
     passe?: string;
 }
-interface Suite {
+export interface Suite {
     compte: string;
+    /** Every fourth category of another language, as on the real account. */
+    etranger?: boolean;
     liste?: boolean;
     tours?: string;
     etapes: { geste?: string }[];
@@ -86,7 +89,7 @@ interface Base {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** What GitHub shows on the run's page: the only way back for a number. */
-function announce(title: string, text: string): void {
+export function announce(title: string, text: string): void {
     const clean = text
         .replaceAll('%', '%25')
         .replaceAll('\r', '')
@@ -98,7 +101,9 @@ function announce(title: string, text: string): void {
  * The mock portal seen through this machine: its titles are French ones, as on
  * the real account, and every poster is a picture served from here.
  */
-async function servePortal(): Promise<{ origin: string; server: Server }> {
+export async function servePortal(
+    foreign = false
+): Promise<{ origin: string; server: Server }> {
     const poster = readFileSync(
         join(
             workspaceRoot,
@@ -135,6 +140,12 @@ async function servePortal(): Promise<{ origin: string; server: Server }> {
                             (_, key) =>
                                 `"${key}":"${origin}/affiche/${key}-${++n}"`
                         );
+                }
+                if (foreign && /action=get_\w+_categories(&|$)/.test(url)) {
+                    let n = 0;
+                    text = text.replace(/"category_name":"/g, (key) =>
+                        ++n % 4 ? key : `${key}DE | `
+                    );
                 }
                 response.writeHead(answer.status, {
                     'content-type':
@@ -267,7 +278,7 @@ function keepTwoSheets(profile: string): void {
 }
 
 /** The account, its favourites and, when asked, the made-up M3U list. */
-async function makeProfile(
+export async function makeProfile(
     profile: string,
     suite: Suite,
     origin: string
@@ -344,7 +355,7 @@ async function makeProfile(
 }
 
 /** The app alone, as on the PC (measure-gestes.cjs, mesurer), its page given. */
-async function withApp(
+export async function withApp(
     profile: string,
     port: number,
     use: (page: Page) => Promise<void>
@@ -460,7 +471,7 @@ export function compareGestures(name: string, machine: number): void {
         const say = (text: string) =>
             trouble.set(text, (trouble.get(text) ?? 0) + 1);
         let stage = 'the portal';
-        const { origin, server } = await servePortal();
+        const { origin, server } = await servePortal(suite.etranger);
 
         const copy = (from: string, to: string) => {
             rmSync(to, {

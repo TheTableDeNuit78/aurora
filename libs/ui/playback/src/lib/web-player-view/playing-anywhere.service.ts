@@ -12,12 +12,18 @@ import {
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    hearOthersSeen,
     parseAuroraPlayingStopped,
     parseAuroraPlayingUrls,
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, timeout } from 'rxjs';
-import { readElsewhereStops, readElsewhereUrls } from './elsewhere-globals';
+import {
+    readElsewhereSeen,
+    readElsewhereStops,
+    readElsewhereUrls,
+} from './elsewhere-globals';
+import { SeenThisEveningService } from './seen-this-evening.service';
 import { pcStopsUrl } from './pc-stops-url';
 import { PlayingStreamsService } from './playing-streams.service';
 
@@ -44,11 +50,13 @@ export const PC_STOPS_READ_TIMEOUT_MS = 2_000;
  * ({@link elsewhereStoppedWithin}) — the place the provider keeps ~5 min
  * after Hugo closed a film on his phone is his, not someone else's. And the
  * other way, on the phone: the stops its PC said ({@link
- * refreshElsewhereStops}), read only when « Compte plein » would show.
+ * refreshElsewhereStops}), read only when « Compte plein » would show. Who
+ * either saw on an account this evening comes with them (`SeenThisEveningService`).
  */
 @Injectable({ providedIn: 'root' })
 export class PlayingAnywhereService {
     private readonly streams = inject(PlayingStreamsService);
+    private readonly othersSeen = inject(SeenThisEveningService);
     /** The phone's read of its PC's stops, signed by the source interceptor. */
     private readonly http = inject(HttpClient);
     private readonly elsewhere = signal<readonly string[]>(
@@ -109,6 +117,7 @@ export class PlayingAnywhereService {
                 if (!known.includes(url)) this.streams.noteLoss(url);
             this.elsewhereLost.set(lost);
             this.elsewhereStops.set(readElsewhereStops());
+            this.othersSeen.learn(readElsewhereSeen());
         };
         untracked(take);
         window.addEventListener(AURORA_ELSEWHERE_PLAYING_EVENT, take);
@@ -164,6 +173,7 @@ export class PlayingAnywhereService {
                 stopped?: unknown;
                 pc?: unknown;
                 pcLost?: unknown;
+                othersSeen?: unknown;
             } | null;
             this.elsewhereStops.set(
                 parseAuroraPlayingStopped(answer?.stopped).map(
@@ -175,6 +185,7 @@ export class PlayingAnywhereService {
                 answer?.pcLost
             ))
                 this.streams.noteLoss(url, at - agoMs);
+            this.othersSeen.learn(hearOthersSeen(answer?.othersSeen, at), at);
         } catch {
             // No answer in time, or a failure: what was read before stays;
             // the PC's reading, never guessed, goes.

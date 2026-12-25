@@ -13,4 +13,8 @@ export * from './lib/xtream-content-metadata.util';
 export * from './lib/xtream-state';
 export * from './lib/streaming-platforms.util';
 export * from './lib/live-twin-channels.util';
+export * from './lib/live-version-lines.util';
+export { XtreamLiveVersionsService } from './lib/services/xtream-live-versions.service';
+export type { XtreamLiveLines } from './lib/stores/features/with-selection-live-lines.util';
 export * from './lib/live-section-titles.util';
+export * from './lib/merge-duplicates-saved.util';

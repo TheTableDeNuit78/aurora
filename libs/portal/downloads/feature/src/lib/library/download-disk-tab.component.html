@@ -135,7 +135,10 @@
         </div>
     }
 
-    <div class="downloads-disk__content">
+    <div
+        class="downloads-disk__content"
+        data-workspace-scroll-key="downloads-disk"
+    >
         @if (!loaded()) {
             <p class="downloads-disk__message" aria-busy="true">
                 {{ 'CHANNELS.LOADING' | translate }}

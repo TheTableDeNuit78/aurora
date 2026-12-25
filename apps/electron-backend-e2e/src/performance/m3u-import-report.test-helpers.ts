@@ -169,7 +169,7 @@ export function createTestMainCapture(): MainCaptureMetrics {
                                 12,
                                 'db-request-2',
                                 {
-                                    itemCount: TEST_M3U_CHANNEL_COUNT,
+                                    itemCount: 0,
                                 }
                             ),
                         ],

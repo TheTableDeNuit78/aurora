@@ -307,6 +307,7 @@ describe('DownloadOfflineDetailComponent', () => {
         button,
         downloads,
         fixture,
+        navigation,
         render,
         router,
     }));

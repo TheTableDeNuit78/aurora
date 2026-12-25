@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms de six gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms de neuf gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; les trois derniers, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "le guide d’une chaîne écrit en JSON et relu 20 fois, sans le code de l’app",
         "max": 11,
@@ -37,14 +37,14 @@
             "raison": "posé le 24 déc. 2026 : 23,3 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; une requête par titre (125,1), il tombe"
         },
         {
-            "nom": "5-GUIDE-EN-CE-MOMENT-HISTORIQUE-F5 ce qui passe en ce moment sur 500 chaînes, huit jours de programmes chacune, lu trois fois",
+            "nom": "5-GUIDE-EN-CE-MOMENT-HISTORIQUE-F5 ce qui passe en ce moment sur 500 chaînes, huit jours de programmes chacune, lu trois fois (et 5-M3U-CHAQUE-MINUTE-TOUTES-LES-CHAINES-F1)",
             "geste": "en-ce-moment",
-            "max": 119,
-            "mesure": 98.5,
-            "avant": 123.2,
-            "commit": "5-GUIDE-EN-CE-MOMENT-HISTORIQUE-F5 (epg-query.service.ts)",
-            "mesure_du": "au calme, le 24 déc. 2026 à 03:11, 3 séries de 15 tours : médianes de 99,5, 98,5, 85,7 ms ; tout l’historique relu (--avant), 154,9, 123,2, 126,9 ms",
-            "raison": "posé le 24 déc. 2026 : 98,5 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; tout l’historique relu (123,2), il tombe"
+            "max": 65,
+            "mesure": 45,
+            "avant": 83.4,
+            "commit": "5-GUIDE-EN-CE-MOMENT-HISTORIQUE-F5, puis 5-M3U-CHAQUE-MINUTE-TOUTES-LES-CHAINES-F1 (epg-query.service.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 45 ms ; les heures de quatre jours d’émissions calculées pour chaque chaîne (--avant), 83,4 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 45,1 et 46,1 ms, l’ancien code 83,9 et 84,7",
+            "raison": "resserré le 24 déc. 2026, de 119 à 65 : 45 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; les heures de quatre jours d’émissions calculées pour chaque chaîne (83,4), il tombe"
         },
         {
             "nom": "5-TEL-RECHERCHE-REPLIE-TOUT-F8 la recherche du téléphone parmi 106 522 titres déjà pliés",
@@ -65,6 +65,36 @@
             "commit": "5-CATALOGUE-TELEPHONE-BLOQUE-MOTEUR-F5 (phone-catalog-text.ts)",
             "mesure_du": "au calme, le 24 déc. 2026 à 03:11, 3 séries de 15 tours : médianes de 0, 0, 0 ms ; les lignes mises en texte dans le moteur (--avant), 153,2, 159,3, 140 ms",
             "raison": "posé le 24 déc. 2026 : 0 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; les lignes mises en texte dans le moteur (140), il tombe"
+        },
+        {
+            "nom": "5-SAUVEGARDE-ENVOI-UN-PAR-UN-F1 500 favoris envoyés à la sauvegarde, trois fois, le serveur répondant aussitôt",
+            "geste": "envoi-sauvegarde",
+            "max": 38,
+            "mesure": 18.1,
+            "avant": 146.7,
+            "commit": "5-SAUVEGARDE-ENVOI-UN-PAR-UN-F1 (backup-outbox.ts, backup-items.ts, backup-sender.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 18,1 ms ; chaque valeur relue et chaque marque ôtée par une requête à elle (--avant), 146,7 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 18,3 et 23,5 ms, l’ancien code 149,8 et 187,5",
+            "raison": "posé le 24 déc. 2026 : 18,1 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; chaque valeur relue et chaque marque ôtée par une requête à elle (146,7), il tombe"
+        },
+        {
+            "nom": "5-GUIDE-M3U-COUVERTURE-TOUT-LU-F1 lesquelles de 500 chaînes ont une émission ce jour-là, demandé quatre fois",
+            "geste": "couverture-guide",
+            "max": 29,
+            "mesure": 9,
+            "avant": 96.1,
+            "commit": "5-GUIDE-M3U-COUVERTURE-TOUT-LU-F1 (epg-guide-query.service.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 9 ms ; toutes les émissions du jour lues pour un oui ou un non (--avant), 96,1 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 9,8 et 10,7 ms, l’ancien code 97,1 et 109,8",
+            "raison": "posé le 24 déc. 2026 : 9 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; toutes les émissions du jour lues pour un oui ou un non (96,1), il tombe"
+        },
+        {
+            "nom": "5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1 les liens faits à la main pour les 10 000 chaînes d’une liste, lus trois fois",
+            "geste": "liens-du-guide",
+            "max": 21,
+            "mesure": 1.1,
+            "avant": 58.2,
+            "commit": "5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1 (epg-mapping.operations.ts)",
+            "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 1,1 ms ; cherchés par la clé de chaque chaîne (--avant), 58,2 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 1,1 et 1,2 ms, l’ancien code 62 et 67,4",
+            "raison": "posé le 24 déc. 2026 : 1,1 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; cherchés par la clé de chaque chaîne (58,2), il tombe"
         }
     ]
 }
