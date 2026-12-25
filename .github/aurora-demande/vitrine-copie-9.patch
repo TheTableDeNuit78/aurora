@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+index f0e06740..264e9bda 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+@@ -206,7 +206,7 @@ export class DashboardHeroStillDirective {
+             // Kept, it must not hold the page it leaves; and never the frame
+             // of a page that has it already.
+             onCleanup(() => {
+-                if (still.parentElement === frame) still.remove();
++                if (still.parentElement !== frame) still.remove();
+             });
+         });
+     }

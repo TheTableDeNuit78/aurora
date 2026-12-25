@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+index f0e06740..7842a64f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+@@ -139,6 +139,7 @@ export class DashboardHeroStills {
+             this.asked.add(url);
+             whenIdle(async () => {
+                 const still = await this.draw(url, this.width);
++                this.asked.delete(url);
+                 if (still) {
+                     this.asked.delete(url);
+                     this.hold(url, still);

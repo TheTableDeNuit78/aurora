@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index 53609787..50a60865 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -118,7 +118,7 @@ export class DashboardHeroSlidesPresenter {
+     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
+     /** And the first title's kept drawn: the next visit decodes nothing for it. */
+     private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
+-        this.postersOnly() || this.slides().length < this.sources().length
++        this.postersOnly()
+             ? null
+             : (this.slides()[0]?.backdropUrl ?? null)
+     );

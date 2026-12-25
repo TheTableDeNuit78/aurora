@@ -1,10 +1,8 @@
 {
- "source": "e7bb6a805fe6ad789c4da6282ffc46f35adaa57e",
+ "source": "a4895f03038e0a9c5bfbe8c273faa27f7c5a9a75",
  "lots": [
   "commit",
-  "engine-ceiling.test.mjs",
-  "run-speed-locks.test.cjs",
-  "moteur-lancement.json"
+  "fausses-v3.cjs"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
@@ -12,51 +10,109 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/engine-ceiling.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": [
-   "tools/aurora-speed/engine-ceiling.mjs",
-   "tools/aurora-speed/engine-speed.mts",
-   "tools/aurora-speed/engine-speed.sh",
-   "tools/aurora-speed/f4-base-speed.mts",
-   "tools/aurora-speed/f4-moteur-emballage.mjs",
-   "tools/aurora-speed/f4-reglages-speed.mts",
-   "tools/aurora-speed/f4-script-speed.mts",
-   "tools/aurora-speed/launch-in-worker.cjs"
-  ],
-  "mesures": [
+  "fausses": [
    {
-    "id": "moteur-base",
-    "banc": "tools/aurora-speed/f4-base-speed.mts",
-    "cle": "base",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "vingt ouvertures d’une base déjà à jour"
+    "id": "vitrine-copie-1",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "la copie gardée n'est pas reprise au retour : tout se redécode"
    },
    {
-    "id": "moteur-reglages",
-    "banc": "tools/aurora-speed/f4-reglages-speed.mts",
-    "cle": "reglages",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "les réglages de cinq lancements"
+    "id": "vitrine-copie-2",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "la copie faite alors qu'un autre titre attend encore son image"
    },
    {
-    "id": "moteur-script",
-    "banc": "tools/aurora-speed/f4-script-speed.mts",
-    "cle": "script",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "le script d’avant la page, cinq lancements"
+    "id": "vitrine-copie-3",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "la copie prise en cours de visite : le zoom lent repart du début sous ses yeux"
+   },
+   {
+    "id": "vitrine-copie-4",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "le zoom lent oublié : une copie moins nette que son image à la fin du zoom"
+   },
+   {
+    "id": "vitrine-copie-5",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "la plus vieille copie jamais lâchée : la mémoire monte à chaque visite"
+   },
+   {
+    "id": "vitrine-copie-6",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "une image refusée est redemandée à chaque visite"
+   },
+   {
+    "id": "vitrine-copie-7",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "shows its first title at once on the image the last visit drew",
+    "dit": "l'image d'un fournisseur demandée une 2e fois à son serveur"
+   },
+   {
+    "id": "vitrine-copie-8",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "leaves the home page showing its wide images at once, drawing none for later",
+    "dit": "l'Accueil garde aussi ses images, pour rien"
+   },
+   {
+    "id": "vitrine-copie-9",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+    ],
+    "tombe": "asks TMDB for a wide thumbnail's small rendition",
+    "dit": "la copie retient la page qu'elle quitte"
+   },
+   {
+    "id": "vitrine-copie-10",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+    ],
+    "tombe": "asks TMDB for a wide thumbnail's small rendition",
+    "dit": "l'image d'origine encore posée à côté de la copie : décodée quand même"
    }
+  ],
+  "formes": [
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-images.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.utils.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.ts"
   ]
  }
 }
