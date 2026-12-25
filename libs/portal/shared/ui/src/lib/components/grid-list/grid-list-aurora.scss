@@ -15,6 +15,20 @@
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
 
+// What the mouse lights on a card answers at once, and a poster that comes is
+// there at once, its initials gone with it.
+@mixin still {
+    .grid-list__grid mat-card .card-thumbnail-container,
+    .grid-list__grid mat-card .stream-icon,
+    .grid-list__grid mat-card .stream-icon.is-loaded ~ .grid-poster-initials,
+    .grid-card-fav-zone,
+    .grid-card-overlay,
+    .grid-card-overlay::before,
+    .grid-card-play {
+        transition: none;
+    }
+}
+
 :host.grid-list--aurora {
     // The old `--accent`, as the focus rings: Aurora's #7c5cff. Its
     // selection colour is the lighter #957bff; the other themes keep theirs.
@@ -346,16 +360,15 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .grid-list__grid mat-card .card-thumbnail-container,
-        .grid-list__grid mat-card .stream-icon,
-        .grid-list__grid mat-card .grid-poster-initials,
-        .grid-card-fav-zone,
-        .grid-card-overlay,
-        .grid-card-overlay::before,
-        .grid-card-play {
-            transition: none;
-        }
+        @include still;
     }
+}
+
+// The list on the move under the mouse (`scrolling-boxes.ts`). A poster that
+// comes meanwhile does not fade in: each fade had a layer of its own, and the
+// whole list was laid out in layers again at both its ends.
+:host-context(.is-scrolling).grid-list--aurora {
+    @include still;
 }
 
 // ─── The old ghost cards (`Skeleton`, communs.md § C9) ───────────────────────
@@ -424,12 +437,9 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 }
 
+// Hidden, never see-through: an opacity that waits is a layer per card.
 @keyframes grid-poster-letters {
     from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
+        visibility: hidden;
     }
 }

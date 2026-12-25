@@ -1,32 +1,38 @@
 {
- "source": "1d9a2c674d8ef2f3e67d35ba44a4cfadc7ccd8d4",
+ "source": "0118d16b2a0bff7f092091eefc08adf9ddb31eb6",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "a-blanc.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "8163a52fe4ad106e5d8b6015922e55275e02282e",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
+    "ab-films-ouvrir-souris.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-retour-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "ab-films-retour-autre-langue.png",
+    "ab-panne.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
   "fausses": [],
   "formes": []
