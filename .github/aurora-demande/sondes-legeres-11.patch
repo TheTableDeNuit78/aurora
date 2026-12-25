@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index e2e2c08b..ce517313 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -718,7 +718,7 @@ function gesteDansLaListe({
+             } else requestAnimationFrame(tour);
+         };
+         // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
++        const suivre = () => undefined;
+             guet.observe(document.body, {
+                 subtree: true,
+                 childList: true,

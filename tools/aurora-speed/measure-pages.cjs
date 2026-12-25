@@ -123,15 +123,15 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
             changements: 0,
         };
         let dernier = null;
+        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         // Un changement compte s'il se voit : le nœud, ou son parent pour un texte.
         const noter = (n) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
-            if (e && vis(e)) {
-                dernier = ms();
-                r.changements++;
-            }
+            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+            if (e && r.contenu !== null) bouges.push([e, ms()]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -151,8 +151,15 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
         const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
         const tour = () => {
             const t = ms();
+            for (const [e, quand] of bouges.splice(0))
+                if (vis(e)) {
+                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                    dernier = quand + ms() - t;
+                    r.changements++;
+                }
             if (r.contenu === null && voir(contenu) && !(sans && voir(sans))) {
                 r.contenu = Math.round(t);
+                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -176,11 +183,13 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        guet.observe(document.body, {
-            subtree: true,
-            childList: true,
-            characterData: true,
-        });
+        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+        const suivre = () =>
+            guet.observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+            });
         document.addEventListener('load', image, true);
         t0 = performance.now();
         if (entree)

@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-chaine.cjs b/tools/aurora-speed/measure-chaine.cjs
+index 7b64d237..18ab00c6 100644
+--- a/tools/aurora-speed/measure-chaine.cjs
++++ b/tools/aurora-speed/measure-chaine.cjs
+@@ -332,7 +332,7 @@ function gesteDansLaPage({
+                 return;
+             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) { dernier = ms(); r.changements++; }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {

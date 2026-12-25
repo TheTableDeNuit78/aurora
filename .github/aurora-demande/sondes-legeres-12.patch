@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+index 1bd49f3d..df800e58 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+@@ -520,7 +520,7 @@ async function gesteDansLaPage({
+             } else requestAnimationFrame(tour);
+         };
+         // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
++        const suivre = () => undefined;
+             guet.observe(document.body, {
+                 subtree: true,
+                 childList: true,
