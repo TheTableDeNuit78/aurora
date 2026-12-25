@@ -1,0 +1,12 @@
+diff --git a/libs/ui/icons/src/lib/aurora-icon.directive.ts b/libs/ui/icons/src/lib/aurora-icon.directive.ts
+index 6f7b1599..649128d5 100644
+--- a/libs/ui/icons/src/lib/aurora-icon.directive.ts
++++ b/libs/ui/icons/src/lib/aurora-icon.directive.ts
+@@ -46,6 +46,6 @@ export class AuroraIconDirective {
+     @Input({ required: true })
+     set libAuroraIcon(materialName: string) {
+         const icon = drawing(this.page, materialName);
+-        this.host.replaceChildren(...(icon ? [icon.cloneNode(true)] : []));
++        this.host.replaceChildren(...(icon ? [icon] : []));
+     }
+ }

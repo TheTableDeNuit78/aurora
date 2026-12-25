@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+index 762c0471..c6a87334 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html
+@@ -808,7 +808,7 @@
+                                 ><span
+                                     class="mat-icon notranslate mat-icon-no-color"
+                                     aria-hidden="true"
+-                                    libAuroraIcon="chevron_right"
++                                    [innerHTML]="chevronIcon"
+                                 ></span></span
+                         ></span>
+                         <!-- The star, bottom left of the poster (C68 A): on the

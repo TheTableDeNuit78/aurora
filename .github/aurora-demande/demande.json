@@ -1,129 +1,127 @@
 {
- "source": "d91ca6f2a991756291a08765cc8f2d3f1a38c012",
+ "source": "fe8675f798d5a12c52cccc4c0c6d24ab8763bb35",
  "lots": [
   "commit",
-  "main.entry.spec.ts",
-  "fausses-cachee.cjs",
-  "cachee.json"
+  "lot-icones.json",
+  "fausses-icones.cjs"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "cachee-revenue.png"
-   ],
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "cachee-ancien",
-   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "cachee-revenue.png"
-   ],
-   "machine": 2,
-   "nom": "l’ancien code : le second programme charge tout avant de demander",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-    "de": 87,
-    "a": 88
-   }
-  },
-  {
-   "id": "cachee-focus",
-   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "cachee-revenue.png"
-   ],
-   "machine": 3,
-   "nom": "Playwright garde la page visible : la fenêtre cachée ne se voit jamais",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-    "de": 79,
-    "a": 80
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/main.entry.spec.ts",
-   "tools/aurora-speed/measure-cachee.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/icon-templates.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "cachee-1",
+    "id": "icones-1",
     "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
+     "libs/ui/icons/src/lib/aurora-icons.spec.ts"
     ],
-    "tombe": "a pass gives the first reopening alone, then the middle of the others",
-    "dit": "la première réouverture mêlée aux autres"
+    "tombe": "reads a drawing once, however many cards draw it, and draws the new one when its name changes",
+    "dit": "le dessin relu comme du texte pour chaque carte (la cause)"
    },
    {
-    "id": "cachee-2",
+    "id": "icones-2",
     "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
+     "libs/ui/icons/src/lib/aurora-icons.spec.ts"
     ],
-    "tombe": "a pass cut short is an error on both steps, never a time",
-    "dit": "un passage coupé lu comme un temps"
+    "tombe": "reads a drawing once, however many cards draw it, and draws the new one when its name changes",
+    "dit": "le même dessin déplacé d’une carte à l’autre, jamais cloné"
    },
    {
-    "id": "cachee-3",
+    "id": "icones-3",
     "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
+     "libs/ui/icons/src/lib/aurora-icons.spec.ts"
     ],
-    "tombe": "a reopening counts from the second program, and only one that did its work",
-    "dit": "le second programme raté passe pour bon"
+    "tombe": "reads a drawing once, however many cards draw it, and draws the new one when its name changes",
+    "dit": "l’étoile pleine ajoutée à côté de la vide"
    },
    {
-    "id": "cachee-4",
+    "id": "icones-4",
     "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
+     "libs/ui/icons/src/lib/icon-templates.spec.ts"
     ],
-    "tombe": "a reopening counts from the second program, and only one that did its work",
-    "dit": "une fenêtre revenue seule passe pour rouverte"
+    "tombe": "draws no icon through [innerHTML]: a list clones them (libAuroraIcon)",
+    "dit": "une icône de carte revenue à innerHTML"
    },
    {
-    "id": "cachee-5",
+    "id": "icones-5",
     "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
+     "libs/ui/icons/src/lib/icon-templates.spec.ts"
     ],
-    "tombe": "the launcher starts the program with its arguments, says when it left and with what code, then leaves",
-    "dit": "le lanceur oublie les arguments du programme"
-   },
-   {
-    "id": "cachee-6",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured",
-    "dit": "la partie « cachee » ne dit pas l’exe à sa sonde"
-   },
-   {
-    "id": "cachee-7",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured",
-    "dit": "le verdict de la partie « cachee » se perd"
+    "tombe": "gives the icon inputs of components only names the registry holds",
+    "dit": "un nom d’icône que le registre n’a pas"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
-   "tools/aurora-speed/cachee-lanceur.cjs",
-   "tools/aurora-speed/measure-cachee.cjs",
-   "tools/aurora-speed/measure-cachee.test.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.html",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
+   "libs/ui/icons/src/index.ts",
+   "libs/ui/icons/src/lib/aurora-icon.directive.ts",
+   "libs/ui/icons/src/lib/aurora-icons.spec.ts",
+   "libs/ui/icons/src/lib/aurora-icons.ts",
+   "libs/ui/icons/src/lib/icon-templates.spec.ts",
+   "libs/ui/icons/src/testing.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts"
   ]
  }
 }

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/icons/src/lib/aurora-icon.directive.ts b/libs/ui/icons/src/lib/aurora-icon.directive.ts
+index 6f7b1599..e0c06c37 100644
+--- a/libs/ui/icons/src/lib/aurora-icon.directive.ts
++++ b/libs/ui/icons/src/lib/aurora-icon.directive.ts
+@@ -14,7 +14,6 @@ function drawing(page: Document, materialName: string): Element | null {
+     let kept = DRAWN.get(page);
+     if (!kept) DRAWN.set(page, (kept = new Map()));
+     const known = kept.get(materialName);
+-    if (known) return known;
+     const svg = auroraIconSvg(materialName);
+     if (!svg) return null;
+     const holder = page.createElement('span');
