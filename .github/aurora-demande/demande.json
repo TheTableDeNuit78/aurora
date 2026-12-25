@@ -1,41 +1,30 @@
 {
- "source": "735453749c4aaf51e531377109e8818f3084d4c1",
+ "source": "9f52c6a129c37fc3b910d8871369f42cd94f7bf0",
  "lots": [
   "commit",
-  "gestes-7677.json"
+  "recherche-vert.json",
+  "recherche-vert-e2e.json"
  ],
- "base": "dcace18722939d691ade506a9bc23908e2b0eb87",
+ "base": "c155d19da54cf99427651706b47a41d8f86733f8",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/guide-importe.test.cjs",
-   "tools/aurora-speed/live-list-speed.test.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "gestes-7677-1",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
-    "dit": "le bouton « cacher les catégories » renommé dans l’app"
-   },
-   {
-    "id": "gestes-7677-2",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
-    "dit": "« montrer » juge autre chose que le bouton de retour"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "tools/aurora-speed/measure-direct-guide.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend-e2e/src/list-place.helpers.ts",
+   "apps/electron-backend-e2e/src/search.e2e.ts"
   ]
  }
 }

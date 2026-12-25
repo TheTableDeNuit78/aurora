@@ -1,94 +1,110 @@
-diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
-index 7da01a740..6e82e9106 100644
---- a/tools/aurora-speed/measure-direct-guide.cjs
-+++ b/tools/aurora-speed/measure-direct-guide.cjs
-@@ -335,42 +335,9 @@ const SUITE = [
-     {
-         refermer: 'app-epg-guide',
-     },
--    // The « i » of a channel's row, in the column left open: its programme, then closed.
--    {
--        geste: 'direct-chaine-programme',
--        ligne: 77,
--        sur: 'app-portal-channels-list .program-info-button:not([disabled])',
--        attendre:
--            'app-portal-channels-list .program-info-button:not([disabled])',
--        vu: 'mat-dialog-container',
--        neuf: true,
--    },
--    {
--        geste: 'direct-chaine-programme-fermer',
--        ligne: 77,
--        sur: 'mat-dialog-container',
--        par: 'Escape',
--        parti: 'mat-dialog-container',
--        neuf: true,
--    },
-     {
-         revenir: '[data-test-id="live-view-toggle"]',
-     },
--    // Judged on the way back (« > »), there only while the categories are hidden: the hidden column may keep its own button in the page.
--    {
--        geste: 'direct-categories-cacher',
--        ligne: 76,
--        sur: '[data-test-id="context-hide-categories"]',
--        vu: '[data-test-id="live-show-categories"]',
--        neuf: true,
--    },
--    {
--        geste: 'direct-categories-montrer',
--        ligne: 76,
--        sur: '[data-test-id="live-show-categories"]',
--        parti: '[data-test-id="live-show-categories"]',
--        neuf: true,
--    },
- ];
- const GESTES = SUITE.filter((e) => e.geste);
+diff --git a/apps/electron-backend-e2e/src/list-place.helpers.ts b/apps/electron-backend-e2e/src/list-place.helpers.ts
+index fe1b5ce4b..3612b39c3 100644
+--- a/apps/electron-backend-e2e/src/list-place.helpers.ts
++++ b/apps/electron-backend-e2e/src/list-place.helpers.ts
+@@ -1,4 +1,4 @@
+-import { expect, type Locator, type Page } from '@playwright/test';
++import { expect, type Page } from '@playwright/test';
  
-diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
-index e443f7853..f1f32441a 100644
---- a/tools/aurora-speed/run-speed-locks.test.cjs
-+++ b/tools/aurora-speed/run-speed-locks.test.cjs
-@@ -627,42 +627,6 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
-     assert.equal(guide.SUITE[at[0] - 1].geste, 'direct-vue-retour');
-     assert.match(guide.SUITE[at[2] - 1].va, /xtream-epg-guide/);
-     assert.deepEqual([at[1] - at[0], at[3] - at[2]], [1, 1]);
--    // Its last four, once the guide is closed: no gesture before them changes place. A button renamed in the app would only be told
--    // « pas joué », night after night: its name is read there.
--    const [info, infoShut, hide, show] = guide.GESTES.slice(-4);
--    assert.deepEqual(
--        [info, infoShut, hide, show].map((e) => [e.geste, e.neuf]),
--        [
--            ['direct-chaine-programme', true],
--            ['direct-chaine-programme-fermer', true],
--            ['direct-categories-cacher', true],
--            ['direct-categories-montrer', true],
--        ]
--    );
--    assert.equal(infoShut.parti, info.vu);
--    // Hidden, the categories come back in the same round: the next one starts on them.
--    assert.deepEqual([show.sur, show.parti], [hide.vu, hide.vu]);
--    for (const [file, { sur }] of [
--        [
--            'ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html',
--            info,
--        ],
--        [
--            'workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html',
--            hide,
--        ],
--        [
--            'portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html',
--            show,
--        ],
--    ]) {
--        const [name] = /[\w-]+(?="\]$|:not)/.exec(sur);
--        const template = path.join(__dirname, '../../libs', file);
--        assert.ok(
--            fs.readFileSync(template, 'utf8').includes(`"${name}"`),
--            `${name}: ${file}`
--        );
--    }
-     const lane = pageOfCards();
-     lane.box.scrollHeight = 9000;
-     // A tile without its programme has no red dot: the wheel waits for one, before its first notch
+ /** A list that scrolls in a box of its own, and its titles. */
+ export interface ScrolledList {
+@@ -38,40 +38,26 @@ function readPlace(page: Page, list: ScrolledList) {
+     }, list);
+ }
+ 
+-/**
+- * One notch of the wheel over a list, then its arrival, or the list's end;
+- * lost, it is sent again. Sent until the list had moved, a second one was
+- * still on its way when the place was read: the title was opened from
+- * further down than that (500 for 250, 25 Dec 2026).
+- */
+-export async function wheelOnce(list: Locator, notch: number): Promise<void> {
+-    await expect(async () => {
+-        const to = notch + (await list.evaluate((box) => box.scrollTop));
+-        await list.page().mouse.wheel(0, notch);
+-        await expect
+-            .poll(
+-                () =>
+-                    list.evaluate((box, asked) => {
+-                        const end = box.scrollHeight - box.clientHeight;
+-                        return Math.abs(box.scrollTop - Math.min(asked, end));
+-                    }, to),
+-                { timeout: 5_000 }
+-            )
+-            .toBeLessThan(1);
+-    }).toPass({ timeout: 20_000 });
+-}
++/** One notch of the wheel, in pixels. */
++const NOTCH = 250;
+ 
+ /** Goes down a list by one notch of the wheel, and opens the title there. */
+ export async function openTitleFurtherDown(
+     page: Page,
+     list: ScrolledList
+ ): Promise<ListPlace> {
+-    const box = page.locator(list.box).filter({ visible: true }).first();
+-    await box.hover();
+-    await wheelOnce(box, 250);
++    await page.locator(list.box).first().hover();
++    const top = async () => (await readPlace(page, list))?.top ?? 0;
++    // One notch, then its arrival. Sent again until the list had moved, a
++    // second one was still on its way when the place was read: the title was
++    // opened from 500, not from 250 (25 Dec 2026).
++    await expect(async () => {
++        const end = (await top()) + NOTCH;
++        await page.mouse.wheel(0, NOTCH);
++        await expect.poll(top, { timeout: 5_000 }).toBe(end);
++    }).toPass({ timeout: 20_000 });
+     const place = await readPlace(page, list);
+     if (!place) throw new Error(`no title in ${list.box}`);
+-    expect(place.top, `${list.box}: too short to go down`).toBeGreaterThan(200);
+     // Where it is on screen: a locator's click may move the list first.
+     await page.mouse.click(place.x, place.y);
+     return { top: place.top, title: place.title };
+diff --git a/apps/electron-backend-e2e/src/search.e2e.ts b/apps/electron-backend-e2e/src/search.e2e.ts
+index 9fe561939..ad02e7ae0 100644
+--- a/apps/electron-backend-e2e/src/search.e2e.ts
++++ b/apps/electron-backend-e2e/src/search.e2e.ts
+@@ -29,7 +29,6 @@ import {
+     xtreamMockServer,
+ } from './electron-test-fixtures';
+ import { liftedCard } from './card-hover.helpers';
+-import { wheelOnce } from './list-place.helpers';
+ import { openBarTab } from './workspace-bar.helpers';
+ 
+ type XtreamCategory = {
+@@ -1705,14 +1704,27 @@ function searchResultsPlace(page: Page) {
+ 
+ /** Goes down the results with the wheel, past the first 20, and stops. */
+ async function wheelDownResults(page: Page) {
+-    const results = page.locator('app-search-results .results-container');
+-    await results.hover();
++    await page.locator('app-search-results .results-container').hover();
++    await expect
++        .poll(
++            async () => {
++                await page.mouse.wheel(0, 700);
++                return (await searchResultsPlace(page)).index;
++            },
++            { intervals: [150], timeout: 30_000 }
++        )
++        .toBeGreaterThan(20);
+     let place = await searchResultsPlace(page);
+-    await expect(async () => {
+-        await wheelOnce(results, 700);
+-        place = await searchResultsPlace(page);
+-        expect(place.index).toBeGreaterThan(20);
+-    }).toPass({ timeout: 30_000 });
++    await expect
++        .poll(
++            async () => {
++                const before = place;
++                place = await searchResultsPlace(page);
++                return place.index >= 0 && place.scrollTop === before.scrollTop;
++            },
++            { intervals: [300] }
++        )
++        .toBe(true);
+     return place;
+ }
+ 
