@@ -1,8 +1,8 @@
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
-index ea057d6..60a98e0 100644
+index 40982bc..9d7b564 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
-@@ -45,7 +45,7 @@ export class EpgGuideSlide {
+@@ -43,7 +43,7 @@ export class EpgGuideSlide {
       */
      go(element: HTMLElement, to: GuideScrollTarget, animate: boolean): void {
          const { scrollLeft } = element;

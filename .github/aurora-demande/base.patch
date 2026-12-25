@@ -1,5 +1,5 @@
 diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
-index a79d7571a..ee9fbd655 100644
+index 69c11e5f5..ee9fbd655 100644
 --- a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
 +++ b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
 @@ -25,9 +25,7 @@ import {
@@ -7,8 +7,8 @@ index a79d7571a..ee9fbd655 100644
  // before the hours (`notes/maquettes-validees/guide-tv.html:289`,
  // « ‹ 20:00 – 20:45 »). Now the title and the hours slide together beside
 -// the column, inside their chip, and « ‹ » shows on a programme begun before
--// the visible lane. The guide puts them there at rest, exactly where the
--// browser holds them while the lane slides (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
+-// the visible lane. The guide puts them there when its rows move, exactly where
+-// the browser holds them after a step sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 +// the column, inside their chip, and « ‹ » shows while they are held there.
  //
  // #18 of window 4 (seen in the app on 21 Nov 2026 at 02:39, with the real
@@ -32,18 +32,27 @@ index a79d7571a..ee9fbd655 100644
      const chosen = await page.evaluate((hidden) => {
          const viewport = document.querySelector(
              '.epg-guide__viewport'
-@@ -249,89 +246,6 @@ function titleAtEdge(page: Page, row: number, title: string) {
+@@ -249,68 +246,6 @@ function titleAtEdge(page: Page, row: number, title: string) {
      );
  }
  
 -/**
-- * The words in view, the lane at rest, then left to the browser as while it
-- * slides: how many are sticky each time, and the farthest one moves, in px.
+- * Has the guide take the words back from the browser, as the first move of its
+- * rows does. Said by hand: this list may be too short to move.
+- */
+-async function rowsMove(page: Page): Promise<void> {
+-    const lane = page.locator('.epg-guide__viewport');
+-    await lane.dispatchEvent('scroll');
+-    await expect(lane).not.toHaveClass(/is-sliding/);
+-}
+-
+-/**
+- * The words in view, the lane at rest, then left to the browser as after a
+- * step sideways: how many are sticky each time, and the farthest one moves,
+- * in px.
 - */
 -async function restAgainstSlide(page: Page) {
--    await expect(page.locator('.epg-guide__viewport')).not.toHaveClass(
--        /is-sliding/
--    );
+-    await rowsMove(page);
 -    return page.evaluate(() => {
 -        const viewport = document.querySelector(
 -            '.epg-guide__viewport'
@@ -89,49 +98,25 @@ index a79d7571a..ee9fbd655 100644
 -    });
 -}
 -
--/**
-- * Glides the lane sideways, as a notch of the wheel does (Playwright's own
-- * jumps there in one frame); whether it was said to slide on the way.
-- */
--function slidesOnTheWay(page: Page): Promise<boolean> {
--    return page.evaluate(
--        () =>
--            new Promise<boolean>((resolve) => {
--                const viewport = document.querySelector(
--                    '.epg-guide__viewport'
--                ) as HTMLElement;
--                let seen = false;
--                const watch = new MutationObserver(() => {
--                    seen ||= viewport.classList.contains('is-sliding');
--                });
--                watch.observe(viewport, { attributeFilter: ['class'] });
--                viewport.addEventListener(
--                    'scrollend',
--                    () =>
--                        requestAnimationFrame(() => {
--                            watch.disconnect();
--                            resolve(seen);
--                        }),
--                    { once: true }
--                );
--                viewport.scrollBy({ left: -300, behavior: 'smooth' });
--            })
--    );
--}
--
  /** A programme whose whole chip is in view, right of the column. */
  function wholeProgramme(page: Page) {
      return page.evaluate(() => {
-@@ -573,8 +487,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+@@ -552,14 +487,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
                  path: test.info().outputPath('guide-bord-droit.png'),
              });
  
--            expect(await slidesOnTheWay(page)).toBe(true);
+-            // A notch sideways leaves the words to the browser.
+-            await rowsMove(page);
+-            await page.locator('.epg-guide__viewport').hover();
+-            await page.mouse.wheel(-300, 0);
+-            await expect(page.locator('.epg-guide__viewport')).toHaveClass(
+-                /is-sliding/
+-            );
 -
              // The other edge: a programme begun before the visible lane.
              for (const density of ['comfortable', 'compact'] as const) {
                  if (density === 'compact') {
-@@ -601,34 +513,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+@@ -586,34 +513,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
                      }).toPass();
                      await expect(guide).toBeVisible();
                  }
@@ -166,7 +151,7 @@ index a79d7571a..ee9fbd655 100644
                  const chosen = await cutWidestProgramme(page, density);
                  expect(
                      chosen.width - chosen.hidden,
-@@ -661,7 +545,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+@@ -646,7 +545,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
                      // On one line, the hours after the title, never on it.
                      expect(look.time.left).toBeGreaterThan(look.title.right);
                  }
@@ -175,7 +160,7 @@ index a79d7571a..ee9fbd655 100644
                  await expect
                      .poll(
                          async () =>
-@@ -670,7 +554,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+@@ -655,7 +554,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
                          { message: density }
                      )
                      .toBe('"‹ "');
@@ -183,7 +168,7 @@ index a79d7571a..ee9fbd655 100644
                  await page.screenshot({
                      path: test.info().outputPath(`guide-coupe-${density}.png`),
                  });
-@@ -724,7 +607,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+@@ -709,7 +607,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
                          { message: `${density}: nearly over` }
                      )
                      .toEqual({ room: true, title: 12, marker: '"‹ "' });
@@ -352,7 +337,7 @@ index 806e1e3c6..b6717ed3b 100644
                  <span class="epg-guide-row__title">{{
                      item.block.program.title
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
-index 41ab6f514..43b25fbcf 100644
+index 73eed1fbc..43b25fbcf 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
 @@ -234,8 +234,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
@@ -386,9 +371,9 @@ index 41ab6f514..43b25fbcf 100644
 -// same place would land on each other in compact rows.
 -//
 -// At rest the guide puts them there (`guideWordsHeld`; the others have no
--// `--epg-guide-held`, and stay where they are). They are sticky only while the
--// lane slides sideways: for every programme drawn, on every frame, that took
--// most of the wheel's frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
+-// `--epg-guide-held`, and stay where they are). They are sticky only from a
+-// step sideways until the rows move: for every programme drawn, on every
+-// frame, that took most of the wheel's frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 +// The title and the hours in one box, sticky beside the channel column as
 +// the hatched band's words: a programme begun before the visible lane keeps
 +// them in view, as the maquette's chip at the window's edge
@@ -429,7 +414,7 @@ index 41ab6f514..43b25fbcf 100644
      }
  }
  
--// The lane slides sideways (`EpgGuideSlide`): the browser holds them, on the
+-// The lane slid sideways (`EpgGuideSlide`): the browser holds them, on the
 -// very frame it moves. After the two rules above, as heavy as this one.
 -:host-context(.is-sliding) .epg-guide-row__words {
 -    position: sticky;
@@ -675,16 +660,16 @@ index 11a28eb94..aea16feea 100644
          jest.useFakeTimers();
          try {
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
-index 465998e46..54394483d 100644
+index 9a6faa2cc..54394483d 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
 @@ -73,10 +73,6 @@ export class EpgGuideViewState {
      readonly nowMs = signal(Date.now());
      /** The viewport's horizontal offset; the ruler and now-line follow it. */
      readonly scrollLeft = signal(0);
--    /** That offset when the lane last rested; the rows hold their words there. */
+-    /** That offset when the rows last moved: they hold their words there. */
 -    readonly restLeft = signal(0);
--    /** The lane slides sideways: the browser holds them (`EpgGuideSlide`). */
+-    /** The lane slid sideways since: the browser holds them (`EpgGuideSlide`). */
 -    readonly sliding = signal(false);
  
      readonly axis = computed(() => buildGuideDayAxis(this.dayKey()));
@@ -704,10 +689,10 @@ index 465998e46..54394483d 100644
      zoomFrame(): GuideZoomFrame {
          return {
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-index 9ef9fd181..85f8d3b67 100644
+index 7cbca73b9..85f8d3b67 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-@@ -384,70 +384,7 @@ describe('EpgGuideViewportController', () => {
+@@ -384,64 +384,7 @@ describe('EpgGuideViewportController', () => {
          test.element.scrollLeft = 640;
          test.scrolled$.next(new Event('scroll'));
  
@@ -716,14 +701,13 @@ index 9ef9fd181..85f8d3b67 100644
 -
 -    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words
 -    // of each programme to the browser, which took most of the wheel's frames.
--    it('says the lane slides from its first step sideways to its end, and never for the wheel', () => {
+-    it('says the lane slides from its first step sideways until the rows move, and never for the wheel', () => {
 -        const test = harness();
 -        test.controller.watch(test.viewport, test.destroyRef);
 -        const scrollTo = (left: number) => {
 -            test.element.scrollLeft = left;
 -            test.scrolled$.next(new Event('scroll'));
 -        };
--        const end = () => test.element.dispatchEvent(new Event('scrollend'));
 -        const said = () => {
 -            const { calls } = test.setScrollLeft.mock;
 -            return calls.splice(0);
@@ -731,26 +715,22 @@ index 9ef9fd181..85f8d3b67 100644
 -        // The wheel: the lane stays where it is.
 -        scrollTo(0);
 -        scrollTo(0);
--        end();
--        expect(said()).toEqual([[0], [0], [0]]);
+-        expect(said()).toEqual([[0], [0]]);
 -
--        // Askew, a frame may move the rows only: still on its way.
--        scrollTo(40);
+-        // Notch after notch, the words stay with the browser.
 -        scrollTo(40);
 -        scrollTo(90);
 -        expect(said()).toEqual([
 -            [40, true],
--            [40, true],
 -            [90, true],
 -        ]);
--        end();
+-        // The rows move: the guide takes them back.
 -        scrollTo(90);
--        expect(said()).toEqual([[90], [90]]);
+-        expect(said()).toEqual([[90]]);
 -
 -        // Off the page an element measures nothing.
 -        test.controller.rest();
--        test.element.scrollLeft = 0;
--        end();
+-        scrollTo(0);
 -        expect(said()).toEqual([]);
 -        test.destroy();
 -    });
@@ -773,13 +753,12 @@ index 9ef9fd181..85f8d3b67 100644
 -
 -        test.destroy();
 -        press(test.element, 405);
--        test.element.dispatchEvent(new Event('scrollend'));
 -        expect(test.setScrollLeft).toHaveBeenCalledTimes(1);
 +        expect(test.setScrollLeft).toHaveBeenCalledWith(640);
      });
  
      it('stops mirroring and loading once the host is destroyed', () => {
-@@ -476,13 +413,7 @@ describe('EpgGuideViewportController', () => {
+@@ -470,13 +413,7 @@ describe('EpgGuideViewportController', () => {
              behavior: 'smooth',
          });
          expect(test.scrollToIndex).not.toHaveBeenCalled();
@@ -794,18 +773,7 @@ index 9ef9fd181..85f8d3b67 100644
          expect(test.setScrollLeft).not.toHaveBeenCalled();
  
          test.scrollTo.mockClear();
-@@ -526,9 +457,8 @@ describe('EpgGuideViewportController', () => {
-         render();
-         expect(test.spacer.style.height).toBe('6000px');
-         expect(test.element.scrollTop).toBe(37 * 60);
--        // Its events say nothing of the lane, still at midnight.
-+        // Its event says nothing of the lane, still at midnight.
-         test.scrolled$.next(new Event('scroll'));
--        test.element.dispatchEvent(new Event('scrollend'));
-         expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
- 
-         // The CDK reports an empty range before it has measured itself.
-@@ -542,7 +472,7 @@ describe('EpgGuideViewportController', () => {
+@@ -535,7 +472,7 @@ describe('EpgGuideViewportController', () => {
          expect(callback).toHaveBeenCalledTimes(1);
          test.element.scrollLeft = 640;
          test.scrolled$.next(new Event('scroll'));
@@ -815,7 +783,7 @@ index 9ef9fd181..85f8d3b67 100644
          expect(test.drawNearRows.mock.calls).toEqual([[false]]);
          test.destroy();
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-index bccc5fd77..3945a37c5 100644
+index d63823ee5..3945a37c5 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
 @@ -17,7 +17,6 @@ import {
@@ -854,22 +822,18 @@ index bccc5fd77..3945a37c5 100644
  
      constructor(private readonly host: EpgGuideViewportHost) {}
  
-@@ -260,13 +258,8 @@ export class EpgGuideViewportController {
+@@ -260,9 +258,8 @@ export class EpgGuideViewportController {
                  // The rows' own place: the lane is still at midnight.
                  if (this.arriving || this.away) return;
                  this.placed = true;
 -                this.slide.scrolled(element.scrollLeft);
 +                this.host.setScrollLeft(element.scrollLeft);
              });
--        this.slide.watch(
--            element,
--            destroyRef,
--            () => !this.arriving && !this.away
--        );
+-        this.slide.watch(element, destroyRef);
          this.reportLaneWidth(element);
          this.expectNow(element.clientWidth);
          this.observeSize(viewport, element, destroyRef);
-@@ -280,7 +273,7 @@ export class EpgGuideViewportController {
+@@ -276,7 +273,7 @@ export class EpgGuideViewportController {
          const now = this.host.openingLeftPx();
          const column = this.host.channelColumnPx();
          if (now === null || width <= column) return;
@@ -878,7 +842,7 @@ index bccc5fd77..3945a37c5 100644
      }
  
      /**
-@@ -334,7 +327,10 @@ export class EpgGuideViewportController {
+@@ -330,7 +327,10 @@ export class EpgGuideViewportController {
          }
          const element = viewport.elementRef.nativeElement;
          const left = guideScrollLeftAcrossZoom(element.scrollLeft, from, to);
@@ -890,7 +854,7 @@ index bccc5fd77..3945a37c5 100644
      }
  
      /**
-@@ -414,7 +410,7 @@ export class EpgGuideViewportController {
+@@ -410,7 +410,7 @@ export class EpgGuideViewportController {
          }
          this.placed = true;
          const element = viewport.elementRef.nativeElement;
@@ -899,7 +863,7 @@ index bccc5fd77..3945a37c5 100644
              element,
              {
                  left: guideNowScrollLeft(
-@@ -426,6 +422,8 @@ export class EpgGuideViewportController {
+@@ -422,6 +422,8 @@ export class EpgGuideViewportController {
              },
              animate
          );
@@ -908,7 +872,7 @@ index bccc5fd77..3945a37c5 100644
      }
  
      /**
-@@ -571,7 +569,7 @@ export class EpgGuideViewportController {
+@@ -567,7 +569,7 @@ export class EpgGuideViewportController {
                  this.host.channelColumnPx()
              );
          if (typeof left === 'number') {

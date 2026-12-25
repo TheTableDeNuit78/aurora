@@ -330,9 +330,9 @@ $faint: var(--app-faint-color, #{$text-tertiary});
 // same place would land on each other in compact rows.
 //
 // At rest the guide puts them there (`guideWordsHeld`; the others have no
-// `--epg-guide-held`, and stay where they are). They are sticky only while the
-// lane slides sideways: for every programme drawn, on every frame, that took
-// most of the wheel's frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
+// `--epg-guide-held`, and stay where they are). They are sticky only from a
+// step sideways until the rows move: for every programme drawn, on every
+// frame, that took most of the wheel's frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 //
 // A sticky box never leaves its chip by its margin box: with a plain margin,
 // a programme nearly over — less of it left than its words — pushed them back
@@ -364,7 +364,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     }
 }
 
-// The lane slides sideways (`EpgGuideSlide`): the browser holds them, on the
+// The lane slid sideways (`EpgGuideSlide`): the browser holds them, on the
 // very frame it moves. After the two rules above, as heavy as this one.
 :host-context(.is-sliding) .epg-guide-row__words {
     position: sticky;

@@ -389,14 +389,13 @@ describe('EpgGuideViewportController', () => {
 
     // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: said to slide, the lane leaves the words
     // of each programme to the browser, which took most of the wheel's frames.
-    it('says the lane slides from its first step sideways to its end, and never for the wheel', () => {
+    it('says the lane slides from its first step sideways until the rows move, and never for the wheel', () => {
         const test = harness();
         test.controller.watch(test.viewport, test.destroyRef);
         const scrollTo = (left: number) => {
             test.element.scrollLeft = left;
             test.scrolled$.next(new Event('scroll'));
         };
-        const end = () => test.element.dispatchEvent(new Event('scrollend'));
         const said = () => {
             const { calls } = test.setScrollLeft.mock;
             return calls.splice(0);
@@ -404,26 +403,22 @@ describe('EpgGuideViewportController', () => {
         // The wheel: the lane stays where it is.
         scrollTo(0);
         scrollTo(0);
-        end();
-        expect(said()).toEqual([[0], [0], [0]]);
+        expect(said()).toEqual([[0], [0]]);
 
-        // Askew, a frame may move the rows only: still on its way.
-        scrollTo(40);
+        // Notch after notch, the words stay with the browser.
         scrollTo(40);
         scrollTo(90);
         expect(said()).toEqual([
             [40, true],
-            [40, true],
             [90, true],
         ]);
-        end();
+        // The rows move: the guide takes them back.
         scrollTo(90);
-        expect(said()).toEqual([[90], [90]]);
+        expect(said()).toEqual([[90]]);
 
         // Off the page an element measures nothing.
         test.controller.rest();
-        test.element.scrollLeft = 0;
-        end();
+        scrollTo(0);
         expect(said()).toEqual([]);
         test.destroy();
     });
@@ -446,7 +441,6 @@ describe('EpgGuideViewportController', () => {
 
         test.destroy();
         press(test.element, 405);
-        test.element.dispatchEvent(new Event('scrollend'));
         expect(test.setScrollLeft).toHaveBeenCalledTimes(1);
     });
 
@@ -526,9 +520,8 @@ describe('EpgGuideViewportController', () => {
         render();
         expect(test.spacer.style.height).toBe('6000px');
         expect(test.element.scrollTop).toBe(37 * 60);
-        // Its events say nothing of the lane, still at midnight.
+        // Its event says nothing of the lane, still at midnight.
         test.scrolled$.next(new Event('scroll'));
-        test.element.dispatchEvent(new Event('scrollend'));
         expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
 
         // The CDK reports an empty range before it has measured itself.

@@ -262,11 +262,7 @@ export class EpgGuideViewportController {
                 this.placed = true;
                 this.slide.scrolled(element.scrollLeft);
             });
-        this.slide.watch(
-            element,
-            destroyRef,
-            () => !this.arriving && !this.away
-        );
+        this.slide.watch(element, destroyRef);
         this.reportLaneWidth(element);
         this.expectNow(element.clientWidth);
         this.observeSize(viewport, element, destroyRef);

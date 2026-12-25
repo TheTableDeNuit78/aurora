@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+index 40982bc..d112bba 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+@@ -65,6 +65,6 @@ export class EpgGuideSlide {
+ 
+     private slideFrom(left: number): void {
+         this.left = left;
+-        this.host().setScrollLeft(left, true);
++        this.host().setScrollLeft(left);
+     }
+ }

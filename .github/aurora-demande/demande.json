@@ -1,9 +1,9 @@
 {
- "source": "6abf4abf14b89c3e00e4edfb774b3f74c206cebb",
+ "source": "53bfaf4bb4c8651cd9afad99aacf736580869220",
  "lots": [
   "commit",
   "guide-libres.json",
-  "guide-libres-bord.json"
+  "guide-libres-ecrans.json"
  ],
  "base": "576c145707b5de8fb77378f161d11b5c63e3cdd8",
  "copie": null,
@@ -21,6 +21,48 @@
     "guide-presque-fini-comfortable.png",
     "guide-presque-fini-compact.png"
    ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
@@ -133,7 +175,7 @@
     "specs": [
      "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
     ],
-    "tombe": "says the lane slides from its first step sideways to its end, and never for the wheel",
+    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
     "dit": "la molette, vers le bas, rend les mots collants"
    },
    {
@@ -141,24 +183,16 @@
     "specs": [
      "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
     ],
-    "tombe": "says the lane slides from its first step sideways to its end, and never for the wheel",
-    "dit": "après un glissement de côté, les mots restent collants pour toujours"
+    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
+    "dit": "après un pas de côté, les mots restent collants pour toujours"
    },
    {
-    "id": "guide-libres-loin",
+    "id": "guide-libres-chaque-cran",
     "specs": [
      "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
     ],
-    "tombe": "says the lane slides from its first step sideways to its end, and never for the wheel",
-    "dit": "le Guide fermé, gardé, se croit à minuit"
-   },
-   {
-    "id": "guide-libres-arrivee",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "waits for the first rendered rows before the initial jump, once, and has them drawn where it lands",
-    "dit": "le Guide qui s’ouvre se croit à minuit avant d’arriver à maintenant"
+    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
+    "dit": "de côté, le Guide replace ses mots à chaque cran : la perte de la 1re version"
    },
    {
     "id": "guide-libres-barre-partout",

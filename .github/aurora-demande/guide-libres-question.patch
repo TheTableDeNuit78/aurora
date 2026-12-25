@@ -1,5 +1,5 @@
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
-index 41ab6f5..3a427e0 100644
+index 73eed1f..bb321e3 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
 @@ -349,6 +349,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});

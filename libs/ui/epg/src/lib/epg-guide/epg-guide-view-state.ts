@@ -73,9 +73,9 @@ export class EpgGuideViewState {
     readonly nowMs = signal(Date.now());
     /** The viewport's horizontal offset; the ruler and now-line follow it. */
     readonly scrollLeft = signal(0);
-    /** That offset when the lane last rested; the rows hold their words there. */
+    /** That offset when the rows last moved: they hold their words there. */
     readonly restLeft = signal(0);
-    /** The lane slides sideways: the browser holds them (`EpgGuideSlide`). */
+    /** The lane slid sideways since: the browser holds them (`EpgGuideSlide`). */
     readonly sliding = signal(false);
 
     readonly axis = computed(() => buildGuideDayAxis(this.dayKey()));

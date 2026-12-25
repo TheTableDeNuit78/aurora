@@ -26,8 +26,8 @@ import {
 // before the hours (`notes/maquettes-validees/guide-tv.html:289`,
 // « ‹ 20:00 – 20:45 »). Now the title and the hours slide together beside
 // the column, inside their chip, and « ‹ » shows on a programme begun before
-// the visible lane. The guide puts them there at rest, exactly where the
-// browser holds them while the lane slides (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
+// the visible lane. The guide puts them there when its rows move, exactly where
+// the browser holds them after a step sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
 //
 // #18 of window 4 (seen in the app on 21 Nov 2026 at 02:39, with the real
 // provider): a programme nearly over — less of its chip left beside the
@@ -250,13 +250,22 @@ function titleAtEdge(page: Page, row: number, title: string) {
 }
 
 /**
- * The words in view, the lane at rest, then left to the browser as while it
- * slides: how many are sticky each time, and the farthest one moves, in px.
+ * Has the guide take the words back from the browser, as the first move of its
+ * rows does. Said by hand: this list may be too short to move.
+ */
+async function rowsMove(page: Page): Promise<void> {
+    const lane = page.locator('.epg-guide__viewport');
+    await lane.dispatchEvent('scroll');
+    await expect(lane).not.toHaveClass(/is-sliding/);
+}
+
+/**
+ * The words in view, the lane at rest, then left to the browser as after a
+ * step sideways: how many are sticky each time, and the farthest one moves,
+ * in px.
  */
 async function restAgainstSlide(page: Page) {
-    await expect(page.locator('.epg-guide__viewport')).not.toHaveClass(
-        /is-sliding/
-    );
+    await rowsMove(page);
     return page.evaluate(() => {
         const viewport = document.querySelector(
             '.epg-guide__viewport'
@@ -300,36 +309,6 @@ async function restAgainstSlide(page: Page) {
             ),
         };
     });
-}
-
-/**
- * Glides the lane sideways, as a notch of the wheel does (Playwright's own
- * jumps there in one frame); whether it was said to slide on the way.
- */
-function slidesOnTheWay(page: Page): Promise<boolean> {
-    return page.evaluate(
-        () =>
-            new Promise<boolean>((resolve) => {
-                const viewport = document.querySelector(
-                    '.epg-guide__viewport'
-                ) as HTMLElement;
-                let seen = false;
-                const watch = new MutationObserver(() => {
-                    seen ||= viewport.classList.contains('is-sliding');
-                });
-                watch.observe(viewport, { attributeFilter: ['class'] });
-                viewport.addEventListener(
-                    'scrollend',
-                    () =>
-                        requestAnimationFrame(() => {
-                            watch.disconnect();
-                            resolve(seen);
-                        }),
-                    { once: true }
-                );
-                viewport.scrollBy({ left: -300, behavior: 'smooth' });
-            })
-    );
 }
 
 /** A programme whose whole chip is in view, right of the column. */
@@ -573,7 +552,13 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                 path: test.info().outputPath('guide-bord-droit.png'),
             });
 
-            expect(await slidesOnTheWay(page)).toBe(true);
+            // A notch sideways leaves the words to the browser.
+            await rowsMove(page);
+            await page.locator('.epg-guide__viewport').hover();
+            await page.mouse.wheel(-300, 0);
+            await expect(page.locator('.epg-guide__viewport')).toHaveClass(
+                /is-sliding/
+            );
 
             // The other edge: a programme begun before the visible lane.
             for (const density of ['comfortable', 'compact'] as const) {
