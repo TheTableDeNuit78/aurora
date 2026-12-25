@@ -57,27 +57,6 @@ export function programmeOf(
 }
 
 /**
- * Whose turn comes first at the provider: the rows showing nothing, those
- * with a guide to their name ahead — for the others it has most often
- * nothing to say —, then the rows that show this PC's programme, which most
- * answers only confirm.
- */
-export function askedFirst(
-    ids: Iterable<number>,
-    entries: ReadonlyArray<EpgQueueEntry>,
-    showing: ReadonlySet<number>
-): number[] {
-    const named = new Set(
-        entries
-            .filter(({ epgChannelId }) => epgChannelId?.trim())
-            .map(({ streamId }) => streamId)
-    );
-    const turn = (id: number): number =>
-        showing.has(id) ? 2 : named.has(id) ? 0 : 1;
-    return [...ids].sort((a, b) => turn(a) - turn(b));
-}
-
-/**
  * Resolve manual EPG mappings for the queued entries.
  *
  * The user may have opened the mapping dialog (right-click → "Map EPG")

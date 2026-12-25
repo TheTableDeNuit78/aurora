@@ -26,11 +26,6 @@ const DEBIT = 8e5;
 const GUIDES = 97;
 /** Le programme entier d’une chaîne chez le vrai, en ms : le milieu de dix chaînes, le 23 déc. 2026 à 15:32. */
 const PROGRAMME_ENTIER = 104;
-/**
- * La liste d'une chaîne chez le vrai, en ms : le milieu de quatre chaînes déjà ouvertes chez lui (141 à 166), le 23 déc. 2026 à 15:10 ; deux autres,
- * qu'il ouvrait à peine, ont pris 1,6 et 7,7 s. Celle d'une émission passée n'a pas été mesurée : la même.
- */
-const LISTE = 150;
 
 /** Le programme d'une chaîne : [de, a[ en heures autour de maintenant. L'heure ronde d'avant est à l'antenne. */
 function programme(chaine, de, a, maintenant = Date.now()) {
@@ -230,16 +225,12 @@ function servir(port) {
         if (!/direct-\d+\.ts$/.test(u.pathname))
             etat[/^\/live\//.test(u.pathname) ? 'chaines' : 'archives']++;
         if (quoi === 'liste')
-            return setTimeout(
-                () =>
-                    r
-                        .writeHead(200, {
-                            ...tete,
-                            'Content-Type': 'application/vnd.apple.mpegurl',
-                        })
-                        .end(listeVivante()),
-                LISTE
-            );
+            return r
+                .writeHead(200, {
+                    ...tete,
+                    'Content-Type': 'application/vnd.apple.mpegurl',
+                })
+                .end(listeVivante());
         if (quoi === 'flux') {
             r.writeHead(200, { ...tete, 'Content-Type': 'video/mp2t' });
             return q.method === 'HEAD' ? r.end() : verser(r);
