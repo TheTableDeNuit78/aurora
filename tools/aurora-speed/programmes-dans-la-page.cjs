@@ -245,7 +245,7 @@ function choisirDansLaPage(ligne, { carte, titre, nom, calme, max }) {
 
 /**
  * La 6, 25 déc. 2026 (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7) — la flèche d'une rangée de l'Accueil cliquée (`fleche`), et, image par image depuis ce clic, pour
- * chaque carte qui n'avait pas encore son programme : l'heure où elle arrive à l'écran (à moitié vue), celle où son programme s'écrit et RESTE. Finie après
+ * chaque carte qui n'avait pas encore son programme : l'heure où elle arrive à l'écran (à moitié vue), celle où elle n'est plus vide (effacé, il est à réécrire). Finie après
  * `calme` ms sans rien de neuf, `max` au plus. Rend celles qui sont à l'écran à la fin ; `avant` : celles qui l'étaient déjà avant le clic, sans programme.
  */
 function tournerDansLaPage(fleche, { carte, titre, calme, max }) {
@@ -279,7 +279,9 @@ function tournerDansLaPage(fleche, { carte, titre, calme, max }) {
             for (const [e, s] of suivies) {
                 const ecrit = texte(e);
                 if (ecrit === s.ecrit) continue;
-                Object.assign(s, { ecrit, venu: ici });
+                // Remplacé par celui du fournisseur : la carte n'est pas restée vide, son attente était finie.
+                if (!s.ecrit) s.venu = ici;
+                s.ecrit = ecrit;
                 dernier = ici;
             }
             if (ici < max && ici - dernier < calme)
