@@ -221,18 +221,10 @@ describe('GridListComponent, the rows near the screen', () => {
         await render();
     }
     /** The page left, then made anew with the same list, `back` run as the page does. */
-    async function comeBack(
-        items: object[],
-        back: () => void,
-        box?: HTMLElement
-    ): Promise<void> {
+    async function comeBack(items: object[], back: () => void): Promise<void> {
         fixture.destroy();
         TestBed.resetTestingModule();
         await create(items);
-        if (box) {
-            host.replaceWith(box);
-            box.append(host);
-        }
         TestBed.runInInjectionContext(() => afterNextRender(back));
         TestBed.tick();
     }
@@ -557,19 +549,6 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(host.scrollTop).toBe(left);
         expect(topOf(160)).toBe(shown);
         expect(total()).toBe(trueTop(300) - GAP);
-
-        // Drawn ahead of the click in a box of its own width, a grid is no
-        // page: the next one learns its own columns, from one card.
-        const ahead = document.createElement('div');
-        ahead.dataset['rehearsal'] = '';
-        layout.columns = 2;
-        await comeBack(list, () => undefined, ahead);
-        await render();
-        layout.columns = 4;
-        laidOut = [];
-        await comeBack(list, () => undefined);
-        ahead.remove();
-        expect(Math.min(...laidOut)).toBe(1);
     });
 
     it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {

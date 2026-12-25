@@ -1,17 +1,14 @@
 import { ApplicationRef, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { rehearseGrid } from './grid-rehearsal';
 import { drawGridAhead } from './load-bar-pages';
 
-// 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first page of titles of a session
-// took twice the time of the next ones. It is drawn once at rest instead:
-// nobody may see it, hear it, reach it or wait for it, and nothing of it is
-// left.
+// 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first grid of a session took
+// twice the time of the next ones. It is drawn once at rest instead: nobody
+// may see it, hear it, reach it or wait for it, and nothing of it is left.
 
-describe("Films' page drawn once before the first click", () => {
+describe('the grid drawn once before the first click', () => {
     const cards = () =>
         Array.from(document.querySelectorAll<HTMLElement>('mat-card'));
     /** Which made-up title a card shows. */
@@ -32,7 +29,6 @@ describe("Films' page drawn once before the first click", () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
-            providers: [{ provide: SettingsStore, useValue: {} }],
         });
         made = jest.spyOn(document, 'createElement');
     });
@@ -40,9 +36,7 @@ describe("Films' page drawn once before the first click", () => {
     afterEach(() => {
         jest.restoreAllMocks();
         document.documentElement.classList.remove('tv-shell');
-        document
-            .querySelector('app-category-content-view, app-grid-list')
-            ?.remove();
+        document.querySelector('app-grid-list')?.remove();
     });
 
     it('draws one card, a whole list, then another, out of sight and of reach, and leaves nothing', async () => {
@@ -50,8 +44,6 @@ describe("Films' page drawn once before the first click", () => {
         const app = TestBed.inject(ApplicationRef);
         const views = app.viewCount;
         const attached = jest.spyOn(app, 'attachView');
-        // The shell's: a page there lays the categories out beside it.
-        const shell = TestBed.inject(CatalogShowcaseLayoutService);
         // Kept here and checked after: whatever throws in a step is dropped.
         const steps: {
             cards: number;
@@ -59,8 +51,6 @@ describe("Films' page drawn once before the first click", () => {
             boxes: (HTMLElement | null)[];
             onThePage: boolean;
             pictures: string[];
-            toolbar: boolean;
-            shellMoved: boolean;
         }[] = [];
 
         await rehearseGrid(TestBed.inject(Injector), async () => {
@@ -81,19 +71,11 @@ describe("Films' page drawn once before the first click", () => {
                     document.querySelectorAll('mat-card img'),
                     (picture) => picture.getAttribute('src') ?? ''
                 ),
-                toolbar: !!document.querySelector(
-                    '[data-rehearsal] .catalog-showcase-header .catalog-list-search'
-                ),
-                shellMoved: shell.active(),
             });
         });
 
         expect(steps.map((step) => step.cards)).toEqual([0, 1, 40]);
-        for (const step of steps.slice(1)) {
-            const { first, boxes, onThePage, pictures } = step;
-            // The whole page, its toolbar with its cards; the shell unmoved.
-            expect(step.toolbar).toBe(true);
-            expect(step.shellMoved).toBe(false);
+        for (const { first, boxes, onThePage, pictures } of steps.slice(1)) {
             expect(first).toBe('Aurora 0');
             expect(boxes).toHaveLength(1);
             expect(onThePage).toBe(true);
@@ -101,9 +83,8 @@ describe("Films' page drawn once before the first click", () => {
             expect(box?.inert).toBe(true);
             expect(box?.style.visibility).toBe('hidden');
             expect(box?.style.position).toBe('fixed');
-            // What tells the grid and the header that it is no page of his.
-            expect(box?.dataset['rehearsal']).toBe('');
-            expect(box?.localName).not.toBe('app-category-content-view');
+            // Never the page's own grid, for whoever looks for it.
+            expect(box?.localName).not.toBe('app-grid-list');
             // No picture is asked of anyone.
             expect(pictures.length).toBeGreaterThan(0);
             expect(pictures.filter((src) => !/^data:/.test(src))).toEqual([]);
@@ -120,22 +101,19 @@ describe("Films' page drawn once before the first click", () => {
         ]);
     });
 
-    it.each(['app-grid-list', 'app-category-content-view'])(
-        'stops as soon as he has opened a page of titles (%s)',
-        async (part) => {
-            let moments = 0;
-            await rehearseGrid(TestBed.inject(Injector), async () => {
-                moments += 1;
-                if (moments === 2) {
-                    document.body.append(document.createElement(part));
-                }
-            });
+    it('stops as soon as the page has a grid of its own', async () => {
+        let moments = 0;
+        await rehearseGrid(TestBed.inject(Injector), async () => {
+            moments += 1;
+            if (moments === 2) {
+                document.body.append(document.createElement('app-grid-list'));
+            }
+        });
 
-            expect(moments).toBe(2);
-            expect(cardsMade()).toHaveLength(1);
-            expect(cards()).toEqual([]);
-        }
-    );
+        expect(moments).toBe(2);
+        expect(cardsMade()).toHaveLength(1);
+        expect(cards()).toEqual([]);
+    });
 
     it('drops whatever goes wrong, its box taken away', async () => {
         let moments = 0;
