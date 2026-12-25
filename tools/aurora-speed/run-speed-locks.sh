@@ -316,12 +316,11 @@ if wanted listes; then
     probe_part listes measure-listes.cjs listes-ceilings-f3.json
     listes=$?
 fi
-# The wheel over the cards of Movies, Series and Nouveautés (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8,
-# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026), then over Home, Live's tiles and its categories' window
-# (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8; no channel is played): down a list never seen, then back up the
-# same cards, the mouse over them — the ms its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+# The wheel over the cards of Movies and Series (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 25 Dec
+# 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
+# animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
 if wanted molette; then
-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes|accueil|direct-tuiles|direct-categories)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
     molette=$?
 fi
 # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A

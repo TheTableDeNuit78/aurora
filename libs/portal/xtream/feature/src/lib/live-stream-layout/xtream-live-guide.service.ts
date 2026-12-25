@@ -72,6 +72,10 @@ export class XtreamLiveGuideService {
     readonly available = computed(
         () => this.enabled() && !!this.playing()?.() && !!this.playlistId()
     );
+    /** The account a closed guide stays built for; none once nothing plays. */
+    readonly keptFor = computed(() =>
+        this.available() ? (this.playlistId() ?? null) : null
+    );
 
     constructor() {
         effect((onCleanup) => {
