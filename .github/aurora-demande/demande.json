@@ -1,36 +1,21 @@
 {
- "source": "ff5b34090d877307a9bfc215f84a518b293d2fcf",
+ "source": "95faebedb276d7331aca31f47158787e7d0a40c7",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "mesure.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-quitter-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/serie-a-serie.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
    "images": [
-    "ab-series-fiche-quitter.png",
-    "ab-panne.png"
+    "serie-a-serie-12.png",
+    "serie-a-serie-30.png"
    ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-quitter-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-quitter-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
   }
  ],
  "fausses": [],

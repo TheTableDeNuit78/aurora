@@ -13,8 +13,6 @@ import {
     ActivatedRouteSnapshot,
     BaseRouteReuseStrategy,
     DetachedRouteHandle,
-    NavigationEnd,
-    Router,
     destroyDetachedRouteHandle,
 } from '@angular/router';
 // Its own entry, not the library's index: this strategy is on the startup
@@ -68,11 +66,6 @@ export function onlyCategoryChanged(
 interface StoredRoute {
     readonly componentRef: ComponentRef<unknown>;
 }
-
-/** `/xtreams/1/vod/5/77` under `/xtreams/1/vod`. */
-const isSheetUnder = (path: string, under: string): boolean =>
-    path.startsWith(`${under}/`) &&
-    path.slice(under.length + 1).split('/').length === 2;
 
 interface ParkedSheet {
     readonly path: string;
@@ -130,9 +123,6 @@ export class MiniPlayerRouteReuseStrategy
     private readonly underBar = inject(SheetUnderBarService);
     private readonly injector = inject(Injector);
     private parked: ParkedSheet | null = null;
-    /** The list a sheet was opened from, as it was: Escape shows it again. */
-    private list: (ParkedSheet & { readonly under: string }) | null = null;
-    private following = false;
     private keepAlive: AfterRenderRef | null = null;
 
     constructor() {
@@ -155,7 +145,6 @@ export class MiniPlayerRouteReuseStrategy
         if (!route.component || route.children.length !== 0) {
             return false;
         }
-        if (this.sheetOpensOver(route)) return true;
         const path = routePath(route);
         const page = this.mini.page;
         if (page !== null && path === urlPath(page)) {
@@ -173,20 +162,6 @@ export class MiniPlayerRouteReuseStrategy
         route: ActivatedRouteSnapshot,
         handle: DetachedRouteHandle | null
     ): void {
-        if (handle === null && this.list?.path === routePath(route)) {
-            const { componentRef } = this.list.handle as StoredRoute;
-            this.list = null;
-            (componentRef.instance as { routeBack?(): void }).routeBack?.();
-            componentRef.changeDetectorRef.markForCheck();
-            return;
-        }
-        if (handle !== null && this.sheetOpensOver(route)) {
-            this.dropList();
-            const under = route.parent ? routePath(route.parent) : '/';
-            this.list = { path: routePath(route), handle, under };
-            this.follow();
-            return;
-        }
         if (handle === null) {
             if (this.parked && routePath(route) === this.parked.path) {
                 this.consume();
@@ -209,8 +184,6 @@ export class MiniPlayerRouteReuseStrategy
     }
 
     override shouldAttach(route: ActivatedRouteSnapshot): boolean {
-        if (route.children.length === 0 && this.list?.path === routePath(route))
-            return true;
         return (
             !!this.parked &&
             route.children.length === 0 &&
@@ -221,8 +194,6 @@ export class MiniPlayerRouteReuseStrategy
     override retrieve(
         route: ActivatedRouteSnapshot
     ): DetachedRouteHandle | null {
-        if (route.children.length === 0 && this.list?.path === routePath(route))
-            return this.list.handle;
         return this.shouldAttach(route) && this.parked
             ? this.parked.handle
             : null;
@@ -267,41 +238,7 @@ export class MiniPlayerRouteReuseStrategy
 
     /** Lets the router's injector cleanup spare the sheet aside. */
     retrieveStoredRouteHandles(): DetachedRouteHandle[] {
-        const handles: DetachedRouteHandle[] = [];
-        if (this.parked) handles.push(this.parked.handle);
-        if (this.list) handles.push(this.list.handle);
-        return handles;
-    }
-
-    /** `route` is a list, and the page coming is a sheet right under it. */
-    private sheetOpensOver(route: ActivatedRouteSnapshot): boolean {
-        if (!route.data['keptUnderSheet'] || !route.parent) return false;
-        const router = this.injector.get(Router);
-        const next = router.currentNavigation()?.finalUrl;
-        return (
-            !!next &&
-            isSheetUnder(
-                urlPath(router.serializeUrl(next)),
-                routePath(route.parent)
-            )
-        );
-    }
-
-    /** Elsewhere than on that list or one of its sheets: it goes. */
-    private follow(): void {
-        if (this.following) return;
-        this.following = true;
-        this.injector.get(Router).events.subscribe((event) => {
-            if (!(event instanceof NavigationEnd) || !this.list) return;
-            const path = urlPath(event.urlAfterRedirects);
-            if (!isSheetUnder(path, this.list.under)) this.dropList();
-        });
-    }
-
-    private dropList(): void {
-        const { list } = this;
-        this.list = null;
-        if (list) destroyDetachedRouteHandle(list.handle);
+        return this.parked ? [this.parked.handle] : [];
     }
 
     /** The router took the sheet back: home again once it is drawn. */

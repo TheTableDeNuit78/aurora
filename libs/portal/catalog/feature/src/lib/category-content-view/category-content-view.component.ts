@@ -253,8 +253,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     /** Back on the page: the list at its place from its first image. */
     private readonly bringListBack = createCatalogListBack();
     private hasAttemptedScrollRestore = false;
-    /** Counts the times this very page came back from under a sheet. */
-    private readonly backs = signal(0);
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
         () => this.gridList(),
@@ -318,7 +316,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         // re-arms the shot — Stalker details render inline in THIS instance,
         // so closing one must restore just like a route round-trip does.
         effect(() => {
-            this.backs();
             if (this.selectedItem()) {
                 this.hasAttemptedScrollRestore = false;
                 return;
@@ -396,16 +393,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
                     this.clearPageQueryParam();
                 }
             });
-    }
-
-    /** Kept under a sheet, shown again: what a page made anew does. */
-    routeBack(): void {
-        const category = this.routeCategory();
-        if (!category) return;
-        this.catalog.initialize(category.id);
-        this.catalog.setSearchQuery?.(this.routeTerm());
-        this.hasAttemptedScrollRestore = false;
-        this.backs.update((count) => count + 1);
     }
 
     ngOnDestroy(): void {

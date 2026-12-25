@@ -205,7 +205,6 @@ export function createXtreamRoutes(): Route[] {
                             children: [
                                 {
                                     matcher: matchCatalogListRoute,
-                                    data: { keptUnderSheet: true },
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
@@ -221,7 +220,6 @@ export function createXtreamRoutes(): Route[] {
                             children: [
                                 {
                                     matcher: matchCatalogListRoute,
-                                    data: { keptUnderSheet: true },
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
