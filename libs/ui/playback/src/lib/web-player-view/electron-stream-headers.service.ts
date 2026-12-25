@@ -42,18 +42,14 @@ export class ElectronStreamHeadersService {
     private currentOwner: object | null = null;
     /** The stream URL it is scoped to. */
     private currentScopeUrl: string | null = null;
-    /** The last playback had no header to set; unknown before the first one. */
-    private slotIsEmpty = false;
 
     /**
      * Configures the scoped override for this playback. Resolves `true` when
      * this apply is still the newest one at the time the main process
      * acknowledged it — callers must only hand the source to a player on
      * `true`, so the first media request already carries the headers. Returns
-     * null when there is nothing to wait for, and the source applies
-     * synchronously: no Electron bridge (PWA), or no header for this playback
-     * and none left by the one before (5-DIRECT-F5: each channel waited for
-     * that answer, then for one more render). `owner`: the player itself, the
+     * null when there is no Electron bridge (PWA), where sources apply
+     * synchronously and no override exists. `owner`: the player itself, the
      * one `clear()` answers to.
      */
     apply(
@@ -78,17 +74,9 @@ export class ElectronStreamHeadersService {
         const cookie = getHeaderValue(playback.headers, 'Cookie');
         const authorization = getHeaderValue(playback.headers, 'Authorization');
 
-        const wasEmpty = this.slotIsEmpty;
-        this.slotIsEmpty = ![
-            userAgent,
-            referer,
-            origin,
-            cookie,
-            authorization,
-        ].some(Boolean);
         this.currentOwner = owner;
         this.currentScopeUrl = playback.streamUrl;
-        const configured = window.electron
+        return window.electron
             .setUserAgent(
                 userAgent,
                 referer,
@@ -104,7 +92,6 @@ export class ElectronStreamHeadersService {
                 return true;
             })
             .then(() => sequence === this.syncSequence);
-        return wasEmpty && this.slotIsEmpty ? null : configured;
     }
 
     /**
