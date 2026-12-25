@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+index d17830e..2203fcd 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+@@ -360,7 +360,6 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+     }
+ 
+     @media (prefers-reduced-motion: reduce) {
+-        @include still;
+     }
+ }
+ 

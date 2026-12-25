@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+index d17830e..c44be38 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+@@ -19,7 +19,6 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+ // there at once, its initials gone with it.
+ @mixin still {
+     .grid-list__grid mat-card .card-thumbnail-container,
+-    .grid-list__grid mat-card .stream-icon,
+     .grid-list__grid mat-card .stream-icon.is-loaded ~ .grid-poster-initials,
+     .grid-card-fav-zone,
+     .grid-card-overlay,
