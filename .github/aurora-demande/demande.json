@@ -1,15 +1,16 @@
 {
- "source": "d8088a0408f4876ede7c7ebeb84c1a5e107d54a2",
+ "source": "7dd818551bb489eea524bb7f3233cb48d87567ad",
  "lots": [
   "commit",
-  "guide-saut-plafond.json",
-  "guide-saut-mesure.json"
+  "epg-guide-programs.service.spec.ts",
+  "xtream-guide-schedule-cache.spec.ts",
+  "guide-lent-mesure.json"
  ],
- "base": "ca4624162658dc3ddc592d8fa8061752093fe863",
+ "base": "9f52c6a129c37fc3b910d8871369f42cd94f7bf0",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-a.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -18,7 +19,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-b.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-b.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
@@ -27,7 +28,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-c.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-c.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
@@ -36,7 +37,7 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-saut-d.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-d.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 4,
@@ -48,50 +49,16 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/guide-importe.test.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "guide-saut-plafond-1",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "the TV guide scrolled far at once: timed when the rows this PC knows have their programmes, never on a screen without one",
-    "dit": "le temps du fournisseur compté : les autres lignes attendues aussi"
-   },
-   {
-    "id": "guide-saut-plafond-2",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "the TV guide scrolled far at once: timed when the rows this PC knows have their programmes, never on a screen without one",
-    "dit": "un écran sans aucune ligne connue, dit prêt aussitôt"
-   },
-   {
-    "id": "guide-saut-plafond-3",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "the TV guide scrolled far at once: timed when the rows this PC knows have their programmes, never on a screen without one",
-    "dit": "une émission finie, tenue pour connue"
-   },
-   {
-    "id": "guide-saut-plafond-4",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "the TV guide scrolled far at once: timed when the rows this PC knows have their programmes, never on a screen without one",
-    "dit": "le numéro d’un autre compte, tenu pour connu"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/f5-guide-saut-a.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-saut-b.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-saut-c.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-saut-d.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-saut.support.ts",
+   "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-lent-b.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-lent-c.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-lent-d.e2e.ts",
+   "apps/electron-backend-e2e/src/f5-guide-lent.support.ts",
    "apps/electron-backend-e2e/src/f8-mesures.support.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
@@ -99,9 +66,7 @@
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
-   "tools/aurora-speed/measure-direct-guide.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts"
   ]
  }
 }

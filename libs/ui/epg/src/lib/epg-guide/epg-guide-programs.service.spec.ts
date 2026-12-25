@@ -724,27 +724,35 @@ describe('EpgGuideProgramsService', () => {
             ]);
 
             // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: scrolled, the same.
-            // One reading at a time: the next one is of the rows that came
-            // meanwhile, but for those gone since.
+            // The first row in is read at once; then nothing at each step of
+            // the wheel, but once it stops, and of the rows there alone.
+            await jest.advanceTimersByTimeAsync(100);
             service.ensureLoaded(at(0, 4));
-            service.ensureLoaded(at(3, 5));
-            service.ensureLoaded(at(5, 7));
-            expect(readKnownPrograms).toHaveBeenCalledTimes(2);
             await finish[1]();
-            expect(service.statusFor('h')).toBe('idle');
-            await finish[2]();
+            expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
+            service.ensureLoaded(at(3, 5));
+            await jest.advanceTimersByTimeAsync(99);
             service.ensureLoaded(at(5, 7));
-            expect(shown().slice(5)).toEqual([
-                ['loaded', [programFor('j')]],
-                ['loaded', [programFor('k')]],
-            ]);
+            await jest.advanceTimersByTimeAsync(99);
+            expect(readKnownPrograms).toHaveBeenCalledTimes(2);
+            await jest.advanceTimersByTimeAsync(1);
+            // One reading at a time: a row that comes meanwhile waits for it.
+            service.ensureLoaded(at(4, 7));
+            await jest.advanceTimersByTimeAsync(100);
+            expect(readKnownPrograms).toHaveBeenCalledTimes(3);
+            await finish[2]();
+            await finish[3]();
+            expect(shown().slice(4)).toEqual(
+                ['i', 'j', 'k'].map((id) => ['loaded', [programFor(id)]])
+            );
             const day = { fromMs: 1000, toMs: 4000 };
             expect(readKnownPrograms.mock.calls).toEqual([
                 [at(0, 3), day],
                 [at(3, 4), day],
                 [at(5, 7), day],
+                [at(4, 5), day],
             ]);
-            expect(loadPrograms).toHaveBeenCalledTimes(7);
+            expect(loadPrograms).toHaveBeenCalledTimes(8);
 
             // Another day, and one more before the first is read: that one
             // is never shown there.
@@ -753,9 +761,9 @@ describe('EpgGuideProgramsService', () => {
                 service.setWindow(fromMs, fromMs + 3000);
                 service.ensureLoaded(channels());
             }
-            await finish[3]();
-            expect(service.statusFor('e')).toBe('loading');
             await finish[4]();
+            expect(service.statusFor('e')).toBe('loading');
+            await finish[5]();
             expect(service.programsFor('e')).toEqual([programFor('e')]);
         } finally {
             jest.useRealTimers();

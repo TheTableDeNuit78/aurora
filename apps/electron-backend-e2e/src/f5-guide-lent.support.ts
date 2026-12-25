@@ -1,6 +1,5 @@
-// THROWAWAY (window 5, 25 Dec 2026), never on master. The TV guide scrolled far
-// at once: when do the rows this PC knows have their programmes, read at once
-// against row by row behind the provider's? And does the wheel pay for it?
+// THROWAWAY (window 5, 25 Dec 2026), never on master. The TV guide by a slow
+// wheel, one notch every 120 ms: does what this PC knows, read at each, cost it?
 import type { APIRequestContext, CDPSession, Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -25,17 +24,12 @@ const CARD = [
 ];
 const CATEGORIES = ['devtools.timeline', 'toplevel', 'blink.user_timing', 'cc'];
 const TOURS = 8;
-const CRANS = 50;
+const CRANS = 40;
 const ZERO = 'f8-zero';
 const VUE = '.epg-guide__viewport';
-const FACONS = ['remède', 'avant'];
+const FACONS = ['remède', 'patient', 'avant'];
 /** One channel in five, the share of Hugo's list this PC has a guide for. */
 const PART = 5;
-/** Far enough apart that no row asked for around one is near the next. */
-const PLACES = [
-    [7, 0, 9, 2, 11, 4],
-    [6, 1, 8, 3, 10, 5],
-].map((places) => places.map((place) => 20 + place * 24));
 const GESTES = {
     bas: [0, 1],
     haut: [0, -1],
@@ -90,7 +84,7 @@ async function rouler(page: Page, [x, y]: Sens): Promise<Roule> {
     const envois: Promise<void>[] = [];
     for (let cran = 0; cran < (x ? 20 : CRANS); cran++) {
         envois.push(page.mouse.wheel(x * 100, y * 100));
-        await pause(25);
+        await pause(120);
     }
     await Promise.all(envois);
     await pause(700);
@@ -212,104 +206,31 @@ async function mesurer(
     return lire(events, roule);
 }
 
-interface Image {
-    readonly t: number;
-    /** Whole rows on the screen, those this PC knows, … */
-    readonly lignes: number;
-    readonly connues: number;
-    /** … those of them with their programmes, and all that wait for theirs. */
-    readonly pretes: number;
-    readonly attente: number;
-}
-
 /** What this PC knows forgotten, and the provider's two places free again. */
-async function oublier(page: Page, avant: boolean): Promise<void> {
-    await page.evaluate((avant) => {
+async function oublier(page: Page, nom: string): Promise<void> {
+    await page.evaluate((nom) => {
         const { __f5saut, __f5vider } = globalThis as unknown as {
-            __f5saut: { avant: boolean; neuve: boolean };
+            __f5saut: object;
             __f5vider: () => void;
         };
-        Object.assign(__f5saut, { avant, neuve: false });
+        Object.assign(__f5saut, {
+            attente: nom === 'patient' ? 250 : 100,
+            avant: nom === 'avant',
+            lectures: 0,
+            neuve: false,
+        });
         __f5vider();
-    }, avant);
+    }, nom);
     await pause(700);
 }
 
-/** From the jump, image by image, until no row on the screen waits. */
-async function sauter(
-    page: Page,
-    ligne: number,
-    connues: readonly string[]
-): Promise<Record<string, number>> {
-    const images = await page.evaluate(
-        async ({ connues, ligne, vue }): Promise<Image[]> => {
-            const boite = document.querySelector<HTMLElement>(vue);
-            const une = boite?.querySelector<HTMLElement>('app-epg-guide-row');
-            if (!boite || !une) throw new Error('no guide on the page');
-            const ici = new Set(connues);
-            const suivante = () =>
-                new Promise<number>((ok) => requestAnimationFrame(ok));
-            const regarder = () => {
-                const { bottom, top } = boite.getBoundingClientRect();
-                const lignes = [
-                    ...boite.querySelectorAll('app-epg-guide-row'),
-                ].filter((l) => {
-                    const place = l.getBoundingClientRect();
-                    return place.top >= top - 1 && place.bottom <= bottom + 1;
-                });
-                const sues = lignes.filter((l) =>
-                    ici.has(
-                        l
-                            .querySelector('[data-live-channel]')
-                            ?.getAttribute('data-live-channel') ?? ''
-                    )
-                );
-                const pleine = (l: Element) =>
-                    !!l.querySelector('.epg-guide-row__block');
-                return {
-                    lignes: lignes.length,
-                    connues: sues.length,
-                    pretes: sues.filter(pleine).length,
-                    attente: lignes.filter(
-                        (l) =>
-                            !pleine(l) &&
-                            !l.querySelector('.epg-guide-row__empty')
-                    ).length,
-                };
-            };
-            const depart = await suivante();
-            boite.scrollTop = ligne * une.offsetHeight;
-            const images: Image[] = [];
-            for (;;) {
-                const t = (await suivante()) - depart;
-                const vu = regarder();
-                images.push({ t, ...vu });
-                if ((t > 1000 && vu.lignes && !vu.attente) || t > 8000)
-                    return images;
-            }
-        },
-        { connues, ligne, vue: VUE }
+/** How many times what this PC knows was read since it was forgotten. */
+async function lectures(page: Page): Promise<number> {
+    return page.evaluate(
+        () =>
+            (globalThis as unknown as { __f5saut: { lectures: number } })
+                .__f5saut.lectures
     );
-    const fin = images[images.length - 1];
-    const plein = (image: Image) => image.lignes >= fin.lignes - 1;
-    const quand = (la: (image: Image) => boolean) =>
-        images.find((image) => plein(image) && la(image))?.t ?? NaN;
-    const ecran = quand(() => true);
-    const sues = quand(
-        ({ connues, pretes }) => connues === fin.connues && pretes === connues
-    );
-    const debut = images.filter(({ t }) => t <= 1000).map(({ t }) => t);
-    return {
-        'les lignes connues ont leurs émissions': sues,
-        'un écran de lignes': ecran,
-        'attendues, une fois les lignes là': sues - ecran,
-        'plus aucune ligne en attente': quand(({ attente }) => !attente),
-        'plus longue image du saut': Math.max(
-            ...debut.map((t, n) => t - (debut[n - 1] ?? 0))
-        ),
-        'lignes connues sur le saut': fin.connues,
-        'lignes sur le saut': fin.lignes,
-    };
 }
 
 /** Three days of programmes for every channel, 25 to 95 minutes long. */
@@ -377,7 +298,8 @@ export async function jouer(
     const noter = (cle: string, lu: Record<string, number>) =>
         releves.set(cle, [...(releves.get(cle) ?? []), lu]);
     try {
-        await page.setViewportSize({ width: 1264, height: 681 });
+        // Nine rows on the screen, as counted on Hugo's list: 681 px had three.
+        await page.setViewportSize({ width: 1264, height: 981 });
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await addXtreamPortal(page);
         await waitForXtreamWorkspaceReady(page);
@@ -419,27 +341,19 @@ export async function jouer(
             });
             await pause(500);
         };
-        const jouerUn = async (
-            nom: string,
-            tour: number,
-            garder: boolean
-        ): Promise<void> => {
-            const avant = nom === 'avant';
-            await enHaut();
-            for (const ligne of PLACES[tour % 2]) {
-                await oublier(page, avant);
-                const lu = await sauter(page, ligne, connues);
-                if (garder) noter(`saut | ${nom}`, lu);
-            }
+        const jouerUn = async (nom: string, garder: boolean): Promise<void> => {
             await enHaut();
             for (const geste of gestes) {
-                await oublier(page, avant);
-                const lu = await mesurer(cdp, page, GESTES[geste]);
+                await oublier(page, nom);
+                const lu = {
+                    ...(await mesurer(cdp, page, GESTES[geste])),
+                    lectures: await lectures(page),
+                };
                 if (garder) noter(`${geste} | ${nom}`, lu);
             }
         };
         // Once each for nothing: the code and the pictures are warm after it.
-        for (const nom of FACONS) await jouerUn(nom, 0, false);
+        for (const nom of FACONS) await jouerUn(nom, false);
 
         let plusLong = 0;
         let tours = 0;
@@ -447,14 +361,14 @@ export async function jouer(
             const debut = Date.now();
             if (debut - depuis + plusLong > 17 * 60_000) break;
             for (let n = 0; n < FACONS.length; n++)
-                await jouerUn(FACONS[(n + tour) % FACONS.length], tour, true);
+                await jouerUn(FACONS[(n + tour) % FACONS.length], true);
             tours++;
             plusLong = Math.max(plusLong, Date.now() - debut);
         }
         lignes.push(
             `${tours} tours sur ${TOURS}, ${Math.round(plusLong / 1000)} s le plus long`
         );
-        for (const geste of ['saut', ...gestes]) {
+        for (const geste of gestes) {
             lignes.push(`${geste.toUpperCase()} : ${FACONS.join(' | ')}`);
             const colonnes = FACONS.map(
                 (nom) => releves.get(`${geste} | ${nom}`) ?? []
@@ -471,30 +385,12 @@ export async function jouer(
                         .join('')} ${quoi}`
                 );
         }
-        // Each jump, in its order: the middle hides which row was the last.
-        for (const nom of FACONS)
-            lignes.push(
-                `chaque saut, ${nom} : ${(releves.get(`saut | ${nom}`) ?? [])
-                    .map((lu) =>
-                        lu['les lignes connues ont leurs émissions'].toFixed(0)
-                    )
-                    .join(' ')}`
-            );
     } finally {
         console.log(lignes.join('\n'));
         await ecrire(test.info().outputPath('guide.png'), lignes);
         await closeElectronAppAndConfirmExit(app);
     }
     for (const nom of FACONS) {
-        const sauts = releves.get(`saut | ${nom}`) ?? [];
-        expect(sauts.length, nom).toBeGreaterThanOrEqual(12);
-        for (const lu of sauts) {
-            expect(lu['lignes connues sur le saut'], nom).toBeGreaterThan(0);
-            expect(
-                lu['les lignes connues ont leurs émissions'],
-                nom
-            ).not.toBeNaN();
-        }
         for (const geste of gestes)
             expect(
                 releves
