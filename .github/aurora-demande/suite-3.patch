@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
-index fbb77cf7b0..6a5f9e4a8a 100644
+index 866839e38b..9623329a81 100644
 --- a/apps/electron-backend/src/app/events/database/download-transfer.ts
 +++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
-@@ -372,7 +372,7 @@ export async function transferToPartialFile(
+@@ -374,7 +374,7 @@ export async function transferToPartialFile(
              // The server is serving a different entity than the partial came
              // from. Nothing was appended; discard the partial and download
              // the current entity from scratch.

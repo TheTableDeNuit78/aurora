@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
-index fbb77cf7b0..c98e41003a 100644
+index 866839e38b..f5fd8190b3 100644
 --- a/apps/electron-backend/src/app/events/database/download-transfer.ts
 +++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
-@@ -410,7 +410,7 @@ export async function transferToPartialFile(
+@@ -412,7 +412,7 @@ export async function transferToPartialFile(
                  // window: the entity is provably shorter than the partial —
                  // the same shrink the clean-EOF path restarts on, just with a
                  // reset ending instead of a close.

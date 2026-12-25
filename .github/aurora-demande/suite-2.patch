@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
-index fbb77cf7b0..a775f0878d 100644
+index 866839e38b..4d6c42b782 100644
 --- a/apps/electron-backend/src/app/events/database/download-transfer.ts
 +++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
-@@ -169,7 +169,7 @@ export async function transferToPartialFile(
+@@ -170,7 +170,7 @@ export async function transferToPartialFile(
              // representation change, not a transport failure. Restart against
              // the current entity instead of deleting the partial as a
              // generic failure.

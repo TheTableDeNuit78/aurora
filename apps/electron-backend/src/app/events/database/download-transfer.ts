@@ -33,6 +33,7 @@ import {
     getTotalBytes,
     getTransferHeaders,
     getUnsatisfiedRangeTotal,
+    totalAhead,
     validateResumeResponse,
 } from './download-resume-validation';
 import type {
@@ -213,7 +214,7 @@ export async function transferToPartialFile(
     const responseTotal = getTotalBytes(response.headers, effectiveOffset);
     if (
         retainedOffset > 0 &&
-        doubtsResumeValidator(task, effectiveOffset, responseTotal)
+        doubtsResumeValidator(task, effectiveOffset, response.headers)
     ) {
         // Asked again without it: the overlap is compared, and the film goes
         // on, starts over or is refused on its bytes.
@@ -225,9 +226,10 @@ export async function transferToPartialFile(
         // The EOF probe found MORE bytes at the offset the previous verified
         // replay treated as the end. They cannot be appended without a fresh
         // overlap proof, so retire this response and let the next attempt
-        // resume through the ordinary rewound verification.
+        // resume through the ordinary rewound verification. Nor do they say
+        // the film's size, when it was known: it may be another file.
         abandonAnswer(readable);
-        task.totalBytes = responseTotal;
+        task.totalBytes ??= responseTotal;
         throw toAskAgain(task, retainedOffset);
     }
 
@@ -248,21 +250,18 @@ export async function transferToPartialFile(
     const indeterminateEnd = getIndeterminateRangeEnd(response.headers);
     const indeterminateRange =
         responseTotal === null && indeterminateEnd !== null;
+    const begunTotal = totalAhead(task.totalBytes, retainedOffset);
     // A carried total is dropped the moment ANY evidence contradicts it: the
     // bytes already on disk reaching it, or this response's advertised range
     // extending past it — waiting for the bytes to arrive would leave a
     // pause/exit window in which an N/N row lets the completed-partial
     // shortcut finalize a truncated file.
-    const carriedTotal =
-        appendsToRetained &&
-        task.totalBytes != null &&
-        retainedOffset < task.totalBytes &&
-        // STRICTLY below: an indeterminate range that can even REACH the
-        // carried total could leave an N/N row (mid-stream pause included)
-        // for the completed-partial shortcut, though `/*` withheld the total.
-        (indeterminateEnd === null || indeterminateEnd < task.totalBytes)
-            ? task.totalBytes
-            : null;
+    // STRICTLY below: an indeterminate range that can even REACH the carried
+    // total could leave an N/N row (mid-stream pause included) for the
+    // completed-partial shortcut, though `/*` withheld the total.
+    const carriedTotal = appendsToRetained
+        ? totalAhead(begunTotal, indeterminateEnd ?? 0)
+        : null;
     const totalBytes = responseTotal ?? carriedTotal;
     // Completion decisions use only what THIS response proves: its own total,
     // or the end of its advertised indeterminate range. A carried total can
@@ -293,10 +292,13 @@ export async function transferToPartialFile(
     // Like the validator, the response's total stays uncommitted (task and
     // row) until the complete overlap has matched: a persisted total equal to
     // the unverified partial's size would let the completed-partial shortcut
-    // finalize unproven bytes after a pause, crash, or retained failure.
+    // finalize unproven bytes after a pause, crash, or retained failure. Until
+    // then the size already known holds, whatever this response says: it may be
+    // another file, which could take the film's place were it forgotten. Never
+    // N/N: nothing is appended yet.
     const provenTotal = () =>
         overlapVerifier && !overlapVerifier.isComplete()
-            ? carriedTotal
+            ? begunTotal
             : totalBytes;
     task.totalBytes = provenTotal();
     // Reported progress never drops below what the .part already holds: the

@@ -195,10 +195,11 @@ available after restart and after the source archive expires.
   re-downloading); pause and restart recovery keep partials. A retry resumes
   through If-Range when a validator was stored and through overlap
   verification otherwise. An answer that does not confirm the validator (the
-  file from its beginning, or a rest of another size) decides nothing: it is
-  closed, and the film is asked again without the validator, so that the
-  overlap is compared (`doubtsResumeValidator`). Two servers of one provider may
-  date the same film differently: it goes on. Once the film's size is known, a
+  file from its beginning under another one, or a rest of another size) decides
+  nothing: it is closed, and the film is asked again without the validator, so
+  that the overlap is compared (`doubtsResumeValidator`). Two servers of one
+  provider may date the same film differently: it goes on. The film's known size
+  holds until the overlap matched, whatever the answer says of its own. Then a
   file of another size, or that says none, whose bytes do not match or cannot
   be compared, never rewrites the `.part` (`refuseAnotherFile`): the row fails
   with `DOWNLOAD_ANOTHER_FILE` and keeps its bytes, until the right file comes

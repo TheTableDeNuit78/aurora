@@ -77,18 +77,31 @@ export function validateResumeResponse(
 
 /**
  * `If-Range` was to say whether the film is still the one begun. A file sent
- * from its beginning says no; so does another size, from a server that did not
- * look at it. Neither proves it: two servers of one provider may date the same
- * film differently, and a clip may have come before the film. The bytes tell.
+ * from its beginning under another validator says no; so does another size,
+ * from a server that did not look at it. Neither proves it: two servers of one
+ * provider may date the same film differently, and a clip may have come before
+ * the film. The bytes tell. Under the same validator it is the same film, from
+ * a server that resumes nothing: asking again would change nothing.
  */
 export function doubtsResumeValidator(
     task: DownloadTask,
     startsAt: number,
-    totalBytes: number | null
+    headers: unknown
 ): boolean {
     if (!task.resumeValidator) return false;
-    const known = task.totalBytes ?? totalBytes;
-    return startsAt === 0 || (totalBytes !== null && totalBytes !== known);
+    if (startsAt === 0) {
+        return getResponseValidator(headers) !== task.resumeValidator;
+    }
+    const total = getTotalBytes(headers, startsAt);
+    return total !== null && total !== (task.totalBytes ?? total);
+}
+
+/** A size already known, as long as the bytes have not reached it. */
+export function totalAhead(
+    total: number | null | undefined,
+    bytes: number
+): number | null {
+    return total != null && bytes < total ? total : null;
 }
 
 export function getResponseValidator(headers: unknown): string | null {

@@ -1,5 +1,5 @@
 {
- "source": "a99698ecb182c86734c760b21fcaf253efec8b9c",
+ "source": "dbc21479d45c8e0001185e8a11a3d82f2b1496f1",
  "lots": [
   "commit",
   "suite.json"
@@ -177,6 +177,30 @@
     ],
     "tombe": "goes on when a resume request does not confirm the validator, another server dating it",
     "dit": "la réponse mise de côté garde la place du compte"
+   },
+   {
+    "id": "suite-20",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "retains received bytes when the connection resets mid-transfer",
+    "dit": "le même film, sous la même signature, est redemandé pour rien"
+   },
+   {
+    "id": "suite-21",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when the rest of a shorter file, then its beginning, comes in its place",
+    "dit": "la sonde de fin écrase la taille du film (A de la 7)"
+   },
+   {
+    "id": "suite-22",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a longer file that hides its size comes in its place",
+    "dit": "une réponse qui cache sa taille fait oublier celle du film (B de la 7)"
    }
   ],
   "formes": [

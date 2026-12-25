@@ -1,13 +1,13 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-resume-validation.ts b/apps/electron-backend/src/app/events/database/download-resume-validation.ts
-index 7888b3e518..347d644535 100644
+index cb8883c02c..c844cf9a08 100644
 --- a/apps/electron-backend/src/app/events/database/download-resume-validation.ts
 +++ b/apps/electron-backend/src/app/events/database/download-resume-validation.ts
-@@ -88,7 +88,7 @@ export function doubtsResumeValidator(
+@@ -90,7 +90,7 @@ export function doubtsResumeValidator(
  ): boolean {
      if (!task.resumeValidator) return false;
-     const known = task.totalBytes ?? totalBytes;
--    return startsAt === 0 || (totalBytes !== null && totalBytes !== known);
-+    return startsAt !== 0 && totalBytes !== null && totalBytes !== known;
- }
- 
- export function getResponseValidator(headers: unknown): string | null {
+     if (startsAt === 0) {
+-        return getResponseValidator(headers) !== task.resumeValidator;
++        return false;
+     }
+     const total = getTotalBytes(headers, startsAt);
+     return total !== null && total !== (task.totalBytes ?? total);

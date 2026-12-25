@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
+index 866839e38b..712d790f15 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
+@@ -229,7 +229,7 @@ export async function transferToPartialFile(
+         // resume through the ordinary rewound verification. Nor do they say
+         // the film's size, when it was known: it may be another file.
+         abandonAnswer(readable);
+-        task.totalBytes ??= responseTotal;
++        task.totalBytes = responseTotal;
+         throw toAskAgain(task, retainedOffset);
+     }
+ 

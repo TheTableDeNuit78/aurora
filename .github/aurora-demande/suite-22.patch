@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
+index 866839e38b..d08da94fb5 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
+@@ -298,7 +298,7 @@ export async function transferToPartialFile(
+     // N/N: nothing is appended yet.
+     const provenTotal = () =>
+         overlapVerifier && !overlapVerifier.isComplete()
+-            ? begunTotal
++            ? carriedTotal
+             : totalBytes;
+     task.totalBytes = provenTotal();
+     // Reported progress never drops below what the .part already holds: the

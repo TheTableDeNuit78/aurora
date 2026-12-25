@@ -746,7 +746,15 @@ describe('partials kept when the disk refuses the writing', () => {
         data: Readable.from(cutOnceWhole(), { objectMode: false }),
     });
     const had = (length: number, byte = 'k') => Buffer.alloc(length, byte);
-    it.each([
+    it.each<
+        [
+            string,
+            string | null,
+            Buffer,
+            (asked: number) => ResumeHarnessResponse,
+            boolean?,
+        ]
+    >([
         // Hardly begun, it is no reason to save the clip as the film.
         ['a shorter file', '"etag-disk"', had(2), () => other(30, '"new"')],
         ['a longer file', '"etag-disk"', had(40), () => other(200, '"new"')],
@@ -787,16 +795,35 @@ describe('partials kept when the disk refuses the writing', () => {
         ['a file of other bytes', null, had(40), () => other(30)],
         ['a file cut from the same bytes', null, had(40, 'r'), () => other(30)],
         ['a whole shorter file, then a reset,', null, had(40, 'r'), reset],
+        // The film's size is not forgotten before the bytes are compared: any
+        // file could then take its place.
+        [
+            'a longer file that hides its size',
+            null,
+            had(40),
+            () => part(200, 'bytes 0-199/*'),
+        ],
+        // Nor when the byte after them was asked, to know if the film ends.
+        [
+            'the rest of a shorter file, then its beginning,',
+            null,
+            had(40),
+            (asked: number) =>
+                asked > 1 ? other(60) : part(20, 'bytes 40-59/60'),
+            true,
+        ],
     ])(
         'keeps a film begun earlier when %s comes in its place',
-        async (_label, resumeValidator, onDisk, answers) => {
+        async (_label, resumeValidator, onDisk, answers, probeEof = false) => {
             const responses: ResumeHarnessResponse[] = [1, 2, 3, 4].map(
                 (asked) => answers(asked)
             );
-            // Its validator not confirmed, the film is asked again without it;
-            // refused then, it is asked like one that was coming.
-            const doubted = !!resumeValidator && 'data' in responses[0];
-            const requests = doubted ? 4 : 1;
+            // Its validator not confirmed, or more bytes after its own, the
+            // film is asked again without it; refused then, it is asked like
+            // one that was coming.
+            const askedAgain =
+                probeEof || (!!resumeValidator && 'data' in responses[0]);
+            const requests = askedAgain ? 4 : 1;
             const totalBytes = onDisk.length + 60;
             const { failed, harness } = await downloadOnto(
                 soundDisk,
@@ -805,7 +832,7 @@ describe('partials kept when the disk refuses the writing', () => {
                     partialTail: onDisk,
                     responses,
                 },
-                { ...begun, resumeValidator, totalBytes }
+                { ...begun, probeEof, resumeValidator, totalBytes }
             );
 
             expect(harness.createWriteStream).not.toHaveBeenCalledWith(
@@ -822,7 +849,7 @@ describe('partials kept when the disk refuses the writing', () => {
                 bytesDownloaded: onDisk.length,
                 errorMessage: expect.stringContaining('DOWNLOAD_ANOTHER_FILE'),
                 filePath: '/downloads/movie.mp4',
-                resumeValidator: doubted ? null : resumeValidator,
+                resumeValidator: askedAgain ? null : resumeValidator,
                 totalBytes,
             });
             expect(harness.requestWithValidatedRedirects).toHaveBeenCalledTimes(
