@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
+index 50249b5..442a2eb 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
+@@ -9,6 +9,10 @@
+     height: 100%;
+     overflow-y: auto;
+     contain: strict;
++
++    @media (max-width: 640px) {
++        height: auto;
++    }
+ }
+ 
+ .new-titles {

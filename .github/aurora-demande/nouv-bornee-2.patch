@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
+index 50249b5..a019b28 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
+@@ -6,7 +6,6 @@
+ // (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
+ :host {
+     display: block;
+-    height: 100%;
+     overflow-y: auto;
+     contain: strict;
+ }
