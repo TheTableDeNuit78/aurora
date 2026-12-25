@@ -101,6 +101,7 @@ import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from '../live-stream-layout/live-channel-search';
+import { injectLiveChannelHiding } from '../live-stream-layout/live-channel-hiding';
 import { injectSeenQualityText } from '../live-stream-layout/live-seen-quality';
 import { injectHeldAside } from '../live-stream-layout/live-page-return';
 
@@ -179,6 +180,7 @@ export class PortalChannelsListComponent implements OnDestroy {
         ChannelContextMenuComponent
     );
     readonly contextMenuChannel = signal<XtreamChannelListItem | null>(null);
+    protected readonly channelHiding = injectLiveChannelHiding();
     get supportsProviderEpg(): boolean {
         return (
             this.epgPreferences.enabled() && this.runtime.supportsProviderEpg
@@ -931,6 +933,10 @@ export class PortalChannelsListComponent implements OnDestroy {
         event: MouseEvent
     ): void {
         this.contextMenuChannel.set(channel);
+        // Without a zone the view renders a frame later: the menu opens on
+        // this row's lines, not on the last one's (a section title hides
+        // nothing), as a card's does (`catalog-card-menu`).
+        this.cdr.detectChanges();
         this.channelContextMenu().open(event);
     }
 

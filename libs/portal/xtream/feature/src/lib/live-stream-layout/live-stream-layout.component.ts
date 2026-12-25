@@ -32,6 +32,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OnTouchPipe } from '@iptvnator/pipes';
 import {
+    ChannelContextMenuComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
     phoneUpright,
@@ -126,6 +127,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { injectLiveChannelHiding } from './live-channel-hiding';
 import { injectLiveChannelVersions } from './live-channel-versions';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import {
@@ -250,6 +252,7 @@ interface LiveStartAsked {
         LivePlayerPhoneDirective,
         LiveShowcaseToolbarComponent,
         LiveVersionMenuComponent,
+        ChannelContextMenuComponent,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
@@ -474,6 +477,8 @@ export class LiveStreamLayoutComponent
         this.liveRootFavorites,
         () => this.liveRootItems()
     );
+    /** « Masquer cette chaîne », on a tile's right click (C704 A). */
+    protected readonly channelHiding = injectLiveChannelHiding();
     /**
      * What the next `playLive` opens on the left, null to leave that list as
      * it is: the category of its line for a version just picked in a menu

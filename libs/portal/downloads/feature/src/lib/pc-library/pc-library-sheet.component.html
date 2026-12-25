@@ -36,7 +36,7 @@
                         | translate: { size: sizeText(file.sizeBytes) }
                 }}</app-meta-chip>
             }
-            @if (shown.year; as year) {
+            @if (tmdb()?.year ?? shown.year; as year) {
                 <app-meta-chip>{{ year }}</app-meta-chip>
             }
             @if (durationLabel(); as duration) {
@@ -336,6 +336,9 @@
         }
 
         <div detail-extras>
+            @if (shown.kind === 'film') {
+                <app-pc-library-saga-row [filmKey]="shown.key" />
+            }
             <!-- No actor page without an account: the people stay plain
                  entries. -->
             <app-cast-crew-row [cast]="castMembers()" [interactive]="false" />

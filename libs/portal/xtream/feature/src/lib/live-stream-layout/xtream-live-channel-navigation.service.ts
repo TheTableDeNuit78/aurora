@@ -19,7 +19,6 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     injectLiveSectionTitlesShown,
-    isLiveSectionTitle,
     liveChannelShownName,
     sameLiveLines,
     sinkStreamingPlatformChannels,
@@ -31,6 +30,10 @@ import {
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from './live-channel-search';
+import {
+    injectFollowedByZapping,
+    injectIsChannelHidden,
+} from './live-channels-skipped';
 
 export interface XtreamLiveChannelItem {
     readonly id?: string | number;
@@ -116,6 +119,7 @@ export class XtreamLiveChannelNavigationService {
     private readonly sidebar = inject(LiveLayoutSidebarStateService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly sectionTitlesShown = injectLiveSectionTitlesShown();
+    private readonly isHidden = injectIsChannelHidden();
     private readonly queue =
         new LiveChannelPlaybackQueue<XtreamLiveChannelItem>(
             (item) => item.xtream_id
@@ -198,40 +202,26 @@ export class XtreamLiveChannelNavigationService {
                 ])
             )
     );
-    /**
-     * The section title he chose in the list himself, null for a channel: it
-     * keeps its place, so that ⏮ ⏭ go on from it. Apart too: from channel to
-     * channel it stays null, and the queue is not walked again.
-     */
-    private readonly titlePlaying = computed(() => {
+    private readonly isFollowed = injectFollowedByZapping(() => {
         const active = this.activeItem();
-        const row =
-            active && this.accessibleByCopy().get(channelCopyKey(active));
-        return row && isLiveSectionTitle(row) ? row.xtream_id : null;
+        return active && this.accessibleByCopy().get(channelCopyKey(active));
     });
-    /**
-     * What ⏮ ⏭ follow: the list as it was on screen, never a section title,
-     * even when the settings show them — nothing plays there, and a start
-     * that fails leaves the full screen
-     * (DEFAUT-SUIVANTE-TOMBE-SUR-FAUX-TITRE).
-     */
+    /** What ⏮ ⏭ follow: the list as it was on screen (`isFollowed`). */
     readonly remoteChannels = computed(() => {
         const available = this.accessibleByCopy();
-        const titlePlaying = this.titlePlaying();
         return this.queue
             .items(this.owner())
             .map((item) => available.get(channelCopyKey(item)))
-            .filter(
-                (item): item is XtreamLiveChannelItem =>
-                    item !== undefined &&
-                    (!isLiveSectionTitle(item) ||
-                        item.xtream_id === titlePlaying)
+            .filter((item): item is XtreamLiveChannelItem =>
+                this.isFollowed(item)
             );
     });
     readonly canReveal = computed(() => {
         const active = this.activeItem();
         return (
             !!active &&
+            // Hidden since it plays: no list has it to show.
+            !this.isHidden(active) &&
             this.accessibleChannels().some((item) =>
                 sameXtreamChannelCopy(item, active)
             ) &&
@@ -316,7 +306,7 @@ export class XtreamLiveChannelNavigationService {
     /**
      * History handoffs carry an item, not a browsed list or its old filter;
      * the section titles stay out of their zapping, as out of the list
-     * (idea 7).
+     * (idea 7), and the channels he hid, but `item`, which he opens (C704 A).
      */
     channelsForAutoOpen(
         item: XtreamLiveChannelItem
@@ -325,7 +315,10 @@ export class XtreamLiveChannelNavigationService {
         const channels = sortPortalChannelItems(
             withoutLiveSectionTitles(
                 this.accessibleChannels().filter(
-                    (channel) => Number(channel.category_id) === category
+                    (channel) =>
+                        Number(channel.category_id) === category &&
+                        (channel.xtream_id === item.xtream_id ||
+                            !this.isHidden(channel))
                 ),
                 this.sectionTitlesShown()
             ),

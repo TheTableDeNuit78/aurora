@@ -142,8 +142,23 @@ describe('ResizableDirective', () => {
         const aside = render({ maxWidth: 560 });
 
         expect(aside.style.getPropertyValue('--resizable-width')).toBe('300px');
+        const { active } = TestBed.inject(ColumnDrag);
+        const laidOut: [string, boolean][] = [];
+        const real = window.getComputedStyle.bind(window);
+        jest.spyOn(window, 'getComputedStyle').mockImplementation(
+            (el, pseudo) => {
+                if (el === aside) laidOut.push([aside.style.width, active()]);
+                return real(el, pseudo);
+            }
+        );
         drag(aside, 100, 180);
 
+        // Let go as it moves: the last width is laid out while still held.
+        // Once let go, the column would slide to it.
+        expect(laidOut).toEqual([
+            ['300px', true],
+            ['380px', true],
+        ]);
         expect(aside.style.width).toBe('380px');
         // What the element holds lays itself out by it while it slides.
         expect(aside.style.getPropertyValue('--resizable-width')).toBe('380px');
@@ -169,6 +184,10 @@ describe('ResizableDirective', () => {
         expect(rules.match(/.*resizing-active.*/g)).toEqual([
             'body.resizing-active::after {',
         ]);
+        // Over the slide each column names for its fold: it follows the mouse.
+        expect(rules.match(/&\.is-resizing \{([^}]*)\}/)?.[1].trim()).toBe(
+            'transition: none !important;'
+        );
     });
 
     it('tells the page it is dragged, and covers it once it is no click', () => {
