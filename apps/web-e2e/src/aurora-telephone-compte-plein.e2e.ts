@@ -836,10 +836,23 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 lePc.enRoute = [];
             });
 
+            // L'Accueil est déjà ouvert quand le film finit sur le PC : la
+            // rangée vient d'elle-même (Hugo, 25 déc. 2026, #2950).
+            lePc.films = [];
+            const luAOuverture = page.waitForResponse(
+                `${AURORA_STORAGE_BACKEND_URL}${duPc}`,
+                { timeout: 30_000 }
+            );
             await page.goto('/');
+            await luAOuverture;
             const rangee = page.locator(
                 '[data-test-id="dashboard-pc-films-rail"]'
             );
+            await expect(
+                page.locator('[data-test-id="dashboard-page"]')
+            ).toBeVisible();
+            await expect(rangee).toHaveCount(0);
+            lePc.films = [leFilm];
             await expect(rangee).toContainText('Sur ton PC', {
                 timeout: 30_000,
             });

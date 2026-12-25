@@ -3067,7 +3067,11 @@
     },
     "TRAY": {
         "OPEN": "Open Aurora",
-        "QUIT": "Quit Aurora"
+        "QUIT": "Quit Aurora",
+        "DOWNLOADING": "Downloading: {{percent}}%",
+        "DOWNLOAD_STARTING": "Downloading…",
+        "DOWNLOAD_PAUSED": "Download paused: {{percent}}%",
+        "DOWNLOAD_FAILED": "A download failed"
     },
     "CAST": {
         "SEND": "On the TV",

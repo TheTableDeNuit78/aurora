@@ -3067,7 +3067,11 @@
     },
     "TRAY": {
         "OPEN": "Ouvrir Aurora",
-        "QUIT": "Quitter Aurora"
+        "QUIT": "Quitter Aurora",
+        "DOWNLOADING": "Téléchargement : {{percent}} %",
+        "DOWNLOAD_STARTING": "Téléchargement en cours…",
+        "DOWNLOAD_PAUSED": "Téléchargement en pause : {{percent}} %",
+        "DOWNLOAD_FAILED": "Un téléchargement a raté"
     },
     "CAST": {
         "SEND": "Sur la télé",
