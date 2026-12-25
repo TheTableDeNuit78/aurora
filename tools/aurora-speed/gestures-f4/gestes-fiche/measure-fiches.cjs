@@ -43,9 +43,6 @@ const ACCUEIL = { va: T('bar-brand'), jusqua: '.rails-page img' };
 // facultatif : absent de cette fiche, il se dit sans compter pour une erreur.
 // memeHorsEcran : le texte changé compte même sorti de l'écran, et la sortie dit alors « auMilieu ». Un exe d'avant 5-FICHE-DEPUIS-UNE-FICHE-AU-MILIEU-F4
 //   ouvre une fiche au milieu de sa page quand sa réponse est déjà là : le temps y est juste, l'endroit non (24 déc. 2026, 03:03 : « jamais venu »).
-// survole : la souris posée sur tant de cartes de « va », sans cliquer, au 1er tour seulement (la 3, 25 déc. 2026, 5-FICHE-SERIE-DU-CREATEUR-ATTEND-F3).
-//   L'app juge un compte sur ses dernières séries demandées au survol, dès trois (xtream-sheets-ahead-habits.ts) ; ici, chaque fiche s'ouvre par son
-//   adresse : sans ces survols, « createur-ouvrir » attendrait 150 ms que l'app n'attend plus chez Hugo.
 // apres : le retour de ce geste-là ; absent, pas de retour ; raté, pas de retour non plus, et la fiche se rouvre pour les gestes suivants.
 const SUITE_FICHES = [
     VERS_LE_TEMOIN,
@@ -283,7 +280,6 @@ const SUITE_FICHES = [
         compte: '.episodes-list',
         facultatif: true,
     },
-    { survole: 6, va: SIMILAIRE, sauf: CREATEUR, defiler: true },
     {
         geste: 'createur-ouvrir',
         ligne: 53,
@@ -469,14 +465,14 @@ async function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
-        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
-            if (e && r.contenu !== null) bouges.push([e, ms()]);
+            if (e && vis(e)) {
+                dernier = ms();
+                r.changements++;
+            }
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -491,15 +487,8 @@ async function gesteDansLaPage({
         const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
         const tour = () => {
             const t = ms();
-            for (const [e, quand] of bouges.splice(0))
-                if (vis(e)) {
-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
-                    dernier = quand + ms() - t;
-                    r.changements++;
-                }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
-                suivre();
                 if (memeHorsEcran && !voir(change)) r.auMilieu = true;
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
@@ -519,20 +508,18 @@ async function gesteDansLaPage({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
-        const suivre = () =>
-            guet.observe(document.body, {
-                subtree: true,
-                childList: true,
-                characterData: true,
-                attributes: true,
-                attributeFilter: [
-                    'aria-pressed',
-                    'aria-checked',
-                    'aria-expanded',
-                    'aria-selected',
-                ],
-            });
+        guet.observe(document.body, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: [
+                'aria-pressed',
+                'aria-checked',
+                'aria-expanded',
+                'aria-selected',
+            ],
+        });
         document.addEventListener('load', image, true);
         t0 = performance.now();
         if (par === 'Escape') {
@@ -605,43 +592,7 @@ async function clicDroit(e) {
     );
 }
 
-/**
- * Dans la page : la souris posée 0,9 s sur `survole` cartes de `va`, l'une après l'autre, sans appuyer : le temps que le vrai fournisseur dise chaque série
- * (0,6 s, demandée 0,15 s après l'arrivée). Jamais la 1re ni celle que montre `sauf` : un geste les clique, leur fiche serait déjà là. Rend combien.
- */
-async function survolerDansLaPage({ va, sauf, survole }) {
-    const titre = (carte) =>
-        carte.querySelector('.similar-card__title')?.textContent.trim();
-    const cliquees = new Set([...document.querySelectorAll(sauf)].map(titre));
-    const cartes = [...document.querySelectorAll(va)]
-        .slice(1)
-        .filter((carte) => !cliquees.has(titre(carte)))
-        .slice(0, survole);
-    if (cartes.length < 3)
-        throw new Error(
-            `${cartes.length} série(s) à survoler, il en faut trois : le geste d’après attendrait 150 ms pour rien`
-        );
-    for (const carte of cartes) {
-        const souris = (type, bubbles) =>
-            carte.dispatchEvent(
-                new PointerEvent(type, {
-                    bubbles,
-                    cancelable: bubbles,
-                    button: -1,
-                    isPrimary: true,
-                    pointerType: 'mouse',
-                })
-            );
-        souris('pointerover', true);
-        souris('pointerenter', false);
-        await new Promise((r) => setTimeout(r, 900));
-        souris('pointerout', true);
-        souris('pointerleave', false);
-    }
-    return cartes.length;
-}
-
-/** Y aller, hors du temps mesuré : une fiche par son adresse, des survols, le reste par un clic. */
+/** Y aller, hors du temps mesuré : une fiche par son adresse, le reste par un clic. */
 async function aller(page, e, fiches) {
     if (e.fiche) return ouvrirFiche(page, e, fiches);
     const { va, jusqua, defiler, par, repos = 1500 } = e;
@@ -652,11 +603,6 @@ async function aller(page, e, fiches) {
             e.scrollIntoView({ block: 'center', inline: 'center' })
         );
         await pause(600);
-    }
-    if (e.survole) {
-        const survolees = await page.evaluate(survolerDansLaPage, e);
-        await pause(repos);
-        return { survolees };
     }
     await cible.evaluate(par === 'menu' ? clicDroit : (e) => e.click());
     await page
@@ -833,14 +779,12 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     });
                 continue;
             }
-            if (e.survole && tour > 1) continue;
             if (!e.geste) {
                 if (e.fiche) fiche = e;
                 const venue = await aller(page, e, fiches).catch((x) =>
                     String(x.message).split('\n')[0].slice(0, 200)
                 );
                 const rate = typeof venue === 'string' && venue;
-                if (venue?.survolees) resultat.survolees = venue.survolees;
                 if (venue?.fiche) {
                     resultat.ouvertures.push({ ...venue, tour });
                     if (venue.rang || venue.demandes > 1)
@@ -940,8 +884,6 @@ module.exports = {
     gesteDansLaPage,
     sansPressePapiers,
     clicDroit,
-    survolerDansLaPage,
-    aller,
     ouvrirFiche,
     ficheVenue,
     sautees,

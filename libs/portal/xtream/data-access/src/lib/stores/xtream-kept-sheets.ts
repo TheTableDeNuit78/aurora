@@ -19,7 +19,6 @@ import {
     sheetsAheadView,
     withSheetsAhead,
 } from './xtream-sheets-ahead';
-import { createSheetsAheadHabits } from './xtream-sheets-ahead-habits';
 import { createXtreamTmdbMergeKeeper } from './xtream-tmdb-kept-merges';
 
 type VodDetailsHelpers = typeof import('./xtream-details-request');
@@ -109,7 +108,6 @@ export class XtreamKeptSheets {
     private readonly read = new Set<string>();
     private readonly askedAhead = new Map<string, SheetAskedAhead>();
     private readonly answeredAheadAt = new Map<string, number>();
-    private readonly habits = createSheetsAheadHabits();
     private vodDetailsHelpers: VodDetailsHelpers | undefined;
 
     /**
@@ -194,13 +192,6 @@ export class XtreamKeptSheets {
             at,
         };
         this.askedAhead.set(key, asked);
-        // An answer kept already, only its merge is asked: no habit of the
-        // provider's.
-        if (this.answersAhead.peek(key) === undefined)
-            void whole.then(
-                () => this.habits.took(key, performance.now() - at),
-                () => undefined
-            );
         void asked.whole.then(() => {
             if (this.askedAhead.get(key) === asked) this.askedAhead.delete(key);
         });
@@ -223,27 +214,17 @@ export class XtreamKeptSheets {
      * the sheet is asked ahead since before `pressedAt` — its card hovered or
      * framed before the button went down —, what its opening will wait for
      * to draw it whole (`ready`); undefined otherwise: a sheet asked only by
-     * the press has no chance to come in time, and opens as before. Neither
-     * has one still unanswered when none of the account's last ones was ever
-     * whole that soon — `within` ms from now, the most the opening waits.
+     * the press has no chance to come in time, and opens as before.
      */
     askedAheadWait(
         kind: 'series' | 'vod',
         playlistId: string,
         id: string,
-        pressedAt: number,
-        within: number
+        pressedAt: number
     ): Promise<unknown> | undefined {
         const key = xtreamDetailsAnswerKey(kind, playlistId, id);
         const asked = this.askedAhead.get(key);
-        if (!asked || asked.at >= pressedAt) return undefined;
-        const tooLate =
-            this.answersAhead.peek(key) === undefined &&
-            this.habits.alwaysLongerThan(
-                key,
-                performance.now() - asked.at + within
-            );
-        return tooLate ? undefined : this.ready(key);
+        return asked && asked.at < pressedAt ? this.ready(key) : undefined;
     }
 
     /**
