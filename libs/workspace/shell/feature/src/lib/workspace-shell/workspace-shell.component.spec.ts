@@ -63,6 +63,7 @@ class MockWorkspaceShellRailComponent {
     readonly overShowcase = input(false);
     readonly tabs = input<unknown[]>([]);
     readonly activeTab = input<string | null>(null);
+    readonly openingTab = input<string | null>(null);
     readonly moreLinks = input<unknown[]>([]);
     readonly downloadsCount = input(0);
     readonly isSettingsRoute = input(false);
@@ -183,12 +184,14 @@ class MockWorkspaceShellImportOverlayComponent {}
 class MockWorkspaceShellBottomBarComponent {
     readonly tabs = input<unknown[]>([]);
     readonly activeTab = input<string | null>(null);
+    readonly openingTab = input<string | null>(null);
     readonly tabSelected = output<string>();
 }
 
 class MockWorkspaceBarService {
     readonly tabs = signal([]);
     readonly activeTab = signal(null);
+    readonly openingTab = signal<string | null>(null);
     readonly moreLinks = signal([]);
     readonly pageBack = signal<unknown>(null);
     readonly phoneTitle = signal<string | null>(null);
@@ -350,6 +353,11 @@ describe('WorkspaceShellComponent', () => {
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         const rail = child(fixture, MockWorkspaceShellRailComponent);
         expect(header.phoneTitle()).toBeNull();
+        // The tab just clicked reaches the bar before its page is open.
+        bar.openingTab.set('movies');
+        fixture.detectChanges();
+        expect(rail.openingTab()).toBe('movies');
+        expect(rail.activeTab()).toBeNull();
         expect(rail.pageTitled()).toBe(false);
         expect(header.showContextDrawerToggle()).toBe(true);
 
@@ -919,6 +927,10 @@ describe('WorkspaceShellComponent', () => {
         const lead = (element: HTMLElement): string =>
             element.style.getPropertyValue('--catalog-lead-height');
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
+        // Never resized: the pages' own fallback, there before any page.
+        expect(shell().style.getPropertyValue('--catalog-column-width')).toBe(
+            '260px'
+        );
 
         layout.active.set(true);
         facade.showContextPanel.set(true);
@@ -967,6 +979,7 @@ describe('WorkspaceShellComponent', () => {
                 measures.clear();
             }
         } as unknown as typeof ResizeObserver;
+        localStorage.setItem('catalog-categories-width', '900');
         try {
             const facade = new MockWorkspaceShellFacade();
             const fixture = await renderShell(facade);
@@ -979,6 +992,11 @@ describe('WorkspaceShellComponent', () => {
                     .querySelector('.workspace-shell')
                     .style.getPropertyValue('--catalog-column-width');
             Object.defineProperty(column, 'offsetWidth', { value: 312 });
+
+            // The kept width, within the column's limits, before any page:
+            // its first measure restyled the whole app for the same value
+            // (5-CATALOGUE-1ER-CLIC-APP-RESTYLEE-F7).
+            expect(width()).toBe('640px');
 
             layout.active.set(true);
             fixture.detectChanges();
@@ -1000,6 +1018,7 @@ describe('WorkspaceShellComponent', () => {
             fixture.detectChanges();
             expect(width()).toBe('');
         } finally {
+            localStorage.removeItem('catalog-categories-width');
             networkOnline.set(true);
             globalThis.ResizeObserver = original;
         }

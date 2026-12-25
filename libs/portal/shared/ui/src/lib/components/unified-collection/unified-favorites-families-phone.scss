@@ -112,10 +112,12 @@
             display: none;
         }
 
-        // The lit star top right, in a 30px glass round (`.rond.mini.verre
+        // The lit star top right, in a 30px round (`.rond.mini.verre
         // .actif`): 6px from the poster's edge (`.fav-affiche .rond`), the
         // zone's 1px frame included, as the PC's 5px. 48px under the finger:
-        // up to the poster's corner, the rest over the poster.
+        // up to the poster's corner, the rest over the poster. Dark enough
+        // without the mock-up's blur, made again per poster at each image of
+        // a scroll: 4.5 to 1 over a white poster (0.55 gave 2.5).
         .content-card .content-card__fav-zone .content-card__fav {
             @include touch-zone.sides(-6px -6px -14px -14px);
             top: 5px;
@@ -127,8 +129,7 @@
             height: 30px;
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 50%;
-            background: rgba(12, 12, 18, 0.55);
-            backdrop-filter: blur(8px);
+            background: rgba(12, 12, 18, 0.72);
         }
 
         .content-card .content-card__fav-zone .content-card__fav mat-icon {

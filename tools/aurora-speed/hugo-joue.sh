@@ -12,6 +12,9 @@
 # mode-jeu.cjs) means he plays, without reading. No answer at all tells nothing either.
 # Each « he plays » says why on stderr, with the line that decided (window 1, 27 Nov 2026 at 21:06: a pass refused at 21:01 kept no
 # reason, and nothing could tell a game from a read that came back incomplete).
+# A read without answer keeps why (its exit code, the last thing it wrote), and `joue_dit` says « Hugo joue » only when a game was seen
+# (window 7, 25 Dec 2026, 5-MESURE-JETEE-SANS-DIRE-POURQUOI-F7): 15 min of measure thrown away at 10:15 on « Hugo a joué », no game seen; the
+# account's place, asked before the games, had not come back free, and its line went to /dev/null.
 # Test: node --test tools/aurora-speed/hugo-joue.test.cjs
 HUGO_JOUE_MODE_JEU=${HUGO_JOUE_MODE_JEU:-$MAIN/.claude/hooks/mode-jeu.cjs}
 HUGO_JOUE_GARDE=${HUGO_JOUE_GARDE:-$MAIN/.aurora/mode-jeu.json}
@@ -32,6 +35,40 @@ joue() {
     respirer_ici || return 1
     joue_lu
 }
+# Between two passes, the games are read once, not twice in a row (window 7, 25 Dec 2026, 5-MESURE-JEU-LU-UNE-FOIS-F7; Hugo at 00:33: « pour les
+# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the read that judges pass N and the one that lets pass N+1
+# open came one after the other, the app closed, about 3 s each.
+#   - `joue_apres`, after a pass: `joue`; free, it leaves the time of that read in a note of this window;
+#   - `joue_avant`, before a pass: a note of 5 s at most is that read, and serves once. No note, an older one, or a game that mode-jeu saw
+#     meanwhile (its guard): `joue`.
+# pass.sh alone asks them: `joue` never writes the note, or a bench shorter than 5 s would skip its own read of after. A game started in those
+# 5 s is seen by the read after the pass, which throws the pass away, as before.
+HUGO_JOUE_LIBRE=$MAIN/.aurora/joue-libre-${SPEED_WINDOW:-main}
+joue_apres() {
+    rm -f "$HUGO_JOUE_LIBRE"
+    joue && return 0
+    date +%s 2>/dev/null > "$HUGO_JOUE_LIBRE"
+    return 1
+}
+joue_avant() {
+    local lu="" age=-1
+    read -r lu 2>/dev/null < "$HUGO_JOUE_LIBRE"
+    rm -f "$HUGO_JOUE_LIBRE"
+    case "$lu" in
+        '' | *[!0-9]*) ;;
+        *) age=$(($(date +%s) - lu)) ;;
+    esac
+    [ "$age" -ge 0 ] && [ "$age" -le "${HUGO_JOUE_LIBRE_S:-5}" ] && ! jeu_garde && return 1
+    joue
+}
+# The word of a pass that does not start, or is thrown away, after `joue`: `joue_dit joue`, `joue_dit "a joué"`.
+joue_dit() {
+    if [ -n "${JOUE_VU:-}" ]; then echo "Hugo $1"; else echo "Personne ne peut dire si Hugo $1"; fi
+}
+# A game that mode-jeu saw less than 60 s ago.
+jeu_garde() {
+    node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null
+}
 # Succeeds only when a pause took place.
 respirer_ici() {
     local moi="" dit
@@ -43,8 +80,10 @@ respirer_ici() {
     echo "$dit" >&2
 }
 joue_lu() {
-    local r i sortie libres=0 lignes=""
-    if node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null; then
+    local r i tout code sortie muette libres=0 lignes=""
+    JOUE_VU=""
+    if jeu_garde; then
+        JOUE_VU=1
         echo "joue : un jeu gardé il y a moins de 60 s ($(head -c 300 "$HUGO_JOUE_GARDE" 2>/dev/null))" >&2
         return 0
     fi
@@ -52,15 +91,24 @@ joue_lu() {
     # `{"etat":…}`) is one read, judged in order by the same rule; four reads at most. No decision line: one read without answer.
     i=0
     while [ "$i" -lt 4 ]; do
-        sortie=$(AURORA_PLEINE_PUISSANCE="$MAIN/.aurora/aucune-note-pleine-puissance-pour-les-mesures.json" node "$HUGO_JOUE_MODE_JEU" $HUGO_JOUE_ARGS 2>/dev/null | grep -aE '^ *\{"jeu":' || true)
+        code=0
+        tout=$(AURORA_PLEINE_PUISSANCE="$MAIN/.aurora/aucune-note-pleine-puissance-pour-les-mesures.json" node "$HUGO_JOUE_MODE_JEU" $HUGO_JOUE_ARGS 2>&1) || code=$?
+        sortie=$(grep -aE '^ *\{"jeu":' <<< "$tout" || true)
+        muette=""
+        if [ -z "$sortie" ]; then
+            muette=$(grep -av '^[[:space:]]*$' <<< "$tout" | tail -n 1 || true)
+            [ -n "$muette" ] || muette="rien d'écrit"
+            muette="(aucune réponse) — code $code, $muette"
+        fi
         while IFS= read -r r; do
             [ "$i" -lt 4 ] || break
             i=$((i + 1))
             r=${r#"${r%%[! ]*}"}
             lignes="$lignes
-  lecture $i : ${r:-(aucune réponse)}"
+  lecture $i : ${r:-$muette}"
             case "$r" in
                 *'"jeu":true'*)
+                    JOUE_VU=1
                     echo "joue : un jeu vu à la lecture $i$lignes" >&2
                     return 0
                     ;;

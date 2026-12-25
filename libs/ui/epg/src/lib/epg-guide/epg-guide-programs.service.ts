@@ -70,6 +70,10 @@ export class EpgGuideProgramsService {
         this.failedCoverage
     );
     private visibleRows = new Set<string>();
+    /** The guide is closed and kept built: nothing is asked for it. */
+    private isResting = false;
+    /** Every row was just emptied: another list, another day. */
+    private isNewList = false;
     /** Last channel reference seen by the constructor effect (see below). */
     private seenChannels: readonly EpgGuideChannel[] | null = null;
     private seenRevision: unknown;
@@ -158,10 +162,23 @@ export class EpgGuideProgramsService {
         if (expired.length) this.requestCoverage(expired);
     }
 
+    rest(): void {
+        this.isResting = true;
+        this.cancelProgramRequests();
+        // The host stopped reading before the guide knew: some rows may have
+        // failed for it already.
+        this.rows.interrupt();
+    }
+
+    resume(): void {
+        this.isResting = false;
+        this.rows.refreshExpiry();
+    }
+
     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
         const range = this.range;
-        if (!range) return;
+        if (!range || this.isResting) return;
         const previousRows = this.visibleRows;
         const visible = new Set(channels.map((channel) => channel.id));
         this.visibleRows = visible;
@@ -180,8 +197,11 @@ export class EpgGuideProgramsService {
             this.rows.isDue(channel, now, !previousRows.has(channel.id));
         this.showKnown(channels.filter(isDue), range, now);
         const pending = channels.filter(isDue);
+        const isNewList = this.isNewList;
+        this.isNewList = false;
         if (!pending.length) return;
         this.rows.reading(pending.map(({ id }) => id));
+        if (isNewList) void this.readKnown(pending, range);
         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
         for (let start = 0; start < pending.length; start += batchSize) {
             const chunk = pending.slice(start, start + batchSize);
@@ -218,6 +238,35 @@ export class EpgGuideProgramsService {
             known,
             known.filter(([id]) => isCurrent(id))
         );
+    }
+
+    /**
+     * 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5 — what the host has of
+     * the rows of a new list, in one reading ahead of their answers. A source
+     * that reads one channel at a time kept those it has waiting behind those
+     * it asks its provider for. Never while scrolling.
+     */
+    private async readKnown(
+        channels: readonly EpgGuideChannel[],
+        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): Promise<void> {
+        const isEmpty = ({ id }: EpgGuideChannel) =>
+            this.statusFor(id) !== 'loaded';
+        if (!this.source.readKnownPrograms || !channels.some(isEmpty)) return;
+        try {
+            await this.source.readKnownPrograms(channels, range);
+        } catch {
+            return;
+        }
+        if (this.range !== range) return;
+        const rows = channels.filter(({ id }) => this.visibleRows.has(id));
+        const awaited = rows
+            .map(({ id }) => id)
+            .filter((id) => this.statusFor(id) === 'loading');
+        this.showKnown(rows, range, Date.now());
+        // Their answer is on its way: it replaces this, and is not asked twice.
+        const shown = awaited.filter((id) => this.statusFor(id) === 'loaded');
+        if (shown.length) this.rows.reading(shown);
     }
 
     private loadChunk(
@@ -389,6 +438,7 @@ export class EpgGuideProgramsService {
     private invalidate(): void {
         this.cancelProgramRequests();
         this.visibleRows.clear();
+        this.isNewList = true;
         this.cancelCoverageRequest();
         this.coverageStatus.set('idle');
         this.rows.reset(this.source.channels());

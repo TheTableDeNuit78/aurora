@@ -642,11 +642,23 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         render(mockSchedule());
         scrollRibbonTo(blockLeftPx('Slot 230'));
         expect(renderedTitles()).not.toContain('Slot 96');
+        // Its width has not changed with the channel: asked for again, the page
+        // is laid out once more (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
+        const asked: HTMLElement[] = [];
+        jest.spyOn(
+            HTMLElement.prototype,
+            'clientWidth',
+            'get'
+        ).mockImplementation(function (this: HTMLElement) {
+            asked.push(this);
+            return ribbonWidth;
+        });
 
         render(
             mockSchedule().map((program) => ({ ...program, channel: 'other' }))
         );
 
         expect(renderedTitles()).toContain('Slot 96');
+        expect(asked).not.toContain(fixture.nativeElement);
     });
 });

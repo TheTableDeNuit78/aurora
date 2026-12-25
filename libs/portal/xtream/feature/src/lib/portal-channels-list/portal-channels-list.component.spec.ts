@@ -21,6 +21,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { ChannelListItemComponent } from '@iptvnator/ui/components';
+import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
 import { XtreamSeenQualityService } from '../live-stream-layout/xtream-seen-quality.service';
 import { PortalChannelsListComponent } from './portal-channels-list.component';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
@@ -29,14 +30,10 @@ import { EpgRefreshCoordinator } from './epg-refresh-coordinator.service';
 const translated = (key: string) =>
     key === 'CHANNELS.LOADING' ? 'Loading channels...' : key;
 
-function buildEpgItem(params: {
-    id: string;
-    title: string;
-    start: string;
-    stop: string;
-    startTimestamp: number;
-    stopTimestamp: number;
-}) {
+function buildEpgItem(
+    params: Record<'id' | 'title' | 'start' | 'stop', string> &
+        Record<'startTimestamp' | 'stopTimestamp', number>
+) {
     return {
         id: params.id,
         epg_id: `epg-${params.id}`,
@@ -73,6 +70,8 @@ describe('PortalChannelsListComponent', () => {
     const liveCategories = signal<unknown[]>([]);
     const storeSignals = {
         selectItemsFromSelectedCategory: selectedChannels,
+        liveVersionRows: selectedChannels,
+        liveLines: () => eachRowItsLine(),
         getCategoriesBySelectedType: liveCategories,
         selectedItem,
         epgItems,
@@ -1015,8 +1014,9 @@ describe('PortalChannelsListComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+        // Found by what Direct reads as the button goes down (`askListAhead`).
         const channelRow = fixture.debugElement
-            .query(By.directive(ChannelListItemComponent))
+            .query(By.css('app-channel-list-item[data-live-channel="50"]'))
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);

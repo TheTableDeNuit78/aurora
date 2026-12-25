@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. « serie-neuve » : une série jamais ouverte, dont le fournisseur dit le numéro TMDB ; TMDB répond en 2 s, la souris reste 3 s. « serie-lente » : une série survolée 0,3 s puis cliquée à la souris, chez un fournisseur qui met 600 ms à la dire ; trois autres ont été survolées avant elle.",
     "temoin": {
         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que ces fiches ne touchent pas",
         "ecran": "reglages-page",
@@ -125,9 +125,9 @@
             "ecran": "film-muet",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 526,
-            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
-            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1646 (1641–1655), l'exe b6c6c8a69 451 (449–453) (avant-1224-1039, apres-1224-1116)"
+            "reduitMax": 337,
+            "commit": "5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6 (ae471b9eb3)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 453, un passage, l'exe ce783766b 289 (288–292), trois passages (chiffre/1225-0602)"
         },
         {
             "nom": "Fiche d’un film jamais ouvert, le fournisseur muet 1,6 s : entière sans l’attendre (2e titre)",
@@ -135,9 +135,9 @@
             "ecran": "film-muet",
             "tour": 2,
             "mesure": "contenu",
-            "reduitMax": 501,
-            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
-            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1626 (1625–1626), l'exe b6c6c8a69 429 (426–430) (avant-1224-1039, apres-1224-1116)"
+            "reduitMax": 210,
+            "commit": "5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6 (ae471b9eb3)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 432, un passage, l'exe ce783766b 180 (178–181), trois passages (chiffre/1225-0602)"
         },
         {
             "nom": "Fiche d’une série jamais ouverte, le fournisseur muet 1,6 s : entière sans l’attendre (1er titre)",
@@ -145,9 +145,9 @@
             "ecran": "serie-muette",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 574,
-            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
-            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1692 (1666–1708), l'exe b6c6c8a69 492 (487–499) (avant-1224-1039, apres-1224-1116)"
+            "reduitMax": 371,
+            "commit": "5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6 (ae471b9eb3)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 472, un passage, l'exe ce783766b 335 (334–335), trois passages (chiffre/1225-0602) ; baissé le 25 déc. 2026 (Hugo #386), le dernier temps plus un sixième, 20 ms au moins : sans animations 391 → 371 (mesuré 318), exe 2ad8a667a8, 20261225-1056-serie-muette-apres ; 1d32e424b9 : les lignes d’attente d’une saison ne se bâtissent plus toutes d’un coup"
         },
         {
             "nom": "Fiche d’une série jamais ouverte, le fournisseur muet 1,6 s : entière sans l’attendre (2e titre)",
@@ -155,9 +155,31 @@
             "ecran": "serie-muette",
             "tour": 2,
             "mesure": "contenu",
-            "reduitMax": 565,
-            "commit": "5-FICHE-SURVOL-UNE-SECONDE-DE-TROP-F1 (01d617d167)",
-            "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 11:21 : l'exe bd39e9139 1664 (1660–1673), l'exe b6c6c8a69 484 (473–519) (avant-1224-1039, apres-1224-1116)"
+            "reduitMax": 235,
+            "commit": "5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6 (ae471b9eb3)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 483, un passage, l'exe ce783766b 218 (213–226), trois passages (chiffre/1225-0602) ; baissé le 25 déc. 2026 (Hugo #386), le dernier temps plus un sixième, 20 ms au moins : sans animations 254 → 235 (mesuré 201), exe 2ad8a667a8, 20261225-1056-serie-muette-apres ; 1d32e424b9 : les lignes d’attente d’une saison ne se bâtissent plus toutes d’un coup"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, 300 épisodes : jamais une longue image figée (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-muette",
+            "tour": 1,
+            "mesure": "figee",
+            "reduitMax": 54,
+            "commit": "5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6 (4c25a2cbe7)",
+            "mesure_du": "sans animations, 3 passages, 20261225-1056-serie-muette-apres : l'exe 2ad8a667a8 34 (34–35) ; sur GitHub, une machine plus lente, 339 avant, 38 après (run 51742838408)",
+            "raison": "premier plafond : la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, 300 épisodes : jamais une longue image figée (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-muette",
+            "tour": 2,
+            "mesure": "figee",
+            "reduitMax": 47,
+            "commit": "5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6 (4c25a2cbe7)",
+            "mesure_du": "sans animations, 3 passages, 20261225-1056-serie-muette-apres : l'exe 2ad8a667a8 27 (26–28) ; sur GitHub, une machine plus lente, 339 avant, 38 après (run 51742838408)",
+            "raison": "premier plafond : la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "« Bande-annonce » survolée puis cliquée, un faux YouTube aux temps fixes : la vidéo joue (1er titre)",
@@ -178,6 +200,96 @@
             "reduitMax": 146,
             "commit": "5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (c4bfe41d6a)",
             "mesure_du": "sans animations, 3 passages chacun, 24 déc. 2026, 20:46 : l'exe a1a5051a3 748 (748–759), l'exe 437f7b2a2 125 (122–125) (avant-1224-2026, apres-1224-2043)"
+        },
+        {
+            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : l’image du prochain épisode est là dès l’ouverture (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-suivante",
+            "tour": 1,
+            "mesure": "imageTard",
+            "reduitMax": 20,
+            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
+            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1499 (1499–1507), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
+        },
+        {
+            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : le résumé du prochain épisode est là dès l’ouverture (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-suivante",
+            "tour": 1,
+            "mesure": "resumeTard",
+            "reduitMax": 20,
+            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
+            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1499 (1499–1507), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
+        },
+        {
+            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : l’image du prochain épisode est là dès l’ouverture (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-suivante",
+            "tour": 2,
+            "mesure": "imageTard",
+            "reduitMax": 20,
+            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
+            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1472 (1448–1485), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
+        },
+        {
+            "nom": "Fiche d’une série rendue à sa 2e saison, rouverte : le résumé du prochain épisode est là dès l’ouverture (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-suivante",
+            "tour": 2,
+            "mesure": "resumeTard",
+            "reduitMax": 20,
+            "commit": "5-FICHES-SAISON-OUVERTE-AVANT-F4 (5aa9e2f2b4)",
+            "mesure_du": "sans animations, 3 passages chacun, TMDB répond en 1 s, 24 déc. 2026, 10:52 : l'exe edfa57931 1472 (1448–1485), l'exe bd39e9139 0 (0–0) (saison-suivante/avant-1224-1047, apres-1224-1045)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, survolée : l’image de son premier épisode est là dès l’ouverture (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-neuve",
+            "tour": 1,
+            "mesure": "imageTard",
+            "reduitMax": 20,
+            "commit": "5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6 (d15cd5274e)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 1541, un passage, l'exe ce783766b 0 (0–0), trois passages (chiffre/1225-0602)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, survolée : le résumé de son premier épisode est là dès l’ouverture (1er titre)",
+            "ligne": 1,
+            "ecran": "serie-neuve",
+            "tour": 1,
+            "mesure": "resumeTard",
+            "reduitMax": 20,
+            "commit": "5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6 (d15cd5274e)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 1541, un passage, l'exe ce783766b 0 (0–0), trois passages (chiffre/1225-0602)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, survolée : l’image de son premier épisode est là dès l’ouverture (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-neuve",
+            "tour": 2,
+            "mesure": "imageTard",
+            "reduitMax": 20,
+            "commit": "5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6 (d15cd5274e)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 1520, un passage, l'exe ce783766b 0 (0–0), trois passages (chiffre/1225-0602)"
+        },
+        {
+            "nom": "Fiche d’une série jamais ouverte, survolée : le résumé de son premier épisode est là dès l’ouverture (2e titre)",
+            "ligne": 1,
+            "ecran": "serie-neuve",
+            "tour": 2,
+            "mesure": "resumeTard",
+            "reduitMax": 20,
+            "commit": "5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6 (d15cd5274e)",
+            "mesure_du": "sans animations, 25 déc. 2026, 06:03 : l'exe a76ffa3d6 1520, un passage, l'exe ce783766b 0 (0–0), trois passages (chiffre/1225-0602)"
+        },
+        {
+            "nom": "Fiche d’une série survolée puis cliquée, le fournisseur lent : ouverte sans attendre 150 ms pour rien",
+            "ligne": 1,
+            "ecran": "serie-lente",
+            "tour": 1,
+            "mesure": "contenu",
+            "reduitMax": 50,
+            "commit": "5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3 (23691f15fe)",
+            "mesure_du": "sans animations, 25 déc. 2026, 11:06 : l'exe 2b80dc327 172, un passage, l'exe 2ad8a667a 30 (28–44), trois passages"
         }
     ]
 }

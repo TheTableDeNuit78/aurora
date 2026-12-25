@@ -21,9 +21,16 @@ import {
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    liveChannelKey,
+    liveLines as linesOfChannels,
+    type XtreamLiveLines,
+    XtreamLiveVersionsService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject, Subject } from 'rxjs';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import { XtreamLiveChannelNavigationService } from './xtream-live-channel-navigation.service';
 
 const first = { xtream_id: 1, category_id: '10', title: 'Zulu' };
@@ -64,6 +71,8 @@ describe('XtreamLiveChannelNavigationService', () => {
                 )
         )
     );
+    const liveLines = signal(eachRowItsLine());
+    const versionRows = signal<(typeof first)[] | null>(null);
     const store = {
         currentPlaylist,
         selectedContentType,
@@ -72,6 +81,8 @@ describe('XtreamLiveChannelNavigationService', () => {
         liveStreams,
         getCategoriesBySelectedType: categories,
         selectItemsFromSelectedCategory: selectedChannels,
+        liveVersionRows: () => versionRows() ?? selectedChannels(),
+        liveLines,
         setSelectedCategory: jest.fn((id: number) =>
             selectedCategoryId.set(id)
         ),
@@ -97,6 +108,8 @@ describe('XtreamLiveChannelNavigationService', () => {
 
     beforeEach(() => {
         showLiveSectionTitles.set(false);
+        liveLines.set(eachRowItsLine());
+        versionRows.set(null);
         currentPlaylist.set({ id: 'source-1' });
         selectedContentType.set('live');
         selectedCategoryId.set(10);
@@ -190,6 +203,109 @@ describe('XtreamLiveChannelNavigationService', () => {
 
         query.next(convertToParamMap({ q: 'İNŞ' }));
         expect(service.displayedChannels()).toEqual([turkish]);
+    });
+
+    // Idea 44: one line per channel. The 4K has no line of its own, a search
+    // finds it all the same; the zapping goes from line to line.
+    it('searches through every version, and zaps by the lines', () => {
+        const fourK = { xtream_id: 5, category_id: '10', title: 'Zulu 4K' };
+        const linesOf = jest.fn((rows: readonly unknown[]) => rows);
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: linesOf as unknown as XtreamLiveLines['linesOf'],
+            })
+        );
+        versionRows.set([first, fourK, second]);
+        expect(service.displayedChannels()).toEqual([first, second]);
+
+        query.next(convertToParamMap({ q: 'zulu 4k' }));
+        expect(service.displayedChannels()).toEqual([fourK]);
+        expect(linesOf).toHaveBeenLastCalledWith([fourK], { searched: true });
+
+        expect(service.channelsForAutoOpen(first)).toEqual([first, second]);
+        expect(linesOf).toHaveBeenLastCalledWith([first, second], {
+            open: first.xtream_id,
+        });
+
+        // By name, a line stands at its first version's place, as its tile:
+        // « Sport » before « Sport 1 », though it shows « Sport FHD ».
+        const [fhd, plain, one] = ['Sport FHD', 'Sport', 'Sport 1'].map(
+            (title, index) => ({
+                xtream_id: 20 + index,
+                category_id: '10',
+                title,
+            })
+        );
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: <T>(rows: readonly T[]) =>
+                    rows
+                        .filter((row) => (row as unknown) !== fhd)
+                        .map((row) =>
+                            (row as unknown) === plain ? (fhd as T) : row
+                        ),
+            })
+        );
+        query.next(convertToParamMap({}));
+        liveStreams.set([fhd, one]);
+        versionRows.set([fhd, one, plain]);
+        service.sortMode.set('name-asc');
+        expect(service.displayedChannels()).toEqual([fhd, one]);
+        service.sortMode.set('name-desc');
+        expect(service.displayedChannels()).toEqual([one, fhd]);
+
+        // In the provider's order too, though the version it shows is filed
+        // with the 4K ones, which go last in « Tout ».
+        categories.set([
+            { category_id: 10, hidden: false, category_name: '|EU| FRANCE' },
+            { category_id: 20, hidden: false, category_name: '|EU| FRANCE 4K' },
+        ]);
+        const chosen = { xtream_id: 23, category_id: '20', title: 'Sport 4K' };
+        selectedCategoryId.set(null);
+        liveStreams.set([chosen, one]);
+        service.sortMode.set('server');
+        expect(service.displayedChannels()).toEqual([chosen, one]);
+    });
+
+    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49):
+    // the FHD chosen under « sport 4k » left ⏮ ⏭ alone with it.
+    it('keeps the neighbours of a line whose version was chosen under a search', () => {
+        const [fourK, kids, fhd] = [
+            'Sport 4K',
+            'Sport 4K Kids',
+            'Sport FHD',
+        ].map((title, index) => ({
+            xtream_id: 30 + index,
+            category_id: '10',
+            title,
+        }));
+        const versions = TestBed.inject(XtreamLiveVersionsService);
+        const wishes = {
+            open: fhd.xtream_id,
+            chosen: new Map([[liveChannelKey(fhd), fhd]]),
+            starred: new Set<number>(),
+        };
+        liveStreams.set([fourK, kids, fhd]);
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: ((rows: readonly (typeof fhd)[]) =>
+                    linesOfChannels(
+                        rows,
+                        wishes,
+                        versions.picked()
+                    )) as unknown as XtreamLiveLines['linesOf'],
+            })
+        );
+        query.next(convertToParamMap({ q: 'sport 4k' }));
+        expect(service.displayedChannels()).toEqual([fourK, kids]);
+
+        versions.choose(fhd);
+        service.capture(fhd);
+        expect(service.remoteChannels()).toEqual([fhd, kids]);
+        localStorage.removeItem('aurora-live-versions');
     });
 
     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads
@@ -351,7 +467,7 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.remoteChannels()).toEqual([first]);
     });
 
-    it('invalidates a queue when its source or content type changes', () => {
+    it('invalidates a queue when its source changes, and keeps it through Films, unread there', () => {
         service.capture(first);
         currentPlaylist.set({ id: 'source-2' });
         expect(service.remoteChannels()).toEqual([]);
@@ -359,9 +475,26 @@ describe('XtreamLiveChannelNavigationService', () => {
         currentPlaylist.set({ id: 'source-1' });
         expect(service.remoteChannels()).toEqual([]);
         service.capture(first);
-        selectedContentType.set('vod');
-        TestBed.flushEffects();
+        const queue = service.remoteChannels();
+        expect(queue).toContain(first);
+        const films = () => {
+            selectedContentType.set('vod');
+            TestBed.flushEffects();
+            expect(service.remoteChannels()).toEqual([]);
+            expect(service.activeItem()).toBeNull();
+        };
+        films();
         selectedContentType.set('live');
+        TestBed.flushEffects();
+        expect(service.remoteChannels()).toEqual(queue);
+        expect(service.activeItem()).toBe(first);
+
+        // Another account chosen from Films: its own channels, its own queue.
+        films();
+        currentPlaylist.set({ id: 'source-2' });
+        selectedContentType.set('live');
+        TestBed.flushEffects();
+        currentPlaylist.set({ id: 'source-1' });
         expect(service.remoteChannels()).toEqual([]);
         expect(service.activeItem()).toBeNull();
     });

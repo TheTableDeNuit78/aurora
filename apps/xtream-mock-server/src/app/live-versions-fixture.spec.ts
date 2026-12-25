@@ -64,6 +64,9 @@ describe('Xtream mock live versions fixtures', () => {
         expect(channels.map((channel) => channel.stream_id)).toEqual([
             10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007,
         ]);
+        // Of CANAL+'s two versions, only the 4K has a replay (idea 44).
+        expect(channels[3].tv_archive).toBe(0);
+        expect(channels[5].tv_archive).toBe(1);
         const categories = channels.map((channel) => channel.category_id);
         expect(new Set(categories.slice(0, 4)).size).toBe(1);
         expect(new Set(categories.slice(4)).size).toBe(1);

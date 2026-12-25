@@ -48,6 +48,11 @@ export class ControlsTopChrome {
             : null
     );
 
+    /** Its number, when the host tells it. */
+    readonly previousChannelId = computed(
+        () => this.channelRecall?.previousId?.() ?? null
+    );
+
     /** The programme on air the corner replays from its start (idea 17). */
     readonly startOverTitle = computed(() =>
         this.deps.showControls() && this.deps.state().isLive

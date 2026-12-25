@@ -4,7 +4,7 @@ import {
     gridTopTitleCard,
     scrollGridCardToLine,
 } from './grid-top-title';
-import { countColumns } from './grid-window';
+import { countColumns, gridCards } from './grid-window';
 
 /**
  * C123 2, its rest (4-12-RETOUR-REGLAGES-F4): the cover size changed in
@@ -29,13 +29,9 @@ export interface GridTopTitleAnchor {
     readonly fromLine: number;
 }
 
-function cardsOf(grid: HTMLElement): NodeListOf<HTMLElement> {
-    return grid.querySelectorAll<HTMLElement>(':scope > mat-card');
-}
-
 /** The grid's layout — its columns and its cards' width — or null without cards. */
 export function gridLayoutOf(grid: HTMLElement): string | null {
-    const cards = cardsOf(grid);
+    const cards = gridCards(grid);
     if (cards.length === 0) return null;
     const view = grid.ownerDocument.defaultView;
     const columns = countColumns(
@@ -80,7 +76,7 @@ export function restoreGridTopTitle(
     const layout = gridLayoutOf(grid);
     if (!layout) return null;
     // No `CSS.escape` selector: a key is any provider id; one pass, no layout.
-    const card = Array.from(cardsOf(grid)).find(
+    const card = gridCards(grid).find(
         (candidate) => candidate.dataset['catalogFocusKey'] === anchor.key
     );
     if (!card) return null;

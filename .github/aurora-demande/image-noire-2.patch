@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index d4af07fe9..742c26338 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -68,7 +68,7 @@ export function warmPlayerPicture(
+ ): void {
+     const black = () =>
+         Object.assign(doc.createElement('video'), { muted: true });
+-    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, schedule);
++    warmMedia(black, SILENCE, 'loadeddata', router, schedule);
+ }
+ 
+ /** The PC only: on a phone, the browser plays by itself. */

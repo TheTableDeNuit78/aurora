@@ -9,11 +9,13 @@ import { BrowserWindow, ipcMain } from 'electron';
 import {
     WINDOW_FOCUS_APP,
     WINDOW_MINI_FLOAT_ON_TOP,
+    WINDOW_PHOTOGRAPH_PICTURE,
     WINDOW_SET_NATIVE_THEME,
     WINDOW_TOGGLE_FULLSCREEN,
 } from '@iptvnator/shared/interfaces/ipc-commands';
 import { setMiniFloatOnTop } from '../services/mini-float-window';
 import { toggleFullScreen } from '../services/native-fullscreen-transitions';
+import { photographPicture } from '../services/picture-photo';
 import { focusExistingWindow } from '../services/single-instance';
 import {
     applyNativeThemeMode,
@@ -67,6 +69,11 @@ ipcMain.handle(WINDOW_FOCUS_APP, (event) => {
 // the sender's little window kept on top or let go behind the others.
 ipcMain.handle(WINDOW_MINI_FLOAT_ON_TOP, (event, onTop: unknown): boolean =>
     setMiniFloatOnTop(event.sender, onTop === true)
+);
+
+// Idea 3 — the picture the calling page shows, never another window's.
+ipcMain.handle(WINDOW_PHOTOGRAPH_PICTURE, (event, place: unknown) =>
+    photographPicture(event.sender, place)
 );
 
 // The app theme's mode for Windows' own title bar (choice C50 A), kept for

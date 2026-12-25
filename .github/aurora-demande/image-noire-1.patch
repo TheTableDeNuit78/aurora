@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 804a57b79..c648db767 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -240,7 +240,6 @@ export class WorkspaceShellComponent {
+         // longer waits for its system font (H26 4-6).
+         warmSheetSymbols(router, inject(DOCUMENT));
+         warmPlayerSound(router, inject(DOCUMENT));
+-        warmPlayerPicture(router, inject(DOCUMENT));
+ 
+         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
+         // router puts the new page in at once, but this shell's own layout —

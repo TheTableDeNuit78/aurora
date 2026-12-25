@@ -650,6 +650,16 @@ describe('SettingsSearchService', () => {
         }
     });
 
+    // Idea 44: by the words he says for it.
+    it('finds one line per channel by its doubles and its versions', () => {
+        const { service } = setup();
+        for (const words of ['doublon', 'version', 'hevc']) {
+            expect(
+                service.search(words).map(({ entry }) => entry.id)
+            ).toContain('one-line-per-channel');
+        }
+    });
+
     it('keeps settings page order for equal scores', () => {
         const { service } = setup(DESKTOP);
 

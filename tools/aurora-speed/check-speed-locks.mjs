@@ -10,6 +10,8 @@
 //   - calme { temoinMax, reduitMax }: a tighter ceiling without animations, judged only when the witness is at or under
 //     temoinMax — a quiet machine. The launch needs both: 404 ms on a quiet machine (witness 23), 527-536 ms under the
 //     other windows' load (witness 32-34), so one ceiling is either too loose to see a slip or falls on load alone.
+//   - seulAvecAnimations: a button drawn only with the animations (the hero's pause and play, window 1, 24 Dec 2026): the reduced series
+//     has nothing to read, normalMax alone judges it. Without that word on the lock, a side that saw nothing still makes it fall.
 // Every window keeps its own ceilings-<window>.json (never the same file); a ceiling is raised only with a written reason.
 // Usage: node tools/aurora-speed/check-speed-locks.mjs <normal dir> <reduced dir> [ceilings-*.json …]
 // The window measured (measure.cjs's « vue », window 4, 15 Dec 2026, 3R-VERROUS-TOMBES-12DEC-F5): printed first; when the passes
@@ -26,6 +28,9 @@
 // window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
 // « dessin » (window 4, 23 Dec 2026): a sheet kept waiting for its provider is judged from its address to its first image. On the click
 // alone, the ceiling had to leave room for the answer (0 to 150 ms): a drawing almost twice as long would have passed under it (4-9).
+// « depuis »: 'programme' (window 4, 25 Dec 2026, 5-LANCEMENT-CHRONO-PART-DE-LA-PAGE-F4): a time of the launch counted from the program's
+// start, measure.cjs's « duProgramme » added to it. Counted from the page alone, it grew when the page came to open earlier (340 → 167 ms
+// after the program): a launch no slower as a whole went over its ceiling. A pass without « duProgramme »: nothing measured, the lock falls.
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,8 +66,13 @@ function stepOf(pass, { ecran, tour }) {
           );
 }
 
-/** One measure of a step, as measure.cjs wrote it; « dessin » is read from two of them. */
-function valueOf(step, mesure) {
+/** One measure of a step, as measure.cjs wrote it; « dessin », and a time counted from the program's start, are read from two of them. */
+function valueOf(step, { mesure, depuis }) {
+    if (depuis === 'programme')
+        return typeof step.duProgramme === 'number' &&
+            typeof step[mesure] === 'number'
+            ? step.duProgramme + step[mesure]
+            : null;
     if (mesure !== 'dessin') return step[mesure];
     return typeof step.adresse === 'number' && typeof step.contenu === 'number'
         ? step.contenu - step.adresse
@@ -75,10 +85,10 @@ function valueOf(step, mesure) {
  * speed-ups — the database worker started with the window (5521bd4f0), the theme before Angular (6b3c336c4) —
  * have their ceiling too (C148 a).
  */
-export function stat(passes, { ecran, tour, mesure }) {
+export function stat(passes, { ecran, tour, mesure, depuis }) {
     const steps = passes.map((p) => stepOf(p, { ecran, tour }));
     if (steps.some((e) => !e || e.erreur)) return null;
-    const v = steps.map((e) => valueOf(e, mesure));
+    const v = steps.map((e) => valueOf(e, { mesure, depuis }));
     if (v.some((x) => typeof x !== 'number')) return null;
     return { med: median(v), min: Math.min(...v), max: Math.max(...v) };
 }
@@ -157,6 +167,46 @@ function sheetMismatch(state, lock) {
 }
 
 /**
+ * The ceilings of a lock that these times go over, each with its words: the fades' cost, without animations, with them, on a quiet machine.
+ * A time nobody saw (null) goes over nothing. The judge reads it on its medians, passes-enough.mjs on every median still possible.
+ */
+export function over(lock, temoin, { normal, reduced, witness }) {
+    const above = (ms, max) =>
+        typeof ms === 'number' && typeof max === 'number' && ms > max;
+    const seen = typeof witness === 'number';
+    const loaded = !seen || witness > temoin.reduitMax;
+    const cost =
+        typeof normal === 'number' && typeof reduced === 'number'
+            ? normal - reduced
+            : null;
+    const calm = lock.calme;
+    const faults = {};
+    if (above(cost, lock.coutMax))
+        faults.cout = `coût ${cost} > ${lock.coutMax}`;
+    if (!loaded && above(reduced, lock.reduitMax))
+        faults.reduit = `sans animations ${reduced} > ${lock.reduitMax}`;
+    if (!loaded && above(normal, lock.normalMax))
+        faults.normal = `normal ${normal} > ${lock.normalMax}`;
+    if (
+        calm &&
+        seen &&
+        witness <= calm.temoinMax &&
+        above(reduced, calm.reduitMax)
+    )
+        faults.calme = `au calme (témoin ${witness} ≤ ${calm.temoinMax}) sans animations ${reduced} > ${calm.reduitMax}`;
+    return faults;
+}
+
+/** Every ceilings-<window>.json of this folder: what the four screens are judged on. */
+export function allCeilings() {
+    return fs
+        .readdirSync(HERE)
+        .filter((f) => /^ceilings-.+\.json$/.test(f))
+        .sort()
+        .map((f) => path.join(HERE, f));
+}
+
+/**
  * Judges one ceilings file against a normal and a reduced series. A row whose lock was measured on another sheet has its reason in
  * `notJudged` and no fault; `covered` says that another lock judged the same measure on the sheet really seen. `unjudged` is true when
  * a measure has none: whoever reads the rows must not take it for held.
@@ -169,7 +219,10 @@ export function judge(normalPasses, reducedPasses, ceilings) {
         const n = stat(normalPasses, lock);
         const r = stat(reducedPasses, lock);
         const faults = [];
-        if (!n || !r) faults.push('rien mesuré');
+        const oneSide = lock.seulAvecAnimations === true;
+        if (!n || (!r && !oneSide)) faults.push('rien mesuré');
+        else if (oneSide && typeof lock.normalMax !== 'number')
+            faults.push('aucun plafond à juger');
         const cost = n && r ? n.med - r.med : null;
         const mismatch = sheetMismatch(
             sheetSeen([...normalPasses, ...reducedPasses], lock).state,
@@ -187,32 +240,17 @@ export function judge(normalPasses, reducedPasses, ceilings) {
                 quiet: false,
                 notJudged,
             };
-        if (
-            cost !== null &&
-            typeof lock.coutMax === 'number' &&
-            cost > lock.coutMax
-        )
-            faults.push(`coût ${cost} > ${lock.coutMax}`);
-        if (
-            !loaded &&
-            r &&
-            typeof lock.reduitMax === 'number' &&
-            r.med > lock.reduitMax
-        )
-            faults.push(`sans animations ${r.med} > ${lock.reduitMax}`);
-        if (
-            !loaded &&
-            n &&
-            typeof lock.normalMax === 'number' &&
-            n.med > lock.normalMax
-        )
-            faults.push(`normal ${n.med} > ${lock.normalMax}`);
+        faults.push(
+            ...Object.values(
+                over(lock, w, {
+                    normal: n?.med,
+                    reduced: r?.med,
+                    witness: ws?.med,
+                })
+            )
+        );
         const calm = lock.calme;
         const quiet = Boolean(calm && ws && ws.med <= calm.temoinMax);
-        if (quiet && r && r.med > calm.reduitMax)
-            faults.push(
-                `au calme (témoin ${ws.med} ≤ ${calm.temoinMax}) sans animations ${r.med} > ${calm.reduitMax}`
-            );
         return {
             lock,
             normal: n,
@@ -254,13 +292,7 @@ function main(argv) {
         );
         return 2;
     }
-    const files = given.length
-        ? given
-        : fs
-              .readdirSync(HERE)
-              .filter((f) => /^ceilings-.+\.json$/.test(f))
-              .sort()
-              .map((f) => path.join(HERE, f));
+    const files = given.length ? given : allCeilings();
     let normal;
     let reduced;
     try {

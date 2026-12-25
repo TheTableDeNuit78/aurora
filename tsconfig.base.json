@@ -55,8 +55,14 @@
             "@iptvnator/portal/shared/ui/global-favorites-list": [
                 "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.ts"
             ],
+            "@iptvnator/portal/shared/ui/title-lists": [
+                "libs/portal/shared/ui/src/title-lists.ts"
+            ],
             "@iptvnator/portal/shared/data-access": [
                 "libs/portal/shared/data-access/src/index.ts"
+            ],
+            "@iptvnator/portal/shared/data-access/title-lists": [
+                "libs/portal/shared/data-access/src/title-lists.ts"
             ],
             "@iptvnator/portal/shared/util": [
                 "libs/portal/shared/util/src/index.ts"
@@ -119,6 +125,9 @@
             ],
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/sources": [
+                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
             ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
@@ -239,6 +248,9 @@
             ],
             "@iptvnator/shared/interfaces/aurora-categories": [
                 "libs/shared/interfaces/src/lib/aurora-categories.ts"
+            ],
+            "@iptvnator/shared/interfaces/aurora-playing-film": [
+                "libs/shared/interfaces/src/lib/aurora-playing-film.ts"
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"

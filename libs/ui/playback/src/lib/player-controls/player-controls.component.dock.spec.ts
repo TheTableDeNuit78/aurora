@@ -227,26 +227,60 @@ describe('PlayerControlsComponent dock', () => {
             expect(query('.player-controls__live-badge')).toBeNull();
         });
 
-        it('follows the scrub preview in the remaining time', () => {
+        it('follows the scrub preview in the remaining time, the place of each time kept', () => {
             setCapabilities({ seek: true });
             setState({
                 canSeek: true,
-                durationSeconds: 600,
+                durationSeconds: 3599.6,
                 positionSeconds: 30,
             });
             fixture.detectChanges();
+            const remaining = () =>
+                query('[data-test-id="player-controls-remaining-time"]');
+            const endsAt = () =>
+                query('[data-test-id="player-controls-ends-at"]');
+            // The total on each side, whatever the time: the bar stays put
+            // under the drag (DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC).
+            const places = () => [
+                query('.player-controls__time--current')?.dataset['widest'],
+                remaining()?.dataset['widest'],
+            ];
+            expect(remaining()?.textContent).toBe('−59:30');
+            expect(places()).toEqual(['1:00:00', '−1:00:00']);
+            expect(endsAt()?.classList).not.toContain(
+                'player-controls__time--unseen'
+            );
 
             const slider = query(
                 '.player-controls__slider--timeline'
             ) as HTMLInputElement;
-            slider.value = '540';
-            slider.dispatchEvent(new Event('input', { bubbles: true }));
-            fixture.detectChanges();
+            const drag = (value: string) => {
+                slider.value = value;
+                slider.dispatchEvent(new Event('input', { bubbles: true }));
+                fixture.detectChanges();
+            };
+            drag('3540');
+            expect(remaining()?.textContent).toBe('−1:00');
+            expect(places()).toEqual(['1:00:00', '−1:00:00']);
 
-            expect(
-                query('[data-test-id="player-controls-remaining-time"]')
-                    ?.textContent
-            ).toBe('−1:00');
+            // At the very end nothing is left to end: its place stays, unseen.
+            setState({
+                canSeek: true,
+                durationSeconds: 3600,
+                positionSeconds: 30,
+            });
+            fixture.detectChanges();
+            drag('3600');
+            expect(remaining()?.textContent).toBe('−0:00');
+            expect(places()).toEqual(['1:00:00', '−1:00:00']);
+            expect(endsAt()?.classList).toContain(
+                'player-controls__time--unseen'
+            );
+
+            // A live channel has no end to keep a place for.
+            setState({ canSeek: true, isLive: true, durationSeconds: 3600 });
+            fixture.detectChanges();
+            expect(endsAt()).toBeNull();
         });
 
         it('shows a placeholder for unknown durations and LIVE for live streams', () => {

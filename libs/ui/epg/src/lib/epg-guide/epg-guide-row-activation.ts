@@ -7,6 +7,15 @@ export function createEpgGuideRowActivation(
     notify: (id: string) => void,
     close: () => void
 ) {
+    /** Counts the guide's closings (`leave`). */
+    let closings = 0;
+    /** Closes this opening of the guide, not the next one of a guide kept. */
+    const closeThisOpening = () => {
+        const mine = closings;
+        return () => {
+            if (mine === closings) close();
+        };
+    };
     let pointerTune:
         | {
               channel: EpgGuideChannel;
@@ -43,7 +52,7 @@ export function createEpgGuideRowActivation(
         pointerTune = undefined;
         if (!channel) return;
         const confirmed = source.closeOnPlaybackConfirmation
-            ? close
+            ? closeThisOpening()
             : undefined;
         if (!activate(channel, confirmed)) return close();
         if (!confirmed) close();
@@ -62,6 +71,11 @@ export function createEpgGuideRowActivation(
             );
         },
         commit,
+        /** The guide closed: a channel still starting closes it no more. */
+        leave(): void {
+            closings++;
+            pointerTune = undefined;
+        },
         /** The double-click that ends a pointer gesture started by `pointer`. */
         pointerCommit(channel: EpgGuideChannel): void {
             const tune = pointerTune;
