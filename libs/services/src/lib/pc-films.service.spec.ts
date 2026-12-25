@@ -10,6 +10,7 @@ import {
     PcDownloadsService,
 } from './pc-downloads.service';
 import { PcFilmsService } from './pc-films.service';
+import { PcLibraryService } from './pc-library/pc-library.service';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 import {
     isSourceBackendRequest,
@@ -86,9 +87,16 @@ describe('PcFilmsService (idea 137)', () => {
 
         expect(http.get.mock.calls).toEqual([[LIST]]);
         // A row that is not one is dropped.
-        expect(films.films()).toEqual([FILM, EPISODE]);
-        await films.refresh();
+        const read = films.films();
+        expect(read).toEqual([FILM, EPISODE]);
+        // The same films read again: the row that shows them is not redrawn.
+        http.get.mockReturnValue(of([{ ...FILM }, { ...EPISODE }]));
+        expect(await films.refresh()).toBe(true);
         expect(http.get).toHaveBeenCalledTimes(2);
+        expect(films.films()).toBe(read);
+        http.get.mockReturnValue(of([EPISODE, FILM]));
+        await films.refresh();
+        expect(films.films()).toEqual([EPISODE, FILM]);
 
         // A film and an episode may have the same number, two accounts too.
         expect(films.find('vod', 11, 'remote-1')).toEqual(FILM);
@@ -118,7 +126,8 @@ describe('PcFilmsService (idea 137)', () => {
             (isSourceBackendRequest as jest.Mock).mockReturnValue(ours);
             const { films, http } = setUp({ supportsDownloads });
 
-            await films.refresh();
+            expect(films.available()).toBe(false);
+            expect(await films.refresh()).toBe(false);
 
             expect(films.films()).toEqual([]);
             expect(await films.open(FILM)).toBeNull();
@@ -135,6 +144,7 @@ describe('PcFilmsService (idea 137)', () => {
         async (_said, failing) => {
             jest.useFakeTimers();
             const { films, http } = setUp({ post: failing });
+            expect(films.available()).toBe(true);
             await films.refresh();
             expect(films.films()).toHaveLength(2);
             http.get.mockReturnValue(failing);
@@ -144,10 +154,124 @@ describe('PcFilmsService (idea 137)', () => {
             await jest.advanceTimersByTimeAsync(10_000);
 
             await expect(opening).resolves.toBeNull();
-            await asking;
+            expect(await asking).toBe(false);
             expect(films.films()).toEqual([]);
         }
     );
+});
+
+describe('« Mes fichiers » of the PC, on its phone', () => {
+    const LIBRARY = `${API}/v1/aurora/pc-library`;
+    const DUNE = {
+        id: 'dune',
+        kind: 'film',
+        title: 'Dune',
+        sizeBytes: 10,
+        modifiedAt: 1,
+        playsHere: true,
+    };
+
+    it('lists, opens and keeps the place of a film by its number, at the PC’s server', async () => {
+        const { http } = setUp({
+            get: of({
+                folders: [{ path: 'D:/Films', missing: false }],
+                files: [
+                    {
+                        ...DUNE,
+                        durationSeconds: 9300,
+                        path: 'D:/Films/Dune.mkv',
+                        posterUrl: '/v1/aurora/pc-library/picture/key/dune',
+                    },
+                    // An episode its file names by its number alone.
+                    {
+                        ...DUNE,
+                        id: 'e 2',
+                        durationSeconds: '1 h',
+                        kind: 'episode',
+                        title: '',
+                    },
+                    { ...DUNE, id: 'old', playsHere: false },
+                    { ...DUNE, kind: 'song' },
+                    null,
+                ],
+                reading: false,
+            }),
+        });
+        const library = TestBed.inject(PcLibraryService);
+
+        expect(library.available()).toBe(true);
+        expect(await library.load()).toBe(true);
+        expect(http.get.mock.calls).toEqual([[LIBRARY]]);
+        const { files, folders } = library.contents()!;
+        expect(folders).toEqual([]);
+        expect(files).toEqual([
+            {
+                ...DUNE,
+                durationSeconds: 9300,
+                posterUrl: `${LIBRARY}/picture/key/dune`,
+            },
+            { ...DUNE, id: 'e 2', kind: 'episode', title: '' },
+        ]);
+
+        // As the real one, which wants a path under the server's.
+        for (const [asked] of (isSourceBackendRequest as jest.Mock).mock.calls)
+            expect(asked).toBe(LIBRARY);
+
+        const place = { durationSeconds: 100, positionSeconds: 42 };
+        expect(await library.open('e 2')).toBe(`${LIST}/stream/tok/film.mkv`);
+        await library.savePlace('dune', place);
+        expect(http.post.mock.calls).toEqual([
+            [`${LIBRARY}/e%202/open`, null],
+            [`${LIBRARY}/dune/place`, place],
+        ]);
+        http.post.mockReturnValue(of(null));
+        expect(await library.open('dune')).toBeNull();
+        // What belongs to the PC alone has no button on the phone.
+        for (const what of [
+            'pcLibraryAddFolder',
+            'pcLibraryRemoveFolder',
+            'pcLibraryOpenOutside',
+            'pcLibraryReveal',
+        ] as const)
+            expect(library.can(what)).toBe(false);
+    });
+
+    it('asks again by itself while the PC reads its disk, no more once it is read or gone', async () => {
+        jest.useFakeTimers();
+        const reading = of({ files: [], reading: true });
+        const { http } = setUp({ get: reading });
+        const library = TestBed.inject(PcLibraryService);
+        await library.load();
+        await jest.advanceTimersByTimeAsync(3_000);
+        expect(http.get).toHaveBeenCalledTimes(2);
+
+        http.get.mockReturnValue(of({ files: [DUNE], reading: false }));
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(http.get).toHaveBeenCalledTimes(3);
+        expect(library.contents()?.files).toHaveLength(1);
+
+        http.get.mockReturnValue(NEVER);
+        const asking = library.load();
+        await jest.advanceTimersByTimeAsync(10_000);
+        await expect(asking).resolves.toBe(false);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(http.get).toHaveBeenCalledTimes(4);
+    });
+
+    it.each([
+        ['the PC, which reads its own disks', true, true, { apiUrl: API }],
+        ['a page no PC serves', false, true, null],
+        ['a server that is not this page’s', false, false, { apiUrl: API }],
+    ])('has none on %s', async (_said, supportsDownloads, ours, connection) => {
+        (sourceConnection as jest.Mock).mockReturnValue(connection);
+        (isSourceBackendRequest as jest.Mock).mockReturnValue(ours);
+        const { http } = setUp({ supportsDownloads });
+        const library = TestBed.inject(PcLibraryService);
+
+        expect(library.available()).toBe(false);
+        expect(await library.load()).toBe(false);
+        expect(http.get).not.toHaveBeenCalled();
+    });
 });
 
 describe('PcDownloadsService (idea 143)', () => {

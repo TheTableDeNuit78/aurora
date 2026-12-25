@@ -320,6 +320,112 @@ test("a sheet's probe rests on the similar series before the creator's is opened
     assert.ok(step.survole >= 3 && !done.join().includes('click'));
 });
 
+test("a sheet's gestures that follow one another each find their button and their effect: a long biography folded back, an actor's page come back lower than its name, a search emptied that every episode answered", async () => {
+    const {
+        SUITE,
+        gesteDansLaPage: probe,
+        preparer,
+    } = require('./gestures-f4/gestes-fiche/measure-fiches.cjs');
+    /** `data-below` is under the window until it is scrolled to, `data-above` over it. */
+    const sheet = async (html, script, ...names) => {
+        const { window } = new JSDOM(`<style>* { opacity: 1 }</style>${html}`, {
+            runScripts: 'outside-only',
+            pretendToBeVisual: true,
+        });
+        // Node's own: a port left open keeps the run alive after its last test.
+        const channels = [];
+        window.innerHeight = 681;
+        window.innerWidth = 1264;
+        window.PointerEvent ??= window.MouseEvent;
+        window.MessageChannel = class extends MessageChannel {
+            constructor() {
+                super();
+                channels.push(this);
+            }
+        };
+        window.Element.prototype.getBoundingClientRect = function () {
+            const top = this.closest('[data-below]')
+                ? 900
+                : this.closest('[data-above]')
+                  ? -400
+                  : 10;
+            return {
+                width: 100,
+                height: 30,
+                top,
+                bottom: top + 30,
+                left: 0,
+                right: 100,
+            };
+        };
+        window.Element.prototype.scrollIntoView = function () {
+            this.removeAttribute('data-below');
+        };
+        window.eval(script);
+        const page = {
+            evaluate: (what, given) =>
+                window.eval(`(${what})(${JSON.stringify(given)})`),
+        };
+        const said = {};
+        for (const name of names) {
+            const step = SUITE.find(({ geste }) => geste === name);
+            await preparer(page, step);
+            said[name] = await page.evaluate(probe, step);
+        }
+        for (const { port1 } of channels) port1.close();
+        window.close();
+        return said;
+    };
+
+    const [biography, back, search] = await Promise.all([
+        sheet(
+            '<button class="actor-view__bio-toggle" aria-expanded="false">Biography</button>',
+            `const toggle = document.querySelector('.actor-view__bio-toggle');
+            toggle.onclick = () => {
+                const open = toggle.getAttribute('aria-expanded') === 'false';
+                toggle.setAttribute('aria-expanded', open);
+                if (open) toggle.setAttribute('data-below', '');
+            };`,
+            'acteur-biographie',
+            'acteur-biographie-replier'
+        ),
+        sheet(
+            '<app-content-hero><h1 class="details__title">A film</h1></app-content-hero>',
+            `document.body.onkeydown = () => setTimeout(() => {
+                document.body.innerHTML = '<app-actor-view><h1 data-above>David Yates</h1><p>His films</p></app-actor-view>';
+            }, 50);`,
+            'acteur-titre-retour'
+        ),
+        // Each of the eight has an « e »: emptied after it, the list says the same.
+        sheet(
+            '<input data-test-id="episode-search"><div class="list"></div>',
+            `const show = (text) => {
+                document.querySelector('.list').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8]
+                    .map((n) => 'S01E0' + n + ' Episode ' + n)
+                    .filter((name) => name.toLowerCase().includes(text.toLowerCase()))
+                    .map((name) => '<app-episode-item>' + name + '</app-episode-item>')
+                    .join('');
+            };
+            show('');
+            document.querySelector('input').oninput = ({ target }) => show(target.value);`,
+            'episode-chercher',
+            'episode-chercher-large',
+            'episode-chercher-vider'
+        ),
+    ]);
+    for (const [name, step] of Object.entries({
+        ...biography,
+        ...back,
+        ...search,
+    })) {
+        assert.equal(step.erreur, undefined, name);
+        assert.ok(step.contenu !== null, name);
+    }
+    const { contenu, auMilieu } = back['acteur-titre-retour'];
+    assert.ok(contenu >= 40, `${contenu} ms`);
+    assert.equal(auMilieu, true);
+});
+
 test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
     // How far the column rises before it stops under the bar.
     const LIFT = 386;
@@ -698,19 +804,26 @@ test('the night replay of the fifth suite plays only the scenes its ceilings jud
     }
 });
 
-/** A column dragged by its handle; let go at another width, the page works `redoes` ms, 150 ms later, as the grid of Films does. */
-async function dragged(redoes) {
+/**
+ * A column dragged by its handle. The page works `prepares` ms the first time the handle is taken; let go at another width, `redoes` ms, 150 ms
+ * later, as the grid of Films did.
+ */
+async function dragged({ prepares = 0, redoes = 0 }) {
     const { window } = new JSDOM(
         '<body><aside><div class="handle"></div></aside></body>',
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
+    const works = (ms) => {
+        const done = performance.now() + ms;
+        while (performance.now() < done);
+    };
     try {
         const { document } = window;
         const seen = { downs: 0, width: 260 };
         let read = 260;
         let from = null;
         document.querySelector('.handle').onmousedown = ({ clientX }) => {
-            seen.downs++;
+            if (!seen.downs++) works(prepares);
             from = { clientX, width: seen.width };
         };
         document.onmousemove = ({ clientX }) => {
@@ -721,8 +834,7 @@ async function dragged(redoes) {
             setTimeout(() => {
                 if (seen.width === read) return;
                 read = seen.width;
-                const done = performance.now() + redoes;
-                while (performance.now() < done);
+                works(redoes);
             }, 150);
         };
         window.Element.prototype.getBoundingClientRect = function () {
@@ -749,7 +861,7 @@ async function dragged(redoes) {
 }
 
 test('a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame', async () => {
-    const said = await dragged(200);
+    const said = await dragged({ redoes: 200 });
     assert.equal(said.erreur, undefined);
     assert.ok(said.contenu >= 200, `the longest frame: ${said.contenu}`);
     assert.equal(said.apresLacher, said.contenu);
@@ -757,8 +869,16 @@ test('a column dragged is let go at both ends and watched a while more: what the
     // Dragged out, then back where it was: nothing kept for the next pass.
     assert.deepEqual(
         { downs: said.downs, frames: said.changements, width: said.width },
-        { downs: 2, frames: 60, width: 260 }
+        { downs: 2, frames: 61, width: 260 }
     );
+});
+
+test('what the page does as soon as the handle is taken counts too: its first frame waits for it', async () => {
+    const said = await dragged({ prepares: 200 });
+    assert.equal(said.erreur, undefined);
+    assert.ok(said.contenu >= 200, `the longest frame: ${said.contenu}`);
+    assert.ok(said.apresLacher < 100, `once let go: ${said.apresLacher}`);
+    assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
 });
 
 test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {

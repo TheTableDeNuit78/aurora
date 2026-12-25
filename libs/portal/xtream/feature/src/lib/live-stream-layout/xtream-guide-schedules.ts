@@ -153,8 +153,7 @@ export function injectXtreamGuideSchedules(
                 throw new DOMException('EPG source changed', 'AbortError');
         };
         const readSchedule = async (
-            item: XtreamLiveChannelItem | undefined,
-            isRow = false
+            item: XtreamLiveChannelItem | undefined
         ) => {
             const playlist = current.playlist;
             if (!playlist || !item) return EMPTY;
@@ -174,8 +173,7 @@ export function injectXtreamGuideSchedules(
                     );
                     return { items, programs: items.map(toSharedEpgProgram) };
                 },
-                signal,
-                isRow
+                signal
             );
             checkCurrent();
             publish(key, current, schedule);
@@ -206,10 +204,8 @@ export function injectXtreamGuideSchedules(
                 return asked && inReadingOrder(rows, itemOf, asked);
             },
             readSchedule,
-            read: async (
-                item: XtreamLiveChannelItem | undefined,
-                isRow = false
-            ) => (await readSchedule(item, isRow)).programs,
+            read: async (item: XtreamLiveChannelItem | undefined) =>
+                (await readSchedule(item)).programs,
             checkCurrent,
         };
     }
@@ -319,7 +315,7 @@ export function injectXtreamGuideSchedules(
                     try {
                         return [
                             id,
-                            (await read(rows.get(id), true)).filter((program) =>
+                            (await read(rows.get(id))).filter((program) =>
                                 programmeOverlapsGuideWindow(program, window)
                             ),
                         ] as const;
@@ -329,14 +325,6 @@ export function injectXtreamGuideSchedules(
                 })
             );
             return new Map(results.filter((result) => result !== null));
-        },
-        /** Those asked for by `loadWindow` and not read yet. */
-        orderRows(ids: readonly string[]): void {
-            const rows = scopedRows();
-            const listed = ids.map((id) => rows.get(id));
-            cache.orderRows(
-                listed.filter((row) => row !== undefined).map(scheduleKey)
-            );
         },
         async loadCoverage(
             window: EpgGuideWindow,

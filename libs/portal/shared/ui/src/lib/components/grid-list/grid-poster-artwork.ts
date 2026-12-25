@@ -4,12 +4,18 @@ import type { PosterTwins } from '@iptvnator/ui/components';
 
 /**
  * C161 c: a film's or a series' TMDB poster, by its provider's name; none in
- * a channels' grid. Out of the component, whose lines are counted (eslint
+ * a channels' grid, nor for a card that asks TMDB itself (`ownPosterOnly`,
+ * « Mes fichiers »). Out of the component, whose lines are counted (eslint
  * max-lines, 400).
  */
 export function tmdbPosterOf(
     posters: Pick<TmdbCardPostersService, 'posterOf'>,
-    item: { title?: string; o_name?: string; name?: string },
+    item: {
+        title?: string;
+        o_name?: string;
+        name?: string;
+        ownPosterOnly?: boolean;
+    },
     type: string
 ): string | undefined {
     const kind =
@@ -18,7 +24,7 @@ export function tmdbPosterOf(
             : type === 'vod' || type === 'movie'
               ? 'movie'
               : undefined;
-    return kind
+    return kind && !item.ownPosterOnly
         ? posters.posterOf(item.title ?? item.o_name ?? item.name, kind)
         : undefined;
 }

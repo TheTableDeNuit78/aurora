@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+index 6693927..304ca74 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-return.ts
+@@ -300,8 +300,8 @@ export class WebPlayerLiveReturn {
+         if (place === 'unreachable') return this.wait();
+         const { issue } = this;
+         this.phaseState.set(null);
+-        this.fullState.set(true);
+         if (issue) this.deps.giveUp(issue);
++        this.fullState.set(true);
+         this.watchPlace(LIVE_RETURN_FULL_TIMES);
+     }
+ 

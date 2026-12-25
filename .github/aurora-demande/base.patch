@@ -1,648 +1,127 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index a2cd65b61..3575f1672 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -269,7 +269,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-     readonly knownPrograms = this.schedules.knownWindow;
-     readonly readKnownPrograms = this.schedules.readKnown;
-     readonly loadPrograms = this.schedules.loadWindow;
--    readonly orderPrograms = this.schedules.orderRows;
-     readonly loadCoverage = this.schedules.loadCoverage;
-     readonly programsExpireAt = this.schedules.rowExpiresAt;
-     private play?: (
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-index 5cafc0376..fa9dfcb28 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-@@ -127,44 +127,6 @@ describe('XtreamGuideScheduleCache', () => {
-         expect(provider).toHaveBeenCalledTimes(4);
-         await jest.advanceTimersByTimeAsync(1000);
-         expect(provider).toHaveBeenCalledTimes(12);
--
--        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: the guide's rows take their
--        // turns in the order wanted since, at the same pace; what else waits
--        // keeps its own, and joins a row read before it. One given up is not
--        // read, nor is one ordered that does not wait.
--        const cache = new XtreamGuideScheduleCache<string>(jest.fn());
--        const asked: string[] = [];
--        const load = (id: string, isRow: boolean, consumer?: AbortSignal) =>
--            cache.load(
--                id,
--                () => undefined,
--                async () => {
--                    asked.push(id);
--                    return id;
--                },
--                consumer,
--                isRow
--            );
--        const gone = new AbortController();
--        const answers = Promise.allSettled([
--            ...ids.map((id) =>
--                load(id, id !== '5', id === '9' ? gone.signal : undefined)
--            ),
--            load('3', false),
--        ]);
--        cache.orderRows(['8', '9', '10', '0', 'unknown']);
--        gone.abort();
--        await settle();
--        expect(asked).toEqual(['0', '1']);
--        await jest.advanceTimersByTimeAsync(200);
--        expect(asked).toEqual(['0', '1', '8', '10']);
--        await jest.advanceTimersByTimeAsync(800);
--        expect(asked.slice(4)).toEqual(['5', '2', '3', '4', '6', '7', '11']);
--        expect(
--            (await answers).map((answer) =>
--                answer.status === 'fulfilled' ? answer.value : null
--            )
--        ).toEqual([...ids.map((id) => (id === '9' ? null : id)), '3']);
-     });
- 
-     it('cancels all consumers on clear but keeps slots for their unsettled transports', async () => {
-@@ -360,13 +322,7 @@ describe('XtreamGuideScheduleCache', () => {
-             Promise<ReadonlyMap<number, EpgItem[]>>,
-             Parameters<XtreamFullEpgService['schedulesHere']>
-         >(async () => new Map());
--        const load = jest.fn<
--            Promise<EpgItem[]>,
--            Parameters<XtreamFullEpgService['load']>
--        >(async (_playlist, _id, _guideId, options) => {
--            options?.unpaced?.();
--            return [];
--        });
-+        const load = jest.fn(async () => []);
-         TestBed.configureTestingModule({
-             imports: [TranslateModule.forRoot()],
-             providers: [
-@@ -414,7 +370,7 @@ describe('XtreamGuideScheduleCache', () => {
-                 },
-                 {
-                     provide: XtreamFullEpgService,
--                    useValue: { schedulesHere, load, answeredHere: () => null },
-+                    useValue: { schedulesHere, load },
-                 },
-                 {
-                     provide: XtreamApiService,
-@@ -537,23 +493,6 @@ describe('XtreamGuideScheduleCache', () => {
-         expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
-         expect(drawn()).toEqual([['Known here'], undefined]);
-         expect(load).toHaveBeenCalledTimes(1);
--
--        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: the list still again, its
--        // rows are read in the order wanted then, the coverage in its turn.
--        const at = (row: number) => ({
--            channels: service.channels().slice(row, row + 1),
--            ...hours,
--        });
--        const reads: Promise<unknown>[] = [
--            ...[1, 2].map((row) => service.loadPrograms(at(row))),
--            service.loadCoverage(at(3)),
--            ...[4, 5, 6].map((row) => service.loadPrograms(at(row))),
--        ];
--        service.orderPrograms(['1006', '1005']);
--        await Promise.all(reads);
--        expect(load.mock.calls.slice(1).map(([, id]) => id)).toEqual([
--            1001, 1002, 1003, 1006, 1005, 1004,
--        ]);
-         service.close();
- 
-         // Another category: it would open on that one.
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-index 33fbc932f..365acb6fc 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-@@ -18,14 +18,6 @@ interface PendingSchedule<T> {
-     consumers: number;
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+index ea748becc..9f371248b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
+@@ -108,7 +108,6 @@ export class StubWebPlayerViewComponent {
+     readonly hasStartedPlayback = signal(false);
+     readonly retryFailedPlayback = jest.fn(() => false);
+     readonly pausedByAurora = jest.fn(() => false);
+-    readonly accountFull = jest.fn(() => false);
  }
  
--/** One that waits for a slot, in its turn. */
--interface WaitingSchedule {
--    readonly id: string;
--    /** A row of the guide: {@link XtreamGuideScheduleCache.orderRows} moves it. */
--    readonly isRow: boolean;
--    readonly wake: () => void;
--}
--
- function waitFor<T>(
-     work: Promise<T>,
-     signals: readonly AbortSignal[]
-@@ -59,8 +51,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-     private foreseen = new Map<string, T>();
-     private readonly pending = new Map<string, PendingSchedule<T>>();
-     private readonly slots = new Set<Promise<void>>();
--    /** First come, first served, but for {@link orderRows}. */
--    private waiting: WaitingSchedule[] = [];
-     private controller = new AbortController();
- 
-     constructor(
-@@ -141,8 +131,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-         id: string,
-         checkCurrent: () => void,
-         fetch: FetchSchedule<T>,
--        consumer?: AbortSignal,
--        isRow = false
-+        consumer?: AbortSignal
-     ): Promise<T> {
-         const signals = consumer
-             ? [this.controller.signal, consumer]
-@@ -160,40 +149,10 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-             if (entry) return this.consume(id, entry, signals);
-             if (this.slots.size < CONCURRENT_REQUESTS)
-                 return this.consume(id, this.start(id, fetch), signals);
--            const slotFreed = new Promise<void>((wake) =>
--                this.waiting.push({ id, isRow, wake })
--            );
--            await waitFor(slotFreed, signals);
-+            await waitFor(Promise.race([...this.slots]), signals);
-         }
-     }
- 
--    /**
--     * 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5 — the guide's rows that wait for
--     * a slot, in the order of these from now on, any other after them. They
--     * take each other's turns: what waits for something else (the coverage,
--     * the channel that plays) keeps its own. Nothing more is asked.
--     */
--    orderRows(ids: readonly string[]): void {
--        const places = new Map(ids.map((id, place) => [id, place]));
--        const placeOf = ({ id }: WaitingSchedule) =>
--            places.get(id) ?? ids.length;
--        const rows = this.waiting
--            .filter(({ isRow }) => isRow)
--            .sort((one, other) => placeOf(one) - placeOf(other));
--        let next = 0;
--        this.waiting = this.waiting.map((entry) =>
--            entry.isRow ? rows[next++] : entry
--        );
--    }
--
--    /** All wake, in their order: the first takes it, the others wait again. */
--    private freeSlot(slot: Promise<void>): void {
--        this.slots.delete(slot);
--        const woken = this.waiting;
--        this.waiting = [];
--        for (const { wake } of woken) wake();
--    }
--
-     private start(id: string, fetch: FetchSchedule<T>): PendingSchedule<T> {
-         const controller = new AbortController();
-         const sessionId = globalThis.crypto.randomUUID?.();
-@@ -221,7 +180,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-             )
-             // The pause spares the provider; the imported guide is on disk.
-             .then(() => (paced ? this.pause() : undefined))
--            .finally(() => this.freeSlot(slot));
-+            .finally(() => this.slots.delete(slot));
-         this.slots.add(slot);
-         return entry;
-     }
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
-index e479c806f..e0dc124bb 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
-@@ -51,18 +51,6 @@ export class XtreamGuideScheduleMemory {
-     );
- 
-     constructor() {
--        // THROWAWAY, never on master: every gesture starts knowing nothing.
--        Object.assign(globalThis, {
--            __f5vider: () => {
--                // Not its clear(): it stops what is being read, whose rows fail.
--                const { cached, foreseen } = this.cache as unknown as Record<
--                    'cached' | 'foreseen',
--                    Map<string, unknown>
--                >;
--                cached.clear();
--                foreseen.clear();
--            },
--        });
-         const { imported$, edited$ } = inject(EpgSourceSettingsService);
-         merge(imported$, edited$)
-             .pipe(takeUntilDestroyed())
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-index a984ae34e..e4b56055b 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-@@ -153,8 +153,7 @@ export function injectXtreamGuideSchedules(
-                 throw new DOMException('EPG source changed', 'AbortError');
-         };
-         const readSchedule = async (
--            item: XtreamLiveChannelItem | undefined,
--            isRow = false
-+            item: XtreamLiveChannelItem | undefined
-         ) => {
-             const playlist = current.playlist;
-             if (!playlist || !item) return EMPTY;
-@@ -174,8 +173,7 @@ export function injectXtreamGuideSchedules(
-                     );
-                     return { items, programs: items.map(toSharedEpgProgram) };
-                 },
--                signal,
--                isRow
-+                signal
-             );
-             checkCurrent();
-             publish(key, current, schedule);
-@@ -206,10 +204,8 @@ export function injectXtreamGuideSchedules(
-                 return asked && inReadingOrder(rows, itemOf, asked);
-             },
-             readSchedule,
--            read: async (
--                item: XtreamLiveChannelItem | undefined,
--                isRow = false
--            ) => (await readSchedule(item, isRow)).programs,
-+            read: async (item: XtreamLiveChannelItem | undefined) =>
-+                (await readSchedule(item)).programs,
-             checkCurrent,
-         };
-     }
-@@ -319,7 +315,7 @@ export function injectXtreamGuideSchedules(
-                     try {
-                         return [
-                             id,
--                            (await read(rows.get(id), true)).filter((program) =>
-+                            (await read(rows.get(id))).filter((program) =>
-                                 programmeOverlapsGuideWindow(program, window)
-                             ),
-                         ] as const;
-@@ -330,14 +326,6 @@ export function injectXtreamGuideSchedules(
-             );
-             return new Map(results.filter((result) => result !== null));
-         },
--        /** Those asked for by `loadWindow` and not read yet. */
--        orderRows(ids: readonly string[]): void {
--            const rows = scopedRows();
--            const listed = ids.map((id) => rows.get(id));
--            cache.orderRows(
--                listed.filter((row) => row !== undefined).map(scheduleKey)
--            );
--        },
-         async loadCoverage(
-             window: EpgGuideWindow,
-             reportPrograms?: (
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
-index 65e2d53ef..8c75807b2 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts
-@@ -1,9 +1,5 @@
- import type { EpgGuideChannel } from './epg-guide-source';
- 
--/** THROWAWAY, never on master: which answers come first, to measure. */
--const f5saut = { facon: 'arrêt', lectures: 0 };
--Object.assign(globalThis, { __f5saut: f5saut });
--
- /** This long without a step, the guide is still again: longer than between two
-  * notches of a slow wheel. */
- const STILL_MS = 200;
-@@ -22,11 +18,6 @@ export interface EpgGuideRowPrograms {
-  * more, from a still list: its rows are read at once. Any other step, and the
-  * guide is being scrolled: rows filled on the way cost the wheel its images,
-  * so nothing is read or shown until it is still.
-- *
-- * 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5 — the rows the host asks a provider
-- * for come in the order they were drawn: those on screen once it is still
-- * waited over two seconds behind up to twenty-two gone off it on the way. They
-- * come first from then on.
-  */
- export class EpgGuideKnownReading {
-     private readonly due = new Map<string, EpgGuideChannel>();
-@@ -41,18 +32,9 @@ export class EpgGuideKnownReading {
- 
-     constructor(
-         /** Whether a row is still there, and still has nothing to show. */
--        private readonly isAwaited: (channelId: string) => boolean,
--        /** Those still awaited are to come in this order. */
--        private readonly order: (channels: readonly EpgGuideChannel[]) => void
-+        private readonly isAwaited: (channelId: string) => boolean
-     ) {}
- 
--    /** The rows just asked for, those on screen first. */
--    orderIfStill(channels: readonly EpgGuideChannel[]): void {
--        if (f5saut.facon === 'avant') return;
--        if (f5saut.facon === 'partout' || !this.isScrolling)
--            this.order(channels);
--    }
--
-     /** `show` is given the rows of each reading, but for one that failed. */
-     ask(
-         channels: readonly EpgGuideChannel[],
-@@ -69,14 +51,8 @@ export class EpgGuideKnownReading {
-         this.top = scrollTop;
-     }
- 
--    /**
--     * The list scrolled there; sideways, or rounded by the screen, no step.
--     * `wanted` gives its rows once it is still, those on screen first.
--     */
--    moved(
--        { clientHeight, scrollTop }: EpgGuideList,
--        wanted: () => readonly EpgGuideChannel[]
--    ): void {
-+    /** The list scrolled there; sideways, or rounded by the screen, no step. */
-+    moved({ clientHeight, scrollTop }: EpgGuideList): void {
-         const step = Math.abs(scrollTop - this.top);
-         if (step < 1) return;
-         this.top = scrollTop;
-@@ -85,7 +61,6 @@ export class EpgGuideKnownReading {
-         this.still = setTimeout(() => {
-             this.still = undefined;
-             this.isScrolling = false;
--            if (f5saut.facon !== 'avant') this.order(wanted());
-             this.showHeld?.();
-             this.showHeld = undefined;
-             this.readDue?.();
-@@ -109,7 +84,6 @@ export class EpgGuideKnownReading {
-         if (this.current) return;
-         const rows = this.take();
-         if (!rows.length) return;
--        f5saut.lectures++;
-         const reading = (this.current = {});
-         const isRead = await read(rows).then(
-             () => true,
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-index f0128417d..0c5ae3e19 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-@@ -705,10 +705,7 @@ describe('EpgGuideProgramsService', () => {
-                         })
-                     )
-             );
--            const orderPrograms = jest.fn();
--            Object.assign(source, { readKnownPrograms, orderPrograms });
--            const ordered = () =>
--                orderPrograms.mock.calls.map(([ids]) => ids.join(''));
-+            Object.assign(source, { readKnownPrograms });
-             const answer = { ...programFor('f'), title: 'Answered first' };
-             served.set('f', [answer]);
-             channels.set([...'efghijkl'].map((id) => channel(id)));
-@@ -733,37 +730,29 @@ describe('EpgGuideProgramsService', () => {
-                 clientHeight: 400,
-                 scrollTop,
-             });
--            const move = (scrollTop: number, wanted = channels()) =>
--                knownReading.moved(list(scrollTop), () => wanted);
-             const isRead = (times: number) =>
-                 expect(readKnownPrograms).toHaveBeenCalledTimes(times);
--            move(200);
-+            knownReading.moved(list(200));
-             service.ensureLoaded(at(0, 4));
-             isRead(2);
--            // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: nor do the answers of
--            // those already there come before the ones on screen.
--            expect(ordered()).toEqual(['efg', 'efgh']);
-             // Soon after it the wheel: nothing on the way, neither read nor
-             // shown, not even that reading once it is over.
-             await jest.advanceTimersByTimeAsync(199);
--            move(300);
-+            knownReading.moved(list(300));
-             service.ensureLoaded(at(3, 5));
-             await finish[1]();
-             await jest.advanceTimersByTimeAsync(199);
--            move(400, [...at(5, 7), ...at(3, 4)]);
-+            knownReading.moved(list(400));
-             service.ensureLoaded([...at(3, 4), ...at(5, 7)]);
-             // Sideways is no step, nor is a place the guide gives its list.
-             await jest.advanceTimersByTimeAsync(199);
--            move(400.4);
-+            knownReading.moved(list(400.4));
-             knownReading.placed(list(90));
--            move(90);
-+            knownReading.moved(list(90));
-             isRead(2);
--            expect(ordered()).toHaveLength(2);
-             expect(shown()[3]).toEqual(['loading', []]);
-             // Still again: that reading is shown, the rows there alone read.
--            // The answers awaited come for those on screen first.
-             await jest.advanceTimersByTimeAsync(1);
--            expect(ordered().slice(2)).toEqual(['jkh']);
-             expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
-             // One reading at a time: a row that comes meanwhile waits for it.
-             service.ensureLoaded(at(3, 7));
-@@ -771,7 +760,7 @@ describe('EpgGuideProgramsService', () => {
-             await finish[2]();
-             await finish[3]();
-             // One notch alone is no jump.
--            move(190);
-+            knownReading.moved(list(190));
-             service.ensureLoaded(at(3, 8));
-             isRead(4);
-             await jest.advanceTimersByTimeAsync(200);
-@@ -797,12 +786,12 @@ describe('EpgGuideProgramsService', () => {
-                 service.ensureLoaded(channels());
-             };
-             open(4000);
--            move(90);
-+            knownReading.moved(list(90));
-             await finish[5]();
-             open(7000);
-             open(10_000);
-             await finish[6]();
--            move(190);
-+            knownReading.moved(list(190));
-             await jest.advanceTimersByTimeAsync(200);
-             expect(service.statusFor('e')).toBe('loading');
-             await finish[7]();
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index c1c4c2342..82af3346f 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-@@ -74,8 +74,7 @@ export class EpgGuideProgramsService {
-     /** The guide is closed and kept built: nothing is asked for it. */
-     private isResting = false;
-     readonly knownReading = new EpgGuideKnownReading(
--        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading',
--        (rows) => this.source.orderPrograms?.(rows.map(({ id }) => id))
-+        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading'
-     );
-     /** Last channel reference seen by the constructor effect (see below). */
-     private seenChannels: readonly EpgGuideChannel[] | null = null;
-@@ -214,7 +213,6 @@ export class EpgGuideProgramsService {
-                 request
-             );
-         }
--        this.knownReading.orderIfStill(channels);
-     }
- 
+ // Matches both live-panel selectors so the host's timeline ↔ list swap can be
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 5e1b4b82b..26f75965c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1550,16 +1550,12 @@ export class LiveStreamLayoutComponent
      /**
-@@ -282,13 +280,17 @@ export class EpgGuideProgramsService {
-     ): void {
-         this.source
-             .loadPrograms(request)
--            .catch(() => {
--                if (!controller.signal.aborted)
--                    debugEpgGuidePrograms('loadPrograms failed for a chunk', {
--                        channelCount: request.channels.length,
--                    });
--                return null;
--            })
-+            .then(
-+                (result) => result,
-+                () => {
-+                    if (!controller.signal.aborted)
-+                        debugEpgGuidePrograms(
-+                            'loadPrograms failed for a chunk',
-+                            { channelCount: request.channels.length }
-+                        );
-+                    return null;
-+                }
-+            )
-             .then((result) => {
-                 this.programRequests.delete(controller);
-                 if (controller.signal.aborted) return;
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.ts
-index 7e3980f89..106d67f17 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.ts
-@@ -116,23 +116,6 @@ export function guideListAt(
-     return { top, range: { start, end } };
- }
- 
--/**
-- * The rows drawn or buffered, those on screen ahead of the hidden ones above
-- * them: a source that reads one channel at a time (Xtream's) fills what is
-- * looked at first. `first`: the topmost row on screen.
-- */
--export function guideRowsOnScreenFirst<T>(
--    rows: readonly T[],
--    { start, end }: ListRange,
--    first: number
--): readonly T[] {
--    const asked = rows.slice(start, end);
--    const above = first - start;
--    // Nothing above them, or none of them asked: the order is right.
--    if (above <= 0 || above >= asked.length) return asked;
--    return [...asked.slice(above), ...asked.slice(0, above)];
--}
--
- /** Draws these rows and no other, at their place in the list. */
- export function drawGuideRows(
-     viewport: CdkVirtualScrollViewport,
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-index bcc967db0..0327709ab 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-@@ -94,12 +94,6 @@ export interface EpgGuideSource {
-     setScope(id: string): void;
-     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
-     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
--    /**
--     * The order the rows asked for and not read yet are wanted in, the list
--     * having moved since. A source that reads one channel at a time follows
--     * it: it asks for no other, and leaves none out.
--     */
--    orderPrograms?(channelIds: readonly string[]): void;
-     /**
-      * What the host already read of a row, there without waiting: drawn with
-      * the row itself, and read again behind once `programsExpireAt` is past.
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-index 9eba8f41a..7a26f14fb 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts
-@@ -384,18 +384,6 @@ describe('EpgGuideViewportController', () => {
-         expect(asked.at(-1)).toBe('c49');
-         expect(new Set(asked).size).toBe(19 + 2 * EPG_GUIDE_ROW_BUFFER);
-         expect(asked).toHaveLength(19 + 2 * EPG_GUIDE_ROW_BUFFER);
--
--        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: five rows further, drawn
--        // already: nothing is asked again. Once the list is still, the same
--        // rows are wanted, those on screen then first.
--        test.scrolled$.next(new Event('scroll'));
--        jest.mocked(test.viewport.measureScrollOffset).mockReturnValue(3300);
--        const wanted: string[] = test.moved.mock.lastCall?.[1]().map(
--            (row: { id: string }) => row.id
--        );
--        expect([wanted[0], wanted.at(-1)]).toEqual(['c55', 'c54']);
--        expect([...wanted].sort()).toEqual([...asked].sort());
--        expect(test.ensureLoaded).toHaveBeenCalledTimes(1);
-     });
- 
-     it('mirrors the viewport scroll offset to the host', () => {
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-index 6f74f7dc9..939f70bf1 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts
-@@ -13,7 +13,6 @@ import {
-     guideListAt,
-     guideNowScrollLeft,
-     guideRowNeedsReveal,
--    guideRowsOnScreenFirst,
-     guideScrollLeftAcrossZoom,
-     GuideZoomFrame,
- } from './epg-guide-scroll.util';
-@@ -262,9 +261,7 @@ export class EpgGuideViewportController {
-                 if (this.arriving || this.away) return;
-                 this.placed = true;
-                 this.slide.scrolled(element.scrollLeft);
--                this.host.programs.knownReading.moved(element, () =>
--                    this.rowsWanted()
--                );
-+                this.host.programs.knownReading.moved(element);
-             });
-         this.slide.watch(element, destroyRef);
-         this.reportLaneWidth(element);
-@@ -337,34 +334,47 @@ export class EpgGuideViewportController {
-         this.host.afterRender(() => this.slide.go(element, { left }, false));
-     }
- 
--    /** Request programmes for the rendered rows plus a buffer. */
--    loadRenderedRange(): void {
--        this.host.programs.ensureLoaded(this.rowsWanted());
--    }
--
-     /**
--     * Those rows, the ones on screen first. Before the viewport has measured
--     * itself (it reports nothing in a zero-sized host, e.g. jsdom) they are the
--     * screenful it opens on, so the guide is never blank waiting for a range
--     * that will not arrive.
-+     * Request programmes for the rendered rows plus a buffer. Before the
-+     * viewport has measured itself (it reports nothing in a zero-sized host,
-+     * e.g. jsdom) the screenful it opens on is requested instead, so the guide
-+     * is never blank waiting for a range that will not arrive.
+      * No other version starts by itself: under a programme replayed, nor
+      * with the PC locked or asleep, its window hidden — it would speak on
+-     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8) —, nor once somebody else
+-     * has the account's place: opened without a question, it would cut them
+-     * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
++     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
       */
--    private rowsWanted(): readonly EpgGuideChannel[] {
-+    loadRenderedRange(): void {
-         const rows = this.host.rows();
--        const rowHeight = this.host.rowHeightPx();
--        const opensOn = Math.floor(this.openingTop() / rowHeight);
-+        const opensOn = Math.floor(this.openingTop() / this.host.rowHeightPx());
-         const range = this.renderedRange ?? {
-             start: opensOn,
-             end: Math.min(rows.length, opensOn + INITIAL_LOAD_ROWS),
-         };
-         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
-         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
-+        this.host.programs.ensureLoaded(this.onScreenFirst(rows, start, end));
-+    }
-+
-+    /**
-+     * The rows on screen ahead of those drawn or buffered around them: a
-+     * source that reads one channel at a time (Xtream's) fills what is looked
-+     * at first, not the hidden rows above it.
-+     */
-+    private onScreenFirst(
-+        rows: readonly EpgGuideChannel[],
-+        start: number,
-+        end: number
-+    ): readonly EpgGuideChannel[] {
-+        const asked = rows.slice(start, end);
-         const viewport = this.host.viewport();
--        // Unmeasured, it shows none of them.
--        if (!viewport || !this.screenHeight()) return rows.slice(start, end);
--        const first = this.renderedRange
--            ? Math.floor(viewport.measureScrollOffset('top') / rowHeight)
--            : opensOn;
--        return guideRowsOnScreenFirst(rows, { start, end }, first);
-+        const height = viewport?.elementRef.nativeElement.clientHeight ?? 0;
-+        if (!viewport || height <= 0) return asked;
-+        const rowHeight = this.host.rowHeightPx();
-+        // Before its first rows, where it is about to open.
-+        const top = this.renderedRange
-+            ? viewport.measureScrollOffset('top')
-+            : this.openingTop();
-+        const first = Math.floor(top / rowHeight) - start;
-+        // Nothing above them, or none of them asked: the order is right.
-+        if (first <= 0 || first >= asked.length) return asked;
-+        return [...asked.slice(first), ...asked.slice(0, first)];
+     private nothingTakesOver(): boolean {
+-        const player = this.inlinePlayer();
+         return (
+             !!this.panelCatchupProgram() ||
+-            !!player?.pausedByAurora() ||
+-            !!player?.accountFull()
++            !!this.inlinePlayer()?.pausedByAurora()
+         );
      }
  
-     /**
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts
+index 751abd511..f434a3e24 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts
+@@ -212,9 +212,6 @@ describe('Direct hands a stopped channel to its twin', () => {
+         player.pausedByAurora.mockReturnValue(true);
+         expect(follows?.()).toBe(false);
+         player.pausedByAurora.mockReturnValue(false);
+-        player.accountFull.mockReturnValue(true);
+-        expect(follows?.()).toBe(false);
+-        player.accountFull.mockReturnValue(false);
+         component['panelCatchupProgram'].set({
+             title: 'Journal',
+         } as EpgProgram);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+index bd66c7db2..7f4debda3 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+@@ -47,7 +47,6 @@ describe('Direct plays the version that plays, for a channel that just failed',
+         knownToPlay,
+         restoreElectron,
+         startOf,
+-        streamFailover,
+         xtreamStore,
+     } = setupLiveStreamLayoutNativeFixture();
+ 
+@@ -318,25 +317,18 @@ describe('Direct plays the version that plays, for a channel that just failed',
+         expect(startOf(belgian.xtream_id)).toBeNull();
+     });
+ 
+-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: it would speak behind a locked PC.
+-    // DEFAUT-VERSION-PART-COMPTE-PLEIN (25 Dec 2026): somebody else has the
+-    // account's place, and another version, or address, would cut them.
+-    it.each([
+-        ['pausedByAurora', 'network-error'],
+-        ['accountFull', 'network-error'],
+-        ['accountFull', 'unsupported-codec'],
+-    ] as const)('hands it to none under %s (%s)', async (says, code) => {
++    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
++    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
+         const { fixture, component } = open([belgian, france2Hd]);
+         component.playLive(belgian, true);
+         fixture.detectChanges();
+         const player = component['inlinePlayer']();
+         if (!player) throw new Error('No player on screen.');
+-        jest.spyOn(player, says).mockReturnValue(true);
++        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
+ 
+-        component.onInlinePlaybackFailed(code);
++        component.onInlinePlaybackFailed('network-error');
+         await settle();
+ 
+-        expect(streamFailover.moveOn).not.toHaveBeenCalled();
+         expect(component.activePlayback()?.streamUrl).toBe(
+             urlOf(belgian.xtream_id)
+         );
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+index d799bba4b..1298d2d73 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
+@@ -142,26 +142,13 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
+         });
+ 
+         it('says why Direct starts no other version, as it stops waiting', async () => {
+-            const told: string[] = [];
+-            component.playbackFailed.subscribe(() => {
+-                if (component.pausedByAurora()) told.push('paused');
+-                if (component.accountFull()) told.push('full');
+-            });
+-            // DEFAUT-VERSION-PART-COMPTE-PLEIN: it would cut who has the place.
+-            view.place = 'full';
+-            cut({ sourceUrl: CHANNEL });
+-            await after(30_000);
+-            expect(told).toEqual(['full']);
+-            // « Réessayer » stays his.
+-            expect(component.retryFailedPlayback()).toBe(true);
+-            await after(0);
+-            expect(component.reloadToken()).toBe(1);
+-            expect(component.accountFull()).toBe(false);
+-
+-            plays(1);
++            const told: boolean[] = [];
++            component.playbackFailed.subscribe(() =>
++                told.push(component.pausedByAurora())
++            );
+             cut({ sourceUrl: CHANNEL });
+             appPaused();
+-            expect(told).toEqual(['full', 'paused']);
++            expect(told).toEqual([true]);
+         });
+ 
+         it('its taken place is asked for no more once Aurora paused what plays', async () => {

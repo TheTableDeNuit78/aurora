@@ -47,6 +47,7 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         knownToPlay,
         restoreElectron,
         startOf,
+        streamFailover,
         xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
 
@@ -317,18 +318,25 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(startOf(belgian.xtream_id)).toBeNull();
     });
 
-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: it would speak behind a locked PC.
+    // DEFAUT-VERSION-PART-COMPTE-PLEIN (25 Dec 2026): somebody else has the
+    // account's place, and another version, or address, would cut them.
+    it.each([
+        ['pausedByAurora', 'network-error'],
+        ['accountFull', 'network-error'],
+        ['accountFull', 'unsupported-codec'],
+    ] as const)('hands it to none under %s (%s)', async (says, code) => {
         const { fixture, component } = open([belgian, france2Hd]);
         component.playLive(belgian, true);
         fixture.detectChanges();
         const player = component['inlinePlayer']();
         if (!player) throw new Error('No player on screen.');
-        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
+        jest.spyOn(player, says).mockReturnValue(true);
 
-        component.onInlinePlaybackFailed('network-error');
+        component.onInlinePlaybackFailed(code);
         await settle();
 
+        expect(streamFailover.moveOn).not.toHaveBeenCalled();
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(belgian.xtream_id)
         );

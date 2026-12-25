@@ -74,8 +74,7 @@ export class EpgGuideProgramsService {
     /** The guide is closed and kept built: nothing is asked for it. */
     private isResting = false;
     readonly knownReading = new EpgGuideKnownReading(
-        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading',
-        (rows) => this.source.orderPrograms?.(rows.map(({ id }) => id))
+        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading'
     );
     /** Last channel reference seen by the constructor effect (see below). */
     private seenChannels: readonly EpgGuideChannel[] | null = null;
@@ -214,7 +213,6 @@ export class EpgGuideProgramsService {
                 request
             );
         }
-        this.knownReading.orderIfStill(channels);
     }
 
     /**
@@ -282,13 +280,17 @@ export class EpgGuideProgramsService {
     ): void {
         this.source
             .loadPrograms(request)
-            .catch(() => {
-                if (!controller.signal.aborted)
-                    debugEpgGuidePrograms('loadPrograms failed for a chunk', {
-                        channelCount: request.channels.length,
-                    });
-                return null;
-            })
+            .then(
+                (result) => result,
+                () => {
+                    if (!controller.signal.aborted)
+                        debugEpgGuidePrograms(
+                            'loadPrograms failed for a chunk',
+                            { channelCount: request.channels.length }
+                        );
+                    return null;
+                }
+            )
             .then((result) => {
                 this.programRequests.delete(controller);
                 if (controller.signal.aborted) return;

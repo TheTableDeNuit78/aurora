@@ -1,98 +1,59 @@
 {
- "source": "cf1d45f516b1721349a294b7d9da7171cb8d5fe0",
+ "source": "750ead619c86ebc2c688e2e9f2a3978657d3d022",
  "lots": [
   "commit",
-  "epg-guide-scroll.util.spec.ts",
-  "guide-arret-mesure.json"
+  "compte-plein-version.json"
  ],
- "base": "3c97916b17e4da62615b8413b50f0f5359997b63",
+ "base": "0fa3fdabefca67be49f41edf28abaef92369c42e",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-vrais-a.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "vrais.png",
-    "photo.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-vrais-b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "vrais.png",
-    "photo.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-vrais-c.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "vrais.png",
-    "photo.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "lent.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "lent.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-lent-c.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "lent.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "compte-plein-version-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
+    ],
+    "tombe": "hands it to none under accountFull (network-error)",
+    "dit": "la cause : la place prise n’arrête rien, une autre version part et coupe cette personne"
+   },
+   {
+    "id": "compte-plein-version-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
+    ],
+    "tombe": "hands it to none under accountFull (unsupported-codec)",
+    "dit": "la même, pour un format que le lecteur refuse"
+   },
+   {
+    "id": "compte-plein-version-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts"
+    ],
+    "tombe": "tells the player whether another version may follow, always by the same function",
+    "dit": "la page dit au lecteur qu’une autre version peut suivre, alors que la place est prise"
+   },
+   {
+    "id": "compte-plein-version-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+    ],
+    "tombe": "says why Direct starts no other version, as it stops waiting",
+    "dit": "la page prévenue avant que « Compte plein » soit posé : elle lit « pas plein »"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/f5-guide-lent-a.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-lent-b.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-lent-c.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-saut.support.ts",
-   "apps/electron-backend-e2e/src/f5-guide-vrais-a.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-vrais-b.e2e.ts",
-   "apps/electron-backend-e2e/src/f5-guide-vrais-c.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
   ]
  }
 }

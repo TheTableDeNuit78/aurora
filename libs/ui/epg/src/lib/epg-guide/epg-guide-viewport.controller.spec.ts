@@ -384,18 +384,6 @@ describe('EpgGuideViewportController', () => {
         expect(asked.at(-1)).toBe('c49');
         expect(new Set(asked).size).toBe(19 + 2 * EPG_GUIDE_ROW_BUFFER);
         expect(asked).toHaveLength(19 + 2 * EPG_GUIDE_ROW_BUFFER);
-
-        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: five rows further, drawn
-        // already: nothing is asked again. Once the list is still, the same
-        // rows are wanted, those on screen then first.
-        test.scrolled$.next(new Event('scroll'));
-        jest.mocked(test.viewport.measureScrollOffset).mockReturnValue(3300);
-        const wanted: string[] = test.moved.mock.lastCall?.[1]().map(
-            (row: { id: string }) => row.id
-        );
-        expect([wanted[0], wanted.at(-1)]).toEqual(['c55', 'c54']);
-        expect([...wanted].sort()).toEqual([...asked].sort());
-        expect(test.ensureLoaded).toHaveBeenCalledTimes(1);
     });
 
     it('mirrors the viewport scroll offset to the host', () => {

@@ -165,6 +165,31 @@ describe('Auto live source-format attempt lifecycle', () => {
         );
         expect(controller.tryFallback(failure)).toBe(false);
     });
+    // DEFAUT-CHAINE-MUETTE-SANS-RELEVE (25 Dec 2026): under the same tile, the
+    // version that takes over has a TS of its own, never tried.
+    it.each(['failed', 'played'])(
+        'tries the TS of another version once, the first one having %s, and none twice',
+        async (before) => {
+            if (before === 'failed') controller.tryFallback(failure);
+            else controller.started();
+            await render();
+            const other = {
+                ...source,
+                streamUrl: 'https://fixture.test/other-version.m3u8',
+                liveAutoTsUrl: 'https://fixture.test/other-version.ts',
+            };
+            playback.set(other);
+            expect(controller.playback()).toBe(other);
+            expect(controller.tryFallback(failure)).toBe(true);
+            await render();
+            expect(controller.playback()?.streamUrl).toBe(other.liveAutoTsUrl);
+            expect(controller.tryFallback(failure)).toBe(false);
+            if (before === 'failed') {
+                playback.set({ ...source });
+                expect(controller.tryFallback(failure)).toBe(false);
+            }
+        }
+    );
     it.each([
         { isLive: false },
         { liveAutoTsUrl: undefined },

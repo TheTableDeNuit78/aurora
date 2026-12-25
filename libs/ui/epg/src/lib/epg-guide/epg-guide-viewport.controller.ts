@@ -13,7 +13,6 @@ import {
     guideListAt,
     guideNowScrollLeft,
     guideRowNeedsReveal,
-    guideRowsOnScreenFirst,
     guideScrollLeftAcrossZoom,
     GuideZoomFrame,
 } from './epg-guide-scroll.util';
@@ -262,9 +261,7 @@ export class EpgGuideViewportController {
                 if (this.arriving || this.away) return;
                 this.placed = true;
                 this.slide.scrolled(element.scrollLeft);
-                this.host.programs.knownReading.moved(element, () =>
-                    this.rowsWanted()
-                );
+                this.host.programs.knownReading.moved(element);
             });
         this.slide.watch(element, destroyRef);
         this.reportLaneWidth(element);
@@ -337,34 +334,47 @@ export class EpgGuideViewportController {
         this.host.afterRender(() => this.slide.go(element, { left }, false));
     }
 
-    /** Request programmes for the rendered rows plus a buffer. */
-    loadRenderedRange(): void {
-        this.host.programs.ensureLoaded(this.rowsWanted());
-    }
-
     /**
-     * Those rows, the ones on screen first. Before the viewport has measured
-     * itself (it reports nothing in a zero-sized host, e.g. jsdom) they are the
-     * screenful it opens on, so the guide is never blank waiting for a range
-     * that will not arrive.
+     * Request programmes for the rendered rows plus a buffer. Before the
+     * viewport has measured itself (it reports nothing in a zero-sized host,
+     * e.g. jsdom) the screenful it opens on is requested instead, so the guide
+     * is never blank waiting for a range that will not arrive.
      */
-    private rowsWanted(): readonly EpgGuideChannel[] {
+    loadRenderedRange(): void {
         const rows = this.host.rows();
-        const rowHeight = this.host.rowHeightPx();
-        const opensOn = Math.floor(this.openingTop() / rowHeight);
+        const opensOn = Math.floor(this.openingTop() / this.host.rowHeightPx());
         const range = this.renderedRange ?? {
             start: opensOn,
             end: Math.min(rows.length, opensOn + INITIAL_LOAD_ROWS),
         };
         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
+        this.host.programs.ensureLoaded(this.onScreenFirst(rows, start, end));
+    }
+
+    /**
+     * The rows on screen ahead of those drawn or buffered around them: a
+     * source that reads one channel at a time (Xtream's) fills what is looked
+     * at first, not the hidden rows above it.
+     */
+    private onScreenFirst(
+        rows: readonly EpgGuideChannel[],
+        start: number,
+        end: number
+    ): readonly EpgGuideChannel[] {
+        const asked = rows.slice(start, end);
         const viewport = this.host.viewport();
-        // Unmeasured, it shows none of them.
-        if (!viewport || !this.screenHeight()) return rows.slice(start, end);
-        const first = this.renderedRange
-            ? Math.floor(viewport.measureScrollOffset('top') / rowHeight)
-            : opensOn;
-        return guideRowsOnScreenFirst(rows, { start, end }, first);
+        const height = viewport?.elementRef.nativeElement.clientHeight ?? 0;
+        if (!viewport || height <= 0) return asked;
+        const rowHeight = this.host.rowHeightPx();
+        // Before its first rows, where it is about to open.
+        const top = this.renderedRange
+            ? viewport.measureScrollOffset('top')
+            : this.openingTop();
+        const first = Math.floor(top / rowHeight) - start;
+        // Nothing above them, or none of them asked: the order is right.
+        if (first <= 0 || first >= asked.length) return asked;
+        return [...asked.slice(first), ...asked.slice(0, first)];
     }
 
     /**
