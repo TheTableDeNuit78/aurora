@@ -1,59 +1,30 @@
 {
- "source": "750ead619c86ebc2c688e2e9f2a3978657d3d022",
+ "source": "2b5e21c1ef04471049a6324e7a0a8e5ef31aa045",
  "lots": [
   "commit",
-  "compte-plein-version.json"
+  "account-full-check.service.spec.ts",
+  "rond-force.json"
  ],
- "base": "0fa3fdabefca67be49f41edf28abaef92369c42e",
+ "base": "14212a8caf6e1e959c417f85fabc9a3bb64b633f",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "compte-plein-version-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
-    ],
-    "tombe": "hands it to none under accountFull (network-error)",
-    "dit": "la cause : la place prise n’arrête rien, une autre version part et coupe cette personne"
-   },
-   {
-    "id": "compte-plein-version-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
-    ],
-    "tombe": "hands it to none under accountFull (unsupported-codec)",
-    "dit": "la même, pour un format que le lecteur refuse"
-   },
-   {
-    "id": "compte-plein-version-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts"
-    ],
-    "tombe": "tells the player whether another version may follow, always by the same function",
-    "dit": "la page dit au lecteur qu’une autre version peut suivre, alors que la place est prise"
-   },
-   {
-    "id": "compte-plein-version-4",
-    "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
-    ],
-    "tombe": "says why Direct starts no other version, as it stops waiting",
-    "dit": "la page prévenue avant que « Compte plein » soit posé : elle lit « pas plein »"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-waiting-round.ts"
   ]
  }
 }

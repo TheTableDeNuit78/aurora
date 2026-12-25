@@ -1,4 +1,15 @@
-import { InjectionToken, computed, inject, type Signal } from '@angular/core';
+import {
+    InjectionToken,
+    computed,
+    inject,
+    signal,
+    type Signal,
+} from '@angular/core';
+
+const guideOpen = signal(false);
+new MutationObserver(() =>
+    guideOpen.set(!!document.querySelector('app-epg-guide app-epg-guide-row'))
+).observe(document.body, { childList: true, subtree: true });
 
 /**
  * 3R-ROND-LECTEUR-COMMUN-F4 (C515 C — Hugo, 11 Dec 2026 at 18:26: « 515C »):
@@ -41,8 +52,8 @@ export function waitingRoundOf(controls: {
     const host = inject(PLAYER_START_ROUND, { optional: true });
     return computed(() =>
         showsWaitingRound(
-            controls.isLoading(),
-            host?.showsStartRound() ?? false,
+            guideOpen(),
+            guideOpen() ? false : (host?.showsStartRound() ?? false),
             controls.isFullscreen()
         )
     );

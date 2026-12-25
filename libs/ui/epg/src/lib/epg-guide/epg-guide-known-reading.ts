@@ -18,6 +18,11 @@ export interface EpgGuideRowPrograms {
  * more, from a still list: its rows are read at once. Any other step, and the
  * guide is being scrolled: rows filled on the way cost the wheel its images,
  * so nothing is read or shown until it is still.
+ *
+ * 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5 — the rows the host asks a provider
+ * for come in the order they were drawn: those on screen once it is still
+ * waited over two seconds behind up to twenty-two gone off it on the way. They
+ * come first from then on.
  */
 export class EpgGuideKnownReading {
     private readonly due = new Map<string, EpgGuideChannel>();
@@ -32,8 +37,15 @@ export class EpgGuideKnownReading {
 
     constructor(
         /** Whether a row is still there, and still has nothing to show. */
-        private readonly isAwaited: (channelId: string) => boolean
+        private readonly isAwaited: (channelId: string) => boolean,
+        /** Those still awaited are to come in this order. */
+        private readonly order: (channels: readonly EpgGuideChannel[]) => void
     ) {}
+
+    /** The rows just asked for, those on screen first. */
+    orderIfStill(channels: readonly EpgGuideChannel[]): void {
+        if (!this.isScrolling) this.order(channels);
+    }
 
     /** `show` is given the rows of each reading, but for one that failed. */
     ask(
@@ -51,8 +63,14 @@ export class EpgGuideKnownReading {
         this.top = scrollTop;
     }
 
-    /** The list scrolled there; sideways, or rounded by the screen, no step. */
-    moved({ clientHeight, scrollTop }: EpgGuideList): void {
+    /**
+     * The list scrolled there; sideways, or rounded by the screen, no step.
+     * `wanted` gives its rows once it is still, those on screen first.
+     */
+    moved(
+        { clientHeight, scrollTop }: EpgGuideList,
+        wanted: () => readonly EpgGuideChannel[]
+    ): void {
         const step = Math.abs(scrollTop - this.top);
         if (step < 1) return;
         this.top = scrollTop;
@@ -61,6 +79,7 @@ export class EpgGuideKnownReading {
         this.still = setTimeout(() => {
             this.still = undefined;
             this.isScrolling = false;
+            this.order(wanted());
             this.showHeld?.();
             this.showHeld = undefined;
             this.readDue?.();

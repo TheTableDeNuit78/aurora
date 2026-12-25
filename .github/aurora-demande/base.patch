@@ -1,127 +1,44 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-index ea748becc..9f371248b 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts
-@@ -108,7 +108,6 @@ export class StubWebPlayerViewComponent {
-     readonly hasStartedPlayback = signal(false);
-     readonly retryFailedPlayback = jest.fn(() => false);
-     readonly pausedByAurora = jest.fn(() => false);
--    readonly accountFull = jest.fn(() => false);
- }
- 
- // Matches both live-panel selectors so the host's timeline ↔ list swap can be
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index 5e1b4b82b..26f75965c 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -1550,16 +1550,12 @@ export class LiveStreamLayoutComponent
-     /**
-      * No other version starts by itself: under a programme replayed, nor
-      * with the PC locked or asleep, its window hidden — it would speak on
--     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8) —, nor once somebody else
--     * has the account's place: opened without a question, it would cut them
--     * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
-+     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
-      */
-     private nothingTakesOver(): boolean {
--        const player = this.inlinePlayer();
-         return (
-             !!this.panelCatchupProgram() ||
--            !!player?.pausedByAurora() ||
--            !!player?.accountFull()
-+            !!this.inlinePlayer()?.pausedByAurora()
-         );
-     }
- 
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts
-index 751abd511..f434a3e24 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts
-@@ -212,9 +212,6 @@ describe('Direct hands a stopped channel to its twin', () => {
-         player.pausedByAurora.mockReturnValue(true);
-         expect(follows?.()).toBe(false);
-         player.pausedByAurora.mockReturnValue(false);
--        player.accountFull.mockReturnValue(true);
--        expect(follows?.()).toBe(false);
--        player.accountFull.mockReturnValue(false);
-         component['panelCatchupProgram'].set({
-             title: 'Journal',
-         } as EpgProgram);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-index bd66c7db2..7f4debda3 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
-@@ -47,7 +47,6 @@ describe('Direct plays the version that plays, for a channel that just failed',
-         knownToPlay,
-         restoreElectron,
-         startOf,
--        streamFailover,
-         xtreamStore,
-     } = setupLiveStreamLayoutNativeFixture();
- 
-@@ -318,25 +317,18 @@ describe('Direct plays the version that plays, for a channel that just failed',
-         expect(startOf(belgian.xtream_id)).toBeNull();
-     });
- 
--    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: it would speak behind a locked PC.
--    // DEFAUT-VERSION-PART-COMPTE-PLEIN (25 Dec 2026): somebody else has the
--    // account's place, and another version, or address, would cut them.
--    it.each([
--        ['pausedByAurora', 'network-error'],
--        ['accountFull', 'network-error'],
--        ['accountFull', 'unsupported-codec'],
--    ] as const)('hands it to none under %s (%s)', async (says, code) => {
-+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-+    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
-         const { fixture, component } = open([belgian, france2Hd]);
-         component.playLive(belgian, true);
-         fixture.detectChanges();
-         const player = component['inlinePlayer']();
-         if (!player) throw new Error('No player on screen.');
--        jest.spyOn(player, says).mockReturnValue(true);
-+        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
- 
--        component.onInlinePlaybackFailed(code);
-+        component.onInlinePlaybackFailed('network-error');
-         await settle();
- 
--        expect(streamFailover.moveOn).not.toHaveBeenCalled();
-         expect(component.activePlayback()?.streamUrl).toBe(
-             urlOf(belgian.xtream_id)
-         );
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-index d799bba4b..1298d2d73 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-return.spec.ts
-@@ -142,26 +142,13 @@ describe('WebPlayerViewComponent: a channel cut while it plays', () => {
-         });
- 
-         it('says why Direct starts no other version, as it stops waiting', async () => {
--            const told: string[] = [];
--            component.playbackFailed.subscribe(() => {
--                if (component.pausedByAurora()) told.push('paused');
--                if (component.accountFull()) told.push('full');
--            });
--            // DEFAUT-VERSION-PART-COMPTE-PLEIN: it would cut who has the place.
--            view.place = 'full';
--            cut({ sourceUrl: CHANNEL });
--            await after(30_000);
--            expect(told).toEqual(['full']);
--            // « Réessayer » stays his.
--            expect(component.retryFailedPlayback()).toBe(true);
--            await after(0);
--            expect(component.reloadToken()).toBe(1);
--            expect(component.accountFull()).toBe(false);
+diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts
+index a14a078c0..a3e435099 100644
+--- a/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts
+@@ -150,7 +150,6 @@ test.describe("Aurora: the TV guide's All channels in Direct's order (C87 A)", (
+             await expect(
+                 guide.locator('app-epg-guide-row').first()
+             ).toBeVisible();
+-            await expect(page.locator('app-player-coming-film')).toHaveCount(1);
+             const opened = await sheets(page);
+             await shortcut.click();
+             await expect(guide).toHaveCount(0);
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-waiting-round.ts b/libs/ui/playback/src/lib/player-controls/controls-waiting-round.ts
+index 3b3586082..74de1406f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-waiting-round.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-waiting-round.ts
+@@ -1,15 +1,4 @@
+-import {
+-    InjectionToken,
+-    computed,
+-    inject,
+-    signal,
+-    type Signal,
+-} from '@angular/core';
 -
--            plays(1);
-+            const told: boolean[] = [];
-+            component.playbackFailed.subscribe(() =>
-+                told.push(component.pausedByAurora())
-+            );
-             cut({ sourceUrl: CHANNEL });
-             appPaused();
--            expect(told).toEqual(['full', 'paused']);
-+            expect(told).toEqual([true]);
-         });
+-const guideOpen = signal(false);
+-new MutationObserver(() =>
+-    guideOpen.set(!!document.querySelector('app-epg-guide app-epg-guide-row'))
+-).observe(document.body, { childList: true, subtree: true });
++import { InjectionToken, computed, inject, type Signal } from '@angular/core';
  
-         it('its taken place is asked for no more once Aurora paused what plays', async () => {
+ /**
+  * 3R-ROND-LECTEUR-COMMUN-F4 (C515 C — Hugo, 11 Dec 2026 at 18:26: « 515C »):
+@@ -52,8 +41,8 @@ export function waitingRoundOf(controls: {
+     const host = inject(PLAYER_START_ROUND, { optional: true });
+     return computed(() =>
+         showsWaitingRound(
+-            guideOpen(),
+-            guideOpen() ? false : (host?.showsStartRound() ?? false),
++            controls.isLoading(),
++            host?.showsStartRound() ?? false,
+             controls.isFullscreen()
+         )
+     );
