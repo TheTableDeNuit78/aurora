@@ -11,6 +11,9 @@
 // rules outweigh the compact dock's (`@container player-controls
 // (max-width: 719px)`, which a phone held upright also matches).
 
+@use './phone-notch' as notch;
+@use '../../../../styles/touch-zone';
+
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 
@@ -127,8 +130,22 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 // phone matching both queries keeps the PC's row.
 @media #{$phone-turned} {
     :host-context(.player-shell--phone) .player-controls__corner {
-        top: 16px;
-        right: 20px;
+        top: notch.clear(top, 16px);
+        right: notch.clear(right, 20px);
+    }
+
+    // The dock's own edges (`player-controls.component.scss`), wide then
+    // compact, out of the notch too: the time bar can be touched to its ends.
+    :host-context(.player-shell--phone) .player-controls__bar {
+        right: notch.clear(right, 32px);
+        left: notch.clear(left, 32px);
+    }
+
+    @container player-controls (max-width: 719px) {
+        :host-context(.player-shell--phone) .player-controls__bar {
+            right: notch.clear(right, 14px);
+            left: notch.clear(left, 14px);
+        }
     }
 
     :host-context(.player-shell--phone) .player-controls__row {
@@ -138,8 +155,14 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
             );
     }
 
+    // On one line: the compact dock wraps them, and beside an episode's
+    // transport at 667 px (an iPhone SE) their half holds 177 px of their
+    // 188. Fullscreen went under the others and raised the time bar by 36 px,
+    // onto the pause screen's text (3R-TEL-PAUSE-RESUME-SUR-LA-DUREE-F1).
+    // Their column grows instead: Play goes 10 px to the left.
     :host-context(.player-shell--phone) .player-controls__actions {
         grid-column: auto;
+        flex-wrap: nowrap;
     }
 
     :host-context(.player-shell--phone) .player-controls__transport {
@@ -162,16 +185,30 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     }
 
     // The subtitle and speed chips, shown from 844 px wide
-    // (`ControlsLayout.chips`): the finger's 44 px and 12 px aside
-    // (lecteur.html:149, `--b`). The cap keeps the widest row, an episode's,
-    // on the screen: its 720 px besides the subtitle chip
-    // (PHONE_TURNED_CHIPS_MIN_WIDTH) leave 124 px at 844, which hold
-    // « Désactivés » whole; the mock-up's 150 px from 870 px. Border-box: the
-    // PC's `max-width` leaves its padding out (no Tailwind preflight).
+    // (`ControlsLayout.chips`): icon buttons like their neighbours, their
+    // word hidden (C627 B). Six 44 px buttons and five 4 px gaps, 284 px, fit
+    // the 296 px each side of a film's transport at 844: Play stays in the
+    // middle of the screen. The word stays in each button's `aria-label`; on
+    // or modified, the icon keeps its violet. 48 px under the finger, as
+    // Material's own icon buttons beside them.
     :host-context(.player-shell--phone) .player-controls__chip {
+        @include touch-zone.zone;
+        position: relative;
         box-sizing: border-box;
+        justify-content: center;
+        width: 44px;
         height: 44px;
-        max-width: min(150px, calc(100cqw - 720px));
-        padding: 0 12px;
+        padding: 0;
+        border-radius: 12px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__chip mat-icon {
+        width: 24px;
+        height: 24px;
+        font-size: 24px;
+    }
+
+    :host-context(.player-shell--phone) .player-controls__chip-label {
+        display: none;
     }
 }

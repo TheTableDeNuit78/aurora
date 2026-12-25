@@ -3,12 +3,15 @@ import {
     DestroyRef,
     Injectable,
     Injector,
+    computed,
     inject,
     signal,
 } from '@angular/core';
 import { NavigationEnd, RouteReuseStrategy, Router } from '@angular/router';
+import { OpenPlayerService } from '@iptvnator/services';
 import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { Subscription } from 'rxjs';
+import { MiniPlayerBackHold } from './mini-player-back-hold';
 import {
     MiniPlayerBox,
     clampMiniBox,
@@ -18,6 +21,16 @@ import {
     saveMiniBox,
 } from './mini-player-box';
 import { MiniDesktopPlace, goesOnSmall } from './mini-player-desktop-place';
+import {
+    addFullEntry,
+    dropFullEntry,
+    isFullEntry,
+    takeOwnBack,
+} from './mini-player-full-entry';
+import { createMiniParking } from './mini-player-parking';
+import { tellPhoneApp } from './mini-player-phone-app';
+
+export { MINI_PARKING_CLASS } from './mini-player-parking';
 
 /**
  * T-TEL-MINI-LECTEUR — the phone's mini-player. One inline player at a time
@@ -72,13 +85,6 @@ export interface MiniPlayerHost {
     connectMiniPlayer(mini: MiniPlayerService): void;
 }
 
-export const MINI_PARKING_CLASS = 'mini-parking';
-const FULL_ENTRY = 'auroraMiniPlayerFull';
-const PARKING_STYLE =
-    'position:fixed;inset:0;z-index:90;pointer-events:none;margin:0;padding:0';
-
-/** Our own `history.back()`s still to come: the window outlives a service. */
-let ownBacks = 0;
 /**
  * The app's one service (root), for `leaveSheet`, called out of injection:
  * whether its player goes on once its sheet is left.
@@ -100,14 +106,6 @@ export function leaveSheet(
         playback.closeInlinePlayer();
     }
     navigation.back();
-}
-
-function isFullEntry(state: unknown): boolean {
-    return (
-        !!state &&
-        typeof state === 'object' &&
-        (state as Record<string, unknown>)[FULL_ENTRY] === true
-    );
 }
 
 @Injectable({ providedIn: 'root' })
@@ -132,12 +130,10 @@ export class MiniPlayerService {
     private parking: HTMLElement | null = null;
     /** Set by the route reuse strategy while the sheet waits aside. */
     private parkedRelease: (() => void) | null = null;
+    /** Set by `leaveInPlace`: the page on screen shows its sheet again. */
+    private sheetBack: (() => boolean) | null = null;
     /** The full player's lock: back stays on it (`holdBack`). */
-    private backHold: {
-        client: MiniPlayerClient;
-        url: string;
-        blocked: () => void;
-    } | null = null;
+    private readonly backHold = new MiniPlayerBackHold();
 
     readonly state = this.stateSignal.asReadonly();
     readonly client = this.clientSignal.asReadonly();
@@ -167,6 +163,11 @@ export class MiniPlayerService {
             optional: true,
         }) as Partial<MiniPlayerHost> | null;
         host?.connectMiniPlayer?.(this);
+        // The shell's loading screen never covers it.
+        inject(OpenPlayerService).follow(
+            computed(() => this.state() !== 'off')
+        );
+        tellPhoneApp(() => this.state() === 'full' && this.page === null);
         inject(DestroyRef).onDestroy(() => {
             if (runningKeeps === ownKeeps) {
                 runningKeeps = null;
@@ -210,6 +211,30 @@ export class MiniPlayerService {
         );
     }
 
+    /**
+     * A sheet of `page` closes and no route is left (a title a collection
+     * shows in place of its list): its player goes on small, as when the
+     * router leaves. True: the sheet has to wait, alive; `back` shows it
+     * again for « Agrandir » (false: its page is not on screen either).
+     */
+    leaveInPlace(page: Element, back: () => boolean): boolean {
+        const element = this.element;
+        const place =
+            element?.parentNode === this.parking ? this.home?.parent : element;
+        // Another page's player: this sheet closes, that one goes on.
+        if (!place || !page.contains(place)) {
+            return false;
+        }
+        if (this.page !== null) {
+            this.leavePage();
+        }
+        if (this.stateSignal() !== 'mini') {
+            return false;
+        }
+        this.sheetBack = back;
+        return true;
+    }
+
     /** The host element of the player, while there is one. */
     get element(): HTMLElement | null {
         return this.clientSignal()?.element ?? null;
@@ -240,7 +265,8 @@ export class MiniPlayerService {
             return;
         }
         const wasFull = this.stateSignal() === 'full';
-        this.backHold = null;
+        this.backHold.drop();
+        this.sheetBack = null;
         const parked = this.parkedRelease;
         this.parkedRelease = null;
         // Back with its sheet (out of the page if the sheet is): it stops.
@@ -254,7 +280,7 @@ export class MiniPlayerService {
         this.desktop = false;
         this.desktopHome = null;
         if (wasFull && !wasDesktop) {
-            this.dropFullEntry();
+            dropFullEntry(this.document.defaultView?.history);
         }
         // Never inside the change detection that is destroying the player.
         if (parked) {
@@ -283,7 +309,7 @@ export class MiniPlayerService {
         this.stateSignal.set('mini');
         this.park();
         if (!fromHistory) {
-            this.dropFullEntry();
+            dropFullEntry(this.document.defaultView?.history);
         }
         return true;
     }
@@ -296,6 +322,9 @@ export class MiniPlayerService {
         }
         this.pc.stop();
         this.stateSignal.set('full');
+        if (this.sheetBack?.()) {
+            return;
+        }
         const url = this.urlSignal();
         const router = this.router();
         if (this.unpark(false) || !url || !router) {
@@ -377,10 +406,10 @@ export class MiniPlayerService {
      */
     holdBack(client: MiniPlayerClient, blocked: (() => void) | null): void {
         const href = this.document.defaultView?.location.href;
-        this.backHold =
-            blocked && href && this.clientSignal() === client
-                ? { client, url: href, blocked }
-                : null;
+        this.backHold.drop();
+        if (blocked && href && this.clientSignal() === client) {
+            this.backHold.set(client, href, blocked);
+        }
     }
 
     /** The route reuse strategy keeps the sheet aside (or lets it go). */
@@ -432,15 +461,10 @@ export class MiniPlayerService {
     }
 
     private ensureParking(): HTMLElement {
-        if (this.parking && this.parking.isConnected) {
-            return this.parking;
+        if (!this.parking?.isConnected) {
+            this.parking = createMiniParking(this.document);
         }
-        const parking = this.document.createElement('div');
-        parking.className = MINI_PARKING_CLASS;
-        parking.setAttribute('style', PARKING_STYLE);
-        this.document.body.appendChild(parking);
-        this.parking = parking;
-        return parking;
+        return this.parking;
     }
 
     private router(): Router | null {
@@ -478,38 +502,14 @@ export class MiniPlayerService {
      * Never on a PC: its back leaves the page, the router makes the mini.
      */
     private pushFullEntry(): void {
-        const history = this.document.defaultView?.history;
-        if (this.desktop || !history || isFullEntry(history.state)) {
-            return;
+        if (!this.desktop) {
+            addFullEntry(this.document.defaultView?.history);
         }
-        const state =
-            history.state && typeof history.state === 'object'
-                ? history.state
-                : {};
-        history.pushState({ ...state, [FULL_ENTRY]: true }, '');
-    }
-
-    /**
-     * No dead entry left behind once the player is no longer full. A back of
-     * ours still on its way already takes it: `history.state` stays « full »
-     * until it lands, and a second back for the same entry goes one further
-     * (out of the sheet), or lands on nothing and leaves `ownBacks` up, the
-     * next back gesture then taken for ours (3R-MINI-LECTEUR-DEUX-RETOURS-
-     * UNE-ENTREE-F2: closed, opened again, closed before the first landed).
-     */
-    private dropFullEntry(): void {
-        const history = this.document.defaultView?.history;
-        if (!history || ownBacks > 0 || !isFullEntry(history.state)) {
-            return;
-        }
-        ownBacks += 1;
-        history.back();
     }
 
     private readonly onPopState = (event: PopStateEvent): void => {
         // Ours (the browser's own event, not one a page made up).
-        if (event.isTrusted && ownBacks > 0) {
-            ownBacks -= 1;
+        if (takeOwnBack(event)) {
             // Full again before it came (a quick « en grand »): its entry.
             if (this.stateSignal() === 'full') {
                 this.pushFullEntry();
@@ -521,14 +521,13 @@ export class MiniPlayerService {
             return;
         }
         if (this.stateSignal() === 'full' && !isFullEntry(event.state)) {
-            const hold = this.backHold;
-            if (
-                hold &&
-                hold.client === this.clientSignal() &&
-                hold.url === this.document.defaultView?.location.href
-            ) {
+            const blocked = this.backHold.at(
+                this.clientSignal(),
+                this.document.defaultView?.location.href
+            );
+            if (blocked) {
                 this.pushFullEntry();
-                hold.blocked();
+                blocked();
                 return;
             }
             this.shrink(true);

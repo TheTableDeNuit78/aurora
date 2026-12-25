@@ -156,6 +156,8 @@ export function toLaunchIterationRecord(
         }),
         evidence: Object.freeze({
             capabilities: renderer.capabilities,
+            // Which component moved the mutation counter, and when.
+            domMutationSlices: renderer.domMutationSlices ?? null,
             electronVersion: measurement.electronVersion,
             epochs: Object.freeze({
                 firstCard: renderer.terminal.epochMs,
@@ -192,6 +194,21 @@ export function toLaunchIterationRecord(
                           settledToIdleStartMs: roundTenth(
                               idle.startEpochMs - settle.epochMs
                           ),
+                          // When each tick came and what it changed: a tick
+                          // above the baseline names its cause.
+                          ticks: (renderer.idle.tickTrace ?? []).map((tick) =>
+                              Object.freeze({
+                                  hosts: tick.hosts,
+                                  hostsAfterMs:
+                                      tick.hostsAfterMs === null
+                                          ? null
+                                          : roundTenth(tick.hostsAfterMs),
+                                  sinceIdleStartMs: roundTenth(
+                                      tick.sinceIdleStartMs
+                                  ),
+                                  sinceStartMs: roundTenth(tick.sinceStartMs),
+                              })
+                          ),
                       }),
             ipcCallsAfterFirstCard: ipc.callsAfterSentinel,
             // Running totals when the counters were read, after the first card.
@@ -208,6 +225,18 @@ export function toLaunchIterationRecord(
                 ({ method, phase }) =>
                     `${phase === 'start' ? '+' : '-'}${method}`
             ),
+            // The first 20 shifts up to the first card and the nodes that
+            // moved: a score above its baseline names its cause.
+            layoutShift: Object.freeze({
+                shiftCount: renderer.shiftCount,
+                shifts: renderer.shifts.map((shift) =>
+                    Object.freeze({
+                        sinceStartMs: roundTenth(shift.sinceStartMs),
+                        sources: shift.sources,
+                        value: Math.round(shift.value * 10_000) / 10_000,
+                    })
+                ),
+            }),
             // Diagnosis only (AURORA_JOURNEY_LOAF=1): absent otherwise.
             ...(renderer.longAnimationFrames === undefined
                 ? {}

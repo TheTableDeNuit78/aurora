@@ -23,7 +23,9 @@ class StubWebPlayerViewComponent {
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
     readonly providerSilent = input(false);
-    readonly timeUpdate = output<{ currentTime: number; duration: number }>();
+    readonly hearTime = input<
+        ((event: { currentTime: number; duration: number }) => void) | null
+    >(null);
     readonly alternativeSourceRequested = output<string>();
     readonly playbackFailed = output<unknown>();
     readonly playbackEnded = output<void>();
@@ -253,9 +255,23 @@ describe('PortalInlinePlayerComponent fullscreen episode panel host', () => {
         ]);
         expect(closeCalls).toBe(1);
 
-        (
-            body.querySelectorAll('.season-tabs__pill')[1] as HTMLButtonElement
-        ).click();
+        // 5-FICHES-SAISON-CHOISIE-AVANT-LE-CLIC-F4: told pressed, then picked.
+        const seasonsPressed: string[] = [];
+        component.episodePanelSeasonPrefetch.subscribe((key) =>
+            seasonsPressed.push(key)
+        );
+        const second = body.querySelectorAll(
+            '.season-tabs__pill'
+        )[1] as HTMLButtonElement;
+        second.dispatchEvent(
+            Object.assign(new Event('pointerdown'), {
+                button: 0,
+                isPrimary: true,
+            })
+        );
+        expect(seasonsPressed).toEqual(['2']);
+        expect(seasonsPicked).toEqual([]);
+        second.click();
         expect(seasonsPicked).toEqual(['2']);
     });
 });

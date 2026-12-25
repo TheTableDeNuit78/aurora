@@ -186,14 +186,18 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
             ],
         }).compileComponents();
 
-        fixture = TestBed.createComponent(ContextFrenchHiddenNoticeComponent);
-        fixture.componentRef.setInput(
-            'provider',
-            options.provider ?? 'xtreams'
-        );
-        fixture.componentRef.setInput('playlistId', 'p1');
-        fixture.componentRef.setInput('section', options.section ?? 'vod');
+        openPage(options);
         await settle();
+    }
+
+    function openPage({
+        provider = 'xtreams',
+        section = 'vod',
+    }: { readonly provider?: string; readonly section?: string } = {}): void {
+        fixture = TestBed.createComponent(ContextFrenchHiddenNoticeComponent);
+        fixture.componentRef.setInput('provider', provider);
+        fixture.componentRef.setInput('playlistId', 'p1');
+        fixture.componentRef.setInput('section', section);
     }
 
     afterEach(() => TestBed.resetTestingModule());
@@ -209,11 +213,6 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
             'WORKSPACE.CONTEXT.FRENCH_HIDDEN.SHOW_MANY'
         );
         expect(getAllCategories).toHaveBeenCalledWith('p1', 'movies');
-    });
-
-    it('2. says nothing once « FR| Drame » is shown', async () => {
-        await setup({ rows: films(false) });
-        expect(notice()).toBeNull();
     });
 
     it('3. says nothing with "French only" off', async () => {
@@ -359,7 +358,7 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
         expect(getAllCategories).not.toHaveBeenCalled();
     });
 
-    it('reads nothing while the categories load, then reads them', async () => {
+    it('2. says nothing once « FR| Drame » is shown nor while the categories load, then reads them', async () => {
         await setup({ rows: films(false) });
         expect(notice()).toBeNull();
         loading.set(true);
@@ -378,6 +377,18 @@ describe('ContextFrenchHiddenNoticeComponent (3R-CATEGORIES-FR-CACHEES C)', () =
         // Another PC showed « FR| Drame »: the list is read again.
         stored['p1'] = films(false);
         storeList.set([]);
+        await settle();
+        expect(notice()).toBeNull();
+    });
+
+    // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: it came after the list.
+    it('is there from the first image when the page opens again, then the base has the last word', async () => {
+        await setup();
+        stored['p1'] = films(false);
+        fixture.destroy();
+        openPage();
+        fixture.detectChanges();
+        expect(notice()).not.toBeNull();
         await settle();
         expect(notice()).toBeNull();
     });

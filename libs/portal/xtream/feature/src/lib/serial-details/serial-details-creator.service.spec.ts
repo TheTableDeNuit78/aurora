@@ -2,7 +2,10 @@ import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { PORTAL_SHEET_PREFETCH } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
@@ -10,11 +13,11 @@ import {
 } from '@iptvnator/services';
 import type { TmdbRecommendation } from '@iptvnator/shared/interfaces';
 import type { TmdbPersonDetails } from '@iptvnator/shared/tmdb';
+import { provideXtreamAccounts } from '../other-accounts-similar.testing';
 import {
     SerialDetailsCreatorService,
     creatorCredits,
     ownersOf,
-    pickCreators,
 } from './serial-details-creator.service';
 import type { XtreamSerieDetailsView } from './serial-details-playback.service';
 
@@ -154,10 +157,13 @@ function inPortal(
 }
 
 describe('SerialDetailsCreatorService', () => {
+    afterEach(() => localStorage.clear());
+
     const setUp = (
         options: {
             series?: CrossPortalSimilarItem[];
             films?: CrossPortalSimilarItem[];
+            accounts?: string[];
         } = {}
     ) => {
         // The real return type: TMDB may know nobody (null).
@@ -176,6 +182,9 @@ describe('SerialDetailsCreatorService', () => {
         TestBed.configureTestingModule({
             providers: [
                 SerialDetailsCreatorService,
+                provideXtreamAccounts(
+                    ...(options.accounts ?? ['pl-1', 'pl-2'])
+                ),
                 { provide: PORTAL_SHEET_PREFETCH, useValue: { prefetch } },
                 { provide: Router, useValue: { navigate } },
                 {
@@ -258,6 +267,14 @@ describe('SerialDetailsCreatorService', () => {
         });
     });
 
+    it('asks no other account when this one is the only one', async () => {
+        const { service, matchRecommendations } = setUp({ accounts: ['pl-1'] });
+        await settle();
+
+        expect(matchRecommendations).not.toHaveBeenCalled();
+        expect(keys(service)).toEqual(['cs3', 'cs2', 'cm7']);
+    });
+
     it('never shows the open show, nor a title the creator only produced', async () => {
         const { service, matchRecommendations } = setUp();
         await settle();
@@ -273,6 +290,25 @@ describe('SerialDetailsCreatorService', () => {
         expect(askedFor(matchRecommendations.mock.calls, 'movie')).toEqual([
             559969, 9001,
         ]);
+    });
+
+    // 3R-SIMILAIRES-TITRE-MASQUE-F3, as the old sheet's rows (D1204).
+    it('leaves out a show or a film hidden by hand, each in its own list, until it is shown again', async () => {
+        const { service, matchRecommendations } = setUp();
+        const hidden = TestBed.inject(XtreamHiddenTitlesService);
+        const film = hidden.hide('vod', 'FR - El Camino (2019)');
+        hidden.hide('series', 'FR - Pluribus (2025)');
+        // A film of that name is not the show.
+        hidden.hide('vod', 'Better Call Saul');
+        await settle();
+        expect(keys(service)).toEqual(['cs2']);
+        const calls = matchRecommendations.mock.calls;
+        expect(askedFor(calls, 'series')).toEqual([60059, 1906]);
+        expect(askedFor(calls, 'movie')).toEqual([9001]);
+
+        if (film) hidden.unhide(film);
+        await settle();
+        expect(keys(service)).toEqual(['cs2', 'cm7']);
     });
 
     it('gives a title two creators made one card, and names both', async () => {
@@ -533,25 +569,6 @@ describe('SerialDetailsCreatorService', () => {
                 originalTitle: EL_CAMINO_ORIGINAL,
             }),
         ]);
-    });
-});
-
-describe('pickCreators', () => {
-    it('keeps the first two with a person id and a name, each once', () => {
-        expect(
-            pickCreators([
-                { name: 'Sans Id' },
-                { name: 'A', tmdbPersonId: 1 },
-                { name: 'A encore', tmdbPersonId: 1 },
-                { name: ' ', tmdbPersonId: 5 },
-                { name: 'B', tmdbPersonId: 2 },
-                { name: 'C', tmdbPersonId: 3 },
-            ] as unknown as Parameters<typeof pickCreators>[0])
-        ).toEqual([
-            { id: 1, name: 'A' },
-            { id: 2, name: 'B' },
-        ]);
-        expect(pickCreators(undefined)).toEqual([]);
     });
 });
 

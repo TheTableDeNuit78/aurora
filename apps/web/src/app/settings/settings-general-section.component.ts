@@ -16,8 +16,10 @@ import {
 } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { SettingsErrorReportComponent } from './settings-error-report.component';
 import { SettingsHiddenTitlesComponent } from './settings-hidden-titles.component';
 import { SettingChangedDirective } from './setting-changed.directive';
+import { touchPhone } from '@iptvnator/workspace/shell/util';
 
 /**
  * « Nouveautés » (3R-NOUVEAUTES-REGLAGE, C369 1 d): the 4 choices, the hour
@@ -69,6 +71,7 @@ export function offeredAppLanguages(
         MatSelectModule,
         MatSlideToggleModule,
         ReactiveFormsModule,
+        SettingsErrorReportComponent,
         SettingsHiddenTitlesComponent,
         TranslateModule,
     ],
@@ -78,6 +81,8 @@ export function offeredAppLanguages(
 })
 export class SettingsGeneralSectionComponent {
     readonly form = input.required<FormGroup>();
+    /** A phone held upright: « Titres masqués » speaks of the finger. */
+    readonly phone = touchPhone();
 
     constructor() {
         // Parent patches (Discard, backup import) change the form outside
@@ -103,11 +108,14 @@ export class SettingsGeneralSectionComponent {
     /** Desktop only: the window-mode select needs the main-process mirror and F11 */
     readonly supportsStartupWindowMode = input(false);
     readonly supportsPortalConnectivityGuard = input(false);
+    readonly supportsWaitDuringGames = input(false);
     /**
      * The app on the PC only: the update runs in Electron alone
      * (`xtream-daily-update-runtime.ts`); in a browser « Nouveautés » would
      * change nothing (Hugo, 7 Dec 2026 at 21:36, #2188; choice C395 c).
      */
     readonly supportsXtreamUpdatePeriod = input(false);
+    /** The app on the PC only: the journal of errors is a file of its own. */
+    readonly supportsErrorReport = input(false);
     readonly xtreamUpdatePeriodOptions = XTREAM_UPDATE_PERIOD_OPTIONS;
 }

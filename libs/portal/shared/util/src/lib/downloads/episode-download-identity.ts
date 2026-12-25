@@ -123,6 +123,45 @@ export function resolveEpisodeDownload<T extends EpisodeDownloadRecord>(
         : { kind: 'missing' };
 }
 
+/**
+ * The same answer as {@link resolveEpisodeDownload} for many episodes of one
+ * list, each looked for among its own few rows only: a whole series is asked
+ * about at once (idea 141), a thousand episodes over a thousand rows.
+ */
+export function indexEpisodeDownloads<T extends EpisodeDownloadRecord>(
+    downloads: readonly T[]
+): (identity: EpisodeDownloadIdentity) => EpisodeDownloadResolution<T> {
+    const byId = new Map<number, T[]>();
+    const byPlace = new Map<string, T[]>();
+    for (const download of downloads) {
+        if (download.contentType !== 'episode') continue;
+        addTo(byId, download.xtreamId, download);
+        addTo(byPlace, placeOf(download), download);
+    }
+    return (identity) =>
+        resolveEpisodeDownload(identity, [
+            ...new Set([
+                ...(byId.get(identity.xtreamId) ?? []),
+                ...(byPlace.get(placeOf(identity)) ?? []),
+            ]),
+        ]);
+}
+
+function addTo<K, T>(rows: Map<K, T[]>, key: K, row: T): void {
+    const same = rows.get(key);
+    if (same) same.push(row);
+    else rows.set(key, [row]);
+}
+
+function placeOf(
+    row: Pick<
+        EpisodeDownloadRecord,
+        'seriesXtreamId' | 'seasonNumber' | 'episodeNumber'
+    >
+): string {
+    return [row.seriesXtreamId, row.seasonNumber, row.episodeNumber].join('/');
+}
+
 export function isEpisodeDownloadEligible(
     resolution: EpisodeDownloadResolution<EpisodeDownloadRecord>
 ): boolean {

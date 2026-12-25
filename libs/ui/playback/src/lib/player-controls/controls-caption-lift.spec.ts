@@ -11,9 +11,13 @@ import {
     liftCaptionsAboveDock,
 } from './controls-caption-lift';
 
-/** A ResizeObserver jsdom lacks: the test calls its callback by hand. */
+/**
+ * A ResizeObserver jsdom lacks. It speaks once an element is observed, as the
+ * browser does as soon as the page is laid out; `late`: not yet.
+ */
 class FakeResizeObserver {
     static last: FakeResizeObserver | null = null;
+    static late = false;
     observed: Element[] = [];
     disconnected = false;
     constructor(readonly callback: () => void) {
@@ -21,6 +25,7 @@ class FakeResizeObserver {
     }
     observe(target: Element): void {
         this.observed.push(target);
+        if (!FakeResizeObserver.late) this.callback();
     }
     disconnect(): void {
         this.disconnected = true;
@@ -38,17 +43,15 @@ function makeDock(height: number, bottom: string): HTMLElement {
 }
 
 describe('dockClearance — the room the dock takes (3R-ST-SOUS-LA-BARRE)', () => {
-    it('adds the dock height and its gap to the bottom edge', () => {
-        expect(dockClearance(makeDock(96, '22px'))).toBe(118);
-    });
-
     it('reads no gap when the dock has none, and never goes below 0', () => {
         expect(dockClearance(makeDock(64, ''))).toBe(64);
         expect(dockClearance(makeDock(0, '-40px'))).toBe(0);
     });
 
-    it('ignores the slide-in transform: layout values only', () => {
+    it('adds the dock height and its gap to the bottom edge, whatever the slide-in transform: layout values only', () => {
         const dock = makeDock(96, '22px');
+        expect(dockClearance(dock)).toBe(118);
+
         dock.style.transform = 'translateY(8px)';
         expect(dockClearance(dock)).toBe(118);
     });
@@ -60,6 +63,7 @@ describe('liftCaptionsAboveDock (3R-ST-SOUS-LA-BARRE)', () => {
 
     beforeEach(() => {
         FakeResizeObserver.last = null;
+        FakeResizeObserver.late = false;
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
     });
@@ -108,6 +112,16 @@ describe('liftCaptionsAboveDock (3R-ST-SOUS-LA-BARRE)', () => {
 
     it('lifts the lines by the dock room while the dock shows', () => {
         const { surface } = lift();
+        expect(amount(surface)).toBe('118px');
+    });
+
+    // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
+    // read while a channel is being drawn, the dock had the page laid out twice.
+    it('reads the dock once the page is laid out, not before', () => {
+        FakeResizeObserver.late = true;
+        const { surface } = lift();
+        expect(amount(surface)).toBe('');
+        FakeResizeObserver.last?.callback();
         expect(amount(surface)).toBe('118px');
     });
 

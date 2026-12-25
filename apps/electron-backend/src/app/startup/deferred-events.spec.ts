@@ -23,6 +23,10 @@ const UPDATER_MODULES = [
     '../events/app-update.events.ts',
 ];
 
+// Electron's session, for the connections opened ahead (idea 172).
+jest.mock('electron', () => ({
+    session: { defaultSession: { on: jest.fn(), preconnect: jest.fn() } },
+}));
 // The other handler groups, stubbed so no database or network loads.
 jest.mock('../events/m3u-source-probe', () => ({
     registerM3uSourceProbe: jest.fn(),
@@ -40,6 +44,18 @@ jest.mock('../database/connection', () => ({
 jest.mock('../events/database.events', () =>
     mockEvents('bootstrapDatabaseEvents')
 );
+jest.mock('../events/database/download-game', () => ({
+    askGameBeforeStarting: jest.fn(),
+}));
+jest.mock('../events/database/download-icon', () => ({
+    showDownloadsOnIcon: jest.fn(),
+}));
+jest.mock('../events/database/download-relocate-journal', () => ({
+    settleLeftMoves: jest.fn(async () => undefined),
+}));
+jest.mock('../events/database/download-runtime', () => ({
+    holdDownloads: jest.fn(),
+}));
 jest.mock('../events/database/downloads.events', () => ({
     resetStaleDownloads: jest.fn(),
     setMainWindow: jest.fn(),
@@ -77,6 +93,9 @@ jest.mock('../events/cast.events', () => ({
 jest.mock('../events/connectivity-guard.events', () => ({
     registerConnectivityGuardHandlers: jest.fn(),
 }));
+jest.mock('../events/error-report.events', () => ({
+    registerErrorReportHandlers: jest.fn(),
+}));
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
@@ -84,12 +103,26 @@ jest.mock('../services/database-worker-client', () => ({
         shutdown: jest.fn(),
     },
 }));
+jest.mock('../services/game/game-mode', () => ({
+    followGames: jest.fn(),
+    isGameRunning: jest.fn(),
+    registerGameMode: jest.fn(),
+    stopGameMode: jest.fn(),
+}));
 jest.mock('../services/held-writes', () => ({
     settleHeldWrites: jest.fn(() => null),
 }));
 jest.mock('../services/hosted-server.service', () => ({
     connectHostedTv: jest.fn(),
     hostedTvStatusChanged: jest.fn(),
+    registerHostedServerEvents: jest.fn(),
+    restoreHostedServer: jest.fn(async () => ({ state: 'running' })),
+    stopHostedServerOnQuit: jest.fn(),
+}));
+// A PC that does not share its library, unless a case says it does.
+jest.mock('../services/store.service', () => ({
+    HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
+    store: { get: jest.fn((_key: string, fallback: unknown) => fallback) },
 }));
 jest.mock('../events/firebase-backup.events', () => ({
     registerFirebaseBackupEvents: jest.fn(),
@@ -113,6 +146,10 @@ jest.mock('../services/french-audio-listening.instance', () => ({
 jest.mock('../services/sound-tracks-reading.instance', () => ({
     registerSoundTracksReading: jest.fn(),
     stopSoundTracksReading: jest.fn(),
+}));
+jest.mock('../services/moved-pictures.instance', () => ({
+    startMovedPictures: jest.fn(),
+    stopMovedPictures: jest.fn(),
 }));
 jest.mock('../services/series-backdrop-fill.instance', () => ({
     startSeriesBackdropFill: jest.fn(),
@@ -168,6 +205,11 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             expect(require(path).default[name]).toHaveBeenCalledTimes(1);
         }
+        const {
+            registerErrorReportHandlers,
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+        } = require('../events/error-report.events');
+        expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
     });
 
     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
@@ -186,6 +228,21 @@ describe('deferred startup without automatic updates', () => {
         App.mainWindow = { id: 'rebuilt' };
         expect(getWindow()).toEqual({ id: 'rebuilt' });
         delete App.mainWindow;
+    });
+
+    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
+        const deferred = require('./deferred-events');
+        const downloads = require('../events/database/downloads.events');
+        const icon = require('../events/database/download-icon');
+        const App = require('../app').default;
+
+        deferred.bootstrapDeferredEvents();
+
+        expect(
+            App.onMainWindowCreated.mock.calls.map(
+                ([listener]: [unknown]) => listener
+            )
+        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
@@ -212,6 +269,36 @@ describe('deferred startup without automatic updates', () => {
         await deferred.finishStartupAfterFirstLoad();
         expect(databaseWorkerClient.prewarm).toHaveBeenCalledTimes(1);
         expect(initDatabase).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes', () => {
+        const deferred = require('./deferred-events');
+        const databaseEvents = require('../events/database.events').default;
+        const downloads = require('../events/database/download-game');
+        const {
+            holdDownloads,
+        } = require('../events/database/download-runtime');
+        const game = require('../services/game/game-mode');
+        const relay = require('../events/audio-relay.events');
+
+        deferred.bootstrapDeferredEvents();
+        expect(game.registerGameMode).toHaveBeenCalledTimes(1);
+        expect(downloads.askGameBeforeStarting.mock.calls).toEqual([
+            [game.isGameRunning],
+        ]);
+        expect(game.followGames.mock.calls).toEqual([[holdDownloads]]);
+        expect(
+            downloads.askGameBeforeStarting.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            databaseEvents.bootstrapDatabaseEvents.mock.invocationCallOrder[0]
+        );
+        expect(game.stopGameMode).not.toHaveBeenCalled();
+
+        // First: what it held would start as the rest stops.
+        deferred.shutdownDeferredServices();
+        expect(game.stopGameMode.mock.invocationCallOrder[0]).toBeLessThan(
+            relay.shutdownAudioRelay.mock.invocationCallOrder[0]
+        );
     });
 
     it('registers the audio relay, and stops its ffmpeg with the other services', () => {
@@ -274,6 +361,104 @@ describe('deferred startup without automatic updates', () => {
         expect(
             cast.registerCastEvents.mock.invocationCallOrder[0]
         ).toBeLessThan(hosted.connectHostedTv.mock.invocationCallOrder[0]);
+    });
+
+    it('starts the phone’s server on a PC that shares its library, once every handler exists, and waits for it nowhere', async () => {
+        const deferred = require('./deferred-events');
+        const hosted = require('../services/hosted-server.service');
+        const { store } = require('../services/store.service');
+        const epgEvents = require('../events/epg.events').default;
+        const App = require('../app').default;
+        store.get.mockReturnValueOnce(true);
+        // Its process answers later, or never.
+        hosted.restoreHostedServer.mockReturnValueOnce(
+            new Promise(() => undefined)
+        );
+
+        // Still nothing handed back: its caller has nothing to wait for.
+        expect(deferred.bootstrapDeferredEvents()).toBeUndefined();
+        expect(store.get).toHaveBeenCalledWith('HOSTED_SERVER_ENABLED', false);
+        expect(hosted.restoreHostedServer).toHaveBeenCalledTimes(1);
+        const started = hosted.restoreHostedServer.mock.invocationCallOrder[0];
+        for (const registered of [
+            hosted.registerHostedServerEvents,
+            hosted.connectHostedTv,
+            epgEvents.bootstrapEpgEvents,
+        ])
+            expect(registered.mock.invocationCallOrder[0]).toBeLessThan(
+                started
+            );
+        await expect(
+            deferred.finishStartupAfterFirstLoad()
+        ).resolves.toBeUndefined();
+
+        // Read at each request, not at startup: macOS can rebuild the window.
+        const [getWindow] = hosted.registerHostedServerEvents.mock.calls[0];
+        App.mainWindow = { id: 'rebuilt' };
+        expect(getWindow()).toEqual({ id: 'rebuilt' });
+        delete App.mainWindow;
+    });
+
+    it('says a phone’s server that could not start, and goes on', async () => {
+        const deferred = require('./deferred-events');
+        const hosted = require('../services/hosted-server.service');
+        const { store } = require('../services/store.service');
+        const said = jest.spyOn(console, 'error').mockImplementation();
+        const failure = new Error('no process');
+        store.get.mockReturnValueOnce(true);
+        hosted.restoreHostedServer.mockRejectedValueOnce(failure);
+
+        deferred.bootstrapDeferredEvents();
+        await expect(
+            deferred.finishStartupAfterFirstLoad()
+        ).resolves.toBeUndefined();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(said).toHaveBeenCalledWith(
+            "The phone's server could not start:",
+            failure
+        );
+        said.mockRestore();
+    });
+
+    it('starts no phone’s server on a PC that does not share its library, its commands there all the same; the quit stops it first', () => {
+        const deferred = require('./deferred-events');
+        const hosted = require('../services/hosted-server.service');
+        const {
+            databaseWorkerClient,
+        } = require('../services/database-worker-client');
+
+        deferred.bootstrapDeferredEvents();
+        expect(hosted.registerHostedServerEvents).toHaveBeenCalledTimes(1);
+        expect(hosted.restoreHostedServer).not.toHaveBeenCalled();
+        expect(hosted.stopHostedServerOnQuit).not.toHaveBeenCalled();
+
+        deferred.shutdownDeferredServices();
+        expect(hosted.stopHostedServerOnQuit).toHaveBeenCalledTimes(1);
+        expect(
+            hosted.stopHostedServerOnQuit.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
+        );
+    });
+
+    it('opens on the PC the connection the app’s own page wants ahead of a film, no other (idea 172)', () => {
+        const deferred = require('./deferred-events');
+        const { defaultSession } = require('electron').session;
+        deferred.bootstrapDeferredEvents();
+
+        expect(defaultSession.on).toHaveBeenCalledTimes(1);
+        const [event, wanted] = defaultSession.on.mock.calls[0];
+        expect(event).toBe('preconnect');
+        const page = { parent: null };
+        wanted({}, 'http://x.example/', true, page);
+        // What a trailer's frame hints at, a page gone since, a request
+        // without credentials (no connection of ours would serve it).
+        wanted({}, 'http://trailer.example/', true, { parent: page });
+        wanted({}, 'http://gone.example/', true, null);
+        wanted({}, 'http://channel.example/', false, page);
+        expect(defaultSession.preconnect.mock.calls).toEqual([
+            [{ url: 'http://x.example/' }],
+        ]);
     });
 
     it('starts, stops and waits for no MPV or VLC: those players left Aurora (3R-LECTEURS-P18F-2-3)', () => {
@@ -383,9 +568,10 @@ describe('deferred startup without automatic updates', () => {
         );
     });
 
-    it('starts the fill of the series list backdrops once the database is ready, and stops it before the worker at quit (C158 a)', async () => {
+    it('starts the fill of the series list backdrops (C158 a) and the search of the moved pictures (idea 55) once the database is ready, and stops them before the worker at quit', async () => {
         const deferred = require('./deferred-events');
         const fill = require('../services/series-backdrop-fill.instance');
+        const pictures = require('../services/moved-pictures.instance');
         const { initDatabase } = require('../database/connection');
         const {
             databaseWorkerClient,
@@ -398,6 +584,10 @@ describe('deferred startup without automatic updates', () => {
         expect(
             fill.startSeriesBackdropFill.mock.invocationCallOrder[0]
         ).toBeGreaterThan(initDatabase.mock.invocationCallOrder[0]);
+        expect(pictures.startMovedPictures).toHaveBeenCalledTimes(1);
+        expect(
+            pictures.startMovedPictures.mock.invocationCallOrder[0]
+        ).toBeGreaterThan(initDatabase.mock.invocationCallOrder[0]);
 
         fill.stopSeriesBackdropFill.mockClear();
         databaseWorkerClient.shutdown.mockClear();
@@ -405,6 +595,12 @@ describe('deferred startup without automatic updates', () => {
         expect(fill.stopSeriesBackdropFill).toHaveBeenCalledTimes(1);
         expect(
             fill.stopSeriesBackdropFill.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
+        );
+        expect(pictures.stopMovedPictures).toHaveBeenCalledTimes(1);
+        expect(
+            pictures.stopMovedPictures.mock.invocationCallOrder[0]
         ).toBeLessThan(
             databaseWorkerClient.shutdown.mock.invocationCallOrder[0]
         );
@@ -529,6 +725,35 @@ describe('deferred startup without automatic updates', () => {
         ).toBeGreaterThan(
             downloads.resetStaleDownloads.mock.invocationCallOrder[0]
         );
+    });
+
+    it('ends a move the last session left half-done once the downloads are reset, never waited for (idea 145)', async () => {
+        const deferred = require('./deferred-events');
+        const downloads = require('../events/database/downloads.events');
+        const {
+            settleLeftMoves,
+        } = require('../events/database/download-relocate-journal');
+        const logged = jest.spyOn(console, 'error').mockImplementation();
+        downloads.resetStaleDownloads.mockClear();
+        settleLeftMoves.mockClear();
+
+        // A sleeping disk: it answers later, or never.
+        settleLeftMoves.mockReturnValueOnce(new Promise(() => undefined));
+        await deferred.finishStartupAfterFirstLoad();
+        expect(settleLeftMoves).toHaveBeenCalledTimes(1);
+        expect(settleLeftMoves.mock.invocationCallOrder[0]).toBeGreaterThan(
+            downloads.resetStaleDownloads.mock.invocationCallOrder[0]
+        );
+
+        // A disk unplugged since: said, and the start goes on.
+        settleLeftMoves.mockRejectedValueOnce(new Error('unplugged'));
+        await deferred.finishStartupAfterFirstLoad();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(logged).toHaveBeenCalledWith(
+            '[Downloads] A cut move could not be ended:',
+            expect.objectContaining({ message: 'unplugged' })
+        );
+        logged.mockRestore();
     });
 
     it('a base that could not be opened: no rebuilt box, no weekly check (4-24 c)', async () => {

@@ -11,7 +11,6 @@ import {
     TEST_PLAYLIST,
     waitForCondition,
 } from './with-content.feature.spec-helpers';
-import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { RELOAD_RETRY_MS } from './xtream-read-with-one-retry';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
@@ -24,6 +23,9 @@ jest.mock('@iptvnator/portal/shared/util', () => ({
 }));
 
 type ContentType = 'live' | 'movie' | 'series';
+const scope = globalThis as unknown as {
+    requestIdleCallback?: () => number;
+};
 
 const TestContentStore = createContentTestStore(() =>
     Promise.resolve('active' as PortalStatusType)
@@ -48,6 +50,13 @@ describe('withContent catalog reloads', () => {
 
     beforeEach(() => {
         localStorage.clear();
+        // The rows these cases publish have their names and titles worked out
+        // in the app's idle moments. jsdom has none, and that work would fall
+        // on timers instead: a slice started before a case's fake timers, or
+        // by the case before, would count among its pending ones. Held here,
+        // it never runs (3R-SPECS-5S-WITH-CONTENT-RELOAD-F5,
+        // 3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2).
+        scope.requestIdleCallback = () => 0;
         dataSource = {
             getCategories: jest.fn().mockResolvedValue([]),
             getCachedCategories: jest.fn().mockResolvedValue([]),
@@ -89,13 +98,7 @@ describe('withContent catalog reloads', () => {
     });
 
     afterEach(() => {
-        // A test that publishes live rows starts reading their names ahead,
-        // a slice per idle moment on real timers here; left running, its
-        // next slice fires in the following test, on that test's fake
-        // timers, and counts as one of its pending timers. A newer (empty)
-        // list stops it, whatever the environment's pace
-        // (3R-SPECS-5S-WITH-CONTENT-RELOAD-F5).
-        readChannelNamesAhead([]);
+        delete scope.requestIdleCallback;
         jest.restoreAllMocks();
         jest.useRealTimers();
         localStorage.clear();
@@ -108,18 +111,6 @@ describe('withContent catalog reloads', () => {
         consoleError.mock.calls.filter((call) =>
             call.some((arg: unknown) => String(arg).includes(text))
         ).length;
-    /**
-     * Fake timers from here on. The live rows published so far started their
-     * names' reading ahead on real timers: a slice of it landing once the
-     * timers are fake leaves its next slice among this case's pending timers,
-     * or not, depending on the case that ran before
-     * (3O-MELANGE-15-SUITES-DEPENDENT-ORDRE-F2, red under --seed=7). A newer
-     * (empty) list stops it first, as the afterEach does.
-     */
-    const useFakeTimersFromHere = (): void => {
-        readChannelNamesAhead([]);
-        jest.useFakeTimers();
-    };
 
     // The parental lock left Aurora (Hugo, 17 Nov 2026 at 03:19): nothing
     // withholds the whole catalog any more; a reload's guard still drops a
@@ -142,6 +133,50 @@ describe('withContent catalog reloads', () => {
         expect(store.liveStreams()).toEqual([{ xtream_id: 2 }]);
         await store.reloadCategories();
         expect(store.liveCategories()).toEqual([{ category_id: 'y' }]);
+
+        // Read again as they were (the day's update, for a title added
+        // elsewhere): the very lists shown stay, so nothing is worked out nor
+        // drawn again (5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3).
+        const reads = (...rows: [number, string][]) =>
+            dataSource.getContent.mockImplementation(async () =>
+                rows.map(([id, title]) => ({ id, title }))
+            );
+        dataSource.getCategories.mockImplementation(async () => [
+            { category_id: 'y' },
+        ]);
+        reads([1, 'Dune'], [2, 'Up'], [3, 'Heat']);
+        await store.reloadCachedContent();
+        const lists = () => [
+            store.liveCategories(),
+            store.vodCategories(),
+            store.serialCategories(),
+            store.liveStreams(),
+            store.vodStreams(),
+            store.serialStreams(),
+        ];
+        const shown: unknown[] = lists();
+        await store.reloadCategories();
+        await store.reloadCachedContent();
+        expect(lists().map((list, i) => list === shown[i])).toEqual(
+            shown.map(() => true)
+        );
+
+        // One title added on top, one renamed, one gone: the other stays the
+        // row it was.
+        const films = store.vodStreams();
+        reads([4, 'Alien'], [1, 'Dune'], [2, 'Up (2009)']);
+        await store.reloadCachedContent();
+        expect(store.vodStreams()).toEqual([
+            { id: 4, title: 'Alien' },
+            { id: 1, title: 'Dune' },
+            { id: 2, title: 'Up (2009)' },
+        ]);
+        expect(store.vodStreams().map((row) => films.indexOf(row))).toEqual([
+            -1, 0, -1,
+        ]);
+        reads([4, 'Alien']);
+        await store.reloadCachedContent();
+        expect(store.vodStreams()).toEqual([{ id: 4, title: 'Alien' }]);
     });
 
     it('withholds rows published by a hydration a reload request overtook and reloads them afterwards', async () => {
@@ -234,7 +269,7 @@ describe('withContent catalog reloads', () => {
         await store.reloadCategories();
         expect(store.liveCategories()).toEqual([{ category_id: 'x' }]);
 
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getCategories.mockClear();
         dataSource.getCategories.mockRejectedValue(new Error('db'));
         const consoleError = jest
@@ -265,7 +300,7 @@ describe('withContent catalog reloads', () => {
         await store.reloadCategories();
         patchState(unprotected(store), { vodCategoriesPlaylistId: null });
 
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getCategories.mockClear();
         dataSource.getCategories
             .mockRejectedValueOnce(new Error('db'))
@@ -306,7 +341,7 @@ describe('withContent catalog reloads', () => {
         dataSource.getCategories.mockResolvedValue([{ category_id: 'x' }]);
         await store.reloadCategories();
 
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getCategories.mockClear();
         dataSource.getCategories.mockRejectedValue(new Error('db'));
         const consoleError = jest
@@ -344,7 +379,7 @@ describe('withContent catalog reloads', () => {
         dataSource.getCategories.mockResolvedValue([{ category_id: 'x' }]);
         await store.reloadCategories();
 
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getCategories.mockClear();
         dataSource.getCategories.mockRejectedValue(new Error('db'));
         const consoleError = jest
@@ -384,7 +419,7 @@ describe('withContent catalog reloads', () => {
         dataSource.getCategories.mockResolvedValue([{ category_id: 'x' }]);
         await store.reloadCategories();
 
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getCategories.mockClear();
         dataSource.getCategories
             .mockRejectedValueOnce(new Error('db'))
@@ -437,7 +472,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -481,7 +516,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -550,7 +585,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -604,7 +639,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -659,7 +694,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -700,7 +735,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -744,7 +779,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -794,7 +829,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -845,7 +880,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -901,7 +936,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
         const consoleError = jest
             .spyOn(console, 'error')
@@ -959,7 +994,7 @@ describe('withContent catalog reloads', () => {
             vod: 'ready',
             series: 'ready',
         });
-        useFakeTimersFromHere();
+        jest.useFakeTimers();
         dataSource.getContent.mockClear();
 
         const live = createDeferred<unknown[]>();

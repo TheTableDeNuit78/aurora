@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -66,6 +66,10 @@ export class PlaylistRefreshActionService {
         );
     }
     readonly isRefreshing = signal(false);
+    /** Any refresh he asked for, the accounts page's too (idea 111). */
+    readonly isWorking = computed(
+        () => this.isRefreshing() || this.xtreamRefreshFlow.isWorking()
+    );
     readonly refreshPreparation = this.refreshPreparationState.asReadonly();
 
     canRefresh(playlist: PlaylistMeta | null): boolean {

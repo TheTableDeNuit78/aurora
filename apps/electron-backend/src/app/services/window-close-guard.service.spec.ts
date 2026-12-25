@@ -192,7 +192,7 @@ describe('WindowCloseGuard', () => {
         expect(app.quit).not.toHaveBeenCalled();
     });
 
-    it('ignores a cancellation citing an older interception', () => {
+    it('escalates a pending close to a quit when the user quits mid-decision, ignoring a cancellation citing an older interception', () => {
         // Stay's cancel raced a fresh Cmd+Q: the late cancellation must not
         // wipe the newer quit intent, or Save on the follow-up dialog would
         // downgrade the quit to a plain window close.
@@ -231,19 +231,6 @@ describe('WindowCloseGuard', () => {
         // would then close only the window and leave the app running.
         app.fireBeforeQuit();
         win.fireClose();
-        win.fireClose();
-
-        guard.confirmClose();
-
-        expect(app.quit).toHaveBeenCalledTimes(1);
-        expect(win.close).not.toHaveBeenCalled();
-    });
-
-    it('escalates a pending close to a quit when the user quits mid-decision', () => {
-        const { app, guard, win } = createArmedGuard();
-
-        win.fireClose();
-        app.fireBeforeQuit();
         win.fireClose();
 
         guard.confirmClose();

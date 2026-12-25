@@ -23,6 +23,15 @@ do not reach global player shortcuts. Descendant controls retain their native
 keys and Tab order. Entering watch still scrolls to the top; Back and saved
 catalog scroll positions retain the existing navigation contract below.
 
+On a PC, a series' sheet that opens with its episodes builds the rows its
+window can show, keeps the place of the others so the shell already scrolls
+over the whole season, and builds them after the first image, a few an image
+(`season-container/season-first-rows.ts`). While TMDB has not answered yet, it
+builds the waiting rows of that window alone, the others only once the reader
+scrolls or the window changes; the rows that replace them come the same way.
+A season chosen later starts with as many rows as the one before it had. The
+grid and a phone held upright come all at once.
+
 Xtream Movies catalog snapshots include the watch-status filter alongside
 category, query, sort and minimum rating. Changing the status resets the render
 window and scroll; a detail round trip restores only the matching snapshot,
@@ -192,7 +201,20 @@ recordings (C125).
   detail live in `window.history.state` (`collectionViewState` /
   `openCollectionDetailItem`); packaged renderer reload recovery carries only
   the validated tab/scope into the new document (see
-  [Workspace Shell](./workspace-shell.md)).
+  [Workspace Shell](./workspace-shell.md)). A click on the collection's own tab
+  while that detail is open gives the list back
+  (`unified-collection-tab-return.ts`): one step back when the entry says the
+  list is right behind it (`collectionDetailOverList`), in place otherwise. A
+  page the mini-player keeps aside answers neither the router nor `popstate`:
+  the entry is another page's, and closing its detail would stop the picture.
+  Brought back by "Enlarge" (the player already `full`), it shows that detail;
+  brought back any other way (its tab, a link, Back), it shows what the entry
+  says — the list, that detail or another; a player not shown there stays small.
+  Closing that detail while its player plays (or waits in pause) leaves no
+  route, so the page itself keeps the sheet aside, alive and out of the
+  document, behind the mini-player (`unified-collection-sheet-aside.ts`,
+  `MiniPlayerService.leaveInPlace`): "Enlarge" or the same title shows it
+  again, the ✕ or another player destroys it.
   Re-navigating starts a stateless entry, which
   reopened the collection on its default `live` tab and left the portal page
   one browser Back away. The marker carries the handed-off item's identity

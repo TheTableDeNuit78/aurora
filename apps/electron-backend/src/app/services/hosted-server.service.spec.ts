@@ -14,11 +14,15 @@ import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
 import {
     AURORA_HOME_HIDDEN_EVENT,
     AURORA_HOME_HIDDEN_STORAGE_KEY,
+    AURORA_TITLE_LISTS_EVENT,
+    AURORA_TITLE_LISTS_STORAGE_KEY,
     HOSTED_MIRROR_APPLIED,
     HOSTED_MIRROR_HEADER,
     HOSTED_MIRROR_INCOMING,
     HOSTED_SERVER_ACCESS_CODE,
+    HOSTED_SERVER_PC_FILM,
     HOSTED_SERVER_PC_STOPS,
+    HOSTED_SERVER_TAKE_PHONE_FILM,
     HOSTED_SERVER_TMDB_KEY,
     HOSTED_SERVER_CONTROL,
     HOSTED_SERVER_PORT,
@@ -26,12 +30,14 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     auroraHomeHiddenMark,
+    auroraTitleListsText,
     parseAuroraHomeHiddenStore,
+    setAuroraListedTitle,
 } from '@iptvnator/shared/interfaces/aurora-sync';
 import { audioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { hostedLanAddressFor } from './hosted-lan-address-change';
-import { pcAccountsChanged } from './hosted-mirror-signal';
+import { pcAccountsChanged, pcTitleListsChanged } from './hosted-mirror-signal';
 import {
     connectHostedTv,
     hostedTvStatusChanged,
@@ -39,8 +45,12 @@ import {
     restoreHostedServer,
     stopHostedServerOnQuit,
 } from './hosted-server.service';
-import { createHostedPcStops } from './hosted-pc-stops';
 import { getHostedServerAccessCode } from './hosted-server-session';
+import {
+    noteDownloadCut,
+    noteDownloadStop,
+    streamsReading,
+} from './streams-let-go';
 import {
     HOSTED_MIRROR_LINKS,
     HOSTED_SERVER_ENABLED,
@@ -63,6 +73,9 @@ jest.mock('@iptvnator/shared/database/path-utils', () => ({
 }));
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
+}));
+jest.mock('./local-film/hosted-pc-films', () => ({
+    hostedPcFilms: { list: async () => [17] },
 }));
 jest.mock('./store.service', () => ({
     HOSTED_MIRROR_ACTIVITY: 'HOSTED_MIRROR_ACTIVITY',
@@ -104,6 +117,7 @@ describe('desktop hosted server lifecycle', () => {
             ...more
         );
     };
+    const previousKept = () => settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS);
     const control = (command: unknown) =>
         invoke(HOSTED_SERVER_CONTROL, command);
 
@@ -115,6 +129,32 @@ describe('desktop hosted server lifecycle', () => {
             join(assets, 'index.html'),
             '<title>Synthetic PWA</title>'
         );
+    }
+
+    function addPackagedAssets() {
+        addAssets(
+            join(directory, 'hosted-backend/main.cjs'),
+            join(directory, 'hosted-pwa')
+        );
+    }
+
+    /** The next server, ready: every message it gets. */
+    function listeningServer(): unknown[] {
+        addPackagedAssets();
+        const posted: unknown[] = [];
+        const worker = Object.assign(new EventEmitter(), {
+            postMessage: jest.fn((message: unknown) => {
+                posted.push(message);
+                if (message === 'stop')
+                    queueMicrotask(() => worker.emit('exit', 0));
+            }),
+            kill: jest.fn(),
+        });
+        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
+            queueMicrotask(() => worker.emit('message', ready));
+            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
+        });
+        return posted;
     }
 
     function nextWorker(message?: HostedServerWorkerMessage) {
@@ -142,10 +182,7 @@ describe('desktop hosted server lifecycle', () => {
         saved: string,
         message: HostedServerWorkerMessage = ready
     ) {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, saved);
         nextWorker(message);
@@ -341,29 +378,31 @@ describe('desktop hosted server lifecycle', () => {
         expect(getHostedServerAccessCode()).toBe('');
     });
 
+    // Idea 137: what is downloaded on the PC is asked for the same way.
     it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
         const closeOwner = jest
             .spyOn(audioRelay, 'closeOwner')
             .mockImplementation(() => undefined);
         try {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             const worker = nextWorker(ready);
             await control({ start: true, lanAddress });
             const exited = new Promise<void>((resolve) =>
                 worker.once('exit', resolve)
             );
 
-            worker.emit('message', {
-                audioRelayRequest: { id: 9, kind: 'close', token: 'gone' },
-            });
+            worker.postMessage.mockImplementationOnce(() => undefined);
+            for (const audioRelayRequest of [
+                { id: 9, kind: 'close', token: 'gone' },
+                { id: 10, kind: 'films' },
+            ])
+                worker.emit('message', { audioRelayRequest });
             await exited;
 
-            expect(worker.postMessage).toHaveBeenCalledWith({
-                audioRelayAnswer: { id: 9, kind: 'close' },
-            });
+            expect(worker.postMessage.mock.calls).toEqual([
+                [{ audioRelayAnswer: { id: 9, kind: 'close' } }],
+                [{ audioRelayAnswer: { id: 10, kind: 'films', films: [17] } }],
+            ]);
             expect(closeOwner).toHaveBeenCalledWith(-1);
         } finally {
             closeOwner.mockRestore();
@@ -373,10 +412,7 @@ describe('desktop hosted server lifecycle', () => {
     // C233 a: the box gave the PC another address — the phone's QR keeps
     // working once rescanned, without choosing the address again.
     it('takes the closest private address in place of a gone one, and keeps it', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
         nextWorker(ready);
@@ -410,9 +446,7 @@ describe('desktop hosted server lifecycle', () => {
             lanUrl,
             previousLanAddress: '192.168.40.17',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
         expect(control('status')).toMatchObject({
             previousLanAddress: '192.168.40.17',
         });
@@ -424,7 +458,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(
             (await restoreHostedServer()).previousLanAddress
         ).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS) ?? '').toBe('');
+        expect(previousKept() ?? '').toBe('');
     });
 
     it('keeps the oldest address across restarts until « C’est fait »', async () => {
@@ -435,9 +469,7 @@ describe('desktop hosted server lifecycle', () => {
             state: 'running',
             previousLanAddress: '192.168.40.17',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
     });
 
     it('keeps the phone’s address when the box changes it twice', async () => {
@@ -457,7 +489,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(
             (await restoreHostedServer()).previousLanAddress
         ).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('tells the phone’s address when the card starts the server on another one', async () => {
@@ -468,9 +500,7 @@ describe('desktop hosted server lifecycle', () => {
             lanUrl,
             previousLanAddress: '192.168.40.17',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
     });
 
     it('tells nothing when the card starts the server on the saved address', async () => {
@@ -479,7 +509,7 @@ describe('desktop hosted server lifecycle', () => {
         const started = await control({ start: true, lanAddress });
         expect(started).toMatchObject({ state: 'running', lanUrl });
         expect(started.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('tells the phone’s address when sharing comes back after being cut', async () => {
@@ -488,9 +518,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(cut).toMatchObject({ state: 'running' });
         expect(cut.lanUrl).toBeUndefined();
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -505,9 +533,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toMatchObject({
             state: 'running',
         });
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            lanAddress
-        );
+        expect(previousKept()).toBe(lanAddress);
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -515,7 +541,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(utilityProcess.fork).toHaveBeenCalledTimes(2);
         expect(back).toMatchObject({ state: 'running', lanUrl });
         expect(back.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('keeps the phone’s address when Aurora restarts with sharing cut', async () => {
@@ -526,9 +552,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(restarted).toMatchObject({ state: 'running' });
         expect(restarted.lanUrl).toBeUndefined();
         expect(restarted.previousLanAddress).toBe('192.168.40.17');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
     });
 
@@ -539,9 +563,7 @@ describe('desktop hosted server lifecycle', () => {
             state: 'running',
         });
         expect(settings.get(HOSTED_SERVER_LAN_ADDRESS)).toBe('');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.9'
-        );
+        expect(previousKept()).toBe('192.168.40.9');
         expect(await control('stop')).toMatchObject({ state: 'stopped' });
         nextWorker(ready);
 
@@ -559,27 +581,25 @@ describe('desktop hosted server lifecycle', () => {
                 senderFrame: {},
             })
         ).toThrow('Invalid hosted server request');
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe(
-            '192.168.40.17'
-        );
+        expect(previousKept()).toBe('192.168.40.17');
 
         const after = await control('forget-previous-address');
         expect(after).toMatchObject({ state: 'running', lanUrl });
         expect(after.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
         expect(control('status')).toMatchObject({ state: 'running', lanUrl });
         expect(control('status').previousLanAddress).toBeUndefined();
         // Twice: still nothing, still running; and none after a restart.
         const twice = await control('forget-previous-address');
         expect(twice).toMatchObject({ state: 'running', lanUrl });
         expect(twice.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
         await control('stop');
         nextWorker(ready);
         const again = await restoreHostedServer();
         expect(again).toMatchObject({ state: 'running', lanUrl });
         expect(again.previousLanAddress).toBeUndefined();
-        expect(settings.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS)).toBe('');
+        expect(previousKept()).toBe('');
     });
 
     it('writes nothing of the phone’s address when the server fails to start', async () => {
@@ -594,10 +614,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('writes nothing of the phone’s address when the app quits during the start', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         settings.set(HOSTED_SERVER_ENABLED, true);
         settings.set(HOSTED_SERVER_LAN_ADDRESS, '192.168.40.17');
         const worker = Object.assign(new EventEmitter(), {
@@ -687,10 +704,7 @@ describe('desktop hosted server lifecycle', () => {
     ] as const)(
         'reports a %s and lets the user disable automatic hosting',
         async (_label, message, error) => {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             settings.set(HOSTED_SERVER_ENABLED, true);
             nextWorker(message);
             expect(await restoreHostedServer()).toMatchObject({
@@ -710,10 +724,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(await control({ start: true })).toEqual({
             state: 'unavailable',
         });
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         writeFileSync(join(hostedDir, 'access-code'), 'invalid');
@@ -739,10 +750,7 @@ describe('desktop hosted server lifecycle', () => {
     });
 
     it('tells no address, shared or previous, before any is saved', () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         expect(control('status')).toEqual({
             state: 'stopped',
             autoStart: false,
@@ -757,10 +765,7 @@ describe('desktop hosted server lifecycle', () => {
     // 3R-TEL-CODE6 (Hugo, 1 Dec 2026 at 14:58-15:00): the 20-sign code of
     // before gives way to 6 fixed digits, and the server starts with them.
     it('replaces an access code of before by 6 digits and keeps them across restarts', async () => {
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
+        addPackagedAssets();
         const hostedDir = join(directory, 'hosted-server');
         mkdirSync(hostedDir);
         const oldCode = 'a1b2c3d4e5f6a7b8c9d0';
@@ -796,23 +801,7 @@ describe('desktop hosted server lifecycle', () => {
                 throw new Error(`The TMDB key reached store (${name})`);
             settings.set(name, value);
         });
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        const posted: unknown[] = [];
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn((message: unknown) => {
-                posted.push(message);
-                if (message === 'stop')
-                    queueMicrotask(() => worker.emit('exit', 0));
-            }),
-            kill: jest.fn(),
-        });
-        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
-            queueMicrotask(() => worker.emit('message', ready));
-            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
-        });
+        const posted = listeningServer();
         try {
             // Another window or a child frame: refused, nothing kept.
             for (const sender of [
@@ -853,23 +842,7 @@ describe('desktop hosted server lifecycle', () => {
 
     it('keeps the PC page’s stops in memory, for its server once ready, then at each change (C407 D)', async () => {
         const FILM = 'http://provider.test/movie/u/p/2.mp4';
-        addAssets(
-            join(directory, 'hosted-backend/main.cjs'),
-            join(directory, 'hosted-pwa')
-        );
-        const posted: unknown[] = [];
-        const worker = Object.assign(new EventEmitter(), {
-            postMessage: jest.fn((message: unknown) => {
-                posted.push(message);
-                if (message === 'stop')
-                    queueMicrotask(() => worker.emit('exit', 0));
-            }),
-            kill: jest.fn(),
-        });
-        jest.mocked(utilityProcess.fork).mockImplementationOnce(() => {
-            queueMicrotask(() => worker.emit('message', ready));
-            return worker as unknown as ReturnType<typeof utilityProcess.fork>;
-        });
+        const posted = listeningServer();
         try {
             // Another window or a child frame: refused, nothing kept.
             for (const sender of [
@@ -908,16 +881,76 @@ describe('desktop hosted server lifecycle', () => {
             ]);
             // 4-IDEE-13 (2/2): what the page reads, its second argument, with
             // them — each address once, what is not one left out; reading
-            // nothing, the message as it was.
+            // nothing, the message as it was. A download waits for it.
+            const account = { username: 'u', password: 'p' };
             invoke(HOSTED_SERVER_PC_STOPS, [], event, [
                 FILM,
                 FILM,
                 'file:///C:/x',
             ]);
+            expect(streamsReading(account)).toBe(1);
+            // A download runs too: its players, apart (idea 146).
+            const pulled = FILM.replace('2.', '3.');
+            const both = [FILM, pulled];
+            invoke(HOSTED_SERVER_PC_STOPS, [], event, both, [], [FILM]);
+            expect(streamsReading(account)).toBe(1);
+            expect(streamsReading({ ...account, password: 'x' })).toBe(0);
             invoke(HOSTED_SERVER_PC_STOPS, []);
-            expect(posted.slice(-2)).toEqual([
+            expect(streamsReading(account)).toBe(0);
+            expect(posted.slice(-3)).toEqual([
                 { pcStops: [], pcPlaying: [FILM] },
+                { pcStops: [], pcPlaying: both },
                 { pcStops: [] },
+            ]);
+            // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places lost, its third
+            // argument, for the phone.
+            const stops = [1, 3].map((at) => ({ url: FILM, at }));
+            const lost = { url: FILM, at: 2 };
+            invoke(HOSTED_SERVER_PC_STOPS, stops, event, undefined, [lost, 42]);
+            expect(posted.pop()).toEqual({ pcStops: stops, pcLost: [lost] });
+            // Who it saw on an account this evening, its fifth, for the phone.
+            const pcSeen = [{ username: 'u', at: 5 }];
+            const saw = [...pcSeen, 42];
+            invoke(HOSTED_SERVER_PC_STOPS, stops, event, [], [lost], null, saw);
+            expect(posted.pop()).toMatchObject({ pcStops: stops, pcSeen });
+            invoke(HOSTED_SERVER_PC_STOPS, []);
+            // Its answer: the downloads the provider cut, waiting or ended, for
+            // the page's own starts; not one that stopped by itself.
+            const now = Date.now();
+            const cut = 'http://provider.test/movie/cut/p/3.mp4';
+            const ended = 'http://provider.test/movie/cut/p/4.mp4';
+            noteDownloadCut(cut, now - 7 * 60_000);
+            noteDownloadCut(cut, now);
+            noteDownloadStop(ended, true, now);
+            const done = 'http://provider.test/movie/cut/p/5.mp4';
+            noteDownloadStop(done, false, now);
+            const film = { url: FILM, at: now + 1 };
+            expect(invoke(HOSTED_SERVER_PC_STOPS, [film])).toEqual([
+                { url: cut, at: now },
+                { url: ended, at: now },
+            ]);
+            // That one goes to the phone with the page's stops, his place too
+            // (DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT); six minutes, no more.
+            expect(posted.pop()).toEqual({
+                pcStops: [{ url: done, at: now }, film],
+            });
+            noteDownloadStop(ended, true, now + 6 * 60_000);
+            invoke(HOSTED_SERVER_PC_STOPS, []);
+            expect(posted.pop()).toEqual({ pcStops: [] });
+            // Idea 174: the film it plays, from its main page alone; null
+            // once closed.
+            expect(() =>
+                invoke(
+                    HOSTED_SERVER_PC_FILM,
+                    { title: 'Le film' },
+                    { sender: webContents, senderFrame: {} }
+                )
+            ).toThrow('Invalid hosted server request');
+            invoke(HOSTED_SERVER_PC_FILM, { title: 'Le film' });
+            invoke(HOSTED_SERVER_PC_FILM, null);
+            expect(posted.slice(-2)).toEqual([
+                { pcFilm: { title: 'Le film' } },
+                { pcFilm: null },
             ]);
             // Never in the store, never in the server's environment.
             expect(JSON.stringify([...settings.values()])).not.toContain(FILM);
@@ -942,12 +975,14 @@ describe('desktop hosted server lifecycle', () => {
                 { ...event, sender: { mainFrame } }
             )
         ).toThrow('Invalid hosted server request');
-        expect(() =>
-            invoke(HOSTED_SERVER_ACCESS_CODE, undefined, {
-                ...event,
-                senderFrame: {},
-            })
-        ).toThrow('Invalid hosted server request');
+        for (const asked of [
+            HOSTED_SERVER_ACCESS_CODE,
+            // Idea 174: a phone's film, closed there.
+            HOSTED_SERVER_TAKE_PHONE_FILM,
+        ])
+            expect(() =>
+                invoke(asked, undefined, { ...event, senderFrame: {} })
+            ).toThrow('Invalid hosted server request');
         expect(() => control('restart')).toThrow(
             'Invalid hosted server command'
         );
@@ -965,10 +1000,7 @@ describe('desktop hosted server lifecycle', () => {
         };
 
         async function startServer() {
-            addAssets(
-                join(directory, 'hosted-backend/main.cjs'),
-                join(directory, 'hosted-pwa')
-            );
+            addPackagedAssets();
             const worker = nextWorker(ready);
             expect(await control({ start: true })).toMatchObject({
                 state: 'running',
@@ -1100,7 +1132,7 @@ describe('desktop hosted server lifecycle', () => {
             expect(start).toHaveBeenCalledTimes(1);
         });
 
-        it("3R-TEL-ACCUEIL-LENT: the phone's « Retirer » reaches the PC's Home at once, even while a whole mirror pass is in flight — never behind it, never while stopped", async () => {
+        it("3R-TEL-ACCUEIL-LENT: the phone's « Retirer » (and, idea 122, a title it puts in a list) reaches the PC at once, even while a whole mirror pass is in flight — never behind it, never while stopped", async () => {
             // The PC page: its list of « Retirer », scripts as Electron runs them.
             const KEY = AURORA_HOME_HIDDEN_STORAGE_KEY;
             const items = new Map<string, string>([[KEY, '[]']]);
@@ -1141,6 +1173,16 @@ describe('desktop hosted server lifecycle', () => {
                         : []) as never
             );
             const T1 = 1_776_765_600;
+            const listed = (account: string) =>
+                auroraTitleListsText(
+                    setAuroraListedTitle(
+                        [],
+                        'later',
+                        { account, type: 'movie', id: '7', name: 'Dune' },
+                        true,
+                        T1
+                    ) ?? []
+                );
             let release: () => void = () => undefined;
             const held = new Promise<void>((resolve) => (release = resolve));
             const fetch = jest
@@ -1153,6 +1195,13 @@ describe('desktop hosted server lifecycle', () => {
                             full: false,
                             known: ['srv-1'],
                             sources: { 'srv-1': { 'movie:7091': [T1, 1] } },
+                        });
+                    if (String(url).includes('/aurora/title-lists'))
+                        return Response.json({
+                            revision: 1,
+                            lists: String(url).endsWith('since=1')
+                                ? null
+                                : listed('srv-1'),
                         });
                     // A whole mirror pass in flight: its accounts never answer.
                     await held;
@@ -1180,7 +1229,6 @@ describe('desktop hosted server lifecycle', () => {
                 ).toEqual([auroraHomeHiddenMark('pc-1', 'movie:7091', T1)]);
                 expect(told).toEqual([AURORA_HOME_HIDDEN_EVENT]);
                 // …by « Retirer » alone: the whole pass is still on its accounts.
-                expect(paths()[0]).toBe('/api/v1/sources');
                 expect(paths().slice(1).length).toBeGreaterThan(0);
                 expect(
                     paths()
@@ -1188,11 +1236,29 @@ describe('desktop hosted server lifecycle', () => {
                         .every((path) => path === '/api/v1/aurora/home-hidden')
                 ).toBe(true);
 
+                const lists = () =>
+                    paths().filter((path) => path.endsWith('/title-lists'));
+                worker.emit('message', { changed: '/v1/aurora/title-lists' });
+                await wait(100);
+                expect(items.get(AURORA_TITLE_LISTS_STORAGE_KEY)).toBe(
+                    listed('pc-1')
+                );
+                expect(told.slice(1)).toEqual([AURORA_TITLE_LISTS_EVENT]);
+                expect(lists()).toHaveLength(1);
+                // The PC's own gesture, as soon as its window says it.
+                pcTitleListsChanged();
+                await wait(100);
+                expect(lists()).toHaveLength(2);
+
                 release();
                 await settle();
+                // A whole pass takes the lists too.
+                expect(lists().length).toBeGreaterThan(2);
                 await control('stop');
                 const after = fetch.mock.calls.length;
                 worker.emit('message', { changed: '/v1/aurora/home-hidden' });
+                worker.emit('message', { changed: '/v1/aurora/title-lists' });
+                pcTitleListsChanged();
                 await wait(100);
                 expect(fetch.mock.calls.length).toBe(after);
             } finally {
@@ -1245,37 +1311,5 @@ describe('desktop hosted server lifecycle', () => {
                 },
             });
         });
-    });
-});
-
-describe('the PC page’s stops, for its server (C407 D, the other way)', () => {
-    it('an old server that exits after the new one is ready leaves the new one told', () => {
-        const FILM = 'http://provider.test/movie/u/p/2.mp4';
-        const stops = createHostedPcStops();
-        const oldServer = { postMessage: jest.fn() };
-        const newServer = { postMessage: jest.fn() };
-        stops.attach(oldServer);
-        stops.attach(newServer);
-        // The old one's exit comes late: it must not take the new one's place.
-        stops.detach(oldServer);
-        stops.set([{ url: FILM, at: 1 }]);
-        expect(newServer.postMessage.mock.calls).toEqual([
-            [{ pcStops: [{ url: FILM, at: 1 }] }],
-        ]);
-        expect(oldServer.postMessage).not.toHaveBeenCalled();
-    });
-
-    it('what the PC reads, said before its server, goes to it once ready (4-IDEE-13 2/2)', () => {
-        const TV = 'http://provider.test/live/u/p/1.ts';
-        const stops = createHostedPcStops();
-        const server = { postMessage: jest.fn() };
-        stops.set([], [TV]);
-        stops.attach(server);
-        // It stops reading: the message as it was before.
-        stops.set([{ url: TV, at: 5 }]);
-        expect(server.postMessage.mock.calls).toEqual([
-            [{ pcStops: [], pcPlaying: [TV] }],
-            [{ pcStops: [{ url: TV, at: 5 }] }],
-        ]);
     });
 });

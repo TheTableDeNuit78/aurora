@@ -1,6 +1,7 @@
 import {
     _electron as electron,
     APIRequestContext,
+    ConsoleMessage,
     ElectronApplication,
     expect,
     Locator,
@@ -30,6 +31,7 @@ import {
     prepareElectronApplication,
 } from './electron-process-lifecycle';
 import {
+    openAuroraOnceReady,
     waitForXtreamImportCompleted,
     xtreamPlaylistIdFromUrl,
 } from './xtream-import-wait';
@@ -2007,11 +2009,32 @@ export async function saveSourceDialog(
     page: Page,
     dialog: Locator
 ): Promise<void> {
-    await dialog
-        .locator('mat-dialog-actions')
-        .getByRole('button', { name: 'Save', exact: true })
-        .click();
-    await page.waitForSelector('mat-dialog-container', { state: 'detached' });
+    // Refused, the app keeps the dialog and says why in its console only: a
+    // plain wait ended on « still there after 30 s », its reason lost.
+    const refusals: string[] = [];
+    const hear = (message: ConsoleMessage) => {
+        if (message.type() === 'error')
+            refusals.push(message.text().slice(0, 300));
+    };
+    page.on('console', hear);
+    try {
+        await dialog
+            .locator('mat-dialog-actions')
+            .getByRole('button', { name: 'Save', exact: true })
+            .click();
+        await expect
+            .poll(
+                async () =>
+                    (await page.locator('mat-dialog-container').count()) === 0
+                        ? 'closed'
+                        : `still open: ${refusals.join(' | ')}`,
+                // The success message read next stays 3 s only.
+                { timeout: 30_000, intervals: [100] }
+            )
+            .toBe('closed');
+    } finally {
+        page.off('console', hear);
+    }
     await expectPlaylistUpdatedToast(page);
 }
 
@@ -2274,8 +2297,17 @@ export async function waitForXtreamImportToFinish(
     );
 
     if (!options?.cached) {
+        // An account already imported never shows the overlay: its page says
+        // the catalog is ready, and waiting for the overlay cost 5 s each time.
+        const catalogReady = page.locator(
+            '.xtream-route-content[data-xtream-catalog-ready="true"]'
+        );
         try {
-            await overlay.waitFor({ state: 'visible', timeout: 5000 });
+            await overlay
+                .or(catalogReady)
+                .filter({ visible: true })
+                .first()
+                .waitFor({ state: 'visible', timeout: 5000 });
         } catch {
             // The overlay may already be gone, or not shown yet: it appears only
             // once the portal has answered, so the import status decides below.
@@ -2286,6 +2318,7 @@ export async function waitForXtreamImportToFinish(
     if (playlistId) {
         await waitForXtreamImportCompleted(page, playlistId);
     }
+    await openAuroraOnceReady(page);
 
     if (options?.cached) {
         await expect(page.locator('.xtream-route-content')).toHaveAttribute(

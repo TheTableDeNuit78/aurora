@@ -73,6 +73,12 @@ export function listsOwnAudioTracks(video: HTMLVideoElement): boolean {
     return (video as { audioTracks?: unknown }).audioTracks !== undefined;
 }
 
+/** How many sound tracks the element lists; null: it cannot list them. */
+export function ownSoundTracks(video: HTMLVideoElement): number | null {
+    const { audioTracks } = video as { audioTracks?: { length?: number } };
+    return typeof audioTracks?.length === 'number' ? audioTracks.length : null;
+}
+
 /** What the film's sounds need of the relay (`HtmlVideoAudioRelay`). */
 export interface RelayFilmAudioHost {
     readonly video: HTMLVideoElement;
@@ -108,6 +114,7 @@ export function filmSubtitleLines(
         label: filmSubtitleLabel(track, locale),
         selected: track.index === wanted,
         ...(track.language ? { language: track.language } : {}),
+        ...(track.picture ? { picture: true } : {}),
     }));
 }
 
@@ -115,8 +122,10 @@ export function filmSubtitleLines(
 export class RelayFilmAudio {
     private url: string | null = null;
     private listed: readonly AudioRelayAudioTrack[] | null = null;
-    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: its text subtitles, by the same read. */
+    /** 3R-TEL-SOUS-TITRES-EMBLEE-F5: its subtitles, by the same read. */
     private subtitles: readonly AudioRelaySubtitleTrack[] | null = null;
+    /** Told with `subtitles`, read only beside an empty list of them. */
+    private pictures = false;
     /** The PC answered ⚙ for this film: never asked twice. */
     private answered = false;
     private subtitleWanted: number | null = null;
@@ -138,14 +147,29 @@ export class RelayFilmAudio {
         this.chosen = url ? rememberedFilmAudio(url) : 0;
     }
 
-    /** The film's text subtitles the PC read; null while unread. */
+    /** The film's subtitles the PC read; null while unread. */
     filmSubtitles(): readonly AudioRelaySubtitleTrack[] | null {
         return this.ownSounds() ? null : this.subtitles;
     }
 
-    /** The relay's opening told them too: ⚙ has nothing more to ask. */
-    takeSubtitles(tracks: readonly AudioRelaySubtitleTrack[]): void {
-        this.subtitles = tracks;
+    /** 3R-MENU-SOUS-TITRES-EN-IMAGE: what ⚙ says of a film with none to show. */
+    noSubtitleState(): 'none' | 'pictures' {
+        return this.pictures ? 'pictures' : 'none';
+    }
+
+    /**
+     * What the PC answered of them, to ⚙ or with the relay's opening: ⚙ has
+     * nothing more to ask then. Unread: what was known stays.
+     */
+    takeSubtitles(
+        answer: Pick<
+            AudioRelayFilmTracks,
+            'subtitleTracks' | 'pictureSubtitlesOnly'
+        >
+    ): void {
+        if (!answer.subtitleTracks) return;
+        this.subtitles = answer.subtitleTracks;
+        this.pictures = answer.pictureSubtitlesOnly === true;
     }
 
     /** ⚙'s lines of them before the relay; none while unread or relayed. */
@@ -220,7 +244,7 @@ export class RelayFilmAudio {
                 this.answered = true;
                 this.listed = answer.audioTracks;
                 // 3R-TEL-SOUS-TITRES-EMBLEE-F5: ⚙ names them at once.
-                this.subtitles = answer.subtitleTracks ?? this.subtitles;
+                this.takeSubtitles(answer);
             }
             host.onChange();
         };

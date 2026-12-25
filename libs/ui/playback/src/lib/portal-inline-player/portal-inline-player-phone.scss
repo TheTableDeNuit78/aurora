@@ -10,7 +10,9 @@
 // `TOUCH_PHONE_MEDIA`; turned, its `max-height: 499px` twin — and only under
 // `.player-shell--phone`, which the player sets on a phone
 // (`inline-player-phone.ts`): the PC does not change.
+@use '../player-controls/phone-notch' as notch;
 @use './player-lock' as lock;
+@use '../../../../styles/touch-zone';
 
 $phone-upright: '(hover: none) and (pointer: coarse) and (max-width: 699px)';
 $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
@@ -31,16 +33,19 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     }
 
     // The whole screen, black; the picture in the middle (the `<video>`
-    // keeps its own shape inside the full-screen box).
+    // keeps its own shape inside the full-screen box). Android's own bar at
+    // the bottom stays over the border: everything in the player is above it.
     .player-shell--phone {
         position: fixed;
         inset: 0;
         z-index: 100;
         display: block;
         margin: 0;
+        border-bottom: env(safe-area-inset-bottom, 0px) solid #000;
         background: #000;
         color: #eeeef2;
-        animation: player-shell-phone-in 250ms ease both;
+        animation: player-shell-phone-in 220ms
+            cubic-bezier(0.2, 0.7, 0.3, 1) -16ms both;
     }
 
     // The PC's header: its title moves to the top row, its buttons to the
@@ -101,7 +106,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         align-items: center;
         gap: 8px 12px;
         pointer-events: none;
-        transition: opacity 200ms ease-out;
+        transition: opacity 200ms ease-out -16ms;
     }
 
     .player-shell__phone-back,
@@ -119,8 +124,11 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         pointer-events: none;
     }
 
-    // ‹: a 44 px glass round (lecteur.html:348).
+    // ‹: a 44 px round (lecteur.html:348), dark enough without the mock-up’s blur:
+    // over a film, it was blurred again at each image (the mobile app, 3.20).
     .player-shell__phone-back {
+        @include touch-zone.zone;
+        position: relative;
         grid-area: back;
         box-sizing: border-box;
         display: grid;
@@ -132,8 +140,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
         border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 50%;
         color: #eeeef2;
-        background: rgba(20, 20, 28, 0.72);
-        backdrop-filter: blur(12px);
+        background: rgba(20, 20, 28, 0.84);
         cursor: pointer;
     }
 
@@ -202,7 +209,8 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
 // the upright block: a small phone matching both keeps one line.
 @media #{$phone-turned} {
     .player-shell__phone-top {
-        padding: 16px 20px 0;
+        padding: notch.clear(top, 16px) notch.clear(right, 20px) 0
+            notch.clear(left, 20px);
         grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas: 'back title corner';
     }

@@ -86,6 +86,32 @@ describe('ElectronStreamHeadersService', () => {
         expect(setUserAgent).not.toHaveBeenCalled();
     });
 
+    // 5-DIRECT-F5: a channel waited for an answer nothing depended on.
+    it('waits for nothing between two playbacks without a header', async () => {
+        const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+        // What the slot holds is not known before the first one.
+        await expect(service.apply(plain, PLAYER)).resolves.toBe(true);
+        expect(service.apply(plain, OTHER_PLAYER)).toBeNull();
+        // Told all the same: the slot has other owners (M3U).
+        expect(setUserAgent).toHaveBeenCalledTimes(2);
+
+        // The headers of the one before could still be there.
+        expect(service.apply(GATED_PLAYBACK, PLAYER)).not.toBeNull();
+        service.clear(PLAYER);
+        expect(service.apply(plain, OTHER_PLAYER)).not.toBeNull();
+        expect(service.apply(plain, PLAYER)).toBeNull();
+    });
+
+    it.each(['User-Agent', 'Referer', 'Origin', 'Cookie', 'Authorization'])(
+        'waits for its %s alone',
+        (name) => {
+            const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+            void service.apply(plain, PLAYER);
+            const gated = { ...plain, headers: { [name]: 'one' } };
+            expect(service.apply(gated, PLAYER)).not.toBeNull();
+        }
+    );
+
     it('extracts the full header set and scopes it to the stream URL', async () => {
         await expect(service.apply(GATED_PLAYBACK, PLAYER)).resolves.toBe(true);
 
@@ -164,7 +190,7 @@ describe('ElectronStreamHeadersService', () => {
         await expect(second).resolves.toBe(true);
     });
 
-    it('clears the override only while the caller still owns the slot', async () => {
+    it('clears the override only while the caller still owns the slot, and never twice', async () => {
         await service.apply(GATED_PLAYBACK, PLAYER);
         setUserAgent.mockClear();
 
@@ -179,6 +205,10 @@ describe('ElectronStreamHeadersService', () => {
             undefined,
             STREAM_URL
         );
+
+        setUserAgent.mockClear();
+        service.clear(PLAYER);
+        expect(setUserAgent).not.toHaveBeenCalled();
     });
 
     // 4b-1 — the channel of the PC's mini, started again from Favorites: one
@@ -201,15 +231,6 @@ describe('ElectronStreamHeadersService', () => {
             undefined,
             STREAM_URL
         );
-    });
-
-    it('does not clear twice for the same player', async () => {
-        await service.apply(GATED_PLAYBACK, PLAYER);
-        service.clear(PLAYER);
-        setUserAgent.mockClear();
-
-        service.clear(PLAYER);
-        expect(setUserAgent).not.toHaveBeenCalled();
     });
 
     it('resolves instead of throwing when the bridge rejects', async () => {

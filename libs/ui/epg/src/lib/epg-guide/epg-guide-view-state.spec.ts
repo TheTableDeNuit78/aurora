@@ -112,6 +112,41 @@ describe('EpgGuideViewState', () => {
         ]);
     });
 
+    // The lock of the cause (5-GUIDE-CHERCHER-REPLIE-TOUT-F6): each letter
+    // typed read and folded the name of every channel again.
+    it('reads each name once, ahead of the first letter, however many are typed', () => {
+        state = create();
+        let reads = 0;
+        const rows = ['Arte', 'Téva', 'TF1'].map((name) =>
+            Object.defineProperty(channel(name), 'name', {
+                get: () => {
+                    reads += 1;
+                    return name;
+                },
+            })
+        );
+        const type = (letters: string) => {
+            state.filter.set(letters);
+            return state.filterRows(rows, () => true).map((row) => row.id);
+        };
+        const page = globalThis as { requestIdleCallback?: unknown };
+        const before = page.requestIdleCallback;
+        page.requestIdleCallback = (
+            run: (deadline: { timeRemaining(): number }) => void
+        ) => run({ timeRemaining: () => 50 });
+        try {
+            expect(type('')).toEqual(['Arte', 'Téva', 'TF1']);
+            expect(reads).toBe(3);
+
+            expect(type('t')).toEqual(['Arte', 'Téva', 'TF1']);
+            expect(type('te')).toEqual(['Arte', 'Téva']);
+            expect(type('tev')).toEqual(['Téva']);
+            expect(reads).toBe(3);
+        } finally {
+            page.requestIdleCallback = before;
+        }
+    });
+
     it('steps the day and returns to today', () => {
         state = create();
         const today = state.dayKey();
@@ -121,6 +156,61 @@ describe('EpgGuideViewState', () => {
         expect(state.axis().dayKey).toBe(state.dayKey());
 
         state.goToToday();
+        expect(state.dayKey()).toBe(getTodayEpgDateKey());
+    });
+
+    // 5-GUIDE-ROUVRIR-PLEIN-F5: a guide kept built opens as a new one would.
+    it('opens anew on today and every channel, and shows the same minute as it was', () => {
+        jest.useFakeTimers({ now: new Date(2026, 8, 6, 12, 0, 10) });
+        const perStream = TestBed.runInInjectionContext(
+            () => new EpgGuideViewState(false)
+        );
+        try {
+            state = create();
+            const opened = state.nowMs();
+            for (const view of [state, perStream]) {
+                view.stepDay('next');
+                view.filter.set('tf1');
+                view.onlyWithEpg.set(true);
+                jest.setSystemTime(opened + 40_000);
+                view.openAnew();
+                expect(view.isToday()).toBe(true);
+                expect(view.filter()).toBe('');
+                expect(view.nowMs()).toBe(opened);
+            }
+            expect([state.onlyWithEpg(), perStream.onlyWithEpg()]).toEqual([
+                true,
+                false,
+            ]);
+            jest.setSystemTime(opened + 50_000);
+            state.goToToday();
+            expect(state.nowMs()).toBe(opened + 50_000);
+        } finally {
+            perStream.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    // Idea 57: the guide opened on a programme found on « À la télé ».
+    it('goes to a programme’s day and says where it starts, at the guide’s offset', () => {
+        state = create();
+        state.stepDay('next');
+        const tomorrow = state.dayKey();
+        const midnight = state.axis().startMs;
+        const program: EpgProgram = {
+            start: new Date(midnight - 30 * MINUTE_MS).toISOString(),
+            stop: new Date(midnight + 30 * MINUTE_MS).toISOString(),
+            channel: 'a',
+            title: 'Koh-Lanta',
+            desc: null,
+            category: null,
+        };
+        state.goToToday();
+
+        // Half past eleven tonight, one hour later: tomorrow, at 0:30.
+        expect(state.goToProgramme(program, 60)).toBeCloseTo(120, 5);
+        expect(state.dayKey()).toBe(tomorrow);
+        expect(state.goToProgramme(program, 0)).toBeGreaterThan(5000);
         expect(state.dayKey()).toBe(getTodayEpgDateKey());
     });
 
@@ -217,6 +307,22 @@ describe('EpgGuideViewState', () => {
         expect(state.visibleEndPx()).toBe(0);
         state.laneWidthPx.set(1092);
         expect(state.visibleEndPx()).toBe(1592);
+    });
+
+    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: the rows hold their words where it is.
+    it('keeps where the lane last rested while it slides', () => {
+        const state = create();
+        const lane = () => [
+            state.scrollLeft(),
+            state.restLeft(),
+            state.sliding(),
+        ];
+        state.putLane(500);
+        expect(lane()).toEqual([500, 500, false]);
+        state.putLane(540, true);
+        expect(lane()).toEqual([540, 500, true]);
+        state.putLane(620);
+        expect(lane()).toEqual([620, 620, false]);
     });
 
     it('stops its clock when destroyed', () => {

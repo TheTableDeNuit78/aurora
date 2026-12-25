@@ -4,12 +4,9 @@ const FILM = 'http://provider.test/movie/u/p/2.mp4';
 const TV = 'http://provider.test/live/u/p/1.ts';
 
 describe('createParentPcStops (C407 D, the other way)', () => {
-    it('none until the PC sends its stops', () => {
-        expect(createParentPcStops().stops()).toEqual([]);
-    });
-
-    it('takes the PC’s whole list each time, in place of the last', () => {
+    it('none until the PC sends its stops, then its whole list each time, in place of the last', () => {
         const pc = createParentPcStops();
+        expect(pc.stops()).toEqual([]);
         expect(pc.receive({ pcStops: [{ url: FILM, at: 5 }] })).toBe(true);
         expect(pc.stops()).toEqual([{ url: FILM, at: 5 }]);
         expect(
@@ -59,6 +56,26 @@ describe('createParentPcStops (C407 D, the other way)', () => {
         expect(pc.playing()).toEqual([]);
         pc.receive({ pcStops: [], pcPlaying: 'not a list' });
         expect(pc.playing()).toEqual([]);
+    });
+
+    it('takes the places the PC lost with its stops, and who it saw; absent, none (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () => {
+        const pc = createParentPcStops();
+        expect(pc.lost()).toEqual([]);
+        pc.receive({
+            pcStops: [],
+            pcLost: [{ url: FILM, at: 3 }, { url: 'file:///C:/x', at: 4 }, 42],
+        });
+        expect(pc.lost()).toEqual([{ url: FILM, at: 3 }]);
+        expect(pc.stops()).toEqual([]);
+        pc.receive({ pcStops: [] });
+        expect(pc.lost()).toEqual([]);
+        // And who the PC saw on an account this evening.
+        const seen = { username: 'u', at: 5 };
+        expect(pc.seen()).toEqual([]);
+        pc.receive({ pcStops: [], pcSeen: [seen, { username: 'u' }, 42] });
+        expect(pc.seen()).toEqual([seen]);
+        pc.receive({ pcStops: [] });
+        expect(pc.seen()).toEqual([]);
     });
 
     it('leaves the PC’s other messages to their readers, and keeps its list', () => {

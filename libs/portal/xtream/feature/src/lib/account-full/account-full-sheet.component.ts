@@ -10,6 +10,7 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { TranslatePipe } from '@ngx-translate/core';
+import { DIALOG_CLOSES_AT_ONCE } from '@iptvnator/ui/components/dialog-size';
 import type { AccountFullSheet } from './account-full';
 
 /** The dialog panel and its backdrop, styled by this component's sheet. */
@@ -71,6 +72,7 @@ export function accountFullDialogConfig(
     sheet: AccountFullSheet
 ): MatDialogConfig<AccountFullSheet> {
     return {
+        ...DIALOG_CLOSES_AT_ONCE,
         data: sheet,
         panelClass: ACCOUNT_FULL_PANEL,
         backdropClass: ACCOUNT_FULL_BACKDROP,

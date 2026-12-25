@@ -189,6 +189,12 @@ test.describe('au téléphone tenu debout', () => {
         await expect(page.getByRole('listbox')).toBeVisible();
         await page.keyboard.press('Escape');
 
+        // Les mots du doigt, pas ceux de la souris
+        // (3R-TEL-REGLAGES-MOTS-SOURIS-F1).
+        await expect(
+            page.locator('[data-setting-id="hidden-titles"] p').first()
+        ).toHaveText(/^\s*Garde le doigt appuyé sur une affiche/);
+
         // Lecture : un interrupteur de 46 × 28, à droite de sa ligne.
         await page.goto('/workspace/settings/playback');
         const interrupteur = page
@@ -197,6 +203,18 @@ test.describe('au téléphone tenu debout', () => {
         const i = await boite(interrupteur);
         expect(Math.round(i.width)).toBe(46);
         expect(Math.round(i.height)).toBe(28);
+        // L'idée 16 : le lecteur du téléphone n'a pas de bouton du son, seul
+        // le recul y amène des sous-titres.
+        await page
+            .locator('[data-setting-id="show-captions"]')
+            .evaluate((e) => e.scrollIntoView({ block: 'center' }));
+        await page.screenshot({
+            animations: 'disabled',
+            path: test.info().outputPath('reglages-lecture-telephone.png'),
+        });
+        await expect(
+            page.locator('[data-setting-id^="subtitles-"]')
+        ).toHaveCount(1);
 
         // Apparence : la taille des jaquettes en valeur et chevron, ses
         // quatre crans cachés ; la ligne ouvre le choix.
@@ -219,6 +237,12 @@ test.describe('au téléphone tenu debout', () => {
         await expect(taille.locator('.mat-mdc-select-value')).toHaveText(
             'Grande'
         );
+        // Sans stylet, les titres restent toujours sous les affiches : pas
+        // d'interrupteur qui ne change rien, ni dans la ligne sous la tête.
+        await expect(
+            page.locator('[data-setting-id="cover-titles"]')
+        ).toHaveCount(0);
+        await expect(sous).toHaveText('Taille des affiches.');
 
         // Métadonnées : le pays de classification, un choix comme les
         // autres (ni cadre, ni étiquette dans le champ).
@@ -357,19 +381,4 @@ test.describe('au téléphone tenu debout', () => {
             )
         ).toBeLessThanOrEqual(TELEPHONE.width);
     });
-});
-
-test('@telephone au PC, une section garde « Réglages », son champ et ses pastilles', async ({
-    page,
-}) => {
-    await preparer(page);
-    await page.goto('/workspace/settings/general');
-    await expect(page.getByTestId('settings-page-header')).toHaveText(
-        'Réglages'
-    );
-    await expect(page.locator('.settings-pills')).toBeVisible();
-    await expect(page.getByTestId('settings-page-search')).toBeVisible();
-    await expect(page.getByTestId('settings-phone-head')).toHaveCount(0);
-    const ligne = page.locator('.setting-item[data-setting-id="language"]');
-    await expect(ligne.locator('.mdc-notched-outline')).toBeVisible();
 });

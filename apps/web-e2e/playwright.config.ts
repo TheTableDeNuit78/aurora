@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 import { nxE2EPreset } from '@nx/playwright/preset';
 import { workspaceRoot } from '@nx/devkit';
+import { machineFaultRetries } from '@iptvnator/shared/testing';
 import { APP_URL, isStaticPwaE2E } from './src/app-url';
 
 // For CI, you may want to set BASE_URL to the deployed application.
@@ -45,6 +46,9 @@ const auroraStorageBackendDataDir = join(
 export default defineConfig({
     ...nxE2EPreset(__filename, { testDir: './src' }),
     testMatch: ['**/*.e2e.ts'],
+    /* Nx's preset replays every failure twice on CI; here, only when the
+     * machine let go (libs/shared/testing, machine-fault-retries.ts) */
+    retries: machineFaultRetries(),
     reporter: [
         ['list'],
         [
@@ -63,8 +67,15 @@ export default defineConfig({
     /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
     use: {
         baseURL,
-        /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-        trace: 'on-first-retry',
+        /* A light trace from the first attempt, kept only when it fails: actions, console,
+         * network and sources, without DOM snapshots or the screencast (those doubled the
+         * run time, 21 Dec 2026). See https://playwright.dev/docs/trace-viewer */
+        trace: {
+            mode: 'retain-on-first-failure',
+            snapshots: false,
+            screenshots: false,
+            sources: true,
+        },
     },
     /* Run local dev servers before starting the tests.
      * Both the Angular app and the Stalker mock server start in parallel.

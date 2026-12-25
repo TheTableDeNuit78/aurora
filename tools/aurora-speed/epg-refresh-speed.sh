@@ -6,7 +6,7 @@
 # and says so when he started meanwhile. One heavy command at a time.
 # Usage: bash tools/aurora-speed/epg-refresh-speed.sh [out dir] [rounds] [--avant]
 #   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-epg-refresh/ by default. EPG_REFRESH_CEILINGS=<file> judges on another
-#   ceilings file; EPG_REFRESH_CEILINGS=- only measures (to set a ceiling). --avant also times the trigger before 4-17.
+#   ceilings file; EPG_REFRESH_CEILINGS=- only measures (to set a ceiling). --avant also times the import that writes every programme again.
 # Exit: 0 the lock holds, 1 it falls, 3 the machine is loaded (run again), 5 Hugo plays, 6 he played meanwhile, 2 the bench failed.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -18,7 +18,7 @@ ROUNDS=${2:-7}
 AVANT=${3:-}
 mkdir -p "$OUT"
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
 echo "rafraîchissement du guide : $(date +%T) ; $ROUNDS tours ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
 # Electron is a Windows program: every path it gets is written C:/… (`pwd` gives /c/…).
 W=$(cygpath -m "$ROOT")

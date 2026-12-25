@@ -95,10 +95,6 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         }).not.toThrow();
     });
 
-    it('reports no capabilities before a video is attached', () => {
-        expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
-    });
-
     it('disables seek capability for an infinite-duration live stream', () => {
         adapter.attach(createVideo({ duration: Infinity }));
 
@@ -246,7 +242,8 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         ).toBeGreaterThanOrEqual(2);
     });
 
-    it('restores the canonical empty state and preserves series context', () => {
+    it('reports no capabilities before a video is attached, restores the canonical empty state and preserves series context', () => {
+        expect(adapter.capabilities()).toEqual(DEFAULT_PLAYER_CAPABILITIES);
         const seriesNavigation = signal<SeriesPlaybackNavigation | null>({
             canPrevious: true,
             canNext: false,
@@ -458,6 +455,174 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
             Object.defineProperty(video, 'videoHeight', { value: 1080 });
             video.dispatchEvent(new Event('resize'));
             expect(adapter.state().pictureRatio).toBeCloseTo(4 / 3);
+        });
+
+        // Idea 3 (Hugo, 22 Dec 2026 at 17:40): the bars this film has.
+        describe('enlarged by the bars of the film (idea 3)', () => {
+            const css = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+            /** The PC's answer to the last photo asked. */
+            let photo: (still: unknown) => void;
+
+            beforeEach(() => {
+                // A film the page may show, not read.
+                jest.spyOn(
+                    HTMLCanvasElement.prototype,
+                    'getContext'
+                ).mockReturnValue(null);
+                Object.defineProperty(window, 'electron', {
+                    configurable: true,
+                    value: {
+                        photographPicture: () =>
+                            new Promise((answer) => (photo = answer)),
+                    },
+                });
+                Object.defineProperty(globalThis, 'CSS', {
+                    configurable: true,
+                    value: { supports: () => true },
+                });
+                adapter = new WebVideoControlsAdapter();
+            });
+
+            afterEach(() => {
+                jest.restoreAllMocks();
+                delete (window as { electron?: unknown }).electron;
+                delete (globalThis as { CSS?: unknown }).CSS;
+                if (css) {
+                    Object.defineProperty(globalThis, 'CSS', css);
+                }
+            });
+
+            const film = () => {
+                const video = createVideo();
+                Object.defineProperty(video, 'videoWidth', { value: 1920 });
+                Object.defineProperty(video, 'videoHeight', { value: 1080 });
+                video.getBoundingClientRect = () => new DOMRect(0, 0, 160, 90);
+                return video;
+            };
+            /** 90 lines, ten of them black above, ten below. */
+            const still = () => ({
+                width: 32,
+                height: 90,
+                data: Uint8Array.from({ length: 32 * 90 * 4 }, (_, at) => {
+                    const line = Math.floor(at / (32 * 4));
+                    return line >= 10 && line < 80 ? 200 : 0;
+                }),
+            });
+            const measured = {
+                height: expect.closeTo(11 / 90, 5),
+                width: 0,
+            };
+
+            it('draws the cut measured, and says « enlarged »', () => {
+                const video = film();
+                adapter.attach(video);
+                adapter.commands.setAspectRatio('zoom:5.56:12.50');
+                expect(adapter.state().aspectRatio).toBe('zoom');
+                expect(shown(video)).toBe('zoom');
+
+                // A stream that changes size keeps it.
+                video.dispatchEvent(new Event('resize'));
+                expect(video.style.getPropertyValue('--picture-cut')).toBe(
+                    '5.56%'
+                );
+                expect(video.style.getPropertyValue('--picture-sides')).toBe(
+                    '12.50%'
+                );
+            });
+
+            it('measures the picture that shows', async () => {
+                adapter.attach(film());
+                const asked = adapter.commands.measurePictureBars?.();
+                photo(still());
+                expect(await asked).toEqual(measured);
+            });
+
+            it('drops a measure once something else was chosen', async () => {
+                adapter.attach(film());
+                const asked = adapter.commands.measurePictureBars?.();
+                adapter.commands.setAspectRatio('cover');
+                photo(still());
+                expect(await asked).toBe('keep');
+            });
+
+            it('drops the first of two measures', async () => {
+                adapter.attach(film());
+                const first = adapter.commands.measurePictureBars?.();
+                photo(still());
+                const second = adapter.commands.measurePictureBars?.();
+                photo(still());
+                expect(await first).toBe('keep');
+                expect(await second).toEqual(measured);
+            });
+
+            it('drops it with the player, and measures nothing without one', async () => {
+                adapter.attach(film());
+                const asked = adapter.commands.measurePictureBars?.();
+                adapter.detach();
+                photo(still());
+                expect(await asked).toBe('keep');
+                expect(await adapter.commands.measurePictureBars?.()).toBe(
+                    'keep'
+                );
+            });
+        });
+
+        // 3R-TEL-FORMAT-COUCHE-SEULEMENT-F1 (Hugo, 22 Dec 2026 at 23:53).
+        describe('on a phone', () => {
+            let turn: (upright: boolean) => void;
+            let following: Set<() => void>;
+
+            beforeEach(() => {
+                following = new Set();
+                const query = {
+                    matches: true,
+                    addEventListener: (_name: string, heard: () => void) =>
+                        following.add(heard),
+                    removeEventListener: (_name: string, heard: () => void) =>
+                        following.delete(heard),
+                };
+                turn = (upright) => {
+                    query.matches = upright;
+                    following.forEach((heard) => heard());
+                };
+                Object.defineProperty(window, 'matchMedia', {
+                    configurable: true,
+                    value: () => query,
+                });
+            });
+
+            afterEach(() => {
+                delete (window as unknown as { matchMedia?: unknown })
+                    .matchMedia;
+            });
+
+            it('offers a format lying down only, and shows the whole picture upright', () => {
+                const video = createVideo();
+                adapter.attach(video);
+                expect(adapter.capabilities().aspectRatio).toBe(false);
+
+                turn(false);
+                expect(adapter.capabilities().aspectRatio).toBe(true);
+                adapter.commands.setAspectRatio('cover');
+                expect(shown(video)).toBe('cover');
+
+                turn(true);
+                expect(adapter.capabilities().aspectRatio).toBe(false);
+                expect(shown(video)).toBeUndefined();
+                video.dispatchEvent(new Event('timeupdate'));
+                expect(shown(video)).toBeUndefined();
+
+                // The one he chose, back when the phone lies down.
+                turn(false);
+                expect(shown(video)).toBe('cover');
+            });
+
+            it('follows the phone no more once the player is gone', () => {
+                adapter.attach(createVideo());
+                expect(following.size).toBe(1);
+                adapter.detach();
+                expect(following.size).toBe(0);
+            });
         });
     });
 

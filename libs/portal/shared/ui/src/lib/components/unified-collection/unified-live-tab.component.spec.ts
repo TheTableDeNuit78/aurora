@@ -266,7 +266,10 @@ describe('UnifiedLiveTabComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith([item]);
+        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith(
+            [item],
+            expect.any(Function)
+        );
         expect(streamResolver.loadM3uProgramsForItem).not.toHaveBeenCalled();
         const list = fixture.debugElement.query(
             By.directive(StubGlobalFavoritesListComponent)
@@ -302,6 +305,8 @@ describe('UnifiedLiveTabComponent', () => {
 
         expect(list.mode()).toBe('recent');
         expect(list.favoriteUids()).toBe(favoriteUids);
+        fixture.detectChanges();
+        expect(list.epgMap()).toBe(component.epgMap());
 
         list.favoriteToggled.emit(list.channels()[0]);
 
@@ -805,7 +810,10 @@ describe('UnifiedLiveTabComponent', () => {
         await fixture.whenStable();
 
         expect(streamResolver.loadEpgItems).toHaveBeenCalledWith(item);
-        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith([item]);
+        expect(streamResolver.loadEpgForItems).toHaveBeenCalledWith(
+            [item],
+            expect.any(Function)
+        );
         const timeline = fixture.debugElement.query(
             By.directive(StubEpgTimelineComponent)
         ).componentInstance as StubEpgTimelineComponent;

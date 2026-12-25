@@ -13,6 +13,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import {
+    hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
     XtreamStore,
@@ -170,6 +171,7 @@ class SearchLayoutStubComponent {
     readonly nearEndThresholdPx = input<number>();
     readonly searchTerm = input<string>();
     readonly resultsCount = input<number>();
+    readonly showResultsCount = input<boolean>();
     readonly isLoading = input<boolean>();
     readonly hasError = input<boolean>();
     readonly backAvailable = input<boolean>();
@@ -220,16 +222,20 @@ class MockXtreamStore {
         series: true,
     });
     readonly searchResults = signal<XtreamContentItem[]>([]);
+    readonly searchResultsTerm = signal<string | null>(null);
     readonly isSearching = signal(false);
     readonly searchError = signal(false);
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
+    readonly hiddenTitleKeys = signal(hiddenTitleKeysOf([]));
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
     updateSearchFilter = jest.fn();
     clearSearchResults = jest.fn();
+    forgetSearchAnswer = jest.fn();
     searchContent = jest.fn();
+    prepareSearch = jest.fn();
     setSelectedContentType = jest.fn();
 }
 
@@ -288,7 +294,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
                 },
                 {
                     provide: DownloadsService,
-                    useValue: { downloads: signal([]) },
+                    useValue: { settledDownloads: signal([]) },
                 },
                 {
                     provide: RuntimeCapabilitiesService,
@@ -346,6 +352,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
         } else {
             delete (globalThis as { matchMedia?: unknown }).matchMedia;
         }
+        localStorage.removeItem('xtream-search-exclude-hidden');
     });
 
     it('groups two films, a series and a channel as Films, Séries, TV en direct, each with its count', () => {
@@ -411,7 +418,7 @@ describe('SearchResultsComponent on a phone held upright', () => {
         expect(show(RESULTS, true)).toEqual([false, false]);
         expect(show([], false)).toEqual([false, false]);
 
-        // Nothing to look for yet: the start of the search, not a wait.
+        // Two letters (idea 117): the start of the search, not a wait.
         store.searchTerm.set('al');
         expect(show([], true)).toEqual([false, false]);
     });
@@ -444,10 +451,28 @@ describe('SearchResultsComponent on a phone held upright', () => {
             'PORTALS.SIDEBAR.LIVE_TV',
             'PORTALS.SIDEBAR.MOVIES',
             'PORTALS.SIDEBAR.SERIES',
-            'PORTALS.SEARCH_VIEW.VISIBLE_CATEGORIES_ONLY',
+            'PORTALS.SEARCH_VIEW.WITHOUT_HIDDEN',
         ]);
         pills[0].click();
         expect(store.updateSearchFilter).toHaveBeenCalledWith('live', false);
+
+        // C637: the last one leaves out the film he hid by hand; « Me
+        // prévenir quand il arrive » still counts it, it is there already.
+        store.hiddenTitleKeys.set(
+            hiddenTitleKeysOf([{ type: 'vod', name: 'Allen' }])
+        );
+        pills[3].click();
+        fixture.detectChanges();
+        expect(pills[3].getAttribute('aria-pressed')).toBe('true');
+        expect(
+            Array.from(host.querySelectorAll('.card-title')).map(
+                (title) => title.textContent
+            )
+        ).toEqual(['Les Allen', 'Allen Gregory']);
+        const ask = fixture.debugElement.query(
+            By.directive(SearchWaitStubComponent)
+        ).componentInstance as SearchWaitStubComponent;
+        expect(ask.results()).toBe(RESULTS.length);
     });
 
     it('keeps the PC as it is: no phone group, the one mixed grid of four cards, the boxes', () => {

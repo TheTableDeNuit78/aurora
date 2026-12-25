@@ -1,4 +1,5 @@
 import { Language } from './language.enum';
+import type { StartPictureFormat } from './start-picture-format';
 import { StreamFormat } from './stream-format.enum';
 import { TmdbSettings } from './tmdb.interface';
 
@@ -96,33 +97,38 @@ export const BAR_SCREEN_DEFAULT_ORDER: readonly BarScreenKey[] = [
 ];
 
 /**
- * Any saved value as the seven screens, each once: unknown names and
- * repeats dropped; a missing screen (an older or hand-edited value, a screen
- * added later) back right after the one it follows in the order of origin,
- * wherever that one stands — at the start if none of those is there.
+ * Any saved value as every key of `origin`, each once: unknown names and
+ * repeats dropped; a missing key (an older or hand-edited value, a screen or
+ * a rail added later) back right after the one it follows in the order of
+ * origin, wherever that one stands — at the start if none of those is there.
  */
-export function normalizeBarOrder(value: unknown): BarScreenKey[] {
-    const order: BarScreenKey[] = [];
+function normalizeChosenOrder<Key extends string>(
+    value: unknown,
+    origin: readonly Key[]
+): Key[] {
+    const order: Key[] = [];
     if (Array.isArray(value)) {
         for (const key of value) {
-            if (
-                BAR_SCREEN_DEFAULT_ORDER.includes(key as BarScreenKey) &&
-                !order.includes(key as BarScreenKey)
-            ) {
-                order.push(key as BarScreenKey);
+            if (origin.includes(key as Key) && !order.includes(key as Key)) {
+                order.push(key as Key);
             }
         }
     }
-    BAR_SCREEN_DEFAULT_ORDER.forEach((key, index) => {
+    origin.forEach((key, index) => {
         if (order.includes(key)) return;
         let after = -1;
         for (let previous = index - 1; previous >= 0; previous--) {
-            after = order.indexOf(BAR_SCREEN_DEFAULT_ORDER[previous]);
+            after = order.indexOf(origin[previous]);
             if (after !== -1) break;
         }
         order.splice(after + 1, 0, key);
     });
     return order;
+}
+
+/** The seven screens of the top bar, in the saved order. */
+export function normalizeBarOrder(value: unknown): BarScreenKey[] {
+    return normalizeChosenOrder(value, BAR_SCREEN_DEFAULT_ORDER);
 }
 
 /** `xsmall`: the old Aurora's « très petites » (C61 2 B). */
@@ -136,6 +142,11 @@ export interface DashboardRailsSettings {
     continueWatching: boolean;
     liveFavorites: boolean;
     recentlyWatchedLive: boolean;
+    /**
+     * « Cette semaine dans tes séries » (idea 77): the next episodes of the
+     * series he watches or starred (needs the TMDB opt-in)
+     */
+    upcomingEpisodes: boolean;
     favoriteMoviesAndSeries: boolean;
     xtreamRecentlyAdded: boolean;
     /** TMDB "Trending this week" rail (needs the TMDB opt-in; Electron) */
@@ -152,11 +163,43 @@ export const DEFAULT_DASHBOARD_RAILS_SETTINGS: DashboardRailsSettings = {
     continueWatching: true,
     liveFavorites: true,
     recentlyWatchedLive: true,
+    upcomingEpisodes: true,
     favoriteMoviesAndSeries: true,
     xtreamRecentlyAdded: true,
     tmdbTrending: true,
     tmdbRecommendations: true,
 };
+
+/**
+ * Idea 195: the rails of Home he can put in his own order, in Settings ▸
+ * Dashboard. The featured film (`hero`) is not one of them: it opens the
+ * page. `xtreamRecentlyAdded` is two rails, films then series: one switch
+ * shows them, they move together.
+ */
+export type DashboardRailKey = Exclude<keyof DashboardRailsSettings, 'hero'>;
+
+/**
+ * The order of origin: what he resumes at the very top (Hugo, 17 Nov 2026 at
+ * 20:22), the week of his series right under it (idea 77), then the old
+ * Aurora's order.
+ */
+export const DASHBOARD_RAIL_DEFAULT_ORDER: readonly DashboardRailKey[] = [
+    'continueWatching',
+    'recentlyWatchedLive',
+    'upcomingEpisodes',
+    'liveFavorites',
+    'favoriteMoviesAndSeries',
+    'xtreamRecentlyAdded',
+    'tmdbRecommendations',
+    'tmdbTrending',
+];
+
+/** Every rail of Home, in the saved order; a hidden one keeps its place. */
+export function normalizeDashboardRailOrder(
+    value: unknown
+): DashboardRailKey[] {
+    return normalizeChosenOrder(value, DASHBOARD_RAIL_DEFAULT_ORDER);
+}
 
 export type DashboardRailsSettingsInput = Partial<
     Record<keyof DashboardRailsSettings, boolean | null | undefined>
@@ -245,6 +288,15 @@ export interface Settings {
      */
     preferredSubtitleLanguage?: string;
     /**
+     * The picture format a film, a series (its episodes) or a channel starts
+     * in (idea 4): one of `START_PICTURE_FORMATS`. A title whose format was
+     * chosen by hand in the player keeps its own. A missing value means the
+     * whole picture.
+     */
+    filmPictureFormat?: StartPictureFormat;
+    seriesPictureFormat?: StartPictureFormat;
+    channelPictureFormat?: StartPictureFormat;
+    /**
      * Present M3U entries recognized as movie files (by URL shape) in the
      * VOD detail view with TMDB metadata instead of the EPG zone. On by
      * default; missing values mean enabled. Only takes effect while TMDB
@@ -258,6 +310,16 @@ export interface Settings {
     streamFormat: StreamFormat;
     language: Language;
     showCaptions: boolean;
+    /**
+     * Show the subtitles while the sound is cut in the player (idea 16). On
+     * by default; missing values mean enabled.
+     */
+    subtitlesWhenMuted?: boolean;
+    /**
+     * Show them after a jump back of 30 s or less, up to where the film was
+     * (idea 16). On by default; missing values mean enabled.
+     */
+    subtitlesAfterBack?: boolean;
     showDashboard: boolean;
     startupBehavior: StartupBehavior;
     /**
@@ -279,6 +341,8 @@ export interface Settings {
     downloadFolder?: string;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
+    /** Idea 148, Windows only: downloads and updates wait while he plays. Default on. */
+    waitDuringGames?: boolean;
     /**
      * Hide the categories and titles of another language from the catalog
      * lists, the dashboard, the search and the recently added rails (Hugo,
@@ -302,6 +366,12 @@ export interface Settings {
      * database.
      */
     showLiveSectionTitles?: boolean;
+    /**
+     * « Une seule ligne par chaîne » (idea 44): Direct shows « CANAL+ » once,
+     * a small menu on it chooses HD, FHD, 4K or HEVC. Default on; off, a row
+     * per version, as the provider files them.
+     */
+    oneLinePerChannel?: boolean;
     /**
      * « Portails Stalker » (C546 D; Hugo, 14 Dec 2026 at 13:28 and 13:35:
      * « juste le désactiver […] dans un paramètre », « Je valide pour
@@ -340,6 +410,12 @@ export interface Settings {
     epgOffsetMinutes?: number;
     /** Per-rail dashboard visibility preferences. Missing keys default on. */
     dashboardRails?: DashboardRailsSettings;
+    /**
+     * The order of Home's rails (idea 195), chosen in Settings ▸ Dashboard.
+     * Always all of `DASHBOARD_RAIL_DEFAULT_ORDER` once read
+     * (`normalizeDashboardRailOrder`); absent, the order of origin.
+     */
+    dashboardRailOrder?: DashboardRailKey[];
     /**
      * When true, the locally-parsed XMLTV programs (loaded from `epgUrl`)
      * take precedence over the Xtream provider's EPG for live TV channels.

@@ -8,7 +8,6 @@ import {
 import {
     XtreamSerieDetails,
     XtreamVodInfo,
-    resolveEnrichmentSeasonNumber,
 } from '@iptvnator/shared/interfaces';
 import { preserveXtreamProviderIdentity } from '../xtream-content-metadata.util';
 import {
@@ -20,6 +19,14 @@ import {
 } from './xtream-tmdb-kept-merges';
 import { keptTmdbSeason } from './xtream-tmdb-kept-seasons';
 import { xtreamMatchIdentity } from './xtream-tmdb-match-identity';
+import {
+    type OpeningSeasonStore,
+    openingSeasonAhead,
+    tmdbSeasonNumber,
+} from './xtream-tmdb-season-number';
+
+/** For the hover, which loads this code already (`XtreamSheetPrefetch`). */
+export { openingSeasonKey } from '@iptvnator/portal/shared/util';
 
 /**
  * Async TMDB enrichment of the currently selected Xtream detail item.
@@ -31,10 +38,9 @@ import { xtreamMatchIdentity } from './xtream-tmdb-match-identity';
  * enrichment service — provider data is never degraded.
  */
 
-interface EnrichableSelectionStore<TItem> {
+interface EnrichableSelectionStore<TItem> extends OpeningSeasonStore {
     selectedItem: () => TItem | null;
     setSelectedItem: (item: TItem | null) => void;
-    currentPlaylist?: () => { id: string } | null;
     resetTmdbSeasonMetadata?: (seriesId: string | number) => void;
 }
 
@@ -248,7 +254,11 @@ export async function enrichSerialSelectionWithTmdb<
     const details = await enrichment.enrichTv({
         title: info.name ?? '',
         year: extractYear(info.releaseDate, info.name),
+        providerShowId: info.tmdb || info.tmdb_id,
         ...(matchIdentity ? { matchIdentity } : {}),
+        ...openingSeasonAhead(store, selected, info.name, (tmdbId, season) => {
+            if (isCurrent()) enrichment.askSeasonAhead(tmdbId, season);
+        }),
     });
     if (!details) {
         return;
@@ -324,7 +334,6 @@ export async function enrichSerialSeasonWithTmdb<TItem extends SelectionRecord>(
         return;
     }
 
-    const providerSeasonNumber = Number(episodes[0]?.season ?? seasonKey);
     const playlistId = store.currentPlaylist?.()?.id;
     const matchIdentity = xtreamMatchIdentity(
         playlistId,
@@ -347,17 +356,8 @@ export async function enrichSerialSeasonWithTmdb<TItem extends SelectionRecord>(
     };
     if (!isCurrentChoice()) return;
 
-    if (!Number.isFinite(providerSeasonNumber)) {
-        return;
-    }
-
-    // Per-season provider slices ("The Mandalorian (2 season)") renumber
-    // their single season to 1 — the title marker names the real TMDB season
-    const seasonNumber = resolveEnrichmentSeasonNumber({
-        rawTitle: info.name,
-        providerSeasonNumber,
-        providerSeasonCount: Object.keys(selected?.episodes ?? {}).length,
-    });
+    const seasonNumber = tmdbSeasonNumber(selected, info.name, seasonKey);
+    if (seasonNumber === null) return;
 
     const season = await enrichment.getSeason(info.tmdb_id, seasonNumber);
     const tmdbEpisodes = season?.episodes ?? [];

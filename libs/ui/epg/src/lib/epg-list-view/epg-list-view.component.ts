@@ -1,12 +1,14 @@
 import { isAllowedArchiveAction } from '../epg-program-activation-event';
 import { DatePipe } from '@angular/common';
 import {
+    afterNextRender,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
     computed,
     ElementRef,
     inject,
+    Injector,
     input,
     linkedSignal,
     output,
@@ -109,6 +111,7 @@ export class EpgListViewComponent {
     readonly openGuide = output<void>();
 
     private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly translate = inject(TranslateService);
 
@@ -222,6 +225,7 @@ export class EpgListViewComponent {
                 this.offsetMinutes()
             ),
         commitToday: () => this.commitDay(getTodayEpgDateKey()),
+        afterRender: (run) => afterNextRender(run, { injector: this.injector }),
     });
 
     constructor() {
@@ -232,6 +236,7 @@ export class EpgListViewComponent {
             programs: () => this.programs(),
             isViewToday: () => this.isViewToday(),
             channelName: () => this.channelName(),
+            channelKey: () => this.archiveContextKey(),
             scroll: this.scroll,
         });
     }
@@ -323,10 +328,6 @@ export class EpgListViewComponent {
                     });
                 }
             });
-    }
-
-    onListScroll(): void {
-        this.scroll.updateNowStrip();
     }
 
     private commitDay(dayKey: string): void {

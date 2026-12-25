@@ -94,6 +94,22 @@ export interface EpgGuideSource {
     setScope(id: string): void;
     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
+    /**
+     * What the host already read of a row, there without waiting: drawn with
+     * the row itself, and read again behind once `programsExpireAt` is past.
+     */
+    knownPrograms?(
+        channelId: string,
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): readonly EpgProgram[] | undefined;
+    /**
+     * Reads in one go, no provider asked, what the host has of these rows:
+     * `knownPrograms` gives it from then on.
+     */
+    readKnownPrograms?(
+        channels: readonly EpgGuideChannel[],
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): Promise<void>;
     /** An already fetched schedule for the active row when its own read failed. */
     recoveredPrograms?(
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
@@ -136,11 +152,16 @@ export interface EpgGuideSource {
     ): void;
     /** Results identify catalogue entries independently of the selected scope. */
     readonly searchAcrossScopes?: boolean;
-    /** Optional programme search; the toolbar hides its field when absent. */
+    /**
+     * Optional programme search; the toolbar hides its field when absent.
+     * Asked at each letter: `typed` resolves once the typing pauses, and is
+     * waited for before anything long or asked of a provider.
+     */
     searchPrograms?(
         query: string,
         signal?: AbortSignal,
-        report?: (update: EpgGuideSearchUpdate) => void
+        report?: (update: EpgGuideSearchUpdate) => void,
+        typed?: Promise<void>
     ): Promise<EpgGuideSearchHit[]>;
     readonly catchUp?: EpgGuideCatchUp;
 }

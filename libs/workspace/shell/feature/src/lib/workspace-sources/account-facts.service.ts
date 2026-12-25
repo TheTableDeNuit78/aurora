@@ -1,5 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { SourceHealthService } from '@iptvnator/portal/shared/data-access';
+import {
+    sourceHealthFingerprint,
+    SourceHealthHistoryService,
+    SourceHealthService,
+} from '@iptvnator/portal/shared/data-access';
 import {
     XtreamApiService,
     xtreamConnectionState,
@@ -77,15 +81,25 @@ export class AccountFactsService {
     private readonly api = inject(XtreamApiService);
     private readonly mirrors = inject(XtreamServerMirrorsService);
     private readonly health = inject(SourceHealthService);
+    private readonly history = inject(SourceHealthHistoryService);
 
     private readonly entries = signal<ReadonlyMap<string, Entry>>(new Map());
     private readonly inFlight = new Map<string, Promise<void>>();
 
-    /** The facts of an account, {@link CHECKING_FACTS} until it answers. */
+    /**
+     * The facts of an account, {@link CHECKING_FACTS} until it answers — with
+     * the day it ends when this PC read it before, for this same address and
+     * these credentials: Comptes shows it at once, even after a restart.
+     */
     factsOf(playlist: PlaylistMeta): AccountFacts {
         const entry = this.entries().get(playlist._id);
-        return entry && entry.identity === sourceHealthKey(playlist)
-            ? entry.facts
+        if (entry && entry.identity === sourceHealthKey(playlist)) {
+            return entry.facts;
+        }
+        const kept = this.history.entries().get(playlist._id);
+        return kept?.expiresAtSeconds &&
+            kept.connection === sourceHealthFingerprint(playlist)
+            ? { ...CHECKING_FACTS, expiresAtSeconds: kept.expiresAtSeconds }
             : CHECKING_FACTS;
     }
 

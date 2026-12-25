@@ -1,0 +1,510 @@
+/*
+ * The page's side of the phone app: `window.AuroraPhone`.
+ *
+ * Loaded by the app's own server before the bundle (same origin, so the page's CSP allows it), and
+ * only there: `window.AuroraPhone` is also how the page knows it is in the app.
+ *
+ *   AuroraPhone.tell(order, ...args)   page → app (TvShellBridge.java, then each PhonePart.onOrder)
+ *   window 'aurora:app' event          app → page, detail { order, args } (MainActivity.tell)
+ *                                      preventDefault(): the page has carried the order out
+ *   window 'aurora:leave' event        the app is hidden: detail.waitUntil(promise) keeps the page
+ *                                      awake until what must be written or sent is;
+ *                                      detail.playing: the videos and sounds it cut.
+ */
+(function () {
+    'use strict';
+
+    if (window.AuroraPhone || !window.TvShell) return;
+
+    var bridge = window.TvShell;
+    var hidden = false;
+    var playing = false;
+    // What another player may open where ours cannot; a lost connection would fail there too.
+    var UNREADABLE = [
+        'unsupported-codec',
+        'unsupported-container',
+        'media-decode-error',
+    ];
+
+    function tell() {
+        bridge.postMessage(
+            JSON.stringify(Array.prototype.slice.call(arguments))
+        );
+    }
+
+    function isMedia(target) {
+        return (
+            !!target &&
+            (target.tagName === 'VIDEO' || target.tagName === 'AUDIO')
+        );
+    }
+
+    function allMedia() {
+        return Array.prototype.slice.call(
+            document.querySelectorAll('video,audio')
+        );
+    }
+
+    function isPlaying(media) {
+        return !media.paused && !media.ended;
+    }
+
+    // ------------------------------------------------------------ playing
+    /** The screen stays on while something plays, and only then. */
+    function syncPlaying(started) {
+        var now = started || allMedia().some(isPlaying);
+        if (now === playing) return;
+        playing = now;
+        tell('setKeepScreenOn', now);
+    }
+
+    function onStopped() {
+        syncPlaying(false);
+    }
+
+    document.addEventListener(
+        'play',
+        function (event) {
+            if (!isMedia(event.target)) return;
+            // A player that starts late, the app already hidden.
+            if (hidden) event.target.pause();
+            follow(event.target);
+        },
+        true
+    );
+    document.addEventListener(
+        'playing',
+        function (event) {
+            var media = event.target;
+            if (!isMedia(media)) return;
+            // A player that goes takes its element away before it stops, and the events of a
+            // detached element never reach the document: listened to on the element.
+            ['pause', 'ended', 'emptied'].forEach(function (type) {
+                media.addEventListener(type, onStopped);
+            });
+            syncPlaying(true);
+        },
+        true
+    );
+
+    // --------------- what plays, for Android's buttons and its small window
+    /*
+     * A WebView has no media session. This one has the browser's shape, so the player fills it as in any
+     * browser (controls-media-keys.ts); the app shows it to Android (MediaButtons.java): the headset, the
+     * locked screen, the small window. `media` and `video` are said again each time they change.
+     */
+    /** From one episode or channel to the next, a player goes and another comes: the card stays. */
+    var GONE_MS = 1000;
+    /** The place said and the film's own drift apart: past this, it is said again. */
+    var DRIFT_SECONDS = 1.5;
+    /** What changes what is said, on the video itself: those of a detached one reach nothing else. */
+    var CHANGES = ['pause', 'ended', 'emptied', 'resize'];
+
+    /** The last video or sound asked to play. */
+    var current = null;
+    var buttons = {};
+    var about = null;
+    /** { position, duration, playbackRate }, in seconds; null: a channel, live. */
+    var clock = null;
+    var saidMedia = null;
+    var saidAt = 0;
+    var saidPicture = null;
+    var due = false;
+    var pictureDue = false;
+    var gone = 0;
+
+    Object.defineProperty(navigator, 'mediaSession', {
+        configurable: true,
+        value: {
+            get metadata() {
+                return about;
+            },
+            set metadata(value) {
+                about = value;
+                sayLater();
+            },
+            setActionHandler: function (action, handler) {
+                buttons[action] = handler;
+                sayLater();
+            },
+            setPositionState: function (state) {
+                clock = state && state.duration ? state : null;
+                sayLater();
+            },
+        },
+    });
+    window.MediaMetadata = function MediaMetadata(init) {
+        this.title = (init && init.title) || '';
+        this.artist = (init && init.artist) || '';
+    };
+
+    /** Its place in the page is only read when it may have moved: reading it lays the page out. */
+    var places = new ResizeObserver(pictureLater);
+    function placeMayMove(event) {
+        var target = event.target;
+        if (current && target.contains && target.contains(current))
+            pictureLater();
+    }
+    ['fullscreenchange', 'scrollend', 'transitionend', 'animationend'].forEach(
+        function (type) {
+            document.addEventListener(type, placeMayMove, true);
+        }
+    );
+    window.addEventListener('resize', pictureLater);
+
+    function follow(media) {
+        if (media !== current) {
+            if (current) places.unobserve(current);
+            current = media;
+            places.observe(media);
+            CHANGES.forEach(function (type) {
+                media.addEventListener(type, pictureLater);
+            });
+        }
+        shrink();
+        pictureLater();
+    }
+
+    function pictureLater() {
+        pictureDue = true;
+        sayLater();
+    }
+
+    /** Once for all that changes together. */
+    function sayLater() {
+        if (due) return;
+        due = true;
+        Promise.resolve().then(function () {
+            due = false;
+            sayMedia();
+            if (pictureDue) sayPicture();
+        });
+    }
+
+    /** No « lecture » button: no player holds the session (closed, or on its error message). */
+    function held() {
+        return !!current && current.isConnected && !!buttons.play;
+    }
+
+    function mediaNow() {
+        if (!held()) return null;
+        return {
+            title: about ? about.title : '',
+            artist: about ? about.artist : '',
+            playing: isPlaying(current),
+            position: clock ? clock.position : 0,
+            duration: clock ? clock.duration : 0,
+            rate: (clock && clock.playbackRate) || 1,
+            next: !!buttons.nexttrack,
+            previous: !!buttons.previoustrack,
+        };
+    }
+
+    /** As the app already shows it, its own clock included. */
+    function shown(now) {
+        if (!now || !saidMedia) return now === saidMedia;
+        var same = Object.keys(now).every(function (name) {
+            return name === 'position' || now[name] === saidMedia[name];
+        });
+        if (!same || !now.duration) return same;
+        var since = saidMedia.playing
+            ? ((performance.now() - saidAt) / 1000) * saidMedia.rate
+            : 0;
+        return (
+            Math.abs(now.position - saidMedia.position - since) <= DRIFT_SECONDS
+        );
+    }
+
+    function sayMedia() {
+        clearTimeout(gone);
+        var now = mediaNow();
+        if (shown(now)) return;
+        // Hidden, the page's timers are about to stop.
+        if (now || hidden) say(now);
+        else gone = setTimeout(say, GONE_MS, null);
+    }
+
+    function say(media) {
+        saidMedia = media;
+        saidAt = performance.now();
+        tell('media', media);
+    }
+
+    /** Where the picture itself is, without its black bars: the small window grows out of it. */
+    function pictureNow() {
+        if (!held() || !current.videoWidth) return null;
+        var frame = current.getBoundingClientRect();
+        var scale = Math.min(
+            frame.width / current.videoWidth,
+            frame.height / current.videoHeight
+        );
+        var width = current.videoWidth * scale;
+        var height = current.videoHeight * scale;
+        return {
+            width: current.videoWidth,
+            height: current.videoHeight,
+            x: Math.round(frame.left + (frame.width - width) / 2),
+            y: Math.round(frame.top + (frame.height - height) / 2),
+            w: Math.round(width),
+            h: Math.round(height),
+            playing: isPlaying(current),
+        };
+    }
+
+    function sayPicture() {
+        pictureDue = false;
+        var now = pictureNow();
+        if (small) {
+            // The next video gives the window its shape; the place stays the one to go back to.
+            if (!now || !saidPicture) return;
+            ['x', 'y', 'w', 'h'].forEach(function (name) {
+                now[name] = saidPicture[name];
+            });
+        }
+        if (JSON.stringify(now) === JSON.stringify(saidPicture)) return;
+        saidPicture = now;
+        tell('video', now);
+    }
+
+    /** One of Android's buttons: the player does as if it were its own. */
+    function press(action, seconds) {
+        // The card touched: « back » may already have tuned the channel again.
+        var plays = !!current && isPlaying(current);
+        if (buttons[action] && !(action === 'play' && plays))
+            buttons[action]({ action: action, seekTime: seconds });
+        if (action === 'seekto' && saidMedia) {
+            // The app already shows this place, the film is on its way there: looked at once it is.
+            saidMedia.position = seconds;
+            saidAt = performance.now();
+            setTimeout(sayLater, GONE_MS);
+            return;
+        }
+        // The app showed it done; said again as it is.
+        if (saidMedia) saidMedia.playing = null;
+        if (saidPicture) saidPicture.playing = null;
+        pictureLater();
+    }
+
+    // ------------------------------------------------------ the small window
+    /*
+     * Android shrinks the whole app: the page then shows its video alone, over everything. The video stays
+     * where it is in the page (moved, it would load again): a popover draws it above.
+     */
+    var SMALL =
+        'video[data-aurora-small]{position:fixed!important;inset:0!important;' +
+        'width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;' +
+        'max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;' +
+        'border:0!important;border-radius:0!important;transform:none!important;transition:none!important;' +
+        'animation:none!important;filter:none!important;clip-path:none!important;opacity:1!important;' +
+        'visibility:visible!important;object-fit:contain!important;background:#000!important}';
+    var small = false;
+    var shrunk = null;
+
+    function shrink() {
+        if (!small || shrunk === current) return;
+        grow();
+        // Itself in full screen, it is alone already.
+        if (
+            !current ||
+            !current.isConnected ||
+            !current.showPopover ||
+            document.fullscreenElement === current
+        )
+            return;
+        if (!document.getElementById('aurora-small')) {
+            var style = document.createElement('style');
+            style.id = 'aurora-small';
+            style.textContent = SMALL;
+            document.head.appendChild(style);
+        }
+        shrunk = current;
+        shrunk.setAttribute('data-aurora-small', '');
+        shrunk.setAttribute('popover', 'manual');
+        shrunk.showPopover();
+    }
+
+    /** Without its attribute, a popover is hidden: the video is back in its place. */
+    function grow() {
+        if (!shrunk) return;
+        shrunk.removeAttribute('popover');
+        shrunk.removeAttribute('data-aurora-small');
+        shrunk = null;
+    }
+
+    function onSmallWindow(on) {
+        small = on;
+        if (on) shrink();
+        else grow();
+        pictureLater();
+    }
+
+    // ------------------------------------------------------ hidden, and back
+    /** Cut now, never « in a minute »: nothing here waits for a timer. */
+    function cut() {
+        allMedia().forEach(function (media) {
+            media.pause();
+        });
+        // A trailer plays in YouTube's own frame, out of reach: the frame goes, then its window.
+        document
+            .querySelectorAll('app-trailer-dialog iframe')
+            .forEach(function (frame) {
+                frame.removeAttribute('src');
+            });
+        document
+            .querySelectorAll(
+                'app-trailer-dialog [data-test-id="trailer-dialog-close"]'
+            )
+            .forEach(function (button) {
+                button.click();
+            });
+    }
+
+    /** « Everything is cut, everything is written »: the app stops the page's timers on `quiet`. */
+    function leave(turn) {
+        hidden = true;
+        var cutNow = allMedia().filter(isPlaying);
+        cut();
+        sayLater();
+        var work = [];
+        window.dispatchEvent(
+            new CustomEvent('aurora:leave', {
+                detail: {
+                    playing: cutNow,
+                    waitUntil: function (promise) {
+                        // One that fails must not keep the page awake.
+                        work.push(
+                            Promise.resolve(promise).catch(function () {
+                                return undefined;
+                            })
+                        );
+                    },
+                },
+            })
+        );
+        Promise.all(work).then(function () {
+            if (hidden) tell('quiet', turn);
+        });
+    }
+
+    // ------------------------------------------- hot, or short of battery
+    /** Kept here for the page's code, which may come later (phone-calm.ts); its sheets read the class. */
+    function onCalm(calm) {
+        window.AuroraPhone.calm = calm;
+        document.documentElement.classList.toggle('phone-calm', calm);
+    }
+
+    /** Kept here for the page's code (phone-network.ts). */
+    function onNetwork(network) {
+        var before = window.AuroraPhone.network;
+        window.AuroraPhone.network = network;
+        // A hotel's page signed, or left for the mobile network: the browser was « online » all along.
+        if (
+            before &&
+            before.state === 'signIn' &&
+            (network.state === 'internet' || network.state === 'unproven')
+        )
+            window.dispatchEvent(new Event('online'));
+    }
+
+    function receive(order, args) {
+        if (order === 'leave') leave(args[0]);
+        else if (order === 'back') hidden = false;
+        // The headphones just went: nothing goes on out loud.
+        else if (order === 'pause') cut();
+        else if (order === 'media') press(args[0], args[1]);
+        else if (order === 'smallWindow') onSmallWindow(args[0]);
+        else if (order === 'calm') onCalm(args[0]);
+        else if (order === 'network') onNetwork(args[0]);
+        var free = window.dispatchEvent(
+            new CustomEvent('aurora:app', {
+                cancelable: true,
+                detail: { order: order, args: args },
+            })
+        );
+        // Android's Back, and nothing in the page took it (phone-app-back.ts).
+        if (free && order === 'takeBack' && document.fullscreenElement)
+            document.exitFullscreen();
+    }
+
+    // --------------------------------------------- a video ours cannot read
+    document.addEventListener('iptvnator:playback-issue', function (event) {
+        var issue = event.detail || {};
+        if (issue.url && UNREADABLE.indexOf(issue.code) >= 0)
+            tell('onPlaybackError', issue.url, issue.title || '');
+    });
+
+    // ---------------------------------------------------- an address copied
+    // It carries the account's password: Android copies it, marked so, and its bubble shows
+    // dots (Secrets.java). The browser cannot say it, in neither of the two ways a page copies.
+    function copySecret(text) {
+        if (text.indexOf('://') < 0) return false;
+        tell('copySecret', text);
+        return true;
+    }
+
+    function selected() {
+        var field = document.activeElement;
+        return field && typeof field.selectionStart === 'number'
+            ? field.value.slice(field.selectionStart, field.selectionEnd)
+            : String(window.getSelection());
+    }
+
+    var execCommand = document.execCommand;
+    document.execCommand = function (command) {
+        return (
+            (/^copy$/i.test(command) && copySecret(selected())) ||
+            execCommand.apply(document, arguments)
+        );
+    };
+    var clipboard = navigator.clipboard;
+    var writeText = clipboard && clipboard.writeText;
+    if (writeText) {
+        clipboard.writeText = function (text) {
+            return copySecret(String(text))
+                ? Promise.resolve()
+                : writeText.call(clipboard, text);
+        };
+    }
+
+    // -------------------------------------------------------------- opening
+    // No opening animation on the phone (Hugo, 8 Dec 2026): intro-gate.ts reads this.
+    try {
+        sessionStorage.setItem('aurora:intro', 'off');
+    } catch (e) {
+        /* no storage: the page opens all the same */
+    }
+
+    /** main.ts takes `#initial-splash` away once the first screen is drawn; said at once. */
+    function watchReady() {
+        if (!document.getElementById('initial-splash')) {
+            tell('onReady', location.href);
+            // The app kept the screen on until now.
+            playing = false;
+            syncPlaying(false);
+            return true;
+        }
+        return false;
+    }
+
+    function init() {
+        if (watchReady()) return;
+        // The page is the phone's own: no PC to check (index.html).
+        var late = document.querySelector('#initial-splash p');
+        if (late) late.textContent = 'C’est plus long que d’habitude.';
+        var observer = new MutationObserver(function () {
+            if (watchReady()) observer.disconnect();
+        });
+        observer.observe(document.body, { childList: true });
+    }
+
+    window.AuroraPhone = { tell: tell, receive: receive, calm: false };
+    // A page read again: what the one before it had asked of Android is void, its player gone.
+    tell('player', false);
+    tell('lock', false);
+    tell('takesBack', false);
+    tell('keepEdges');
+    tell('media', null);
+    tell('video', null);
+    if (document.body) init();
+    else document.addEventListener('DOMContentLoaded', init);
+})();

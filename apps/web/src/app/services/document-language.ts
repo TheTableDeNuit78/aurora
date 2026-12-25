@@ -29,8 +29,8 @@ export function toDocumentLanguage(appLanguage?: string | null): string {
 /**
  * Keeps `<html lang>` in step with the language the UI renders, whichever
  * code path switches it (startup, settings). With no active language the UI
- * renders the fallback: startup seeds it from the stored hint and then resets
- * it to English when no settings exist, without an active-language change.
+ * renders the fallback: startup seeds it from the stored hint, and a language
+ * file that fails to load turns it to English.
  * Must run in an injection context.
  */
 export function syncDocumentLanguage(): void {

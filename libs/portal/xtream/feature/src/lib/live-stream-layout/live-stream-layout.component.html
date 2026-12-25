@@ -111,7 +111,11 @@
                     mat-icon-button
                     type="button"
                     [attr.aria-label]="'LAYOUT.HIDE_PANELS' | translate"
-                    [matTooltip]="'LAYOUT.HIDE_PANELS_TOOLTIP' | translate"
+                    [matTooltip]="
+                        'LAYOUT.HIDE_PANELS_TOOLTIP'
+                            | translate
+                            | onTouch: ('LAYOUT.HIDE_PANELS' | translate)
+                    "
                     (click)="livePanels.collapsePanels()"
                 >
                     <mat-icon svgIcon="chevron_left" />
@@ -161,6 +165,7 @@
                 [startingIds]="liveStartingIds()"
                 (playClicked)="onLiveTileClick($event)"
                 (playbackRequested)="onLiveTileClick($event)"
+                (versionChosen)="chooseLiveVersion($event)"
             />
         </div>
     </div>
@@ -177,7 +182,11 @@
             type="button"
             class="sidebar-restore"
             [attr.aria-label]="'LAYOUT.SHOW_PANELS' | translate"
-            [matTooltip]="'LAYOUT.SHOW_PANELS_TOOLTIP' | translate"
+            [matTooltip]="
+                'LAYOUT.SHOW_PANELS_TOOLTIP'
+                    | translate
+                    | onTouch: ('LAYOUT.SHOW_PANELS' | translate)
+            "
             (click)="livePanels.toggleSidebar()"
         >
             <mat-icon svgIcon="chevron_right" />
@@ -191,9 +200,13 @@
              is left (4b-1): the programme on air, as the guide's sheet. -->
         <div
             class="video-player"
+            [class.video-player--docking]="guide.opening()"
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
+            [livePlayerSchedule]="
+                phonePlayer() ? guideNowPlayingSchedule() : []
+            "
             [livePlayerEpgOffset]="epgOffsetMinutes()"
             [livePlayerArchive]="showReturnToLive()"
             [livePlayerSegments]="catchupTimelineSegments()"
@@ -237,13 +250,15 @@
         @if (!phonePlayer()) {
             <ng-container *ngTemplateOutlet="liveVersions" />
         }
-        @if (guide.isOpen()) {
-            <app-epg-guide
-                class="epg-guide-host"
-                tabindex="-1"
-                (close)="guide.close()"
-            />
-        }
+        <!-- 5-GUIDE-ROUVRIR-PLEIN-F5: closed, it leaves the page and stays built. -->
+        <app-epg-guide
+            *appEpgGuideKept="guide.isOpen(); for: guide.keptFor(); let shown"
+            class="epg-guide-host"
+            tabindex="-1"
+            [arrival]="guide.arrival()"
+            [shown]="shown"
+            (close)="guide.close()"
+        />
         @if (supportsProviderEpg && !guide.isOpen() && !phonePlayer()) {
             <div
                 class="epg epg--inline"
@@ -307,7 +322,7 @@
                             "
                         >
                             <app-live-page-header
-                                [channels]="liveRootChannels()"
+                                [channels]="liveHeaderChannels()"
                                 [favorites]="liveFavoriteCount()"
                             />
                         </div>
@@ -343,6 +358,7 @@
                     <!-- `live-channel-tiles`: ArrowRight on the selected category
                      lands on the first tile on screen (C63 A). -->
                     <app-grid-list
+                        #tiles
                         id="live-channel-tiles"
                         class="live-all-items-grid app-scrollbar"
                         appInfiniteScroll
@@ -352,6 +368,8 @@
                         (infiniteLoadMore)="onLiveRootLoadMore()"
                         [isLoading]="isSelectedTypeContentLoading()"
                         [items]="liveRootItems()"
+                        [firstScreenFirst]="true"
+                        [infiniteAppending]="tiles.filling()"
                         [searchTerm]="workspaceSearchTerm()"
                         [variant]="'logo'"
                         [type]="'live'"
@@ -360,10 +378,16 @@
                         [countryScope]="liveRootChannels()"
                         [countryLanguage]="liveLanguage()"
                         [categoryNames]="liveCategoryNames()"
-                        [favoriteIds]="liveRootFavorites.ids()"
-                        (favoriteToggled)="liveRootFavorites.toggle($event)"
+                        [favoriteIds]="channelVersions.starredIds()"
+                        (favoriteToggled)="channelVersions.toggleStar($event)"
+                        [channelVersion]="channelVersions.qualityOf"
+                        (versionMenuRequested)="
+                            versionMenu.open($any($event.item), $event.button)
+                        "
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
+                        [tilesPassing]="liveTileEpg.onPassing"
+                        [seenQuality]="seenQualityText"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
                         (itemClicked)="onLiveRootItemClick($event)"
                     >
@@ -376,6 +400,10 @@
                             </ng-container>
                         }
                     </app-grid-list>
+                    <app-live-version-menu
+                        #versionMenu
+                        (chosen)="chooseLiveVersion($event)"
+                    />
                 </div>
             }
         } @else if (isSidebarCollapsed()) {
@@ -489,6 +517,13 @@
         "
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
+        "
+        (versionChosen)="
+            chooseLiveVersion(
+                $event,
+                undefined,
+                fullscreenList.filteredChannels
+            )
         "
     />
 </ng-template>

@@ -1,16 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import type {
-    CastDeviceInfo,
-    CastPlaybackStatus,
-    CastQueueItem,
-    CastStartPayload,
-    CastStartResult,
-    ResolvedPortalPlayback,
+import {
+    AURORA_ELSEWHERE_PLAYING_EVENT,
+    type CastDeviceInfo,
+    type CastPlaybackStatus,
+    type CastQueueItem,
+    type CastStartPayload,
+    type CastStartResult,
+    type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { AURORA_PHONE_FILM_GLOBAL } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import { LazySnackBar } from './lazy-snack-bar/lazy-snack-bar';
+import { PcPlayingFilmService } from './pc-playing-film.service';
+import { PhoneFilmService } from './phone-film.service';
 import { requestSourceServer } from './source-sync/source-api';
 import { sourceConnection } from './source-sync/source-connection';
+import { TvBarGate } from './tv-bar-gate';
 import { TV_ANSWER_POLL_MS } from './tv-cast-remote';
 import { castQueueItem, TvCastService } from './tv-cast.service';
 
@@ -57,6 +62,9 @@ function status(over: Partial<CastPlaybackStatus> = {}): CastPlaybackStatus {
         ...over,
     };
 }
+
+/** Whether the page brought the TV's bar (its code waits for this). */
+const barAsked = () => TestBed.inject(TvBarGate).asked();
 
 describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', () => {
     const original = window.electron;
@@ -136,6 +144,7 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         expect(castDiscover).not.toHaveBeenCalled();
         expect(castStart).not.toHaveBeenCalled();
         expect(castControl).not.toHaveBeenCalled();
+        expect(barAsked()).toBe(false);
     });
 
     /** « Sur la télé », then the click on the TV in the list (always shown). */
@@ -152,7 +161,12 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
     it('lists even the only TV found (Hugo, 1 Dec. 2026 at 15:07), and sends nothing before the pick', async () => {
         const tv = setUp();
         const beforeStart = jest.fn();
-        await expect(tv.sendToTv([film], { beforeStart })).resolves.toBe(false);
+        await Promise.resolve();
+        expect(barAsked()).toBe(false);
+        const listed = tv.sendToTv([film], { beforeStart });
+        // The bar that lists them comes while they are looked for.
+        expect(barAsked()).toBe(true);
+        await expect(listed).resolves.toBe(false);
         expect(tv.choices()?.devices).toEqual([freebox]);
         expect(castStart).not.toHaveBeenCalled();
         expect(beforeStart).not.toHaveBeenCalled();
@@ -189,9 +203,16 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         const tv = setUp();
         const run = [film, { ...film, title: 'É2' }, { ...film, title: 'É3' }];
         await sendAndPick(tv, run, { index: 2 });
-        expect(castStart).toHaveBeenLastCalledWith({ deviceId: 'tv-1', queue: run, index: 2 });
+        expect(castStart).toHaveBeenLastCalledWith({
+            deviceId: 'tv-1',
+            queue: run,
+            index: 2,
+        });
         await sendAndPick(tv, run, { index: 0 });
-        expect(castStart).toHaveBeenLastCalledWith({ deviceId: 'tv-1', queue: run });
+        expect(castStart).toHaveBeenLastCalledWith({
+            deviceId: 'tv-1',
+            queue: run,
+        });
     });
 
     it('sends nothing when no TV answers — and the PC keeps its player', async () => {
@@ -304,6 +325,7 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
         await Promise.resolve();
         expect(castState).toHaveBeenCalledTimes(1);
         expect(tv.status()).toEqual(tvStatus);
+        expect(barAsked()).toBe(true);
         // Still one of the account's places, though this page sent nothing.
         expect(tv.playingUrl()).toBe(film.url);
         expect(castStart).not.toHaveBeenCalled();
@@ -311,6 +333,10 @@ describe('TvCastService (C228 d — rien ne part à la télé sans son clic)', (
 
     it("passes the bar's clicks to the TV, and stops listening when the app goes", () => {
         const tv = setUp();
+        statusListener?.(status({ state: 'stopped' }));
+        expect(barAsked()).toBe(false);
+        statusListener?.(status({ state: 'connecting' }));
+        expect(barAsked()).toBe(true);
         tv.control({ type: 'seek-by', seconds: 30 });
         expect(castControl).toHaveBeenCalledWith({
             type: 'seek-by',
@@ -456,7 +482,10 @@ describe('TvCastService on the phone joined to the PC (C249 b — the TV through
             .map(([request]) => request)
             .filter((request) => request.operation === 'tv-request');
         expect(requests.map((r) => r.tv.kind)).toEqual(['discover', 'start']);
-        expect(requests[1].tv.start).toEqual({ deviceId: 'tv-1', queue: [film] });
+        expect(requests[1].tv.start).toEqual({
+            deviceId: 'tv-1',
+            queue: [film],
+        });
         expect(order).toEqual(['beforeStart', 'done:true']);
         expect(said).toEqual(['CAST.SENT|Freebox Player POP']);
         expect(tv.busy()).toBe(false);
@@ -491,13 +520,140 @@ describe('TvCastService on the phone joined to the PC (C249 b — the TV through
         expect(
             server.mock.calls.find(([r]) => r.operation === 'tv-request')?.[0]
                 .tv
-        ).toEqual(expect.objectContaining({ kind: 'control', control: { type: 'pause' } }));
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'control',
+                control: { type: 'pause' },
+            })
+        );
         expect(said).toEqual([]);
     });
 
     it('the PC itself never goes through its server, even joined to one; a build without the TV has none', () => {
         const pc = setUp({ ...original } as typeof window.electron);
         expect(pc.available).toBe(false);
+        expect(TestBed.inject(PcPlayingFilmService).available).toBe(false);
         expect(server).not.toHaveBeenCalled();
+    });
+
+    it("« Sur ton PC » (idea 174): the film the PC plays is read, and gone when the PC is not heard; « Continuer ici » brings its film, none, or the PC's silence", async () => {
+        // Alone: the TV's service reads its own state as it starts.
+        window.electron = undefined as unknown as typeof window.electron;
+        connection.mockReturnValue({
+            apiUrl: 'http://192.168.1.28:3000/api',
+            instanceId: 'pc-1',
+        });
+        const pc = TestBed.inject(PcPlayingFilmService);
+        expect(pc.available).toBe(true);
+        const heard = (body: unknown, status = 200) =>
+            server.mockImplementationOnce(async () => ({ status, body }));
+        heard({ urls: [], pcFilm: { title: 'Le film' } });
+        expect(await pc.refresh()).toBe(true);
+        expect(server).toHaveBeenLastCalledWith({ operation: 'playing-read' });
+        expect(pc.film()).toEqual({ title: 'Le film' });
+        heard({}, 503);
+        expect(await pc.refresh()).toBe(false);
+        expect(pc.film()).toBeNull();
+        heard({ urls: [], pcFilm: { title: 'Le film' } });
+        await pc.refresh();
+        server.mockRejectedValueOnce(new Error('offline'));
+        expect(await pc.refresh()).toBe(false);
+        expect(pc.film()).toBeNull();
+
+        const taken = {
+            playlistId: 'a',
+            position: {
+                contentXtreamId: 42,
+                contentType: 'vod' as const,
+                positionSeconds: 641,
+            },
+            at: 1,
+            url: '/workspace/xtream/a/vod/1/42',
+            state: null,
+        };
+        const take = async (film: typeof taken | null) => {
+            answerFor = () => ({ kind: 'take-film', film });
+            const taking = pc.take();
+            await jest.advanceTimersByTimeAsync(TV_ANSWER_POLL_MS);
+            return taking;
+        };
+        heard({ urls: [], pcFilm: { title: 'Le film' } });
+        await pc.refresh();
+        expect(await take(taken)).toEqual(taken);
+        // Its card stays until its sheet shows here.
+        expect(pc.film()).toEqual({ title: 'Le film' });
+        pc.gone();
+        expect(pc.film()).toBeNull();
+        heard({ urls: [], pcFilm: { title: 'Le film' } });
+        await pc.refresh();
+        expect(await take(null)).toBeNull();
+        expect(pc.film()).toBeNull();
+
+        answerFor = () => ({ kind: 'error' });
+        const failed = expect(pc.take()).rejects.toThrow('TV_PC_AWAY');
+        await jest.advanceTimersByTimeAsync(TV_ANSWER_POLL_MS);
+        await failed;
+    });
+
+    it("« Sur ton téléphone » (idea 174, the other way): the PC's page hears the film; « Continuer ici » brings it, none, or the phone's silence; nothing on a phone", async () => {
+        const page = window as unknown as Record<string, unknown>;
+        const told = (film: unknown) => {
+            page[AURORA_PHONE_FILM_GLOBAL] = film;
+            window.dispatchEvent(new Event(AURORA_ELSEWHERE_PLAYING_EVENT));
+        };
+        const said = { title: 'Le film', device: 'tel-1' };
+        const ask = jest.fn();
+        try {
+            // Told before the Home opened.
+            told(said);
+            window.electron = undefined as unknown as typeof window.electron;
+            expect(TestBed.inject(PhoneFilmService).film()).toBeNull();
+            TestBed.resetTestingModule();
+
+            window.electron = {
+                hostedServerTakePhoneFilm: ask,
+            } as unknown as typeof window.electron;
+            const phone = TestBed.inject(PhoneFilmService);
+            expect(phone.film()).toEqual(said);
+            told({ title: 'Un autre', device: 'tel-2' });
+            expect(phone.film()?.title).toBe('Un autre');
+
+            const film = {
+                playlistId: 'a',
+                position: {
+                    contentXtreamId: 42,
+                    contentType: 'vod' as const,
+                    positionSeconds: 641,
+                },
+                at: 1,
+                url: '/workspace/xtream/a/vod/1/42',
+                state: null,
+            };
+            ask.mockResolvedValueOnce({ film });
+            expect(await phone.take()).toEqual(film);
+            expect(ask).toHaveBeenCalledWith('tel-2');
+            // Its card stays until its sheet shows here.
+            expect(phone.film()?.title).toBe('Un autre');
+            phone.gone();
+            expect(phone.film()).toBeNull();
+
+            // Nothing to ask for.
+            await expect(phone.take()).rejects.toThrow('PHONE_AWAY');
+            expect(ask).toHaveBeenCalledTimes(1);
+            told(said);
+            ask.mockResolvedValueOnce(null);
+            await expect(phone.take()).rejects.toThrow('PHONE_AWAY');
+            expect(phone.film()).toEqual(said);
+            ask.mockResolvedValueOnce({ film: null });
+            expect(await phone.take()).toBeNull();
+            expect(phone.film()).toBeNull();
+
+            TestBed.resetTestingModule();
+            told(said);
+            expect(phone.film()).toBeNull();
+            expect(server).not.toHaveBeenCalled();
+        } finally {
+            delete page[AURORA_PHONE_FILM_GLOBAL];
+        }
     });
 });

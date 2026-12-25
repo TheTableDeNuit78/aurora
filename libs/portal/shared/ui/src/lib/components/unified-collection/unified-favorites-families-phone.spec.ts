@@ -137,10 +137,28 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         }
     });
 
-    it('leaves only the next family’s 24px under the channels', () => {
-        expect(
-            declarations(phone, '.fav-family--channels app-grid-list')
-        ).toContain('margin-bottom: 0;');
+    // 3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6: the page's 16px and the row's own
+    // 16px added up, the logos 32px from the edge under a name at 16px.
+    it('sets the channels 16px from the edge, under their family’s name, and only the next family’s 24px below', () => {
+        const px = (css: string, pattern: RegExp) =>
+            Number(css.match(pattern)?.[1]);
+        const gutter = px(
+            declarations(phone, ':host'),
+            /padding-left: (\d+)px;/
+        );
+        const [, below, sides = '0'] =
+            declarations(phone, '.fav-family--channels app-grid-list').match(
+                /(?:^|\s)margin: (\d+) (-?\d+)px;/
+            ) ?? [];
+        const row = px(
+            declarations(
+                read('../grid-list/grid-list-channels-phone.scss'),
+                'mat-card.grid-card--tile'
+            ),
+            /padding: \d+px (\d+)px;/
+        );
+        expect(gutter + Number(sides) + row).toBe(16);
+        expect(below).toBe('0');
     });
 
     // 3R-TEL-FAVORIS-TRAIT-F5: Direct draws a line between two channel rows
@@ -195,7 +213,7 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         ).toContain('margin-top: 6px;');
     });
 
-    it('draws the lit star in a 30px glass round, top right', () => {
+    it('draws the lit star in a dark 30px round without a blur, top right', () => {
         const star = declarations(phone, '.content-card__fav');
         expect(star).toContain('width: 30px;');
         expect(star).toContain('border-radius: 50%;');
@@ -203,7 +221,8 @@ describe('UnifiedFavoritesFamiliesComponent — « Tout » on a phone held uprig
         expect(star).toContain('right: 5px;');
         expect(star).toContain('bottom: auto;');
         expect(star).toContain('left: auto;');
-        expect(star).toContain('backdrop-filter: blur(8px);');
+        expect(star).toContain('background: rgba(12, 12, 18, 0.72);');
+        expect(star).not.toContain('backdrop-filter');
         expect(declarations(phone, '.content-card__fav mat-icon')).toContain(
             'color: #f5b941;'
         );

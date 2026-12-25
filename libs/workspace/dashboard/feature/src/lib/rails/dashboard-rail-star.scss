@@ -10,6 +10,7 @@
 // size — its 1px edge kept, so the star sits 6px inside it as the language
 // does — that grows with the poster.
 @use '../../../../../../ui/styles/focus-ring';
+@use '../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 .rail__fav-zone {
     position: absolute;
@@ -23,7 +24,7 @@
     transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
-.rail__card:hover .rail__fav-zone,
+.rail__card#{at-rest.hover('.rail__card')} .rail__fav-zone,
 .rail__card:has(.rail__card-link:focus-visible) .rail__fav-zone {
     transform: scale(1.05);
 }
@@ -47,7 +48,7 @@
     opacity: 0;
     pointer-events: auto;
     user-select: none;
-    transition: opacity 130ms ease;
+    transition: opacity 130ms ease -16ms;
 
     .mat-icon {
         width: 16px;
@@ -68,7 +69,7 @@
     }
 }
 
-.rail__card:hover .rail__fav {
+.rail__card#{at-rest.hover('.rail__card')} .rail__fav {
     opacity: 1;
 }
 
@@ -77,5 +78,21 @@
 @media (hover: none) {
     .rail__fav-zone {
         display: none;
+    }
+}
+
+// ─── A page, or a row, on the move under the mouse ──────────────────────────
+// `scrolling-boxes.ts`: nothing lights up on the way, and what was lit goes
+// out at once. Not the card the keyboard is on: a row that follows the arrows
+// keeps its motions.
+.is-scrolling,
+:host-context(.is-scrolling) {
+    .rail__card:not(:focus-within) .rail__art,
+    .rail__card:not(:focus-within) .rail__fav-zone,
+    .rail__card:not(:focus-within) .rail__fav,
+    .rail__card:not(:focus-within) .rail__resume-pill,
+    .rail__card--channel:not(:focus-within),
+    .rail__chev {
+        transition: none;
     }
 }

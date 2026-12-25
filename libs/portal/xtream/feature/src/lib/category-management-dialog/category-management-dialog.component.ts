@@ -25,13 +25,9 @@ import {
     DatabaseService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    XCategoryFromDb,
 } from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import {
-    foldSearchText,
-    isForeignLanguageCategory,
-} from '@iptvnator/shared/interfaces';
+import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
     parseXtreamCategoryLanguageExceptions,
     serializeXtreamCategoryLanguageExceptions,
@@ -39,6 +35,7 @@ import {
     type XtreamCategoryLanguageExceptions,
 } from '@iptvnator/shared/interfaces/xtream-category-language-exceptions';
 import {
+    checkListFirstRows,
     DialogFooterDirective,
     DialogShellComponent,
 } from '@iptvnator/ui/components';
@@ -50,12 +47,27 @@ import {
     visibilityChange,
     type CategoryWithSelection,
 } from './category-pc-list';
-import { groupByTag, type CategoryTagGroup } from './category-tag-groups';
+import {
+    categoryRows,
+    confirmedRows,
+    waitForCategories,
+    type KnownCategories,
+} from './category-rows';
+import {
+    firstOfGroups,
+    groupByTag,
+    type CategoryTagGroup,
+} from './category-tag-groups';
 
 export interface CategoryManagementDialogData {
     playlistId: string;
     contentType: 'live' | 'vod' | 'series';
     itemCounts: Map<number, number>;
+    /**
+     * In Electron, what the page under the dialog already knows of the list:
+     * drawn at once, then the base has the last word. None: read first.
+     */
+    known?: KnownCategories | null;
 }
 
 @Component({
@@ -118,6 +130,14 @@ export class CategoryManagementDialogComponent implements OnInit {
     readonly grouped = computed(() =>
         this.groups().some((group) => group.tag !== null)
     );
+    /** How many rows are built, whatever their group. */
+    readonly firstRows = checkListFirstRows(
+        computed(() => this.filteredCategories().length)
+    );
+    /** The rows built now, each under its whole group. */
+    readonly drawn = computed(() =>
+        firstOfGroups(this.groups(), this.firstRows.built())
+    );
 
     readonly selectedCount = computed(
         () => this.categories().filter((c) => c.selected).length
@@ -170,11 +190,37 @@ export class CategoryManagementDialogComponent implements OnInit {
     /** A failed save, said above the footer until the next try. */
     readonly saveFailureKey = signal<string | null>(null);
 
+    /** The base's answer: a save waits for it. */
+    private loaded: Promise<void> = Promise.resolve();
+
     async ngOnInit(): Promise<void> {
-        await this.loadCategories();
+        this.drawKnown();
+        this.loaded = this.loadCategories();
+        await this.loaded;
+    }
+
+    /**
+     * 5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3: the first image has its
+     * rows. The dialog opened on a spinner, and read again the list its page
+     * had read to count it.
+     */
+    private drawKnown(): void {
+        const known = this.data.known;
+        if (
+            !known?.categories.length ||
+            !this.runtime.supportsXtreamSqliteDataSource
+        )
+            return;
+        this.categories.set(
+            categoryRows(known.categories, this.filtersLanguage(), (category) =>
+                known.shown.has(category.id)
+            )
+        );
+        this.isLoading.set(false);
     }
 
     private async loadCategories(): Promise<void> {
+        const drawn = this.categories();
         try {
             const type = this.getDbType();
             // In Electron, not one wait more than before: its base is the PC.
@@ -193,7 +239,14 @@ export class CategoryManagementDialogComponent implements OnInit {
                 );
                 return;
             }
-            const allCategories = await this.waitForCategories(type);
+            const allCategories = await waitForCategories(
+                () =>
+                    this.dataSource.getAllCategories(
+                        this.data.playlistId,
+                        type
+                    ),
+                this.data.itemCounts.size
+            );
             const frenchOnly = this.filtersLanguage();
             const shownByHand = frenchOnly
                 ? new Set(
@@ -202,21 +255,10 @@ export class CategoryManagementDialogComponent implements OnInit {
                           .map((row) => row.xtreamId)
                   )
                 : new Set<number>();
-            this.categories.set(
-                allCategories.map((c) => {
-                    const foreign =
-                        frenchOnly && isForeignLanguageCategory(c.name);
-                    return {
-                        ...c,
-                        foreign,
-                        // Checked means on screen: a foreign category is
-                        // only while it is shown by hand.
-                        selected:
-                            !c.hidden &&
-                            (!foreign || shownByHand.has(c.xtream_id)),
-                    };
-                })
+            const read = categoryRows(allCategories, frenchOnly, (category) =>
+                shownByHand.has(category.xtream_id)
             );
+            this.categories.update((now) => confirmedRows(drawn, now, read));
         } catch (error) {
             this.logger.error('Error loading categories', error);
         } finally {
@@ -237,30 +279,6 @@ export class CategoryManagementDialogComponent implements OnInit {
         }
     }
 
-    private async waitForCategories(
-        type: 'live' | 'movies' | 'series'
-    ): Promise<XCategoryFromDb[]> {
-        const retryDeadlineMs = Date.now() + 10000;
-        const expectedCategoryCount = this.data.itemCounts.size;
-
-        while (true) {
-            const categories = await this.dataSource.getAllCategories(
-                this.data.playlistId,
-                type
-            );
-
-            if (
-                categories.length > 0 ||
-                expectedCategoryCount === 0 ||
-                Date.now() >= retryDeadlineMs
-            ) {
-                return categories;
-            }
-
-            await new Promise((resolve) => setTimeout(resolve, 250));
-        }
-    }
-
     /** Another search: the note of « All » spoke of the list before it. */
     search(term: string): void {
         if (term !== this.searchTerm()) this.foreignNote.clear();
@@ -277,14 +295,8 @@ export class CategoryManagementDialogComponent implements OnInit {
     }
 
     private getDbType(): 'live' | 'movies' | 'series' {
-        switch (this.data.contentType) {
-            case 'live':
-                return 'live';
-            case 'vod':
-                return 'movies';
-            case 'series':
-                return 'series';
-        }
+        const { contentType } = this.data;
+        return contentType === 'vod' ? 'movies' : contentType;
     }
 
     toggleCategory(category: CategoryWithSelection): void {
@@ -335,6 +347,7 @@ export class CategoryManagementDialogComponent implements OnInit {
         this.isSaving.set(true);
         this.saveFailureKey.set(null);
         try {
+            await this.loaded;
             const categories = this.categories();
             try {
                 await this.saveVisibility(categories);

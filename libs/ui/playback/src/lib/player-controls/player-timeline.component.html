@@ -1,18 +1,81 @@
 @let position = formatTime(timeline().value());
 @let positionTitle = timeline().segmentTitle();
+@let onAir = programme.view();
 <!-- 3R-DIRECT-COMPTEUR-TEMPS: on a live channel the position only counts the
      time watched since the click; the old player showed none there. -->
 @if (!isLive()) {
-    <span class="player-controls__time player-controls__time--current">{{
-        position
-    }}</span>
+    <span
+        class="player-controls__time player-controls__time--current"
+        [attr.data-widest]="widest()"
+        >{{ position }}</span
+    >
+} @else if (onAir) {
+    <span
+        class="player-controls__time player-controls__time--current"
+        data-test-id="player-controls-programme-start"
+        >{{ onAir.start }}</span
+    >
 }
-@if (seekable()) {
+@if (liveBar(); as bar) {
+    <!-- 5-BARRE-PROGRAMME-F5: where the broadcast is, nothing to drag.
+         Idea 43: where the picture is, and a mark as far back as one can go;
+         without a programme, the last three minutes. -->
+    <div
+        class="player-controls__timeline-bar player-controls__timeline-bar--disabled"
+        role="img"
+        [attr.aria-label]="
+            onAir
+                ? ('EMBEDDED_MPV.PLAYER.PROGRAMME_ON_AIR' | translate: onAir)
+                : ('EMBEDDED_MPV.PLAYER.LIVE_HELD'
+                  | translate: { time: formatTime(held()?.back ?? 0) })
+        "
+        [matTooltip]="onAir?.title"
+        matTooltipPosition="above"
+        [attr.data-test-id]="
+            onAir ? 'player-controls-programme' : 'player-controls-live-held'
+        "
+    >
+        <div class="player-controls__timeline-track" aria-hidden="true">
+            <div
+                class="player-controls__timeline-segment"
+                [style.width.%]="100"
+            >
+                <div
+                    class="player-controls__timeline-fill"
+                    [style.margin-left.%]="bar.from"
+                    [style.width.%]="bar.place - bar.from"
+                ></div>
+                @if (bar.place < bar.live) {
+                    <div
+                        class="player-controls__timeline-ahead"
+                        [style.left.%]="bar.place"
+                        [style.width.%]="bar.live - bar.place"
+                    ></div>
+                }
+            </div>
+        </div>
+        @if (bar.back !== null) {
+            <div
+                class="player-controls__timeline-marker"
+                [style.left.%]="bar.back"
+                data-test-id="player-controls-live-back"
+                aria-hidden="true"
+            ></div>
+        }
+        @if (bar.place < bar.live) {
+            <div
+                class="player-controls__timeline-knob"
+                [style.left.%]="bar.place"
+                aria-hidden="true"
+            ></div>
+        }
+    </div>
+} @else if (seekable()) {
     <div
         #bar
         class="player-controls__timeline-bar"
         [class.player-controls__timeline-bar--disabled]="!canSeek()"
-        (pointermove)="label().move($event)"
+        [appQuietMove]="onBarMove"
         (pointerleave)="label().clear()"
     >
         <div class="player-controls__timeline-track" aria-hidden="true">
@@ -26,6 +89,13 @@
                     [style.width]="segment.width"
                     [attr.data-segment-title]="segment.title"
                 >
+                    @if (arrivedPercent(segment); as percent) {
+                        <div
+                            class="player-controls__timeline-arrived"
+                            [style.width.%]="percent"
+                            data-test-id="player-controls-arrived"
+                        ></div>
+                    }
                     <div
                         class="player-controls__timeline-fill"
                         [style.width.%]="timeline().fillPercent(segment)"
@@ -61,18 +131,29 @@
                 data-test-id="player-controls-timeline-label"
                 aria-hidden="true"
             >
-                @if (text.title) {
-                    <span
-                        class="player-controls__timeline-label-title"
-                        data-test-id="player-controls-timeline-label-title"
-                        >{{ text.title }}</span
-                    >
+                @if (picture(); as picture) {
+                    <div
+                        #pictureFrame
+                        class="player-controls__timeline-picture"
+                        [style.width.px]="picture.width"
+                        [style.height.px]="picture.height"
+                        data-test-id="player-controls-timeline-picture"
+                    ></div>
                 }
-                <span
-                    class="player-controls__timeline-label-time"
-                    data-test-id="player-controls-timeline-label-time"
-                    >{{ text.time }}</span
-                >
+                <div class="player-controls__timeline-label-text">
+                    @if (text.title) {
+                        <span
+                            class="player-controls__timeline-label-title"
+                            data-test-id="player-controls-timeline-label-title"
+                            >{{ text.title }}</span
+                        >
+                    }
+                    <span
+                        class="player-controls__timeline-label-time"
+                        data-test-id="player-controls-timeline-label-time"
+                        >{{ text.time }}</span
+                    >
+                </div>
             </div>
         }
         <input
@@ -102,18 +183,29 @@
 } @else {
     <div class="player-controls__timeline-spacer"></div>
 }
+@if (onAir) {
+    <span
+        class="player-controls__time player-controls__time--end"
+        data-test-id="player-controls-programme-stop"
+        >{{ onAir.stop }}</span
+    >
+}
 @if (canSeek() && remaining(); as remaining) {
     <span
         class="player-controls__time player-controls__time--end"
+        [attr.data-widest]="'−' + widest()"
         data-test-id="player-controls-remaining-time"
         >{{ remaining }}</span
     >
-    @if (endsAt(); as endsAt) {
+    @if (!isLive()) {
+        <!-- Dragged to the very end, nothing is left: its place stays. -->
         <span
             class="player-controls__time player-controls__time--ends-at"
+            [class.player-controls__time--unseen]="!endsAt()"
             data-test-id="player-controls-ends-at"
             >{{
-                'EMBEDDED_MPV.PLAYER.ENDS_AT' | translate: { time: endsAt }
+                'EMBEDDED_MPV.PLAYER.ENDS_AT'
+                    | translate: { time: endsAt() ?? anyClock() }
             }}</span
         >
     }

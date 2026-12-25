@@ -10,10 +10,14 @@
 //   sur une ligne de de à a, a non compris (le défaut est alors vu par SA partie de l'essai, pas par une autre).
 //   tours, s'il y en a : [{ e2e, sorte, telephone, ligne, fois, workers }] — l'essai qui commence là, joué « fois » fois sans reprise
 //   (la correction d'un instable, C618 B) ; ses groupes partent avec les verts, marqués « tours ».
+//   images, dans un vert ou un défaut : ["x.png"], les captures que l'essai range par testInfo.outputPath ; elles reviennent en morceaux
+//   (« images 1 » à « images 4 », une étape chacun), que notes/app-mobile/travail-2/lire-image.cjs recolle.
+//   captures, à côté d'images : "avant" ou "apres" — l'essai range ses images par CAPTURE_DIR et CAPTURE_TAG (case-picture.helpers.ts) :
+//   elles sont posées pour lui ; ses images se nomment alors « X-avant.png » ou « X-apres.png ».
 // Codes : 0 tout juste ; 1 un rouge (un essai tombé, un défaut qui passe ou tombe ailleurs) ; 2 une panne (pas bâti, pas joué).
 // Les résultats sont dits en annotations : elles se lisent sans connexion, le journal d'un job non.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdtempSync, openSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,6 +29,12 @@ const VERTS = { electron: [10, 4], synchro: [4, 2], web: [12, 2] };
 const FAUSSES = { electron: [5, 12], synchro: [3, 3], web: [6, 10] };
 const TOURS = { electron: [2, 6], synchro: [1, 3], web: [3, 3] };
 
+// la durée d'un passage d'e2e ; un instable rejoué, ou un essai qui se donne plus de 19 min, a la longue (le job a 60 min, bâtir compris).
+// AURORA_VOIE_MINUTE : une minute plus courte, pour l'essai de ce fichier
+const MINUTE = Number(process.env.AURORA_VOIE_MINUTE) || 60_000;
+const MINUTES = 20;
+const MINUTES_LONG = 45;
+
 const base = (f) => f.split(/[\\/]/).pop();
 const sansCouleurs = (t) => String(t ?? '').replace(/\x1b\[[0-9;]*m/g, '');
 
@@ -34,21 +44,68 @@ export function grouper(liste, reglage) {
     for (const sorte of Object.keys(SORTES)) {
         const rangs = liste.map((x, i) => [x, i]).filter(([x]) => x.sorte === sorte).map(([, i]) => i);
         if (!rangs.length) continue;
+        // « machine: 2 » : à part, sur la sienne (36 morceaux d'images par machine ; la 2, 23 déc. 2026).
+        for (const m of new Set(rangs.map((i) => liste[i].machine).filter(Boolean)))
+            groupes.push({ nom: `${SORTES[sorte]} à part ${m}`, sorte, rangs: rangs.filter((i) => liste[i].machine === m) });
+        const communs = rangs.filter((i) => !liste[i].machine);
         const [par, max] = reglage[sorte];
-        const n = Math.min(max, Math.ceil(rangs.length / par));
+        const n = Math.min(max, Math.ceil(communs.length / par));
         for (let k = 0; k < n; k++)
-            groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: rangs.filter((_, i) => i % n === k) });
+            groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: communs.filter((_, i) => i % n === k) });
     }
     return groupes;
 }
 
+const texteIci = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
+/**
+ * Les minutes qu'un e2e se donne : la plus longue durée écrite dans son texte ou dans un fichier « ./x » qu'il importe
+ * (« setTimeout(32 * 60_000) », « configure({ timeout: … }) », un nombre, un calcul ou une constante).
+ */
+export function minutesDe(e2e, texteDe = texteIci) {
+    const vus = new Map();
+    const voir = (f) => {
+        if (vus.has(f)) return;
+        vus.set(f, texteDe(f) ?? '');
+        for (const [, x] of vus.get(f).matchAll(/\b(?:from|import)\s+['"](\.\.?\/[^'"]+)['"]/g))
+            voir(`${path.posix.join(path.posix.dirname(f), x).replace(/\.[jt]s$/, '')}.ts`);
+    };
+    voir(e2e);
+    const tout = [...vus.values()].join('\n');
+    const calcul = '\\d[\\d_]*(?:\\s*\\*\\s*\\d[\\d_]*)*';
+    const valeur = (x) => {
+        const c = /^\d/.test(x) ? x : new RegExp(`\\bconst ${x}\\s*=\\s*(${calcul})\\s*;`).exec(tout)?.[1];
+        return c ? c.split('*').reduce((n, y) => n * Number(y.replace(/[_\s]/g, '')), 1) : 0;
+    };
+    const durees = [...tout.matchAll(new RegExp(`(?:\\bsetTimeout\\(|\\bconfigure\\(\\{[^}]*?\\btimeout:)\\s*(${calcul}|[A-Z][A-Z\\d_]*)\\s*[,)}]`, 'g'))].map((m) => valeur(m[1]));
+    return Math.max(0, ...durees) / 60_000;
+}
+const estLong = (minutes) => minutes > MINUTES - 1;
+
+/** Ce qu'une machine ne tiendrait pas : un essai de 45 min ou plus, ou deux longs ensemble ; null, tout tient. */
+export function tropLong(d, texteDe) {
+    for (const [liste, reglage] of [[d.verts, VERTS], [d.fausses, FAUSSES]])
+        for (const g of grouper(liste, reglage)) {
+            const longs = g.rangs.map((i) => ({ nom: base(liste[i].e2e), minutes: minutesDe(liste[i].e2e, texteDe) })).filter((x) => estLong(x.minutes));
+            const trop = longs.find((x) => x.minutes >= MINUTES_LONG);
+            if (trop) return `${trop.nom} se donne ${trop.minutes} min, il serait coupé à ${MINUTES_LONG} : à partager en deux essais`;
+            if (longs.length > 1) return `deux essais longs sur la même machine (${g.nom}) : ${longs.map((x) => `${x.nom}, ${x.minutes} min`).join(' ; ')} — « "machine": 2 » à l'un des deux`;
+        }
+    return null;
+}
+
 export function verifier(d) {
     const bon = (x) => SORTES[x.sorte] && /^apps\/(web|electron-backend)-e2e\/src\/[\w./-]+\.e2e\.ts$/.test(x.e2e);
-    if (!d || !Array.isArray(d.verts) || !Array.isArray(d.fausses) || !d.verts.length) throw new Error('demande vide ou illisible');
+    if (!d || !Array.isArray(d.verts) || !Array.isArray(d.fausses) || (!d.verts.length && !d.petits)) throw new Error('demande vide ou illisible');
     const faux = [...d.verts, ...d.fausses].find((x) => !bon(x));
     if (faux) throw new Error(`essai refusé : ${JSON.stringify(faux).slice(0, 200)}`);
     const id = d.fausses.find((x) => !/^[\w-]+$/.test(x.id));
     if (id) throw new Error(`nom de défaut refusé : ${JSON.stringify(id.id)}`);
+    const image = [...d.verts, ...d.fausses].flatMap((x) => x.images ?? []).find((f) => !/^[\p{L}\w-]+\.png$/u.test(f));
+    if (image !== undefined) throw new Error(`nom d'image refusé : ${JSON.stringify(image)}`);
+    const cap = [...d.verts, ...d.fausses].find((x) => x.captures !== undefined && !/^(avant|apres)$/.test(x.captures));
+    if (cap) throw new Error(`captures refusées : ${JSON.stringify(cap.captures)}`);
+    const seul = [...d.verts, ...d.fausses].find((x) => x.machine !== undefined && ![1, 2, 3, 4, 5, 6].includes(x.machine));
+    if (seul) throw new Error(`machine refusée : ${JSON.stringify(seul.machine)}`);
     const entier = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     const tour = (d.tours ?? []).find((x) => !bon(x) || !entier(x.ligne, 1e5) || !entier(x.fois, 100) || !entier(x.workers, 8));
     if (tour) throw new Error(`tours refusés : ${JSON.stringify(tour).slice(0, 200)}`);
@@ -56,12 +113,20 @@ export function verifier(d) {
 }
 
 /**
- * Le message d'une chute, en 400 lettres. Un lancement raté (electron.launch) les perdait toutes dans sa ligne de commande : à sa
+ * Le message d'une chute, en 400 lettres ; une comparaison de listes ou d'objets (« - Expected  - 1 ») dit aussi ses lignes, en 3 000
+ * (dix lignes ou plus : Playwright aligne les nombres, « -  1 », deux espaces).
+ * Un lancement raté (electron.launch) les perdait toutes dans sa ligne de commande : à sa
  * place, le code de sortie du programme et les dernières lignes du lancement (900 lettres). « tué par Playwright » : la liaison a raté
  * d'abord, et ce code est celui de `taskkill`, jamais celui de l'app.
  */
 export function direMessage(texte) {
     const l = sansCouleurs(texte).split('\n').filter((x) => x.trim());
+    const ecart = l.findIndex((x) => /^- Expected\s+- +\d+$/.test(x.trim()));
+    if (ecart > 0) {
+        const suite = l.slice(ecart + 2);
+        const fin = suite.findIndex((x) => /^\s*(Call Log:|\d+ \||>)/i.test(x));
+        return [l[0], ...(fin < 0 ? suite : suite.slice(0, fin))].map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ').slice(0, 12_000);
+    }
     if (!l.some((x) => x.includes('<launching>'))) return l.slice(0, 4).join(' | ').slice(0, 400);
     const sortie = /exitCode=(\w+), signal=(\w+)/.exec(texte);
     const code = sortie?.[1] === 'null' ? `signal ${sortie[2]}` : sortie && `code ${sortie[1]}${+sortie[1] > 255 ? ` (0x${(+sortie[1]).toString(16)})` : ''}`;
@@ -212,12 +277,12 @@ export function jugerFausse(item, r, une = false) {
 }
 
 // ——— ce qui tourne sur la machine
-const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+export const propre = (t) => t.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 function annoter(genre, titre, texte) {
     if (!texte) return;
     console.log(`::${genre} title=${propre(titre).replace(/:/g, '%3A').replace(/,/g, '%2C')}::${propre(texte.slice(0, 30_000))}`);
 }
-const git = (args, entree) => {
+export const git = (args, entree) => {
     const r = spawnSync('git', args, { input: entree, maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(`git ${args.slice(0, 3).join(' ')} : ${String(r.stderr).trim().slice(0, 300)}`);
     return r.stdout;
@@ -225,16 +290,20 @@ const git = (args, entree) => {
 const TMP = () => (TMP.d ??= mkdtempSync(path.join(process.env.RUNNER_TEMP || tmpdir(), 'voie-')));
 let rang = 0;
 /** Lance un programme, sa sortie dans un fichier puis dans le journal, repliée. */
-function lancer(titre, programme, args, options = {}) {
+export function lancer(titre, programme, args, options = {}) {
     const f = path.join(TMP(), `sortie-${++rang}.txt`);
     const fd = openSync(f, 'w');
     const t0 = Date.now();
-    const r = spawnSync(programme, args, { timeout: 20 * 60_000, ...options, stdio: ['ignore', fd, fd] });
+    const r = spawnSync(programme, args, { timeout: MINUTES * MINUTE, ...options, stdio: ['ignore', fd, fd] });
     closeSync(fd);
     const texte = readFileSync(f, 'utf8');
     console.log(`::group::${titre} (code ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s)\n${texte}\n::endgroup::`);
-    return { code: r.status, texte: sansCouleurs(texte) };
+    // tué à sa limite : les minutes, pour que le verdict le dise
+    return { code: r.status, coupe: r.error?.code === 'ETIMEDOUT' ? (options.timeout ?? MINUTES * MINUTE) / MINUTE : 0, texte: sansCouleurs(texte) };
 }
+/** L'essai ouvre-t-il le serveur du téléphone ? La demande le dit, ou son texte : oublié, « hosted-server-start » n'existe jamais (04:34, 23 déc.). */
+export const veutTelephone = (x) =>
+    Boolean(x.telephone) || (x.sorte === 'electron' && existsSync(x.e2e) && /hosted-server/.test(readFileSync(x.e2e, 'utf8')));
 /** Bâtit ce que la sorte demande ; rend null, ou la raison de l'échec. */
 function batir(sorte, telephone) {
     const cibles = sorte === 'web' ? [] : ['electron-backend:build-e2e'];
@@ -247,7 +316,7 @@ function batir(sorte, telephone) {
             : lancer(c, `pnpm exec nx run ${c} --output-style=static`, [], { shell: true });
         if (r.code !== 0) {
             const l = r.texte.split('\n').filter((x) => /error TS\d+|\[ERROR\]|✘|(^|\W)(Type|Syntax|Reference)?Error:/.test(x)).slice(0, 6);
-            return `${c} ne se bâtit pas (code ${r.code}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
+            return `${c} ne se bâtit pas (${r.coupe ? `COUPÉ à ${r.coupe} min` : `code ${r.code}`}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
         }
     }
     return null;
@@ -271,11 +340,19 @@ const jeux = Array.from({ length: workers }, (_, i) => {
 });
 export default { ...base, workers, webServer: [...jeux.flat(), ...autres] };
 `;
+/** Playwright n'a rendu aucun résultat : la raison se dit, jamais « pas joué » seul (tué à 20 min, trois machines et 40 min perdues : la 4, 25 déc. 2026). */
+export function sansResultat({ code, coupe, texte }) {
+    const finis = [...texte.matchAll(/^ *(?:✓|✘|ok|x) +\d+ (.+)$/gm)].map((m) => m[1].trim());
+    const dit = coupe
+        ? `COUPÉ à ${coupe} min, ${finis.length ? `${finis.length} essai(s) fini(s) avant, le dernier : ${finis.at(-1).slice(0, 160)}` : 'aucun essai fini avant'}`
+        : `Playwright s'est arrêté sans résultat (code ${code}) : ${texte.trim().split(/\r?\n/).slice(-3).join(' | ').slice(0, 300)}`;
+    return { parFichier: new Map(), globales: [dit] };
+}
 /**
  * Joue ces e2e. `rejeu` : chaque essai tombé est rejoué une fois sur place, la machine chaude — seul un essai tombé deux fois compte ;
  * `ligne` : seulement l'essai qui commence là ; `fois` et `workers` : autant de tours, partagés entre eux.
  */
-function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers } = {}) {
+function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers, captures } = {}) {
     const json = path.join(TMP(), `resultats-${++rang}.json`);
     // le nom entier : « recent.e2e.ts » seul prendrait aussi « global-recent.e2e.ts »
     const filtres = e2es.map((e) => `[\\\\/]${base(e).replace(/\./g, '\\.')}$`);
@@ -293,29 +370,103 @@ function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers } = {}) {
     // comme le job web de la suite entière, qui ne l'a pas
     if (sorte === 'web') delete env.IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS;
     if (fois) Object.assign(env, { AURORA_VOIE_WORKERS: String(workers), AURORA_E2E_MOCK_PORT_STEP: '100' });
-    lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env, ...(fois && { timeout: 45 * 60_000 }) });
+    if (captures) Object.assign(env, { CAPTURE_DIR: path.resolve('dist/captures-demandees'), CAPTURE_TAG: captures });
+    const minutes = fois || e2es.some((e) => estLong(minutesDe(e))) ? MINUTES_LONG : MINUTES;
+    const fin = lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env, timeout: minutes * MINUTE });
     // une app restée ouverte après un essai tombé tiendrait les fichiers de la construction suivante
     if (process.env.GITHUB_ACTIONS && process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/IM', 'electron.exe'], { stdio: 'ignore' });
     try {
         return lire(JSON.parse(readFileSync(json, 'utf8')));
     } catch {
-        return null;
+        return sansResultat(fin);
     }
 }
 /** Pose un défaut : par l'index, en LF, tiré du commit (l'extraction de Windows met le .patch et les fichiers en CRLF). */
-function poser(id) {
+export function poser(id) {
     git(['apply', '--cached', '-'], git(['show', `HEAD:${DOSSIER}/${id}.patch`]));
-    const fichiers = String(git(['diff', '--cached', '--name-only', '-z'])).split('\0').filter(Boolean);
+    // --no-renames : un fichier renommé se dit sous ses deux noms, l'ancien doit partir aussi
+    const fichiers = String(git(['diff', '--cached', '--name-only', '--no-renames', '-z'])).split('\0').filter(Boolean);
     if (!fichiers.length) throw new Error('le défaut ne change aucun fichier');
     const la = fichiers.filter((f) => String(git(['ls-files', '--', f])).trim());
     if (la.length) git(['checkout-index', '-f', '--', ...la]);
+    // checkout-index ne connaît plus un fichier supprimé : resté sur le disque, le défaut n'y serait pas (la 4, 24 déc. 2026)
+    for (const f of fichiers) if (!la.includes(f)) rmSync(f, { force: true });
     return fichiers;
 }
 
-function conclure(titre, jugements) {
+// ——— les images d'un essai d'écran
+const IMAGES = 'dist/images-demandees';
+const PLACE = 3800; // une annotation : 4 096 octets
+const PAR_ETAPE = 9; // 10 par étape et par genre
+const ETAPES = 4;
+/** Met de côté les captures demandées, avant que l'essai suivant vide leur dossier ; une absente se dit, elle ne fait rien tomber. */
+export function garderImages(x, nom, depuis, racines = ['dist', 'apps/web-e2e/dist', 'apps/web-e2e/test-results', 'apps/electron-backend-e2e/dist', 'apps/electron-backend-e2e/test-results']) {
+    for (const image of x.images ?? []) {
+        const vues = racines
+            .filter((r) => existsSync(r))
+            .flatMap((r) => readdirSync(r, { recursive: true }).map((f) => path.join(r, String(f))))
+            .filter((f) => path.basename(f) === image && !f.startsWith(path.normalize(IMAGES)) && statSync(f).mtimeMs >= depuis)
+            .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+        if (!vues.length) {
+            console.log(`image ${image} (${nom}) : pas prise`);
+            continue;
+        }
+        mkdirSync(IMAGES, { recursive: true });
+        copyFileSync(vues[0], path.join(IMAGES, `${nom}--${image}`));
+    }
+}
+/** Chaque image, réduite jusqu'à tenir dans sa part, coupée en morceaux ; l'étape « rang » dit les siens. */
+export async function direImages(rang, dossier = IMAGES) {
+    const plan = path.join(dossier, 'morceaux.json');
+    if (rang === 1) {
+        const noms = existsSync(dossier) ? readdirSync(dossier).filter((f) => f.endsWith('.png')).sort() : [];
+        if (!noms.length) return;
+        const { default: sharp } = await import('sharp');
+        const part = Math.floor((ETAPES * PAR_ETAPE) / noms.length) * PLACE;
+        const morceaux = [];
+        for (const f of noms) {
+            const { width, height } = await sharp(path.join(dossier, f)).metadata();
+            const taille = width > height ? { width: Math.min(width, 1100) } : { height: Math.min(height, 900) };
+            let b = '';
+            for (const quality of [80, 70, 60, 48, 36, 26, 18, 10]) {
+                b = (await sharp(path.join(dossier, f)).resize(taille).jpeg({ quality, mozjpeg: true }).toBuffer()).toString('base64');
+                if (b.length <= part) break;
+            }
+            const n = Math.ceil(b.length / PLACE);
+            if (b.length > part) console.log(`::warning title=Image ${f.replace(/\.png$/, '')} TROP GROSSE::${b.length} signes, ${part} au plus`);
+            else for (let i = 0; i < n; i++) morceaux.push([`Image ${f.replace(/\.png$/, '')} ${i + 1}/${n}`, b.slice(i * PLACE, (i + 1) * PLACE)]);
+        }
+        writeFileSync(plan, JSON.stringify(morceaux));
+    }
+    if (!existsSync(plan)) return;
+    for (const [titre, m] of JSON.parse(readFileSync(plan, 'utf8')).slice((rang - 1) * PAR_ETAPE, rang * PAR_ETAPE)) annoter('notice', titre, m);
+}
+
+/** Un texte coupé en parts qui tiennent chacune dans une annotation (en octets : un accent en prend deux). */
+export function enMorceaux(texte, place = PLACE) {
+    const parts = [];
+    let part = '';
+    let pris = 0;
+    for (const c of texte) {
+        const n = Buffer.byteLength(c);
+        if (pris + n > place) {
+            parts.push(part);
+            part = '';
+            pris = 0;
+        }
+        part += c;
+        pris += n;
+    }
+    return part ? [...parts, part] : parts;
+}
+
+export function conclure(titre, jugements) {
     const de = (e) => jugements.filter((j) => j.etat === e).map((j) => j.dit).join('\n');
     annoter('notice', `${titre} : ${jugements.filter((j) => j.etat === 'vert').length} juste(s) sur ${jugements.length}`, de('vert'));
-    annoter('error', `${titre} : ROUGE`, de('rouge'));
+    const rouge = enMorceaux(de('rouge'));
+    annoter('error', `${titre} : ROUGE`, rouge[0]);
+    // GitHub garde dix avertissements par étape.
+    rouge.slice(1, 10).forEach((m, i) => annoter('warning', `Suite de ${titre} ${i + 2}/${rouge.length}`, m));
     annoter('error', `${titre} : PANNE`, de('panne'));
     if (process.env.GITHUB_STEP_SUMMARY)
         appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${titre}\n\n${jugements.map((j) => `- ${j.etat} — ${j.dit.replace(/\n/g, '<br>')}`).join('\n')}\n`);
@@ -336,14 +487,15 @@ function main(quoi) {
     const t0 = Date.now();
     const duree = () => `${Math.floor((Date.now() - t0) / 60_000)} min ${String(Math.round(((Date.now() - t0) % 60_000) / 1000)).padStart(2, '0')} s`;
     if (g.tours) {
-        const rate = batir(g.sorte, liste.some((x) => x.telephone));
+        const rate = batir(g.sorte, liste.some(veutTelephone));
         const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerTours(x, jouer(x.sorte, [x.e2e], { ligne: x.ligne, fois: x.fois + chauffeDe(x), workers: x.workers })));
         for (const x of j) console.log(`${x.etat} : ${x.dit}`);
         return conclure(`T${g.nom.slice(1)} (${duree()})`, j);
     }
     if (quoi === 'verts') {
-        const rate = batir(g.sorte, liste.some((x) => x.telephone));
-        const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e));
+        const rate = batir(g.sorte, liste.some(veutTelephone));
+        const r = rate ? null : jouer(g.sorte, liste.map((x) => x.e2e), { captures: liste.find((x) => x.captures)?.captures });
+        for (const x of liste) garderImages(x, 'vert', t0);
         const j = rate ? [{ etat: 'panne', dit: rate }] : liste.map((x) => jugerVert(x.e2e, r));
         return conclure(`Verts ${g.nom} (${duree()})`, j);
     }
@@ -354,13 +506,13 @@ function main(quoi) {
         try {
             const fichiers = poser(x.id);
             console.log(`défaut ${x.id} posé : ${fichiers.join(', ')}`);
-            const rate = batir(x.sorte, x.telephone);
+            const rate = batir(x.sorte, veutTelephone(x));
             // le web seul : son serveur neuf rend le 1er écran lent, et l'essai tombait une fois sans le défaut
             const web = x.sorte === 'web';
-            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web }), !web);
+            juge = rate ? { etat: 'panne', dit: `${x.id} ${base(x.e2e)} : ${rate}` } : jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: web, captures: x.captures }), !web);
             if (juge.rejouer) {
                 console.log(`${juge.dit} → rejoué seul`);
-                juge = jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: true, ligne: juge.rejouer }));
+                juge = jugerFausse(x, jouer(x.sorte, [x.e2e], { rejeu: true, ligne: juge.rejouer, captures: x.captures }));
                 juge.dit += ' (rejoué seul)';
             }
         } catch (e) {
@@ -368,6 +520,7 @@ function main(quoi) {
         } finally {
             git(['reset', '-q', '--hard', 'HEAD']);
         }
+        garderImages(x, x.id, t);
         juge.dit += ` [${Math.round((Date.now() - t) / 1000)} s]`;
         console.log(`${juge.etat} : ${juge.dit}`);
         j.push(juge);
@@ -378,8 +531,11 @@ function main(quoi) {
 if (process.argv[1] && existsSync(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href) {
     let code = 2;
     try {
-        if (!['repartir', 'verts', 'fausses'].includes(process.argv[2])) throw new Error('usage : repartir | verts | fausses');
-        code = main(process.argv[2]);
+        if (!['repartir', 'verts', 'fausses', 'images'].includes(process.argv[2])) throw new Error('usage : repartir | verts | fausses | images <1 à 4>');
+        if (process.argv[2] === 'images') {
+            await direImages(Number(process.argv[3]));
+            code = 0;
+        } else code = main(process.argv[2]);
     } catch (e) {
         // sur la sortie d'erreur pour « repartir », dont la sortie va dans GITHUB_OUTPUT
         console.error(`::error title=Voie courte::${propre(e.message)}`);

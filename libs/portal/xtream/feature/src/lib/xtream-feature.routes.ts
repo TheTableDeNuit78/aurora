@@ -1,12 +1,35 @@
-import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
+import {
+    inject,
+    Injector,
+    provideEnvironmentInitializer,
+    type Type,
+} from '@angular/core';
 import { Route, UrlMatcher } from '@angular/router';
 import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
 import { firstValueFrom, isObservable } from 'rxjs';
 import { provideXtreamCatalogFacade } from './xtream-catalog-facade.service';
 import { provideXtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
 import { serialOpeningWaitResolver } from './serial-details/serial-opening-wait.resolver';
 
 type ComponentLoader = NonNullable<Route['loadComponent']>;
+
+/**
+ * 5-FICHES-1RE-OUVERTURE-IMPORT-DEJA-LA-F4: a page whose code is here already
+ * is handed to the router at once. The first opening of each route asks its
+ * loader, and an `import()` answers a task later even once done: the click on
+ * the first sheet of its kind left 7 ms without any work. A load that fails
+ * keeps nothing: the click asks again.
+ */
+function keptOnceLoaded(load: () => Promise<Type<unknown>>): ComponentLoader {
+    let loaded: Type<unknown> | undefined;
+    return () =>
+        loaded ??
+        load().then((component) => {
+            loaded = component;
+            return component;
+        });
+}
 
 const loadDownloadsComponent: ComponentLoader = () =>
     import('@iptvnator/portal/downloads/feature').then(
@@ -18,15 +41,17 @@ const loadDownloadOfflineDetailComponent: ComponentLoader = () =>
         (c) => c.DownloadOfflineDetailComponent
     );
 
-const loadXtreamContentGateComponent: ComponentLoader = () =>
+const loadXtreamContentGateComponent = keptOnceLoaded(() =>
     import('./xtream-content-gate.component').then(
         (c) => c.XtreamContentGateComponent
-    );
+    )
+);
 
-const loadLiveStreamLayoutComponent: ComponentLoader = () =>
+const loadLiveStreamLayoutComponent = keptOnceLoaded(() =>
     import('./live-stream-layout/live-stream-layout.component').then(
         (c) => c.LiveStreamLayoutComponent
-    );
+    )
+);
 
 const matchLiveRoute: UrlMatcher = (segments) => {
     if (segments[0]?.path !== 'live' || segments.length > 2) {
@@ -39,35 +64,68 @@ const matchLiveRoute: UrlMatcher = (segments) => {
     };
 };
 
-const loadCategoryContentViewComponent: ComponentLoader = () =>
+/**
+ * Films' and Series' list: « Tout » (`vod`) and a category
+ * (`vod/:categoryId`) on one route, as Direct's. On two, the page was built
+ * again between them, its showcase with it: the wide image left for 80 ms,
+ * then came in again on another title (22 Dec 2026,
+ * 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6).
+ */
+const matchCatalogListRoute: UrlMatcher = (segments) => {
+    if (segments.length > 1) {
+        return null;
+    }
+
+    return {
+        consumed: segments,
+        ...(segments[0] ? { posParams: { categoryId: segments[0] } } : {}),
+    };
+};
+
+const loadCategoryContentViewComponent = keptOnceLoaded(() =>
     import('@iptvnator/portal/catalog/feature').then(
         (c) => c.CategoryContentViewComponent
-    );
+    )
+);
 
 const loadXtreamCollectionRouteComponent: ComponentLoader = () =>
     import('./xtream-collection-route.component').then(
         (c) => c.XtreamCollectionRouteComponent
     );
 
-const loadSearchResultsComponent: ComponentLoader = () =>
+const loadSearchResultsComponent = keptOnceLoaded(() =>
     import('./search-results/search-results.component').then(
         (c) => c.SearchResultsComponent
-    );
+    )
+);
 
-const loadVodDetailsRouteComponent: ComponentLoader = () =>
+const loadVodDetailsRouteComponent = keptOnceLoaded(() =>
     import('./vod-details/vod-details-route.component').then(
         (c) => c.VodDetailsRouteComponent
-    );
+    )
+);
 
-const loadSerialDetailsComponent: ComponentLoader = () =>
+const loadSerialDetailsComponent = keptOnceLoaded(() =>
     import('./serial-details/serial-details.component').then(
         (c) => c.SerialDetailsComponent
-    );
+    )
+);
 
 const loadXtreamActorRouteComponent: ComponentLoader = () =>
     import('./actor/xtream-actor-route.component').then(
         (c) => c.XtreamActorRouteComponent
     );
+
+/**
+ * What the first click on Films, Series, Direct or a search waits for: the
+ * account's gate, then the page.
+ */
+export const XTREAM_PAGE_LOADERS: readonly ComponentLoader[] = [
+    loadXtreamContentGateComponent,
+    loadCategoryContentViewComponent,
+    loadLiveStreamLayoutComponent,
+    loadSearchResultsComponent,
+];
 
 /** The code of a film's sheet and of a series' sheet, each its own chunk. */
 export const XTREAM_SHEET_LOADERS: readonly ComponentLoader[] = [
@@ -174,12 +232,7 @@ export function createXtreamRoutes(): Route[] {
                             providers: provideXtreamCatalogFacade(),
                             children: [
                                 {
-                                    path: '',
-                                    loadComponent:
-                                        loadCategoryContentViewComponent,
-                                },
-                                {
-                                    path: ':categoryId',
+                                    matcher: matchCatalogListRoute,
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
@@ -194,12 +247,7 @@ export function createXtreamRoutes(): Route[] {
                             providers: provideXtreamCatalogFacade(),
                             children: [
                                 {
-                                    path: '',
-                                    loadComponent:
-                                        loadCategoryContentViewComponent,
-                                },
-                                {
-                                    path: ':categoryId',
+                                    matcher: matchCatalogListRoute,
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
@@ -216,6 +264,9 @@ export function createXtreamRoutes(): Route[] {
                         },
                         {
                             path: 'search',
+                            // Back from a sheet: the results where they were
+                            // left (DEFAUT-RECHERCHE-PLACE).
+                            data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                             loadComponent: loadSearchResultsComponent,
                         },
                         {
@@ -240,6 +291,7 @@ export function createXtreamRoutes(): Route[] {
                 },
                 {
                     path: 'downloads',
+                    data: { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true },
                     loadComponent: loadDownloadsComponent,
                 },
             ],

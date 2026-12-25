@@ -73,10 +73,19 @@ interface Out {
     read: unknown;
     brokenRead: unknown;
     notTextRead: unknown;
+    threeChanged: number[];
+    threeRows: Rows;
+    threeRead: unknown;
+    threeBrokenRead: unknown;
     oldRead: unknown;
     forgotten: boolean[];
     oldRows: Rows;
     oldMarks: unknown;
+    ownChanged: number[];
+    ownFirst: string[];
+    ownBoth: string[];
+    ownAfter: string[];
+    ownMended: string[];
 }
 
 const OLD = '2000-01-01 00:00:00';
@@ -116,6 +125,20 @@ const BODY = `
     setHome('12');
     out.notTextRead = lists.readBackupLists(sqlite);
 
+    // The window's lists: a row each, only the one that moved rewritten.
+    const three = open();
+    const given = { homeHidden: '["a"]', hiddenTitles: '[{"type":"vod","name":"x"}]', waitedSearches: '[{"term":"dune"}]', sheetChoices: '[["k","v"]]', liveVersions: '[["c","n"]]' };
+    out.threeChanged = [
+        lists.keepBackupLists(three, given),
+        lists.keepBackupLists(three, given),
+        lists.keepBackupLists(three, { ...given, waitedSearches: '[]' }),
+        lists.keepBackupLists(three, { hiddenTitles: 3 }),
+    ];
+    out.threeRows = rows(three);
+    out.threeRead = lists.readBackupLists(three);
+    three.prepare("UPDATE app_state SET value = '{nope' WHERE key = 'aurora:settings:lists.hiddenTitles'").run();
+    out.threeBrokenRead = lists.readBackupLists(three);
+
     // A base an Aurora of before kept its ⚠ titles in, its outbox in place.
     const old = open();
     outbox.ensureBackupOutbox(old);
@@ -127,6 +150,22 @@ const BODY = `
     out.forgotten = [lists.forgetRetiredBackupLists(old), lists.forgetRetiredBackupLists(old)];
     out.oldRows = rows(old);
     out.oldMarks = old.prepare('SELECT kind, item_key AS item, op FROM backup_outbox').all();
+
+    // Idea 122: his own lists merge into the kept ones, never over them.
+    const own = open();
+    const title = (id, at) => ({ account: 'acc-1', type: 'movie', id, name: 'Film ' + id, at });
+    const text = (...titles) => JSON.stringify([{ id: 'later', name: '', made: 0, named: 0, titles }]);
+    const ids = () => JSON.parse(lists.readBackupLists(own).titleLists)[0].titles.map((t) => t.id);
+    out.ownChanged = [lists.keepBackupLists(own, { titleLists: text(title('1', 10)) })];
+    out.ownFirst = ids();
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: text(title('2', 20)) }));
+    out.ownBoth = ids();
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: text(title('1', 10)) }));
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: '{nope' }));
+    out.ownAfter = ids();
+    own.prepare("UPDATE app_state SET value = '{nope' WHERE key = 'aurora:settings:lists.titleLists'").run();
+    out.ownChanged.push(lists.keepBackupLists(own, { titleLists: text(title('3', 30)) }));
+    out.ownMended = ids();
 `;
 
 describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
@@ -182,6 +221,39 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(out.notTextRead).toEqual({});
     });
 
+    it('keeps the hidden titles, the waited searches, the chosen sheets and versions in a row each, and reads each back alone', () => {
+        const kept = {
+            homeHidden: '["a"]',
+            hiddenTitles: '[{"type":"vod","name":"x"}]',
+            waitedSearches: '[]',
+            sheetChoices: '[["k","v"]]',
+            liveVersions: '[["c","n"]]',
+        };
+        expect(out.threeChanged).toEqual([5, 0, 1, 0]);
+        expect(out.threeRows).toEqual({
+            'aurora:settings:lists.homeHidden': JSON.stringify(kept.homeHidden),
+            'aurora:settings:lists.hiddenTitles': JSON.stringify(
+                kept.hiddenTitles
+            ),
+            'aurora:settings:lists.waitedSearches': JSON.stringify(
+                kept.waitedSearches
+            ),
+            'aurora:settings:lists.sheetChoices': JSON.stringify(
+                kept.sheetChoices
+            ),
+            'aurora:settings:lists.liveVersions': JSON.stringify(
+                kept.liveVersions
+            ),
+        });
+        expect(out.threeRead).toEqual(kept);
+        expect(out.threeBrokenRead).toEqual({
+            homeHidden: kept.homeHidden,
+            waitedSearches: kept.waitedSearches,
+            sheetChoices: kept.sheetChoices,
+            liveVersions: kept.liveVersions,
+        });
+    });
+
     it('never reads the ⚠ titles of before; forgets their row once, marked for Firebase to forget it too', () => {
         expect(out.oldRead).toEqual({ homeHidden: '["a"]' });
         expect(out.forgotten).toEqual([true, false]);
@@ -192,5 +264,15 @@ describe('backup-lists (3R-FIREBASE-TOUT-PETIT)', () => {
         expect(out.oldMarks).toEqual([
             { kind: 'setting', item: 'lists.muted', op: 'delete' },
         ]);
+    });
+
+    it('merges his own lists of titles into those it keeps: a window behind loses none (idea 122)', () => {
+        expect(out.ownFirst).toEqual(['1']);
+        expect(out.ownBoth).toEqual(['2', '1']);
+        // Nothing new, or no list: no row rewritten.
+        expect(out.ownAfter).toEqual(['2', '1']);
+        // A row it cannot read is written again.
+        expect(out.ownMended).toEqual(['3']);
+        expect(out.ownChanged).toEqual([1, 1, 0, 0, 1]);
     });
 });

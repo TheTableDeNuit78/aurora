@@ -1,16 +1,19 @@
 @if (entries().length) {
     <app-detail-rail
-        [title]="'PORTALS.DETAIL.CAST_AND_CREW' | translate"
+        [title]="heading() | translate"
         [count]="entries().length"
         [headingId]="headingId()"
         data-test-id="detail-cast-crew"
     >
-        @for (entry of entries(); track entry.key) {
+        @for (entry of built(); track entry.key) {
             <div
                 class="person"
                 [class.person--clickable]="isClickable(entry)"
                 [attr.role]="isClickable(entry) ? 'button' : null"
                 [attr.tabindex]="isClickable(entry) ? 0 : null"
+                appSheetPrefetch
+                [sheetPrefetchOff]="!isClickable(entry)"
+                (sheetPrefetch)="personPrefetch.emit(entry.member)"
                 (click)="select(entry)"
                 (keydown.enter)="select(entry)"
                 (keydown.space)="$event.preventDefault(); select(entry)"

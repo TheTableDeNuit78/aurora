@@ -106,7 +106,11 @@ function request(
             workEndedEpochMs: start + 12,
             workStartedEpochMs: start + 1,
         },
-        playlistId: 'synthetic-playlist',
+        // The end of a write apart names its mark only.
+        playlistId:
+            operation === 'DB_END_CATALOG_SYNC_APART'
+                ? null
+                : 'synthetic-playlist',
         requestId,
         responseEpochMs: start + 15,
         success,

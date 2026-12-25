@@ -587,6 +587,11 @@
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 1px);
     }
+
+    // One title in, the others on their way: its place is kept.
+    &--waiting {
+        visibility: hidden;
+    }
 }
 
 .hero__dots {
@@ -621,7 +626,10 @@
         }
     }
 
-    &--active {
+    // Picked before its wide image is ready: the same ring at once. Its rail
+    // stays empty, the title on screen keeps its own.
+    &--active,
+    &--wanted {
         color: var(--hero-heading);
 
         .hero__vignette {
@@ -634,6 +642,11 @@
             font-weight: 600;
         }
     }
+
+    // Its wide image is on its way: the grey ground, nothing to click.
+    &--waiting {
+        pointer-events: none;
+    }
 }
 
 .hero__vignette {
@@ -645,7 +658,7 @@
     background: rgba(238, 238, 242, 0.08);
     opacity: 0.62;
     outline: 1px solid rgba(238, 238, 242, 0.15);
-    transition: opacity 0.3s var(--hero-ease);
+    transition: opacity 0.3s var(--hero-ease) -16ms;
 
     img {
         display: block;
@@ -669,8 +682,8 @@
     background: rgba(238, 238, 242, 0.22);
     overflow: hidden;
 
-    // Not rotating (stopped, reduced motion): the shown title's rail is full.
-    .hero:not(.hero--rotating) .hero__dot--active & {
+    // Reduced motion, nothing rotates: the shown title's rail is full.
+    .hero__controls--still .hero__dot--active & {
         background: var(--hero-pink);
     }
 }

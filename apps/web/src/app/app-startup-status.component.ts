@@ -20,6 +20,7 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { phoneApp } from '@iptvnator/shared/interfaces';
 import {
     isTouchPhoneAnyWay,
     readStartupBar,
@@ -57,6 +58,10 @@ const ASK_CHECK_AFTER_MS = 8_000;
  * 4-24C-MESURE-RECONSTRUCTION-F4: a base marked damaged is checked, and
  * rebuilt if it must, before anything opens it; the steps turned meanwhile
  * with no word of why. The box now says it, and to leave Aurora open.
+ *
+ * 5-LANCEMENT-COMPTEURS-REMONTES-F2: the box waits for its words. Drawn before
+ * the language file was read, it was two empty circles that grew by 445 px
+ * under the eye once the words came. One with a way out never waits.
  *
  * Still light: no Material, no icon registry, one image the loading screen
  * already shows. The grey blocks are written in the template, never made by a
@@ -101,30 +106,37 @@ const ASK_CHECK_AFTER_MS = 8_000;
                     <i></i>
                     <div><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 </div>
+                @let title = 'STARTUP.PREPARING' | translate;
                 @if (!stopped()) {
-                    <div class="startup-box">
-                        <h1>{{ 'STARTUP.PREPARING' | translate }}</h1>
-                        <ul class="startup-steps">
-                            <li [class.startup-done]="sourcesReady()">
-                                {{ 'STARTUP.STEP_SOURCES' | translate }}
-                            </li>
-                            <li [class.startup-done]="routeReady()">
-                                {{ 'STARTUP.STEP_SETTINGS' | translate }}
-                            </li>
-                        </ul>
-                        @if (late()) {
-                            <p>
-                                {{ 'STARTUP.LATE' | translate }}
-                                {{ 'STARTUP.LOST_NETWORK' | translate }}
-                            </p>
-                            <ng-container [ngTemplateOutlet]="reloadButton" />
-                        }
-                        @if (checkingDatabase()) {
-                            <p class="startup-why">
-                                {{ 'STARTUP.CHECKING_DATABASE' | translate }}
-                            </p>
-                        }
-                    </div>
+                    @if (title || late() || checkingDatabase()) {
+                        <div class="startup-box">
+                            <h1>{{ title }}</h1>
+                            <ul class="startup-steps">
+                                <li [class.startup-done]="sourcesReady()">
+                                    {{ 'STARTUP.STEP_SOURCES' | translate }}
+                                </li>
+                                <li [class.startup-done]="routeReady()">
+                                    {{ 'STARTUP.STEP_SETTINGS' | translate }}
+                                </li>
+                            </ul>
+                            @if (late()) {
+                                <p>
+                                    {{ 'STARTUP.LATE' | translate }}
+                                    {{ 'STARTUP.LOST_NETWORK' | translate }}
+                                </p>
+                                <ng-container
+                                    [ngTemplateOutlet]="reloadButton"
+                                />
+                            }
+                            @if (checkingDatabase()) {
+                                <p class="startup-why">
+                                    {{
+                                        'STARTUP.CHECKING_DATABASE' | translate
+                                    }}
+                                </p>
+                            }
+                        </div>
+                    }
                 } @else {
                     <div class="startup-box startup-failed">
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -235,10 +247,11 @@ export class AppStartupStatusComponent {
     );
     /** The launch stands still: the box and its ways out, no step turning. */
     readonly stopped = computed(() => this.lost() || this.failed());
-    /** The desktop app has its files on its own disk; a browser, from the PC. */
-    readonly lostHint = inject(RuntimeCapabilitiesService).isElectron
-        ? 'STARTUP.LOST_PC'
-        : 'STARTUP.LOST_NETWORK';
+    /** Both apps have their files with them; a browser, from the PC. */
+    readonly lostHint =
+        inject(RuntimeCapabilitiesService).isElectron || phoneApp()
+            ? 'STARTUP.LOST_PC'
+            : 'STARTUP.LOST_NETWORK';
     /** A phone only, as index.html's own message (C594 A). */
     readonly late = signal(false);
     /** 4-24 c: what the launch waits for is a damaged base being mended. */

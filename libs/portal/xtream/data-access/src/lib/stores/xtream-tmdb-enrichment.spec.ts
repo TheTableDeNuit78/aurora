@@ -71,6 +71,7 @@ const serialItem = {
         director: '',
         genre: '',
         releaseDate: '2017-12-01',
+        tmdb: '70523',
         rating: '0',
         rating_5based: 0,
         cover: '',
@@ -567,6 +568,7 @@ describe('enrichSerialSelectionWithTmdb', () => {
         expect(enrichment.enrichTv).toHaveBeenCalledWith({
             title: 'Synthetic Series Alpha',
             year: 2017,
+            providerShowId: '70523',
         });
         const updated = store.setSelectedItem.mock.calls[0][0] as {
             series_id: string;
@@ -574,7 +576,98 @@ describe('enrichSerialSelectionWithTmdb', () => {
         };
         expect(updated.series_id).toBe('7');
         expect(updated.info.plot).toBe('TMDB tv overview');
+
+        // Another panel's name for the show's number.
+        const info = { ...serialItem.info, tmdb: '', tmdb_id: 70524 };
+        store.replaceItem({ ...serialItem, info });
+        await enrichSerialSelectionWithTmdb(store, enrichment, '7');
+        expect(enrichment.enrichTv).toHaveBeenLastCalledWith(
+            expect.objectContaining({ providerShowId: 70524 })
+        );
     });
+
+    // 5-FICHES-F4: two answers waited for at once, not one after the other.
+    it.each([
+        {
+            what: 'its first season',
+            name: 'Synthetic Series Alpha',
+            episodes: { 10: [{}], 2: [{}] },
+            season: 2,
+        },
+        {
+            what: 'its first season, past its extras',
+            name: 'Synthetic Series Alpha',
+            episodes: { 0: [{ season: 0 }], 1: [{ season: 1 }] },
+            season: 1,
+        },
+        {
+            what: 'the season under way',
+            name: 'Synthetic Series Alpha',
+            episodes: { 1: [{ id: '11' }], 2: [{ id: '21' }] },
+            played: 21,
+            season: 2,
+        },
+        {
+            what: 'the season its title names',
+            name: 'Synthetic Series Alpha (3 season)',
+            episodes: { 1: [{ season: 1 }] },
+            season: 3,
+        },
+    ])(
+        'asks $what as soon as the show is matched, its page not here yet',
+        async ({ name, episodes, season, played }) => {
+            const seriesRowsAhead = jest.fn(async () => [
+                {
+                    contentXtreamId: played ?? 999,
+                    contentType: 'episode' as const,
+                    positionSeconds: 600,
+                    durationSeconds: 2700,
+                },
+            ]);
+            const store = {
+                ...createStore({
+                    ...serialItem,
+                    info: { ...serialItem.info, name },
+                    episodes,
+                }),
+                currentPlaylist: () => ({ id: 'p' }),
+                seriesRowsAhead,
+            };
+            const settled = () => new Promise((done) => setTimeout(done, 0));
+            const matches = new TmdbMatchService();
+            const askSeasonAhead = jest.fn();
+            let matched: ((tmdbId: number) => void) | undefined;
+            let page!: (details: null) => void;
+            const enrichment = createEnrichment({
+                getMatches: async () => matches,
+                askSeasonAhead,
+                enrichTv: jest.fn((query: TmdbSelectionQuery) => {
+                    matched = query.onShowMatched;
+                    return new Promise((resolve) => (page = resolve));
+                }),
+            } as unknown as Partial<TmdbEnrichmentService>);
+            let current = true;
+            const done = enrichSerialSelectionWithTmdb(
+                store,
+                enrichment,
+                '7',
+                () => current
+            );
+            await settled();
+            expect(askSeasonAhead).not.toHaveBeenCalled();
+            matched?.(70523);
+            await settled();
+            expect(seriesRowsAhead).toHaveBeenCalledWith('p', 7);
+            expect(askSeasonAhead.mock.calls).toEqual([[70523, season]]);
+            // Left meanwhile: nothing more is asked for it.
+            matched?.(70523);
+            current = false;
+            await settled();
+            expect(askSeasonAhead).toHaveBeenCalledTimes(1);
+            page(null);
+            await done;
+        }
+    );
 
     it('skips series items without provider info', async () => {
         const store = createStore({ series_id: '7', info: [] });

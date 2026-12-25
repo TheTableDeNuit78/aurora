@@ -1,4 +1,9 @@
+import { Location } from '@angular/common';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import type { ActorProfile } from '@iptvnator/services';
@@ -145,6 +150,22 @@ describe('ActorViewComponent', () => {
             return fixture;
         }
 
+        // 5-AFFICHES-TAILLE-RANGEES-FICHE-F8: a 500px picture for a 132px card.
+        it('asks for its posters at the size the grids ask', () => {
+            const { nativeElement } = render({
+                items: [
+                    item(1, 'Cendres', {
+                        posterUrl: 'https://image.tmdb.org/t/p/w500/ash.jpg',
+                    }),
+                ],
+            });
+            expect(
+                (nativeElement as HTMLElement)
+                    .querySelector('.actor-card__image')
+                    ?.getAttribute('src')
+            ).toBe('https://image.tmdb.org/t/p/w342/ash.jpg');
+        });
+
         it('shows what the IPTV has, then every title, best known first', () => {
             const fixture = render({ showAvailabilityFilter: true });
             const element = fixture.nativeElement as HTMLElement;
@@ -200,6 +221,162 @@ describe('ActorViewComponent', () => {
             expect(clicked).toHaveBeenCalledWith(
                 expect.objectContaining({ tmdbId: 2 })
             );
+
+            // A newer answer about her leaves the pill; somebody else: « Tout ».
+            const kept = [7701, 7702].map((tmdbId) => {
+                fixture.componentRef.setInput('profile', { ...mara, tmdbId });
+                fixture.detectChanges();
+                return kinds[2].getAttribute('aria-pressed');
+            });
+            expect(kept).toEqual(['true', 'false']);
+        });
+
+        // 5-ACTEUR-RETOUR-EN-HAUT-F4: a Back from a film opened the page at
+        // its top, on « Tout », the biography cut.
+        describe('left for a film', () => {
+            const person = signal({ ...mara, biography: 'Née à Lyon.' });
+            const waits = signal<'person' | 'accounts' | null>(null);
+
+            @Component({
+                imports: [ActorViewComponent],
+                template: `<app-actor-view
+                    [profile]="waits() === 'person' ? null : person()"
+                    [items]="items"
+                    [isLoading]="waits() === 'person'"
+                    [isMatching]="waits() === 'accounts'"
+                    [showAvailabilityFilter]="true"
+                    scope="global"
+                />`,
+            })
+            class ActorPage {
+                readonly items = items;
+                readonly person = person;
+                readonly waits = waits;
+            }
+            @Component({ template: '' })
+            class FilmPage {}
+
+            let harness: RouterTestingHarness;
+            const settle = async () => {
+                await new Promise((resolve) => setTimeout(resolve, 5));
+                harness.detectChanges();
+            };
+            const go = async (to: 'actor' | 'film' | 'back') => {
+                if (to === 'back') TestBed.inject(Location).back();
+                else await harness.navigateByUrl(`/${to}`);
+                await settle();
+            };
+            const all = (selector: string) =>
+                Array.from(
+                    harness.routeNativeElement?.querySelectorAll<HTMLElement>(
+                        selector
+                    ) ?? []
+                );
+            const kinds = () => all('.actor-view__kind');
+            /** Its top, « Dans ton IPTV » aside, the pills, the biography. */
+            const place = () => [
+                all('.actor-view')[0]?.scrollTop,
+                all('.actor-view__cards--rail')[0]?.scrollLeft,
+                kinds().map((kind) => kind.getAttribute('aria-pressed')),
+                all('.actor-view__bio--open').length,
+            ];
+            const top = [
+                0,
+                0,
+                ['true', 'false', 'false', 'true', 'false', 'false'],
+                0,
+            ];
+            const left = [
+                640,
+                90,
+                ['false', 'false', 'true', 'false', 'true', 'false'],
+                1,
+            ];
+            const move = () => {
+                kinds()[2].click();
+                kinds()[4].click();
+                harness.routeDebugElement
+                    ?.query(By.directive(ActorViewComponent))
+                    .componentInstance.toggleBio();
+                harness.detectChanges();
+                all('.actor-view')[0].scrollTop = 640;
+                all('.actor-view__cards--rail')[0].scrollLeft = 90;
+            };
+
+            beforeEach(async () => {
+                waits.set(null);
+                TestBed.configureTestingModule({
+                    imports: [TranslateModule.forRoot()],
+                    providers: [
+                        provideRouter([
+                            { path: 'actor', component: ActorPage },
+                            { path: 'film', component: FilmPage },
+                        ]),
+                    ],
+                });
+                TestBed.inject(Router).setUpLocationChangeListener();
+                harness = await RouterTestingHarness.create('/actor');
+                await settle();
+            });
+
+            it('gives each Back the place its own visit was left at, a new visit the top', async () => {
+                expect(place()).toEqual(top);
+                move();
+                expect(place()).toEqual(left);
+                await go('film');
+                await go('back');
+                expect(place()).toEqual(left);
+
+                await go('film');
+                await go('actor');
+                expect(place()).toEqual(top);
+                await go('back');
+                await go('back');
+                expect(place()).toEqual(left);
+
+                // Once: an answer come later leaves the page to the viewer.
+                all('.actor-view')[0].scrollTop = 100;
+                person.update((known) => ({ ...known }));
+                await settle();
+                expect(place()[0]).toBe(100);
+            });
+
+            it('waits for what it shows, and leaves the TV its own way', async () => {
+                move();
+                for (const wait of ['person', 'accounts'] as const) {
+                    await go('film');
+                    waits.set(wait);
+                    await go('back');
+                    waits.set(null);
+                    await settle();
+                    expect(place()).toEqual(left);
+                }
+                document.documentElement.classList.add('tv-shell');
+                await go('film');
+                await go('back');
+                document.documentElement.classList.remove('tv-shell');
+                expect(place()).toEqual(top);
+            });
+        });
+
+        // DEFAUT-ACTEUR-ROND-SANS-FIN: without a person the page was blank.
+        it('says the person did not come, once its spinner ends', () => {
+            const fixture = render({ profile: null, isLoading: true });
+            const root: Element = fixture.nativeElement;
+            const said = () => [
+                root.querySelectorAll('mat-spinner').length,
+                root.querySelector('.actor-view__failed')?.textContent?.trim(),
+            ];
+            const set = (inputs: Record<string, unknown>) => {
+                for (const [name, value] of Object.entries(inputs))
+                    fixture.componentRef.setInput(name, value);
+                fixture.detectChanges();
+            };
+            expect(said()).toEqual([1, undefined]);
+            set({ isLoading: false, failed: true });
+            expect(said()).toEqual([0, 'XTREAM.ACTOR_LOAD_FAILED']);
+            set({ profile: mara, failed: false });
+            expect(said()).toEqual([0, undefined]);
         });
 
         it('says nothing of the IPTV while it is not known', () => {

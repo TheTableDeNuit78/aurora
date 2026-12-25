@@ -6,8 +6,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
+import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
@@ -34,6 +35,7 @@ import {
     activeEpgProgram,
     buildAiringProgram,
     activePlaybackUrl,
+    activePlaylist,
     channels,
     channels$,
     activeChannel$,
@@ -42,6 +44,7 @@ import {
     currentEpgProgram$,
     dataServiceMock,
     epgPrograms$,
+    epgProgramsAwaited$,
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
@@ -194,6 +197,7 @@ describe('VideoPlayerComponent', () => {
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
+                        OnTouchPipe,
                         MockPipe(
                             TranslatePipe,
                             (value: string | null | undefined) => value ?? ''
@@ -298,6 +302,18 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
         expect(component.guideOpen()).toBe(true);
 
+        // Kept down, the key toggles once (3R-TOUCHE-TENUE-DIRECT-F7).
+        const keptDown = () =>
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'g',
+                    bubbles: true,
+                    repeat: true,
+                })
+            );
+        keptDown();
+        expect(component.guideOpen()).toBe(true);
+
         storeMock.dispatch.mockClear();
         const pageDown = new KeyboardEvent('keydown', {
             key: 'PageDown',
@@ -315,6 +331,8 @@ describe('VideoPlayerComponent', () => {
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'G', bubbles: true })
         );
+        expect(component.guideOpen()).toBe(false);
+        keptDown();
         expect(component.guideOpen()).toBe(false);
 
         const input = document.createElement('input');
@@ -416,6 +434,31 @@ describe('VideoPlayerComponent', () => {
         expect(stripProgram()).toEqual(
             expect.objectContaining({ title: 'Sample Now' })
         );
+        // The live player's bar reads the same one (5-BARRE-PROGRAMME-F5).
+        // Its token by its name: importing it here is forbidden (the
+        // fullscreen panel's spec, PLAYER_CHANNEL_ZAP).
+        const token = fixture.debugElement.providerTokens.find(
+            (candidate) =>
+                String(candidate) === 'InjectionToken PLAYER_LIVE_PROGRAMME'
+        );
+        expect(token).toBeDefined();
+        const { onAir } = fixture.debugElement.injector.get(token) as {
+            onAir(): { startMs: number } | null;
+        };
+        const start = Date.parse(stripProgram().start);
+        expect(onAir()).toEqual({
+            title: 'Sample Now',
+            startMs: start,
+            stopMs: start + 3_600_000,
+        });
+        // On the viewer's clock: the guide's offset applied.
+        const offset = TestBed.inject(SettingsStore)
+            .resolvedEpgOffsetMinutes as unknown as {
+            set(minutes: number): void;
+        };
+        offset.set(5);
+        expect(onAir()?.startMs).toBe(start + 5 * 60_000);
+        offset.set(0);
 
         syncStoreState({
             ...sampleChannel,
@@ -435,6 +478,46 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
 
         expect(stripProgram()).toBeNull();
+        expect(onAir()).toBeNull();
+    });
+
+    // The lock of 5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4.
+    it('shows the logo the guide gave last until it answers, never the previous channel’s', () => {
+        const answer = new Subject<Map<string, { iconUrl: string } | null>>();
+        jest.spyOn(
+            epgServiceMock,
+            'getChannelMetadataForChannels'
+        ).mockReturnValue(answer);
+        const last = jest
+            .spyOn(epgServiceMock, 'lastChannelLogos')
+            .mockReturnValue(new Map([['news', 'last.png']]));
+        activePlaylist.set({ epgUrls: ['http://guide.test/liste'] });
+        const logo = () => component.timelineChannelLogo();
+        const play = (id: string) => {
+            activeChannel.set({
+                ...sampleChannel,
+                tvg: { ...sampleChannel.tvg, id, logo: '' },
+            });
+            fixture.detectChanges();
+        };
+
+        play('news');
+        expect(logo()).toBe('last.png');
+        expect(last).toHaveBeenLastCalledWith({
+            sourceUrls: ['http://guide.test/liste'],
+        });
+        answer.next(new Map([['news', { iconUrl: ' new.png ' }]]));
+        expect(logo()).toBe('new.png');
+
+        play('sport');
+        expect(logo()).toBe('');
+
+        // The Settings' guides, asked here, may lack what its own guide gave.
+        play('news');
+        answer.next(new Map([['news', null]]));
+        expect(logo()).toBe('last.png');
+        activePlaylist.set(null);
+        jest.restoreAllMocks();
     });
 
     it('disables the guide header action while nothing can host the guide', () => {
@@ -788,23 +871,49 @@ describe('VideoPlayerComponent', () => {
         );
     });
 
-    it('renders the current EPG program summary for the inline panel', () => {
+    it('sums up the programme on air of the open channel, never the previous one, and waits for its guide', () => {
         syncStoreState(sampleChannel);
         player.set(VideoPlayer.Html5Player);
-        currentEpgProgram.set(buildProgram('Current Show'));
-        currentEpgProgram$.next(buildProgram('Current Show'));
-
+        // The store keeps the previous channel's across a switch.
+        currentEpgProgram.set(buildAiringProgram('Retained Show'));
+        epgPrograms$.next([buildAiringProgram('Current Show')]);
         fixture.detectChanges();
-
-        const timeline = fixture.debugElement.query(
+        const panel = fixture.debugElement.query(
             By.directive(StubEpgTimelineComponent)
-        );
-        expect(timeline.componentInstance.summary()).toEqual(
+        ).componentInstance as StubEpgTimelineComponent;
+
+        expect(panel.summary()).toEqual(
             expect.objectContaining({ title: 'Current Show' })
         );
-        expect(timeline.componentInstance.summaryLabelKey()).toBe(
-            'EPG.CURRENT_PROGRAM'
+        expect(panel.summaryLabelKey()).toBe('EPG.CURRENT_PROGRAM');
+        expect(panel.loading()).toBe(false);
+
+        epgPrograms$.next([]);
+        epgProgramsAwaited$.next(true);
+        fixture.detectChanges();
+        expect(panel.summary()).toBeNull();
+        // No guide anywhere: nothing to wait for, the panel says so at once.
+        expect(panel.loading()).toBe(false);
+        epgUrlSetting.set(['https://example.org/guide.xml']);
+        fixture.detectChanges();
+        expect(panel.loading()).toBe(true);
+        epgViewMode.set('list');
+        fixture.detectChanges();
+        const list = fixture.debugElement.query(
+            By.directive(StubEpgTimelineComponent)
         );
+        expect(list.name).toBe('app-epg-list-view');
+        expect(list.componentInstance.loading()).toBe(true);
+        epgViewMode.set('timeline');
+
+        component.openGuide();
+        fixture.detectChanges();
+        const strip = fixture.debugElement.query(
+            By.directive(StubEpgGuideNowPlayingComponent)
+        ).componentInstance as StubEpgGuideNowPlayingComponent;
+        expect(strip.loading()).toBe(true);
+        epgProgramsAwaited$.next(false);
+        epgUrlSetting.set([]);
     });
 
     it('uses the active playback override url when archive playback is active', () => {

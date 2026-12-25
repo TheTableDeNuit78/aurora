@@ -20,6 +20,7 @@ import { registerCountryScopeCases } from './category-country-scope.cases';
 import { registerHiddenTitlesCases } from './category-hidden-titles.cases';
 import { registerOldPageFinishCases } from './category-old-page-finish.cases';
 import { registerShowcaseLoadingCases } from './category-showcase-loading.cases';
+import { registerShowcaseStripCases } from './category-showcase-strip.cases';
 import { registerShowcaseToolbarCases } from './category-showcase-toolbar.cases';
 import { registerShowcaseTopCases } from './category-showcase-top.cases';
 
@@ -60,6 +61,7 @@ export function registerShowcaseCases({
         provider: 'xtream' | 'stalker';
         contentType: WritableSignal<string>;
         paginatedContent: WritableSignal<unknown[]>;
+        catalogTitles: WritableSignal<readonly object[]>;
         selectedCategoryTitle: WritableSignal<string | null>;
     } & Parameters<typeof registerShowcaseToolbarCases>[0]['catalog'] &
         Parameters<typeof registerShowcaseTopCases>[0]['catalog'] &
@@ -97,6 +99,7 @@ export function registerShowcaseCases({
         afterEach(() => {
             // The facade stub is shared: the next tests start from an empty page.
             catalog.paginatedContent.set([]);
+            catalog.catalogTitles.set([]);
         });
 
         beforeEach(() => {
@@ -190,8 +193,10 @@ export function registerShowcaseCases({
             });
 
             // An account just added fills the database while Films opens:
-            // the cards arriving tell the showcase to look again.
-            it('tells the showcase when the cards change, the component loaded once', async () => {
+            // its titles arriving tell the showcase to look again. The cards
+            // alone (a sort, a category, a page more) do not: it read the
+            // database again at each, for the same titles (5-FILMS-F3).
+            it('tells the showcase when the catalogue changes, not the cards, the component loaded once', async () => {
                 await render();
                 const revision = () =>
                     query('.test-showcase')?.getAttribute('data-revision');
@@ -207,20 +212,15 @@ export function registerShowcaseCases({
                     { xtream_id: 2, category_id: 5, title: 'Next', added: now },
                 ]);
                 await render();
+                expect(revision()).toBe('1');
 
+                catalog.catalogTitles.set([{ xtream_id: 1 }, { xtream_id: 2 }]);
+                await render();
                 expect(revision()).toBe('2');
 
-                // A category hidden reloads the first page: as many cards,
-                // another list — the showcase looks again too.
-                catalog.paginatedContent.set([
-                    {
-                        xtream_id: 3,
-                        category_id: 6,
-                        title: 'Other',
-                        added: now,
-                    },
-                    { xtream_id: 2, category_id: 5, title: 'Next', added: now },
-                ]);
+                // A category hidden: as many titles, another list — the
+                // showcase looks again too.
+                catalog.catalogTitles.set([{ xtream_id: 3 }, { xtream_id: 2 }]);
                 await render();
                 expect(revision()).toBe('3');
                 expect(loader).toHaveBeenCalledTimes(1);
@@ -299,34 +299,7 @@ export function registerShowcaseCases({
                 ).not.toBeNull();
             });
 
-            // The account's "saved catalog" strip heads the page: under the
-            // bar it would hide, so the page stays IPTVnator's meanwhile.
-            it("keeps IPTVnator's page while the account's warning strip shows", async () => {
-                const layout = TestBed.inject(CatalogShowcaseLayoutService);
-                const strip = {};
-                layout.showNotice(strip, true);
-                try {
-                    await render();
-                    expect(
-                        query('[data-test-id="catalog-showcase-lead"]')
-                    ).toBeNull();
-                    expect(
-                        query(
-                            '.category-content-layout > .category-content-header'
-                        )
-                    ).not.toBeNull();
-                    expect(layout.active()).toBe(false);
-
-                    layout.showNotice(strip, false);
-                    await render();
-                    expect(
-                        query('[data-test-id="catalog-showcase-lead"]')
-                    ).not.toBeNull();
-                    expect(layout.active()).toBe(true);
-                } finally {
-                    layout.showNotice(strip, false);
-                }
-            });
+            registerShowcaseStripCases(page);
 
             registerOldPageFinishCases({
                 render,

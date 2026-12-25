@@ -180,7 +180,9 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                     provide: EpgService,
                     useValue: {
                         currentEpgPrograms$: of([] as EpgProgram[]),
+                        currentEpgProgramsAwaited$: of(false),
                         getChannelMetadataForChannels: () => of(new Map()),
+                        lastChannelLogos: () => new Map(),
                     },
                 },
                 {
@@ -239,31 +241,85 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         fixture.destroy();
     });
 
-    // OnPush: the overlay hides from a 2 s timer, outside any template
-    // event, so the signal write itself must schedule the render. The test
-    // never forces one after the timer: a plain-field write would leave the
-    // overlay in the DOM.
-    it('hides the channel-number overlay when its debounce fires', async () => {
-        jest.useFakeTimers();
-        try {
-            const overlay = () =>
-                (fixture.nativeElement as HTMLElement).querySelector(
-                    '.channel-number-overlay'
+    describe('a channel number typed on the keyboard', () => {
+        const overlay = () =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '.channel-number-overlay'
+            );
+        const press = (key: string, repeat = false) =>
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', { key, repeat, bubbles: true })
+            );
+        const started = () =>
+            storeMock.dispatch.mock.calls
+                .map(([action]) => action)
+                .filter(
+                    ({ type }) => type === ChannelActions.setActiveChannel.type
                 );
+
+        beforeEach(() => {
+            jest.useFakeTimers();
             fixture.autoDetectChanges();
-            component.handleChannelNumberInput('2');
+        });
+
+        afterEach(() => jest.useRealTimers());
+
+        // The cause held here (5-M3U-NUMERO-TOUT-DE-SUITE-F8): the channel
+        // waited 2 s after its number, with no longer number to wait for.
+        // OnPush: the overlay hides from a 2 s timer, outside any template
+        // event, so the signal write itself must schedule the render. The
+        // test never forces one after the timer: a plain-field write would
+        // leave the overlay in the DOM.
+        it('starts its channel within the key once no longer number exists', async () => {
+            const next = setActiveChannelDispatch(nextChannel);
+            press('2');
+            expect(started()).toEqual([next]);
+            // Kept down, it starts nothing again.
+            press('2', true);
+            expect(started()).toEqual([next]);
             await jest.advanceTimersByTimeAsync(50);
             expect(overlay()?.textContent).toBe('2');
 
+            // That number is played: the next digit begins another one.
+            const both = [next, setActiveChannelDispatch(sampleChannel)];
+            press('1');
+            expect(started()).toEqual(both);
+            await jest.advanceTimersByTimeAsync(50);
+            expect(overlay()?.textContent).toBe('1');
+
+            await jest.advanceTimersByTimeAsync(2000);
+            expect(overlay()).toBeNull();
+            expect(started()).toEqual(both);
+        });
+
+        it('waits 2 s for a digit while a longer number exists', async () => {
+            const catalog = Array.from({ length: 30 }, (_, index) => ({
+                ...sampleChannel,
+                id: `channel-${index + 1}`,
+                url: `http://localhost/${index + 1}.m3u8`,
+            }));
+            channels.set(catalog);
+            channels$.next(catalog);
+
+            press('2');
+            await jest.advanceTimersByTimeAsync(1999);
+            expect(started()).toEqual([]);
+            await jest.advanceTimersByTimeAsync(1);
+            const second = setActiveChannelDispatch(catalog[1]);
+            expect(started()).toEqual([second]);
+
+            press('2');
+            press('1');
+            const both = [second, setActiveChannelDispatch(catalog[20])];
+            expect(started()).toEqual(both);
             await jest.advanceTimersByTimeAsync(2000);
 
-            expect(overlay()).toBeNull();
-            expect(storeMock.dispatch).toHaveBeenCalledWith(
-                setActiveChannelDispatch(nextChannel)
-            );
-        } finally {
-            jest.useRealTimers();
-        }
+            // The page left within the 2 s: nothing starts elsewhere.
+            press('1');
+            fixture.destroy();
+            await jest.advanceTimersByTimeAsync(2000);
+            expect(started()).toEqual(both);
+        });
     });
 
     describe('FULLSCREEN_CHANNEL_PANEL host', () => {
@@ -614,6 +670,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         });
 
         it('plays the channel after or before the playing one, looping at both ends', () => {
+            expect(component.canZap()).toBe(true);
             expect(component.zapChannel('next')).toBe(true);
             expect(storeMock.dispatch).toHaveBeenLastCalledWith(
                 setActiveChannelDispatch(nextChannel)
@@ -645,6 +702,14 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
                 },
             ],
             ['a single channel', () => channels.set([sampleChannel])],
+            [
+                'the playing channel alone, listed twice',
+                () =>
+                    channels.set([
+                        sampleChannel,
+                        { ...sampleChannel, id: 'channel-1-again' } as Channel,
+                    ]),
+            ],
             ['no playing channel', () => activeChannel.set(null)],
             [
                 'a playing channel outside the list',
@@ -653,6 +718,7 @@ describe('VideoPlayerComponent fullscreen channel panel + zapping', () => {
         ])('leaves the key to its fallback for %s', (_label, arrange) => {
             arrange();
 
+            expect(component.canZap()).toBe(false);
             expect(component.zapChannel('next')).toBe(false);
             expect(component.zapChannel('previous')).toBe(false);
             expect(storeMock.dispatch).not.toHaveBeenCalled();

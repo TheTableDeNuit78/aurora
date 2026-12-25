@@ -1,4 +1,8 @@
-import { signal } from '@angular/core';
+import {
+    EnvironmentInjector,
+    createEnvironmentInjector,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     PORTAL_EXTERNAL_PLAYBACK,
@@ -59,6 +63,18 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         'idle'
     );
     const playbackPositions = signal(new Map<string, PlaybackPositionData>());
+    /** As the store: the film's row, on the account the rows are of. */
+    const showFilmPosition = (
+        playlistId: string,
+        id: number,
+        row: PlaybackPositionData | null
+    ) => {
+        if (playlistId !== positionsPlaylistId()) return;
+        const rows = new Map(playbackPositions());
+        if (row) rows.set(`vod_${id}`, row);
+        else rows.delete(`vod_${id}`);
+        playbackPositions.set(rows);
+    };
     const getPlaybackPosition = jest.fn();
     /** « Compte plein »: `true` — this app reads from the account, no question. */
     const beforeStart = jest.fn();
@@ -136,6 +152,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                         positionsPlaylistId,
                         positionsLoadState,
                         playbackPositions,
+                        showFilmPosition,
                         constructVodStreamUrl: jest
                             .fn()
                             .mockReturnValue('https://example.com/route.mkv'),
@@ -193,9 +210,10 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     referrer: 'https://portal.example/player',
                     origin: 'https://portal.example',
                 });
-                service.routePlaybackPosition.set(
-                    positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120)
-                );
+                service.routePlaybackPosition.set({
+                    ...positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 120),
+                    audioCodec: 'ac3',
+                });
 
                 await service[action](movie);
 
@@ -205,6 +223,8 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                         referer: 'https://portal.example/player',
                         origin: 'https://portal.example',
                         knownDurationSeconds: 7744,
+                        // 5-FILM-SON-RETENU: the provider names no sound.
+                        audioCodec: 'ac3',
                         ...(action === 'resumeVod' ? { startTime: 120 } : {}),
                         contentInfo: {
                             playlistId: ROUTE_PLAYLIST,
@@ -518,49 +538,68 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(recentItem.playlist()).toEqual({ id: ROUTE_PLAYLIST });
     });
 
-    it('saves a confirmation that arrives after a playlist switch without touching the store', async () => {
-        // A « playing » can confirm after the page is gone (the TV's, a slow
-        // start); the store's recent list belongs to the other playlist by then.
-        const detail = {
-            name: 'Played replacement',
-            tmdb_id: 200,
-            releasedate: '2026-01-01',
-        } as XtreamVodInfo;
-        service.bind({
-            vodId: routeVodId,
-            vodInfo: signal(detail),
-            activeSource,
-        });
-        await service.startResolvedPlayback({
-            streamUrl: 'https://example.com/route.mkv',
-            title: 'Slow start',
-        });
-        currentPlaylist.set({ id: 'playlist-switched-meanwhile' });
-        detail.name = 'Later detail';
-        detail.tmdb_id = 999;
+    it.each([
+        ['the API-only data source', false],
+        // DEFAUT-REPRENDRE-ANNEE: watched all the same, under its number.
+        ['the SQLite one, whose row kept another year', true],
+    ])(
+        'saves a confirmation that arrives after a playlist switch without touching the store: %s',
+        async (_label, sqlite) => {
+            // A « playing » can confirm after the page is gone (the TV's, a slow
+            // start); the store's recent list belongs to the other playlist by then.
+            if (sqlite) {
+                jest.spyOn(
+                    TestBed.inject(RuntimeCapabilitiesService),
+                    'supportsXtreamSqliteDataSource',
+                    'get'
+                ).mockReturnValue(true);
+                xtreamDataSource.getContentByXtreamId.mockImplementation(
+                    async (...asked: unknown[]) =>
+                        asked[3] ? null : { id: 77 }
+                );
+            }
+            const detail = {
+                name: 'Played replacement',
+                tmdb_id: 200,
+                releasedate: '2026-01-01',
+            } as XtreamVodInfo;
+            service.bind({
+                vodId: routeVodId,
+                vodInfo: signal(detail),
+                activeSource,
+            });
+            await service.startResolvedPlayback({
+                streamUrl: 'https://example.com/route.mkv',
+                title: 'Slow start',
+            });
+            currentPlaylist.set({ id: 'playlist-switched-meanwhile' });
+            detail.name = 'Later detail';
+            detail.tmdb_id = 999;
 
-        TestBed.inject(PlaybackHistoryGate).confirm({
-            streamUrls: ['https://example.com/route.mkv'],
-        });
-        await Promise.resolve();
+            TestBed.inject(PlaybackHistoryGate).confirm({
+                streamUrls: ['https://example.com/route.mkv'],
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
 
-        expect(addRecentItem).not.toHaveBeenCalled();
-        expect(xtreamDataSource.getContentByXtreamId).toHaveBeenCalledWith(
-            ROUTE_VOD_ID,
-            ROUTE_PLAYLIST,
-            'movie'
-        );
-        expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
-            { id: 77, type: 'movie', providerId: ROUTE_VOD_ID },
-            ROUTE_PLAYLIST,
-            undefined,
-            expect.objectContaining({
-                title: 'Played replacement',
-                tmdbId: 200,
-                releaseYear: 2026,
-            })
-        );
-    });
+            expect(addRecentItem).not.toHaveBeenCalled();
+            expect(xtreamDataSource.getContentByXtreamId).toHaveBeenCalledTimes(
+                sqlite ? 2 : 1
+            );
+            expect(
+                xtreamDataSource.getContentByXtreamId
+            ).toHaveBeenLastCalledWith(ROUTE_VOD_ID, ROUTE_PLAYLIST, 'movie');
+            expect(xtreamDataSource.addRecentItem).toHaveBeenCalledWith(
+                { id: 77, type: 'movie', providerId: ROUTE_VOD_ID },
+                ROUTE_PLAYLIST,
+                undefined,
+                expect.objectContaining({
+                    title: 'Played replacement',
+                    tmdbId: 200,
+                    releaseYear: 2026,
+                })
+            );
+        }
+    );
 
     it.each([
         ['the API-only data source', false, 1],
@@ -602,12 +641,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         }
     );
 
-    it('owns a session launched for the route’s own stream', () => {
-        activeSession.set(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
-
-        expect(service.matchedExternalPlayback()).not.toBeNull();
-    });
-
     it('owns a session launched for the alternative it switched to', () => {
         // Same movie, other playlist, other stream id: still this film's
         // session, which « Sur la télé » closes before the TV takes the account.
@@ -640,7 +673,7 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
         expect(service.matchedExternalPlayback()).toBeNull();
     });
 
-    it('disowns the previous movie’s session when the routed movie changes', () => {
+    it('owns the session of the route’s own stream, and disowns it when the routed movie changes', () => {
         activeSession.set(sessionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID));
         expect(service.matchedExternalPlayback()).not.toBeNull();
 
@@ -1159,6 +1192,92 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                     expect(service.hasPlaybackPosition()).toBe(false);
                 }
             );
+        });
+
+        // 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3: played here, left, then
+        // opened again, a film showed its row from before the playback, then
+        // jumped to the new one once its own read landed.
+        describe('a film played here, then opened again', () => {
+            const before = positionFor(ROUTE_PLAYLIST, ROUTE_VOD_ID, 1200);
+            const ahead = () => TestBed.inject(XtreamPositionsAhead);
+
+            function catalogHolds(row: PlaybackPositionData) {
+                positionsPlaylistId.set(ROUTE_PLAYLIST);
+                positionsLoadState.set('ready');
+                playbackPositions.set(
+                    new Map([[`vod_${row.contentXtreamId}`, row]])
+                );
+            }
+
+            /** The film played up to `at`, then its player closed. */
+            function playUntil(at: number, playlistId = ROUTE_PLAYLIST) {
+                service.inlinePlayback.set({
+                    streamUrl: 'https://example.com/full.mkv',
+                    title: 'Example Movie',
+                    contentInfo: {
+                        playlistId,
+                        contentXtreamId: ROUTE_VOD_ID,
+                        contentType: 'vod',
+                    },
+                });
+                service.handleInlineTimeUpdate({
+                    currentTime: at,
+                    duration: 7744,
+                });
+                service.closeInlinePlayer();
+            }
+
+            /** The sheet opened anew, its own read still on its way. */
+            function openAgain(): VodDetailsPlaybackService {
+                const sheet = createEnvironmentInjector(
+                    [VodDetailsPlaybackService],
+                    TestBed.inject(EnvironmentInjector)
+                ).get(VodDetailsPlaybackService);
+                sheet.bind({
+                    vodId: routeVodId,
+                    vodInfo: signal(null),
+                    activeSource,
+                });
+                getPlaybackPosition.mockReturnValueOnce(
+                    deferred<PlaybackPositionData | null>().promise
+                );
+                void sheet.loadPosition(ROUTE_PLAYLIST, ROUTE_VOD_ID);
+                return sheet;
+            }
+
+            it.each([
+                ['the catalog', () => catalogHolds(before)],
+                [
+                    'its card’s hover',
+                    () => ahead().keep(ROUTE_PLAYLIST, ROUTE_VOD_ID, before),
+                ],
+            ])(
+                'shows where it was left at once, over the row %s held',
+                (_label, held) => {
+                    held();
+                    playUntil(2400);
+
+                    const sheet = openAgain();
+                    expect(sheet.positionLoaded()).toBe(false);
+                    expect(sheet.routePlaybackPosition()).toEqual(
+                        expect.objectContaining({
+                            positionSeconds: 2400,
+                            // Without a date it would rank as the oldest row.
+                            updatedAt: expect.any(String),
+                        })
+                    );
+                }
+            );
+
+            it('leaves the row of the page’s own copy alone when another account’s was played', () => {
+                catalogHolds(before);
+                playUntil(2400, 'playlist-2');
+
+                expect(openAgain().routePlaybackPosition()).toEqual(before);
+                expect(ahead().peek('playlist-2', ROUTE_VOD_ID)).toEqual(
+                    expect.objectContaining({ positionSeconds: 2400 })
+                );
+            });
         });
     });
 });

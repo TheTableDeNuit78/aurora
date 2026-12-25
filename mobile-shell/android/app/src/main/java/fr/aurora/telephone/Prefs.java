@@ -1,0 +1,86 @@
+package fr.aurora.telephone;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** The shell's few settings. */
+public class Prefs {
+
+    public static final String NAME = "tvshell";
+    public static final String KEY_PROMPT_ON_ERROR = "promptExternalOnError";
+    public static final String KEY_EXTERNAL_PLAYER = "externalPlayerPackage";
+    public static final String KEY_SERVER_PORT = "serverPort";
+    public static final String KEY_DEBUG = "webDebug";
+    public static final String KEY_SMALL_WINDOW = "smallWindowAuto";
+    public static final String KEY_NEXT_APP_OFFER = "nextAppOffer";
+
+    private final SharedPreferences prefs;
+
+    public Prefs(Context context) {
+        prefs = context.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
+    }
+
+    /** Offer the external player when the browser player cannot play a stream. */
+    public boolean promptExternalOnError() {
+        return prefs.getBoolean(KEY_PROMPT_ON_ERROR, true);
+    }
+
+    public void setPromptExternalOnError(boolean value) {
+        prefs.edit().putBoolean(KEY_PROMPT_ON_ERROR, value).apply();
+    }
+
+    /** Package name of the preferred external player, or null for the system chooser. */
+    public String externalPlayerPackage() {
+        String value = prefs.getString(KEY_EXTERNAL_PLAYER, null);
+        return value == null || value.isEmpty() ? null : value;
+    }
+
+    public void setExternalPlayerPackage(String packageName) {
+        prefs.edit().putString(KEY_EXTERNAL_PLAYER, packageName == null ? "" : packageName).apply();
+    }
+
+    public int serverPort() {
+        return prefs.getInt(KEY_SERVER_PORT, 43330);
+    }
+
+    /** False until the first server start persisted the port the web app's storage belongs to. */
+    public boolean hasServerPort() {
+        return prefs.contains(KEY_SERVER_PORT);
+    }
+
+    public void setServerPort(int port) {
+        prefs.edit().putInt(KEY_SERVER_PORT, port).apply();
+    }
+
+    /** Leaving Aurora while a video plays keeps it in a small window. */
+    public boolean smallWindowAuto() {
+        return prefs.getBoolean(KEY_SMALL_WINDOW, true);
+    }
+
+    public void setSmallWindowAuto(boolean value) {
+        prefs.edit().putBoolean(KEY_SMALL_WINDOW, value).apply();
+    }
+
+    /** When a newer app may be offered again (the clock of the phone, in ms); 0: at once. */
+    public long nextAppOffer() {
+        return prefs.getLong(KEY_NEXT_APP_OFFER, 0);
+    }
+
+    public void setNextAppOffer(long when) {
+        prefs.edit().putLong(KEY_NEXT_APP_OFFER, when).apply();
+    }
+
+    /** « Effacer les données »: as on the first day, but for the port, which is no setting. */
+    public void reset() {
+        prefs.edit().remove(KEY_PROMPT_ON_ERROR).remove(KEY_EXTERNAL_PLAYER).remove(KEY_SMALL_WINDOW).remove(KEY_DEBUG).apply();
+    }
+
+    /** Remote debugging of the WebView (chrome://inspect over ADB). */
+    public boolean webDebug() {
+        return prefs.getBoolean(KEY_DEBUG, false);
+    }
+
+    public void setWebDebug(boolean value) {
+        prefs.edit().putBoolean(KEY_DEBUG, value).apply();
+    }
+}

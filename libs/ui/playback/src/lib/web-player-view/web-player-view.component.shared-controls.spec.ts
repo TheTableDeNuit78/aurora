@@ -178,12 +178,6 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         expect(component.resolvedIsLive()).toBe(expected);
     });
 
-    it('passes the resolved live value to the HTML5 player', async () => {
-        const htmlPlayer = await renderHtmlPlayer({ isLive: false });
-
-        expect(htmlPlayer.isLive()).toBe(false);
-    });
-
     it('C329 a: passes the sound the provider announces to the HTML5 player', async () => {
         const htmlPlayer = await renderHtmlPlayer({
             isLive: false,
@@ -261,7 +255,7 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
 
     // C318 c: this check covered ArtPlayer and Video.js, both gone; HTML5
     // takes their place.
-    it('passes resolved playback metadata and diagnostic interaction state to HTML5', async () => {
+    it('passes the resolved live value, the captions setting and the diagnostic interaction state to HTML5', async () => {
         showCaptionsSetting.set(true);
 
         const htmlPlayer = await renderHtmlPlayer({ isLive: false });
@@ -364,6 +358,8 @@ describe('WebPlayerViewComponent shared web controls metadata', () => {
         const RootHostComponent = createOnPushHostTree(WebPlayerViewComponent, {
             streamUrl: 'https://example.com/episode-1.mp4',
             title: 'Episode 1',
+            // Without a header, there is no answer to wait for.
+            userAgent: 'Provider/1.0',
             contentInfo: createVodContentInfo(),
         });
         const hostFixture = TestBed.createComponent(RootHostComponent);

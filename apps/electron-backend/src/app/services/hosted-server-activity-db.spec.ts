@@ -71,6 +71,7 @@ describe('pcActivityDb', () => {
             episodeNumber: null,
             positionSeconds: 600,
             durationSeconds: 2400,
+            audioCodec: 'ac3',
             updatedAt: '2026-11-30 19:00:00',
         });
         await db.clearPosition('pc-1', 7, 'vod');
@@ -94,6 +95,7 @@ describe('pcActivityDb', () => {
                         seasonNumber: 2,
                         positionSeconds: 600,
                         durationSeconds: 2400,
+                        audioCodec: 'ac3',
                         playlistType: 'xtream',
                     },
                 },

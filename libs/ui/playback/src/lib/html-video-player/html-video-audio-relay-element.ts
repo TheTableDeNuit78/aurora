@@ -1,5 +1,10 @@
+import { readRelayStartName } from '@iptvnator/shared/interfaces';
 import { setNativeVideoSource } from '../web-video-support/web-video-native-source.util';
-import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
+import type { AudioRelayBridge } from './html-video-audio-relay-bridge';
+import type {
+    ActiveRelay,
+    HtmlVideoAudioRelayConfig,
+} from './html-video-audio-relay.types';
 
 /**
  * What the audio relay does to the <video> element: read where it stands,
@@ -7,6 +12,61 @@ import type { HtmlVideoAudioRelayConfig } from './html-video-audio-relay.types';
  * of `html-video-audio-relay.ts` as they were (C367 C brought that file
  * past its 400 lines).
  */
+
+/**
+ * C658 B: a jump on the bar further than this may land on the keyframe before
+ * the second asked, some seconds short of it. Closer, the viewer looks for a
+ * scene: it lands exactly.
+ */
+export const RELAY_NEAR_JUMP_SECONDS = 30;
+
+/** Chromium's `AudioVideoTracks` feature: the picture's track and its name. */
+function pictureTracks(
+    video: HTMLVideoElement
+): ArrayLike<{ readonly label?: string }> | undefined {
+    return (video as { videoTracks?: ArrayLike<{ readonly label?: string }> })
+        .videoTracks;
+}
+
+/**
+ * Whether a stream of `bridge` may start near a second: this element can read
+ * where it really starts ({@link relayStartSaid}).
+ */
+export function canStartNear(
+    video: HTMLVideoElement,
+    bridge: AudioRelayBridge
+): boolean {
+    return (
+        bridge.startsNear === true &&
+        typeof pictureTracks(video)?.length === 'number'
+    );
+}
+
+/** Whether a jump to `target` may land on the keyframe before it (C658 B). */
+export function jumpsNear(
+    video: HTMLVideoElement,
+    active: ActiveRelay,
+    target: number
+): boolean {
+    const jump = target - (active.offsetSeconds + video.currentTime);
+    return (
+        Math.abs(jump) > RELAY_NEAR_JUMP_SECONDS &&
+        canStartNear(video, active.bridge)
+    );
+}
+
+/**
+ * The film's second the stream loaded, asked near another, says it starts at;
+ * null: it says none, or the one already known.
+ */
+export function relayStartSaid(
+    video: HTMLVideoElement,
+    active: ActiveRelay
+): number | null {
+    if (!active.near) return null;
+    const said = readRelayStartName(pictureTracks(video)?.[0]?.label);
+    return said === active.offsetSeconds ? null : said;
+}
 
 /** The element's second, and the film's length it read (0: none). */
 export function elementPlace(video: HTMLVideoElement): {
@@ -23,14 +83,22 @@ export function elementPlace(video: HTMLVideoElement): {
 
 /** Where the relay's 0 is, for the controls and the progress; null: none. */
 export function relayTimeline(
-    active: { offsetSeconds: number; durationSeconds: number } | null
-): { offsetSeconds: number; durationSeconds: number } | null {
+    active: RelayTimeline | null
+): RelayTimeline | null {
     return active
         ? {
               offsetSeconds: active.offsetSeconds,
               durationSeconds: active.durationSeconds,
+              ...(active.audioCodec ? { audioCodec: active.audioCodec } : {}),
           }
         : null;
+}
+
+/** The film's clock while relayed, and the sound its resume row keeps. */
+export interface RelayTimeline {
+    readonly offsetSeconds: number;
+    readonly durationSeconds: number;
+    readonly audioCodec?: string;
 }
 
 /**

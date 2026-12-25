@@ -1,6 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconRegistry } from '@angular/material/icon';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -39,11 +40,39 @@ const TEST_TRANSLATIONS = {
         REVEAL: 'Show in Folder',
         OPEN_FOLDER: 'Open folder',
         REDOWNLOAD_FILE: 'Download this file again',
+        FIND_FILE: {
+            ACTION: 'Find the file…',
+            ARIA: 'Find the file of {{title}}',
+        },
         REMOVE_FROM_LIST: 'Remove from list',
         DELETE_FROM_LIST: 'Delete from list',
         COPY_URL: 'Copy download URL',
         REMOVE_FROM_MANAGER: 'Remove from manager',
         ARCHIVE_RESTART_NOTE: 'An archive restarts from its beginning',
+        SPACE: { WAITS: 'Needs {{size}} free' },
+        RETRY_ALL: 'Retry all',
+        AUTO_RETRY: {
+            AT: '{{reason}}, again at {{time}}',
+            SOON: '{{reason}}, again soon',
+            CONNECTION_LOST: 'Cut',
+            REFUSED: 'Refused',
+            UNREACHABLE: 'No answer',
+        },
+        FAILURE: {
+            UNKNOWN: 'The download failed',
+            DISK_FULL: 'Your disk is full',
+            DISK_WRITE: 'Your disk refused the file',
+            TOO_LARGE: 'Your disk takes no file that large',
+            CONNECTION_LOST: 'The connection was cut',
+            APP_CLOSED: 'The app was closed',
+            REFUSED: 'Your provider refuses it',
+            NOT_FOUND: 'Your provider did not find it',
+            NOT_A_FILM: 'Your provider sent a page',
+            UNREACHABLE: 'Your provider does not answer',
+            ACCOUNT_IN_USE: 'Your account is in use',
+            GAME_RUNNING: 'You are playing',
+            ARCHIVE: 'The archive came incomplete',
+        },
         STATUS: {
             QUEUED: 'Queued',
             DOWNLOADING: 'Downloading',
@@ -338,6 +367,28 @@ describe('DownloadQueueComponent', () => {
         expect(words(actionButton(host, 'redownload'))).toBe(
             'refresh Download again'
         );
+        // Idea 145: where the PC can look for it, that comes first.
+        const lost: DownloadItem[] = [];
+        fixture.componentInstance.findRequested.subscribe((item) =>
+            lost.push(item)
+        );
+        fixture.componentRef.setInput('canFindFile', true);
+        render([], [viewModel]);
+        expect(visibleActions(host)).toEqual([
+            'find-file',
+            'redownload',
+            'remove',
+        ]);
+        const find = actionButton(host, 'find-file');
+        expect(words(find)).toBe('search Find the file…');
+        expect(find.getAttribute('aria-label')).toBe(
+            'Find the file of Download 8'
+        );
+        find.click();
+        expect(lost).toEqual([viewModel.item]);
+        render([], [viewModel], new Set([8]));
+        expect(find.disabled).toBe(true);
+        render([], [viewModel]);
         expect(words(actionButton(host, 'remove'))).toBe('Remove from list');
         expect(host.querySelector('[data-test-action="play"]')).toBeNull();
         expect(host.querySelector('[data-test-action="reveal"]')).toBeNull();
@@ -482,14 +533,22 @@ describe('DownloadQueueComponent', () => {
         const opened = jest.fn();
         fixture.componentInstance.itemAction.subscribe(emitted);
         fixture.componentInstance.openRequested.subscribe(opened);
+        // Built at the click: the list built one menu per line.
+        const icons = jest.spyOn(
+            TestBed.inject(MatIconRegistry),
+            'getNamedSvgIcon'
+        );
         render([viewModel]);
 
         expect(
             row(11).querySelector('[data-test-action="copy-url"]')
         ).toBeNull();
+        expect(icons).toHaveBeenCalledWith('more_vert', '');
+        expect(icons).not.toHaveBeenCalledWith('content_copy', '');
         actionButton(row(11), 'more').click();
         fixture.detectChanges();
         await fixture.whenStable();
+        expect(icons).toHaveBeenCalledWith('content_copy', '');
 
         const copyButton = actionButton(
             overlayContainer.getContainerElement(),
@@ -543,6 +602,10 @@ describe('DownloadQueueComponent', () => {
         const failed = createRow(8, 'failed');
         const opened: DownloadItem[] = [];
         const offline: DownloadItem[] = [];
+        const ahead: { item: DownloadItem; urgent: boolean }[] = [];
+        fixture.componentInstance.openAhead.subscribe((asked) =>
+            ahead.push(asked)
+        );
         fixture.componentInstance.openRequested.subscribe((item) =>
             opened.push(item)
         );
@@ -552,13 +615,26 @@ describe('DownloadQueueComponent', () => {
         render([], [done, missing, failed]);
 
         for (const id of [6, 7, 8]) {
-            row(id)
-                .querySelector<HTMLButtonElement>('[data-test-control="title"]')
-                ?.click();
+            const title = row(id).querySelector<HTMLButtonElement>(
+                '[data-test-control="title"]'
+            );
+            // The button goes down: the sheet is asked before the click.
+            title?.dispatchEvent(
+                Object.assign(new Event('pointerdown'), {
+                    button: 0,
+                    isPrimary: true,
+                    pointerType: 'mouse',
+                })
+            );
+            title?.click();
         }
 
         expect(offline).toEqual([done.item]);
         expect(opened).toEqual([missing.item, failed.item]);
+        expect(ahead).toEqual([
+            { item: missing.item, urgent: true },
+            { item: failed.item, urgent: true },
+        ]);
     });
 
     it('disables navigation, primary actions, overflow, and an open menu command while pending', async () => {
@@ -725,7 +801,21 @@ describe('DownloadQueueComponent', () => {
             }),
             sourceName: '   ',
         });
-        render([], [detailed, noSource]);
+        // Not started: the database says `null`, whatever the type says.
+        const notStarted = createRow(23, 'queued', {
+            item: createItem(23, 'queued', {
+                bytesDownloaded: 0,
+                totalBytes: null as unknown as undefined,
+            }),
+        });
+        render([notStarted], [detailed, noSource]);
+
+        expect(
+            row(23)
+                .querySelector('.download-queue__bytes')
+                ?.textContent?.replace(/\s+/g, ' ')
+                .trim()
+        ).toBe('0 B');
 
         expect(
             row(21)
@@ -742,7 +832,9 @@ describe('DownloadQueueComponent', () => {
         const error = row(21).querySelector<HTMLElement>(
             '.download-queue__alert .download-queue__error'
         );
-        expect(error?.textContent?.trim()).toBe(longError);
+        // Words the app does not know: said plainly, kept in the tooltip.
+        expect(error?.textContent?.trim()).toBe('The download failed');
+        expect(error?.title).toBe(longError);
         expect(row(22).querySelector('.download-queue__source')).toBeNull();
         expect(row(22).querySelector('.download-queue__alert')).toBeNull();
         expect(
@@ -751,6 +843,168 @@ describe('DownloadQueueComponent', () => {
                 ?.textContent?.replace(/\s+/g, ' ')
                 .trim()
         ).toBe('0 B');
+    });
+
+    // 3R-TELECHARGEMENT-DISQUE-PLEIN-EFFACE-F2: these came up as the main
+    // process writes them, in English and behind a code.
+    it.each([
+        [
+            'DOWNLOAD_DISK_FULL (ENOSPC): Free some space, then Retry',
+            'Your disk is full',
+        ],
+        ['ENOSPC: no space left on device, copyfile', 'Your disk is full'],
+        [
+            'DOWNLOAD_DISK_WRITE_FAILED (EIO): Check the disk, then Retry',
+            'Your disk refused the file',
+        ],
+        [
+            'DOWNLOAD_NETWORK_INTERRUPTED (ECONNRESET): Retry to continue from the saved partial file',
+            'The connection was cut',
+        ],
+        ['Transfer ended before the advertised size', 'The connection was cut'],
+        ['Download interrupted by application restart', 'The app was closed'],
+        [
+            'DOWNLOAD_REFUSED (458): Retry to continue from the saved partial file',
+            'Your provider refuses it',
+        ],
+        [
+            'DOWNLOAD_NOT_A_FILM: The provider answered with a page',
+            'Your provider sent a page',
+        ],
+        // Refused before its first byte: axios's own message.
+        ['Request failed with status code 503', 'Your provider refuses it'],
+        [
+            'DOWNLOAD_REFUSED (404): Retry to continue from the saved partial file',
+            'Your provider did not find it',
+        ],
+        [
+            'DOWNLOAD_TOO_LARGE_FOR_DISK: This disk takes no file over 4 GB, choose another folder',
+            'Your disk takes no file that large',
+        ],
+        [
+            'Request failed with status code 410',
+            'Your provider did not find it',
+        ],
+        [
+            'DOWNLOAD_UNREACHABLE (ENOTFOUND): Check the connection, then Retry',
+            'Your provider does not answer',
+        ],
+        [
+            'Archive download failed: the stream was interrupted, expired, exceeded the size or free-space limit, or is not a complete TS response. Retry starts from the beginning.',
+            'The archive came incomplete',
+        ],
+    ])('says « %s » in the language', (errorMessage, shown) => {
+        renderOne(
+            createRow(24, 'failed', {
+                item: createItem(24, 'failed', { errorMessage }),
+            })
+        );
+
+        expect(
+            row(24).querySelector('.download-queue__error')?.textContent?.trim()
+        ).toBe(shown);
+    });
+
+    it('says when a failed film is tried again on its own, and offers to retry them all (idea 136)', () => {
+        const retryAll = jest.fn();
+        fixture.componentInstance.retryAllRequested.subscribe(retryAll);
+        const failed = (id: number, errorMessage: string) =>
+            createRow(id, 'failed', {
+                item: createItem(id, 'failed', { errorMessage }),
+            });
+        const rows = [
+            failed(1, 'DOWNLOAD_NETWORK_INTERRUPTED (ECONNRESET): Retry'),
+            createRow(2, 'canceled'),
+            failed(3, 'DOWNLOAD_REFUSED (503): Retry'),
+            failed(4, 'DOWNLOAD_UNREACHABLE (ENOTFOUND): Retry'),
+        ];
+        const texts = () =>
+            [1, 3, 4].map((id) =>
+                row(id)
+                    .querySelector('.download-queue__error')
+                    ?.textContent?.trim()
+            );
+        const button = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="downloads-retry-all"]'
+            ) as HTMLButtonElement | null;
+
+        // One alone has its own button.
+        render([createRow(9, 'queued')], rows.slice(0, 2));
+        expect(button()).toBeNull();
+
+        const at = new Date(2026, 11, 23, 14, 32).getTime();
+        fixture.componentRef.setInput(
+            'retryTimes',
+            new Map([
+                [1, at],
+                [3, at],
+                [4, 0],
+            ])
+        );
+        render([createRow(9, 'queued')], rows, new Set([3]));
+        expect(texts()).toEqual([
+            expect.stringMatching(/^Cut, again at 0?2:32\sPM$/),
+            expect.stringMatching(/^Refused, again at 0?2:32\sPM$/),
+            'No answer, again soon',
+        ]);
+        expect(button()?.textContent?.trim()).toBe('Retry all');
+        // One of them is on its way: not twice.
+        expect(button()?.disabled).toBe(true);
+
+        render([createRow(9, 'queued')], rows);
+        button()?.click();
+        expect(retryAll.mock.calls).toEqual([
+            [[rows[0].item, rows[2].item, rows[3].item]],
+        ]);
+    });
+
+    it('says a queued film waits for the account’s place, not that it failed', () => {
+        const shown = (
+            status: DownloadItem['status'],
+            errorMessage: string
+        ) => {
+            renderOne(
+                createRow(24, status, {
+                    item: createItem(24, status, { errorMessage }),
+                })
+            );
+            const said = row(24).querySelector('.download-queue__error');
+            return {
+                text: said?.textContent?.trim(),
+                waiting: said?.classList.contains('is-waiting'),
+            };
+        };
+
+        expect(
+            shown('queued', 'DOWNLOAD_WAITS_FOR_PLACE: The account is in use')
+        ).toEqual({ text: 'Your account is in use', waiting: true });
+        // Idea 148.
+        expect(
+            shown('queued', 'DOWNLOAD_WAITS_FOR_GAME: A game is running')
+        ).toEqual({ text: 'You are playing', waiting: true });
+        expect(shown('failed', 'DOWNLOAD_REFUSED (458): Retry')).toEqual({
+            text: 'Your provider refuses it',
+            waiting: false,
+        });
+    });
+
+    it('says how much room a paused film waits for, not that it failed (idea 132)', () => {
+        const errorMessage = `DOWNLOAD_WAITS_FOR_SPACE (${1.5 * 1024 ** 3}): Free some space`;
+        const waits = (status: DownloadItem['status']) => {
+            renderOne(
+                createRow(24, status, {
+                    item: createItem(24, status, { errorMessage }),
+                })
+            );
+            return row(24)
+                .querySelector('[data-test-id="download-waits-for-space"]')
+                ?.textContent?.trim();
+        };
+
+        expect(waits('paused')).toMatch(/^Needs 1\.5\u00a0\S+ free$/);
+        expect(row(24).querySelector('.download-queue__error')).toBeNull();
+        expect(waits('failed')).toBeUndefined();
     });
 
     it('tells under an archive that it restarts, and never opens it', () => {

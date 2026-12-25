@@ -13,6 +13,7 @@
             [controls]="!sharedControls"
             [attr.disableremoteplayback]="sharedControls ? '' : null"
         ></video>
+        <app-subtitle-picture [video]="videoPlayer" />
     </div>
 
     @if (sharedControls) {
@@ -33,6 +34,13 @@
             [navigation]="seriesNavigation"
             (previousEpisodeRequested)="previousEpisodeRequested.emit()"
             (nextEpisodeRequested)="nextEpisodeRequested.emit()"
+        />
+    }
+    @if (channel) {
+        <app-slow-playback-notice
+            [video]="videoPlayer"
+            [address]="channel.url"
+            [quiet]="reconnecting() || !interactionEnabled()"
         />
     }
 </div>

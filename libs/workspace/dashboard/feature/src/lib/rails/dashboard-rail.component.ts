@@ -33,12 +33,13 @@ import {
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
+import { AuroraIconDirective } from '@iptvnator/ui/icons';
+import { WorkspaceScrollMemoryService } from '@iptvnator/workspace/shell/util';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
+import { dashboardRailFirstCards } from './dashboard-rail-first-cards';
 import { DashboardRailPictures } from './dashboard-rail-pictures';
 import {
     dashboardRailMarks,
-    injectDashboardRailSeenIcon,
-    injectDashboardRailStarIcons,
     type DashboardRailFavorite,
 } from './dashboard-rail-star';
 import {
@@ -174,6 +175,7 @@ export interface DashboardRailActionSelection {
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
+        AuroraIconDirective,
         MatButtonModule,
         MatDividerModule,
         MatIcon,
@@ -195,6 +197,7 @@ export interface DashboardRailActionSelection {
 })
 export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
+    private readonly scrollMemory = inject(WorkspaceScrollMemoryService);
     private readonly sheetPrefetch = inject(PORTAL_SHEET_PREFETCH, {
         optional: true,
     });
@@ -263,10 +266,8 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly favoriteKeys = input<ReadonlySet<string> | null>(null);
     /** A poster's star clicked: the host adds the title or removes it. */
     readonly favoriteToggled = output<DashboardRailCard>();
-    protected readonly starIcons = injectDashboardRailStarIcons();
     /** The watched films' keys (4-8): a film poster in shows « VU ». */
     readonly seenKeys = input<ReadonlySet<string> | null>(null);
-    protected readonly seenIcon = injectDashboardRailSeenIcon();
     /** Each poster's star lit and « VU » (`dashboardRailMarks`). */
     protected readonly marks = dashboardRailMarks(
         this.favoriteKeys,
@@ -284,17 +285,18 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly canScrollRight = signal(false);
     /** The channel rows whose logo broke, by card id. */
     readonly failedImages = signal<Record<string, true>>({});
-    protected readonly pictures = new DashboardRailPictures();
-    private readonly viewReady = signal(false);
+    protected readonly pictures = new DashboardRailPictures(this.resume);
+    /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
+    protected readonly cards = dashboardRailFirstCards(this);
 
     private resizeObserver?: ResizeObserver;
     private intersectionObserver?: IntersectionObserver;
     private readonly visibleCardIds = new Set<string>();
     private lastVisibleSignature: string | null = null;
-    private resetFrameId: number | null = null;
+    /** Its cards changed: the next notice of its size takes it to its start. */
+    private startsOver = false;
     /** Last mouse, pen or touch press inside the track. */
     private pointerPress: { timeStamp: number; touch: boolean } | null = null;
-    private settleFrameId: number | null = null;
 
     /**
      * Which cards the rail shows, in order. Hosts rebuild their card objects
@@ -305,12 +307,14 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     private readonly cardIds = computed(() =>
         JSON.stringify(this.items().map((card) => card.id))
     );
+    private hasShownCards = false;
 
     constructor() {
         effect(() => {
             this.cardIds();
-            if (!this.viewReady()) return;
-            this.scheduleResetToStart();
+            // A new rail is at its start already, or where a Back put it.
+            if (this.hasShownCards) untracked(() => this.startOver());
+            this.hasShownCards = true;
         });
         // The rendered card set changed: watch the new elements. Reading the
         // ids too keeps an id-only change (same elements, new cards) from
@@ -323,22 +327,24 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     ngAfterViewInit(): void {
-        this.pictures.watch(this.track().nativeElement);
-        this.viewReady.set(true);
+        const track = this.track().nativeElement;
+        this.pictures.watch(track);
+        // Native too: a template `(scroll)` redrew every card and the page at
+        // each frame of a scroll, for two arrows that seldom change.
+        track.addEventListener('scroll', () => this.updateScrollState(), {
+            passive: true,
+        });
         // No reading here: in the first render it forced a layout per rail
         // (4.67 of the Accueil's 29.4 ms, V, 18 Nov 2026). The observer's
         // first notice reads the track once the browser has laid it out;
         // the arrows stay hidden until a hover anyway.
-        this.resizeObserver = new ResizeObserver(() =>
-            this.updateScrollState()
-        );
-        this.resizeObserver.observe(this.track().nativeElement);
+        this.resizeObserver = new ResizeObserver(() => this.onTrackLaidOut());
+        this.resizeObserver.observe(track);
     }
 
     ngOnDestroy(): void {
         this.resizeObserver?.disconnect();
         this.intersectionObserver?.disconnect();
-        this.cancelPendingReset();
     }
 
     private observeCards(elements: readonly ElementRef<HTMLElement>[]): void {
@@ -402,10 +408,6 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         if (signature === this.lastVisibleSignature) return;
         this.lastVisibleSignature = signature;
         this.visibleCardsChanged.emit(visible);
-    }
-
-    onScroll(): void {
-        this.updateScrollState();
     }
 
     /**
@@ -577,12 +579,13 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
             : NO_QUALITIES;
     }
 
-    selectAction(
-        card: DashboardRailCard,
-        action: DashboardRailAction,
-        event: Event
-    ): void {
-        event.stopPropagation();
+    /**
+     * A row of the ⋮. Its click goes on to the menu's panel, which closes on
+     * it: stopped here, the menu stayed open until its card left, so for good
+     * on a series marked watched, whose card goes on with the next episode
+     * (5-ACCUEIL-RETIRER-UNE-CARTE-AU-CLIC-F4).
+     */
+    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
         this.actionSelected.emit({ card, action });
     }
 
@@ -594,27 +597,31 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         );
     }
 
-    private scheduleResetToStart(): void {
-        this.cancelPendingReset();
-        this.resetFrameId = requestAnimationFrame(() => {
-            this.resetFrameId = null;
-            this.settleFrameId = requestAnimationFrame(() => {
-                this.settleFrameId = null;
-                const el = this.track().nativeElement;
-                el.scrollTo({ left: 0, behavior: 'auto' });
-                this.updateScrollState();
-            });
-        });
+    /**
+     * New cards are shown from the rail's start. The observer, asked again,
+     * answers once they are laid out and before they are painted: two frames
+     * later, they first showed where the old ones had been left. Scrolled in
+     * their own render, the track would stop at the card that used to be
+     * first: until its next layout, Chromium snaps to the cards of the last.
+     */
+    private startOver(): void {
+        const track = this.track().nativeElement;
+        this.startsOver = true;
+        // `observe` alone does nothing for an element already observed.
+        this.resizeObserver?.unobserve(track);
+        this.resizeObserver?.observe(track);
     }
 
-    private cancelPendingReset(): void {
-        if (this.resetFrameId !== null) {
-            cancelAnimationFrame(this.resetFrameId);
-            this.resetFrameId = null;
+    private onTrackLaidOut(): void {
+        if (this.startsOver) {
+            this.startsOver = false;
+            if (!this.scrollMemory.holdsRail(this.testId())) {
+                this.track().nativeElement.scrollTo({
+                    left: 0,
+                    behavior: 'auto',
+                });
+            }
         }
-        if (this.settleFrameId !== null) {
-            cancelAnimationFrame(this.settleFrameId);
-            this.settleFrameId = null;
-        }
+        this.updateScrollState();
     }
 }

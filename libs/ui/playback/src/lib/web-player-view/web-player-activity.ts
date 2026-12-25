@@ -48,6 +48,7 @@ export class WebPlayerActivity {
             ...info,
             positionSeconds: event.currentTime,
             durationSeconds: event.duration,
+            ...(event.audioCodec ? { audioCodec: event.audioCodec } : {}),
         };
         this.latest = this.last;
         if (Date.now() - this.savedAt >= 5000 || event.playing === false)

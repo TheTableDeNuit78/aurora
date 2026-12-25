@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import { TOUCH_PHONE_MEDIA } from '../touch-phone';
+import { FINGER_PHONE_MEDIA, TOUCH_PHONE_MEDIA } from '../touch-phone';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
 import { SettingsSearchService } from './settings-search.service';
@@ -28,6 +28,7 @@ type RuntimeStub = Pick<
     | 'supportsProviderEpg'
     | 'supportsStartupWindowMode'
     | 'supportsPortalConnectivityGuard'
+    | 'supportsWaitDuringGames'
 >;
 
 function setup(
@@ -54,6 +55,7 @@ function setup(
                     supportsProviderEpg: false,
                     supportsStartupWindowMode: false,
                     supportsPortalConnectivityGuard: false,
+                    supportsWaitDuringGames: false,
                     ...runtime,
                 } satisfies RuntimeStub,
             },
@@ -83,6 +85,7 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsEpgDataManagement: true,
     supportsStartupWindowMode: true,
     supportsPortalConnectivityGuard: true,
+    supportsWaitDuringGames: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -139,8 +142,11 @@ describe('SettingsSearchService', () => {
         const listeners = new Set<() => void>();
         let phone = false;
 
-        /** The device answers the phone's query, and turns when asked. */
-        function fakeDevice(upright: boolean): void {
+        /**
+         * The device answers the phone's query, and turns when asked; its
+         * finger alone touches it, unless it has a stylus that hovers.
+         */
+        function fakeDevice(upright: boolean, stylus = false): void {
             phone = upright;
             Object.defineProperty(globalThis, 'matchMedia', {
                 configurable: true,
@@ -148,7 +154,11 @@ describe('SettingsSearchService', () => {
                 value: (query: string) =>
                     ({
                         get matches() {
-                            return phone && query === TOUCH_PHONE_MEDIA;
+                            return (
+                                phone &&
+                                (query === TOUCH_PHONE_MEDIA ||
+                                    (query === FINGER_PHONE_MEDIA && !stylus))
+                            );
                         },
                         addEventListener: (
                             type: string,
@@ -230,6 +240,14 @@ describe('SettingsSearchService', () => {
                     'import-export-data'
                 );
             }
+            // Idea 16: no sound button in a phone's player.
+            expect(ids(service.search('subtitles'))).toEqual(
+                expect.arrayContaining([
+                    'show-captions',
+                    'subtitles-after-back',
+                ])
+            );
+            expect(ids(service.search('mute'))).toEqual([]);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -264,6 +282,9 @@ describe('SettingsSearchService', () => {
             expect(ids(service.search('export'))).toContain(
                 'import-export-data'
             );
+            expect(ids(service.search('mute'))).toEqual([
+                'subtitles-when-muted',
+            ]);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -271,11 +292,63 @@ describe('SettingsSearchService', () => {
             expect(server?.label).toBe('SOURCE_SYNC.TITLE');
         });
 
+        // 3R-TEL-REGLAGES-MOTS-SOURIS-F1: a phone has no mouse.
+        it('says a row in the finger’s words on a phone, in the mouse’s on the PC', () => {
+            const words = {
+                'SETTINGS.HIDDEN_TITLES_DESCRIPTION': 'Clic droit',
+                'SETTINGS.HIDDEN_TITLES_DESCRIPTION_PHONE': 'Doigt appuyé',
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION': 'La souris',
+                'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION_PHONE':
+                    'Touche le bord',
+            };
+            const said = (service: SettingsSearchService, query: string) =>
+                service
+                    .search(query)
+                    .map(({ entry, description }) => [entry.id, description]);
+
+            fakeDevice(true);
+            const { service } = setup({}, words);
+            expect(said(service, 'doigt')).toEqual([
+                ['hidden-titles', 'Doigt appuyé'],
+            ]);
+            expect(said(service, 'touche')).toEqual([
+                ['fullscreen-channel-panel', 'Touche le bord'],
+            ]);
+            expect(said(service, 'clic')).toEqual([]);
+            expect(said(service, 'souris')).toEqual([]);
+
+            turn(false);
+            expect(said(service, 'clic')).toEqual([
+                ['hidden-titles', 'Clic droit'],
+            ]);
+            expect(said(service, 'souris')).toEqual([
+                ['fullscreen-channel-panel', 'La souris'],
+            ]);
+            expect(said(service, 'doigt')).toEqual([]);
+        });
+
+        it('offers the titles under the covers only where a pointer hovers', () => {
+            const offered = () =>
+                ids(setup().service.search('caption')).includes('cover-titles');
+
+            fakeDevice(true);
+            expect(offered()).toBe(false);
+
+            TestBed.resetTestingModule();
+            fakeDevice(true, true);
+            expect(offered()).toBe(true);
+
+            TestBed.resetTestingModule();
+            fakeDevice(false);
+            expect(offered()).toBe(true);
+        });
+
         it('is the PC without matchMedia', () => {
             delete (globalThis as Partial<typeof globalThis>).matchMedia;
             const { service } = setup({}, FRENCH);
 
             expect(service.capabilities()['pc-layout']).toBe(true);
+            expect(service.capabilities()['hover-pointer']).toBe(true);
             expect(ids(service.search('supprimer'))).toContain(
                 'remove-all-playlists'
             );
@@ -368,6 +441,7 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
         expect(entries).not.toContain('startup-window-mode');
+        expect(entries).not.toContain('wait-during-games');
         expect(entries).toContain('cover-size');
         expect(service.search('guide')).toEqual([]);
     });
@@ -394,11 +468,43 @@ describe('SettingsSearchService', () => {
 
         expect(entries).toContain('epg-view-mode');
         expect(entries).toContain('startup-window-mode');
+        expect(entries).toContain('wait-during-games');
         expect(entries).not.toContain('vod-auto-failover');
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
         expect(entries).not.toContain('source-server');
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 2);
+        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
+            ({ section }) => section === 'phone-app'
+        );
+        expect(inPhoneApp).toHaveLength(7);
+        expect(entries.length).toBe(
+            SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
+        );
+    });
+
+    // APK-MOBILE.md, 3.16: « L’app » is about the phone app alone.
+    it('offers « L’app » in the phone app, never in a browser', () => {
+        const app = globalThis as { AuroraPhone?: unknown };
+        const offered = () => {
+            TestBed.resetTestingModule();
+            const { service } = setup();
+            return {
+                section: service
+                    .visibleSections()
+                    .some(({ id }) => id === 'phone-app'),
+                found: service.search('vlc').map(({ entry }) => entry.id),
+            };
+        };
+        expect(offered()).toEqual({ section: false, found: [] });
+        app.AuroraPhone = { tell: jest.fn() };
+        try {
+            expect(offered()).toEqual({
+                section: true,
+                found: ['phone-other-player', 'phone-player'],
+            });
+        } finally {
+            delete app.AuroraPhone;
+        }
     });
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
@@ -541,6 +647,16 @@ describe('SettingsSearchService', () => {
             const [first] = service.search(words);
             expect(first.entry.id).toBe('hidden-titles');
             expect(first.entry.section).toBe('general');
+        }
+    });
+
+    // Idea 44: by the words he says for it.
+    it('finds one line per channel by its doubles and its versions', () => {
+        const { service } = setup();
+        for (const words of ['doublon', 'version', 'hevc']) {
+            expect(
+                service.search(words).map(({ entry }) => entry.id)
+            ).toContain('one-line-per-channel');
         }
     });
 

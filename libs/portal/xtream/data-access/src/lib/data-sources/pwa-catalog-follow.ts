@@ -1,4 +1,5 @@
 import type { DestroyRef } from '@angular/core';
+import { asksCatalogAgain, type XtreamOpenCatalog } from '@iptvnator/services';
 import type { AuroraCatalogType } from '@iptvnator/shared/interfaces';
 import { pwaCatalogListsOf } from './pwa-catalog-cache';
 import type { PwaXtreamDataSource } from './pwa-xtream-data-source';
@@ -30,7 +31,12 @@ export interface FollowedPcCatalog {
 /** What a pass reads of the data source. */
 export type PcCatalogFollowSource = Pick<
     PwaXtreamDataSource,
-    'categoryCache' | 'refreshAuroraCatalog'
+    | 'categoryCache'
+    | 'contentCache'
+    | 'forgetMissingLists'
+    | 'openAuroraCatalog'
+    | 'openCatalogs'
+    | 'refreshAuroraCatalog'
 >;
 
 /**
@@ -50,6 +56,83 @@ export async function refreshFollowedCatalogs(
         )?.version;
         if (!version) continue;
         await source.refreshAuroraCatalog(playlistId, type, url, version);
+    }
+}
+
+/** The page's lists not shown yet; the search and the home read all three. */
+function listsNotShown(store: XtreamOpenCatalog): AuroraCatalogType[] {
+    const scope = store.openScope?.();
+    const states = store.contentLoadStateByType?.();
+    const read: readonly ('live' | 'vod' | 'series')[] =
+        scope === 'live' || scope === 'vod' || scope === 'series'
+            ? [scope]
+            : ['live', 'vod', 'series'];
+    return read
+        .filter((section) => states?.[section] !== 'ready')
+        .map((section) => (section === 'vod' ? 'movie' : section));
+}
+
+/**
+ * The page lacks a list: its load failed or its provider is out of reach
+ * (`asksCatalogAgain`) — or the provider is, and the PC gave another
+ * section's lists but not this one's. A load on its way is neither.
+ */
+function lacksItsLists(store: XtreamOpenCatalog): boolean {
+    if (asksCatalogAgain(store)) return true;
+    return (
+        !!store.isContentInitialized?.() &&
+        store.portalStatus?.() === 'unavailable' &&
+        listsNotShown(store).length > 0
+    );
+}
+
+/** Whether this session has a list the page on screen does not show. */
+function hasListOnScreen(
+    source: PcCatalogFollowSource,
+    store: XtreamOpenCatalog
+): boolean {
+    return listsNotShown(store).some((type) =>
+        source.contentCache.has(`${store.playlistId()}-${type}-content`)
+    );
+}
+
+/**
+ * DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the provider down
+ * and nothing from the PC yet, the phone showed its error — and kept it once
+ * the PC had the lists: « nothing » was kept for the session. An account
+ * whose page lacks its lists asks the PC again for those it looked for; when
+ * one came, the page tries again, once. Nothing new: nothing tried, or the
+ * provider would be asked at every pass. Beside a section that has its lists,
+ * only the page's own is worth a try: a try that finds nothing blocks the
+ * whole account, the section shown included.
+ */
+export async function askMissingCatalogs(
+    source: PcCatalogFollowSource,
+    followed: Iterable<FollowedPcCatalog>
+): Promise<void> {
+    const lacking = () => [...source.openCatalogs].filter(lacksItsLists);
+    for (const account of new Set(lacking().map((it) => it.playlistId()))) {
+        if (!account) continue;
+        source.forgetMissingLists(account);
+        let came = false;
+        for (const { playlistId, type, url } of [...followed]) {
+            if (
+                playlistId === account &&
+                !source.contentCache.has(`${playlistId}-${type}-content`) &&
+                (await source.openAuroraCatalog(playlistId, type, url))
+            ) {
+                came = true;
+            }
+        }
+        if (!came) continue;
+        for (const store of lacking()) {
+            if (
+                store.playlistId() === account &&
+                (asksCatalogAgain(store) || hasListOnScreen(source, store))
+            ) {
+                void store.retryContentInitialization?.();
+            }
+        }
     }
 }
 
@@ -109,10 +192,10 @@ export function followPcCatalogsUntil(
 ): void {
     if (following.has(followed)) return;
     following.add(followed);
-    const stop = followPcCatalogs(
-        () => refreshFollowedCatalogs(source, followed.values()),
-        view
-    );
+    const stop = followPcCatalogs(async () => {
+        await refreshFollowedCatalogs(source, followed.values());
+        await askMissingCatalogs(source, followed.values());
+    }, view);
     try {
         destroyRef.onDestroy(stop);
     } catch {

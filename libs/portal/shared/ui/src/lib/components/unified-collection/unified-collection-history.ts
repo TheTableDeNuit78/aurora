@@ -1,4 +1,5 @@
 import {
+    computed,
     DestroyRef,
     inject,
     effect,
@@ -17,6 +18,7 @@ import {
     CollectionViewState,
     DOWNLOAD_ON_ARRIVAL_STATE_KEY,
     getCollectionViewState,
+    getOpenCollectionDetailItemState,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
     PLAY_ON_ARRIVAL_STATE_KEY,
     UnifiedCollectionItem,
@@ -94,6 +96,11 @@ export function setupCollectionViewStateSync(options: {
         readonly shown: Signal<boolean>;
         set(value: boolean): void;
     };
+    /** The list of his own open on Favourites (idea 122), the same way. */
+    list?: {
+        readonly opened: Signal<{ readonly id: string } | null>;
+        open(id: string | null): void;
+    };
 }): CollectionViewStateSync {
     if (window.location.protocol === 'file:') {
         try {
@@ -126,10 +133,13 @@ export function setupCollectionViewStateSync(options: {
         );
     }
 
+    // The list alone, not its titles: one put in it changes no entry.
+    const listId = computed(() => options.list?.opened()?.id);
     const currentViewState = (): CollectionViewState => ({
         selectedContentType: options.selectedContentType(),
         scope: options.scope(),
         ...(options.showAll?.shown() ? { showAll: true as const } : {}),
+        ...(listId() ? { list: listId() } : {}),
     });
 
     effect(() => {
@@ -149,12 +159,24 @@ export function setupCollectionViewStateSync(options: {
             // never wrote (a first visit) keeps the page's own default.
             if (collectionViewState) {
                 options.showAll?.set(collectionViewState.showAll === true);
+                options.list?.open(collectionViewState.list ?? null);
             }
         },
         commitCurrent(): void {
             options.history.commit(currentViewState());
         },
     };
+}
+
+/** On a detail entry: the list it was opened from is one step back. */
+const COLLECTION_DETAIL_OVER_LIST_STATE_KEY = 'collectionDetailOverList';
+
+/** Whether the entry is a detail opened over its list, right behind it. */
+export function isCollectionDetailOverList(state: unknown): boolean {
+    return (
+        toHistoryStateRecord(state)[COLLECTION_DETAIL_OVER_LIST_STATE_KEY] ===
+        true
+    );
 }
 
 /**
@@ -176,6 +198,9 @@ export function pushOpenCollectionDetailState(
             ...state,
             [OPEN_COLLECTION_DETAIL_STATE_KEY]:
                 buildOpenCollectionDetailItemState(item),
+            // Behind a title opened from another one is that other title.
+            [COLLECTION_DETAIL_OVER_LIST_STATE_KEY]:
+                !getOpenCollectionDetailItemState(state),
         },
         document.title
     );
@@ -188,7 +213,8 @@ function isSameCollectionViewState(
     return (
         left?.selectedContentType === right?.selectedContentType &&
         left?.scope === right?.scope &&
-        left?.showAll === right?.showAll
+        left?.showAll === right?.showAll &&
+        left?.list === right?.list
     );
 }
 

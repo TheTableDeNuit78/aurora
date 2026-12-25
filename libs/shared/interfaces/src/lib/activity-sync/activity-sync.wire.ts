@@ -154,5 +154,16 @@ function parsePositionMetadata(
     return {
         ...result,
         ...(value.title === undefined ? {} : { title: value.title }),
+        ...(isAudioCodecName(value.audioCodec)
+            ? { audioCodec: value.audioCodec }
+            : {}),
     };
+}
+
+/**
+ * 5-TEL-FILM-SON-RETENU: a codec's name as ffmpeg writes it (`ac3`). A hint:
+ * anything else is left out, never a reason to lose the position.
+ */
+export function isAudioCodecName(value: unknown): value is string {
+    return typeof value === 'string' && /^\w{1,32}$/.test(value);
 }

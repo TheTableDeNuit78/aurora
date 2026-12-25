@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DASHBOARD_HERO_IMAGE_DECODER } from './dashboard-hero-image-decoder';
+import { HERO_THUMBNAILS_ALL_SHOWN } from './dashboard-hero-places';
 import {
     DASHBOARD_HERO_CLOCK,
     HERO_CLOCK_CHECK_MS,
@@ -101,6 +102,7 @@ describe('DashboardHeroComponent', () => {
                             markImageFailed,
                             toggleFavorite,
                             secondImages: signal(new Map<string, string>()),
+                            thumbnails: signal(HERO_THUMBNAILS_ALL_SHOWN),
                         },
                     },
                 ],
@@ -1278,6 +1280,18 @@ describe('DashboardHeroComponent', () => {
             'https://image.tmdb.org/t/p/original/abc.jpg'
         );
         expect(markImageFailed).toHaveBeenCalledTimes(1);
+
+        // Drawn by the last visit (dashboard-hero-still.ts): in the image's
+        // place and framing, no `<img>` left to decode; then let go, or it
+        // would hold the whole page it leaves.
+        const still = document.createElement('canvas');
+        slides.update(([wide, poster]) => [{ ...wide, still }, poster]);
+        fixture.detectChanges();
+        expect(still.parentElement?.className).toBe('hero__backdrop-image');
+        expect(still.style.objectPosition).toBe('center 30%');
+        expect(host().querySelector('.hero__backdrop--active img')).toBeNull();
+        fixture.destroy();
+        expect(still.parentElement).toBeNull();
     });
 
     it('shades the text over a picture, not over a poster wash', () => {

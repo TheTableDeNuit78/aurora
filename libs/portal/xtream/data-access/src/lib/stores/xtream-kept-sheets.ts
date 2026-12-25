@@ -19,6 +19,7 @@ import {
     sheetsAheadView,
     withSheetsAhead,
 } from './xtream-sheets-ahead';
+import { createSheetsAheadHabits } from './xtream-sheets-ahead-habits';
 import { createXtreamTmdbMergeKeeper } from './xtream-tmdb-kept-merges';
 
 type VodDetailsHelpers = typeof import('./xtream-details-request');
@@ -108,6 +109,7 @@ export class XtreamKeptSheets {
     private readonly read = new Set<string>();
     private readonly askedAhead = new Map<string, SheetAskedAhead>();
     private readonly answeredAheadAt = new Map<string, number>();
+    private readonly habits = createSheetsAheadHabits();
     private vodDetailsHelpers: VodDetailsHelpers | undefined;
 
     /**
@@ -192,6 +194,13 @@ export class XtreamKeptSheets {
             at,
         };
         this.askedAhead.set(key, asked);
+        // An answer kept already, only its merge is asked: no habit of the
+        // provider's.
+        if (this.answersAhead.peek(key) === undefined)
+            void whole.then(
+                () => this.habits.took(key, performance.now() - at),
+                () => undefined
+            );
         void asked.whole.then(() => {
             if (this.askedAhead.get(key) === asked) this.askedAhead.delete(key);
         });
@@ -214,26 +223,80 @@ export class XtreamKeptSheets {
      * the sheet is asked ahead since before `pressedAt` — its card hovered or
      * framed before the button went down —, what its opening will wait for
      * to draw it whole (`ready`); undefined otherwise: a sheet asked only by
-     * the press has no chance to come in time, and opens as before.
+     * the press has no chance to come in time, and opens as before. Neither
+     * has one still unanswered when none of the account's last ones was ever
+     * whole that soon — `within` ms from now, the most the opening waits.
      */
     askedAheadWait(
         kind: 'series' | 'vod',
         playlistId: string,
         id: string,
-        pressedAt: number
+        pressedAt: number,
+        within: number
     ): Promise<unknown> | undefined {
         const key = xtreamDetailsAnswerKey(kind, playlistId, id);
         const asked = this.askedAhead.get(key);
-        return asked && asked.at < pressedAt ? this.ready(key) : undefined;
+        if (!asked || asked.at >= pressedAt) return undefined;
+        const tooLate =
+            this.answersAhead.peek(key) === undefined &&
+            this.habits.alwaysLongerThan(
+                key,
+                performance.now() - asked.at + within
+            );
+        return tooLate ? undefined : this.ready(key);
+    }
+
+    /**
+     * 5-FILMS-COPIER-LIEN-DEJA-SU-F4: the provider's answer of a sheet asked
+     * ahead just now, waited for while it is on its way, its TMDB merge not —
+     * « Copier le lien » of a hovered card asked the provider a second time.
+     * Undefined when none came, or past `XTREAM_SHEET_AHEAD_FRESH_MS`: the
+     * caller asks. Its opening after it still finds it fresh. Rejects with the
+     * failure an opening would take as its own (`slowFailure`).
+     */
+    async answerJustAhead(
+        kind: 'series' | 'vod',
+        playlistId: string,
+        id: string | number
+    ): Promise<string | undefined> {
+        const key = xtreamDetailsAnswerKey(kind, playlistId, id);
+        const asked = this.askedAhead.get(key);
+        const failed =
+            asked && (await this.slowFailure(asked, performance.now()));
+        if (failed) throw failed.error;
+        return this.answeredLately(key)
+            ? this.answersAhead.peek(key)
+            : undefined;
+    }
+
+    private answeredLately(key: string): boolean {
+        const at = this.answeredAheadAt.get(key);
+        return (
+            at !== undefined && Date.now() - at < XTREAM_SHEET_AHEAD_FRESH_MS
+        );
     }
 
     /** Was the sheet's answer asked ahead just now? Told once. */
     private fresh(key: string): boolean {
-        const at = this.answeredAheadAt.get(key);
+        const lately = this.answeredLately(key);
         this.answeredAheadAt.delete(key);
-        return (
-            at !== undefined && Date.now() - at < XTREAM_SHEET_AHEAD_FRESH_MS
-        );
+        return lately;
+    }
+
+    /**
+     * Why a sheet asked ahead did not come, when nothing answered and it was
+     * waited for since long (`XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS`).
+     */
+    private async slowFailure(
+        asked: SheetAskedAhead,
+        since: number
+    ): Promise<XtreamDetailsFailure | undefined> {
+        const failed = await asked.answered;
+        return failed &&
+            gaveNoAnswer(failed.error) &&
+            performance.now() - since >= XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
+            ? failed
+            : undefined;
     }
 
     /**
@@ -250,14 +313,8 @@ export class XtreamKeptSheets {
         if (!asked) return restoring;
         const openedAt = performance.now();
         const wait = async () => {
-            const failed = await asked.answered;
-            if (
-                failed &&
-                gaveNoAnswer(failed.error) &&
-                performance.now() - openedAt >=
-                    XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS
-            )
-                return failed;
+            const failed = await this.slowFailure(asked, openedAt);
+            if (failed) return failed;
             await Promise.race([
                 asked.whole,
                 new Promise<void>((done) =>

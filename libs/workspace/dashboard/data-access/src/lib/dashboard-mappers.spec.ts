@@ -1,5 +1,23 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { buildStalkerFavoriteItems } from './dashboard-mappers';
+import {
+    buildStalkerFavoriteItems,
+    mapDbFavoriteToItem,
+    mapDbRecentToItem,
+} from './dashboard-mappers';
+
+it('keeps the guide channel an Xtream row names, which this PC’s guide is read by', () => {
+    const row = {
+        id: 1,
+        type: 'live',
+        xtream_id: 42,
+        playlist_id: 'xtream-1',
+        epg_channel_id: 'news24.fr',
+    };
+    expect([
+        mapDbFavoriteToItem(row as never).epg_channel_id,
+        mapDbRecentToItem(row as never).epg_channel_id,
+    ]).toEqual(['news24.fr', 'news24.fr']);
+});
 
 describe('buildStalkerFavoriteItems', () => {
     function favoritesOf(favorite: unknown) {

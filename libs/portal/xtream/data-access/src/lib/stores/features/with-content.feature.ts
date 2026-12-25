@@ -21,6 +21,7 @@ import {
 } from '@iptvnator/shared/logging';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
+    asksCatalogAgain,
     DataService,
     DatabaseService,
     DbOperationEvent,
@@ -36,6 +37,8 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamCategoryFromDb,
 } from '../../data-sources/xtream-data-source.interface';
+import { ASKED_MS } from '../../data-sources/catalog-read-ahead';
+import { workOutRowsAhead } from '../../data-sources/catalog-rows-ahead';
 import {
     XtreamApiService,
     XtreamCredentials,
@@ -50,6 +53,7 @@ import {
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+import { keepUnchangedRows } from './keep-unchanged-rows.util';
 import { readWithOneRetry } from './xtream-read-with-one-retry';
 
 /** The log line of a failed `reloadCachedContent` read, per type. */
@@ -118,6 +122,12 @@ export interface ContentState {
     isLoadingCategories: boolean;
     isLoadingContent: boolean;
     isImporting: boolean;
+    /**
+     * The running load is the account's first: none of its enabled catalogs
+     * ever finished an import. Only that one covers the app with the loading
+     * screen; any other leaves its pages free (idea 111).
+     */
+    isFirstImport: boolean;
     contentLoadStateByType: XtreamContentLoadStateByType;
     isCancellingImport: boolean;
     importCount: number;
@@ -155,6 +165,7 @@ const initialContentState: ContentState = {
     isLoadingCategories: false,
     isLoadingContent: false,
     isImporting: false,
+    isFirstImport: false,
     contentLoadStateByType: { ...initialContentLoadStateByType },
     isCancellingImport: false,
     importCount: 0,
@@ -189,7 +200,6 @@ export function withContent() {
         playlistId?: () => string | null;
         portalStatus?: () => PortalStatusType;
         checkPortalStatus?: () => Promise<PortalStatusType>;
-        selectedContentType?: () => ContentType | undefined;
     };
 
     return signalStoreFeature(
@@ -273,7 +283,41 @@ export function withContent() {
                     ContentType,
                     ReturnType<typeof dataSource.getCachedContent>
                 >;
+                /** The open page's own type (none for the search). */
+                page: {
+                    type: ContentType;
+                    categories: ReturnType<
+                        typeof dataSource.getCachedCategories
+                    >;
+                } | null;
+                /**
+                 * The import statuses these reads rely on, asked beside
+                 * them. The initialization that follows takes them once,
+                 * answered or not, instead of asking the database the same
+                 * three questions again.
+                 */
+                statuses: ReturnType<typeof readCatalogStatuses> | null;
             } | null = null;
+            // The import statuses asked as the pointer reached a tab of an
+            // account not open yet: its click takes them once, for a moment.
+            let statusesAsked: {
+                readonly playlistId: string;
+                readonly at: number;
+                readonly byType: ReadonlyMap<ContentType, XtreamImportStatus>;
+            } | null = null;
+            // 5-FILMS-F3 (fenêtre 3, 22 Dec 2026): the type
+            // `publishWarmContent` showed before the provider answered. The
+            // initialization that follows neither reads nor shows it again.
+            let shownWarm: { playlistId: string; type: ContentType } | null =
+                null;
+            // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the page
+            // open, told by the route (`setOpenScope`). `withSelection` joins
+            // the store after this feature, which never sees its type: read
+            // here it was always undefined, and a retry took the three lists.
+            let openScope: XtreamCachedContentScope | null = null;
+            // The lists a read of several found nowhere: not « ready », or
+            // their page stays empty once they come, nor read at each page.
+            const missingLists = new Set<ContentType>();
             const takeWarmContentRead = (
                 playlistId: string,
                 type: ContentType
@@ -284,6 +328,18 @@ export function withContent() {
                 const read = warmContentPrefetch.reads.get(type);
                 warmContentPrefetch.reads.delete(type);
                 return read;
+            };
+            // Good for one path only: a retry asks the database again, and so
+            // does a source whose refresh emptied its catalog meanwhile.
+            const takeWarmCatalogStatuses = (
+                playlistId: string
+            ): ReturnType<typeof readCatalogStatuses> | null => {
+                if (warmContentPrefetch?.playlistId !== playlistId) {
+                    return null;
+                }
+                const { statuses } = warmContentPrefetch;
+                warmContentPrefetch.statuses = null;
+                return sourceActivity.hadCatalog(playlistId) ? null : statuses;
             };
             const activeCachedHydrationPromises = new Map<
                 string,
@@ -566,7 +622,13 @@ export function withContent() {
             ): boolean => {
                 const types = getTypesForCacheScope(scope);
                 const loadStates = store.contentLoadStateByType();
-                return types.every((type) => loadStates[type] === 'ready');
+                return types.every(
+                    (type) =>
+                        loadStates[type] === 'ready' ||
+                        (types.length > 1 &&
+                            loadStates[type] === 'idle' &&
+                            missingLists.has(type))
+                );
             };
 
             const blockCacheForPendingRestore = (
@@ -686,6 +748,11 @@ export function withContent() {
                     };
 
                     for (const entry of cachedEntries) {
+                        if (types.length > 1 && !entry.content.length) {
+                            missingLists.add(entry.type);
+                            nextLoadStates[entry.type] = 'idle';
+                            continue;
+                        }
                         nextLoadStates[entry.type] = 'ready';
 
                         switch (entry.type) {
@@ -743,12 +810,14 @@ export function withContent() {
             ): Promise<void> => {
                 const ctx = getCredentialsFromStore();
                 if (!ctx) return;
+                takeWarmCatalogStatuses(ctx.playlistId);
 
                 if (blockCacheForPendingRestore(ctx.playlistId, scope)) {
                     return;
                 }
 
                 if (isCachedContentScopeReady(scope)) {
+                    shownWarm = null;
                     patchState(store, {
                         isLoadingCategories: false,
                         isLoadingContent: false,
@@ -902,18 +971,13 @@ export function withContent() {
                 }
             };
 
-            /**
-             * Every enabled catalog finished its import, so a saved read that
-             * returns rows is exactly what `loadContent` (Electron data
-             * source) would return. Any doubt — a check that fails — answers
-             * false and keeps the reads one at a time.
-             */
-            const areAllCatalogsWarm = async (
+            /** The enabled catalogs' import statuses; null when unreadable. */
+            const readCatalogStatuses = async (
                 playlistId: string
-            ): Promise<boolean> => {
-                if (!usesSqlite) return false;
+            ): Promise<readonly XtreamImportStatus[] | null> => {
+                if (!usesSqlite) return null;
                 try {
-                    const statuses = await Promise.all(
+                    return await Promise.all(
                         importTypes
                             .filter(isEnabled)
                             .map((type) =>
@@ -923,10 +987,125 @@ export function withContent() {
                                 )
                             )
                     );
-                    return statuses.every((status) => status === 'completed');
                 } catch {
-                    return false;
+                    return null;
                 }
+            };
+
+            /** The same, asked at the tab: null once late or for another. */
+            const takeStatusesAsked = (
+                playlistId: string
+            ): ReturnType<typeof readCatalogStatuses> | null => {
+                const asked = statusesAsked;
+                statusesAsked = null;
+                if (
+                    asked?.playlistId !== playlistId ||
+                    Date.now() - asked.at > ASKED_MS
+                ) {
+                    return null;
+                }
+                return Promise.resolve(
+                    importTypes
+                        .filter(isEnabled)
+                        .map((type) => asked.byType.get(type) ?? 'idle')
+                );
+            };
+
+            /**
+             * Lists given on an answer asked at the tab, shown or not: changed
+             * since, they are read again, as after any change.
+             */
+            const reloadIfChangedSinceAsked = async (
+                playlistId: string,
+                given: readonly Promise<unknown>[]
+            ): Promise<void> => {
+                if (!dataSource.aheadStillTrue) return;
+                await Promise.all(
+                    given.map((read) => read.catch(() => undefined))
+                );
+                if (
+                    (await dataSource.aheadStillTrue()) ||
+                    getCredentialsFromStore()?.playlistId !== playlistId
+                ) {
+                    return;
+                }
+                await methods.reloadCategories();
+                await methods.reloadCachedContent();
+            };
+
+            /**
+             * Every enabled catalog finished its import, so a saved read that
+             * returns rows is exactly what `loadContent` (Electron data
+             * source) would return. Any doubt — a check that fails — answers
+             * false and keeps the reads one at a time.
+             */
+            const areAllCompleted = (
+                statuses: readonly XtreamImportStatus[] | null
+            ): boolean => !!statuses?.every((status) => status === 'completed');
+
+            /**
+             * The account already had a catalog: one is finished, or a
+             * refresh of this session emptied it to import it again (which
+             * sends its statuses back to 'idle').
+             */
+            const hadCatalog = (
+                playlistId: string,
+                statuses: readonly XtreamImportStatus[] | null
+            ): boolean =>
+                !!statuses?.includes('completed') ||
+                sourceActivity.hadCatalog(playlistId);
+
+            /** Shows one type's rows; none while a deferred reload waits. */
+            const publishContentRows = (
+                type: ContentType,
+                playlistId: string,
+                content: readonly unknown[]
+            ): void => {
+                const phase =
+                    type === 'live'
+                        ? RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_LIVE
+                        : type === 'vod'
+                          ? RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_VOD
+                          : RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_SERIES;
+                const rows = reloadAfterInitialization ? [] : content;
+                measureRendererPerformancePhase(
+                    phase,
+                    () => {
+                        switch (type) {
+                            case 'live':
+                                patchState(store, {
+                                    liveStreams:
+                                        asCachedContent<XtreamLiveStream>(rows),
+                                });
+                                // « Tout » sorts them read (1-m).
+                                readChannelNamesAhead(store.liveStreams());
+                                break;
+                            case 'vod':
+                                patchState(store, {
+                                    vodStreams:
+                                        asCachedContent<XtreamVodStream>(rows),
+                                    vodStreamsPlaylistId: playlistId,
+                                });
+                                break;
+                            case 'series':
+                                patchState(store, {
+                                    serialStreams:
+                                        asCachedContent<XtreamSerieItem>(rows),
+                                    serialStreamsPlaylistId: playlistId,
+                                });
+                        }
+                    },
+                    () => ({ items: content.length })
+                );
+                // Read elsewhere than behind the resting home, its titles are
+                // worked out from here, not in one go at the click.
+                if (type !== 'live') {
+                    workOutRowsAhead(
+                        toStreamType(type),
+                        rows as readonly object[]
+                    );
+                }
+                updateContentTypeLoadState(type, 'ready');
             };
 
             const finalizePendingContentLoadStates = (
@@ -972,10 +1151,19 @@ export function withContent() {
                 // already running. The workspace session currently syncs from
                 // multiple entry points during bootstrap, and without this guard
                 // Electron can duplicate the same Xtream load work.
+                // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 (24 Dec 2026):
+                // opened without the network, the saved lists of the section
+                // on screen said « initialized » for all three; the network
+                // back, Films and Séries stayed empty. Done is every type
+                // 'ready': the others load now, beside those shown.
+                const initialized = store.isContentInitialized();
+                const isReady = (type: ContentType): boolean =>
+                    store.contentLoadStateByType()[type] === 'ready';
                 if (
                     (!ignoreBlockedState && store.contentInitBlockReason()) ||
                     store.isCancellingImport() ||
-                    store.isContentInitialized() ||
+                    (initialized &&
+                        importTypes.filter(isEnabled).every(isReady)) ||
                     store.activeImportSessionId()
                 ) {
                     return;
@@ -991,15 +1179,24 @@ export function withContent() {
                 const failure = typesLoadedBeforeFailure;
                 typesLoadedBeforeFailure = null;
                 const keptTypes = new Set<ContentType>(
-                    failure?.playlistId === ctx.playlistId
-                        ? importTypes.filter(
-                              (type) =>
-                                  failure.types.has(type) &&
-                                  store.contentLoadStateByType()[type] ===
-                                      'ready'
-                          )
-                        : []
+                    importTypes.filter(
+                        (type) =>
+                            isReady(type) &&
+                            (initialized ||
+                                (failure?.playlistId === ctx.playlistId &&
+                                    failure.types.has(type)))
+                    )
                 );
+                // The page shown while the provider answered is kept the same
+                // way; only its completion mark is still rewritten.
+                const warm = shownWarm;
+                shownWarm = null;
+                let warmType =
+                    warm?.playlistId === ctx.playlistId &&
+                    store.contentLoadStateByType()[warm.type] === 'ready'
+                        ? warm.type
+                        : null;
+                if (warmType) keptTypes.add(warmType);
                 const startState = (
                     type: ContentType
                 ): XtreamContentLoadState =>
@@ -1015,6 +1212,7 @@ export function withContent() {
                 activeImportAbortController = importController;
                 sessionRemoteWorkTypes.clear();
                 patchState(store, {
+                    isContentInitialized: false,
                     isImporting: false,
                     isCancellingImport: false,
                     importCount: 0,
@@ -1055,6 +1253,7 @@ export function withContent() {
                             updateContentTypeLoadState(type, 'loading');
                         }
                         keptTypes.clear();
+                        warmType = null;
                     }
 
                     // Legacy favorites become durable before any network request,
@@ -1066,6 +1265,33 @@ export function withContent() {
                         );
                         throwIfImportCancelled(importSessionId);
                     }
+
+                    // Read beside the categories, which never wait for them:
+                    // the loading screen learns at once whether this is the
+                    // account's first import (idea 111). A warm start already
+                    // read them for its reads ahead; after a restore they are
+                    // always read again.
+                    const warmStatuses = takeWarmCatalogStatuses(
+                        ctx.playlistId
+                    );
+                    const catalogStatuses =
+                        warmStatuses && !initialRestoreSnapshot
+                            ? warmStatuses.then(
+                                  (statuses) =>
+                                      statuses ??
+                                      readCatalogStatuses(ctx.playlistId)
+                              )
+                            : readCatalogStatuses(ctx.playlistId);
+                    void catalogStatuses.then((statuses) => {
+                        if (store.activeImportSessionId() !== importSessionId)
+                            return;
+                        patchState(store, {
+                            isFirstImport: !hadCatalog(
+                                ctx.playlistId,
+                                statuses
+                            ),
+                        });
+                    });
 
                     // Electron content persistence maps remote category IDs
                     // to internal DB category rows, so categories must exist
@@ -1081,6 +1307,8 @@ export function withContent() {
                         sessionId: importSessionId,
                         signal: importController.signal,
                         completedTypes,
+                        warmType,
+                        catalogStatuses,
                     });
                     throwIfImportCancelled(importSessionId);
 
@@ -1217,6 +1445,7 @@ export function withContent() {
                         () =>
                             patchState(store, {
                                 isImporting: false,
+                                isFirstImport: false,
                                 isCancellingImport: false,
                                 importCount: 0,
                                 importPhase: null,
@@ -1390,6 +1619,10 @@ export function withContent() {
                     sessionId?: string;
                     signal?: AbortSignal;
                     completedTypes?: Set<ContentType>;
+                    /** Shown by `publishWarmContent`, among `completedTypes`. */
+                    warmType?: ContentType | null;
+                    /** Already asked by the caller; read here otherwise. */
+                    catalogStatuses?: ReturnType<typeof readCatalogStatuses>;
                 }): Promise<void> {
                     const ctx = getCredentialsFromStore();
                     if (!ctx) return;
@@ -1422,7 +1655,10 @@ export function withContent() {
                         }));
                     };
 
-                    const requestContent = (type: ContentType) => {
+                    const requestContent = (
+                        type: ContentType,
+                        next?: ContentType
+                    ) => {
                         const operationId =
                             databaseService.createOperationId(
                                 'db-save-content'
@@ -1438,6 +1674,7 @@ export function withContent() {
                                 operationId,
                                 sessionId: options?.sessionId,
                                 signal: options?.signal,
+                                ...(next && { nextType: toStreamType(next) }),
                                 onEvent: (event) => {
                                     if (
                                         !options?.importSessionId ||
@@ -1485,7 +1722,10 @@ export function withContent() {
                             ContentType,
                             ReturnType<typeof readSavedContent>
                         >();
-                        if (await areAllCatalogsWarm(ctx.playlistId)) {
+                        const statuses = await (options?.catalogStatuses ??
+                            readCatalogStatuses(ctx.playlistId));
+                        const isWarmStart = areAllCompleted(statuses);
+                        if (isWarmStart) {
                             for (const type of importTypes.filter(isEnabled)) {
                                 if (alreadyLoaded.has(type)) continue;
                                 const read = readSavedContent(
@@ -1512,16 +1752,69 @@ export function withContent() {
                         // below; a failed one loses nothing that is not
                         // already stored, so it is logged, not thrown.
                         const statusRewrites: Promise<void>[] = [];
+                        const addStatusRewrite = (
+                            rewrite: Promise<void>
+                        ): void => {
+                            statusRewrites.push(
+                                rewrite.catch((error) =>
+                                    logger.warn(
+                                        'Could not rewrite a warm catalog status',
+                                        error
+                                    )
+                                )
+                            );
+                        };
                         const freshTypes: ContentType[] = [];
-                        for (const type of importTypes) {
+                        // Idea 111: with the pages free while the account
+                        // imports again, the open one fills first — looked up
+                        // at each turn, so it follows the user. A first import
+                        // keeps the order its loading screen lists, a warm
+                        // start the one of its reads.
+                        const openPageFirst =
+                            !isWarmStart &&
+                            hadCatalog(ctx.playlistId, statuses);
+                        const pending = importTypes.filter(
+                            (type) =>
+                                isEnabled(type) &&
+                                (type === options?.warmType ||
+                                    !alreadyLoaded.has(type))
+                        );
+                        while (pending.length) {
                             throwIfImportCancelled(options?.importSessionId);
-                            if (!isEnabled(type) || alreadyLoaded.has(type))
+                            const openPage = openPageFirst
+                                ? pending.indexOf(openScope as ContentType)
+                                : 0;
+                            const [type] = pending.splice(
+                                Math.max(openPage, 0),
+                                1
+                            );
+                            const isLast = pending.length === 0;
+                            if (type === options?.warmType) {
+                                addStatusRewrite(
+                                    setImportStatus(
+                                        ctx.playlistId,
+                                        type,
+                                        'completed'
+                                    )
+                                );
+                                if (isLast)
+                                    patchState(store, {
+                                        isLoadingContent: false,
+                                    });
                                 continue;
+                            }
                             setActiveImportProgress(type);
                             const savedContent = await savedReads.get(type);
+                            // Only a first import knows its next list for
+                            // sure: any other follows the page he opens.
                             const content = savedContent?.length
                                 ? savedContent
-                                : await requestContent(type);
+                                : await requestContent(
+                                      type,
+                                      isWarmStart || openPageFirst
+                                          ? undefined
+                                          : pending[0]
+                                  );
                             throwIfImportCancelled(options?.importSessionId);
                             const rewrite = setImportStatus(
                                 ctx.playlistId,
@@ -1529,66 +1822,15 @@ export function withContent() {
                                 'completed'
                             );
                             if (content === savedContent) {
-                                statusRewrites.push(
-                                    rewrite.catch((error) =>
-                                        logger.warn(
-                                            'Could not rewrite a warm catalog status',
-                                            error
-                                        )
-                                    )
-                                );
+                                addStatusRewrite(rewrite);
                             } else {
                                 await rewrite;
                                 freshTypes.push(type);
                             }
                             options?.completedTypes?.add(type);
-                            const phase =
-                                type === 'live'
-                                    ? RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_LIVE
-                                    : type === 'vod'
-                                      ? RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_VOD
-                                      : RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_SERIES;
-                            measureRendererPerformancePhase(
-                                phase,
-                                () => {
-                                    switch (type) {
-                                        case 'live':
-                                            patchState(store, {
-                                                liveStreams:
-                                                    reloadAfterInitialization
-                                                        ? []
-                                                        : (content as XtreamLiveStream[]),
-                                            });
-                                            // « Tout » sorts them read (1-m).
-                                            readChannelNamesAhead(
-                                                store.liveStreams()
-                                            );
-                                            break;
-                                        case 'vod':
-                                            patchState(store, {
-                                                vodStreams:
-                                                    reloadAfterInitialization
-                                                        ? []
-                                                        : (content as XtreamVodStream[]),
-                                                vodStreamsPlaylistId:
-                                                    ctx.playlistId,
-                                            });
-                                            break;
-                                        case 'series':
-                                            patchState(store, {
-                                                serialStreams:
-                                                    reloadAfterInitialization
-                                                        ? []
-                                                        : (content as XtreamSerieItem[]),
-                                                serialStreamsPlaylistId:
-                                                    ctx.playlistId,
-                                                isLoadingContent: false,
-                                            });
-                                    }
-                                },
-                                () => ({ items: content.length })
-                            );
-                            updateContentTypeLoadState(type, 'ready');
+                            publishContentRows(type, ctx.playlistId, content);
+                            if (isLast)
+                                patchState(store, { isLoadingContent: false });
                         }
                         await Promise.all(statusRewrites);
                         // 3R-COMPTE-RAJOUTE-AFFICHAGE: a fresh import read its
@@ -1672,6 +1914,13 @@ export function withContent() {
                     return isBlocked;
                 },
 
+                /** The page open, null for one that reads no list. */
+                openScope: (): XtreamCachedContentScope | null => openScope,
+
+                setOpenScope(scope: XtreamCachedContentScope | null): void {
+                    openScope = scope;
+                },
+
                 async hasUsableOfflineCache(
                     scope?: XtreamCachedContentScope | null
                 ): Promise<boolean> {
@@ -1707,10 +1956,50 @@ export function withContent() {
                 },
 
                 /**
+                 * The pointer reaches the tab of an account not open yet: what
+                 * its click asks the database before showing the list read
+                 * ahead — whole, and still true — is asked now. The page then
+                 * opens on its titles, never on an empty image first.
+                 */
+                async askWarmContentAhead(playlistId: string): Promise<void> {
+                    if (
+                        !usesSqlite ||
+                        !dataSource.askAhead ||
+                        (store.isContentInitialized() &&
+                            getPortalStore().playlistId?.() === playlistId) ||
+                        store.activeImportSessionId() ||
+                        hasPendingRestoreOrReadFailure(playlistId) ||
+                        hasCancelledPlaylistInitializationLock(playlistId)
+                    ) {
+                        return;
+                    }
+                    const at = Date.now();
+                    const [statuses] = await Promise.all([
+                        Promise.all(
+                            importTypes.map((type) =>
+                                databaseService.getXtreamImportStatus(
+                                    playlistId,
+                                    toStreamType(type)
+                                )
+                            )
+                        ),
+                        dataSource.askAhead(),
+                    ]);
+                    statusesAsked = {
+                        playlistId,
+                        at,
+                        byType: new Map(
+                            importTypes.map((type, i) => [type, statuses[i]])
+                        ),
+                    };
+                },
+
+                /**
                  * Starts reading the scope's saved catalogs while the route
                  * waits for the provider status, when every catalog finished
-                 * its import. Publishes nothing: the initialization or the
-                 * cached hydration chosen after the status takes the reads.
+                 * its import. Publishes nothing: `publishWarmContent` shows
+                 * the open page's own; the initialization or the cached
+                 * hydration chosen after the status takes the other reads.
                  * Resolves once the reads are started, not read.
                  */
                 async prefetchWarmContent(
@@ -1721,18 +2010,34 @@ export function withContent() {
                     const types = getTypesReadAheadForScope(scope);
                     if (
                         !ctx ||
+                        !usesSqlite ||
                         types.length === 0 ||
                         store.isContentInitialized() ||
                         store.activeImportSessionId() ||
                         hasPendingRestoreOrReadFailure(ctx.playlistId) ||
-                        hasCancelledPlaylistInitializationLock(
-                            ctx.playlistId
-                        ) ||
-                        !(await areAllCatalogsWarm(ctx.playlistId)) ||
-                        getCredentialsFromStore()?.playlistId !== ctx.playlistId
+                        hasCancelledPlaylistInitializationLock(ctx.playlistId)
                     ) {
                         return;
                     }
+                    // Asked before the rows, answered with them: a catalog
+                    // that is not whole drops what was read.
+                    const statuses =
+                        takeStatusesAsked(ctx.playlistId) ??
+                        readCatalogStatuses(ctx.playlistId);
+
+                    // The page's categories first: the database answers one
+                    // read at a time, and the page waits for both.
+                    const page =
+                        scope && scope !== 'search'
+                            ? {
+                                  type: scope,
+                                  categories: dataSource.getCachedCategories(
+                                      ctx.playlistId,
+                                      toCategoryType(scope)
+                                  ),
+                              }
+                            : null;
+                    page?.categories.catch(() => undefined);
 
                     const reads = new Map<
                         ContentType,
@@ -1748,7 +2053,79 @@ export function withContent() {
                         read.catch(() => undefined);
                         reads.set(type, read);
                     }
-                    warmContentPrefetch = { playlistId: ctx.playlistId, reads };
+                    const prefetch = {
+                        playlistId: ctx.playlistId,
+                        reads,
+                        page,
+                        statuses,
+                    };
+                    // Set before that answer: what drops it meanwhile (a
+                    // reset, its categories read again) drops it for good.
+                    warmContentPrefetch = prefetch;
+                    void reloadIfChangedSinceAsked(ctx.playlistId, [
+                        ...(page ? [page.categories] : []),
+                        ...reads.values(),
+                    ]);
+                    const whole = areAllCompleted(await statuses);
+                    if (!whole && warmContentPrefetch === prefetch) {
+                        warmContentPrefetch = null;
+                    }
+                },
+
+                /**
+                 * Shows the open page's saved catalog as soon as it is read,
+                 * without waiting for the provider: Films waited for its
+                 * answer (194 ms, median of 6 visits, 27 Nov 2026) with its
+                 * films already read. Whatever that answer is, these are the
+                 * rows shown after it. Any doubt — nothing saved, a restore, an
+                 * import, another account, a reload asked meanwhile — shows
+                 * nothing and leaves the read to the path chosen after the
+                 * status. The loading flags stay with that path.
+                 */
+                async publishWarmContent(): Promise<void> {
+                    const prefetch = warmContentPrefetch;
+                    const page = prefetch?.page;
+                    if (!prefetch || !page) return;
+                    const read = prefetch.reads.get(page.type);
+                    if (!read) return;
+                    const [categories, content] = await Promise.all([
+                        page.categories,
+                        read,
+                    ]);
+                    if (
+                        // Reset, or its categories read again, since.
+                        warmContentPrefetch !== prefetch ||
+                        getCredentialsFromStore()?.playlistId !==
+                            prefetch.playlistId ||
+                        store.activeImportSessionId() ||
+                        store.isContentBlocked() ||
+                        reloadAfterInitialization ||
+                        hasPendingRestoreOrReadFailure(prefetch.playlistId) ||
+                        categories.length === 0 ||
+                        content.length === 0
+                    ) {
+                        return;
+                    }
+
+                    prefetch.reads.delete(page.type);
+                    switch (page.type) {
+                        case 'live':
+                            patchState(store, { liveCategories: categories });
+                            break;
+                        case 'vod':
+                            patchState(store, {
+                                vodCategories: categories,
+                                vodCategoriesPlaylistId: prefetch.playlistId,
+                            });
+                            break;
+                        case 'series':
+                            patchState(store, { serialCategories: categories });
+                    }
+                    publishContentRows(page.type, prefetch.playlistId, content);
+                    shownWarm = {
+                        playlistId: prefetch.playlistId,
+                        type: page.type,
+                    };
                 },
 
                 /** Drops the reads no path took (the route sync settled). */
@@ -1773,8 +2150,9 @@ export function withContent() {
                         'unavailable';
                     const blockReason = resolveInitBlockReason(portalStatus);
                     const ctx = getCredentialsFromStore();
-                    const cacheScope =
-                        getPortalStore().selectedContentType?.() ?? null;
+                    const cacheScope = openScope;
+                    missingLists.clear();
+                    if (ctx) dataSource.forgetMissingLists?.(ctx.playlistId);
 
                     if (blockReason) {
                         if (
@@ -1808,6 +2186,34 @@ export function withContent() {
                     }
 
                     await runContentInitialization(true);
+                },
+
+                /**
+                 * Saved lists show, the provider was out of reach, the network
+                 * is back: asked again. It answers: the sections left without
+                 * their lists load. Else nothing moves, where a retry would
+                 * block the account, the lists shown included.
+                 */
+                async recheckPortal(): Promise<void> {
+                    const portal = getPortalStore();
+                    const ctx = getCredentialsFromStore();
+                    if (
+                        !ctx ||
+                        !store.isContentInitialized() ||
+                        portal.portalStatus?.() !== 'unavailable'
+                    ) {
+                        return;
+                    }
+                    await resetHostConnectivityGuard(
+                        dataService,
+                        ctx.credentials.serverUrl
+                    );
+                    if (
+                        (await portal.checkPortalStatus?.()) === 'active' &&
+                        getCredentialsFromStore()?.playlistId === ctx.playlistId
+                    ) {
+                        await runContentInitialization();
+                    }
                 },
 
                 async cancelImport(): Promise<void> {
@@ -1871,6 +2277,8 @@ export function withContent() {
                         ctx.playlistId,
                         shouldPublishArg
                     );
+                    // Read before the change: never shown over the new lists.
+                    warmContentPrefetch = null;
 
                     const lists = await readWithOneRetry(
                         () =>
@@ -1900,10 +2308,19 @@ export function withContent() {
                     if (!lists || !shouldPublish()) return;
                     const [live, vod, series] = lists;
                     patchState(store, {
-                        liveCategories: live,
-                        vodCategories: vod,
+                        liveCategories: keepUnchangedRows(
+                            store.liveCategories(),
+                            live
+                        ),
+                        vodCategories: keepUnchangedRows(
+                            store.vodCategories(),
+                            vod
+                        ),
                         vodCategoriesPlaylistId: ctx.playlistId,
-                        serialCategories: series,
+                        serialCategories: keepUnchangedRows(
+                            store.serialCategories(),
+                            series
+                        ),
                     });
                 },
 
@@ -1912,7 +2329,8 @@ export function withContent() {
                  * from the data source cache without touching the import
                  * bookkeeping. Used by the reload deferred past the initial
                  * hydration, the daily refresh, "French only", the Firebase
-                 * restore and the web catalog update. A failed read keeps the
+                 * restore and the web catalog update. Rows read as they were
+                 * stay the ones shown (keepUnchangedRows). A failed read keeps the
                  * type's rows on screen and its `ready` state, never rejects
                  * the promise, and is tried once more after
                  * RELOAD_RETRY_MS unless the account changed, is
@@ -1975,19 +2393,30 @@ export function withContent() {
                             return;
                         if (!rows || !isReady(type)) continue;
                         if (type === 'live') {
-                            const live = rows as XtreamLiveStream[];
+                            const live = keepUnchangedRows(
+                                store.liveStreams(),
+                                rows as XtreamLiveStream[]
+                            );
                             patchState(store, { liveStreams: live });
                             readChannelNamesAhead(live);
                         } else if (type === 'vod') {
                             patchState(store, {
-                                vodStreams: rows as XtreamVodStream[],
+                                vodStreams: keepUnchangedRows(
+                                    store.vodStreams(),
+                                    rows as XtreamVodStream[]
+                                ),
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
+                            workOutRowsAhead('movie', store.vodStreams());
                         } else {
                             patchState(store, {
-                                serialStreams: rows as XtreamSerieItem[],
+                                serialStreams: keepUnchangedRows(
+                                    store.serialStreams(),
+                                    rows as XtreamSerieItem[]
+                                ),
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
+                            workOutRowsAhead('series', store.serialStreams());
                         }
                     }
                 },
@@ -2013,7 +2442,9 @@ export function withContent() {
                     cachedHydrationGeneration += 1;
                     activeCachedHydrationPromises.clear();
                     warmContentPrefetch = null;
+                    shownWarm = null;
                     typesLoadedBeforeFailure = null;
+                    missingLists.clear();
                     patchState(store, initialContentState);
                 },
             };
@@ -2028,17 +2459,15 @@ export function withContent() {
          * reach — asks again once by itself, wherever the user is: on Films
          * while only Séries failed, or away from the account. Lived in the
          * content gate, which saw it only from the section showing the error
-         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1). Never for a verdict of the
-         * provider (expired, inactive, too large) nor a cancelled import.
+         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1).
          */
         withHooks((store) => ({
             onInit() {
                 if (typeof window === 'undefined') return;
                 const askAgain = (): void => {
-                    if (!store.isContentBlocked()) return;
-                    const reason = store.contentInitBlockReason() ?? 'error';
-                    if (reason !== 'error' && reason !== 'unavailable') return;
-                    void store.retryContentInitialization();
+                    void (asksCatalogAgain(store)
+                        ? store.retryContentInitialization()
+                        : store.recheckPortal());
                 };
                 window.addEventListener('online', askAgain);
                 inject(DestroyRef).onDestroy(() =>

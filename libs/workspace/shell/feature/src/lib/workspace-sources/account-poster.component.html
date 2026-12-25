@@ -314,6 +314,25 @@
                         ) | translate
                     }}
                 </button>
+                @if (takeoverFrom().length > 0) {
+                    <span class="add-row__sep" aria-hidden="true">·</span>
+                    <button
+                        type="button"
+                        class="add-row__clean"
+                        aria-haspopup="dialog"
+                        data-test-id="account-takeover"
+                        [disabled]="!takeoverReady()"
+                        [attr.title]="
+                            takeoverReady()
+                                ? null
+                                : ('WORKSPACE.SOURCES.TAKEOVER.WAIT'
+                                  | translate)
+                        "
+                        (click)="takeOver.emit(takeoverFrom())"
+                    >
+                        {{ 'WORKSPACE.SOURCES.TAKEOVER.TITLE' | translate }}
+                    </button>
+                }
                 @if (cleanCount() > 0) {
                     <span class="add-row__sep" aria-hidden="true">·</span>
                     <button
@@ -331,7 +350,10 @@
             @if (cards().length > 0) {
                 <span class="add-row__gap"></span>
                 <span class="add-row__hint">{{
-                    'WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT' | translate
+                    phone()
+                        ? ('WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT_PHONE'
+                          | translate)
+                        : ('WORKSPACE.SOURCES.ACCOUNT.CARDS_HINT' | translate)
                 }}</span>
             }
         </div>

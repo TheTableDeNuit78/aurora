@@ -4,16 +4,12 @@ import {
     effect,
     inject,
     Injectable,
-    linkedSignal,
     signal,
     untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import {
-    resolvePortalActivityWatchKind,
-    type PortalActivityItem,
-} from '@iptvnator/shared/interfaces';
+import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
 import {
     DashboardDataService,
     isHiddenDashboardTitle,
@@ -38,12 +34,18 @@ import {
     type DashboardHeroSource,
     type DashboardHeroSourceInput,
 } from './dashboard-hero-slides.utils';
-import { dashboardHeroFirstPlaces } from './dashboard-hero-places';
+import {
+    dashboardHeroFirstPlaces,
+    dashboardHeroThumbnailRow,
+    dashboardHeroTitleAhead,
+} from './dashboard-hero-places';
+import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
     DASHBOARD_HERO_DECODE_FIRST,
     DASHBOARD_HERO_IMAGE_DECODER,
     DASHBOARD_HERO_SCREEN_PIXELS,
 } from './dashboard-hero-image-decoder';
+import { DashboardHeroImages } from './dashboard-hero-images';
 import {
     dashboardHeroActionsFor,
     dashboardHeroDownloadFor,
@@ -52,29 +54,33 @@ import {
     DASHBOARD_HERO_SOURCES,
     DashboardHeroShownTitles,
 } from './dashboard-hero-sources';
-import { dashboardTitleDisplay } from './dashboard-title-display.util';
 import {
     DASHBOARD_HERO_TYPE_LABEL_KEYS,
     dashboardHeroAddedThisWeek,
     dashboardHeroFavorite,
+    dashboardHeroNaming,
     dashboardHeroReasonLabelKey,
     dashboardHeroSlideId,
-    dashboardHeroSlideTitle,
     dashboardHeroSourceLabel,
     dashboardHeroTechnicalLine,
     type DashboardHeroTranslate,
 } from './dashboard-hero-slide-fields';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
+import {
+    dashboardHeroSlidesDrawn,
+    injectDashboardHeroStills,
+} from './dashboard-hero-still';
+import {
+    dashboardHeroWideCandidates,
+    dashboardHeroWideImages,
+} from './dashboard-hero-wide-images';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
     dashboardPosterUrl,
 } from './dashboard-image-quality';
-import {
-    buildDashboardEpisodeBadge,
-    playbackProgressPercent,
-} from './dashboard-playback.utils';
+import { playbackProgressPercent } from './dashboard-playback.utils';
 
 const isFilmOrSeries = (item: Pick<PortalActivityItem, 'type'>) =>
     item.type === 'movie' || item.type === 'series';
@@ -94,15 +100,9 @@ export class DashboardHeroSlidesPresenter {
     private readonly data = inject(DashboardDataService);
     /**
      * D798: a title's account, for its closing country — the keys the home
-     * page's cards read, so Films' showcase reads nothing more. On the home
-     * page, read once its own rows are in, as its cards do
-     * (3R-DEMARRAGE-PAYS-APRES-ACCUEIL-F1); Films' and Series' showcase
-     * (`ownSources`) never waits for the home page's rows.
+     * page's cards read, so Films' showcase reads nothing more.
      */
-    private readonly titleCountries = injectDashboardTitleCountries(
-        this.data,
-        () => !!this.ownSources || this.data.dashboardReady()
-    );
+    private readonly titleCountries = injectDashboardTitleCountries(this.data);
     private readonly heroDraw = inject(DashboardHeroDraw);
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);
@@ -110,49 +110,48 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
-    private readonly decodeImage = inject(DASHBOARD_HERO_IMAGE_DECODER);
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
+    /** And the first title's kept drawn: the next visit decodes nothing for it. */
+    private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
+        this.postersOnly() || this.slides().length < this.sources().length
+            ? null
+            : (this.slides()[0]?.backdropUrl ?? null)
+    );
+    private readonly images = new DashboardHeroImages(
+        inject(DASHBOARD_HERO_IMAGE_DECODER),
+        this.stills.keys()
+    );
     /** Films' own titles, when the hero is the old Aurora's Films showcase. */
     private readonly ownSources = inject(DASHBOARD_HERO_SOURCES, {
         optional: true,
     });
     private readonly shownTitles = inject(DashboardHeroShownTitles);
-    private readonly failedImages = signal<Record<string, true>>({});
-    /** Patched-in images, loaded and decoded: a slide may switch to them. */
-    private readonly readyImages = signal<Record<string, true>>({});
-    /** Decodes on their way: each image decodes once, however often asked. */
-    private readonly decodingImages = new Set<string>();
+    private readonly failedImages = this.images.failed;
+    private readonly readyImages = this.images.ready;
     private readonly tmdbExtras = signal<
         ReadonlyMap<string, DashboardHeroTmdbExtras | null>
-    >(new Map());
+    >(new Map(this.heroTmdb.answers));
     private readonly requestedTmdbKeys = new Set<string>();
 
     /**
-     * Nothing to feature yet and a source that can feature a title is still
-     * on its first load. Every such source counts, not only the history:
-     * the Xtream recently-added query waits for the favorites, so dropping
-     * the skeleton when the history resolved empty removed the hero and
-     * inserted it again moments later, moving every rail below twice. A
-     * title still waiting for TMDB to say whether it has a wide image counts
-     * too: the showcase appears with its first real backdrop, never with a
-     * poster swapped a moment later. Once the skeleton has gone it does not
-     * come back: a later reload must not shift the page either.
+     * Every source that can feature a title counts, not only the history: the
+     * Xtream recently-added query waits for the favorites, so dropping the
+     * skeleton when the history resolved empty removed the hero and inserted
+     * it again moments later, moving every rail below twice.
      */
-    readonly loading = linkedSignal<boolean, boolean>({
-        source: () =>
-            this.slides().length === 0 &&
-            ((this.ownSources
+    readonly loading = dashboardHeroSkeleton({
+        empty: () => this.slides().length === 0,
+        sourcesLoading: () =>
+            this.ownSources
                 ? this.ownSources.loading()
                 : this.data.globalRecentLoading() ||
                   !this.data.continueWatchingSettled() ||
                   this.data.globalFavoritesLoading() ||
-                  this.data.xtreamRecentlyAddedLoading()) ||
-                this.sources().length > 0),
-        computation: (loading, previous) =>
-            previous?.value === false ? false : loading,
-    }).asReadonly();
+                  this.data.xtreamRecentlyAddedLoading(),
+        titleWaiting: () => this.sources().length > 0,
+    });
 
     /**
      * C77 A (Hugo, 19 Nov 2026 at 14:29): a title hidden from Films or
@@ -252,10 +251,26 @@ export class DashboardHeroSlidesPresenter {
               )
     );
 
-    readonly slides = computed<DashboardHeroSlide[]>(() => {
-        this.languageTick();
-        return this.shownSources().map((source) => this.toSlide(source));
-    });
+    readonly slides = dashboardHeroSlidesDrawn(this.stills, () =>
+        this.shownSources().map((source) => this.toSlide(source))
+    );
+
+    /**
+     * The thumbnails' places: a title still off screen keeps its own, its
+     * picture and its name there as soon as its wide image is known.
+     */
+    readonly thumbnails = computed(() =>
+        dashboardHeroThumbnailRow(
+            this.sources(),
+            this.shownSources(),
+            (source) =>
+                dashboardHeroTitleAhead(
+                    source,
+                    this.wideImageOf(source.item),
+                    () => this.namingOf(source.item).title
+                )
+        )
+    );
 
     /**
      * C261: each slide's second wide image, at the size of its first, by
@@ -315,27 +330,22 @@ export class DashboardHeroSlidesPresenter {
         });
 
         if (this.decodeFirst) {
-            // Each place's first wide image that has not failed, decoded
-            // apart; a failed one hands the decode to the next (#11).
+            // Each place's best wide image that has not failed, decoded
+            // apart, and that one only; a failed one hands the decode to the
+            // next (#11). Each title decoded two, and showed one of them.
             effect(() => {
-                const failed = this.failedImages();
                 const urls = this.sources()
-                    .map((source) =>
-                        this.wideCandidates(
-                            source.item,
-                            this.extrasFor(source.item)
-                        ).find((url) => !failed[url])
-                    )
+                    .map((source) => this.wideImageOf(source.item))
                     .filter((url): url is string => !!url);
-                untracked(() => urls.forEach((url) => this.prepareImage(url)));
+                untracked(() =>
+                    urls.forEach((url) => this.images.prepare(url))
+                );
             });
         }
     }
 
     markImageFailed(url: string): void {
-        this.failedImages.update((state) =>
-            state[url] ? state : { ...state, [url]: true }
-        );
+        this.images.markFailed(url);
     }
 
     private loadTmdbExtras(item: PortalActivityItem, key: string): void {
@@ -343,13 +353,27 @@ export class DashboardHeroSlidesPresenter {
             return;
         }
         this.requestedTmdbKeys.add(key);
+        const known = this.tmdbExtras().get(key);
+        if (known !== undefined) {
+            this.prepareTextless(known);
+            return;
+        }
         void this.heroTmdb.getExtras(item).then((extras) => {
             this.tmdbExtras.update((state) => new Map(state).set(key, extras));
-            const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-            if (textless) {
-                this.prepareImage(textless);
-            }
+            this.prepareTextless(extras);
         });
+    }
+
+    /**
+     * The home page shows a wide image at once, and switches to the one with
+     * no text when it is decoded. Films and Series ask for it in the order
+     * of their places (the constructor's effect).
+     */
+    private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+        if (textless && !this.decodeFirst) {
+            this.images.prepare(textless);
+        }
     }
 
     /** A backdrop address at the size the screen needs to keep it sharp. */
@@ -364,6 +388,15 @@ export class DashboardHeroSlidesPresenter {
         return this.heroTmdb.isEnabled()
             ? (this.tmdbExtras().get(this.heroTmdb.keyFor(item)) ?? null)
             : null;
+    }
+
+    /** Its best wide image that has not failed: the one it shows. */
+    private wideImageOf(item: PortalActivityItem): string | undefined {
+        return dashboardHeroWideImages(
+            item,
+            this.extrasFor(item),
+            this.screenPixels
+        ).find((url) => !this.failedImages()[url]);
     }
 
     /**
@@ -386,7 +419,11 @@ export class DashboardHeroSlidesPresenter {
             {
                 backdropUrls: [
                     textless && ready[textless] ? textless : null,
-                    ...this.wideCandidates(item, extras).map(drawable),
+                    ...dashboardHeroWideCandidates(
+                        item,
+                        extras,
+                        this.screenPixels
+                    ).map(drawable),
                 ],
                 posterUrl: dashboardPosterUrl(item.poster_url),
             },
@@ -419,7 +456,7 @@ export class DashboardHeroSlidesPresenter {
             return 'ready';
         }
         const failed = this.failedImages();
-        const urls = this.wideCandidates(item, extras);
+        const urls = dashboardHeroWideImages(item, extras, this.screenPixels);
         // Its wide image still decoding apart, or TMDB yet to answer: it
         // keeps its place, off screen.
         if (
@@ -429,40 +466,20 @@ export class DashboardHeroSlidesPresenter {
         ) {
             return 'pending';
         }
-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        const known = textless ? [textless, ...urls] : urls;
-        return known.length > 0 && known.every((url) => failed[url])
+        return urls.length > 0 && urls.every((url) => failed[url])
             ? 'broken'
             : 'none';
     }
 
-    /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
-    private wideCandidates(
+    private namingOf(
         item: PortalActivityItem,
-        extras: DashboardHeroTmdbExtras | null
-    ): string[] {
-        return [
-            this.sharpBackdrop(item.backdrop_url),
-            this.sharpBackdrop(extras?.backdropUrl),
-        ].filter((url): url is string => !!url);
-    }
-
-    private prepareImage(url: string): void {
-        if (
-            this.readyImages()[url] ||
-            this.failedImages()[url] ||
-            this.decodingImages.has(url)
-        ) {
-            return;
-        }
-        this.decodingImages.add(url);
-        this.decodeImage(url).then(
-            () =>
-                this.readyImages.update((state) =>
-                    state[url] ? state : { ...state, [url]: true }
-                ),
-            () => this.markImageFailed(url)
-        );
+        position = this.data.getPlaybackPositionForItem(item)
+    ) {
+        // For a slide and for a thumbnail ahead of its own: both follow the
+        // app's language.
+        this.languageTick();
+        const countries = this.titleCountries(item.playlist_id, item.type);
+        return dashboardHeroNaming(item, position, countries, this.instant);
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {
@@ -477,28 +494,16 @@ export class DashboardHeroSlidesPresenter {
               )
             : this.artworkFor(item, extras);
 
-        // Watch kind: a Stalker embedded-VOD show routes as a movie
-        const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
-        const episodeBadge = buildDashboardEpisodeBadge(
+        const { watchKind, episodeBadge, display, title } = this.namingOf(
             item,
-            position,
-            this.instant
+            position
         );
-        // A film or a series is written as the old Aurora wrote it ("FR -
-        // Trance" → "Trance" under a framed "FR"), its closing country kept
-        // only where it tells two of its account's titles apart (D798).
-        const countries = this.titleCountries(item.playlist_id, item.type);
-        const display = dashboardTitleDisplay(item.title, countries);
         return {
             ...artwork,
             id: dashboardHeroSlideId(source),
             kind: source.kind,
             contentType: item.type,
-            title: dashboardHeroSlideTitle(
-                display.name,
-                watchKind,
-                episodeBadge
-            ),
+            title,
             language: display.language,
             newThisWeek: dashboardHeroAddedThisWeek(source),
             technical: dashboardHeroTechnicalLine(

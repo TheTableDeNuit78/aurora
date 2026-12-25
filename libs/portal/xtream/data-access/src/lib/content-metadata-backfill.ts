@@ -4,6 +4,8 @@ import {
     XtreamDetailMetadataSource,
     xtreamContentMetadataKey,
     xtreamDetailContentMetadata,
+    XtreamSheetIdentity,
+    xtreamSheetIdentity,
 } from './xtream-content-metadata.util';
 
 /** What the backfill needs off the store, kept structural to avoid a cycle */
@@ -13,7 +15,7 @@ interface ContentMetadataBackfillStore {
         xtreamId: number,
         playlistId: string,
         contentType: 'movie' | 'series',
-        identity?: ContentMetadataPatch
+        identity?: XtreamSheetIdentity
     ): Promise<void>;
     backfillContentMetadata(input: {
         xtreamId: number | string;
@@ -41,6 +43,8 @@ export function registerContentMetadataBackfill(options: {
     playlistId: () => string | null | undefined;
     xtreamId: () => number;
     info: () => XtreamDetailMetadataSource | null | undefined;
+    /** Its name in the provider's list: what the star knows it by. */
+    listTitle: () => string | null | undefined;
 }): void {
     let lastKey: string | null = null;
 
@@ -48,6 +52,10 @@ export function registerContentMetadataBackfill(options: {
         const playlistId = options.playlistId();
         const xtreamId = options.xtreamId();
         const patch = xtreamDetailContentMetadata(options.info());
+        const identity = xtreamSheetIdentity(
+            options.info(),
+            options.listTitle()
+        );
 
         if (
             !playlistId ||
@@ -89,7 +97,7 @@ export function registerContentMetadataBackfill(options: {
                 xtreamId,
                 playlistId,
                 options.contentType,
-                patch
+                identity
             );
         })().catch(() => {
             /* Keep optional detail enrichment non-blocking. */

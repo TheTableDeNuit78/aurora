@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+    CATALOG_LIST_SEARCH,
     clearNavigationStateKeys,
     CollectionContentType,
     getOpenCollectionDetailItemState,
@@ -23,12 +24,19 @@ import {
     canRenderCollectionDetailOnRoute,
 } from './unified-collection-detail-navigation';
 import { UnifiedCollectionDetailContext } from './unified-collection-detail.directive';
+import { pushOpenCollectionDetailState } from './unified-collection-history';
+import {
+    CollectionSheet,
+    createCollectionSheets,
+} from './unified-collection-sheet-aside';
 
 export interface CollectionDetailState {
     readonly item: WritableSignal<UnifiedCollectionItem | null>;
     readonly seriesResume: WritableSignal<SeriesResumeTarget | null>;
     /** Template context for the host's projected detail template. */
     readonly context: Signal<UnifiedCollectionDetailContext | null>;
+    /** The sheets to draw: the open one, and one aside behind its player. */
+    readonly sheets: Signal<readonly CollectionSheet[]>;
     /** A navigation handoff is waiting for collection validation. */
     readonly isPending: Signal<boolean>;
     /** Whether this route and host can render the item's detail in place. */
@@ -37,7 +45,17 @@ export interface CollectionDetailState {
         item: UnifiedCollectionItem,
         seriesResume?: SeriesResumeTarget | null
     ): void;
+    /** Open a title of the list: one step back is the list, as it was. */
+    openOverList(item: UnifiedCollectionItem): void;
     clear(): void;
+    /**
+     * The page the mini-player kept aside is on screen again. « Agrandir »
+     * brings it by its address: the open item stays, even when the rows are
+     * read again, though the entry says nothing of it. Any other way (its
+     * tab, a link, Back), the entry says what shows, and the item left there
+     * goes aside with its player.
+     */
+    pageBack(): void;
     /** Open, keep, or close the inline detail per the history entry. */
     syncFromHistory(): void;
 }
@@ -62,8 +80,17 @@ export function createCollectionDetailState(options: {
     onOpen: (contentType: CollectionContentType) => void;
     /** The detail closed: fall back to a tab that still has rows. */
     onClear: () => void;
+    /** A title is about to cover the list, its entry still on screen. */
+    onCover?: () => void;
+    /**
+     * The collection's page. Out of the document while the mini-player keeps
+     * it aside, alive: the history entry is then another page's, and says
+     * nothing of this detail, whose player goes on.
+     */
+    page?: Element;
 }): CollectionDetailState {
     const router = inject(Router);
+    const listSearch = inject(CATALOG_LIST_SEARCH);
     const item = signal<UnifiedCollectionItem | null>(null);
     const seriesResume = signal<SeriesResumeTarget | null>(null);
     const pendingItem = signal(
@@ -87,21 +114,49 @@ export function createCollectionDetailState(options: {
             candidate.sourceType === 'stalker') &&
         canRenderOnCurrentRoute(candidate);
 
-    const open = (
+    const show = (
         next: UnifiedCollectionItem,
         nextSeriesResume?: SeriesResumeTarget | null
     ): void => {
-        if (isCatalogUnavailable(next)) return;
         options.onOpen(next.contentType);
         item.set(next);
         seriesResume.set(nextSeriesResume ?? null);
     };
 
-    const clear = (): void => {
+    const open = (
+        next: UnifiedCollectionItem,
+        nextSeriesResume?: SeriesResumeTarget | null
+    ): void => {
+        if (isCatalogUnavailable(next)) return;
+        sheets.opening(next);
+        show(next, nextSeriesResume);
+    };
+
+    /**
+     * What was typed, and how far down the list was, go into its entry before
+     * one covers it.
+     */
+    const push = (next: UnifiedCollectionItem): void => {
+        listSearch?.keep?.();
+        options.onCover?.();
+        pushOpenCollectionDetailState(next);
+    };
+
+    const openOverList = (next: UnifiedCollectionItem): void => {
+        push(next);
+        open(next);
+    };
+
+    const leave = (): void => {
+        sheets.closing();
         pendingItem.set(null);
         item.set(null);
         seriesResume.set(null);
         options.onClear();
+    };
+
+    const clear = (): void => {
+        leave();
         clearNavigationStateKeys([OPEN_COLLECTION_DETAIL_STATE_KEY]);
     };
 
@@ -113,6 +168,29 @@ export function createCollectionDetailState(options: {
 
         clear();
     };
+
+    const context = computed<UnifiedCollectionDetailContext | null>(() => {
+        const current = item();
+        if (!current) {
+            return null;
+        }
+
+        return {
+            $implicit: current,
+            item: current,
+            seriesResume: seriesResume(),
+            close: requestClose,
+        };
+    });
+    const sheets = createCollectionSheets({
+        context,
+        page: options.page,
+        show: (left) => {
+            // « Agrandir » over the list: one step back is the list again.
+            push(left.item);
+            show(left.item, left.seriesResume);
+        },
+    });
 
     // A detail this route cannot render (a Stalker item inside an Xtream
     // portal's own tabs, say) belongs to the matching global collection.
@@ -139,7 +217,10 @@ export function createCollectionDetailState(options: {
         });
     });
 
+    let held = false;
     const syncFromHistory = (): void => {
+        if (options.page?.isConnected === false) return;
+        held = false;
         const detailState = getOpenCollectionDetailItemState(
             window.history.state
         );
@@ -168,9 +249,27 @@ export function createCollectionDetailState(options: {
         }
     };
 
+    const pageBack = (): void => {
+        held = sheets.pageBack();
+        const left = item();
+        const entry = getOpenCollectionDetailItemState(window.history.state);
+        if (held || (left && left.uid === entry?.item.uid)) return;
+        // Now, not once the rows are read; and before another title opens,
+        // which would take its very sheet, player included.
+        if (left) leave();
+        syncFromHistory();
+    };
+
     effect(() => {
         options.items();
-        if (!options.isLoading()) untracked(syncFromHistory);
+        if (options.isLoading()) return;
+        untracked(() => {
+            const holds =
+                held &&
+                item() &&
+                !getOpenCollectionDetailItemState(window.history.state);
+            if (!holds) syncFromHistory();
+        });
     });
 
     return {
@@ -180,22 +279,13 @@ export function createCollectionDetailState(options: {
             const pending = pendingItem();
             return !!pending && canOpen(pending);
         }),
-        context: computed<UnifiedCollectionDetailContext | null>(() => {
-            const current = item();
-            if (!current) {
-                return null;
-            }
-
-            return {
-                $implicit: current,
-                item: current,
-                seriesResume: seriesResume(),
-                close: requestClose,
-            };
-        }),
+        context,
+        sheets: sheets.all,
         canOpen,
         open,
+        openOverList,
         clear,
+        pageBack,
         syncFromHistory,
     };
 }

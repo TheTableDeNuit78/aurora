@@ -39,6 +39,7 @@ interface DownloadsServiceStub {
     readonly loadDownloads: jest.MockedFunction<
         DownloadsService['loadDownloads']
     >;
+    readonly isResuming: jest.MockedFunction<DownloadsService['isResuming']>;
     readonly resumeDownload: jest.MockedFunction<
         DownloadsService['resumeDownload']
     >;
@@ -177,6 +178,14 @@ describe('SeasonContainerComponent', () => {
         fixture.componentRef.setInput('isLoading', isLoading);
     };
 
+    /** The rows under the window come with the first image (`season-first-rows.ts`). */
+    const drawFirstImage = async () => {
+        await new Promise<void>((drawn) =>
+            requestAnimationFrame(() => setTimeout(drawn))
+        );
+        fixture.detectChanges();
+    };
+
     const enableDownloads = (
         adapter: SeasonEpisodeDownloadAdapter | null = downloadAdapter
     ) => {
@@ -203,6 +212,7 @@ describe('SeasonContainerComponent', () => {
             downloads: signal<DownloadItem[]>([]),
             startDownload: jest.fn().mockResolvedValue({ success: true }),
             loadDownloads: jest.fn().mockResolvedValue(undefined),
+            isResuming: jest.fn().mockReturnValue(false),
             resumeDownload: jest.fn().mockResolvedValue({ success: true }),
             playDownload: jest.fn().mockResolvedValue({ success: true }),
         };
@@ -250,8 +260,14 @@ describe('SeasonContainerComponent', () => {
         localStorage.removeItem('iptvnator_episode_view_mode');
     });
 
-    it('renders the series-level placeholder when no seasons are available', () => {
-        setRequiredInputs({});
+    // 5-FICHE-SERIE-SANS-EPISODES-PLANTE-F6: the field missing or null once
+    // took the whole page down.
+    it.each([
+        ['an empty list', {}],
+        ['no field', undefined],
+        ['null', null],
+    ])('renders the series-level placeholder on %s of seasons', (_, sent) => {
+        setRequiredInputs(sent as Record<string, XtreamSerieEpisode[]>);
         fixture.detectChanges();
 
         expect(
@@ -461,6 +477,114 @@ describe('SeasonContainerComponent', () => {
                 '[data-testid="back-to-playing"]'
             )
         ).not.toBeNull();
+    });
+
+    describe('« Go to episode N » in a long season (APK-MOBILE.md, 3.35)', () => {
+        const goTo = () =>
+            fixture.nativeElement.querySelector(
+                '[data-testid="go-to-episode"]'
+            ) as HTMLButtonElement | null;
+        const longSeason = (season: number, from: number, count = 20) =>
+            Array.from({ length: count }, (_, at) =>
+                createEpisode({
+                    id: String(season * 1000 + at + 1),
+                    season,
+                    episode_num: from + at,
+                })
+            );
+        const played = (id: number, positionSeconds: number) =>
+            new Map([
+                [
+                    id,
+                    {
+                        contentXtreamId: id,
+                        contentType: 'episode' as const,
+                        positionSeconds,
+                        durationSeconds: 2700,
+                        updatedAt: '2026-07-01T00:00:00.000Z',
+                    },
+                ],
+            ]);
+        const open = (
+            seasons: Record<string, XtreamSerieEpisode[]>,
+            positions = new Map()
+        ) => {
+            fixture.componentRef.setInput('playbackPositions', positions);
+            setRequiredInputs(seasons);
+            fixture.detectChanges();
+        };
+
+        beforeEach(() =>
+            TestBed.inject(TranslateService).setTranslation(
+                'en',
+                { PORTALS: EN_TRANSLATIONS['PORTALS'] },
+                true
+            )
+        );
+
+        it('leads to the episode the series goes on from, at once, its row not built yet', () => {
+            // Numbered through the series: its 15th row is episode 143.
+            open({ '1': longSeason(1, 129) }, played(1015, 500));
+            const button = goTo();
+            expect(button?.textContent?.trim()).toBe('Go to episode 143');
+            const shown = jest.fn();
+            Element.prototype.scrollIntoView = function (options) {
+                shown(this.getAttribute('data-episode-id'), options);
+            };
+
+            button?.click();
+
+            Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+            expect(shown).toHaveBeenCalledWith('1015', { block: 'center' });
+        });
+
+        it('goes to the next one once that one is watched, to the one playing first, and to the last once all are', () => {
+            open({ '1': longSeason(1, 1) }, played(1015, 2700));
+            expect(goTo()?.textContent).toContain('episode 16');
+
+            fixture.componentRef.setInput('playingEpisodeId', 1012);
+            fixture.detectChanges();
+            expect(goTo()?.textContent).toContain('episode 12');
+
+            fixture.componentRef.setInput('playingEpisodeId', null);
+            const all = longSeason(1, 1).flatMap(({ id }) => [
+                ...played(Number(id), 2700),
+            ]);
+            fixture.componentRef.setInput('playbackPositions', new Map(all));
+            fixture.detectChanges();
+            expect(goTo()?.textContent).toContain('episode 20');
+        });
+
+        it('says nothing for an episode near the top, a series never played, or another season', () => {
+            open({ '1': longSeason(1, 1) }, played(1008, 500));
+            expect(goTo()).toBeNull();
+
+            open({ '1': longSeason(1, 1) });
+            expect(goTo()).toBeNull();
+
+            open(
+                { '1': longSeason(1, 1), '2': longSeason(2, 21) },
+                played(1015, 500)
+            );
+            expect(goTo()).not.toBeNull();
+            component.selectSeason('2');
+            fixture.detectChanges();
+            expect(goTo()).toBeNull();
+        });
+
+        it('leaves with a search, and keeps its place while the rows are skeletons', () => {
+            open({ '1': longSeason(1, 1) }, played(1015, 500));
+            expect(goTo()?.style.visibility).toBe('');
+
+            fixture.componentRef.setInput('isLoading', true);
+            fixture.detectChanges();
+            expect(goTo()?.style.visibility).toBe('hidden');
+
+            fixture.componentRef.setInput('isLoading', false);
+            component.episodeSearch.search('Pilot');
+            fixture.detectChanges();
+            expect(goTo()).toBeNull();
+        });
     });
 
     it('keeps only the season tabs in the tab list, with Back to playing beside it', () => {
@@ -711,7 +835,7 @@ describe('SeasonContainerComponent', () => {
         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
     });
 
-    it('gives the grid and list view radios localized accessible names', () => {
+    it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
         TestBed.inject(TranslateService).setTranslation(
             'en',
             {
@@ -731,6 +855,20 @@ describe('SeasonContainerComponent', () => {
         expect(
             viewModeRadios.map((radio) => radio.getAttribute('aria-label'))
         ).toEqual(['Grid view', 'List view']);
+
+        // The episodes are there already: the view waits for nothing.
+        const [grid, list] = viewModeRadios;
+        const layouts = () =>
+            ['.episodes-grid', '.episodes-list'].map(
+                (layout) => !!fixture.nativeElement.querySelector(layout)
+            );
+        expect(layouts()).toEqual([false, true]);
+        grid.click();
+        fixture.detectChanges();
+        expect(layouts()).toEqual([true, false]);
+        list.click();
+        fixture.detectChanges();
+        expect(layouts()).toEqual([false, true]);
     });
 
     it('disables the season action until authoritative eligible work exists and while work is in flight', async () => {
@@ -879,6 +1017,7 @@ describe('SeasonContainerComponent', () => {
             setRequiredInputs({ '1': episodes });
             component.setViewMode(viewMode);
             fixture.detectChanges();
+            await drawFirstImage();
             episodeAction(101).click();
             fixture.detectChanges();
 
@@ -992,10 +1131,48 @@ describe('SeasonContainerComponent', () => {
         episodeAction(102).click();
         await fixture.whenStable();
 
+        // Pressed, the engine not heard yet: on its way, pressed once only.
+        downloadsServiceStub.isResuming.mockImplementation((id) => id === 71);
+        downloadsServiceStub.downloads.update((rows) => [...rows]);
+        fixture.detectChanges();
+        expect(episodeAction(101).disabled).toBe(true);
         expect(downloadsServiceStub.resumeDownload).toHaveBeenCalledWith(71);
         expect(downloadsServiceStub.playDownload).toHaveBeenCalledWith(
             '/authorized/downloads/local.mp4'
         );
+
+        // Refused: « Reprendre » is there again, and it is said.
+        expect(snackBarOpen).not.toHaveBeenCalled();
+        downloadsServiceStub.isResuming.mockImplementation(() => false);
+        downloadsServiceStub.resumeDownload.mockResolvedValue({
+            success: false,
+        });
+        downloadsServiceStub.downloads.update((rows) => [...rows]);
+        fixture.detectChanges();
+        episodeAction(101).click();
+        await fixture.whenStable();
+        expect(snackBarOpen).toHaveBeenCalledWith('Action failed', undefined, {
+            duration: 5000,
+        });
+
+        // Idea 130: the sheet's own player first, Windows when it cannot.
+        const turn = () => new Promise((resolve) => setTimeout(resolve));
+        const playHere = jest
+            .fn()
+            .mockResolvedValueOnce(true)
+            .mockResolvedValueOnce(false);
+        downloadAdapter.playHere = playHere;
+        downloadsServiceStub.playDownload.mockClear();
+        episodeAction(102).click();
+        await turn();
+        expect(playHere).toHaveBeenCalledWith(
+            expect.objectContaining({ id: '102' }),
+            '/authorized/downloads/local.mp4'
+        );
+        expect(downloadsServiceStub.playDownload).not.toHaveBeenCalled();
+        episodeAction(102).click();
+        await turn();
+        expect(downloadsServiceStub.playDownload).toHaveBeenCalledTimes(1);
     });
 
     it('dispatches one submission for rapid duplicate episode clicks without success feedback', async () => {

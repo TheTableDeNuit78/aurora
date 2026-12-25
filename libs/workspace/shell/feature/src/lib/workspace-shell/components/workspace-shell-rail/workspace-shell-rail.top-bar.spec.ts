@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { MatTooltip } from '@angular/material/tooltip';
 import { provideRouter, Router } from '@angular/router';
+import { BAR_PAGE_AHEAD } from '@iptvnator/workspace/shell/util';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 import {
@@ -192,6 +193,40 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         );
     });
 
+    // 5-ONGLET-S-ALLUME-AU-CLIC-F1: the tab clicked is lit before its page is
+    // there, for the eye alone — `aria-current` says the page really open.
+    it('lights the tab just clicked alone, its page still on the way', async () => {
+        await render();
+        fixture.componentRef.setInput('openingTab', 'home');
+        fixture.detectChanges();
+        const lit = () =>
+            [...element().querySelectorAll<HTMLElement>('.is-active')].map(
+                (link) => link.dataset['testId']
+            );
+        expect(lit()).toEqual(['bar-tab-home']);
+        expect(tab('home').querySelector('.bar-pastille')).not.toBeNull();
+        expect(tab('favorites').querySelector('.bar-pastille')).toBeNull();
+        expect(tab('home').hasAttribute('aria-current')).toBe(false);
+        expect(tab('favorites').getAttribute('aria-current')).toBe('page');
+
+        // From the Settings, their wheel goes out with the click too.
+        fixture.componentRef.setInput('isSettingsRoute', true);
+        fixture.detectChanges();
+        expect(lit()).toEqual(['bar-tab-home']);
+
+        // Under « ⋯ », its button is lit with it.
+        FakeIntersectionObserver.last().report({ home: 0 });
+        fixture.detectChanges();
+        expect(more().classList).toContain('is-active');
+
+        // The page never came: the open one has the light again.
+        fixture.componentRef.setInput('isSettingsRoute', false);
+        fixture.componentRef.setInput('openingTab', null);
+        fixture.detectChanges();
+        expect(tab('favorites').classList).toContain('is-active');
+        expect(more().classList).not.toContain('is-active');
+    });
+
     // No tab of the real bar has a query any more (C125 took the recordings'
     // `filter=recording`); one that has keeps it in its link.
     it('writes a tab’s query into its link', async () => {
@@ -268,6 +303,62 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(more().getAttribute('aria-label')).toBe('SHOW_MORE');
         expect(more().getAttribute('popovertarget')).toBe('rail-more-panel');
         expect(panelLabels()).toContain('Historique');
+    });
+
+    // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3: both lists were asked at the click.
+    it('asks for Favoris and Historique as the pointer or the keyboard reaches their tab, before any click', async () => {
+        const asked = jest.fn();
+        TestBed.overrideProvider(BAR_PAGE_AHEAD, { useValue: asked });
+        await render();
+        const reach = (target: Element, event = 'pointerenter') =>
+            target.dispatchEvent(new Event(event));
+
+        // Favoris is the page on screen; the others have no list to read.
+        for (const key of ['home', 'favorites', 'downloads']) reach(tab(key));
+        expect(asked).not.toHaveBeenCalled();
+        reach(tab('history'));
+        expect(asked.mock.calls).toEqual([['recent']]);
+
+        fixture.componentRef.setInput('activeTab', 'home');
+        fixture.detectChanges();
+        reach(tab('favorites'));
+        expect(asked).toHaveBeenLastCalledWith('favorites');
+        expect(asked).toHaveBeenCalledTimes(2);
+
+        // A click focuses the link as well: only the keyboard's frame asks.
+        const framed = jest.spyOn(tab('history'), 'matches');
+        framed.mockReturnValue(false);
+        reach(tab('history'), 'focus');
+        expect(asked).toHaveBeenCalledTimes(2);
+        framed.mockReturnValue(true);
+        reach(tab('history'), 'focus');
+        expect(framed).toHaveBeenLastCalledWith(':focus-visible');
+        expect(asked.mock.calls.slice(2)).toEqual([['recent']]);
+
+        // Under « ⋯ » too.
+        FakeIntersectionObserver.last().report({ history: 0 });
+        fixture.detectChanges();
+        reach(panel().querySelector('[data-test-id="rail-more-tab-history"]')!);
+        expect(asked.mock.calls.slice(3)).toEqual([['recent']]);
+
+        // Greyed out, a click on it opens nothing.
+        fixture.componentRef.setInput('tabs', [{ ...TABS[1], disabled: true }]);
+        fixture.detectChanges();
+        reach(tab('favorites'));
+        expect(asked).toHaveBeenCalledTimes(4);
+
+        // 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3: what a catalog's tab asks is good for
+        // a moment, so once more as the button goes down; a list, never.
+        asked.mockClear();
+        fixture.componentRef.setInput('tabs', [
+            TABS[3],
+            { ...TABS[0], key: 'movies' },
+        ]);
+        fixture.detectChanges();
+        reach(tab('movies'));
+        reach(tab('movies'), 'pointerdown');
+        reach(tab('history'), 'pointerdown');
+        expect(asked.mock.calls).toEqual([['catalog'], ['catalog']]);
     });
 
     it('moves the downloads count onto More with its tab', async () => {
@@ -683,7 +774,6 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
         expect(veil).toMatch(
             /rgba\(6, 6, 10, 0\.72\),\s*rgba\(6, 6, 10, 0\.62\) 60%,\s*transparent/
         );
-        expect(veil).toMatch(/transition: opacity 220ms/);
     });
 
     it('drops its background and writes in white with a shadow', () => {

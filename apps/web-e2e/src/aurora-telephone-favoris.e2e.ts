@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
+import { pictureForCase } from './case-picture.helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
+import { waitForSheetHeadSettled } from './sheet-head.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -277,12 +279,83 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
             );
             expect(await chaines.count()).toBe(1);
             expect(await affiches.count()).toBe(3);
+
+            // 3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6 : le logo sous le nom de
+            // sa famille, à 16 px du bord (favoris.html) ; il était à 32.
+            await pictureForCase(page, '3R-TEL-FAVORIS-CHAINES-BORD-DOUBLE-F6');
+            const nom = await boite(
+                page.locator('.fav-family--channels .fav-family__title')
+            );
+            const logo = await boite(chaines.locator('.channel-tile-logo'));
+            expect([Math.round(nom.x), Math.round(logo.x)]).toEqual([16, 16]);
+
             for (const fiche of [
                 ...(await chaines.all()),
                 ...(await affiches.all()),
             ]) {
                 await sousLeDoigt(fiche);
             }
+        });
+
+        // L'idée 122 (Hugo, 22 déc. 2026 à 20:24, ses idées : « On va essayer
+        // de les mettre sur téléphone »).
+        await test.step('tes listes : « Liste » sur la fiche d’un film, sa pastille dans Favoris, sa fiche sous le doigt, puis le film ôté', async () => {
+            await page.goto(`${compte}/vod`);
+            const affiche = page.locator('app-grid-list mat-card').first();
+            await expect(affiche).toBeVisible(APRES_CHARGEMENT);
+            await affiche.tap();
+            await expect(
+                page.locator('[data-testid="vod-favorite-toggle"]')
+            ).toBeVisible(APRES_CHARGEMENT);
+            await waitForSheetHeadSettled(page);
+            await pictureForCase(page, 'idee-122-fiche');
+            const bouton = page.locator('[data-testid="vod-lists"]');
+            await expect(bouton).toHaveAttribute('aria-pressed', 'false');
+            await sousLeDoigt(bouton);
+            await bouton.tap();
+            await expect(bouton).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('mat-snack-bar-container')).toContainText(
+                'Ajouté à « À voir plus tard »'
+            );
+
+            await ouvrirLesFavoris(page);
+            await expect(
+                page.locator('.fav-family__covers app-content-card').first()
+            ).toBeVisible(APRES_CHARGEMENT);
+            await pictureForCase(page, 'idee-122-favoris');
+            const pastille = page.getByTestId('title-list');
+            await expect(pastille).toHaveText(/^\s*À voir plus tard\s*1\s*$/);
+            await sousLeDoigt(pastille);
+            await pastille.tap();
+            await expect(pastille).toHaveAttribute('aria-pressed', 'true');
+            await expect(page.locator('.fav-pill--on')).toHaveCount(0);
+            const fiche = page
+                .getByTestId('title-list-view')
+                .locator('app-content-card');
+            await expect(fiche).toHaveCount(1);
+            await pictureForCase(page, 'idee-122-liste');
+            // « ⋮ » sur la ligne du nom, et la fiche 12 px dessous comme dans
+            // « Tout » : le bouton était 8 px plus bas et poussait la fiche.
+            const nomListe = await boite(
+                page
+                    .getByTestId('title-list-view')
+                    .getByRole('heading', { level: 2 })
+            );
+            const menu = await boite(page.getByTestId('title-list-more'));
+            const milieu = nomListe.y + nomListe.height / 2;
+            expect(
+                Math.abs(menu.y + menu.height / 2 - milieu)
+            ).toBeLessThanOrEqual(2);
+            const sousLeNom =
+                (await boite(fiche)).y - nomListe.y - nomListe.height;
+            expect(Math.round(sousLeNom)).toBe(12);
+            await sousLeDoigt(fiche);
+
+            // Son marque-page l'ôte de la liste ; ses favoris n'y perdent rien.
+            await fiche.locator('.remove-button').first().tap();
+            await expect(page.getByTestId('title-list-empty')).toBeVisible();
+            await expect(pastille).toHaveText(/^\s*À voir plus tard\s*$/);
+            expect(await choisir(page, 'all', 4, true)).toBe(4);
         });
 
         await test.step('retirer l’étoile depuis Favoris : la fiche part, le nombre baisse, et le reste', async () => {
@@ -482,7 +555,7 @@ test.describe('@telephone les fiches des Favoris, téléphone tenu debout', () =
             // La 1re façon tient sur ses deux lignes, entière.
             await expect(
                 lignes.first().locator('.fav-empty__gesture-detail')
-            ).toHaveText('l’étoile est au bout de chaque ligne, dans Direct');
+            ).toHaveText('l’étoile est à droite de chaque chaîne, dans Direct');
             expect(
                 await page.evaluate(() => document.documentElement.scrollWidth)
             ).toBe(TELEPHONE.width);

@@ -3,6 +3,7 @@ import {
     Component,
     ElementRef,
     OnDestroy,
+    afterNextRender,
     computed,
     effect,
     inject,
@@ -16,11 +17,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ControlsChannelButtons } from './controls-channel-buttons';
 import { ControlsChromeInteractions } from './controls-chrome-interactions';
 import { liftCaptionsAboveDock } from './controls-caption-lift';
 import { hideCursorOnSurface } from './controls-cursor';
 import { ControlsFeedback } from './controls-feedback';
 import { ControlsFullscreen } from './controls-fullscreen';
+import { ControlsHelpSubtitles } from './controls-help-subtitles';
 import { ControlsLayout } from './controls-layout';
 import { ControlsLiveLag } from './controls-live-lag';
 import { ControlsMenuSelection } from './controls-menu-selection';
@@ -30,13 +33,15 @@ import { ControlsShortcuts } from './controls-shortcuts';
 import { ControlsSurface } from './controls-surface';
 import { ControlsTimeline } from './controls-timeline';
 import { ControlsTimelineLabel } from './controls-timeline-label';
+import { ControlsTimelinePicture } from './controls-timeline-picture';
 import { ControlsPauseScreen, pauseScreenOf } from './controls-pause-screen';
-import { ControlsJumps } from './controls-jumps';
+import { ControlsFingerJumps } from './controls-picture-taps';
+import { ControlsJumps, jumpsOf } from './controls-jumps';
 import { ControlsResume, resumeOf } from './controls-resume';
 import { ControlsUpNext, upNextOf } from './controls-up-next';
 import { ControlsVisibility } from './controls-visibility';
 import { createControlsViewModel } from './controls-view-model';
-import { ControlsVolume } from './controls-volume';
+import { ControlsVolume, followControllerVolume } from './controls-volume';
 import { ControlsVolumeInteractions } from './controls-volume-interactions';
 import { waitingRoundOf } from './controls-waiting-round';
 import { ControlsSubtitleSettings } from './controls-subtitle-settings';
@@ -45,9 +50,12 @@ import { ControlsEndTime, endTimeOf } from './controls-end-time';
 import { ControlsMediaKeys, mediaKeysOf } from './controls-media-keys';
 import { pictureFormatOf } from './controls-picture-format';
 import { PLAYER_CHANNEL_ZAP } from './player-channel-zap';
+import { lendRemote } from './player-remote';
 import { tellSoundsHeard } from './controls-sounds-heard';
+import { followPhoneApp } from './controls-phone-app';
 import { ControlsTitleMemory } from './controls-title-memory';
 import { ControlsTopChrome } from './controls-top-chrome';
+import { PLAYER_LIVE_VERSIONS } from './player-live-versions';
 import type {
     PlayerController,
     PlayerMediaTitle,
@@ -56,9 +64,12 @@ import type {
 } from './player-controls.model';
 import { PlayerPauseScreenComponent } from './player-pause-screen.component';
 import { PlayerResumeOfferComponent } from './player-resume-offer.component';
+import { ControlsDownload, PLAYER_DISK_PARTS } from './player-download';
 import { PlayerSettingsPanelComponent } from './player-settings-panel.component';
 import { PlayerTimelineComponent } from './player-timeline.component';
 import { PlayerUpNextCardComponent } from './player-up-next-card.component';
+import { PlayerContextMenuComponent } from './player-context-menu.component';
+import { QuietMoveDirective } from './quiet-move.directive';
 import { isTouchPhone } from './touch-phone';
 
 @Component({
@@ -75,11 +86,14 @@ import { isTouchPhone } from './touch-phone';
         MatProgressSpinnerModule,
         MatTooltipModule,
         TranslatePipe,
+        PLAYER_DISK_PARTS,
         PlayerPauseScreenComponent,
         PlayerResumeOfferComponent,
         PlayerSettingsPanelComponent,
         PlayerTimelineComponent,
         PlayerUpNextCardComponent,
+        PlayerContextMenuComponent,
+        QuietMoveDirective,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
@@ -89,7 +103,7 @@ import { isTouchPhone } from './touch-phone';
 })
 export class PlayerControlsComponent implements OnDestroy {
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
-    private readonly translate = inject(TranslateService);
+    readonly translate = inject(TranslateService);
     readonly controller = input.required<PlayerController>();
     readonly playerSurface = input<HTMLElement | null>(null);
     /**
@@ -131,16 +145,19 @@ export class PlayerControlsComponent implements OnDestroy {
         openPopover: () => this.menus.open('volume'),
         closePopover: () => this.menus.close('volume'),
     });
+    /** On the picture: two touches, ±10 s (173); a slide, further (180). */
+    private readonly fingerJumps = new ControlsFingerJumps(this);
     private readonly surface = new ControlsSurface(
         {
+            touches: this.fingerJumps,
             reveal: () => this.reveal(),
             toggleFullscreen: () => void this.toggleFullscreen(),
             closePopovers: () => this.closePopovers(),
-            // Rechecked when the click's delay ends (loading may start).
-            togglePlay: () => {
-                if (this.vm.canTogglePlayFromSurface()) this.togglePlay();
-            },
+            // Unguarded: a double-click undoes its first click even if the
+            // film started loading in between.
+            togglePlay: () => this.togglePlay(),
             canTogglePlay: () => this.vm.canTogglePlayFromSurface(),
+            isEnded: () => this.state().status === 'ended',
             isMenuOpen: () => this.menus.anyOpen(),
             controlsVisible: () => this.controlsAreVisible(),
             hideControls: () => this.visibility.hide(),
@@ -181,16 +198,13 @@ export class PlayerControlsComponent implements OnDestroy {
         () => this.capabilities().volume && !this.phone
     );
     /** None on a film its server lets jump nowhere: it says why (C491 A). */
-    readonly jumps = new ControlsJumps({
-        state: this.state,
-        capabilities: this.capabilities,
-        value: () => this.timeline.value(),
-        refuse: () => this.resume.refuseJump(),
-    });
+    readonly jumps: ControlsJumps = new ControlsJumps(jumpsOf(this));
     /** The engine can seek and the stream has a timeline (`jumps`). */
     readonly canSeek = this.jumps.canSeek;
     /** The menus' choices, remembered per title (idea 35). */
     readonly titleMemory = new ControlsTitleMemory(this.controller);
+    /** Sound cut, or just gone back: subtitles (idea 16), after the memory. */
+    readonly helpSubtitles = new ControlsHelpSubtitles(this);
     readonly settings = new ControlsSettings({
         state: this.state,
         capabilities: this.capabilities,
@@ -198,7 +212,11 @@ export class PlayerControlsComponent implements OnDestroy {
         menus: this.menus,
         commands: () => this.titleMemory.controller().commands,
         reveal: (options) => this.reveal(options),
+        startFormat: this.titleMemory.startFormat,
+        liveVersions: inject(PLAYER_LIVE_VERSIONS, { optional: true }),
     });
+    /** « Télécharger », without leaving the film (idea 146). */
+    readonly download = new ControlsDownload();
     /** The picture button and its key, Z (3R-FORMAT-IMAGE-LECTEUR-F1). */
     readonly pictureFormat = pictureFormatOf(this, this.host, this.translate);
     readonly upNextCard = new ControlsUpNext(upNextOf(this));
@@ -216,6 +234,8 @@ export class PlayerControlsComponent implements OnDestroy {
         value: this.timeline.value,
         scrubbing: computed(() => this.scrubPosition() !== null),
     });
+    /** The film at the moment under the pointer, above the bar (idea 36). */
+    readonly timelinePicture = new ControlsTimelinePicture(this);
     /** `−7:03` while a finite duration is known; the dock prefers it to the total. */
     readonly remainingTimeText = computed(() =>
         formatRemainingTime(this.timeline.value(), this.timeline.duration())
@@ -249,6 +269,7 @@ export class PlayerControlsComponent implements OnDestroy {
         showControls: this.showControls,
         autoHideVisible: this.visibility.visible,
         anyMenuOpen: this.menus.anyOpen,
+        quietLoading: this.fingerJumps.quiet,
     });
 
     readonly isLoading = this.vm.isLoading;
@@ -270,13 +291,15 @@ export class PlayerControlsComponent implements OnDestroy {
     /** The live host's list for « suivant » / « précédent » (C151). */
     readonly channelZap = inject(PLAYER_CHANNEL_ZAP, { optional: true });
     readonly mediaKeys = new ControlsMediaKeys(mediaKeysOf(this));
+    readonly channelButtons = new ControlsChannelButtons(this);
     constructor() {
         this.layout.attach(this.host);
+        afterNextRender({ read: () => this.layout.measure() });
         this.shortcuts.attach({
             isAvailable: () => this.shortcutsEnabled() && this.showControls(),
             hostElement: () => this.host,
             canTogglePaused: () => this.canTogglePlay(),
-            canSeek: () => this.canSeek(),
+            canSeek: () => this.canSeek() || this.jumps.live(),
             canAdjustVolume: () => this.hasVolume(),
             canToggleFullscreen: () => this.canFullscreen(),
             onEscape: () => this.closePopovers(),
@@ -296,31 +319,12 @@ export class PlayerControlsComponent implements OnDestroy {
             this.fullscreen.sync();
             onCleanup(this.surface.attachSurface(surface));
         });
-        effect(() => {
-            const controller = this.controller();
-            if (
-                !this.volume.beginCapabilityEpoch(
-                    controller,
-                    this.capabilities().volume
-                )
-            ) {
-                return;
-            }
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.initializeController(controller, volume)
-            );
-        });
-        effect(() => {
-            const controller = this.controller();
-            const volume = this.controllerVolume();
-            untracked(() =>
-                this.volume.reconcileController(controller, volume)
-            );
-        });
+        followControllerVolume(this.volume, this, this.controllerVolume);
         hideCursorOnSurface(this);
         liftCaptionsAboveDock(this);
         tellSoundsHeard(this.controller);
+        lendRemote(this, this.host);
+        followPhoneApp(this, () => this.closePopovers());
         effect(() => {
             const state = this.state();
             const showControls = this.showControls();
@@ -332,7 +336,8 @@ export class PlayerControlsComponent implements OnDestroy {
                 this.menus.reconcileControllerAvailability(
                     showControls,
                     capabilities,
-                    state
+                    state,
+                    this.settings.versions().length
                 );
                 this.visibility.scheduleHide();
             });
@@ -356,14 +361,7 @@ export class PlayerControlsComponent implements OnDestroy {
     }
     seekBy(deltaSeconds: number): void {
         this.reveal();
-        if (this.jumps.refuse() || !this.canSeek()) {
-            return;
-        }
-        this.controller().commands.seekBy(deltaSeconds);
-        this.feedback.flash(
-            deltaSeconds >= 0 ? 'forward_10' : 'replay_10',
-            `${deltaSeconds >= 0 ? '+' : ''}${Math.round(deltaSeconds)}s`
-        );
+        this.jumps.by(deltaSeconds);
     }
     onTimelineInput(event: Event): void {
         this.reveal();

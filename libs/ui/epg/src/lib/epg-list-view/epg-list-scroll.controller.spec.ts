@@ -21,17 +21,10 @@ function programAt(
 describe('EpgListScrollController (channel-select auto-scroll)', () => {
     let controller: EpgListScrollController;
     let scrollSpy: jest.SpyInstance;
-    let rafSpy: jest.SpyInstance;
     let hasProgramsToday: jest.Mock;
     let commitToday: jest.Mock;
 
     beforeEach(() => {
-        rafSpy = jest
-            .spyOn(window, 'requestAnimationFrame')
-            .mockImplementation((cb: FrameRequestCallback) => {
-                cb(0);
-                return 1;
-            });
         hasProgramsToday = jest.fn(() => true);
         commitToday = jest.fn();
         controller = new EpgListScrollController({
@@ -40,6 +33,7 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
             setNowStripVisible: () => undefined,
             hasProgramsToday,
             commitToday,
+            afterRender: (run) => run(),
         });
         scrollSpy = jest
             .spyOn(controller, 'scrollNowIntoView')
@@ -48,10 +42,6 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
         jest.spyOn(controller, 'updateNowStrip').mockImplementation(
             () => undefined
         );
-    });
-
-    afterEach(() => {
-        rafSpy.mockRestore();
     });
 
     it('scrolls the now row into view instantly on first load', () => {
@@ -113,6 +103,46 @@ describe('EpgListScrollController (channel-select auto-scroll)', () => {
         expect(scrollSpy).toHaveBeenCalledTimes(1);
     });
 
+    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: the guide of this PC first, then the
+    // provider's, in the same list.
+    it('comes back to the now row for another guide of the same channel only where it left the list', () => {
+        const list = { scrollTop: 0 } as HTMLElement;
+        jest.spyOn(controller['deps'], 'list').mockReturnValue(list);
+        scrollSpy.mockImplementation(() => (list.scrollTop = 300));
+        const guide = (rows: number, today = true, key = 'one') =>
+            controller.maybeAutoScroll(
+                list,
+                Array.from({ length: rows }, () => programAt(0, 120)),
+                today,
+                'ch',
+                key
+            );
+        guide(1);
+        list.scrollTop = 300;
+        guide(2);
+        expect(scrollSpy).toHaveBeenCalledTimes(2);
+
+        // Moved by hand, or on another day: it stays there.
+        list.scrollTop = 120;
+        guide(3);
+        list.scrollTop = 300;
+        guide(4, false);
+        expect(scrollSpy).toHaveBeenCalledTimes(2);
+        expect(commitToday).not.toHaveBeenCalled();
+
+        // The same channel read again, in a new list: its day is kept too.
+        controller.maybeAutoScroll(
+            {} as HTMLElement,
+            [programAt(0, 60)],
+            false,
+            'ch',
+            'one'
+        );
+        expect(commitToday).not.toHaveBeenCalled();
+        guide(6, false, 'two');
+        expect(commitToday).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves day navigation alone while the set is unchanged', () => {
         // Same channel, user steps to yesterday: same set key → no snap back.
         const list = {} as HTMLElement;
@@ -155,6 +185,7 @@ describe('EpgListScrollController (now-strip visibility)', () => {
             setNowStripVisible: (value) => (visible = value),
             hasProgramsToday: () => true,
             commitToday: () => undefined,
+            afterRender: (run) => run(),
         });
         controller.updateNowStrip();
         return visible;
@@ -172,6 +203,25 @@ describe('EpgListScrollController (now-strip visibility)', () => {
                 clientHeight: 200,
                 getBoundingClientRect: () => ({ top: 0, bottom: 200 }),
                 querySelector: () => offscreenRow,
+            } as unknown as HTMLElement)
+        ).toBe(false);
+    });
+
+    // Unfolded, the panel takes 0.18s to reach its height, and nothing tells
+    // the end of it: the row just placed at its top is not scrolled away.
+    it('hides the strip while the panel is still unfolding', () => {
+        expect(
+            stripStateFor({
+                scrollHeight: 600,
+                clientHeight: 12,
+                getBoundingClientRect: () => ({ top: 0, bottom: 12 }),
+                querySelector: () => ({
+                    getBoundingClientRect: () => ({
+                        top: 8,
+                        bottom: 68,
+                        height: 60,
+                    }),
+                }),
             } as unknown as HTMLElement)
         ).toBe(false);
     });
@@ -208,6 +258,7 @@ describe('EpgListScrollController (scroll target maths)', () => {
             setNowStripVisible: () => undefined,
             hasProgramsToday: () => true,
             commitToday: () => undefined,
+            afterRender: (run) => run(),
         });
 
         controller.scrollNowIntoView(false);

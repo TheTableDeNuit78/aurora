@@ -12,6 +12,7 @@ import {
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
     PortalCatalogSortMode,
+    PortalCatalogTitleLists,
     PortalWatchStateFilter,
     OpenedSheetsService,
     PORTAL_CATALOG_FACADE,
@@ -33,6 +34,8 @@ import {
 } from './xtream-grid-favorites';
 import { createXtreamHiddenTitles } from './xtream-hidden-titles';
 import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
+import { injectXtreamGridTitleLists } from './xtream-title-lists';
+import { createXtreamPlatforms } from './platforms/xtream-platforms';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
 
@@ -89,6 +92,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         );
     }
 
+    /** The bookmark on each of those cards (idea 122), the same way. */
+    createTitleLists(): PortalCatalogTitleLists {
+        return injectXtreamGridTitleLists(this.contentType);
+    }
+
     /** The film rows of the card menu (C75 A), in the page's context. */
     createCardActions(): PortalCatalogCardActions {
         return createXtreamCardActions(this.contentType);
@@ -96,6 +104,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
 
     /** The old « Sans doublons » on Films and Series (C61 2 B). */
     readonly mergeDuplicates = createXtreamMergeDuplicates(this.xtreamStore);
+
+    /** « Netflix », « Disney+ »… on Films and Series (idea 65). */
+    readonly platforms = createXtreamPlatforms(this.xtreamStore);
 
     /** Where else an empty search in a category finds its words (D635). */
     readonly searchElsewhere = this.xtreamStore.searchElsewhere;
@@ -130,11 +141,15 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly paginatedContent = this.xtreamStore.getPaginatedContent;
     readonly selectedItem = this.xtreamStore.selectedItem;
     readonly hasMore = this.xtreamStore.hasMoreContent;
-    /** Appends are synchronous in-memory slices — never pending, never failing. */
-    readonly isAppending = computed(() => false);
-    readonly appendError = computed(() => false);
-    readonly isPaginatedContentLoading =
-        this.xtreamStore.isPaginatedContentLoading;
+    /** Appends are in-memory slices; only a platform's titles come by parts. */
+    readonly isAppending = this.platforms.appending;
+    readonly appendError = this.platforms.appendFailed;
+    readonly isPaginatedContentLoading = computed(
+        () =>
+            this.xtreamStore.isPaginatedContentLoading() ||
+            this.platforms.searching()
+    );
+    readonly contentError = this.platforms.failed;
     readonly searchQuery = this.xtreamStore.categorySearchTerm;
     readonly selectedCategoryTitle = computed(() => {
         if (!this.xtreamStore.selectedCategoryId()) {
@@ -151,7 +166,12 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly categoryItemCount = computed(
         () => this.xtreamStore.selectItemsFromSelectedCategory().length
     );
-    readonly contentSortMode = computed<PortalCatalogSortMode>(() => {
+    readonly catalogTitles = computed<readonly object[]>(() =>
+        this.xtreamStore.getVisibleContentByType()(this.contentType())
+    );
+    /** None over a platform's titles: they keep its own order. */
+    readonly contentSortMode = computed<PortalCatalogSortMode | null>(() => {
+        if (this.platforms.chosen()) return null;
         const mode = this.xtreamStore.contentSortMode();
 
         return !this.supportsRatingSort && isRatingSortMode(mode)
@@ -178,7 +198,9 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
                 this.xtreamStore.currentPlaylist()?.id
         )
             return 'idle';
-        return this.xtreamStore.positionsLoadState();
+        const state = this.xtreamStore.positionsLoadState();
+        // Read again, the rows stay: the page keeps its grid and its place.
+        return state === 'refreshing' ? 'ready' : state;
     });
 
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
@@ -199,6 +221,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         if (asked) {
             // This visit only: never written as his choice.
             this.xtreamStore.setContentSortMode(asked);
+            this.platforms.choose(null);
         } else if (isValidSortMode(savedSortMode)) {
             this.setContentSortMode(savedSortMode);
         }
@@ -207,6 +230,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         // refreshes persisted progress. Filtering and append remain memory-only.
         this.refreshPositions();
         this.mergeDuplicates.restore();
+        this.platforms.restore();
 
         this.clearSelectedItem();
 
@@ -230,7 +254,11 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     }
 
     retryAppend(): void {
-        // In-memory appends cannot fail; nothing to retry.
+        this.platforms.retry();
+    }
+
+    retryContent(): void {
+        this.platforms.retry();
     }
 
     saveScrollPosition(scrollTop: number): void {

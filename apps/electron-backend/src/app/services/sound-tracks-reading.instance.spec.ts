@@ -2,7 +2,11 @@ import { HEARD_FRENCH_CHANGED_EVENT } from '@iptvnator/shared/interfaces';
 
 const mockHandlers = new Map<string, () => unknown>();
 const mockSend = jest.fn();
+/** The database worker of its own the choice is asked to, and its end. */
+const mockOwn = { request: jest.fn(), shutdown: jest.fn() };
 let mockDownloads = false;
+let mockGame = false;
+const mockGameFollowers: ((gameRuns: boolean) => void)[] = [];
 let mockFfmpeg: string | null = 'C:/synthetic/ffmpeg.exe';
 jest.mock('electron', () => ({
     ipcMain: {
@@ -23,6 +27,10 @@ jest.mock('../app', () => ({
 }));
 jest.mock('./database-worker-client', () => ({
     databaseWorkerClient: { request: jest.fn() },
+    DatabaseWorkerClient: class {
+        request = (...asked: unknown[]) => mockOwn.request(...asked);
+        shutdown = () => mockOwn.shutdown();
+    },
 }));
 jest.mock('./french-audio-listening.instance', () => ({
     readSheet: jest.fn(),
@@ -30,6 +38,11 @@ jest.mock('./french-audio-listening.instance', () => ({
 jest.mock('./sound-tracks-file', () => ({
     remoteSoundTracksFile: jest.fn((...file: unknown[]) => file),
     readSoundTracks: jest.fn(),
+}));
+jest.mock('./game/game-mode', () => ({
+    followGames: (follower: (gameRuns: boolean) => void) =>
+        mockGameFollowers.push(follower),
+    gameSeen: () => mockGame,
 }));
 jest.mock('./audio-relay/audio-relay-binary', () => ({
     resolveBundledFfmpeg: () => mockFfmpeg,
@@ -51,15 +64,14 @@ describe('the reading of the sound tracks, in the app', () => {
     async function start(frenchOnly: boolean) {
         jest.resetModules();
         mockHandlers.clear();
+        mockGameFollowers.length = 0;
         mockSend.mockReset();
         const { databaseWorkerClient } =
             await import('./database-worker-client');
         const request = databaseWorkerClient.request as jest.Mock;
-        request
-            .mockReset()
-            .mockImplementation(async (operation: string) =>
-                operation === 'DB_SOUND_TRACKS_TO_READ' ? [ACCOUNT] : true
-            );
+        request.mockReset().mockResolvedValue(true);
+        mockOwn.request.mockReset().mockResolvedValue([ACCOUNT]);
+        mockOwn.shutdown.mockReset().mockResolvedValue(undefined);
         const { readSheet } = await import('./french-audio-listening.instance');
         (readSheet as jest.Mock)
             .mockReset()
@@ -82,6 +94,7 @@ describe('the reading of the sound tracks, in the app', () => {
 
     beforeEach(() => {
         mockDownloads = false;
+        mockGame = false;
         mockFfmpeg = 'C:/synthetic/ffmpeg.exe';
     });
 
@@ -90,8 +103,13 @@ describe('the reading of the sound tracks, in the app', () => {
         const url =
             'http://synthetic.example:8080/movie/synthetic-user/synthetic-pass/12.mkv';
         expect(await pass()).toBe(url);
-        expect(request.mock.calls).toEqual([
+        // 5-BASE-TRAVAUX-DE-FOND-A-PART: every verdict is weighed in a worker
+        // of its own, gone after; the one the clicks wait for writes only.
+        expect(mockOwn.request.mock.calls).toEqual([
             ['DB_SOUND_TRACKS_TO_READ', { limit: 30, except: [] }],
+        ]);
+        expect(mockOwn.shutdown).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls).toEqual([
             [
                 'DB_NOTE_SOUND_TRACKS',
                 {
@@ -113,10 +131,11 @@ describe('the reading of the sound tracks, in the app', () => {
         expect(mockSend.mock.calls).toEqual([[HEARD_FRENCH_CHANGED_EVENT]]);
     });
 
-    it('asks nothing with the option off, a download under way, or no ffmpeg', async () => {
+    it('asks nothing with the option off, a download under way, a game, or no ffmpeg', async () => {
         const off = await start(false);
         expect(await off.pass()).toBeNull();
         expect(off.request).not.toHaveBeenCalled();
+        expect(mockOwn.request).not.toHaveBeenCalled();
 
         mockDownloads = true;
         const busy = await start(true);
@@ -124,15 +143,22 @@ describe('the reading of the sound tracks, in the app', () => {
         expect(busy.request).not.toHaveBeenCalled();
 
         mockDownloads = false;
+        mockGame = true;
+        const plays = await start(true);
+        expect(await plays.pass()).toBeNull();
+        expect(plays.request).not.toHaveBeenCalled();
+
+        mockGame = false;
         mockFfmpeg = null;
         const none = await start(true);
         expect(await none.pass()).toBeNull();
         expect(none.request).not.toHaveBeenCalled();
     });
 
-    it.each(['the page', 'the quit'])('is cut by %s', async (who) => {
+    it.each(['the page', 'the quit', 'a game'])('is cut by %s', async (who) => {
         const { instance, read, pass } = await start(true);
         let cut = false;
+        let cutByAnEnd = false;
         read.mockImplementation(
             (_file: unknown, signal: AbortSignal) =>
                 new Promise((_resolve, reject) => {
@@ -142,11 +168,16 @@ describe('the reading of the sound tracks, in the app', () => {
                     });
                     if (who === 'the page')
                         mockHandlers.get('SOUND_TRACKS_STOP')?.();
-                    else instance.stopSoundTracksReading();
+                    else if (who === 'a game') {
+                        mockGameFollowers[0](false);
+                        cutByAnEnd = cut;
+                        mockGameFollowers[0](true);
+                    } else instance.stopSoundTracksReading();
                 })
         );
         await pass();
         expect(cut).toBe(true);
+        expect(cutByAnEnd).toBe(false);
         expect(mockSend).not.toHaveBeenCalled();
     });
 });

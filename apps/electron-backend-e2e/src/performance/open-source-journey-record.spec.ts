@@ -35,6 +35,10 @@ function measurement(
             longTasks: 1,
             recentInputLayoutShiftScore: 0.22061,
         },
+        domMutationSlices: {
+            '0': { 'app-workspace-shell childList': 12 },
+            '50': { 'app-grid-list childList': 3_292 },
+        },
         final: true,
         firstCardPaintEpochMs: 10_090,
         idle: {
@@ -131,6 +135,7 @@ function measurement(
             beforeClick: [
                 request(0, '/player_api.php?action=get_account_info', 2_000),
             ],
+            rendererClock: { aheadMs: 6.44, roundTripMs: 0.8 },
             requests: [
                 request(1, '/player_api.php?action=get_account_info', 10_040),
                 request(2, '/assets/marketing/poster/a', 10_200),
@@ -188,6 +193,10 @@ test('maps the click-started probe, IPC window and mock ledger to exact counters
             },
         ],
         withoutRecentInput: 0,
+    });
+    assert.deepEqual(record.evidence['domMutationSlices'], {
+        '0': { 'app-workspace-shell childList': 12 },
+        '50': { 'app-grid-list childList': 3_292 },
     });
     assert.deepEqual(record.evidence['httpRequestsByRoute'], {
         '/assets/marketing/poster/a': 1,

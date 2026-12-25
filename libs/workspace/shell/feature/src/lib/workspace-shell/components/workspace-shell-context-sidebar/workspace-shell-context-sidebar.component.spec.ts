@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     Component,
     Directive,
@@ -580,21 +581,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             );
         });
 
-        it('folds the categories rail on the first level already (categories-hidden)', () => {
-            setupLiveCategory('live');
-
-            liveSidebarService.setState('portal', 'categories-hidden');
-            fixture.detectChanges();
-
-            const aside = fixture.nativeElement.querySelector(
-                'aside.context-panel--route'
-            );
-            expect(aside.classList.contains('context-panel--collapsed')).toBe(
-                true
-            );
-        });
-
-        it('folds the rail on the live root (no selected category) at categories-hidden too, since the all-items view carries the way back', () => {
+        it('folds the categories rail on the first level already (categories-hidden), on the live root too, since the all-items view carries the way back', () => {
             setupLiveCategory('live');
 
             liveSidebarService.setState('portal', 'categories-hidden');
@@ -682,10 +669,21 @@ describe('WorkspaceShellContextSidebarComponent', () => {
 
             const control = document.createElement('button');
             fixture.nativeElement.appendChild(control);
+            const origins: unknown[] = [];
+            TestBed.inject(FocusMonitor)
+                .monitor(control)
+                .subscribe((origin) => origins.push(origin));
             panel.focusTarget.mockReturnValue(control);
             (document.activeElement as HTMLElement | null)?.blur();
             liveSidebarService.setState('portal', 'categories-hidden');
             fixture.detectChanges();
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'b',
+                    ctrlKey: true,
+                    bubbles: true,
+                })
+            );
             liveSidebarService.showCategories('portal');
             fixture.detectChanges();
             await new Promise<void>((resolve) =>
@@ -693,6 +691,8 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             );
 
             expect(document.activeElement).toBe(control);
+            // The app moved it, no key did: no tooltip over the sliding rail.
+            expect(origins).toEqual(['program']);
         });
 
         it('also collapses on the Stalker itv section', () => {
