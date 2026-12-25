@@ -46,7 +46,6 @@ import {
 import { injectDashboardHeroSecondImage } from './dashboard-hero-second-image';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
-import { DashboardHeroStillDirective } from './dashboard-hero-still';
 import { DashboardHeroVignetteDirective } from './dashboard-hero-vignette.directive';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
 
@@ -95,7 +94,6 @@ function heroSlideTitleKey(id: string): string {
     selector: 'lib-dashboard-hero',
     imports: [
         DashboardHeroPhoneComponent,
-        DashboardHeroStillDirective,
         DashboardHeroVignetteDirective,
         MatIcon,
         MetaChipComponent,

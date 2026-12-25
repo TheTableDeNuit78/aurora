@@ -179,6 +179,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         askPlace: () => this.askPlace(),
         paused: () => this.getVideoSession().pausedByHand(),
         onHeld: () => this.connectionLetGo.emit(),
+        onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
