@@ -1,45 +1,111 @@
 {
- "source": "a0136afeec7f45aa50f5ef6a24452859cc2e3910",
+ "source": "f7c8627e1f9db6a82ec41afc032c64082977abf9",
  "lots": [
   "commit",
-  "pc-library-tab.component.spec.ts",
-  "plus-e2e.json"
+  "dashboard-portal-live-epg.util.spec.ts",
+  "dashboard-live-epg.presenter.spec.ts",
+  "fausses.json",
+  "accueil-e2e.json"
  ],
- "base": "740dc8c9ae05b7908d22d0e262835683b5c31a39",
+ "base": "56f3356643408bad3ccbb8705771faf7e5d15bb8",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "mes-fichiers-vide.png",
-    "mes-fichiers.png"
-   ],
-   "machine": 1
+    "accueil-emission-finie.png"
+   ]
   }
  ],
  "fausses": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
+   "id": "accueil-ancien-code",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 2,
-   "id": "plus-geant",
-   "patch": "plus-geant.patch",
-   "nom": "the two tabs: where the files are, read again, and « Effacer les échoués » leaves the disk alone",
-   "lieu": null
+   "nom": "l’ancien code : l’émission finie au retour",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
+    "de": 251,
+    "a": 257
+   }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "accueil-guide-pas-redemande",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts"
+    ],
+    "tombe": "asks it what follows a programme that ended while the page was closed, once",
+    "dit": "le guide du PC n’est plus demandé pour une émission finie"
+   },
+   {
+    "id": "accueil-guide-redemande-sans-fin",
+    "specs": [
+     "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts"
+    ],
+    "tombe": "asks it what follows a programme that ended while the page was closed, once",
+    "dit": "le guide du PC est redemandé à chaque passage"
+   },
+   {
+    "id": "accueil-finie-montree",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts"
+    ],
+    "tombe": "opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late",
+    "dit": "l’ancien code : l’émission finie se montre au retour"
+   },
+   {
+    "id": "accueil-finie-pas-en-attente",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts"
+    ],
+    "tombe": "opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late",
+    "dit": "la carte repasse par le nom du compte avant d’attendre"
+   },
+   {
+    "id": "accueil-finie-otee-aussitot",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts"
+    ],
+    "tombe": "opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late",
+    "dit": "une émission qui finit à l’écran s’efface avant la suivante"
+   },
+   {
+    "id": "accueil-finie-jamais-otee",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts"
+    ],
+    "tombe": "opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late",
+    "dit": "une page laissée ouverte garde l’émission finie pour toujours"
+   },
+   {
+    "id": "accueil-finie-heure-du-pc",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts"
+    ],
+    "tombe": "opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late",
+    "dit": "le décalage du guide est oublié"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
-   "libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss"
+   "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts"
   ]
  }
 }

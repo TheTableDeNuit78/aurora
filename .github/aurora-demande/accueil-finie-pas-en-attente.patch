@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+index 72cfe09..363108b 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+@@ -127,7 +127,7 @@ export class DashboardPortalLiveEpgPresenter {
+     isPending(key: string | null | undefined): boolean {
+         return (
+             !!key &&
+-            (this.service.pending().has(key) || this.isOver(this.heldFor(key)))
++            this.service.pending().has(key)
+         );
+     }
+ 

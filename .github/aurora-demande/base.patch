@@ -1,29 +1,416 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts
-index eb276ee16..3cda613d9 100644
---- a/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts
-@@ -244,10 +244,6 @@ test('@downloads @electron the two tabs: where the files are, read again, and «
-         await page.waitForURL(/[?&]view=files(?:&|$)/);
-         const noFolder = page.getByTestId('downloads-files-no-folder');
-         await expect(noFolder).toBeVisible();
--        // The button's « + », not as big as the icon above the text.
--        await expect(
--            noFolder.getByTestId('downloads-files-add').locator('mat-icon')
--        ).toHaveCSS('width', '15px');
-         await page.screenshot({
-             path: test.info().outputPath('mes-fichiers-vide.png'),
-             animations: 'disabled',
-diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss
-index ad880e625..259370810 100644
---- a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss
-+++ b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss
-@@ -196,8 +196,7 @@
-     font-size: 14px;
-     text-align: center;
+diff --git a/apps/electron-backend-e2e/src/dashboard-activation.e2e.ts b/apps/electron-backend-e2e/src/dashboard-activation.e2e.ts
+index 569b675f3..3095d1a8c 100644
+--- a/apps/electron-backend-e2e/src/dashboard-activation.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-activation.e2e.ts
+@@ -11,16 +11,12 @@ import {
+     expectPathname,
+     expect,
+     goToDashboard,
++    launchElectronApp,
+     openWorkspaceSection,
+     resetMockServers,
+     test,
+     waitForXtreamWorkspaceReady,
+ } from './electron-test-fixtures';
+-import {
+-    holdIpcChannel,
+-    launchElectronWithChannelHolds,
+-} from './ipc-channel-hold';
+-import { letTimePass } from './painted-text.helpers';
+ import {
+     fetchXtreamEpgFixture,
+     fetchXtreamLiveFixture,
+@@ -72,8 +68,8 @@ test.describe('Dashboard Activation', () => {
+             xtreamCredentials
+         );
+         expect(getXtreamTitle(epgFixture.stream)).toBe(liveTitle);
+-        const liveNowTitle = (laterMs = 0) => {
+-            const nowSeconds = Math.floor((Date.now() + laterMs) / 1000);
++        const liveNowTitle = () => {
++            const nowSeconds = Math.floor(Date.now() / 1000);
+             const index = epgFixture.fullEpg.findIndex(
+                 (listing) =>
+                     listing.startTimestamp <= nowSeconds &&
+@@ -89,9 +85,7 @@ test.describe('Dashboard Activation', () => {
+                 );
+             return new RegExp(titles.join('|'));
+         };
+-        const app = await launchElectronWithChannelHolds(dataDir, [
+-            'XTREAM_REQUEST',
+-        ]);
++        const app = await launchElectronApp(dataDir);
+         await routePlayableStreams(app.mainWindow);
  
--    // Its own icon, not the one of a button under it.
--    > mat-icon {
-+    mat-icon {
-         width: 40px;
-         height: 40px;
-         font-size: 40px;
+         try {
+@@ -222,12 +216,6 @@ test.describe('Dashboard Activation', () => {
+                 channelItemByTitle(app.mainWindow, liveTitle).first()
+             ).toHaveClass(/(^|\s)active(\s|$)/);
+ 
+-            // Back once what was on has ended, the portal slow to say what
+-            // follows.
+-            const [onAir] = epgFixture.shortEpg;
+-            const awayMs = (onAir.stopTimestamp - onAir.startTimestamp) * 1000;
+-            await letTimePass(app.mainWindow, awayMs);
+-            const portal = await holdIpcChannel(app, 'XTREAM_REQUEST');
+             await app.mainWindow.goBack();
+             await app.mainWindow.waitForURL(/\/workspace\/dashboard$/);
+ 
+@@ -237,27 +225,14 @@ test.describe('Dashboard Activation', () => {
+                 app.mainWindow,
+                 'dashboard-recent-live-rail'
+             );
+-            // Same channel, same key: the recent card shares the answer. It
+-            // waits for the next one; it named the programme that was over
+-            // (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
+-            const recentLine = dashboardRailCardByTitle(
+-                app.mainWindow,
+-                'dashboard-recent-live-rail',
+-                liveTitle
+-            ).locator('.rail__channel-now');
+-            await expect(recentLine).toBeVisible();
+-            await portal.waitUntilHeld();
+-            await app.mainWindow.screenshot({
+-                path: test.info().outputPath('accueil-emission-finie.png'),
+-            });
++            // Same channel, same key: the recent card shares the answer.
+             await expect(
+-                recentLine.locator('[data-test-id="rail-now-placeholder"]')
+-            ).toBeVisible();
+-            await expect(recentLine).toHaveText('');
+-            await portal.release();
+-            await expect(recentLine).toContainText(liveNowTitle(awayMs), {
+-                timeout: 30000,
+-            });
++                dashboardRailCardByTitle(
++                    app.mainWindow,
++                    'dashboard-recent-live-rail',
++                    liveTitle
++                ).locator('.rail__channel-now')
++            ).toContainText(liveNowTitle(), { timeout: 30000 });
+             await dashboardRailCardByTitle(
+                 app.mainWindow,
+                 'dashboard-recent-live-rail',
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts
+index 5c862237a..557456c8d 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts
+@@ -172,19 +172,17 @@ describe('DashboardPortalLiveEpgService', () => {
+                 shown?.title ?? null,
+             ]);
+         /** What the guide says of the cards 1 and 2; it knows no other. */
+-        const guide =
+-            (title: string, stopIso?: string) =>
+-            (items: UnifiedCollectionItem[]) =>
+-                Promise.resolve(
+-                    new Map(
+-                        items
+-                            .filter(({ xtreamId }) => Number(xtreamId) < 3)
+-                            .map((item) => [
+-                                collectionEpgKey(item) ?? '',
+-                                program(`${title} ${item.xtreamId}`, stopIso),
+-                            ])
+-                    )
+-                );
++        const guide = (title: string) => (items: UnifiedCollectionItem[]) =>
++            Promise.resolve(
++                new Map(
++                    items
++                        .filter(({ xtreamId }) => Number(xtreamId) < 3)
++                        .map((item) => [
++                            collectionEpgKey(item) ?? '',
++                            program(`${title} ${item.xtreamId}`),
++                        ])
++                )
++            );
+ 
+         it('shows it on every card at once, then lets each portal answer correct its own', async () => {
+             loadEpgOnThisPc.mockImplementation(guide('PC'));
+@@ -238,34 +236,6 @@ describe('DashboardPortalLiveEpgService', () => {
+             expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+         });
+ 
+-        // DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR
+-        it('asks it what follows a programme that ended while the page was closed, once', async () => {
+-            const cards = [entry(1), entry(3)];
+-            service.sync(cards);
+-            await step(2);
+-            await settle('xtream::p::1', program('Portal 1'));
+-            await settle('xtream::p::3', program('Portal 3'));
+-            await step();
+-            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(1);
+-
+-            service.sync([]);
+-            jest.setSystemTime(new Date('2026-05-23T12:00:00.000Z'));
+-            loadEpgOnThisPc.mockImplementation(
+-                guide('Next', '2026-05-23T13:00:00.000Z')
+-            );
+-            service.sync(cards);
+-            await jest.advanceTimersByTimeAsync(0);
+-            // The guide has nothing for the card 3: its portal will say.
+-            expect(titles()).toEqual([
+-                ['1', 'Next 1'],
+-                ['3', 'Portal 3'],
+-            ]);
+-
+-            service.sync(cards);
+-            await jest.advanceTimersByTimeAsync(0);
+-            expect(loadEpgOnThisPc).toHaveBeenCalledTimes(2);
+-        });
+-
+         it('drops what it read in the guide of before, and reads the new one', async () => {
+             const answers: ((known: Map<string, EpgProgram>) => void)[] = [];
+             loadEpgOnThisPc.mockImplementation(
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts
+index 235f962fd..68fd3a95d 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts
+@@ -12,7 +12,6 @@ import {
+ import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
+ import {
+     dashboardPortalLiveEpgProgramStopMs,
+-    hasDashboardPortalLiveEpgProgramEnded,
+     resolveDashboardPortalLiveEpgProgram,
+     sameDashboardPortalLiveEpgProgram,
+     type DashboardPortalLiveEpgEntry,
+@@ -58,10 +57,6 @@ export const DASHBOARD_PORTAL_LIVE_EPG_TIMING = Object.freeze({
+  * No card waits its turn to say what this PC's guide already knows: it is
+  * shown at once, for all of them, and the portal's answer keeps the last word
+  * (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7).
+- *
+- * The answers outlive the dashboard: opened again, it may hold programmes that
+- * have ended. The guide is asked what follows them, and the presenter shows
+- * none of them (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
+  */
+ @Injectable({ providedIn: 'root' })
+ export class DashboardPortalLiveEpgService implements OnDestroy {
+@@ -77,11 +72,8 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
+     private wanted = new Map<string, DashboardPortalLiveEpgEntry>();
+     private queue: string[] = [];
+     private readonly inFlight = new Set<string>();
+-    /** What each card held when this PC's guide was last asked for it. */
+-    private readonly askedOnThisPc = new Map<
+-        string,
+-        EpgProgram | null | undefined
+-    >();
++    /** Keys this PC's guide was asked for since the answers were dropped. */
++    private readonly askedOnThisPc = new Set<string>();
+     private processing = false;
+     /** Display offset every cached answer was evaluated under. */
+     private stateOffsetMinutes = this.offsetMinutes();
+@@ -168,31 +160,20 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
+         );
+     }
+ 
+-    /** One question for every card with nothing to show, or a programme over. */
++    /** One question for every card with nothing to show yet. */
+     private async showWhatThisPcKnows(
+         entries: readonly DashboardPortalLiveEpgEntry[]
+     ): Promise<void> {
+         const shown = this.programsState();
+-        const offsetMinutes = this.offsetMinutes();
+-        const clockMs = epgProviderClockMs(Date.now(), offsetMinutes);
+-        const unknown = entries.filter(({ key }) => {
+-            const held = shown.get(key);
+-            const asked =
+-                this.askedOnThisPc.has(key) &&
+-                this.askedOnThisPc.get(key) === held;
+-            return (
+-                !asked &&
+-                (held === undefined ||
+-                    hasDashboardPortalLiveEpgProgramEnded(held, clockMs))
+-            );
+-        });
++        const unknown = entries.filter(
++            ({ key }) => !shown.has(key) && !this.askedOnThisPc.has(key)
++        );
+         if (unknown.length === 0) {
+             return;
+         }
+-        for (const { key } of unknown) {
+-            this.askedOnThisPc.set(key, shown.get(key));
+-        }
++        for (const { key } of unknown) this.askedOnThisPc.add(key);
+ 
++        const offsetMinutes = this.offsetMinutes();
+         const revision = this.sourceSettings.revision();
+         const onThisPc = await this.streamResolver
+             .loadEpgOnThisPc(unknown.map(({ item }) => item))
+@@ -213,7 +194,7 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
+                     entry
+                 );
+                 // A portal that was faster has the last word already.
+-                if (program && next.get(entry.key) === shown.get(entry.key)) {
++                if (program && !next.has(entry.key)) {
+                     next.set(entry.key, program);
+                 }
+             }
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.ts
+index 99bd49e51..a0a8d582c 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.util.ts
+@@ -96,15 +96,6 @@ export function dashboardPortalLiveEpgProgramStopMs(
+     return Number.isFinite(parsed) ? parsed : null;
+ }
+ 
+-/** Over at this provider clock; with no usable end, not known to be over. */
+-export function hasDashboardPortalLiveEpgProgramEnded(
+-    program: EpgProgram | null | undefined,
+-    providerClockMs: number
+-): boolean {
+-    const stopMs = dashboardPortalLiveEpgProgramStopMs(program ?? null);
+-    return stopMs !== null && stopMs <= providerClockMs;
+-}
+-
+ function buildXtreamEntry(
+     item: PortalActivityItem
+ ): DashboardPortalLiveEpgEntry | null {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.ts
+index d4bde0001..3631d9555 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.ts
+@@ -283,9 +283,8 @@ export class DashboardLiveEpgPresenter {
+     }
+ 
+     /**
+-     * True before a card's FIRST portal answer, and while the one it had is
+-     * over; else a refresh keeps the previous answer on screen instead of
+-     * flashing a placeholder.
++     * True only before a card's FIRST portal answer, so a refresh keeps the
++     * previous answer on screen instead of flashing a placeholder.
+      */
+     private isAwaitingFirstAnswer(card: DashboardRailCard): boolean {
+         return (
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts
+index da2b586b0..912b705f9 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts
+@@ -177,47 +177,4 @@ describe('DashboardPortalLiveEpgPresenter', () => {
+         expect(presenter.programFor('xtream::p::1')).toBe(program);
+         expect(presenter.programFor('xtream::p::2')).toBeNull();
+     });
+-
+-    // DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR: the root service keeps its
+-    // answers while the Accueil is closed.
+-    it('opens without the programmes that ended meanwhile, and keeps one that ends on screen until the next is late', () => {
+-        jest.useFakeTimers();
+-        try {
+-            const key = 'xtream::p::1';
+-            const minutes = (count: number) => count * 60_000;
+-            const endsIn = (ms: number) => {
+-                const stop = new Date(Date.now() + ms).toISOString();
+-                const program = { title: 'Kept', stop } as EpgProgram;
+-                programs.set(new Map([[key, program]]));
+-                return program;
+-            };
+-
+-            // Its line waits for the next programme from the first picture.
+-            endsIn(-1);
+-            expect(presenter.programFor(key)).toBeUndefined();
+-            expect(presenter.isPending(key)).toBe(true);
+-
+-            // On air by the guide's corrected clock.
+-            offsetMinutes.set(60);
+-            expect(presenter.programFor(key)).toBeDefined();
+-            offsetMinutes.set(0);
+-
+-            const onAir = endsIn(minutes(1));
+-            presenter.connect(signal([xtreamLive(1)]));
+-            presenter.setVisibleCards('recent', [
+-                { id: 'r1', liveEpgSourceKey: key },
+-            ] as never);
+-            TestBed.tick();
+-            jest.advanceTimersByTime(minutes(3));
+-            expect(presenter.programFor(key)).toBe(onAir);
+-            expect(presenter.isPending(key)).toBe(false);
+-
+-            // Nothing came: a hidden window keeps the page open for hours.
+-            jest.advanceTimersByTime(minutes(4));
+-            expect(presenter.programFor(key)).toBeUndefined();
+-            expect(presenter.isPending(key)).toBe(true);
+-        } finally {
+-            jest.useRealTimers();
+-        }
+-    });
+ });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+index 72cfe096d..1f08c45a7 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+@@ -12,20 +12,15 @@ import type {
+     EpgProgram,
+     PortalActivityItem,
+ } from '@iptvnator/shared/interfaces';
+-import { epgProviderClockMs } from '@iptvnator/shared/interfaces';
+ import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
+ import {
+     buildDashboardPortalLiveEpgEntry,
+     DashboardPortalLiveEpgService,
+-    hasDashboardPortalLiveEpgProgramEnded,
+     type DashboardPortalLiveEpgEntry,
+ } from '@iptvnator/workspace/dashboard/data-access';
+ import type { DashboardRailCard } from './dashboard-rail.component';
+ import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
+ 
+-/** How long a programme that ends on screen stays, the next one asked for. */
+-const ENDED_ON_SCREEN_MS = 5 * 60_000;
+-
+ /**
+  * The rails component's view of `DashboardPortalLiveEpgService`: which
+  * portal live cards exist, which of them are on screen, and the answer for
+@@ -44,7 +39,6 @@ export class DashboardPortalLiveEpgPresenter {
+     private readonly settingsStore = inject(SettingsStore);
+     private readonly clock = inject(DashboardLiveEpgClock);
+ 
+-    private readonly openedAtMs = untracked(this.clock.now);
+     private readonly source = signal<Signal<
+         readonly PortalActivityItem[]
+     > | null>(null);
+@@ -115,44 +109,14 @@ export class DashboardPortalLiveEpgPresenter {
+     }
+ 
+     /**
+-     * `undefined` = not asked yet, still in flight or over, `null` = asked
+-     * and nothing on air, else the programme.
++     * `undefined` = not asked yet or still in flight, `null` = asked and
++     * nothing on air, else the programme.
+      */
+     programFor(key: string | null | undefined): EpgProgram | null | undefined {
+-        const program = this.heldFor(key);
+-        return this.isOver(program) ? undefined : program;
+-    }
+-
+-    /** One that is over waits for the next from the page's first picture. */
+-    isPending(key: string | null | undefined): boolean {
+-        return (
+-            !!key &&
+-            (this.service.pending().has(key) || this.isOver(this.heldFor(key)))
+-        );
+-    }
+-
+-    private heldFor(
+-        key: string | null | undefined
+-    ): EpgProgram | null | undefined {
+         return key ? this.service.programs().get(key) : undefined;
+     }
+ 
+-    /**
+-     * Ended before the page opened, or on it and the next is late: behind a
+-     * hidden window or a PC asleep, the page stays open for hours
+-     * (DEFAUT-ACCUEIL-EMISSION-FINIE-AU-RETOUR).
+-     */
+-    private isOver(program: EpgProgram | null | undefined): boolean {
+-        const endedByMs = Math.max(
+-            this.openedAtMs,
+-            this.clock.now() - ENDED_ON_SCREEN_MS
+-        );
+-        return hasDashboardPortalLiveEpgProgramEnded(
+-            program,
+-            epgProviderClockMs(
+-                endedByMs,
+-                this.settingsStore.resolvedEpgOffsetMinutes()
+-            )
+-        );
++    isPending(key: string | null | undefined): boolean {
++        return !!key && this.service.pending().has(key);
+     }
+ }

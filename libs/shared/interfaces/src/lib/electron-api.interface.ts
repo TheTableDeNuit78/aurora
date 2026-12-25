@@ -14,7 +14,6 @@ import type {
 } from './xtream-content-selection';
 import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
 import type { FirebaseBackupFileBridge } from './firebase-backup-file.interface';
-import type { PcLibraryBridge } from './pc-library';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
@@ -904,10 +903,7 @@ export interface FirebaseBackupAnswer {
 }
 
 export interface ElectronBridgeApi
-    extends
-        FirebaseBackupPasswordBridge,
-        FirebaseBackupFileBridge,
-        PcLibraryBridge {
+    extends FirebaseBackupPasswordBridge, FirebaseBackupFileBridge {
     onAppMenuAction: (
         callback: (action: ElectronBridgeAppMenuAction) => void
     ) => () => void;

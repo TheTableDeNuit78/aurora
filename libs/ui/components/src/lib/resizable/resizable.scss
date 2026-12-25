@@ -6,14 +6,17 @@
  * that becomes more prominent on hover/active states.
  */
 
-// Prevent text selection during resize
-body.resizing-active {
-    user-select: none !important;
-    cursor: col-resize !important;
-
-    * {
-        cursor: col-resize !important;
-    }
+// The cursor of the drag, wherever the mouse goes: one box over the page says
+// it. Said by every element (`body.resizing-active *`), it had the browser
+// style the whole page again when a column was taken, and again when it was let
+// go (5-FILMS-COLONNE-TIREE-A-COUP-F6). No text gets selected: the press on the
+// handle is not the page's.
+body.resizing-active::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    cursor: col-resize;
 }
 
 // The width a resized element hands to its content. Inherited, it restyled

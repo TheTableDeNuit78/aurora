@@ -96,13 +96,6 @@ jest.mock('../events/connectivity-guard.events', () => ({
 jest.mock('../events/error-report.events', () => ({
     registerErrorReportHandlers: jest.fn(),
 }));
-jest.mock('../events/pc-library.events', () => ({
-    registerPcLibraryEvents: jest.fn(),
-    setPcLibraryWindow: jest.fn(),
-}));
-jest.mock('../services/pc-library/pc-library.instance', () => ({
-    pcLibrary: { of: 'the app' },
-}));
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
@@ -217,13 +210,6 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
         } = require('../events/error-report.events');
         expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
-        const {
-            registerPcLibraryEvents,
-            // eslint-disable-next-line @typescript-eslint/no-require-imports
-        } = require('../events/pc-library.events');
-        expect(registerPcLibraryEvents.mock.calls).toEqual([
-            [{ of: 'the app' }],
-        ]);
     });
 
     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
@@ -244,11 +230,10 @@ describe('deferred startup without automatic updates', () => {
         delete App.mainWindow;
     });
 
-    it('binds the downloads’ news, their taskbar icon (idea 197) and « Mes fichiers » to each main window made', () => {
+    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
         const deferred = require('./deferred-events');
         const downloads = require('../events/database/downloads.events');
         const icon = require('../events/database/download-icon');
-        const files = require('../events/pc-library.events');
         const App = require('../app').default;
 
         deferred.bootstrapDeferredEvents();
@@ -257,11 +242,7 @@ describe('deferred startup without automatic updates', () => {
             App.onMainWindowCreated.mock.calls.map(
                 ([listener]: [unknown]) => listener
             )
-        ).toEqual([
-            downloads.setMainWindow,
-            icon.showDownloadsOnIcon,
-            files.setPcLibraryWindow,
-        ]);
+        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+index 72cfe09..7aca84e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+@@ -120,7 +120,7 @@ export class DashboardPortalLiveEpgPresenter {
+      */
+     programFor(key: string | null | undefined): EpgProgram | null | undefined {
+         const program = this.heldFor(key);
+-        return this.isOver(program) ? undefined : program;
++        return program;
+     }
+ 
+     /** One that is over waits for the next from the page's first picture. */

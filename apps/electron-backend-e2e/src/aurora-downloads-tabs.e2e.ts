@@ -1,11 +1,5 @@
-import {
-    existsSync,
-    mkdirSync,
-    truncateSync,
-    unlinkSync,
-    writeFileSync,
-} from 'fs';
-import { dirname, join } from 'path';
+import { existsSync, mkdirSync, unlinkSync } from 'fs';
+import { join } from 'path';
 import type { Page } from '@playwright/test';
 import {
     addXtreamPortal,
@@ -33,9 +27,6 @@ import { openTitleFurtherDown, placeOnceBack } from './list-place.helpers';
  * says where the files are; a file deleted outside the app leaves the disk
  * tab as soon as the tab changes (the defect of 20 Nov 2026: it stayed
  * « Lire »); « Effacer les échoués » never takes a file on the disk.
- *
- * « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08) is the third: the films and
- * series that were on his disks before Aurora, in the folders he chooses.
  */
 
 async function getPlaylistId(page: Page, title: string): Promise<string> {
@@ -221,78 +212,6 @@ test('@downloads @electron the two tabs: where the files are, read again, and «
         await page.screenshot({
             path: test.info().outputPath('telechargements-deux-onglets.png'),
         });
-
-        const own = join(dataDir, 'e2e-mes-fichiers');
-        const videos = [
-            'Dune (2021)/Dune (2021).mkv',
-            'Amelie.2001.1080p.mkv',
-            'Le Bureau/Saison 1/Le Bureau S01E01.mkv',
-            'Le Bureau/Saison 1/Le Bureau S01E02.mkv',
-        ].map((name) => join(own, name));
-        for (const video of videos) {
-            mkdirSync(dirname(video), { recursive: true });
-            // Any smaller, a video that says no episode is not a film.
-            writeFileSync(video, '');
-            truncateSync(video, 11 * 1024 * 1024);
-        }
-        // Any picture does for the poster beside a film.
-        await page.screenshot({
-            path: join(own, 'Dune (2021)', 'poster.png'),
-            clip: { x: 0, y: 0, width: 300, height: 450 },
-        });
-        await page.getByTestId('downloads-tab-files').click();
-        await page.waitForURL(/[?&]view=files(?:&|$)/);
-        const noFolder = page.getByTestId('downloads-files-no-folder');
-        await expect(noFolder).toBeVisible();
-        // The button's « + », not as big as the icon above the text.
-        await expect(
-            noFolder.getByTestId('downloads-files-add').locator('mat-icon')
-        ).toHaveCSS('width', '15px');
-        await page.screenshot({
-            path: test.info().outputPath('mes-fichiers-vide.png'),
-            animations: 'disabled',
-        });
-        await app.electronApp.evaluate(({ dialog }, folder) => {
-            dialog.showOpenDialog = async () =>
-                ({
-                    canceled: false,
-                    filePaths: [folder],
-                }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
-        }, own);
-        await noFolder.getByTestId('downloads-files-add').click();
-        const files = page.getByTestId('downloads-files');
-        const cards = files.locator('mat-card');
-        await expect(cards).toHaveText([/Amelie/, /Dune/], {
-            timeout: 20_000,
-        });
-        // Two films and one series, its episodes together.
-        await expect(
-            page
-                .getByTestId('downloads-tab-files')
-                .locator('.downloads__tab-count')
-        ).toHaveText('3');
-        await expect
-            .poll(() =>
-                cards
-                    .nth(1)
-                    .locator('img')
-                    .evaluate((image: HTMLImageElement) => image.naturalWidth)
-            )
-            .toBe(300);
-        await page.screenshot({
-            path: test.info().outputPath('mes-fichiers.png'),
-            animations: 'disabled',
-        });
-        await page.getByTestId('downloads-files-kind-series').click();
-        await expect(cards).toHaveText([/Le Bureau/]);
-
-        // Off the list, and still on the disk.
-        await page
-            .getByTestId('downloads-files-folders')
-            .getByRole('button')
-            .click();
-        await expect(noFolder).toBeVisible();
-        expect(videos.filter((video) => !existsSync(video))).toEqual([]);
 
         // DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE (24 Dec 2026): back
         // from a film's sheet, the page opened again at its top, on « Tout »,

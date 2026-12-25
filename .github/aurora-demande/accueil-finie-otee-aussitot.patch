@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+index 72cfe09..8204970 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.ts
+@@ -145,7 +145,7 @@ export class DashboardPortalLiveEpgPresenter {
+     private isOver(program: EpgProgram | null | undefined): boolean {
+         const endedByMs = Math.max(
+             this.openedAtMs,
+-            this.clock.now() - ENDED_ON_SCREEN_MS
++            this.clock.now() - ENDED_ON_SCREEN_MS * 0
+         );
+         return hasDashboardPortalLiveEpgProgramEnded(
+             program,

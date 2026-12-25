@@ -59,7 +59,6 @@ export * from './lib/portal-watch-state';
 export * from './lib/vod-watched-toggle';
 export * from './lib/clicked-stars';
 export * from './lib/pending-playback-start';
-export * from './lib/pc-library-titles';
 export * from './lib/detail/season-title';
 export * from './lib/detail/playback-progress';
 export * from './lib/detail/country-short-name';
