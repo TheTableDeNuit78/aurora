@@ -1,12 +1,12 @@
 {
- "source": "9be29250d555e65bf7cc4a9172ffc6b34fd4f3d1",
+ "source": "da9ad4c313bf0193519ef0e5118569a2822cf9ce",
  "lots": [
   "commit",
-  "main.entry.spec.ts",
-  "fausses-vue.cjs",
+  "measure-cachee.test.cjs",
+  "fausses-croix.cjs",
   "croix.json"
  ],
- "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
+ "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
@@ -20,32 +20,47 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/main.entry.spec.ts",
-   "tools/aurora-speed/pass.test.cjs"
+   "tools/aurora-speed/measure-cachee.test.cjs"
   ],
   "fausses": [
    {
-    "id": "vue-1",
+    "id": "croix-1",
     "specs": [
-     "tools/aurora-speed/pass.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "a relative exe dir is made whole before the hidden desktop gets it",
-    "dit": "la fenêtre cachée jamais comptée comme vue"
+    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
+    "dit": "la première fenêtre vue, comme avant"
    },
    {
-    "id": "vue-2",
+    "id": "croix-2",
     "specs": [
-     "tools/aurora-speed/pass.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "a relative exe dir is made whole before the hidden desktop gets it",
-    "dit": "l’option donnée à toutes les sondes"
+    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
+    "dit": "une fenêtre cachée compte"
+   },
+   {
+    "id": "croix-3",
+    "specs": [
+     "tools/aurora-speed/measure-cachee.test.cjs"
+    ],
+    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
+    "dit": "une fenêtre tenue par une autre compte"
+   },
+   {
+    "id": "croix-4",
+    "specs": [
+     "tools/aurora-speed/measure-cachee.test.cjs"
+    ],
+    "tombe": "the launcher starts the program with its arguments, says when it left and with what code, then leaves",
+    "dit": "les fenêtres de Windows ne se lisent plus"
    }
   ],
   "formes": [
    "apps/electron-backend-e2e/src/croix-jetable.e2e.ts",
+   "tools/aurora-speed/cachee-lanceur.cjs",
    "tools/aurora-speed/measure-cachee.cjs",
-   "tools/aurora-speed/pass.sh",
-   "tools/aurora-speed/pass.test.cjs"
+   "tools/aurora-speed/measure-cachee.test.cjs"
   ]
  }
 }

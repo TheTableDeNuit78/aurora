@@ -308,7 +308,6 @@ test(
                     ' --mute-audio --enable-automation'
                 );
                 assert.equal(/enable-automation/.test(line), skips, line);
-                assert.doesNotMatch(line, /occluded/);
                 assert.equal(/sans l'intro/.test(r.out), skips, r.out);
                 return skips;
             };
@@ -318,15 +317,6 @@ test(
             assert.equal(
                 skipsIntro(10, { ...gestures, SPEED_INTRO: '1' }),
                 false
-            );
-            // Aurora hidden by its cross: its window counts as seen on the hidden desktop, for this probe alone (skipsIntro looks at the others)
-            const hidden = { SPEED_PROBE: 'measure-cachee.cjs' };
-            write(s.speed, hidden.SPEED_PROBE, MEASURE);
-            const seen = s.pass(11, { BUREAU_TRACE: trace, ...hidden });
-            assert.equal(seen.code, 0, seen.out);
-            assert.match(
-                fs.readFileSync(trace, 'utf8').split(/\r?\n/)[1].trim(),
-                / --mute-audio --disable-backgrounding-occluded-windows$/
             );
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });

@@ -161,12 +161,6 @@ if [ "${SPEED_INTRO:-0}" != 1 ]; then
             ;;
     esac
 fi
-# The window counted as seen (window 3, 25 Dec 2026, 5-ROUVRIR-AURORA-CACHEE-F3): on the hidden desktop Chromium takes it for covered from the start,
-# and a page is never told « hidden » before its window has been seen once (window-visibility.e2e.ts). The pass of 07:19 closed it by its cross and
-# waited for a page that still said « visible ». With this switch a covered window counts as seen, a hidden one does not. This probe alone: the others
-# never hide the window, and their ceilings were set without it.
-VUE=""
-[ "${SPEED_PROBE:-}" = measure-cachee.cjs ] && VUE=" --disable-backgrounding-occluded-windows"
 EW=$(cygpath -w "$E")
 # The exe at the priority of Hugo's own (window 1, 25 Dec 2026, 5-MESURES-APP-EN-PRIORITE-BASSE-F1): every command of a window goes below normal
 # (priorite-basse.sh) and its children inherit it, the exe's main process with them — the base, the answers to the page —, on a par with the small
@@ -178,7 +172,7 @@ if [ "${PASS_BASSE:-0}" != 1 ] && [[ $BASSE =~ ^[1-9][0-9]*$ ]]; then CLASSE=(ni
     "${CLASSE[@]}" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
-        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO$VUE"
+        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
     echo "code $?"
 ) > "$OUT/exe-$N.txt" 2>&1 &
 EXE=$!

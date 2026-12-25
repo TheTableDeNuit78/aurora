@@ -1,8 +1,163 @@
+diff --git a/tools/aurora-speed/cachee-lanceur.cjs b/tools/aurora-speed/cachee-lanceur.cjs
+index 2129a0df..a8687872 100644
+--- a/tools/aurora-speed/cachee-lanceur.cjs
++++ b/tools/aurora-speed/cachee-lanceur.cjs
+@@ -3,96 +3,20 @@
+ // inherits its parent's desktop), Chromium finds the Aurora already open on its own desktop only, and a window is only reached from its desktop.
+ //   node cachee-lanceur.cjs <port> <the program> [its arguments…]
+ //   GET /       : { pret }
+-//   GET /croix  : the program's window closed by its cross (WM_CLOSE, what the cross sends) — { code }: 0 done, 2 not one window alone (with the ones
+-//                 seen), 3 refused, 4 the windows could not be read
++//   GET /croix  : the program's window closed by its cross (WM_CLOSE, what the cross sends) — { code }: 0 done, 2 not one window alone, 3 refused
+ //   GET /go     : the program started once more, answered when it has left — { t0, fin, code }
+ //   GET /fin    : leaves
+ const http = require('node:http');
+ const path = require('node:path');
+-const { execFile, spawn } = require('node:child_process');
++const { spawn } = require('node:child_process');
+ 
+-const USER32 = `Add-Type -TypeDefinition @'
+-using System;
+-using System.Runtime.InteropServices;
+-using System.Text;
+-public static class Fenetres {
+-    delegate bool Une(IntPtr h, IntPtr l);
+-    [DllImport("user32.dll")] static extern bool EnumWindows(Une une, IntPtr l);
+-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+-    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint quoi);
+-    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder t, int n);
+-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+-    public static string Toutes() {
+-        var r = new StringBuilder();
+-        EnumWindows((h, l) => {
+-            uint pid; GetWindowThreadProcessId(h, out pid);
+-            var c = new StringBuilder(256); GetClassName(h, c, 256);
+-            r.Append(h.ToInt64()).Append(' ').Append(pid).Append(IsWindowVisible(h) ? " vue " : " non ").Append(GetWindow(h, 4).ToInt64()).Append(' ').Append(c).Append('\\n');
+-            return true;
+-        }, IntPtr.Zero);
+-        return r.ToString();
+-    }
+-}
+-'@
+-`;
+-
+-/** Every window of this desktop, topmost first, out of « number, process, vue or non, owner, class » a line. */
+-function lireFenetres(texte) {
+-    return texte
+-        .split(/\r?\n/)
+-        .map((ligne) => /^(\d+) (\d+) (vue|non) (\d+) (.+)$/.exec(ligne.trim()))
+-        .filter(Boolean)
+-        .map(([, h, pid, vue, de, classe]) => ({
+-            h,
+-            pid: Number(pid),
+-            vue: vue === 'vue',
+-            de,
+-            classe,
+-        }));
+-}
+-
+-/**
+- * The program's own window, Chromium's; null when it is not one alone. Not Process.CloseMainWindow: it closes the first window seen, and Windows 11
+- * adds its own to the program's, above it (« UAC Input Indicator », 25 Dec 2026, 07:50): the cross went to them, Aurora stayed open.
+- */
+-function fenetreDuProgramme(fenetres) {
+-    const siennes = fenetres.filter(
+-        (f) => f.classe === 'Chrome_WidgetWin_1' && f.vue && f.de === '0'
+-    );
+-    return siennes.length === 1 ? siennes[0] : null;
+-}
+-
+-/** A PowerShell script, its code and what it printed; stopped after 20 s. */
+-function powershell(script) {
+-    const encode = Buffer.from(script, 'utf16le').toString('base64');
+-    return new Promise((ok) =>
+-        execFile(
+-            'powershell.exe',
+-            ['-NoProfile', '-EncodedCommand', encode],
+-            { windowsHide: true, timeout: 20000 },
+-            (erreur, texte) =>
+-                ok({ code: erreur ? erreur.code || 1 : 0, texte })
+-        )
+-    );
+-}
+-
+-/** The cross of the program called `nom`. */
+-async function fermerParLaCroix(nom) {
+-    const lu = await powershell(
+-        `$ErrorActionPreference = 'Stop'; ${USER32}[Fenetres]::Toutes(); 'pids ' + (@(Get-Process -Name '${nom.replace(/'/g, "''")}' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ' ')`
+-    );
+-    const pids = /^pids ?(.*?)\r?$/m.exec(lu.texte);
+-    if (lu.code !== 0 || !pids) return { code: 4, lu: lu.code };
+-    const lesPids = pids[1].split(' ').filter(Boolean).map(Number);
+-    const vues = lireFenetres(lu.texte).filter((f) => lesPids.includes(f.pid));
+-    const elle = fenetreDuProgramme(vues);
+-    if (!elle) return { code: 2, vues };
+-    const { code } = await powershell(
+-        `${USER32}if (-not [Fenetres]::PostMessage([IntPtr]${elle.h}, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)) { exit 3 }`
+-    );
+-    return { code };
+-}
++const [port, programme, ...options] = process.argv.slice(2);
++const NOM = path.basename(programme).replace(/\.exe$/i, '');
++const CROIX = [
++    `$f = @(Get-Process -Name '${NOM.replace(/'/g, "''")}' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })`,
++    'if ($f.Count -ne 1) { exit 2 }',
++    'if (-not $f[0].CloseMainWindow()) { exit 3 }',
++].join('; ');
+ 
+ /** Starts a program, answers when it has left; stopped after 20 s. */
+ function lancer(quoi, args) {
+@@ -112,23 +36,24 @@ function lancer(quoi, args) {
+     });
+ }
+ 
+-function servir([port, programme, ...options]) {
+-    const nom = path.basename(programme).replace(/\.exe$/i, '');
+-    const serveur = http.createServer(async (req, res) => {
+-        if (req.url === '/fin') {
+-            res.end('{}');
+-            setTimeout(() => process.exit(0), 100);
+-        } else if (req.url === '/go')
+-            res.end(JSON.stringify(await lancer(programme, options)));
+-        else if (req.url === '/croix')
+-            res.end(JSON.stringify(await fermerParLaCroix(nom)));
+-        else res.end('{"pret":true}');
+-    });
+-    serveur.listen(Number(port), '127.0.0.1');
+-    // Never left behind a measure that was cut.
+-    setTimeout(() => process.exit(3), 5 * 60000).unref();
+-}
+-
+-module.exports = { fenetreDuProgramme, lireFenetres };
+-
+-if (require.main === module) servir(process.argv.slice(2));
++const serveur = http.createServer(async (req, res) => {
++    if (req.url === '/fin') {
++        res.end('{}');
++        setTimeout(() => process.exit(0), 100);
++    } else if (req.url === '/go')
++        res.end(JSON.stringify(await lancer(programme, options)));
++    else if (req.url === '/croix')
++        res.end(
++            JSON.stringify(
++                await lancer('powershell.exe', [
++                    '-NoProfile',
++                    '-Command',
++                    CROIX,
++                ])
++            )
++        );
++    else res.end('{"pret":true}');
++});
++serveur.listen(Number(port), '127.0.0.1');
++// Never left behind a measure that was cut.
++setTimeout(() => process.exit(3), 5 * 60000).unref();
 diff --git a/tools/aurora-speed/measure-cachee.cjs b/tools/aurora-speed/measure-cachee.cjs
-index 3813489c..0f7f702c 100644
+index f5fb095c..0f7f702c 100644
 --- a/tools/aurora-speed/measure-cachee.cjs
 +++ b/tools/aurora-speed/measure-cachee.cjs
-@@ -7,12 +7,10 @@
+@@ -7,11 +7,10 @@
  //   fini    : the second program has left (nobody waits for it).
  // Two steps, « aurora-rouverte »: tour 1 the first reopening of the pass (the program's files may be cold), tour 2 the middle of the others.
  // The witness, the Settings page, is opened first: nothing of this in its click. No film, no provider.
@@ -11,63 +166,62 @@ index 3813489c..0f7f702c 100644
  //   - Playwright holds every page it drives « visible » (Emulation.setFocusEmulationEnabled): a hidden window would never be seen. Its own
  //     session must let go; ours cannot undo it (apps/electron-backend-e2e/src/real-window-state.fixture.ts);
 -//   - window.close() is not the cross: the page plays its own end first, and says « hidden » ever after. The cross sends WM_CLOSE to the window;
--//   - on the hidden desktop the page is never told « hidden », its window never seen for real: pass.sh starts this probe's exe with a covered window
--//     counted as seen.
+-//   - the program's first window is not always Aurora's: Windows 11 adds its own (« UAC Input Indicator »). The launcher takes Chromium's.
 +//   - window.close() is not the cross: the page plays its own end first, and says « hidden » ever after. The cross sends WM_CLOSE to the window.
  //   node measure-cachee.cjs <port> <out.json> [--sans-animations]     (called by pass.sh; SPEED_WINDOW, AURORA_MAIN and CACHEE_EXE set)
  const fs = require('node:fs');
  const http = require('node:http');
-diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
-index dbe6408c..3a0bd274 100644
---- a/tools/aurora-speed/pass.sh
-+++ b/tools/aurora-speed/pass.sh
-@@ -161,12 +161,6 @@ if [ "${SPEED_INTRO:-0}" != 1 ]; then
-             ;;
-     esac
- fi
--# The window counted as seen (window 3, 25 Dec 2026, 5-ROUVRIR-AURORA-CACHEE-F3): on the hidden desktop Chromium takes it for covered from the start,
--# and a page is never told « hidden » before its window has been seen once (window-visibility.e2e.ts). The pass of 07:19 closed it by its cross and
--# waited for a page that still said « visible ». With this switch a covered window counts as seen, a hidden one does not. This probe alone: the others
--# never hide the window, and their ceilings were set without it.
--VUE=""
--[ "${SPEED_PROBE:-}" = measure-cachee.cjs ] && VUE=" --disable-backgrounding-occluded-windows"
- EW=$(cygpath -w "$E")
- # The exe at the priority of Hugo's own (window 1, 25 Dec 2026, 5-MESURES-APP-EN-PRIORITE-BASSE-F1): every command of a window goes below normal
- # (priorite-basse.sh) and its children inherit it, the exe's main process with them — the base, the answers to the page —, on a par with the small
-@@ -178,7 +172,7 @@ if [ "${PASS_BASSE:-0}" != 1 ] && [[ $BASSE =~ ^[1-9][0-9]*$ ]]; then CLASSE=(ni
-     "${CLASSE[@]}" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
-         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
-         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
--        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO$VUE"
-+        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
-     echo "code $?"
- ) > "$OUT/exe-$N.txt" 2>&1 &
- EXE=$!
-diff --git a/tools/aurora-speed/pass.test.cjs b/tools/aurora-speed/pass.test.cjs
-index d1055bb2..e1402182 100644
---- a/tools/aurora-speed/pass.test.cjs
-+++ b/tools/aurora-speed/pass.test.cjs
-@@ -308,7 +308,6 @@ test(
-                     ' --mute-audio --enable-automation'
-                 );
-                 assert.equal(/enable-automation/.test(line), skips, line);
--                assert.doesNotMatch(line, /occluded/);
-                 assert.equal(/sans l'intro/.test(r.out), skips, r.out);
-                 return skips;
-             };
-@@ -319,15 +318,6 @@ test(
-                 skipsIntro(10, { ...gestures, SPEED_INTRO: '1' }),
-                 false
-             );
--            // Aurora hidden by its cross: its window counts as seen on the hidden desktop, for this probe alone (skipsIntro looks at the others)
--            const hidden = { SPEED_PROBE: 'measure-cachee.cjs' };
--            write(s.speed, hidden.SPEED_PROBE, MEASURE);
--            const seen = s.pass(11, { BUREAU_TRACE: trace, ...hidden });
--            assert.equal(seen.code, 0, seen.out);
--            assert.match(
--                fs.readFileSync(trace, 'utf8').split(/\r?\n/)[1].trim(),
--                / --mute-audio --disable-backgrounding-occluded-windows$/
--            );
-             // a dir that does not exist: nothing launched
-             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
-             assert.equal(q.code, 2, q.out);
+diff --git a/tools/aurora-speed/measure-cachee.test.cjs b/tools/aurora-speed/measure-cachee.test.cjs
+index 47f04722..02c04147 100644
+--- a/tools/aurora-speed/measure-cachee.test.cjs
++++ b/tools/aurora-speed/measure-cachee.test.cjs
+@@ -11,7 +11,6 @@ const {
+     enEtapes,
+     lireReouverture,
+ } = require('./measure-cachee.cjs');
+-const { fenetreDuProgramme, lireFenetres } = require('./cachee-lanceur.cjs');
+ 
+ const geste = (fois, image) => ({
+     fois,
+@@ -70,27 +69,6 @@ test('a reopening counts from the second program, and only one that did its work
+     );
+ });
+ 
+-test('the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one', () => {
+-    // Read on Hugo's PC, 25 Dec 2026, 07:50, topmost first: Process.CloseMainWindow closed the first of them, and Aurora stayed open
+-    const lues = lireFenetres(
+-        [
+-            '426836666 42372 vue 0 UAC_InputIndicatorOverlayWnd',
+-            '285804800 42372 vue 0 UAC Input Indicator',
+-            '899156012 42372 vue 0 Chrome_WidgetWin_1',
+-            '',
+-        ].join('\r\n')
+-    );
+-    assert.equal(lues.length, 3);
+-    assert.equal(fenetreDuProgramme(lues)?.h, '899156012');
+-    const autre = (vue, de) =>
+-        lireFenetres(`7 42372 ${vue} ${de} Chrome_WidgetWin_1`)[0];
+-    for (const f of [autre('non', '0'), autre('vue', '899156012')])
+-        assert.equal(fenetreDuProgramme([f, ...lues])?.h, '899156012');
+-    // Two of them, or none: nothing is closed at random
+-    assert.equal(fenetreDuProgramme([autre('vue', '0'), ...lues]), null);
+-    assert.equal(fenetreDuProgramme(lues.slice(0, 2)), null);
+-});
+-
+ test('the launcher starts the program with its arguments, says when it left and with what code, then leaves', async () => {
+     const port = await new Promise((ok) => {
+         const s = net.createServer().listen(0, '127.0.0.1', () => {
+@@ -123,13 +101,6 @@ test('the launcher starts the program with its arguments, says when it left and
+         assert.equal(lu.code, 7);
+         assert.ok(lu.t0 >= avant && lu.t0 <= Date.now(), `${lu.t0}`);
+         assert.ok(lu.fin - lu.t0 >= 300, `${lu.fin - lu.t0}`);
+-        // node has no window of its own: the windows are read, and none is closed (elsewhere than Windows, they cannot be read)
+-        const croix = await demander('/croix');
+-        assert.equal(
+-            croix.code,
+-            process.platform === 'win32' ? 2 : 4,
+-            JSON.stringify(croix)
+-        );
+         await demander('/fin');
+         assert.equal(await parti, 0);
+     } finally {

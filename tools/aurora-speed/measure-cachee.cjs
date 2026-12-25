@@ -11,8 +11,7 @@
 //   - Playwright holds every page it drives « visible » (Emulation.setFocusEmulationEnabled): a hidden window would never be seen. Its own
 //     session must let go; ours cannot undo it (apps/electron-backend-e2e/src/real-window-state.fixture.ts);
 //   - window.close() is not the cross: the page plays its own end first, and says « hidden » ever after. The cross sends WM_CLOSE to the window;
-//   - on the hidden desktop the page is never told « hidden », its window never seen for real: pass.sh starts this probe's exe with a covered window
-//     counted as seen.
+//   - the program's first window is not always Aurora's: Windows 11 adds its own (« UAC Input Indicator »). The launcher takes Chromium's.
 //   node measure-cachee.cjs <port> <out.json> [--sans-animations]     (called by pass.sh; SPEED_WINDOW, AURORA_MAIN and CACHEE_EXE set)
 const fs = require('node:fs');
 const http = require('node:http');

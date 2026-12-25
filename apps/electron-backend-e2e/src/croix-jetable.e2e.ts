@@ -27,7 +27,6 @@ const ELECTRON = require('electron') as unknown as string;
 const CDP = 9340;
 const LANCEUR = 9399;
 const FOIS = 2;
-const VUE = '--disable-backgrounding-occluded-windows';
 // notes/mesures-hooks/bureau-cache.ps1, the hidden desktop of the PC's measures, its notes left out.
 const BUREAU_CACHE =
     'param(\n    [Parameter(Mandatory = $true)] [string] $Ligne,\n    [Parameter(Mandatory = $true)] [string] $Dossier,\n    [string] $Bureau = \'aurora-e2e\'\n)\n$ErrorActionPreference = \'Stop\'\n$Dossier = (Resolve-Path -LiteralPath $Dossier).ProviderPath\n\nAdd-Type -TypeDefinition @\'\nusing System;\nusing System.Runtime.InteropServices;\npublic static class BureauCache {\n    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]\n    public static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr devmode, int flags, uint access, IntPtr sa);\n    [DllImport("user32.dll", SetLastError = true)]\n    public static extern bool CloseDesktop(IntPtr desktop);\n    [DllImport("user32.dll")]\n    public static extern IntPtr GetForegroundWindow();\n    [DllImport("user32.dll")]\n    public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);\n    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]\n    public struct STARTUPINFO {\n        public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;\n        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;\n        public short wShowWindow, cbReserved2;\n        public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;\n    }\n    [StructLayout(LayoutKind.Sequential)]\n    public struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }\n    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]\n    public static extern bool CreateProcess(string app, string cmd, IntPtr pa, IntPtr ta, bool inherit,\n        uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);\n    [DllImport("kernel32.dll")]\n    public static extern uint WaitForSingleObject(IntPtr handle, uint ms);\n    [DllImport("kernel32.dll")]\n    public static extern bool GetExitCodeProcess(IntPtr handle, out uint code);\n    [DllImport("kernel32.dll")]\n    public static extern bool CloseHandle(IntPtr handle);\n    public static uint ForegroundPid() {\n        uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid;\n    }\n    public static int Lancer(string commande, string dossier, string bureau, out PROCESS_INFORMATION pi) {\n        STARTUPINFO si = new STARTUPINFO();\n        si.cb = Marshal.SizeOf(typeof(STARTUPINFO));\n        si.lpDesktop = bureau;\n        bool ok = CreateProcess(null, commande, IntPtr.Zero, IntPtr.Zero, false,\n            0x08000000 /* CREATE_NO_WINDOW */, IntPtr.Zero, dossier, ref si, out pi);\n        return ok ? 0 : Marshal.GetLastWin32Error();\n    }\n}\n\'@\n\nfunction NomDuPremierPlan {\n    $id = [BureauCache]::ForegroundPid()\n    try { return (Get-Process -Id $id -ErrorAction Stop).ProcessName } catch { return "pid $id" }\n}\n\n$GENERIC_ALL = [uint32]\'0x10000000\'\n$desk = [BureauCache]::CreateDesktop($Bureau, [IntPtr]::Zero, [IntPtr]::Zero, 0, $GENERIC_ALL, [IntPtr]::Zero)\nif ($desk -eq [IntPtr]::Zero) {\n    throw "CreateDesktop a échoué : $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"\n}\n\n$pi = New-Object BureauCache+PROCESS_INFORMATION\n$commande = "$env:ComSpec /d /s /c `"$Ligne`""\n\n$avant = NomDuPremierPlan\n$erreur = [BureauCache]::Lancer($commande, $Dossier, "WinSta0\\$Bureau", [ref]$pi)\nif ($erreur -ne 0) {\n    [void][BureauCache]::CloseDesktop($desk)\n    throw "CreateProcess a échoué : $erreur (dossier [$Dossier], commande [$commande])"\n}\n\n$vus = @{}\n$vols = 0\n$debut = Get-Date\nwhile ([BureauCache]::WaitForSingleObject($pi.hProcess, 250) -ne 0) {\n    $nom = NomDuPremierPlan\n    $vus[$nom] = 1 + [int]$vus[$nom]\n    if ($nom -match \'^electron$\') { $vols++ }\n}\n$code = [uint32]0\n[void][BureauCache]::GetExitCodeProcess($pi.hProcess, [ref]$code)\n[void][BureauCache]::CloseHandle($pi.hThread)\n[void][BureauCache]::CloseHandle($pi.hProcess)\n[void][BureauCache]::CloseDesktop($desk)\n\n$duree = [int]((Get-Date) - $debut).TotalSeconds\n$releves = ($vus.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) x$($_.Value)" }) -join \', \'\nWrite-Output "bureau caché : code $code en $duree s ; premier plan avant : $avant ; relevés : $releves ; pris par electron : $vols"\nexit $code\n';
@@ -36,22 +35,13 @@ interface Cas {
     nom: string;
     bureauCache?: boolean;
     reglages?: boolean;
-    options?: string[];
-    jamaisCachee?: boolean;
 }
 const CAS: Cas[] = [
     { nom: 'connected from outside' },
-    { nom: 'connected from outside, the Settings before', reglages: true },
     {
-        nom: 'on a hidden desktop',
-        bureauCache: true,
-        jamaisCachee: true,
-    },
-    {
-        nom: 'on a hidden desktop, the Settings before, a covered window counted as seen',
+        nom: 'on a hidden desktop, the Settings before',
         bureauCache: true,
         reglages: true,
-        options: [VUE],
     },
 ];
 
@@ -91,7 +81,6 @@ for (const [rang, cas] of CAS.entries()) {
             ...buildElectronLaunchArgs([
                 `--remote-debugging-port=${CDP}`,
                 '--mute-audio',
-                ...(cas.options ?? []),
             ]),
         ]);
         const demander = demanderA(LANCEUR);
@@ -143,13 +132,8 @@ for (const [rang, cas] of CAS.entries()) {
             console.log(
                 `\n::notice title=CROIX ${rang + 1}::${JSON.stringify({ cas: cas.nom, erreur: lu.erreur, etat, gestes: lu.gestes })}`
             );
-            if (cas.jamaisCachee) {
-                expect(lu.erreur).toContain('la fenêtre cachée par la croix');
-                expect(etat).toBe('visible');
-            } else {
-                expect(lu.erreur).toBeNull();
-                expect(lu.gestes).toHaveLength(FOIS);
-            }
+            expect(lu.erreur).toBeNull();
+            expect(lu.gestes).toHaveLength(FOIS);
         } finally {
             await demander('/fin', 2000).catch(() => undefined);
             const session = await nav
