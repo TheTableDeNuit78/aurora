@@ -31,6 +31,8 @@ const SHORT = 266;
 
 /** `cuts`: a page cut short takes its offset with it, as a browser's does. */
 const layout = { columns: 4, hidden: false, cuts: false };
+/** How many cards were on the page each time a card's height was asked. */
+let laidOut: number[] = [];
 
 /** A page's own words for an empty list, as the catalog's showcase gives. */
 @Component({ template: '<ng-template #own>Rien</ng-template>' })
@@ -224,6 +226,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.columns = 4;
         layout.hidden = false;
         layout.cuts = false;
+        laidOut = [];
         FakeResizeObserver.all = [];
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
@@ -267,6 +270,7 @@ describe('GridListComponent, the rows near the screen', () => {
             'offsetHeight',
             'get'
         ).mockImplementation(function (this: HTMLElement) {
+            if (this.tagName === 'MAT-CARD') laidOut.push(cards().length);
             return this.tagName === 'MAT-CARD' && !layout.hidden ? LONG : 0;
         });
     });
@@ -298,7 +302,17 @@ describe('GridListComponent, the rows near the screen', () => {
 
     it('keeps the cards still there as the rows change', async () => {
         await open(movies(300, 11_000));
+        const asked = jest.spyOn(Element.prototype, 'querySelectorAll');
         await scrollTo(OFFSET + 3000);
+        // The page asks for it each time the wheel stops.
+        expect(fixture.componentInstance.topTitle.anchor()).not.toBeNull();
+        // Read by the grid's own children: a selector walks through every
+        // card, inside too, at each step of the wheel.
+        const bySelector = asked.mock.calls.filter(([what]) =>
+            what.includes('mat-card')
+        );
+        asked.mockRestore();
+        expect(bySelector).toEqual([]);
         const before = cards();
         const [last] = before.slice(-1);
         const place = places().at(-1);
@@ -476,6 +490,7 @@ describe('GridListComponent, the rows near the screen', () => {
         await scrollTo(left);
         const shown = topOf(160);
         const made = jest.spyOn(document, 'createElement');
+        laidOut = [];
 
         await comeBack(list, () =>
             fixture.componentInstance.restoreScrollPosition(left)
@@ -489,6 +504,10 @@ describe('GridListComponent, the rows near the screen', () => {
         // Never the top of the list first: one card to know the columns.
         const built = made.mock.calls.filter(([tag]) => tag === 'mat-card');
         expect(built.length).toBeLessThan(46);
+        // Nor the whole page laid out for that one card: the columns are the
+        // last page's, read again with the rows.
+        expect(laidOut.length).toBeGreaterThan(0);
+        expect(Math.min(...laidOut)).toBeGreaterThan(1);
     });
 
     it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {
@@ -520,6 +539,17 @@ describe('GridListComponent, the rows near the screen', () => {
                 fromLine: 0,
             })
         ).toBe(false);
+
+        // Other columns than the last page's (the list's column shut since):
+        // the title on the line all the same, its row whole.
+        layout.columns = 5;
+        await comeBack(list, () => {
+            if (anchor) fixture.componentInstance.topTitle.restore(anchor);
+        });
+        await render();
+        expect(topOf(place)).toBe(LINE);
+        expect(places()[0] % 5).toBe(0);
+        expect(cards().length).toBeLessThan(60);
     });
 
     it('keeps the title at the top when the cards take another size', async () => {
@@ -620,6 +650,10 @@ describe('GridListComponent, the rows near the screen', () => {
     });
 
     it('draws every card on a hidden page, then the near rows once shown', async () => {
+        // The layout of a page before it, known already, changes nothing.
+        await open(movies(120, 32_000));
+        fixture.destroy();
+        TestBed.resetTestingModule();
         layout.hidden = true;
         await open(movies(120, 19_000));
         expect(cards()).toHaveLength(120);

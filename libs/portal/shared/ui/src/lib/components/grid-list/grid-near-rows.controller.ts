@@ -14,7 +14,6 @@ import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
     drawnGridRows,
-    gridCards,
     gridItemKey,
     gridOffsetIn,
     gridRowAt,
@@ -25,10 +24,12 @@ import {
     gridRowTops,
     gridSpacers,
     isTouchPage,
+    LastGridLayout,
     nearGridRows,
     sameGridRows,
     sameGridRowsLayout,
 } from './grid-near-rows';
+import { gridCards } from './grid-window';
 import { createGridWindow, GridWindowView } from './grid-window.controller';
 
 /**
@@ -72,6 +73,8 @@ export interface GridRowsView<T> extends Omit<
 
 /** Every page's rows: Films and Series come back as tall as they were. */
 const heights = new GridRowHeights();
+/** The layout they were last drawn in, for the next page to start from. */
+const lastLayout = new LastGridLayout();
 
 const itemOf = <T>(cell: T | GridCell<T>): T =>
     cell instanceof GridCell ? cell.item : cell;
@@ -144,6 +147,8 @@ export function createGridRows<T extends object>(
     /** Counts the rows that joined it at rest: the range is read again. */
     const joined = signal(0);
     const measured = new MeasuredCards();
+    /** The layout is the last page's: this one's is not read yet. */
+    let guessed = false;
 
     const tops = computed(() => {
         const drawn = layout();
@@ -228,9 +233,13 @@ export function createGridRows<T extends object>(
         const seen = measured.read(host, grid, drawn.cells, layout()?.look);
         if (!seen) {
             // Hidden before its first measure; hidden later, it stays as is.
+            if (guessed) layout.set(null);
+            guessed = false;
             if (!layout()) whole.set(true);
             return null;
         }
+        guessed = false;
+        lastLayout.keep(host, seen.layout);
         const { look, columns } = seen.layout;
         const count = drawn.items.length;
         let news = false;
@@ -313,6 +322,16 @@ export function createGridRows<T extends object>(
         if (!sameGridRows(drawn.window, range())) draw();
     };
 
+    /** The last page's layout, for one card drawn on a page made anew. */
+    const guess = (): GridRowsLayout | null => {
+        const oneCard =
+            drawn.items.length > 1 && drawn.window.parts[0].end === 1;
+        if (layout() || whole() || suspended() || !oneCard) return null;
+        const last = gridElement() && lastLayout.take(host);
+        guessed = !!last;
+        return last;
+    };
+
     /**
      * Reads the grid as drawn. In another layout than before (a cover size,
      * the list view, a wider window), the rows not drawn are elsewhere: the
@@ -322,9 +341,9 @@ export function createGridRows<T extends object>(
         untracked(() => {
             if (destroyRef.destroyed || !near()) return;
             if (held) rest.ask();
-            const seen = read();
-            if (!seen) return;
             const before = layout();
+            const seen = guess() ?? read();
+            if (!seen) return;
             if (!before) {
                 // Asked for on a list already down the page (the account's
                 // strip gone, Films takes its showcase): with one card drawn

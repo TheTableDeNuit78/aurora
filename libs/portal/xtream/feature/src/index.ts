@@ -4,7 +4,6 @@ export * from './lib/category-management-dialog/category-management-dialog.compo
 export * from './lib/live-stream-layout/live-stream-layout.component';
 export {
     barPageLoaders,
-    drawGridAhead,
     keepNewTitlesReady,
     loadBarPages,
 } from './lib/load-bar-pages';

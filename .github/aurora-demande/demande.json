@@ -1,44 +1,145 @@
 {
- "source": "b1673af3229d9063a730f4041dc41c0556929cef",
+ "source": "7d21238aa8669549b9b13faf1050dca0e6856f32",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
+  "lot-grille.json",
+  "fausses-grille.cjs",
   "ab.json"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-films-ouvrir-souris.png",
+    "ab-films-retour-autre-langue.png",
     "ab-panne.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-films-fiche-quitter.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-preuve-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
    "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-cover-sizes.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-search-elsewhere.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-memory.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-view-options.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "grille-1",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
+    "dit": "toute la page mise en forme pour une carte (la cause)"
+   },
+   {
+    "id": "grille-2",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "moves nothing at the top of the page when the columns change",
+    "dit": "la disposition d’avant jamais relue"
+   },
+   {
+    "id": "grille-3",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "draws every card on a hidden page, then the near rows once shown",
+    "dit": "une page cachée garde la disposition d’avant"
+   }
+  ],
   "formes": []
  }
 }
