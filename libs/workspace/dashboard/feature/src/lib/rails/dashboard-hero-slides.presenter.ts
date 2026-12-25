@@ -70,7 +70,6 @@ import {
 } from './dashboard-hero-slide-fields';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
-import { vitrineWay } from './dashboard-hero-ab';
 import { injectDashboardHeroStills } from './dashboard-hero-still';
 import {
     dashboardHeroWideCandidates,
@@ -117,7 +116,6 @@ export class DashboardHeroSlidesPresenter {
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
-    private readonly asBefore = vitrineWay() === 'V0';
     /** And the first title's kept drawn: the next visit decodes nothing for it. */
     private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
         this.postersOnly() || this.slides().length < this.sources().length
@@ -331,9 +329,7 @@ export class DashboardHeroSlidesPresenter {
                 const failed = this.failedImages();
                 const urls = this.sources()
                     .map((source) =>
-                        (this.asBefore
-                            ? dashboardHeroWideCandidates
-                            : dashboardHeroWideImages)(
+                        dashboardHeroWideImages(
                             source.item,
                             this.extrasFor(source.item),
                             this.screenPixels
@@ -374,7 +370,7 @@ export class DashboardHeroSlidesPresenter {
      */
     private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
         const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        if (textless && (this.asBefore || !this.decodeFirst)) {
+        if (textless && !this.decodeFirst) {
             this.images.prepare(textless);
         }
     }

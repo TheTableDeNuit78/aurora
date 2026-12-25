@@ -13,7 +13,7 @@ import { TMDB_POSTER_SIZE } from '@iptvnator/shared/tmdb';
  * `hebergeurs-morts.ts` had met the same dead address).
  */
 const TMDB_IMAGE =
-    /^(https?:\/\/(?:image\.tmdb\.org|127\.0\.0\.1:\d+)\/t\/p\/)([^/?#]+)(\/[^/?#]{2,})?\/?([?#].*)?$/i;
+    /^(https?:\/\/image\.tmdb\.org\/t\/p\/)([^/?#]+)(\/[^/?#]{2,})?\/?([?#].*)?$/i;
 
 /** Whether TMDB serves this picture. */
 export const isTmdbImage = (url: string) => TMDB_IMAGE.test(url);

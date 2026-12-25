@@ -1,56 +1,38 @@
 {
- "source": "1f2ee57c266ef567dd6aec36234a36faf9e468a3",
+ "source": "23a6e41eaedc76cb6c644ab32b5e0ffcfcdb82bf",
  "lots": [
   "commit",
-  "dashboard-hero-slides.utils.spec.ts",
-  "ab.json"
+  "fausses-v3-accueil.cjs"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "vitrine-carte-V0.png",
-    "vitrine-carte-V2.png",
-    "vitrine-carte-V3.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-sans-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "vitrine-sans-V0.png",
-    "vitrine-sans-V2.png",
-    "vitrine-sans-V3.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "vitrine-accueil-1",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+    ],
+    "tombe": "leaves the home page showing its wide images at once, drawing none for later",
+    "dit": "l'Accueil garde aussi ses images, pour rien"
+   }
+  ],
+  "formes": [
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-images.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.utils.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.ts"
+  ]
  }
 }
