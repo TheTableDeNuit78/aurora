@@ -259,10 +259,13 @@ export async function mesurerLesTuiles(
                 const ici = globalThis as {
                     __f8ordre?: number;
                     __f8oublier?: () => void;
+                    __f5tuiles?: () => void;
                 };
-                if (!ici.__f8oublier)
+                if (!ici.__f8oublier || !ici.__f5tuiles)
                     throw new Error("rien n'oublie les réponses");
                 ici.__f8oublier();
+                // Direct reste ouvert : la page garde ce que ses tuiles ont dit.
+                ici.__f5tuiles();
                 ici.__f8ordre = n;
             }, ordre);
 
