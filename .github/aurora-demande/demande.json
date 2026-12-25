@@ -1,11 +1,11 @@
 {
- "source": "d544df2834994e00ba54eb70ceb75582b35e28ba",
+ "source": "648e22e78ed7f223acfd785c23ce4f97b40dbe0a",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "5214ef59798b8781dcb0f8c0e0b27013c4b3f899",
+ "base": "fc0d8182f6a87763ad0f42eb5ca537d103774104",
  "copie": null,
  "verts": [
   {
@@ -64,7 +64,9 @@
    "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.look.spec.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/xtream-open-catalogs.spec.ts"
   ],
   "fausses": [
    {
@@ -129,9 +131,15 @@
    "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.html",
    "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
    "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-own-films.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts"
+   "libs/portal/downloads/feature/src/lib/testing/offline-playback.cases.ts",
+   "libs/services/src/index.ts",
+   "libs/services/src/lib/downloads.service.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-sagas.service.ts",
+   "libs/services/src/lib/settled-downloads.ts"
   ]
  }
 }
