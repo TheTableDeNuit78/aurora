@@ -32,6 +32,8 @@ const RESULTATS = 'app-search-layout .results-container';
 // La Recherche a ses propres cartes (app-content-card), pas les mat-card de Films. Une chaîne ouvrirait le Direct chez le fournisseur : un titre, jamais elle.
 const RESULTAT = `${RESULTATS} .content-card__activation`;
 const RESULTAT_TITRE = `${RESULTATS} app-content-card:not(:has(.type-badge.live)) .content-card__activation`;
+// Un titre du catalogue, jamais une carte des groupes (favoris, téléchargements) : eux seuls partent avec « Sans ce que tu as caché »
+const TITRE_TROUVE = `${RESULTATS} [data-search-titles] app-content-card:not(:has(.type-badge.live)) .content-card__activation`;
 const MENU = '.mat-mdc-menu-panel';
 const RECENTE = T('recent-search');
 const CLE = 'data-catalog-focus-key';
@@ -55,6 +57,7 @@ const MENU_VU = T('catalog-card-watched');
 //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
 //     images (dans l'écran qui s'ouvre, une image au moins de chaque sorte se voit, et toutes celles qui se voient sont arrivées), partie (la carte retenue n'est plus dans la liste).
 // facultatif : absent de ce compte ou à cette taille de fenêtre, il se dit sans compter pour une erreur.
+// titreMasque : ce titre masqué juste avant le geste, puis rendu juste après, hors du temps mesuré.
 // egal : l'effet peut ne rien changer dans ses données (un tri qui rend la même liste) : « pareil », sans temps et sans erreur.
 const tri = (nom, valeur) => ({
     nom,
@@ -333,7 +336,7 @@ const TOUT = [
             ligne: 65,
             sur: 'app-search-layout .header-right mat-checkbox input',
             change: RESULTATS,
-            egal: true,
+            titreMasque: TITRE_TROUVE,
         },
         {
             nom: 'resultat-ouvrir',
@@ -1114,6 +1117,30 @@ function ouvrirMenu([sur, cle]) {
     throw new Error('aucune carte à toucher');
 }
 
+/** Le 1er de ces titres, masqué comme par le menu de sa carte (xtream-hidden-titles.service.ts, qui relit sa liste à cet évènement) ; rend la liste d'avant. */
+function masquerTitre(sel) {
+    const nom = document.querySelector(sel)?.getAttribute('aria-label');
+    if (!nom) throw new Error('aucun titre trouvé à masquer');
+    const avant = localStorage.getItem('aurora-hidden-titles');
+    localStorage.setItem(
+        'aurora-hidden-titles',
+        JSON.stringify([
+            ...JSON.parse(avant ?? '[]'),
+            { type: 'vod', name: nom },
+            { type: 'series', name: nom },
+        ])
+    );
+    dispatchEvent(new Event('aurora-lists-taken'));
+    return { avant };
+}
+
+/** La liste d'avant, rendue telle quelle : les gestes d'après voient les mêmes titres. */
+function rendreMasques({ avant }) {
+    if (avant === null) localStorage.removeItem('aurora-hidden-titles');
+    else localStorage.setItem('aurora-hidden-titles', avant);
+    dispatchEvent(new Event('aurora-lists-taken'));
+}
+
 /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
 async function aller(
     page,
@@ -1313,6 +1340,13 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     .catch(() => undefined);
                 await pause(500);
             }
+            // Sans titre à masquer, le geste le dit lui-même : rien ne change, une erreur
+            const masques =
+                e.titreMasque &&
+                (await page
+                    .evaluate(masquerTitre, e.titreMasque)
+                    .catch(() => null));
+            if (masques) await pause(700);
             // Sous le bord de la fenêtre : la page descend jusqu'à ce que le geste touche, hors du temps mesuré
             const amene =
                 !e.glisse &&
@@ -1340,6 +1374,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                         path: sortie.replace(/\.json$/, `-${e.geste}.png`),
                     })
                     .catch(() => undefined);
+            if (masques) await page.evaluate(rendreMasques, masques);
             await pause(500);
         }
     // La façon demandée est-elle bien celle qui a servi ? (toute grille de Films et de Séries)
@@ -1369,6 +1404,8 @@ module.exports = {
     descendre,
     amener,
     ouvrirMenu,
+    masquerTitre,
+    rendreMasques,
     suivreImages,
     direImages,
     glisser,

@@ -440,6 +440,7 @@ describe('download overlap resume', () => {
                 createTask({
                     filePath: '/downloads/movie.mp4',
                     resumeValidator: '"etag-1"',
+                    totalBytes: 250,
                 })
             );
             await waitForStatus(harness.set, 'failed');
@@ -452,7 +453,8 @@ describe('download overlap resume', () => {
                 expect.objectContaining({
                     bytesDownloaded: 200,
                     status: 'failed',
-                    totalBytes: null,
+                    // Forgotten, any other file could then take its place.
+                    totalBytes: 250,
                 })
             );
             expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
@@ -664,10 +666,7 @@ describe('download overlap resume', () => {
 
         try {
             harness.runtime.enqueueDownload(
-                createTask({
-                    filePath: '/downloads/movie.mp4',
-                    totalBytes: 300_016,
-                })
+                createTask({ filePath: '/downloads/movie.mp4' })
             );
             while (
                 harness.requestWithValidatedRedirects.mock.calls.length < 1
@@ -749,7 +748,8 @@ describe('download overlap resume', () => {
         harness.runtime.enqueueDownload(
             createTask({
                 filePath: '/downloads/movie.mp4',
-                totalBytes: 300_016,
+                // It grew since: its bytes prove it is the film, not its size.
+                totalBytes: 300_008,
             })
         );
         await waitForStatus(harness.set, 'completed');
@@ -1052,10 +1052,7 @@ describe('download overlap resume', () => {
         });
 
         harness.runtime.enqueueDownload(
-            createTask({
-                filePath: '/downloads/movie.mp4',
-                totalBytes: 300_016,
-            })
+            createTask({ filePath: '/downloads/movie.mp4' })
         );
         await waitForStatus(harness.set, 'completed');
 
@@ -1097,10 +1094,7 @@ describe('download overlap resume', () => {
         });
 
         harness.runtime.enqueueDownload(
-            createTask({
-                filePath: '/downloads/movie.mp4',
-                totalBytes: 300_016,
-            })
+            createTask({ filePath: '/downloads/movie.mp4' })
         );
         await waitForStatus(harness.set, 'completed');
 

@@ -1,200 +1,130 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-index f84a9c831..7bc18692d 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-@@ -6,7 +6,6 @@ import { Subject } from 'rxjs';
- import {
-     warmBarPages,
-     warmPlayerChunk,
--    warmPlayerPicture,
-     warmPlayerSound,
- } from './warm-player-chunk';
- 
-@@ -66,19 +65,14 @@ describe('warmPlayerChunk', () => {
- 
-     // 5-FILM-1ER-LANCE-PLUS-LENT-F7: the first film waited for Chromium to
-     // start the process that plays sound (inline-player-close.e2e.ts sees it).
--    describe('the sound and the picture of the first film', () => {
-+    describe('the sound of the first film', () => {
-         const play = jest.spyOn(HTMLMediaElement.prototype, 'play');
-         const load = jest.spyOn(HTMLMediaElement.prototype, 'load');
-         const create = jest.spyOn(document, 'createElement');
--        const made = <T extends HTMLMediaElement>(kind: new () => T) =>
-+        const sounds = () =>
-             create.mock.results
--                .map(({ value }) => value as unknown)
--                .filter((element): element is T => element instanceof kind);
--        const shell = () =>
--            readFileSync(
--                join(__dirname, 'workspace-shell.component.ts'),
--                'utf8'
--            );
-+                .map(({ value }) => value as HTMLElement)
-+                .filter((made) => made instanceof HTMLAudioElement);
- 
-         beforeEach(() => {
-             play.mockReset().mockResolvedValue(undefined);
-@@ -90,10 +84,10 @@ describe('warmPlayerChunk', () => {
-             for (const spy of [play, load, create]) spy.mockRestore();
-         });
- 
--        function warm(ahead = warmPlayerSound) {
-+        function warm() {
-             const events = new Subject<unknown>();
-             const scheduled: Array<() => void> = [];
--            ahead(
-+            warmPlayerSound(
-                 { events, navigated: false } as unknown as Router,
-                 document,
-                 (run) => scheduled.push(run)
-@@ -106,10 +100,10 @@ describe('warmPlayerChunk', () => {
-             Object.assign(window, { electron: {} });
-             const scheduled = warm();
-             expect(scheduled).toHaveLength(1);
--            expect(made(HTMLAudioElement)).toHaveLength(0);
-+            expect(sounds()).toHaveLength(0);
- 
-             scheduled[0]();
--            const [sound, ...others] = made(HTMLAudioElement);
-+            const [sound, ...others] = sounds() as HTMLAudioElement[];
-             expect(others).toEqual([]);
-             expect(sound.preload).toBe('auto');
-             expect(sound.isConnected).toBe(false);
-@@ -126,41 +120,17 @@ describe('warmPlayerChunk', () => {
-             expect(play).not.toHaveBeenCalled();
- 
-             // The workspace asks for it as it opens.
--            expect(shell()).toMatch(
--                /\n {8}warmPlayerSound\(router, inject\(DOCUMENT\)\);/
-+            const shell = readFileSync(
-+                join(__dirname, 'workspace-shell.component.ts'),
-+                'utf8'
-             );
--        });
--
--        it('starts the decoder at rest with a black picture, never shown, then let go', () => {
--            Object.assign(window, { electron: {} });
--            const scheduled = warm(warmPlayerPicture);
--            expect(scheduled).toHaveLength(1);
--            expect(made(HTMLVideoElement)).toHaveLength(0);
--
--            scheduled[0]();
--            const [picture, ...others] = made(HTMLVideoElement);
--            expect(others).toEqual([]);
--            expect(picture.preload).toBe('auto');
--            expect(picture.muted).toBe(true);
--            expect(picture.isConnected).toBe(false);
--            // H.264, and 360 lines: under them, the processor decodes.
--            const mp4 = Buffer.from(picture.src.split('base64,')[1], 'base64');
--            const track = mp4.lastIndexOf('avc1');
--            expect(mp4.readUInt16BE(track + 28)).toBe(640);
--            expect(mp4.readUInt16BE(track + 30)).toBe(360);
--
--            picture.dispatchEvent(new Event('loadeddata'));
--            expect(picture.hasAttribute('src')).toBe(false);
--            expect(load).toHaveBeenCalledTimes(1);
--            expect(play).not.toHaveBeenCalled();
--            expect(shell()).toMatch(
--                /\n {8}warmPlayerPicture\(router, inject\(DOCUMENT\)\);/
-+            expect(shell).toMatch(
-+                /\n {8}warmPlayerSound\(router, inject\(DOCUMENT\)\);/
-             );
-         });
- 
-         it('is left to the browser on a phone', () => {
-             expect(warm()).toHaveLength(0);
--            expect(warm(warmPlayerPicture)).toHaveLength(0);
-         });
+diff --git a/apps/web/src/app/app.routes.spec.ts b/apps/web/src/app/app.routes.spec.ts
+index e5f27620c..716c2c63e 100644
+--- a/apps/web/src/app/app.routes.spec.ts
++++ b/apps/web/src/app/app.routes.spec.ts
+@@ -241,19 +241,6 @@ describe('app routes', () => {
+         }
      });
  
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-index d4af07fe9..f591ffd78 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-@@ -1,7 +1,6 @@
- import type { Injector } from '@angular/core';
- import { NavigationEnd, type Router } from '@angular/router';
- import { filter, take } from 'rxjs';
--import { BLACK_PICTURE } from './black-picture';
- 
- type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
- 
-@@ -46,50 +45,24 @@ const SILENCE = `data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
-  * (`audio_service.cc`), and gets a film's picture ready only after its sound
-  * (`renderer_impl.cc`): that first film waited for the process. So a silence
-  * is loaded at rest and never played: nothing is heard, no device is opened.
-+ * The PC only: on a phone, the browser plays sound by itself.
-  */
- export function warmPlayerSound(
-     router: Pick<Router, 'events' | 'navigated'>,
-     doc: Document,
-     schedule?: (run: () => void) => void
--): void {
--    const silence = () => doc.createElement('audio');
--    warmMedia(silence, SILENCE, 'canplaythrough', router, schedule);
--}
+-    // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): its sheets, and their
+-    // list, a tab of Downloads; never taken for the sheet of a download.
+-    it('opens the sheet of a file of the PC, and its list in Downloads', async () => {
+-        const { asked, router } = standInRouter();
 -
--/**
-- * Its picture the same way: the graphics card's decoder took 27 to 30 ms to
-- * get the first film of a session ready, 9 to 11 for the next one. A black
-- * picture, loaded at rest and never shown, starts it.
-- */
--export function warmPlayerPicture(
--    router: Pick<Router, 'events' | 'navigated'>,
--    doc: Document,
--    schedule?: (run: () => void) => void
--): void {
--    const black = () =>
--        Object.assign(doc.createElement('video'), { muted: true });
--    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, schedule);
--}
+-        await router.navigateByUrl('/workspace/downloads/files/serie-lost');
+-        expect(asked).toEqual(['page « downloads/files/:key »']);
 -
--/** The PC only: on a phone, the browser plays by itself. */
--function warmMedia(
--    create: () => HTMLMediaElement,
--    src: string,
--    ready: 'canplaythrough' | 'loadeddata',
--    router: Pick<Router, 'events' | 'navigated'>,
--    schedule?: (run: () => void) => void
- ): void {
-     if (!window.electron) return;
-     const load = async () => {
--        const media = create();
--        media.preload = 'auto';
--        // Ready: what it started is there, and stays without it.
-+        const sound = doc.createElement('audio');
-+        sound.preload = 'auto';
-+        // Ready: the process is there, and stays without this sound.
-         const drop = () => {
--            media.removeAttribute('src');
--            media.load();
-+            sound.removeAttribute('src');
-+            sound.load();
-         };
--        media.addEventListener(ready, drop, { once: true });
--        media.src = src;
-+        sound.addEventListener('canplaythrough', drop, { once: true });
-+        sound.src = SILENCE;
-     };
-     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
-     warmPlayerChunk(router, load, schedule);
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-index 804a57b79..4969b2d5b 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-@@ -45,7 +45,6 @@ import { WorkspaceShellHeaderService } from './services/workspace-shell-header.s
- import {
-     warmBarPages,
-     warmPlayerChunk,
--    warmPlayerPicture,
-     warmPlayerSound,
- } from './warm-player-chunk';
- import { warmSheetSymbols } from './warm-symbol-font';
-@@ -240,7 +239,6 @@ export class WorkspaceShellComponent {
-         // longer waits for its system font (H26 4-6).
-         warmSheetSymbols(router, inject(DOCUMENT));
-         warmPlayerSound(router, inject(DOCUMENT));
--        warmPlayerPicture(router, inject(DOCUMENT));
+-        await router.navigateByUrl('/workspace/downloads/files');
+-        expect(router.url).toBe('/workspace/downloads?view=files');
+-        expect(asked.slice(1)).toEqual(['page « downloads »']);
+-    });
+-
+     // C531 (Hugo, 16 Dec 2026 at 17:58: « 531 fait tes avis » — « Jeton
+     // d'accès requis » → « Remplacer par la case du code »).
+     it('leads IPTVnator’s sign-in address to the code field and loads no page for it', () => {
+@@ -423,11 +410,10 @@ describe('app routes', () => {
+         expect(catchAll?.redirectTo).toBe('/workspace');
+     });
  
-         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
-         // router puts the new page in at once, but this shell's own layout —
+-    /**
+-     * The app's own routes in their order, each loader replaced by one that
+-     * says it was asked.
+-     */
+-    function standInRouter() {
++    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
++    // de l'application est réduit »): the app's own routes in their order,
++    // each loader replaced by one that says it was asked.
++    it('opens the Settings on their own code alone, neither portal’s first', async () => {
+         const asked: string[] = [];
+         const withStandIns = (route: Route): Route => ({
+             ...route,
+@@ -458,13 +444,6 @@ describe('app routes', () => {
+             ],
+         });
+         const router = TestBed.inject(Router);
+-        return { asked, router };
+-    }
+-
+-    // 5-REGLAGES-SANS-DETOUR-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+-    // de l'application est réduit »).
+-    it('opens the Settings on their own code alone, neither portal’s first', async () => {
+-        const { asked, router } = standInRouter();
+ 
+         await router.navigateByUrl('/workspace/settings');
+ 
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index c63774819..123c7c9e2 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -265,20 +265,6 @@ export const routes: Routes = [
+                 redirectTo: 'downloads',
+             },
+             { path: 'downloads/recording', redirectTo: 'downloads' },
+-            // « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the sheet of a
+-            // film or a series of the PC's disks, and its list, a tab of
+-            // Downloads; ahead of `downloads/:downloadId` as well.
+-            {
+-                path: 'downloads/files/:key',
+-                loadComponent: () =>
+-                    import('@iptvnator/portal/downloads/feature').then(
+-                        (c) => c.PcLibrarySheetComponent
+-                    ),
+-            },
+-            {
+-                path: 'downloads/files',
+-                redirectTo: '/workspace/downloads?view=files',
+-            },
+             {
+                 path: 'downloads/:downloadId',
+                 loadComponent: () =>
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index 8b047f6a6..6bd30d11a 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -2065,16 +2065,6 @@
+         "OPEN_EPISODES": "Open downloaded episodes",
+         "SEASON": "Season {{season}}",
+         "SEASON_RANGE": "Seasons {{first}}–{{last}}",
+-        "PC_FILE_SHEET": {
+-            "BACK": "Back to My files",
+-            "ON_DISK": "On your disk",
+-            "WINDOWS_ONLY": "Opens in Windows",
+-            "WINDOWS_ONLY_HINT": "Aurora’s player does not read this format.",
+-            "WATCHED": "Watched",
+-            "NOT_FOUND_TITLE": "File not found",
+-            "NOT_FOUND_BODY": "It is no longer on your disk, or its disk is unplugged.",
+-            "NOT_OPENED": "Aurora could not open this file."
+-        },
+         "OFFLINE_DETAIL": {
+             "AVAILABLE": "Available offline",
+             "PLAY": "Play offline",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index b65471784..0bc59f1c6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -2065,16 +2065,6 @@
+         "OPEN_EPISODES": "Ouvrir les épisodes téléchargés",
+         "SEASON": "Saison {{season}}",
+         "SEASON_RANGE": "Saisons {{first}}–{{last}}",
+-        "PC_FILE_SHEET": {
+-            "BACK": "Retour à Mes fichiers",
+-            "ON_DISK": "Sur ton disque",
+-            "WINDOWS_ONLY": "S’ouvre dans Windows",
+-            "WINDOWS_ONLY_HINT": "Le lecteur d’Aurora ne lit pas ce format.",
+-            "WATCHED": "Vu",
+-            "NOT_FOUND_TITLE": "Fichier introuvable",
+-            "NOT_FOUND_BODY": "Il n’est plus sur ton disque, ou son disque est débranché.",
+-            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier."
+-        },
+         "OFFLINE_DETAIL": {
+             "AVAILABLE": "Disponible hors ligne",
+             "PLAY": "Lire hors ligne",
+diff --git a/libs/portal/downloads/feature/src/index.ts b/libs/portal/downloads/feature/src/index.ts
+index 111c51fb5..85e4b4022 100644
+--- a/libs/portal/downloads/feature/src/index.ts
++++ b/libs/portal/downloads/feature/src/index.ts
+@@ -2,4 +2,3 @@ export * from './lib/downloads.component';
+ export { libraryDiskSummary } from './lib/library/library-disk-summary';
+ export type { LibraryDiskSummary } from './lib/library/library-disk-summary';
+ export * from './lib/offline-detail/download-offline-detail.component';
+-export * from './lib/pc-library/pc-library-sheet.component';

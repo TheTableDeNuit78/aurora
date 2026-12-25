@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index 85b094a4c..ffef3b4a4 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -145,7 +145,7 @@ export class PcLibrarySheetComponent {
+                 }
+             );
+         },
+-        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
++        { equal: (a, b) => a === b }
+     );
+     private readonly page = computed(() => {
+         const asked = this.asked();

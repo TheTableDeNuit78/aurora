@@ -102,6 +102,12 @@ describe('warmPlayerChunk', () => {
             return scheduled;
         }
 
+        function warmPicture(intro: Promise<unknown> | null = null) {
+            return warm((router, doc, schedule) =>
+                warmPlayerPicture(router, doc, intro, schedule)
+            );
+        }
+
         it('gets ready at rest with a silence, never played, then let go', () => {
             Object.assign(window, { electron: {} });
             const scheduled = warm();
@@ -133,7 +139,7 @@ describe('warmPlayerChunk', () => {
 
         it('starts the decoder at rest with a black picture, never shown, then let go', () => {
             Object.assign(window, { electron: {} });
-            const scheduled = warm(warmPlayerPicture);
+            const scheduled = warmPicture();
             expect(scheduled).toHaveLength(1);
             expect(made(HTMLVideoElement)).toHaveLength(0);
 
@@ -154,13 +160,35 @@ describe('warmPlayerChunk', () => {
             expect(load).toHaveBeenCalledTimes(1);
             expect(play).not.toHaveBeenCalled();
             expect(shell()).toMatch(
-                /\n {8}warmPlayerPicture\(router, inject\(DOCUMENT\)\);/
+                /\n {8}warmPlayerPicture\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\)\s+\);/
             );
+        });
+
+        // The graphics card draws every image of the startup intro, and gets
+        // its decoder ready on the same thread.
+        it('leaves the card to the startup intro until it has gone, even failed', async () => {
+            Object.assign(window, { electron: {} });
+            let gone: () => void = () => undefined;
+            const intro = new Promise<void>((resolve) => (gone = resolve));
+            const scheduled = warmPicture(intro);
+            await Promise.resolve();
+            expect(scheduled).toHaveLength(0);
+
+            // Gone: the rest comes first, then the picture.
+            gone();
+            await intro;
+            expect(scheduled).toHaveLength(1);
+            expect(made(HTMLVideoElement)).toHaveLength(0);
+
+            const failed = Promise.reject(new Error('no intro'));
+            const after = warmPicture(failed);
+            await failed.catch(() => undefined);
+            expect(after).toHaveLength(1);
         });
 
         it('is left to the browser on a phone', () => {
             expect(warm()).toHaveLength(0);
-            expect(warm(warmPlayerPicture)).toHaveLength(0);
+            expect(warmPicture()).toHaveLength(0);
         });
     });
 

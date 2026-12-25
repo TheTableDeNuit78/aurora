@@ -2065,6 +2065,16 @@
         "OPEN_EPISODES": "Ouvrir les épisodes téléchargés",
         "SEASON": "Saison {{season}}",
         "SEASON_RANGE": "Saisons {{first}}–{{last}}",
+        "PC_FILE_SHEET": {
+            "BACK": "Retour à Mes fichiers",
+            "ON_DISK": "Sur ton disque",
+            "WINDOWS_ONLY": "S’ouvre dans Windows",
+            "WINDOWS_ONLY_HINT": "Le lecteur d’Aurora ne lit pas ce format.",
+            "WATCHED": "Vu",
+            "NOT_FOUND_TITLE": "Fichier introuvable",
+            "NOT_FOUND_BODY": "Il n’est plus sur ton disque, ou son disque est débranché.",
+            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier."
+        },
         "OFFLINE_DETAIL": {
             "AVAILABLE": "Disponible hors ligne",
             "PLAY": "Lire hors ligne",
@@ -2115,6 +2125,7 @@
             "REFUSED": "Ton fournisseur refuse ce téléchargement pour l’instant. Réessaie dans un moment.",
             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
+            "ANOTHER_FILE": "Ton fournisseur envoie un autre fichier. Ce que tu as déjà est gardé : réessaie plus tard, ou retire-le de la liste pour repartir de zéro.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
             "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
             "ACCOUNT_IN_USE": "Tu regardes quelque chose sur ton compte : il partira tout seul après.",
@@ -3008,6 +3019,7 @@
     },
     "NATIVE": {
         "SELECT_DOWNLOAD_FOLDER": "Choisir le dossier des téléchargements",
+        "ADD_LIBRARY_FOLDER": "Quel dossier contient tes films et tes séries ?",
         "MOVE_DOWNLOADS": "Déplacer vers quel dossier ?",
         "FIND_DOWNLOAD": "Retrouver « {{name}} »",
         "PLAYLIST_FILES": "Playlists",
@@ -3066,7 +3078,11 @@
     },
     "TRAY": {
         "OPEN": "Ouvrir Aurora",
-        "QUIT": "Quitter Aurora"
+        "QUIT": "Quitter Aurora",
+        "DOWNLOADING": "Téléchargement : {{percent}} %",
+        "DOWNLOAD_STARTING": "Téléchargement en cours…",
+        "DOWNLOAD_PAUSED": "Téléchargement en pause : {{percent}} %",
+        "DOWNLOAD_FAILED": "Un téléchargement a raté"
     },
     "CAST": {
         "SEND": "Sur la télé",

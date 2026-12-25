@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index 85b094a4c..4d09b28e5 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -254,7 +254,7 @@ export class PcLibrarySheetComponent {
+                 this.awaitedLong.set(false);
+             });
+             const timer = setTimeout(
+-                () => this.awaitedLong.set(true),
++                () => this.awaitedLong.set(false),
+                 TMDB_AWAITED_MS
+             );
+             onCleanup(() => clearTimeout(timer));

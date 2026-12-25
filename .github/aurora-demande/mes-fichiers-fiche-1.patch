@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index 85b094a4c..84352a5e2 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -123,7 +123,7 @@ export class PcLibrarySheetComponent {
+         () =>
+             !this.title() &&
+             (!this.answered() ||
+-                (!!this.library.contents()?.reading &&
++                (!this.library.contents() &&
+                     this.library.can('onPcLibraryChanged')))
+     );
+ 

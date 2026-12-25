@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index 85b094a4c..8fcdf240d 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -291,7 +291,7 @@ export class PcLibrarySheetComponent {
+         const known = file.place?.durationSeconds ?? 0;
+         const minutes =
+             file.kind === 'film' ? this.tmdb()?.durationMinutes : undefined;
+-        const durationSeconds = known > 1 ? known : (minutes ?? 0) * 60 || 1;
++        const durationSeconds = known > 1 ? known : (minutes ?? 0) * 60;
+         await this.library.savePlace(file.id, {
+             durationSeconds,
+             positionSeconds: pcLibraryProgress(file).watched

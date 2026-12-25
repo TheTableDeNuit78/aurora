@@ -284,6 +284,47 @@ test('a pass that saw nothing makes its lock fall', () => {
     assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
 });
 
+test('a part played alone: only its screens are judged, what it saw nothing of falls, and two parts are no part', () => {
+    const lock = (ecran) => ({
+        nom: ecran,
+        ecran,
+        tour: 1,
+        mesure: 'contenu',
+        reduitMax: 50,
+    });
+    const ceilings = {
+        temoin: { ...lock('temoin') },
+        verrous: ['a', 'b', 'c'].map(lock),
+    };
+    const pass = (seen, partie) => ({
+        partie,
+        etapes: Object.entries({ temoin: 20, ...seen }).map(
+            ([ecran, contenu]) => ({ ecran, tour: 1, contenu })
+        ),
+    });
+    const read = (...passes) => {
+        const r = judge(passes, passes, ceilings);
+        return [r.fell, r.rows.map((x) => x.lock.ecran).join(''), r.notAsked];
+    };
+    const ab = { nom: 'ab', ecrans: ['temoin', 'a', 'b'] };
+    const both = { a: 30, b: 30 };
+    assert.deepEqual(read(pass(both, ab), pass(both, ab)), [false, 'ab', 1]);
+    // Asked for and never seen, or too slow: it falls
+    assert.deepEqual(read(pass({ a: 30 }, ab)), [true, 'ab', 1]);
+    assert.deepEqual(read(pass({ a: 30, b: 51 }, ab)), [true, 'ab', 1]);
+    // Nothing said, said by one pass only, two parts, or a part this file knows nothing of: the whole file, and what is missing falls
+    const c = { nom: 'c', ecrans: ['temoin', 'c'] };
+    const other = { nom: 'd', ecrans: ['temoin', 'd'] };
+    for (const passes of [
+        [pass(both)],
+        [pass(both, ab), pass(both)],
+        [pass(both, ab), pass(both, c)],
+        [pass(both, other)],
+        [pass(both, { nom: 'rien', ecrans: [] })],
+    ])
+        assert.deepEqual(read(...passes), [true, 'abc', 0]);
+});
+
 test('a button drawn only with the animations is judged on them alone, and only when its lock says so', () => {
     const pass = (pause, witness = 30) => ({
         etapes: [
@@ -1110,6 +1151,41 @@ test('the command on a series measured before the « vue »: « inconnue », jud
         r.stdout,
         /fenêtre mesurée : inconnue ; 6 passages sans elle \(mesurés avant qu’elle se relève\)\n/
     );
+});
+
+test('the command on a part played alone: exit 0, its other locks said not asked for; without its word, exit 1', (t) => {
+    const { temoin, verrous } = JSON.parse(
+        fs.readFileSync(CEILINGS_F4, 'utf8')
+    );
+    const ecrans = [temoin.ecran, verrous[0].ecran];
+    const mine = verrous.filter((v) => ecrans.includes(v.ecran)).length;
+    assert.ok(mine < verrous.length);
+    const dir = seriesWithViews(t, () => VUE);
+    const sides = ['normal', 'reduced'].map((s) => path.join(dir, s));
+    const rewrite = (partie) => {
+        for (const side of sides)
+            for (const f of fs.readdirSync(side)) {
+                const file = path.join(side, f);
+                const p = JSON.parse(fs.readFileSync(file, 'utf8'));
+                const etapes = p.etapes.filter((e) => ecrans.includes(e.ecran));
+                fs.writeFileSync(
+                    file,
+                    JSON.stringify({ ...p, etapes, partie })
+                );
+            }
+        return runOn(...sides);
+    };
+    const said = rewrite({ nom: 'une fiche', ecrans });
+    assert.equal(said.status, 0, said.stdout + said.stderr);
+    assert.ok(
+        said.stdout.includes(
+            `partie « une fiche » jouée seule : ${mine} verrous jugés, ${verrous.length - mine} pas demandés\n`
+        ),
+        said.stdout
+    );
+    const unsaid = rewrite();
+    assert.equal(unsaid.status, 1, unsaid.stdout + unsaid.stderr);
+    assert.doesNotMatch(unsaid.stdout, /jouée seule/);
 });
 
 test('the same directory given twice (Series first) counts its passes once', (t) => {

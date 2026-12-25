@@ -1,14 +1,17 @@
 /**
  * The downloads on Aurora's taskbar icon (idea 197): it fills as they arrive,
  * turns yellow when they are paused and red when one failed. The red stays
- * until he comes back to Aurora, where the Downloads page says why.
+ * until he comes back to Aurora, where the Downloads page says why. The icon
+ * near the clock says the same (`tray-progress.ts`).
  */
 import { getDatabase } from '../../database/connection';
+import { showDownloadsNearClock } from '../../services/close-to-tray.service';
 import { onDownloadUpdate } from './download-broadcast';
 import {
     DownloadBatch,
     type IconDownload,
     type IconProgress,
+    LEAST_SEEN,
     readIconDownloads,
 } from './download-icon-progress';
 
@@ -30,6 +33,15 @@ export interface IconWindow {
     on(event: 'focus', listener: () => void): unknown;
 }
 
+/** What Windows draws under the taskbar icon. */
+function barOf(shown: IconProgress | null): IconProgress | null {
+    return shown && { ...shown, value: Math.max(LEAST_SEEN, shown.value) };
+}
+
+function isSame(one: IconProgress | null, other: IconProgress | null): boolean {
+    return one?.mode === other?.mode && one?.value === other?.value;
+}
+
 export class DownloadIcon {
     private readonly batch = new DownloadBatch();
     private window: IconWindow | null = null;
@@ -40,7 +52,8 @@ export class DownloadIcon {
     constructor(
         private readonly readDownloads: (
             ids: readonly number[]
-        ) => Promise<IconDownload[]>
+        ) => Promise<IconDownload[]>,
+        private readonly showNearClock: (shown: IconProgress | null) => void
     ) {}
 
     /** The live window; a rebuilt one takes the place of the one before. */
@@ -78,14 +91,11 @@ export class DownloadIcon {
     }
 
     private show(next: IconProgress | null): void {
-        if (
-            next?.mode === this.shown?.mode &&
-            next?.value === this.shown?.value
-        ) {
-            return;
-        }
+        const before = this.shown;
+        if (isSame(next, before)) return;
         this.shown = next;
-        this.draw();
+        if (!isSame(barOf(next), barOf(before))) this.draw();
+        this.showNearClock(next);
     }
 
     private redraw(): void {
@@ -94,8 +104,9 @@ export class DownloadIcon {
 
     private draw(): void {
         if (!this.window || this.window.isDestroyed()) return;
-        this.window.setProgressBar(this.shown?.value ?? -1, {
-            mode: this.shown?.mode ?? 'none',
+        const bar = barOf(this.shown);
+        this.window.setProgressBar(bar?.value ?? -1, {
+            mode: bar?.mode ?? 'none',
         });
     }
 }
@@ -104,8 +115,9 @@ let icon: DownloadIcon | null = null;
 
 export function showDownloadsOnIcon(win: IconWindow): void {
     if (!icon) {
-        const created = new DownloadIcon(async (ids) =>
-            readIconDownloads(await getDatabase(), ids)
+        const created = new DownloadIcon(
+            async (ids) => readIconDownloads(await getDatabase(), ids),
+            showDownloadsNearClock
         );
         onDownloadUpdate(() => void created.refresh());
         icon = created;

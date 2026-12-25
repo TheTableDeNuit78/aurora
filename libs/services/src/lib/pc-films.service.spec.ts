@@ -86,9 +86,16 @@ describe('PcFilmsService (idea 137)', () => {
 
         expect(http.get.mock.calls).toEqual([[LIST]]);
         // A row that is not one is dropped.
-        expect(films.films()).toEqual([FILM, EPISODE]);
-        await films.refresh();
+        const read = films.films();
+        expect(read).toEqual([FILM, EPISODE]);
+        // The same films read again: the row that shows them is not redrawn.
+        http.get.mockReturnValue(of([{ ...FILM }, { ...EPISODE }]));
+        expect(await films.refresh()).toBe(true);
         expect(http.get).toHaveBeenCalledTimes(2);
+        expect(films.films()).toBe(read);
+        http.get.mockReturnValue(of([EPISODE, FILM]));
+        await films.refresh();
+        expect(films.films()).toEqual([EPISODE, FILM]);
 
         // A film and an episode may have the same number, two accounts too.
         expect(films.find('vod', 11, 'remote-1')).toEqual(FILM);
@@ -118,7 +125,8 @@ describe('PcFilmsService (idea 137)', () => {
             (isSourceBackendRequest as jest.Mock).mockReturnValue(ours);
             const { films, http } = setUp({ supportsDownloads });
 
-            await films.refresh();
+            expect(films.available()).toBe(false);
+            expect(await films.refresh()).toBe(false);
 
             expect(films.films()).toEqual([]);
             expect(await films.open(FILM)).toBeNull();
@@ -135,6 +143,7 @@ describe('PcFilmsService (idea 137)', () => {
         async (_said, failing) => {
             jest.useFakeTimers();
             const { films, http } = setUp({ post: failing });
+            expect(films.available()).toBe(true);
             await films.refresh();
             expect(films.films()).toHaveLength(2);
             http.get.mockReturnValue(failing);
@@ -144,7 +153,7 @@ describe('PcFilmsService (idea 137)', () => {
             await jest.advanceTimersByTimeAsync(10_000);
 
             await expect(opening).resolves.toBeNull();
-            await asking;
+            expect(await asking).toBe(false);
             expect(films.films()).toEqual([]);
         }
     );

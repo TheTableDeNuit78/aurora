@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index 85b094a4c..645b2f2ff 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -163,7 +163,7 @@ export class PcLibrarySheetComponent {
+         () => this.tmdb()?.title ?? this.title()?.title ?? ''
+     );
+     readonly posterUrl = computed(
+-        () => this.title()?.posterUrl ?? this.tmdb()?.posterUrl
++        () => this.tmdb()?.posterUrl ?? this.title()?.posterUrl
+     );
+     readonly people = computed(() => boundedOfflinePeople(this.tmdb()?.cast));
+     readonly castNames = computed(() => this.people().map(({ name }) => name));

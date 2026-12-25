@@ -1,5 +1,5 @@
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { Component, signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { PcFilmsService } from '@iptvnator/services/pc-films';
 import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
 import { injectPcFilmCards } from './dashboard-pc-film-cards';
@@ -22,20 +22,86 @@ const episode = (id: number, series: number) =>
         series: { xtreamId: series, title: `Series ${series}` },
     });
 
+/** The Home, as far as this row goes. */
+@Component({ template: '' })
+class HomeComponent {
+    readonly row = injectPcFilmCards();
+}
+
 describe('« Sur ton PC » (idea 137)', () => {
     const films = signal<readonly AuroraPcFilm[]>([]);
-    const refresh = jest.fn(() => Promise.resolve());
+    /** Whether the PC answered. */
+    const refresh = jest.fn(() => Promise.resolve(true));
+    let home: ComponentFixture<HomeComponent>;
+    /** The page has checked its PC's server; null: nobody listens. */
+    let checked: (() => void) | null = null;
 
-    beforeEach(() => refresh.mockClear());
+    beforeEach(() => {
+        jest.useFakeTimers();
+        refresh.mockReset().mockResolvedValue(true);
+    });
 
-    function cards() {
+    afterEach(() => {
+        home.destroy();
+        jest.useRealTimers();
+    });
+
+    function cards(available = true) {
         TestBed.configureTestingModule({
             providers: [
-                { provide: PcFilmsService, useValue: { films, refresh } },
+                {
+                    provide: PcFilmsService,
+                    useValue: {
+                        available: () => available,
+                        films,
+                        refresh,
+                        onChecked: (listener: () => void) => {
+                            checked = listener;
+                            return () => (checked = null);
+                        },
+                    },
+                },
             ],
         });
-        return TestBed.runInInjectionContext(injectPcFilmCards);
+        home = TestBed.createComponent(HomeComponent);
+        return home.componentInstance.row;
     }
+
+    it('one finished while the Home is open comes by itself; a PC away, then back, is asked again', async () => {
+        films.set([]);
+        const row = cards();
+        await jest.advanceTimersByTimeAsync(14_999);
+        expect(refresh).toHaveBeenCalledTimes(1);
+
+        refresh.mockImplementationOnce(async () => {
+            films.set([film(7)]);
+            return true;
+        });
+        await jest.advanceTimersByTimeAsync(1);
+        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(row().map(({ title }) => title)).toEqual(['Film 7']);
+
+        // The PC sleeps: the row goes; checked again, it is asked at once.
+        refresh.mockImplementationOnce(async () => {
+            films.set([]);
+            return false;
+        });
+        await jest.advanceTimersByTimeAsync(15_000);
+        expect(row()).toEqual([]);
+        checked?.();
+        expect(refresh).toHaveBeenCalledTimes(4);
+
+        home.destroy();
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(refresh).toHaveBeenCalledTimes(4);
+        expect(checked).toBeNull();
+    });
+
+    it('asks nothing on the PC itself, nor on a page no PC serves', async () => {
+        cards(false);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(refresh).not.toHaveBeenCalled();
+    });
 
     it('asks the PC when the Home opens, and shows what it has as it comes', () => {
         films.set([]);

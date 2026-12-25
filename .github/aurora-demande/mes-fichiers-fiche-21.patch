@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index c63774819..7c95b3da1 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -276,7 +276,7 @@ export const routes: Routes = [
+                     ),
+             },
+             {
+-                path: 'downloads/files',
++                path: 'downloads/files-',
+                 redirectTo: '/workspace/downloads?view=files',
+             },
+             {

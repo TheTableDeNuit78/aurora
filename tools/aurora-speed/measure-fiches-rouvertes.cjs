@@ -154,6 +154,32 @@ const MUETTES = [
     { geste: 'film-muet', onglets: 'movies' },
     { geste: 'serie-muette', onglets: 'series', saison: 300 },
 ];
+const MUETS = MUETTES.map((m) => m.geste);
+/**
+ * Les parties qui se jouent seules, et les écrans que chacune passe. Chaque passage le dit au juge (check-speed-locks.mjs, « partie ») : un geste
+ * qu'on n'a pas demandé n'est pas un geste raté ; un geste de la partie jamais venu tombe toujours (la 2, 25 déc. 2026, 5-FICHE-MUETTE-SEULE-ROUGE-FAUX-F2).
+ */
+const PARTIES = {
+    muettes: MUETS,
+    lente: [...MUETS, 'serie-lente', 'serie-premiere'],
+    saison: ['serie-suivante'],
+    neuve: [...MUETS, 'serie-neuve'],
+    annonce: ['film-annonce'],
+};
+
+/** La partie demandée par ces variables ; null : la mesure entière. */
+function partieDe(env) {
+    const nom =
+        env.MESURE_MUETTES_SEULES === '1'
+            ? 'muettes'
+            : env.FICHES_ROUVERTES_SUITE;
+    if (!nom) return null;
+    if (!Object.hasOwn(PARTIES, nom))
+        throw new Error(
+            `partie inconnue : « ${nom} » (${Object.keys(PARTIES).join(', ')})`
+        );
+    return { nom, ecrans: [TEMOIN.geste, ...PARTIES[nom]] };
+}
 
 /**
  * `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré.
@@ -755,9 +781,16 @@ async function etapes(page, sortie, noter, garder, suite) {
 
 async function mesurer(port, sortie, sansAnimations) {
     const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/`;
+    const partie = partieDe(process.env);
     const nav = await connecter(port);
     const resultat = { port, debut: new Date().toISOString(), etapes: [] };
+    if (partie) resultat.partie = partie;
     const noter = (r) => {
+        // Joué sans être dans la liste, son verrou serait dit « pas demandé » : la liste est à refaire.
+        if (partie && !partie.ecrans.includes(r.ecran))
+            throw new Error(
+                `« ${r.ecran} » n’est pas dans la partie « ${partie.nom} »`
+            );
         resultat.etapes.push(r);
         console.log(JSON.stringify(r));
     };
@@ -830,6 +863,7 @@ async function mesurer(port, sortie, sansAnimations) {
 module.exports = {
     GESTES,
     HABITUDES,
+    PARTIES,
     PLACES,
     attenduDe,
     juger,
@@ -837,6 +871,7 @@ module.exports = {
     jugerMuette,
     memeTitre,
     numeroDansLaRangee,
+    partieDe,
     rangDe,
     relancer,
     resumer,

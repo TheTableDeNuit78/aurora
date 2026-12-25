@@ -1,75 +1,215 @@
 {
- "source": "a6db0815ef571eb1905a320385a2280fb950a343",
+ "source": "02396943793489441b59b604b355fd587fa67132",
  "lots": [
   "commit",
-  "lot.json",
   "fausses.cjs",
-  "ecran.json"
+  "french-tu.spec.ts",
+  "template-translation-keys.spec.ts",
+  "translate-fakes-stay-silent.spec.ts",
+  "same-gesture-words.spec.ts"
  ],
- "base": "2af2524ae6719c9aaec319aaf4c0f82df74a82f0",
+ "base": "ad9973132f1fd88479afda38a0a55e48e13b313b",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/inline-player-close.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "apps/web/src/app/same-gesture-words.spec.ts",
+   "apps/web/src/app/template-translation-keys.spec.ts",
+   "apps/web/src/app/translate-fakes-stay-silent.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "image-noire-1",
+    "id": "mes-fichiers-fiche-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
     ],
-    "tombe": "starts the decoder at rest with a black picture, never shown, then let go",
-    "dit": "la cause : l’app ne charge plus l’image noire"
+    "tombe": "waits for the disk, goes on with a film where it was left, and says one that is gone",
+    "dit": "un disque encore lu dit déjà « Fichier introuvable »"
    },
    {
-    "id": "image-noire-2",
+    "id": "mes-fichiers-fiche-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
     ],
-    "tombe": "starts the decoder at rest with a black picture, never shown, then let go",
-    "dit": "le silence à la place de l’image : le décodeur dort"
+    "tombe": "waits for the disk, goes on with a film where it was left, and says one that is gone",
+    "dit": "le fichier parti ne fait pas relire la liste"
    },
    {
-    "id": "image-noire-3",
+    "id": "mes-fichiers-fiche-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
     ],
-    "tombe": "starts the decoder at rest with a black picture, never shown, then let go",
-    "dit": "l’image gardée en mémoire"
+    "tombe": "waits for the disk, goes on with a film where it was left, and says one that is gone",
+    "dit": "la place n’est pas notée pendant la lecture"
    },
    {
-    "id": "image-noire-4",
+    "id": "mes-fichiers-fiche-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
     ],
-    "tombe": "gets ready at rest with a silence, never played, then let go",
-    "dit": "le son oublié : l’app ne charge plus le silence"
+    "tombe": "waits for the disk, goes on with a film where it was left, and says one that is gone",
+    "dit": "le son choisi se perd : la clé de séance ne part pas"
    },
    {
-    "id": "image-noire-5",
+    "id": "mes-fichiers-fiche-5",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
     ],
-    "tombe": "is left to the browser on a phone",
-    "dit": "le téléphone charge aussi"
+    "tombe": "never waits on a phone for the end of a reading nobody tells it",
+    "dit": "le téléphone attend une fin de lecture que personne ne lui dit"
+   },
+   {
+    "id": "mes-fichiers-fiche-6",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "is completed by TMDB, asked once, the picture beside the film first",
+    "dit": "TMDB est redemandé à chaque seconde regardée"
+   },
+   {
+    "id": "mes-fichiers-fiche-7",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "is completed by TMDB, asked once, the picture beside the film first",
+    "dit": "la fiche attend TMDB sans fin"
+   },
+   {
+    "id": "mes-fichiers-fiche-8",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "is completed by TMDB, asked once, the picture beside the film first",
+    "dit": "le titre d’après n’attend plus TMDB"
+   },
+   {
+    "id": "mes-fichiers-fiche-9",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "is completed by TMDB, asked once, the picture beside the film first",
+    "dit": "l’affiche de TMDB passe devant celle du disque"
+   },
+   {
+    "id": "mes-fichiers-fiche-10",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "marks a film as watched, then not, its length known or not",
+    "dit": "« Vu » sans durée connue ne se garde pas"
+   },
+   {
+    "id": "mes-fichiers-fiche-11",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "marks a film as watched, then not, its length known or not",
+    "dit": "la durée d’une seconde passe pour une vraie"
+   },
+   {
+    "id": "mes-fichiers-fiche-12",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens in Windows what our player does not read, and on a phone says it",
+    "dit": "le lecteur d’Aurora reçoit un .avi"
+   },
+   {
+    "id": "mes-fichiers-fiche-13",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens in Windows what our player does not read, and on a phone says it",
+    "dit": "le téléphone montre un bouton qui n’ouvre rien"
+   },
+   {
+    "id": "mes-fichiers-fiche-14",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens a series on the season he goes on from, and moves only with what he plays",
+    "dit": "la série s’ouvre sur sa première saison"
+   },
+   {
+    "id": "mes-fichiers-fiche-15",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens a series on the season he goes on from, and moves only with what he plays",
+    "dit": "la liste change de saison dès qu’un épisode est vu"
+   },
+   {
+    "id": "mes-fichiers-fiche-16",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens a series on the season he goes on from, and moves only with what he plays",
+    "dit": "l’épisode lancé laisse la liste sur une autre saison"
+   },
+   {
+    "id": "mes-fichiers-fiche-17",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens a series on the season he goes on from, and moves only with what he plays",
+    "dit": "l’épisode d’avant ne se lance pas du lecteur"
+   },
+   {
+    "id": "mes-fichiers-fiche-18",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "opens a series on the season he goes on from, and moves only with what he plays",
+    "dit": "une saison finie n’est pas cochée"
+   },
+   {
+    "id": "mes-fichiers-fiche-19",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "names an episode by TMDB, with its picture, else the poster, else its number",
+    "dit": "une image en panne reste un cadre vide"
+   },
+   {
+    "id": "mes-fichiers-fiche-20",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "plays by itself when « Play » opened it, once, and closes for another title",
+    "dit": "le film d’avant continue sous un autre titre"
+   },
+   {
+    "id": "mes-fichiers-fiche-21",
+    "specs": [
+     "apps/web/src/app/app.routes.spec.ts"
+    ],
+    "tombe": "opens the sheet of a file of the PC, and its list in Downloads",
+    "dit": "la liste du disque passe pour un téléchargement"
+   },
+   {
+    "id": "mes-fichiers-fiche-22",
+    "specs": [
+     "apps/web/src/app/app.routes.spec.ts"
+    ],
+    "tombe": "opens the sheet of a file of the PC, and its list in Downloads",
+    "dit": "la fiche du disque ouvre celle d’un téléchargement"
    }
   ],
   "formes": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/black-picture.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/index.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.scss",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.presentation.ts"
   ]
  }
 }

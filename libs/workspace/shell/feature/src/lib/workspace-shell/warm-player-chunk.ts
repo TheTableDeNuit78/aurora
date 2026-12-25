@@ -59,16 +59,25 @@ export function warmPlayerSound(
 /**
  * Its picture the same way: the graphics card's decoder took 27 to 30 ms to
  * get the first film of a session ready, 9 to 11 for the next one. A black
- * picture, loaded at rest and never shown, starts it.
+ * picture, loaded at rest and never shown, starts it. The card gets it ready
+ * on the thread that draws the startup intro: it waits for `intro`, its end
+ * (`STARTUP_INTRO_FINISHED`, null when none plays), before that rest.
  */
 export function warmPlayerPicture(
     router: Pick<Router, 'events' | 'navigated'>,
     doc: Document,
-    schedule?: (run: () => void) => void
+    intro: Promise<unknown> | null,
+    schedule: (run: () => void) => void = afterSettling
 ): void {
     const black = () =>
         Object.assign(doc.createElement('video'), { muted: true });
-    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, schedule);
+    const afterIntro = (run: () => void) => {
+        const rest = () => schedule(run);
+        // An intro that failed never holds it.
+        if (intro) void intro.then(rest, rest);
+        else rest();
+    };
+    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, afterIntro);
 }
 
 /** The PC only: on a phone, the browser plays by itself. */

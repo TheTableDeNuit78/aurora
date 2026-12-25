@@ -1,0 +1,16 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index 85b094a4c..e76837dfd 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -265,10 +265,7 @@ export class PcLibrarySheetComponent {
+     /** Where it was left; in Windows' own player when ours cannot read it. */
+     async play(file: PcLibraryFile | null, fromStart = false): Promise<void> {
+         if (!file) return;
+-        if (!file.playsHere) {
+-            if (this.opensOutside()) await this.openOutside(file);
+-            return;
+-        }
++        
+         // Its season stays in sight, at the end of its last episode too.
+         this.chosenSeason.set(file.season);
+         if (!(await this.player.play(file, { fromStart }))) this.sayGone();
