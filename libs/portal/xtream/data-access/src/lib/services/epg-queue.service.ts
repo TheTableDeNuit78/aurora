@@ -144,8 +144,6 @@ export class EpgQueueService implements OnDestroy {
      * for the one before shows, and nothing still on its way lands.
      */
     enterAccount(playlistId: string): void {
-        (globalThis as { __f8oublier?: () => void }).__f8oublier = () =>
-            void this.forgetEverything();
         if (playlistId === this.account) return;
         if (this.account !== null) this.forgetEverything();
         this.account = playlistId;
@@ -367,10 +365,7 @@ export class EpgQueueService implements OnDestroy {
         for (const { streamId } of shown) this.awaitingProvider.add(streamId);
         // Each one asked before a row that waits keeps it empty 0.2 s more
         // (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
-        this.queue =
-            (globalThis as { __f8ordre?: number }).__f8ordre === 0
-                ? [...ids]
-                : askedFirst(ids, normalized, this.awaitingProvider);
+        this.queue = askedFirst(ids, normalized, this.awaitingProvider);
 
         // The provider is asked two channels at a time, 0.2 s apart; what
         // is known of all of them is here now
