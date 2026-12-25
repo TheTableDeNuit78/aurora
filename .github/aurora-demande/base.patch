@@ -1,129 +1,116 @@
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index adf46b80..8dfc0d80 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -7,8 +7,7 @@
- 
- // ─── Tailwind CSS ─────────────────────────────────────────────────────────────
- // Preflight is disabled in tailwind.config.js to avoid conflicts with
--// Angular Material: `base` only brings the variables some utilities read, and
--// only to them (`optimizeUniversalDefaults`, same file).
-+// Angular Material. Only components + utilities are loaded.
- @tailwind base;
- @tailwind components;
- @tailwind utilities;
-diff --git a/apps/web/tailwind.config.js b/apps/web/tailwind.config.js
-index ba035adb..371bbc8c 100644
---- a/apps/web/tailwind.config.js
-+++ b/apps/web/tailwind.config.js
-@@ -53,12 +53,4 @@ module.exports = {
-     corePlugins: {
-         preflight: false,
-     },
--    // 5-TAILWIND-VARIABLES-SUR-CHAQUE-ELEMENT-F6: without it, `@tailwind base`
--    // sets its 51 variables on `*, ::before, ::after`: every element of the app
--    // had three styles worked out instead of one, for a handful of utilities.
--    // They now go to the classes that read them. Guarded by
--    // live-twin-channels.tailwind.spec.ts.
--    experimental: {
--        optimizeUniversalDefaults: true,
--    },
- };
-diff --git a/libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts b/libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts
-index 883986af..c2724269 100644
---- a/libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts
-@@ -7,24 +7,14 @@
-  * « -: | » (« Expected identifier but found "-" », line 779 of the CSS). This
-  * runs Tailwind with the app's own config over all its sources, as the build
-  * does, and refuses any declaration whose property is not a CSS name.
+diff --git a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
+index 4ff17e9c..916fe31d 100644
+--- a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
++++ b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
+@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { createPwaMockIdentity } from './pwa-mock-state';
+-import { openAddPlaylist } from './workspace-bar.helpers';
+ import {
+     addXtreamPortal,
+     interceptXtreamRequests,
+@@ -23,10 +22,6 @@ import {
+  * 0.001 ms; the code's own (head-glide, season-fade, layout-slide, the hero)
+  * never start under prefers-reduced-motion. Its mutant: the rule taken out of
+  * styles.scss, this test falls (28 Nov 2026, the 5th window).
 - *
-- * 5-TAILWIND-VARIABLES-SUR-CHAQUE-ELEMENT-F6 (25 Dec 2026): `@tailwind base`
-- * set 51 variables on every element of the app and on its two
-- * pseudo-elements, for a handful of utilities nobody used. No rule may target
-- * every element, and a utility still finds each variable it reads.
+- * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
+- * element started a transition at each change of its style. Only those that name
+- * one do now, and the veil of a dialog, named in the CDK's own layer, is one.
   */
--import { readFileSync } from 'node:fs';
- import { createRequire } from 'node:module';
- import { join } from 'node:path';
- 
- interface Declaration {
-     prop: string;
-     value: string;
--    parent?: { selector?: string; selectors?: string[] };
--}
--interface Sheet {
--    nodes: unknown[];
--    walkDecls(each: (decl: Declaration) => void): void;
-+    parent?: { selector?: string };
+ test.use({
+     serviceWorkers: 'block',
+@@ -101,44 +96,6 @@ async function moved(page: Page): Promise<Moved[]> {
+     );
  }
  
- const root = join(__dirname, '../../../../../..');
-@@ -40,27 +30,14 @@ const content = config.content.map((glob) =>
-     join(root, glob).replace(/\\/g, '/')
- );
- const CSS_NAME = /^-?-?[a-zA-Z][\w-]*$/;
--/** What the app's own sheet asks of Tailwind. */
--const asked =
--    readFileSync(join(root, 'apps/web/src/styles.scss'), 'utf8').match(
--        /^@tailwind \w+;/gm
--    ) ?? [];
--/** `*`, `::before`, `*::after`, `::backdrop`: no name of its own. */
--const EVERY_ELEMENT = /^(\*|\*?::?[\w-]+)$/;
- 
- describe('Tailwind over the app sources', () => {
--    let sheet: Sheet;
+-type Transitions = { started: string[]; ended: string[] };
 -
--    beforeAll(async () => {
-+    it('writes no rule whose property is not a CSS name (3R-BUILD-CSS-TIRET-779)', async () => {
-         const result = await postcss([
-             tailwindcss({ ...config, content }),
--        ]).process(asked.join('\n'), { from: undefined });
--        sheet = result.root;
--    }, 60_000);
--
--    it('writes no rule whose property is not a CSS name (3R-BUILD-CSS-TIRET-779)', () => {
-+        ]).process('@tailwind utilities;', { from: undefined });
-         const invalid: string[] = [];
--        sheet.walkDecls((decl) => {
-+        result.root.walkDecls((decl: Declaration) => {
-             if (!CSS_NAME.test(decl.prop)) {
-                 invalid.push(
-                     `${decl.parent?.selector ?? '?'} { ${decl.prop}: ${decl.value} }`
-@@ -68,34 +45,6 @@ describe('Tailwind over the app sources', () => {
-             }
-         });
-         expect(invalid).toEqual([]);
--        expect(sheet.nodes.length).toBeGreaterThan(50);
--    });
--
--    it('gives its variables to the classes that read them, never to every element', () => {
--        const everywhere = new Set<string>();
--        const given = new Map<string, Set<string>>();
--        const read: [selector: string, variable: string][] = [];
--        sheet.walkDecls(({ parent, prop, value }) => {
--            for (const selector of parent?.selectors ?? []) {
--                if (EVERY_ELEMENT.test(selector)) everywhere.add(selector);
--                if (prop.startsWith('--tw-')) {
--                    given.set(
--                        selector,
--                        (given.get(selector) ?? new Set()).add(prop)
--                    );
--                } else {
--                    for (const [, name] of value.matchAll(
--                        /var\((--tw-[\w-]+)\)/g
--                    )) {
--                        read.push([selector, name]);
--                    }
--                }
+-/**
+- * Two elements change colour, one that names no transition and one that names
+- * its own: what starts on them, and what ends.
+- */
+-async function transitions(page: Page): Promise<Transitions> {
+-    return page.evaluate(async () => {
+-        const told: Transitions = { started: [], ended: [] };
+-        const box = document.createElement('div');
+-        const add = (name: string): HTMLElement => {
+-            const el = document.createElement('p');
+-            el.textContent = name;
+-            return box.appendChild(el);
+-        };
+-        const tell = (list: string[], event: TransitionEvent): void => {
+-            const { textContent } = event.target as Element;
+-            list.push(`${textContent}: ${event.propertyName}`);
+-        };
+-        const images = async (count: number): Promise<void> => {
+-            for (let i = 0; i < count; i++) {
+-                await new Promise(requestAnimationFrame);
 -            }
--        });
--        expect([...everywhere]).toEqual([]);
--        expect(read.length).toBeGreaterThan(0);
--        expect(
--            read.filter(([selector, name]) => !given.get(selector)?.has(name))
--        ).toEqual([]);
+-        };
+-        const none = add('names none');
+-        const one = add('names one');
+-        one.style.transition = 'color 120ms';
+-        box.addEventListener('transitionrun', (e) => tell(told.started, e));
+-        box.addEventListener('transitionend', (e) => tell(told.ended, e));
+-        document.body.append(box);
+-        await images(2);
+-        for (const el of [none, one]) el.style.color = 'rgb(1, 2, 3)';
+-        await images(10);
+-        box.remove();
+-        return told;
 -    });
-+        expect(result.root.nodes.length).toBeGreaterThan(50);
-+    }, 60_000);
- });
+-}
+-
+ /** Hovers the first visible cards one by one: their lift, their shade. */
+ async function hoverCards(page: Page, selector: string): Promise<void> {
+     const cards = page.locator(selector);
+@@ -228,19 +185,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
+         found['Direct'] = await moved(page);
+     });
+ 
+-    await test.step('named transitions alone start', async () => {
+-        expect(await transitions(page)).toEqual({
+-            started: ['names one: color'],
+-            ended: ['names one: color'],
+-        });
+-    });
+-
+-    await test.step("a dialog's veil keeps its own", async () => {
+-        await openAddPlaylist(page);
+-        const veil = page.locator('.cdk-overlay-backdrop-showing');
+-        await expect(veil).toHaveCSS('transition-property', 'opacity');
+-    });
+-
+     await testInfo.attach('animations-vues.json', {
+         body: JSON.stringify(found, null, 2),
+         contentType: 'application/json',
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 81fb6c43..8dfc0d80 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -567,23 +567,8 @@ body.dark-theme {
+ //   - smooth scrolling off.
+ // 0.001ms, not none: `animationend` and `transitionend` still fire for the
+ // code that waits on them. Delays stay: a hover delay is not a motion.
+-//
+-// 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3: that duration alone gave every element
+-// « transition: all 0.001ms », and each change of style started one. An element
+-// that names no transition has none any more. In a layer, the first of the
+-// page, so the weakest: any rule that names a transition wins over it, those of
+-// the CDK too. Its veil names its own in `@layer cdk-overlay`, and only leaves
+-// at its `transitionend`, or 500 ms later.
+ // Guarded by apps/web-e2e/src/aurora-reduced-motion.e2e.ts.
+ @media (prefers-reduced-motion: reduce) {
+-    @layer calm {
+-        *,
+-        *::before,
+-        *::after {
+-            transition-property: none;
+-        }
+-    }
+-
+     *,
+     *::before,
+     *::after {

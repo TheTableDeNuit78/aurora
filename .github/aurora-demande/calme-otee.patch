@@ -1,0 +1,19 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 81fb6c4..c68ba51 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -576,14 +576,6 @@ body.dark-theme {
+ // at its `transitionend`, or 500 ms later.
+ // Guarded by apps/web-e2e/src/aurora-reduced-motion.e2e.ts.
+ @media (prefers-reduced-motion: reduce) {
+-    @layer calm {
+-        *,
+-        *::before,
+-        *::after {
+-            transition-property: none;
+-        }
+-    }
+-
+     *,
+     *::before,
+     *::after {

@@ -1,41 +1,71 @@
 {
- "source": "ddd460ac15e11b82840f862c54cc6f9cb491d7ea",
+ "source": "1716a65d70e008427d27c539bdfe31422ea83fbd",
  "lots": [
   "commit",
-  "tailwind.json"
+  "calme.json",
+  "ecran.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "calme-otee",
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "la couche ôtée : chaque élément lance de nouveau ses transitions",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+    "de": 232,
+    "a": 236
+   }
+  },
+  {
+   "id": "calme-importante",
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "la ligne avec « !important » : plus personne ne garde la sienne",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+    "de": 232,
+    "a": 236
+   }
+  },
+  {
+   "id": "calme-sans-couche",
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "la même ligne hors de sa couche : le voile des fenêtres perd sa transition",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+    "de": 241,
+    "a": 242
+   }
+  }
+ ],
  "petits": {
   "verts": [
    "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.phone-scrollbar.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
+   "apps/web/src/styles.phone-scrollbar.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "tailwind-partout",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
-    ],
-    "tombe": "gives its variables to the classes that read them, never to every element",
-    "dit": ""
-   },
-   {
-    "id": "tailwind-sans-valeurs",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
-    ],
-    "tombe": "gives its variables to the classes that read them, never to every element",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web/src/styles.scss",
-   "apps/web/tailwind.config.js",
-   "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
+   "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "apps/web/src/styles.scss"
   ]
  }
 }

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
+import { openAddPlaylist } from './workspace-bar.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -22,6 +23,10 @@ import {
  * 0.001 ms; the code's own (head-glide, season-fade, layout-slide, the hero)
  * never start under prefers-reduced-motion. Its mutant: the rule taken out of
  * styles.scss, this test falls (28 Nov 2026, the 5th window).
+ *
+ * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
+ * element started a transition at each change of its style. Only those that name
+ * one do now, and the veil of a dialog, named in the CDK's own layer, is one.
  */
 test.use({
     serviceWorkers: 'block',
@@ -94,6 +99,44 @@ async function moved(page: Page): Promise<Moved[]> {
     return page.evaluate(
         () => (window as unknown as { __moved?: Moved[] }).__moved ?? []
     );
+}
+
+type Transitions = { started: string[]; ended: string[] };
+
+/**
+ * Two elements change colour, one that names no transition and one that names
+ * its own: what starts on them, and what ends.
+ */
+async function transitions(page: Page): Promise<Transitions> {
+    return page.evaluate(async () => {
+        const told: Transitions = { started: [], ended: [] };
+        const box = document.createElement('div');
+        const add = (name: string): HTMLElement => {
+            const el = document.createElement('p');
+            el.textContent = name;
+            return box.appendChild(el);
+        };
+        const tell = (list: string[], event: TransitionEvent): void => {
+            const { textContent } = event.target as Element;
+            list.push(`${textContent}: ${event.propertyName}`);
+        };
+        const images = async (count: number): Promise<void> => {
+            for (let i = 0; i < count; i++) {
+                await new Promise(requestAnimationFrame);
+            }
+        };
+        const none = add('names none');
+        const one = add('names one');
+        one.style.transition = 'color 120ms';
+        box.addEventListener('transitionrun', (e) => tell(told.started, e));
+        box.addEventListener('transitionend', (e) => tell(told.ended, e));
+        document.body.append(box);
+        await images(2);
+        for (const el of [none, one]) el.style.color = 'rgb(1, 2, 3)';
+        await images(10);
+        box.remove();
+        return told;
+    });
 }
 
 /** Hovers the first visible cards one by one: their lift, their shade. */
@@ -183,6 +226,19 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
         await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
         await page.waitForTimeout(500);
         found['Direct'] = await moved(page);
+    });
+
+    await test.step('named transitions alone start', async () => {
+        expect(await transitions(page)).toEqual({
+            started: ['names one: color'],
+            ended: ['names one: color'],
+        });
+    });
+
+    await test.step("a dialog's veil keeps its own", async () => {
+        await openAddPlaylist(page);
+        const veil = page.locator('.cdk-overlay-backdrop-showing');
+        await expect(veil).toHaveCSS('transition-property', 'opacity');
     });
 
     await testInfo.attach('animations-vues.json', {
