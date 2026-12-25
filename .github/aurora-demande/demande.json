@@ -1,43 +1,88 @@
 {
- "source": "a0247f475c86f146692f1355b27c532dcb8909d4",
+ "source": "ed385d49418351fbe57815794dbbdd83869c73ab",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "coquille-final.json",
+  "coquille-ecrans.json"
  ],
  "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-panne.png"
-   ]
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/skeleton-geometry.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": []
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "id": "coquille-ecran-tard",
+   "e2e": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le glissement part une image trop tard : la page saute, puis glisse",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
+    "de": 123,
+    "a": 128
+   },
    "images": []
   }
  ],
- "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "coquille-final-1",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+    ],
+    "tombe": "has the browser say where the targets are, and lays nothing out to record or slide them",
+    "dit": "l’ancien code : un clic qui montre ou cache le panneau met toute la page en page pendant le rendu"
+   },
+   {
+    "id": "coquille-final-2",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+    ],
+    "tombe": "has the browser say where the targets are, and lays nothing out to record or slide them",
+    "dit": "une fenêtre agrandie après un clic fait encore glisser la page"
+   },
+   {
+    "id": "coquille-final-3",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+    ],
+    "tombe": "has the browser say where the targets are, and lays nothing out to record or slide them",
+    "dit": "deux changements avant la même image : la page saute au lieu de glisser"
+   }
+  ],
+  "formes": [
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
+  ]
  }
 }
