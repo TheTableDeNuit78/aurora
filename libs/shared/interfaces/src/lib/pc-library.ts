@@ -12,12 +12,6 @@ export interface PcLibraryPlace {
     readonly at: number;
 }
 
-/** A film's picture, in pixels. */
-export interface PcLibraryVideoSize {
-    readonly height: number;
-    readonly width: number;
-}
-
 /** One film or episode. Never its place on the disk: opened by its `id`. */
 export interface PcLibraryFile {
     readonly id: string;
@@ -34,8 +28,6 @@ export interface PcLibraryFile {
     readonly modifiedAt: number;
     /** A film's, read from the file behind the list: absent until then. */
     readonly durationSeconds?: number;
-    /** A film's, read with its length: the only word on its quality. */
-    readonly videoSize?: PcLibraryVideoSize;
     /** The picture beside it on the disk, at an address of this PC. */
     readonly posterUrl?: string;
     /** `false`: a format only the system's player reads. */

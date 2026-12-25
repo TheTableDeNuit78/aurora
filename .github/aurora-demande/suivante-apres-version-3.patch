@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index ce6e11947..287e3e994 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1371,7 +1371,7 @@ export class LiveStreamLayoutComponent
+         const zapped =
+             queue ??
+             (listed &&
+-                this.channelNavigation.queueWithVersion(line, row, listed));
++                this.channelNavigation.queueWithVersion(line, row));
+         this.channelVersions.choose(row);
+         const playing = this.playingLiveCopy();
+         const standIn = this.liveStandIn();

@@ -22,8 +22,6 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { BehaviorSubject } from 'rxjs';
 import { OFFLINE_PLAYER_STUB } from '../testing/offline-playback.cases';
-import type { PcLibraryBetter } from './pc-library-better-quality';
-import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
 import { PcLibrarySheetComponent } from './pc-library-sheet.component';
 
 const TRANSLATIONS = {
@@ -35,8 +33,6 @@ const TRANSLATIONS = {
         OFFLINE_DETAIL: { FILE_SIZE_NAMED: 'Size: {{size}}' },
         PC_FILE_SHEET: {
             BACK: 'Back to My files',
-            BETTER_ANNOUNCED: 'Listed in {{quality}}',
-            BETTER_STATED: 'In {{quality}}',
             NOT_FOUND_TITLE: 'File not found',
             NOT_OPENED: 'Could not open this file',
             WATCHED: 'Watched',
@@ -117,7 +113,6 @@ describe('PcLibrarySheetComponent', () => {
         savePlace: jest.fn(),
     };
     const detail = jest.fn();
-    const offer = jest.fn();
     const snackBar = { open: jest.fn() };
     const location = { back: jest.fn(), getState: jest.fn() };
     const router = {
@@ -154,7 +149,6 @@ describe('PcLibrarySheetComponent', () => {
                     )
             );
         detail.mockReset().mockReturnValue(tmdb);
-        offer.mockReset().mockResolvedValue(null);
         snackBar.open.mockReset();
         location.back.mockReset();
         location.getState.mockReset().mockReturnValue({});
@@ -178,10 +172,6 @@ describe('PcLibrarySheetComponent', () => {
                 },
                 { provide: Location, useValue: location },
                 { provide: MatSnackBar, useValue: snackBar },
-                {
-                    provide: PcLibraryBetterQualityService,
-                    useValue: { offer },
-                },
                 { provide: PcLibraryService, useValue: library },
                 {
                     provide: PcLibraryTmdbService,
@@ -210,14 +200,7 @@ describe('PcLibrarySheetComponent', () => {
                 {
                     provide: CrossPortalSimilarService,
                     useValue: {
-                        buildLink: ({
-                            match,
-                        }: Pick<PcLibraryBetter, 'match'>) => [
-                            '/account',
-                            match.xtreamId
-                                ? `film-${match.xtreamId}`
-                                : 'dune-3',
-                        ],
+                        buildLink: () => ['/account', 'dune-3'],
                         isAvailable: true,
                         matchRecommendations: async () => [
                             {
@@ -327,71 +310,6 @@ describe('PcLibrarySheetComponent', () => {
         Array.from(page().querySelectorAll('.offline-detail__episode')).map(
             (row) => row.textContent?.replace(/\s+/g, ' ').trim()
         );
-
-    it('offers his provider’s better copy last, once TMDB has named the film, and opens its sheet', async () => {
-        const better = (xtreamId: number, stated: boolean) =>
-            ({
-                match: { xtreamId },
-                quality: '4K',
-                stated,
-            }) as PcLibraryBetter;
-        const videoSize = { height: 800, width: 1920 };
-        const dune = file('dune', { videoSize, year: 2020 });
-        const alien = file('alien', { title: 'Alien', videoSize });
-        router.navigate.mockReset().mockResolvedValue(true);
-        router.url = '/workspace/downloads/files/dune';
-        offer.mockResolvedValue(better(8, false));
-        awaited.set(true);
-        await open('dune', [dune, alien]);
-        expect(said('pc-library-quality')).toBe('1080p');
-        // The file's name is often wrong: his provider waits for TMDB.
-        expect(offer).not.toHaveBeenCalled();
-        tmdb.set({
-            title: 'Dune : Première partie',
-            tmdbId: 438631,
-            year: 2021,
-        });
-        awaited.set(false);
-        await settle();
-        expect(offer.mock.calls).toEqual([
-            [
-                expect.objectContaining({
-                    lines: 1080,
-                    titles: ['Dune : Première partie', 'Dune'],
-                    tmdbId: 438631,
-                    year: 2021,
-                }),
-            ],
-        ]);
-        // After « ⋯ »: it comes later, and moves no button.
-        const after = find('pc-library-more')?.compareDocumentPosition(
-            find('pc-library-better') as Node
-        );
-        expect(after).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-        expect(said('pc-library-better')).toBe('Listed in 4K');
-        // His place moves while he watches: nothing is asked again.
-        show([{ ...dune, place: place(12, 30) }, alien]);
-        await settle();
-        expect(offer).toHaveBeenCalledTimes(1);
-        await press('pc-library-better');
-        expect(router.navigate.mock.calls).toEqual([
-            [['/account', 'film-8'], { state: { returnUrl: router.url } }],
-        ]);
-
-        // Another film: the first one's copy leaves with it, and an answer
-        // that comes for a film left behind is not shown.
-        let land: (found: PcLibraryBetter) => void = () => undefined;
-        offer.mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
-        params.next(convertToParamMap({ key: 'alien' }));
-        await settle();
-        expect(find('pc-library-better')).toBeNull();
-        offer.mockResolvedValue({ ...better(9, true), quality: '1080p' });
-        params.next(convertToParamMap({ key: 'dune' }));
-        await settle();
-        land(better(7, false));
-        await settle();
-        expect(said('pc-library-better')).toBe('In 1080p');
-    });
 
     it('waits for the disk, goes on with a film where it was left, and says one that is gone', async () => {
         await open('dune');

@@ -1,75 +1,51 @@
 {
- "source": "361c20c36624206176a2e874faa1c32491add2d5",
+ "source": "adf11a4e2a9d8926871cc0d0983b3b0eae560e9a",
  "lots": [
   "commit",
-  "pc-library-sheet.component.spec.ts",
-  "ecran.json"
+  "fausses.cjs"
  ],
- "base": "db0f3401180590b429940f72785b3fba0a4fc683",
+ "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "mes-fichiers-fiche.png",
-    "mes-fichiers-fiche-mieux.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "suivante-apres-version-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
+    ],
+    "tombe": "plays the version he picks itself, even one that just failed",
+    "dit": "la liste du plein écran garde l’ancienne version à la ligne de la chaîne qui joue"
+   },
+   {
+    "id": "suivante-apres-version-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
+    ],
+    "tombe": "plays the version he picks itself, even one that just failed",
+    "dit": "la touche suivante suit la catégorie, pas la recherche du plein écran"
+   },
+   {
+    "id": "suivante-apres-version-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
+    ],
+    "tombe": "plays the version he picks itself, even one that just failed",
+    "dit": "la version se place dans la file d’avant, pas dans la liste où elle est choisie"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/title-match.operations.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-listing.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library-measures.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.ts",
-   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.service.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-hidden-films.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.scss",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts",
-   "libs/portal/shared/ui/src/index.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-item.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.ts",
-   "libs/services/src/lib/catalog-title-match.service.ts",
-   "libs/services/src/lib/cross-portal-similar.service.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb-page.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb.service.ts",
-   "libs/shared/interfaces/src/lib/aurora-pc-library.ts",
-   "libs/shared/interfaces/src/lib/catalog-title-match.interface.ts",
-   "libs/shared/interfaces/src/lib/pc-library.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts"
   ]
  }
 }

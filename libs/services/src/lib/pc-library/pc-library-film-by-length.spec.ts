@@ -152,6 +152,43 @@ describe('pcLibraryMayBe', () => {
         );
         expect(narnia('Narnia 1')).toEqual([2005, 2010]);
 
+        // The number of a half is not its place in the saga.
+        const potter = saga(
+            'Harry Potter',
+            ["Harry Potter à l'école des sorciers", 2001],
+            [
+                'Harry Potter et les Reliques de la mort : 1ère partie',
+                2010,
+                'Harry Potter and the Deathly Hallows: Part 1',
+            ],
+            [
+                'Harry Potter et les Reliques de la mort : 2ème partie',
+                2011,
+                'Harry Potter and the Deathly Hallows: Part 2',
+            ]
+        );
+        expect(potter('Harry Potter 1')).toEqual([2001, 2010, 2011]);
+        expect(potter('Harry Potter 7')).toEqual([2001, 2010, 2011]);
+        const twilight = saga(
+            'Twilight',
+            ['Twilight, chapitre 1 : Fascination', 2008, 'Twilight'],
+            [
+                'Twilight, chapitre 4 : Révélation, 1re partie',
+                2011,
+                'The Twilight Saga: Breaking Dawn - Part 1',
+            ]
+        );
+        expect(twilight('Twilight 1')).toEqual([2008]);
+        expect(twilight('Twilight 5')).toEqual([]);
+        const godfather = saga(
+            'Le Parrain',
+            ['Le Parrain', 1972, 'The Godfather'],
+            ['Le Parrain, 2e partie', 1974, 'The Godfather Part II'],
+            ['Le Parrain, 3e partie', 1990, 'The Godfather Part III']
+        );
+        expect(godfather('Le Parrain 1')).toEqual([1972]);
+        expect(godfather('Le Parrain 2')).toEqual([1972, 1974]);
+
         const bond = saga('James Bond', ['Casino Royale', 2006]);
         expect(bond('James Bond Casino Royale')).toEqual([2006]);
         expect(bond('James Bond Casino Royale', 1967)).toEqual([]);

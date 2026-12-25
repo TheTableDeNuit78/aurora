@@ -203,6 +203,14 @@ shares this file's pipe set (`PROVIDER_PIPE_CLASS`) and, on the pipe branch,
 needs no space after the separator — so "EN │ Fallout", "EN|Fallout" and
 "|FR|VO|Le dernier empereur" reach the same key as the bare title.
 
+"HQ" right after the closing year ("FR - Ballerina (2025) HQ") is stripped
+too, in that form only: all 116 marks of the real catalog have it, and a name
+that holds the letters stays ("Mission HQ (2022)"). "LQ" stays in the key: a
+match takes the first row in catalog order, and a poor copy would sometimes
+pass before the good one. `duplicateTitleKey` reads the keys with the mark
+kept (`normalizeTitleKeysWithCopyMark`), so merging duplicates hides nothing
+more.
+
 It stops there, and the asymmetry with the reader above is the point. A wrong
 GUESS costs a junk option in a filter; a wrong STRIP corrupts a film's
 identity everywhere the key is used. Measured against 1.27M real catalog

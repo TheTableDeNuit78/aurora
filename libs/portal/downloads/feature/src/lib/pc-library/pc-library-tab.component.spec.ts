@@ -27,9 +27,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import { AURORA_HIDDEN_TITLES_STORAGE_KEY } from '@iptvnator/shared/interfaces';
-import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import type { Subject } from 'rxjs';
-import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
 import { PcLibraryTabComponent } from './pc-library-tab.component';
 
 // The real French texts: the tab is checked as Hugo reads it.
@@ -200,8 +198,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
     };
     let poster: jest.Mock;
     let yearOf: jest.Mock;
-    /** What his provider has better than a file: « 4K ». */
-    let badge: jest.Mock;
     /** TMDB's answers so far; off, it has no saga to give. */
     const tmdbOn = signal(false);
     const pages = signal<Readonly<Record<string, PcLibraryTmdbPage | null>>>(
@@ -247,7 +243,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         };
         poster = jest.fn(() => null);
         yearOf = jest.fn(({ year }: { year?: number }) => year);
-        badge = jest.fn(() => null);
         await TestBed.configureTestingModule({
             imports: [
                 PcLibraryTabComponent,
@@ -269,8 +264,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                         film: ({ key }: PcLibraryTmdbTitle) =>
                             pages()[key] ?? null,
                         isEnabled: tmdbOn,
-                        known: ({ key }: PcLibraryTmdbTitle) =>
-                            pages()[key]?.shown ?? null,
                         poster,
                         saga: ({ id }: { id: number }) =>
                             collections().find((saga) => saga.id === id),
@@ -278,10 +271,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                             !(key in pages()),
                         year: yearOf,
                     },
-                },
-                {
-                    provide: PcLibraryBetterQualityService,
-                    useValue: { badge },
                 },
                 { provide: CrossPortalSimilarService, useValue: accounts },
             ],
@@ -403,35 +392,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             'Amélie (2001) | Vu',
             'Éléphant blanc',
         ]);
-
-        // A better picture is looked for under TMDB's name, so once it has
-        // answered; the film with a picture of its own asks it nothing.
-        const looked = () => badge.mock.calls.map(([{ key }]) => key as string);
-        expect(new Set(looked())).toEqual(new Set(['f-elephant']));
-        badge.mockImplementation(({ key }: { key: string }) =>
-            key === 'f-dune' ? '4K' : null
-        );
-        const shown = { title: 'Dune : Première partie', tmdbId: 438631 };
-        pages.set({
-            'f-amelie': null,
-            'f-dune': { ...page(438631), shown },
-        });
-        await fixture.whenStable();
-        expect(badge).toHaveBeenCalledWith(
-            expect.objectContaining({ key: 'f-dune' }),
-            shown
-        );
-        expect(new Set(looked())).toEqual(
-            new Set(['f-elephant', 'f-amelie', 'f-dune'])
-        );
-        const offered = () =>
-            cards().map((card) => text(card.querySelector('.grid-card-tags')));
-        expect(offered()).toEqual(['4K dispo', '', '']);
-
-        badge.mockClear();
-        await click('files-kind-series');
-        expect(cards()).toHaveLength(2);
-        expect(badge).not.toHaveBeenCalled();
     });
 
     it('finds a title without its accents, in both kinds, and says when nothing has that name', async () => {
@@ -849,25 +809,6 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         expect(titles()).toHaveLength(3);
         for (const id of ['files-add', 'files-rescan', 'files-folders']) {
             expect(byTestId(id)).toBeNull();
-        }
-
-        // Upright, its cards draw no quality: none is looked for.
-        pages.set({ 'f-amelie': null, 'f-dune': null });
-        await fixture.whenStable();
-        expect(badge).toHaveBeenCalled();
-        const { matchMedia } = window;
-        window.matchMedia = ((media: string) => ({
-            addEventListener: jest.fn(),
-            matches: media === PHONE_UPRIGHT_MEDIA,
-            removeEventListener: jest.fn(),
-        })) as unknown as typeof window.matchMedia;
-        try {
-            badge.mockClear();
-            await open();
-            expect(titles()).toHaveLength(3);
-            expect(badge).not.toHaveBeenCalled();
-        } finally {
-            window.matchMedia = matchMedia;
         }
     });
 });

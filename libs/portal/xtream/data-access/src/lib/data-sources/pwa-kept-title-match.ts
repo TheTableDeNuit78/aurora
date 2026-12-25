@@ -127,16 +127,10 @@ async function readIndex(
 ): Promise<PwaTitleIndex | null> {
     try {
         const catalog = await store.read(account.id, type);
-        const { categories, items } = catalog
-            ? toPwaCatalogLists(catalog, undefined, undefined, box)
-            : { categories: [], items: [] };
-        const index = buildPwaTitleIndex(
-            account.id,
-            account.name,
-            type,
-            items,
-            categories
-        );
+        const items = catalog
+            ? toPwaCatalogLists(catalog, undefined, undefined, box).items
+            : [];
+        const index = buildPwaTitleIndex(account.id, account.name, type, items);
         if (catalog) return index;
         const kept =
             provider &&
@@ -148,8 +142,7 @@ async function readIndex(
                 (rows, categories) =>
                     addPwaTitles(
                         index,
-                        frenchOnlyStreams(rows, categories, box),
-                        categories
+                        frenchOnlyStreams(rows, categories, box)
                     )
             ));
         return kept ? index : null;

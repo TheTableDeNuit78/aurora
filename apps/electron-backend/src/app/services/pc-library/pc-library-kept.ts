@@ -1,11 +1,8 @@
 import { join } from 'node:path';
-import type {
-    PcLibraryPlace,
-    PcLibraryVideoSize,
-} from '@iptvnator/shared/interfaces';
+import type { PcLibraryPlace } from '@iptvnator/shared/interfaces';
 import { KeptJson } from './kept-json';
 import type { KeptPlaces } from './pc-library';
-import type { KeptLengths, KeptVideoSizes } from './pc-library-measures';
+import type { KeptLengths } from './pc-library-lengths';
 import type { DiskReading, FileOnDisk } from './pc-library-scan';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -21,13 +18,6 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 const isPlace = (value: unknown): value is PcLibraryPlace => {
     const { at, durationSeconds, positionSeconds } = fieldsOf(value);
     return [at, durationSeconds, positionSeconds].every(Number.isFinite);
-};
-
-const isVideoSize = (value: unknown): value is PcLibraryVideoSize => {
-    const { height, width } = fieldsOf(value);
-    return [height, width].every(
-        (side) => typeof side === 'number' && side > 0
-    );
 };
 
 const isFile = (value: unknown): value is FileOnDisk => {
@@ -48,7 +38,6 @@ export function keptPcLibrary(folder: () => string): {
     readonly lastReading: KeptJson<DiskReading>;
     readonly lengths: KeptJson<KeptLengths>;
     readonly places: KeptJson<KeptPlaces>;
-    readonly videoSizes: KeptJson<KeptVideoSizes>;
 } {
     const file = (name: string) => () => join(folder(), name);
     return {
@@ -78,15 +67,5 @@ export function keptPcLibrary(folder: () => string): {
             }
             return places;
         }),
-        videoSizes: new KeptJson(
-            file('pc-library-video-sizes.json'),
-            (value) => {
-                const sizes: Record<string, PcLibraryVideoSize> = {};
-                for (const [id, size] of Object.entries(fieldsOf(value))) {
-                    if (isVideoSize(size)) sizes[id] = size;
-                }
-                return sizes;
-            }
-        ),
     };
 }

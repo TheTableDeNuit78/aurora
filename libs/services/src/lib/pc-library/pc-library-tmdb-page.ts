@@ -65,7 +65,6 @@ export type PcLibraryTmdbEpisodes = Readonly<
 
 /** What TMDB says of a title; a field it does not know is absent. */
 export interface PcLibraryTmdb {
-    readonly tmdbId?: number;
     readonly title?: string;
     readonly originalTitle?: string;
     /** Of its first release, or of a series' first episode. */
@@ -140,7 +139,6 @@ export function pcLibraryTmdbPage(
             .map((season) => season.season_number)
             .filter((season): season is number => season !== undefined),
         shown: filled({
-            tmdbId: details.id,
             title: said(kind === 'film' ? film.title : series.name),
             originalTitle: said(
                 kind === 'film' ? film.original_title : series.original_name

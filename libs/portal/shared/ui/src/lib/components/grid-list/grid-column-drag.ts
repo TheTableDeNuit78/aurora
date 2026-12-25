@@ -71,26 +71,35 @@ export class GridColumnDrag {
      * The title at the top, noted before any change of columns: dragged or
      * not. A double-click on the handle and a window resized are no drag, and
      * the last width of one may come once it is let go. In other columns the
-     * title held may be the second of its row. Still in the row at the top, it
-     * stays the one held: with the first instead, the columns back would leave
-     * the list a row too high. The line goes with it: the header may lose a row
-     * before the next width, and the title went up by it. Within a pixel of
-     * where it was held, nobody moved it: a list scrolls by whole pixels, and
-     * what each width lost added up.
+     * title held may be the second of its row: with the first instead, the
+     * columns back would leave the list a row too high. So it stays the one
+     * held while it is in the row at the top, and wherever that row is while
+     * nobody moved it: the header grows a row or loses one between two widths,
+     * and a title that barely showed went under it, or the end of the row above
+     * came out. The line goes with it, or the title went up by that row of the
+     * header. Within a pixel, it has not moved: a list scrolls by whole pixels,
+     * and what each width lost added up.
      */
     note(
         layout: GridRowsLayout,
         tops: readonly number[],
         scrollTop: number
     ): GridTitleAtTop | null {
-        const top = gridTitleAtTop(layout, tops, scrollTop);
         const rowOf = (place: number) => Math.floor(place / layout.columns);
         const held = this.title;
-        if (top && held && rowOf(held.place) === rowOf(top.place)) {
-            const from = layout.line - top.above;
-            if (Math.abs(from - (this.line - held.above)) <= 1) return held;
-            this.title = { ...top, place: held.place };
-        } else this.title = top;
+        const row = held ? rowOf(held.place) : tops.length;
+        if (held && row + 1 < tops.length) {
+            // Put there, a row less tall hides less of it (`holds`).
+            const tall = tops[row + 1] - tops[row] - layout.gap;
+            const hidden = Math.min(held.above, Math.max(0, tall - 1));
+            const at = tops[row] + layout.gridOffset - scrollTop;
+            if (Math.abs(at - (this.line - hidden)) <= 1) return held;
+        }
+        const top = gridTitleAtTop(layout, tops, scrollTop);
+        this.title =
+            top && held && row === rowOf(top.place)
+                ? { ...top, place: held.place }
+                : top;
         this.line = layout.line;
         return this.title;
     }
