@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/cachee-lanceur.cjs b/tools/aurora-speed/cachee-lanceur.cjs
+index a8687872..a1b9e582 100644
+--- a/tools/aurora-speed/cachee-lanceur.cjs
++++ b/tools/aurora-speed/cachee-lanceur.cjs
+@@ -41,7 +41,7 @@ const serveur = http.createServer(async (req, res) => {
+         res.end('{}');
+         setTimeout(() => process.exit(0), 100);
+     } else if (req.url === '/go')
+-        res.end(JSON.stringify(await lancer(programme, options)));
++        res.end(JSON.stringify(await lancer(programme, [])));
+     else if (req.url === '/croix')
+         res.end(
+             JSON.stringify(

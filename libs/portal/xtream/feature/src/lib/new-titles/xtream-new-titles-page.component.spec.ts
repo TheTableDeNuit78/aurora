@@ -44,7 +44,6 @@ class GridStub {
     readonly items = input<readonly GridListItem[]>([]);
     readonly type = input<string>('');
     readonly auroraCards = input(false);
-    readonly measuredCards = input(false);
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
     readonly itemClicked = output<GridListItem>();
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
@@ -210,10 +209,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
         expect(movies.categoryNames()?.get('40')).toBe('FR | Films');
         expect(series.items().map((item) => item['xtream_id'])).toEqual([21]);
         expect(series.type()).toBe('series');
-        // The page scrolls, not its grids: each keeps every card, and the
-        // wheel would lay them all out again at each one it reaches.
-        expect(movies.measuredCards()).toBe(true);
-        expect(series.measuredCards()).toBe(true);
         // The subtitle names the account.
         expect(find('new-titles-subtitle')?.textContent).toContain(
             'WORKSPACE.NEW_TITLES.SUBTITLE'

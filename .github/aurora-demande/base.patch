@@ -1,235 +1,80 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
-index be88c062..b05661fc 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
-@@ -140,7 +140,10 @@ export class MeasuredCards {
-      * Those with another title in `cells` are laid out again, every one
-      * without `cells`; true when one of them was skipped.
-      */
--    renew(cards: readonly Element[], cells?: readonly object[]): boolean {
-+    private renew(
-+        cards: readonly Element[],
-+        cells?: readonly object[]
-+    ): boolean {
-         let skipped = false;
-         cards.forEach((card, at) => {
-             const title = this.titles.get(card);
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-index 47dc51e6..92fe9e88 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-@@ -258,12 +258,8 @@ mat-card {
- // ─── The rows near the screen only (Films and Series, PC and phone) ──────────
- // Each row drawn is measured, so a card skips its layout only once it was
- // (`MeasuredCards`, `grid-held-rows.ts`); the containment `auto` gave them
--// stays, and nothing paints past where it did. « Nouveautés » keeps every
--// card, each measured the same way (`grid-measured-cards.ts`).
--:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured),
--:host.grid-list--cards-measured
--    .grid-list__grid
--    mat-card:not(.grid-card--measured) {
-+// stays, and nothing paints past where it did.
-+:host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured) {
-     content-visibility: visible;
-     contain: layout style paint;
- }
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-index 94ecee21..0bb527b2 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts
-@@ -60,7 +60,6 @@ import { createGridFirstScreen } from './grid-first-screen';
- import type { GridChannelVersionOf } from './grid-channel-tiles';
- import type { GridListItem } from './grid-list-item';
- import { watchGridVisibleItems } from './grid-visible-items';
--import { measureGridCards } from './grid-measured-cards';
- import { createGridRows } from './grid-near-rows.controller';
- import { PosterDrawnDirective } from './poster-drawn.directive';
- 
-@@ -137,7 +136,6 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
-         '[class.grid-list--posters-only]': 'postersOnly()',
-         '[class.grid-list--windowed]': 'gridWindow.enabled',
-         '[class.grid-list--near-rows]': 'gridWindow.near()',
--        '[class.grid-list--cards-measured]': 'cardsMeasured()',
-         '[class.grid-list--logos]': "variant() === 'logo'",
-         '[class.grid-list--aurora]': 'auroraCards()',
-         '[class.grid-list--tiles]': 'tiles()',
-@@ -265,15 +263,6 @@ export class GridListComponent {
-         this.isLoading,
-         this.nearRows
-     );
--    /**
--     * « Nouveautés », whose page scrolls, never this grid: every card stays,
--     * skipped off the screen at its own height (`grid-measured-cards.ts`).
--     */
--    readonly measuredCards = input(false);
--    protected readonly cardsMeasured = measureGridCards(
--        this.firstScreen.rendered,
--        this.measuredCards
--    );
- 
-     readonly variant = input<'poster' | 'logo'>('poster');
-     readonly type = input<'vod' | 'series' | 'live' | string>('');
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-index 3c4786cc..26f44e38 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
-@@ -1,5 +1,3 @@
--import { readFileSync } from 'node:fs';
--import { resolve } from 'node:path';
- import {
-     afterNextRender,
-     Component,
-@@ -752,110 +750,6 @@ describe('GridListComponent, the rows near the screen', () => {
-         });
-     });
- 
--    it('keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)', async () => {
--        const frames: FrameRequestCallback[] = [];
--        const idle: (() => void)[] = [];
--        const nextFrame = () => {
--            for (const run of frames.splice(0)) run(0);
--        };
--        const rest = async () => {
--            for (let turn = 0; turn < 40; turn++) {
--                if (!frames.length && !idle.length) return;
--                nextFrame();
--                idle.shift()?.();
--                await render();
--            }
--        };
--        const laidOut = () =>
--            cards().filter(
--                (each) => !each.classList.contains('grid-card--measured')
--            );
--        const list = movies(48, 29_000);
--        const openAll = async (count: number) => {
--            await create(list.slice(0, count), false);
--            fixture.componentRef.setInput('measuredCards', true);
--            await render();
--        };
--        const closed = () => {
--            const asked = host.classList.contains('grid-list--cards-measured');
--            fixture.destroy();
--            TestBed.resetTestingModule();
--            return asked;
--        };
--        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) =>
--            frames.push(run)
--        );
--        let now = 0;
--        jest.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
--        try {
--            // Never told that the page rests: they would all stay laid out.
--            await openAll(40);
--            expect(closed()).toBe(false);
--            Object.assign(window, {
--                requestIdleCallback: (run: () => void) => idle.push(run),
--            });
--            onPhone(true);
--            await openAll(40);
--            expect(closed()).toBe(false);
--            Reflect.deleteProperty(window, 'matchMedia');
--            Reflect.deleteProperty(window, 'CSS');
--            layout.columns = 4;
--            document.documentElement.classList.add('tv-shell');
--            await openAll(40);
--            expect(closed()).toBe(false);
--            document.documentElement.classList.remove('tv-shell');
--            frames.length = 0;
--
--            await openAll(40);
--            // Every card at once, a Back's place found among them.
--            expect(cards()).toHaveLength(40);
--            expect(spacers()).toBe(0);
--            expect(host.classList).toContain('grid-list--cards-measured');
--            expect(laidOut()).toEqual(cards());
--            await rest();
--            // The lock on the cause: each has its own height, no guess left.
--            expect(laidOut()).toEqual([]);
--
--            // A lot more, then another before the page is idle: none is
--            // forgotten, and none measured before is laid out again.
--            const more = (count: number) => {
--                fixture.componentRef.setInput('items', list.slice(0, count));
--                return render();
--            };
--            await more(44);
--            expect(laidOut()).toEqual(cards().slice(40));
--            nextFrame();
--            await more(48);
--            await rest();
--            expect(cards()).toHaveLength(48);
--            expect(laidOut()).toEqual([]);
--
--            // Another title on a card: its height is another one.
--            list[3] = { ...list[3] };
--            await more(48);
--            expect(laidOut()).toEqual([cards()[3]]);
--            await rest();
--            expect(laidOut()).toEqual([]);
--        } finally {
--            document.documentElement.classList.remove('tv-shell');
--            for (const name of ['requestIdleCallback', 'matchMedia', 'CSS']) {
--                Reflect.deleteProperty(window, name);
--            }
--        }
--        // The class alone does nothing: its sheet keeps a card laid out
--        // until it is measured.
--        const sheet = readFileSync(
--            resolve(
--                process.cwd(),
--                'libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss'
--            ),
--            'utf8'
--        );
--        expect(sheet).toMatch(
--            /:host\.grid-list--cards-measured\s+\.grid-list__grid\s+mat-card:not\(\.grid-card--measured\)\s*\{\s*content-visibility:\s*visible;/
--        );
--    });
--
-     it('does nothing more once destroyed', async () => {
-         await open(movies(300, 23_000));
-         const { componentInstance } = fixture;
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
-index 9ffbdd49..f422471a 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
-@@ -70,7 +70,6 @@
-             [items]="built.movies()"
-             [type]="'vod'"
-             [auroraCards]="true"
--            [measuredCards]="true"
-             [categoryNames]="categoryNames()"
-             (itemClicked)="open($event)"
-             (itemPrefetch)="prefetch($event.item, $event.urgent)"
-@@ -95,7 +94,6 @@
-             [items]="built.series()"
-             [type]="'series'"
-             [auroraCards]="true"
--            [measuredCards]="true"
-             [categoryNames]="categoryNames()"
-             (itemClicked)="open($event)"
-             (itemPrefetch)="prefetch($event.item, $event.urgent)"
-diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-index d57f4474..15ac88c4 100644
---- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
-@@ -44,7 +44,6 @@ class GridStub {
-     readonly items = input<readonly GridListItem[]>([]);
-     readonly type = input<string>('');
-     readonly auroraCards = input(false);
--    readonly measuredCards = input(false);
-     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
-     readonly itemClicked = output<GridListItem>();
-     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
-@@ -210,10 +209,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
-         expect(movies.categoryNames()?.get('40')).toBe('FR | Films');
-         expect(series.items().map((item) => item['xtream_id'])).toEqual([21]);
-         expect(series.type()).toBe('series');
--        // The page scrolls, not its grids: each keeps every card, and the
--        // wheel would lay them all out again at each one it reaches.
--        expect(movies.measuredCards()).toBe(true);
--        expect(series.measuredCards()).toBe(true);
-         // The subtitle names the account.
-         expect(find('new-titles-subtitle')?.textContent).toContain(
-             'WORKSPACE.NEW_TITLES.SUBTITLE'
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 3d43fdf9..03207ef8 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture, cachee; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+ # Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
+ # lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+@@ -25,7 +25,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,cachee
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -53,7 +53,7 @@ mkdir -p "$OUT"
+ export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 cachee=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -427,13 +427,6 @@ elif wanted ouverture; then
+     bash "$HERE/phone-page-speed.sh" "$OUT/ouverture" "$EXE" | tee "$OUT/ouverture-verrou.txt"
+     ouverture=${PIPESTATUS[0]}
+ fi
+-# Aurora hidden by its cross, then brought back by its Desktop icon (window 3's 5-ROUVRIR-AURORA-CACHEE-F3, 25 Dec 2026): from the launch of the
+-# second program to the window's first image. The probe starts that second program itself, on the exe's own hidden desktop
+-# (cachee-lanceur.cjs): it is told which exe, and where the main folder is. Six reopenings a pass. No film, no provider.
+-if wanted cachee; then
+-    CACHEE_EXE="$EXE" AURORA_MAIN="$MAIN" probe_part cachee measure-cachee.cjs cachee-ceilings-f3.json
+-    cachee=$?
+-fi
+ [ "$code" = 0 ] && code=$son
+ [ "$code" = 0 ] && code=$lecteur
+ [ "$code" = 0 ] && code=$cadre
+@@ -471,6 +464,5 @@ fi
+ [ "$code" = 0 ] && code=$moteur
+ [ "$code" = 0 ] && code=$base
+ [ "$code" = 0 ] && code=$ouverture
+-[ "$code" = 0 ] && code=$cachee
+ [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
+ exit $code
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 400a3933..ab80556d 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -139,14 +139,13 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+                     `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
+                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
+                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
+-                    `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+             );
+         }
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `fs.appendFileSync(process.env.TRACE + '.ceilings', 'juge ' + (process.argv.slice(4).map((f) => f.split(/[\\\\/]/).pop()).join(',') || 'all') + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+@@ -411,7 +410,6 @@ test('« fond » : the click made during the background work is judged once the
+ test("the other suites of window 1's gestures, the pages, Movies' big picture, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
+     const parts = {
+         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
+-        cachee: ['cachee-ceilings-f3.json', 'cachee'],
+         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
+         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
+         'gestes-5': ['gestes-5-ceilings-f1.json', 'gestes-suite-5-f1-seme'],
