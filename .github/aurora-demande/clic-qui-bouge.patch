@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts
+index b7c227f..3b2288a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts
+@@ -72,7 +72,6 @@ export function keepListEndInWindow(options: {
+         const line = event.target as HTMLElement;
+         // A click focuses too: its line is seen already, and must not move
+         // between the button's press and its release.
+-        if (!line.matches(':focus-visible')) return;
+         measure();
+         const hidden = under(line.getBoundingClientRect().bottom);
+         if (hidden) list.scrollTop += hidden;

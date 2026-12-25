@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts
+index b7c227f..26dae84 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts
+@@ -50,7 +50,7 @@ export function keepListEndInWindow(options: {
+     const measure = (): void => {
+         // What the list has scrolled into its room stays, or the browser
+         // would bring its lines back down: it goes as the list goes up.
+-        const next = Math.max(hidden(), Math.min(room, used()));
++        const next = Math.max(hidden(), Math.max(room, used()));
+         if (next === room) return;
+         if (!room) document.addEventListener('scrollend', settle, true);
+         if (!next) document.removeEventListener('scrollend', settle, true);

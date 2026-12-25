@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts
+index c40da49..1ae5c39 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts
+@@ -159,7 +159,7 @@ export class WorkspaceContextCategoryViewComponent {
+ 
+     constructor() {
+         keepListEndInWindow({
+-            list: this.hostEl.nativeElement,
++            list: document.createElement('div'),
+             zone: inject(NgZone),
+             destroyRef: inject(DestroyRef),
+         });

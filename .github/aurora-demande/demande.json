@@ -1,11 +1,11 @@
 {
- "source": "15d39daa9d9362afee30d40ea1723c27555ba514",
+ "source": "92c026c0608f67d9c36c80117245228b26620224",
  "lots": [
   "commit",
-  "workspace-context-panel.shown-count.spec.ts",
-  "preuve-33px.json"
+  "colonne.json",
+  "ecran.json"
  ],
- "base": "8c2e0bde337d3764974fd31eb8410fb884276f1d",
+ "base": "681ce653aff00504b4f29af0df0e93a6b5591285",
  "copie": null,
  "verts": [
   {
@@ -13,51 +13,160 @@
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "captures": "apres",
+   "images": [
+    "colonne-molette-seule.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": []
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-fr-cachees.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
   }
  ],
  "fausses": [
   {
-   "id": "pixels-33-prefixes",
+   "id": "ecran-avant",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "captures": "avant",
+   "images": [
+    "colonne-molette-seule.png"
+   ],
+   "nom": "LA PREUVE DU DÉFAUT : l'app d'avant, la souris sur la colonne, la dernière catégorie reste sous la fenêtre",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+    "de": 291,
+    "a": 292
+   }
+  },
+  {
+   "id": "ecran-vide",
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "nom": "la page montée, un vide reste sous la dernière catégorie",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+    "de": 301,
+    "a": 302
+   }
+  },
+  {
+   "id": "ecran-clavier",
    "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "images": [],
-   "nom": "les 33 px gardés vides au-dessus des catégories",
+   "nom": "Tab va à une catégorie sous la fenêtre",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-    "de": 188,
-    "a": 189
-   }
-  },
-  {
-   "id": "pixels-33-reprendre",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [],
-   "nom": "les 33 px gardés vides au-dessus des catégories",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-    "de": 149,
-    "a": 150
+    "de": 313,
+    "a": 314
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.language-switch.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "sans-place",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "dit": ""
+   },
+   {
+    "id": "noms-qui-sautent",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "dit": ""
+   },
+   {
+    "id": "place-gardee",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "dit": ""
+   },
+   {
+    "id": "place-sans-borne",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "dit": ""
+   },
+   {
+    "id": "vide-au-pied",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "slides the list back to the window's foot once the page has risen, no gap left under its last line",
+    "dit": ""
+   },
+   {
+    "id": "clic-qui-bouge",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "brings the line the keyboard reaches above the window's foot, and leaves a clicked one where it is",
+    "dit": ""
+   },
+   {
+    "id": "clavier-aveugle",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+    ],
+    "tombe": "brings the line the keyboard reaches above the window's foot, and leaves a clicked one where it is",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+  ]
  }
 }

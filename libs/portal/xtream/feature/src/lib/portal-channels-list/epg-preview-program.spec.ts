@@ -2,8 +2,8 @@ import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     epgProgramProgressPercent,
     hasEpgProgramEnded,
+    isEpgProgramLongOver,
     pickAiringOrUpcomingEpgItem,
-    pickEpgPreviewItem,
     toSharedEpgProgram,
 } from './epg-preview-program';
 
@@ -55,6 +55,26 @@ describe('pickAiringOrUpcomingEpgItem', () => {
         ).toBeNull();
     });
 
+    it('keeps the last program begun when its end does not parse, unless another has begun since', () => {
+        // Not known to be over: without it the row stays empty and is asked
+        // for again at every refill, for nothing.
+        const endless = (program: EpgItem): EpgItem => ({
+            ...program,
+            end: 'not-a-date',
+            stop: 'not-a-date',
+            stop_timestamp: '',
+        });
+        const now = at('2026-04-05T07:00:00Z');
+        const lateEndless = endless(late);
+
+        expect(pickAiringOrUpcomingEpgItem([lateEndless, early], now)).toBe(
+            lateEndless
+        );
+        expect(
+            pickAiringOrUpcomingEpgItem([endless(early), late], now)
+        ).toBeNull();
+    });
+
     it('returns null for an empty guide', () => {
         expect(
             pickAiringOrUpcomingEpgItem([], at('2026-04-05T07:00:00Z'))
@@ -71,25 +91,6 @@ describe('pickAiringOrUpcomingEpgItem', () => {
                 at('2026-04-05T06:00:00Z')
             )
         ).toBe(late);
-    });
-});
-
-describe('pickEpgPreviewItem', () => {
-    it('falls back to the earliest item so a first paint is never blank', () => {
-        const early = item(
-            'Early',
-            '2026-04-05T05:00:00Z',
-            '2026-04-05T05:30:00Z'
-        );
-        const late = item(
-            'Late',
-            '2026-04-05T05:30:00Z',
-            '2026-04-05T06:00:00Z'
-        );
-
-        expect(
-            pickEpgPreviewItem([late, early], at('2026-04-05T07:00:00Z'))
-        ).toBe(early);
     });
 });
 
@@ -110,6 +111,15 @@ describe('hasEpgProgramEnded', () => {
         );
     });
 
+    it('is long over only once a refill has had the time to bring the next one', () => {
+        expect(isEpgProgramLongOver(shown, at('2026-04-05T06:05:00Z'))).toBe(
+            false
+        );
+        expect(isEpgProgramLongOver(shown, at('2026-04-05T06:05:01Z'))).toBe(
+            true
+        );
+    });
+
     it('keeps a program with an unreadable end time on screen', () => {
         // Answering "ended" would re-request this row once a minute forever.
         const broken: EpgProgram = {
@@ -119,6 +129,9 @@ describe('hasEpgProgramEnded', () => {
         };
 
         expect(hasEpgProgramEnded(broken, at('2026-04-05T09:00:00Z'))).toBe(
+            false
+        );
+        expect(isEpgProgramLongOver(broken, at('2026-04-05T09:00:00Z'))).toBe(
             false
         );
     });
