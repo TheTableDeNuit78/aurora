@@ -318,6 +318,45 @@ describe('XtreamLiveChannelNavigationService', () => {
         service.capture(fhd);
         expect(service.remoteChannels()).toEqual([fhd, kids]);
         localStorage.removeItem('aurora-live-versions');
+
+        // DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): from « Tout »,
+        // the HD picked on the 4K « 4k » found, both filed apart. The 4K was
+        // the version chosen: its line is at home with the HD.
+        const [hd, hevc, uhd] = [
+            ['Sport HD', '10'],
+            ['Sport 4K HEVC', '30'],
+            ['Sport 4K', '20'],
+        ].map(([title, category_id], index) => ({
+            xtream_id: 40 + index,
+            category_id,
+            title,
+        }));
+        const own = <T>(rows: readonly unknown[]) => rows as readonly T[];
+        let chosen = uhd;
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                rowsOf: <T>() => own<T>([hd, hevc, uhd]),
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === chosen ? hd : row) as T,
+            })
+        );
+        selectedCategoryId.set(null);
+        const opens = (q: string, line = uhd, version = line) => {
+            query.next(convertToParamMap({ q }));
+            return service.categoryToOpen(line, version);
+        };
+        expect(opens('4k', uhd, hd)).toBe(20);
+        // Words that find the channel in its line's category too, and none.
+        expect(opens('sport', uhd, other)).toBe(10);
+        expect(opens('', uhd, hd)).toBe(10);
+        // The 4K itself, clicked: it shows there, chosen.
+        expect(opens('4k')).toBe(10);
+        // A word typed over another list: nothing to keep.
+        expect(opens('cinema', uhd, hd)).toBe(10);
+        // The HD chosen since, back in « Tout », « 4k » still typed.
+        chosen = hd;
+        expect(opens('4k', hd)).toBe(30);
     });
 
     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads

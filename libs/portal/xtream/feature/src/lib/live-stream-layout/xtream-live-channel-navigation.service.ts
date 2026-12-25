@@ -27,6 +27,7 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
+    categoryUnderWord,
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from './live-channel-search';
@@ -294,6 +295,20 @@ export class XtreamLiveChannelNavigationService {
         return own === this.store.selectedCategoryId()
             ? own
             : Number(this.store.liveLines().homeOf(item).category_id);
+    }
+
+    /**
+     * The category the list on the left opens for `line` as `version` of it
+     * starts: `categoryOf`, but under a word typed one where the word still
+     * finds the channel. « 4k » had found a 4K chosen before, the HD picked
+     * on that line opened the HD's category, and the list went empty
+     * (DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE, 25 Dec 2026). The version chosen
+     * shows in its line's category too (`filedIn`).
+     */
+    categoryToOpen(line: XtreamLiveChannelItem, version = line): number {
+        const rows = this.store.liveLines().rowsOf(line);
+        const category = this.categoryOf(line);
+        return categoryUnderWord(this.query(), rows, category, line, version);
     }
 
     /**

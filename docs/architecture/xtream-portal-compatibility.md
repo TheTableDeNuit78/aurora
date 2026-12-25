@@ -1249,7 +1249,9 @@ turned off) gives back a row per name (idea 3).
   `XtreamLiveChannelNavigationService`). Its tile clicked again, another choice
   on that tile, Home and History, what ⏮ ⏭ follow from there and « show the
   playing channel » all read it. The star does not count: he puts it on the
-  version he has just chosen.
+  version he has just chosen. Under a word typed, a category where the word
+  still finds the channel opens instead when its line's has none
+  (`categoryToOpen`): the list he searched never goes empty.
 - A version picked in the player, in « Version » or in the bar under a channel
   that failed, takes the channel's place in what ⏮ ⏭ follow
   (`queueWithVersion`), whatever category is open meanwhile; « Version »

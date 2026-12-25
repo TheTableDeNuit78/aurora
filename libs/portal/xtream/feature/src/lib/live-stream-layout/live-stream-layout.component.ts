@@ -1342,8 +1342,9 @@ export class LiveStreamLayoutComponent
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
         // Read before this choice is kept: the line may show another one's.
-        const category = this.channelNavigation.categoryOf(
-            choice.line as XtreamLiveChannelItem
+        const category = this.channelNavigation.categoryToOpen(
+            choice.line as XtreamLiveChannelItem,
+            row
         );
         this.channelVersions.choose(row);
         const playing = this.playingLiveCopy();
@@ -1966,7 +1967,7 @@ export class LiveStreamLayoutComponent
      */
     private selectLiveItemCategory(
         item: XtreamLiveChannelItem,
-        categoryId = this.channelNavigation.categoryOf(item)
+        categoryId = this.channelNavigation.categoryToOpen(item)
     ): void {
         if (!Number.isFinite(categoryId) || categoryId <= 0) return;
         const open = this.selectedCategoryId();

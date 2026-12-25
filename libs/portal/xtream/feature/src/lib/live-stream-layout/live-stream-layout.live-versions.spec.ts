@@ -288,6 +288,7 @@ describe('Direct plays the version that plays, for a channel that just failed', 
                 oneLine: signal(true),
                 homeOf: <T>(row: T) =>
                     ((row as unknown) === hd && kept() ? fhd : row) as T,
+                rowsOf: <T>() => [fhd, hd, uhd] as unknown as readonly T[],
             })
         );
         const opened = (act: () => void) => {
@@ -309,10 +310,21 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         xtreamStore.selectedCategoryId.set(2);
         expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[2]]);
         // Another version picked on that tile: still the category of its line.
+        // DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): under a word
+        // too, when it finds that version, chosen by then; « uhd » does not
+        // find the HD, whose tile opens the category of what it found.
         xtreamStore.selectedCategoryId.set(null);
+        const word = jest
+            .spyOn(
+                component.channelNavigation as unknown as { query(): string },
+                'query'
+            )
+            .mockReturnValue('uhd');
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[2]]);
         expect(
             opened(() => component.chooseLiveVersion({ line: hd, row: uhd }))
         ).toEqual([[1]]);
+        word.mockRestore();
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(uhd.xtream_id)
         );
