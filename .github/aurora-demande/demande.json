@@ -1,29 +1,39 @@
 {
- "source": "7ebbc50cd7ac1cf86d09a147335722012aaec601",
+ "source": "07a1fb71bb57064da28bc868a36b1e8d4e466daf",
  "lots": [
   "commit",
-  "main-window-first-show.spec.ts",
-  "liste.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/carte-liste.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "carte-V0.png",
-    "carte-VC.png",
-    "carte-V2.png"
-   ]
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
   "fausses": [],
   "formes": []

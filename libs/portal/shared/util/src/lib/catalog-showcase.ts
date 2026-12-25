@@ -166,6 +166,24 @@ export class CatalogShowcaseLayoutService {
      * what remains below it, instead of rising with the page.
      */
     readonly fixedLead = signal(false);
+    /** The page the layout was last told by. */
+    private holder: object | null = null;
+
+    /** A catalogue page takes the layout, as it is created. */
+    hold(holder: object): void {
+        this.holder = holder;
+    }
+
+    /** The page leaves: nothing above the column any more. A page left earlier, destroyed later, clears nothing. */
+    release(holder: object | null = this.holder): void {
+        if (holder === null || holder !== this.holder) {
+            return;
+        }
+        this.holder = null;
+        this.active.set(false);
+        this.fixedLead.set(false);
+        this.leadHeight.set(0);
+    }
     /** The notices showing right now (`showNotice`). */
     private readonly notices = signal<ReadonlySet<object>>(new Set());
     /**

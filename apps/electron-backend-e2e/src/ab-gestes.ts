@@ -10,7 +10,6 @@ import {
     rmSync,
     writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { availableParallelism } from 'node:os';
@@ -533,19 +532,6 @@ export async function compareGestures(
         const changed = differences('B', 'C');
         if (!changed) throw new Error('B and C are the same build');
         if (differences('D', 'C')) throw new Error('D is not C');
-        // The page as the exe carries it: the functions of its lists named
-        // first (electron-before-pack.cjs). Without it, a gain that only
-        // compiles ahead looks larger here than in the app.
-        const packing = join(
-            workspaceRoot,
-            'tools/packaging/electron-before-pack.cjs'
-        );
-        const { hintScreens } = createRequire(packing)(packing) as {
-            hintScreens: (folder: string) => { functions: number };
-        };
-        const named = TREE_NAMES.map(
-            (tree) => hintScreens(join(TREES, tree, 'web')).functions
-        );
         const buildDone = seconds();
 
         stage = 'the first launch of each build';
@@ -604,7 +590,7 @@ export async function compareGestures(
             );
         announce(
             `AB ${name} ${machine} machine`,
-            `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; fonctions préparées ${named.join(", ")} ; ${counts}`
+            `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; ${counts}`
         );
         announce(
             `AB ${name} ${machine} rates`,
