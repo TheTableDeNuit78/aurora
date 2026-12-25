@@ -16,12 +16,13 @@ const rail = readFileSync(
     'utf8'
 ).replace(/\r\n/g, '\n');
 
-/** The text of the block that opens at `start`, braces balanced. */
+/** The text of the block that opens after `start`, braces balanced. */
 function block(source: string, start: string): string {
     const at = source.indexOf(start);
     if (at < 0) return '';
     let depth = 0;
-    for (let i = source.indexOf('{', at); i < source.length; i++) {
+    const open = source.indexOf('{', at + start.length - 1);
+    for (let i = open; i < source.length; i++) {
         if (source[i] === '{') depth++;
         if (source[i] === '}' && --depth === 0) return source.slice(at, i + 1);
     }
@@ -38,7 +39,7 @@ describe('dashboard rail iris accents', () => {
     it('edges and glows a hovered card with the old iris', () => {
         const hover = block(
             rail,
-            '&:hover,\n    &:has(.rail__card-link:focus-visible) {'
+            "&#{at-rest.hover('.rail__card')},\n    &:has(.rail__card-link:focus-visible) {"
         );
 
         expect(hover).toMatch(
@@ -52,7 +53,7 @@ describe('dashboard rail iris accents', () => {
     it('edges a hovered resume card with the old iris', () => {
         const resume = block(
             rail,
-            '.rail__card:hover .rail__art,\n    .rail__card:has'
+            ".rail__card#{at-rest.hover('.rail__card')} .rail__art,\n    .rail__card:has"
         );
 
         expect(resume).toContain('border-color: $iris;');

@@ -1,0 +1,16 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+index c166b0f..32d3673 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+@@ -95,7 +95,10 @@ export class HlsListAhead {
+                             tell((context, { onSuccess }) =>
+                                 onSuccess(response, stats, context, details)
+                             ),
+-                        onError: () => failed(null),
++                        onError: (error, _, details, stats) =>
++                            failed((context, { onError }) =>
++                                onError(error, context, details, stats)
++                            ),
+                         onTimeout: (stats, _, details) =>
+                             failed((context, { onTimeout }) =>
+                                 onTimeout(stats, context, details)

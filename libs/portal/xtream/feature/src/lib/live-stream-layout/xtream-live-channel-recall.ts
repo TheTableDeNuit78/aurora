@@ -82,8 +82,6 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
             : null;
     });
 
-    readonly previousId = computed(() => this.previous()?.xtream_id ?? null);
-
     /** Direct's way to tune a channel. */
     tuneWith(tune: (channel: XtreamLiveChannelItem) => void): void {
         this.tune = tune;

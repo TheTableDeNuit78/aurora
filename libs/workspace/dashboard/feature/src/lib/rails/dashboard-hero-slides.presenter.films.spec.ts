@@ -360,23 +360,33 @@ describe('DashboardHeroSlidesPresenter', () => {
 
             // 5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4: TMDB's
             // answers were asked for again at each visit.
-            it('opened again, decodes at once what TMDB already answered, asking nothing', async () => {
-                const { done } = pending();
+            // 5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4: each title
+            // decoded two wide images, ten of 33 MB for five titles, and
+            // showed one of them.
+            it('opened again, decodes at once what TMDB already answered, asking nothing: one wide image a title, the next only when it fails', async () => {
+                const { done, failed } = pending();
                 tmdbEnabled.set(true);
-                const answer = {
-                    backdropUrl: 'https://tmdb/titled.jpg',
-                    textlessBackdropUrl: 'https://tmdb/textless.jpg',
+                const answer = (id: number, titled = true) => ({
+                    backdropUrl: titled
+                        ? `https://tmdb/titled-${id}.jpg`
+                        : null,
+                    textlessBackdropUrl: `https://tmdb/textless-${id}.jpg`,
                     rating: null,
                     genres: [],
                     overview: null,
                     year: null,
-                };
-                tmdbAnswers.set('en-US//Film 1', answer);
+                });
+                tmdbAnswers.set('en-US//Film 1', answer(1));
                 tmdbAnswers.set('en-US//Film 2', null);
+                tmdbAnswers.set('en-US//Film 4', answer(4));
+                tmdbAnswers.set('en-US//Film 5', answer(5, false));
+                const asked = () => decodeImage.mock.calls.map(([url]) => url);
                 // Wide images of their own: the showcase keeps to them.
                 const presenter = create(
                     1024,
-                    filmsOwn(added([noWide(1), wide(2), wide(3)])),
+                    filmsOwn(
+                        added([noWide(1), wide(2), wide(3), wide(4), noWide(5)])
+                    ),
                     true
                 );
                 TestBed.tick();
@@ -384,20 +394,44 @@ describe('DashboardHeroSlidesPresenter', () => {
                 expect(
                     getExtras.mock.calls.map(([item]) => item.title)
                 ).toEqual(['Film 3']);
-                expect(
-                    decodeImage.mock.calls.map(([url]) => url).sort()
-                ).toEqual([
+                // In the order of the places: the first title waits for none.
+                expect(asked()).toEqual([
+                    'https://tmdb/textless-1.jpg',
                     'https://images.example.test/wide-2.jpg',
                     'https://images.example.test/wide-3.jpg',
-                    'https://tmdb/textless.jpg',
-                    'https://tmdb/titled.jpg',
+                    'https://tmdb/textless-4.jpg',
+                    'https://tmdb/textless-5.jpg',
                 ]);
+                // None decoded yet: every place kept, no poster meanwhile.
+                expect(presenter.slides()).toEqual([]);
 
-                done['https://tmdb/textless.jpg']();
+                done['https://tmdb/textless-1.jpg']();
                 await settle();
                 expect(presenter.slides()[0].backdropUrl).toBe(
-                    'https://tmdb/textless.jpg'
+                    'https://tmdb/textless-1.jpg'
                 );
+                expect(presenter.thumbnails()).toEqual({
+                    waiting: [1, 2, 3, 4],
+                    order: [0],
+                });
+
+                // The provider's own next, then TMDB's with its text.
+                failed['https://tmdb/textless-4.jpg']();
+                await settle();
+                TestBed.tick();
+                failed['https://images.example.test/wide-4.jpg']();
+                await settle();
+                TestBed.tick();
+                expect(asked().slice(5)).toEqual([
+                    'https://images.example.test/wide-4.jpg',
+                    'https://tmdb/titled-4.jpg',
+                ]);
+                done['https://tmdb/titled-4.jpg']();
+                await settle();
+                expect(presenter.slides().map((s) => s.backdropUrl)).toEqual([
+                    'https://tmdb/textless-1.jpg',
+                    'https://tmdb/titled-4.jpg',
+                ]);
             });
 
             it('leaves the home page showing its wide images at once', () => {

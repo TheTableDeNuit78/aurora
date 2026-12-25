@@ -79,9 +79,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         const row = document.createElement('div');
         row.innerHTML =
             '<button class="channel-content"><b></b></button>' +
-            '<button class="favorite-button"></button>' +
-            // The player's « previous channel » names its own.
-            `<button class="previous" data-live-channel="${next.xtream_id}">`;
+            '<button class="favorite-button"></button>';
         page.append(row);
         const asked = (
             id: number,
@@ -109,7 +107,6 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(asked(id, { on: '.favorite-button' })).toEqual([]);
         expect(asked(id, { button: 2 })).toEqual([]);
         expect(asked(id, { pointerType: 'touch' })).toEqual([]);
-        expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
         // Someone else has the account; a header is set before the stream.
         accountFull.holds.mockReturnValue(false);
         expect(asked(id)).toEqual([]);

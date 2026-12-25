@@ -23,6 +23,8 @@ import {
     keydown,
     nowProgram,
     pastTheImage,
+    rowsDrawn,
+    rowsDrawnBy,
     settle,
     tomorrowNoon,
     untranslated,
@@ -647,13 +649,6 @@ describe('EpgGuideComponent', () => {
             ]);
 
             // A hit whose channel the words hide, in one render.
-            const rowsDrawn = (): number[] =>
-                Array.from(
-                    (opened.nativeElement as HTMLElement).querySelectorAll(
-                        'app-epg-guide-row'
-                    ),
-                    (row) => Number(row.getAttribute('aria-rowindex'))
-                );
             const tenFrom = (first: number) =>
                 Array.from({ length: 10 }, (_unused, index) => first + index);
             const loadPrograms = jest.spyOn(
@@ -664,7 +659,7 @@ describe('EpgGuideComponent', () => {
                 loadPrograms.mock.calls.flatMap(([window]) => window.channels);
             guide.setFilter('no such channel');
             await pastTheImage(opened);
-            expect(rowsDrawn()).toEqual([]);
+            expect(rowsDrawn(opened)).toEqual([]);
             loadPrograms.mockClear();
             guide.openSearchResult({
                 channelId: 'c90',
@@ -672,16 +667,26 @@ describe('EpgGuideComponent', () => {
             });
             expect(dialogOpen).toHaveBeenCalledTimes(1);
             opened.detectChanges();
-            expect(rowsDrawn()).toEqual(tenFrom(89));
+            expect(rowsDrawn(opened)).toEqual(tenFrom(89));
             expect(guide.focus()).toEqual({ row: 90, block: null });
             // Its neighbours' programmes, not those of the top of the list.
             expect(asked().length).toBeGreaterThan(0);
             expect(asked().filter(({ number }) => number < 79)).toEqual([]);
 
+            // 5-GUIDE-JOUR-LIGNES-CACHEES-F5: another day, now, the same day.
+            const now = () => guide.jumpNow();
+            await pastTheImage(opened);
+            now();
+            expect(
+                await rowsDrawnBy(opened, () => guide.stepDay('next'))
+            ).toEqual([10, 28]);
+            expect(await rowsDrawnBy(opened, now)).toEqual([10, 28]);
+            expect(await rowsDrawnBy(opened, now)).toEqual([28, 28]);
+
             // Eleven channels keep these words: the last ten are on screen.
             guide.setFilter('channel c1');
             opened.detectChanges();
-            expect(rowsDrawn()).toEqual(tenFrom(2));
+            expect(rowsDrawn(opened)).toEqual(tenFrom(2));
             opened.destroy();
 
             // Idea 57: its row and its day at once, nothing asked for today.

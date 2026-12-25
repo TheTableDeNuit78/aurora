@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+index c166b0f..f5396b5 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+@@ -75,7 +75,6 @@ export class HlsListAhead {
+                 };
+                 const loadPolicy = {
+                     ...config.manifestLoadPolicy.default,
+-                    errorRetry: null,
+                 };
+                 loader.load(
+                     {

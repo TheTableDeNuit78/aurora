@@ -456,6 +456,12 @@ Packaged renderer reload recovery uses the pure
 validator separate from other navigation code; the navigation barrel
 re-exports the same API for route consumers. Recovery itself loads only for
 an actual restore request, never on ordinary startup.
+The barrels the start reads (`services`, `portal/xtream/data-access`,
+`shared/interfaces`, `shared/m3u-utils`, `shared/tmdb`) only hold `export *`
+lines. esbuild drops such a file; one `export { Name } from` keeps it, and code
+splitting then ties every file it cites to the first load, used there or not:
+124,908 bytes on 24 Dec 2026, through the Xtream one.
+`libs/services/src/lib/xtream-open-catalogs.spec.ts` holds the rule.
 A type-only import of a barrel uses `import type`, so it can never keep the
 barrel reachable. `renderer.initialBytes` in
 [performance journeys](performance-journeys.md) guards the result; to see why a

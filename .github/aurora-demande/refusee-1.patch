@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+index c166b0f..9aac37b 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts
+@@ -148,7 +148,6 @@ export class HlsListAhead {
+                 void asked.told.then((told) => {
+                     if (this.stopped) return;
+                     if (told) told(context, callbacks);
+-                    else askAsAlways();
+                 });
+             }
+ 
