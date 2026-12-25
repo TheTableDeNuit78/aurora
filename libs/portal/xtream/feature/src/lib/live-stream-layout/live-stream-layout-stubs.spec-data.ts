@@ -26,6 +26,7 @@ export class StubPortalChannelsListComponent {
     readonly sortMode = input<'server' | 'name-asc' | 'name-desc'>('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
+    readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     /** The channel whose start waits (3R-CASE-ROND-SONDE). */
     readonly startingIds = input<ReadonlySet<string> | null>(null);

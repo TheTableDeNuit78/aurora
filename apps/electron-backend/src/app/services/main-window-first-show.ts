@@ -43,10 +43,14 @@ export function showMainWindowWhenLoaded(
         shown = true;
         window.removeListener('ready-to-show', showOnce);
         window.webContents.removeListener('did-finish-load', showOnce);
+        window.webContents.removeListener('did-navigate', showOnce);
         if (!window.isDestroyed()) {
             show();
         }
     };
     window.once('ready-to-show', showOnce);
     window.webContents.once('did-finish-load', showOnce);
+    if (process.env['AURORA_CARTE_TOT'] === '1') {
+        window.webContents.once('did-navigate', showOnce);
+    }
 }

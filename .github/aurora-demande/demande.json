@@ -1,38 +1,31 @@
 {
- "source": "23a6e41eaedc76cb6c644ab32b5e0ffcfcdb82bf",
+ "source": "58f036b99dc35a370052a316bb4700c91810bb5a",
  "lots": [
   "commit",
-  "fausses-v3-accueil.cjs"
+  "main-window-first-show.spec.ts",
+  "liste.json"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/carte-liste.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "carte-V0.png",
+    "carte-V1.png",
+    "carte-V2.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vitrine-accueil-1",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "leaves the home page showing its wide images at once, drawing none for later",
-    "dit": "l'Accueil garde aussi ses images, pour rien"
-   }
-  ],
-  "formes": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.utils.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
