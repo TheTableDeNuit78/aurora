@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture, cachee; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, vu, telechargement, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture, cachee; a part not asked for counts as held. Without it: all of them, as before.
 # Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
 # lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
@@ -25,7 +25,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,cachee
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,cachee
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -53,7 +53,7 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 cachee=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 cachee=0
 if wanted ecrans; then
     for n in 1 2 3; do
         SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -216,20 +216,15 @@ fi
 # ten pages opened again, from the click to what they show (rouvrir, window 4's 5-SONDE-PAGES-ROUVERTES-F4: its own data, gestes-rouvrir-semer.cjs). And the pages (window 2's probe, 5-DEPART-MESURES-F2): Favorites, History, Downloads, Accounts, Settings, an actor — from the
 # click to the page. The downloads of suites 3 and 5 are made up, written into the pass's copy before the exe opens (gestes-semer.cjs); nothing is played.
 # Each on its own ceilings (no ceilings-*.json glob takes them); until they are here the part says so and measures nothing, like the others.
-# A ceilings file that says « "tours": 4 » (window 7, 25 Dec 2026, 5-MESURE-TOURS-DE-PLUS-F7) is played in one launch of four rounds a side, in
-# place of three of two: as many warm times for fewer launches (about 20 s each, a round of gestures about 26). Only its probe can play more
-# rounds (measure-gestes.cjs); with another, the judge has too few values and says so (3).
 probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variables before the call
-    local n rounds launches="1 2 3"
+    local n
     if [ ! -f "$HERE/$3" ]; then
         echo "partie $1 : pas encore de plafonds ($3) — rien mesuré"
         return 0
     fi
-    rounds=$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).tours || ''" "$HERE/$3")
-    [ -n "$rounds" ] && launches=1
-    for n in $launches; do
-        SPEED_ROUNDS=$rounds SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
-        SPEED_ROUNDS=$rounds SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
+    for n in 1 2 3; do
+        SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
+        SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/$1-normal" "$OUT/$1-reduit" "$HERE/$3" | tee "$OUT/$1.txt"
     return "${PIPESTATUS[0]}"
@@ -322,11 +317,27 @@ if wanted listes; then
     listes=$?
 fi
 # The wheel over the cards of Movies, Series and Nouveautés (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8,
-# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026): down a list never seen, then back up the same cards, the mouse over them — the ms
-# its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026), then over Home, Live's tiles and its categories' window
+# (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8; no channel is played): down a list never seen, then back up the
+# same cards, the mouse over them — the ms its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
 if wanted molette; then
-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes|accueil|direct-tuiles|direct-categories)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
     molette=$?
+fi
+# « Vu », « Retirer » and « Copier le lien » (window 4's 5-VU-AU-CLIC-F4, 22 Dec 2026), on a sheet and on a card. No stream either.
+if wanted vu; then
+    FICHES_SUITE=vu probe_part vu gestures-f4/gestes-fiche/measure-fiches.cjs vu-ceilings-f4.json
+    vu=$?
+fi
+# A paused download resumed (window 4's 5-REPRENDRE-TELECHARGEMENT-AU-CLIC-F4, 22 Dec 2026): from the click to the button that changed. The file is
+# this PC's, written inside the pass's copy of the profile.
+if wanted telechargement && [ ! -f "$HERE/telechargement-ceilings-f4.json" ]; then
+    echo "partie telechargement : pas encore de plafonds (telechargement-ceilings-f4.json) — rien mesuré"
+elif wanted telechargement; then
+    SPEED_CEILINGS=telechargement-ceilings-f4.json bash "$HERE/f4-passages.sh" telechargement "$OUT" "$EXE" || failed=1
+    node "$HERE/check-speed-locks.mjs" "$OUT/telechargement-normal" "$OUT/telechargement-reduit" "$HERE/telechargement-ceilings-f4.json" |
+        tee "$OUT/telechargement.txt"
+    telechargement=${PIPESTATUS[0]}
 fi
 # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
 # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
@@ -464,6 +475,8 @@ fi
 [ "$code" = 0 ] && code=$lecture
 [ "$code" = 0 ] && code=$listes
 [ "$code" = 0 ] && code=$molette
+[ "$code" = 0 ] && code=$vu
+[ "$code" = 0 ] && code=$telechargement
 [ "$code" = 0 ] && code=$direct
 [ "$code" = 0 ] && code=$abord
 [ "$code" = 0 ] && code=$hors

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index d190fbaa..940e6219 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -173,7 +173,6 @@ export async function rehearseGrid(
+     const box = page.createElement('div');
+     box.style.cssText = BOX;
+     box.inert = true;
+-    box.dataset['rehearsal'] = '';
+     box.setAttribute('aria-hidden', 'true');
+ 
+     /** His own page of titles, its grid there or still to come. */

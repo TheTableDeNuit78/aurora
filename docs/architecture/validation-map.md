@@ -279,8 +279,9 @@ pnpm run perf:compositing           # tile memory and composited layers per rout
 ```
 
 `perf:initial-bytes` reads the built `dist/apps/web/index.html` and sums the
-bytes on the initial path (the J1 counter `renderer.initialBytes`).
-`perf:initial-bytes:check` then fails if the value exceeds
+bytes on the initial path (the J1 counter `renderer.initialBytes`), then
+those the home page needs on top of it (`renderer.homeBytes`).
+`perf:initial-bytes:check` then fails if a value exceeds
 `tools/performance/journey-baselines.json`; baselines only move down.
 `perf:journeys` builds the `electron-performance` configuration and runs every
 journey spec against the Xtream mock: J1 launch, then J2 open-source (a

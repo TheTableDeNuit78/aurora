@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index d190fbaa..50df48d0 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -180,7 +180,7 @@ export async function rehearseGrid(
+     const realPage = () =>
+         Array.from(
+             page.querySelectorAll('app-category-content-view, app-grid-list')
+-        ).some((part) => !box.contains(part));
++        ).some(() => true);
+     let films: ComponentRef<unknown> | undefined;
+     // He clicks: the box leaves at once, the rest at the next idle moment. The
+     // page he asked for is the only one of titles there.

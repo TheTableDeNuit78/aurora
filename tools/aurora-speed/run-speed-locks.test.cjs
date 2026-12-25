@@ -117,8 +117,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const [file, text = '{}'] of ceilings.map((c) => [c].flat())) {
-            fs.writeFileSync(path.join(speed, file), text);
+        for (const file of ceilings) {
+            fs.writeFileSync(path.join(speed, file), '{}');
         }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
@@ -140,7 +140,6 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
                     `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
-                    `nom=$nom\${SPEED_ROUNDS:+-tours-$SPEED_ROUNDS}\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
@@ -421,6 +420,7 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             'gestes-suite-rouvrir-seme',
         ],
         pages: ['pages-ceilings-f2.json', 'pages'],
+        vu: ['vu-ceilings-f4.json', 'fiche-vu'],
         vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
@@ -440,13 +440,6 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             r.out
         );
         assert.equal(r.code, 0);
-        // Its ceilings posed on four rounds: one launch a side, and the probe is told
-        const four = run([`--parties=${part}`], {}, [[file, '{ "tours": 4 }']]);
-        assert.deepEqual(
-            four.ran,
-            [...both.map((x) => `${x}-tours-4`), `juge-${part}`],
-            four.out
-        );
         const fell = { [`juge-${part}`]: 1 };
         assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
         assert.equal(
@@ -527,7 +520,7 @@ function pageOfCards() {
     };
 }
 
-test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+test("the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px", async () => {
     const {
         TOUT,
         garder,
@@ -551,11 +544,22 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows 
             'aller',
             'nouveautes-molette-descente',
             'nouveautes-molette-remontee',
+            'aller',
+            'accueil-molette-descente',
+            'accueil-molette-remontee',
+            'aller',
+            'direct-tuiles-molette-descente',
+            'direct-tuiles-molette-remontee',
+            'aller',
+            'direct-categories-molette-descente',
+            'direct-categories-molette-remontee',
         ]
     );
     assert.ok(
-        !garder(TOUT).some((e) => e.glisse || e.semer),
-        'the wheel, and Nouveautés, only when asked for'
+        !garder(TOUT).some(
+            (e) => e.glisse || e.semer || /brand|live/.test(e.va)
+        ),
+        'the wheel, Nouveautés, Home and Live only when asked for'
     );
     const wheel = (name) => ({
         ...TOUT.find((e) => e.geste === name),
@@ -590,10 +594,28 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows 
     const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
     ending.frames(31, 10);
     assert.equal((await end).crans, 20);
+    // Elsewhere no card is counted: 5 000 px, or down to the end
+    for (const [scrollHeight, crans] of [
+        [9000, 50],
+        [3000, 20],
+    ]) {
+        const rails = pageOfCards();
+        rails.box.scrollHeight = scrollHeight;
+        const far = rails.play(suivreImages, {
+            ...wheel('accueil-molette-descente'),
+            glisse: 'none',
+        });
+        rails.frames(31, 10);
+        assert.equal((await far).crans, crans);
+    }
 });
 
 test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
-    const onThisPc = { lecture: 'gestes-lecture', places: 'gestes-place' };
+    const onThisPc = {
+        telechargement: 'gestes-telechargement',
+        lecture: 'gestes-lecture',
+        places: 'gestes-place',
+    };
     for (const [part, probe] of Object.entries(onThisPc)) {
         assert.ok(
             Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
@@ -612,6 +634,81 @@ test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, 
             mute.out,
             new RegExp(`partie ${part} : pas encore de plafonds`)
         );
+    }
+
+    // A measured download is written inside the pass's own copy of the profile, asked of this PC alone; any other profile keeps its list
+    const downloads = './gestures-f4/gestes-telechargement';
+    const { poser, dossierDeMesure } = require(
+        `${downloads}/poser-dossier.cjs`
+    );
+    const { refusDe } = require(`${downloads}/sonde.cjs`);
+    const { DatabaseSync } = require('node:sqlite');
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'downloads-f4-'));
+    const profile = (name) => {
+        const own = path.join(folder, name);
+        fs.mkdirSync(path.join(own, 'databases'), { recursive: true });
+        const db = new DatabaseSync(
+            path.join(own, 'databases', 'iptvnator.db')
+        );
+        db.exec(
+            "CREATE TABLE downloads (status TEXT); INSERT INTO downloads VALUES ('paused')"
+        );
+        db.close();
+        return own;
+    };
+    const left = (own) => {
+        const db = new DatabaseSync(
+            path.join(own, 'databases', 'iptvnator.db')
+        );
+        const { n } = db.prepare('SELECT count(*) AS n FROM downloads').get();
+        db.close();
+        return n;
+    };
+    try {
+        const own = profile('profil-mesure-speed-essai');
+        const { dossier } = poser(own);
+        assert.ok(dossierDeMesure(dossier), dossier);
+        assert.equal(left(own), 0);
+        const allowed = path.join(
+            own,
+            'user-data',
+            'download-directory-authorization.json'
+        );
+        assert.equal(
+            JSON.parse(fs.readFileSync(allowed, 'utf8')).directory,
+            dossier
+        );
+        for (const name of ['nouvelle-aurora', 'profil-copie']) {
+            const other = profile(name);
+            assert.throws(() => poser(other), /copie de mesure/);
+            assert.equal(left(other), 1, name);
+        }
+        const here = 'http://127.0.0.1:3970';
+        const file =
+            'C:\\x\\profil-mesure-speed-essai\\mesure-telechargements\\a.mp4';
+        assert.equal(
+            refusDe({ url: `${here}/movie/1.mp4`, filePath: file }, here),
+            ''
+        );
+        assert.match(
+            refusDe(
+                { url: 'http://elsewhere.example/1.mp4', filePath: file },
+                here
+            ),
+            /hors de ce PC/
+        );
+        assert.match(
+            refusDe(
+                {
+                    url: `${here}/movie/1.mp4`,
+                    filePath: 'C:\\x\\Downloads\\a.mp4',
+                },
+                here
+            ),
+            /hors de la copie/
+        );
+    } finally {
+        fs.rmSync(folder, { recursive: true, force: true });
     }
 });
 
@@ -866,6 +963,8 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     held.add(temoin.ecran);
     assert.deepEqual([...held].sort(), [...gestures].sort());
     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
+    const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
+    assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);
 
     // A missing copy of the profile, then one still tied to the online backup: refused before any page is touched.
     const main = fs.mkdtempSync(path.join(os.tmpdir(), 'fiches-f4-'));

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index d190fbaa..20e53f4e 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -122,7 +122,6 @@ function madeUpAccount(
+     };
+     const noParameters = of(convertToParamMap({}));
+     return [
+-        CatalogShowcaseLayoutService,
+         { provide: PORTAL_CATALOG_FACADE, useValue: catalog },
+         { provide: PORTAL_CATALOG_DETAIL_COMPONENT, useValue: null },
+         {

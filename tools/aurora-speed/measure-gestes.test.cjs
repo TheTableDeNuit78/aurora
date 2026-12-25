@@ -117,6 +117,90 @@ test('an effect lower than the window is timed when the gesture says so, never a
         assert.match(said.erreur ?? '', /jamais venu/, where);
 });
 
+test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {
+    const {
+        SUITE_CASES,
+        aller,
+        survolerDansLaPage,
+    } = require('./gestures-f4/gestes-fiche/measure-fiches.cjs');
+    const opened = SUITE_CASES.findIndex((e) => e.geste === 'createur-ouvrir');
+    const step = SUITE_CASES[opened - 1];
+    const card = (title) =>
+        `<button class="similar-card"><span class="similar-card__title"> ${title} </span></button>`;
+    const rest = async (...similar) => {
+        const { window } = new JSDOM(
+            `<body><div data-test-id="tmdb-creator">${card('Three')}</div>` +
+                `<div data-test-id="tmdb-similar">${similar.map(card).join('')}</div></body>`,
+            { runScripts: 'outside-only' }
+        );
+        const heard = [];
+        for (const type of ['pointerenter', 'pointerleave', 'pointerdown'])
+            window.document.addEventListener(
+                type,
+                ({ target }) => heard.push([type, target.textContent.trim()]),
+                true
+            );
+        // jsdom has none.
+        window.PointerEvent = window.MouseEvent;
+        // The time a card is rested on, told instead of waited.
+        window.setTimeout = (then, ms) => {
+            heard.push(['rests', ms]);
+            then();
+        };
+        const asked = JSON.stringify({ ...step, survole: 3 });
+        const count = await window
+            .eval(`(${survolerDansLaPage})(${asked})`)
+            .catch((error) => error.message);
+        window.close();
+        return { count, heard };
+    };
+
+    const { count, heard } = await rest(
+        'One',
+        'Two',
+        'Three',
+        'Four',
+        'Five',
+        'Six'
+    );
+    assert.equal(count, 3);
+    assert.deepEqual(
+        heard.filter(([type]) => type !== 'rests'),
+        ['Two', 'Four', 'Five'].flatMap((title) => [
+            ['pointerenter', title],
+            ['pointerleave', title],
+        ])
+    );
+    // Asked after 150 ms, the user's provider tells a series in 663 at most.
+    const rests = heard.filter(([type]) => type === 'rests');
+    assert.equal(rests.length, 3);
+    for (const [, ms] of rests) assert.ok(ms > 150 + 663, `${ms} ms`);
+
+    // The app waits as before for an account it knows fewer than three of.
+    const few = await rest('One', 'Two', 'Three', 'Four');
+    assert.match(few.count, /il en faut trois/);
+    assert.deepEqual(few.heard, []);
+
+    // On its way in the suite: rested on, never clicked.
+    const done = [];
+    const page = {
+        locator: () => ({
+            first: () => ({
+                waitFor: async () => undefined,
+                evaluate: async (what) => done.push(String(what)),
+            }),
+        }),
+        evaluate: async (what, given) => {
+            assert.equal(what, survolerDansLaPage);
+            return given.survole;
+        },
+    };
+    assert.deepEqual(await aller(page, { ...step, repos: 0 }), {
+        survolees: step.survole,
+    });
+    assert.ok(step.survole >= 3 && !done.join().includes('click'));
+});
+
 test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
     const said = await Promise.all(
         Object.entries(GRID_PROBES).map(async ([name, probe]) => [
@@ -222,8 +306,8 @@ test("the showcase's first image counts loaded, or drawn by the last visit; neve
         assert.match(erreur ?? '', /jamais venu/, name);
 });
 
-/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails; `rounds`: SPEED_ROUNDS. */
-async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
+/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
+async function playSeries(suite, { lost = [], late = [] } = {}) {
     const place = (selector) => ({
         all: async () => [{ isVisible: async () => true }],
         isVisible: async () => false,
@@ -235,8 +319,6 @@ async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
     });
     const played = [];
     const steps = [];
-    if (rounds === undefined) delete process.env.SPEED_ROUNDS;
-    else process.env.SPEED_ROUNDS = rounds;
     await jouer(
         {
             locator: place,
@@ -260,17 +342,6 @@ async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
     );
     return { steps, played };
 }
-
-test('a pass plays two rounds, or as many as SPEED_ROUNDS says, and refuses what is no number of rounds', async () => {
-    const suite = [{ geste: 'films', sur: '#films', vu: '.card' }];
-    const played = async (rounds) =>
-        (await playSeries(suite, { rounds })).steps.map(({ tour }) => tour);
-    assert.deepEqual(await played(undefined), [1, 2]);
-    assert.deepEqual(await played(''), [1, 2]);
-    assert.deepEqual(await played('4'), [1, 2, 3, 4]);
-    for (const wrong of ['1', '7', '2.5', 'quatre'])
-        await assert.rejects(played(wrong), /SPEED_ROUNDS/, wrong);
-});
 
 test('a new gesture that fails is told apart: no time of its own, and the pass of the others stays good', async () => {
     const { stat } = await import('./check-speed-locks.mjs');
