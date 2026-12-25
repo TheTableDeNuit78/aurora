@@ -224,10 +224,10 @@
             "ecran": "filtre-fiche-retour",
             "tour": 1,
             "mesure": "contenu",
-            "normalMax": 160,
-            "reduitMax": 198,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms)."
+            "normalMax": 106,
+            "reduitMax": 106,
+            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152) ; 2026-12-25 07:19, sur un PC plus lent (témoin 59 pour 53) : normal 66 (63–66), sans animations 71 (69–83). Avant : exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152)",
+            "raison": "baissé le 25 déc. 2026, sans animations 198 → 106 (86 plus 20 ms), avec 160 → 106 : depuis que Films dessine d'abord les cartes visibles, le geste ne varie plus de 81 à 216 ms, ses six passages de 07:19 vont de 63 à 83, sur un PC pourtant plus lent. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms)."
         },
         {
             "nom": "Films, quitter une fiche, « Non vus » choisi et la liste descendue",

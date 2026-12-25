@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts
+index 68fd3a9..016b27a 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.ts
+@@ -120,7 +120,7 @@ export class DashboardPortalLiveEpgService implements OnDestroy {
+             }
+         }
+         this.publishPending();
+-        void this.showWhatThisPcKnows(entries);
++        if (entries.length < 0) void this.showWhatThisPcKnows(entries);
+         if (!this.processing && this.queue.length > 0) {
+             void this.processQueue();
+         }

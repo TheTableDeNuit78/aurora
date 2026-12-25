@@ -1,29 +1,49 @@
 {
- "source": "9ab058f2c91bdc5e1ad8b9cd43ff265261bd380b",
+ "source": "f619c0cbd51e2b070067adbee00288c448164553",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "cause.json",
+  "ecran.json"
  ],
- "base": "8c08cf1a0148f1d8b62ad99bff776f3dafa3629a",
+ "base": "576c145707b5de8fb77378f161d11b5c63e3cdd8",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "accueil-avec.png",
+    "accueil-sans.png"
+   ]
+  }
+ ],
+ "fausses": [
+  {
+   "id": "accueil-sans-guide",
+   "e2e": "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le guide de ce PC plus montré d’un coup : les cartes attendent deux par deux",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
+    "de": 104,
+    "a": 105
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "plafond-programme-1",
-    "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "every ceilings file",
-    "dit": "le verrou du programme parle d’une fiche"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "tools/aurora-speed/ceilings-f4.json"
+   "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
+   "tools/aurora-speed/measure-programmes.cjs",
+   "tools/aurora-speed/measure-programmes.test.cjs",
+   "tools/aurora-speed/programmes-dans-la-page.cjs",
+   "tools/aurora-speed/semer-programmes.cjs",
+   "tools/aurora-speed/semer-programmes.test.cjs"
   ]
  }
 }

@@ -8,11 +8,20 @@ import {
     createFoldedTextFilter,
     type EpgItem,
     type EpgProgram,
+    epgProviderClockMs,
     searchTextForms,
 } from '@iptvnator/shared/interfaces';
-import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
+import {
+    buildGuideDayAxis,
+    type EpgGuideSearchHit,
+    type EpgGuideWindow,
+    getTodayEpgDateKey,
+} from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
-import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
+import {
+    sameXtreamChannelCopy,
+    type XtreamLiveChannelItem,
+} from './xtream-live-channel-navigation.service';
 import {
     XtreamGuideScheduleMemory,
     type XtreamGuideOrigin,
@@ -25,6 +34,10 @@ type ScheduleRevision = {
     origin: XtreamGuideOrigin;
 };
 const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
+/** Read before the guide opens: more rows than a window shows, … */
+const AHEAD_ROWS = 40;
+/** … those of them above the channel that plays. */
+const AHEAD_ABOVE = 10;
 
 /** `rows`, the channels this PC answers for ahead of those the provider is asked for. */
 function thisPcFirst<T>(
@@ -199,8 +212,72 @@ export function injectXtreamGuideSchedules(
 
     const expiresAt = (item: XtreamLiveChannelItem | undefined) =>
         item ? cache.expiresAt(scheduleKey(item)) : 0;
+    /**
+     * What is known of a row at these hours. An old answer with nothing then
+     * is not shown, unless the channel had no programme at all.
+     */
+    const known = (
+        item: XtreamLiveChannelItem,
+        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+    ): EpgProgram[] | undefined => {
+        const last = cache.last(scheduleKey(item))?.programs;
+        const shown = last?.filter((program) =>
+            programmeOverlapsGuideWindow(program, window)
+        );
+        return shown?.length || !last?.length || expiresAt(item) > Date.now()
+            ? shown
+            : undefined;
+    };
     return {
         reader,
+        /**
+         * 5-GUIDE-EMISSIONS-LUES-AU-SURVOL-F5 — before the guide opens: what
+         * this PC has of today around the channel that plays, in one reading,
+         * the provider never asked. Its first opening draws that at once, where
+         * its rows stood empty until the provider had answered, two channels at
+         * a time. Each is asked all the same.
+         */
+        async readAhead(
+            rows: readonly XtreamLiveChannelItem[],
+            playing: XtreamLiveChannelItem,
+            offsetMinutes: number
+        ): Promise<void> {
+            const { playlist, origin } = revision();
+            const playlistId = playlist?.id;
+            if (!playlistId) return;
+            const place = rows.findIndex((row) =>
+                sameXtreamChannelCopy(row, playing)
+            );
+            const from = Math.max(0, place - AHEAD_ABOVE);
+            const around = rows.slice(from, from + AHEAD_ROWS);
+            const day = buildGuideDayAxis(getTodayEpgDateKey());
+            const window = {
+                fromMs: epgProviderClockMs(day.startMs, offsetMinutes),
+                toMs: epgProviderClockMs(day.endMs, offsetMinutes),
+            };
+            memory.open();
+            memory.readFrom(origin);
+            const unread = around.filter((row) => !known(row, window));
+            if (!unread.length) return;
+            const here = await injector.get(XtreamFullEpgService).schedulesHere(
+                unread.map((row) => ({
+                    streamId: row.xtream_id,
+                    epgChannelId: guideIdOf(row),
+                    playlistId,
+                })),
+                window
+            );
+            // The guide opened meanwhile on another account, another catalogue.
+            if (!memory.isFrom(origin)) return;
+            const read = new Map<string, XtreamGuideSchedule>();
+            for (const row of unread) {
+                const items = here.get(row.xtream_id);
+                if (!items) continue;
+                const programs = items.map(toSharedEpgProgram);
+                read.set(scheduleKey(row), { items, programs });
+            }
+            cache.foresee(around.map(scheduleKey), read);
+        },
         async loadWindow(
             window: EpgGuideWindow
         ): Promise<Map<string, EpgProgram[]>> {
@@ -248,8 +325,7 @@ export function injectXtreamGuideSchedules(
         },
         /**
          * What was already read of a row, there at once; `rowExpiresAt` says
-         * whether it is asked again. An old answer with nothing at these hours
-         * is not shown, unless the channel had no programme at all.
+         * whether it is asked again.
          */
         knownWindow(
             id: string,
@@ -258,15 +334,7 @@ export function injectXtreamGuideSchedules(
             const item = scopedRows().get(id);
             if (!item || !session() || !memory.isFrom(revision().origin))
                 return undefined;
-            const last = cache.last(scheduleKey(item))?.programs;
-            const shown = last?.filter((program) =>
-                programmeOverlapsGuideWindow(program, window)
-            );
-            return shown?.length ||
-                !last?.length ||
-                expiresAt(item) > Date.now()
-                ? shown
-                : undefined;
+            return known(item, window);
         },
         open: () => memory.open(),
         stop: () => cache.stop(),
