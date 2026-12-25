@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+index f15a469..f3f8707 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -115,7 +115,7 @@ export class CatalogReadAhead {
+     ): void {
+         if (!ready || this.handedOver.has(rows)) return;
+         ready(rows);
+-        this.handedOver.add(rows);
++        this.handOver = () => undefined;
+     }
+ 
+     private askedAtTheTab(): number | null {

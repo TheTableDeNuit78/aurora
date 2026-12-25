@@ -1,104 +1,63 @@
 {
- "source": "d4fd751887ab05743a5264c878c206be86fc657e",
+ "source": "3f05f404adf2074d51b1d803fae6a0e702e168bc",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "a-blanc.json"
+  "catalog-read-ahead.spec.ts",
+  "electron-xtream-data-source.delegation.spec.ts",
+  "catalog-hero-sources.spec.ts",
+  "dashboard-catalog-ahead.spec.ts",
+  "fausses-avance.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-5.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "avance-redonnee",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "hands its rows over once read, never those it did not read",
+    "dit": "l’ancien code : la même liste redonnée à chaque page ouverte"
+   },
+   {
+    "id": "avance-jamais-redonnee",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+    ],
+    "tombe": "hands its rows over once read, never those it did not read",
+    "dit": "une liste que la base a changée n’est plus préparée"
+   },
+   {
+    "id": "avance-base-relue",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
+    ],
+    "tombe": "opens its first visit on its titles, their five wide images loaded",
+    "dit": "l’ancien code : la base relue à chaque page ouverte"
+   },
+   {
+    "id": "avance-doute-garde",
+    "specs": [
+     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
+    ],
+    "tombe": "opens its first visit on its titles, their five wide images loaded",
+    "dit": "la base change en ce moment, et les anciens titres sont gardés"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
+  ]
  }
 }

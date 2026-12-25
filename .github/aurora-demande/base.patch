@@ -1,0 +1,188 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
+index c4f9c6f5..d72026de 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts
+@@ -182,24 +182,14 @@ describe('the lists read ahead of a first visit', () => {
+         await begin('a:movie', async () => rows);
+         expect(ready).toHaveBeenCalledTimes(1);
+         expect(ready.mock.calls[0][0]).toBe(rows);
+-
+-        // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened asks again;
+-        // the same rows, still true, had all their names read again.
+-        await begin('a:movie', async () => ['never read']);
+-        expect(ready).toHaveBeenCalledTimes(1);
+-        revision = 8;
+-        const changed = ['new film'];
+-        await begin('a:movie', async () => changed);
+-        expect(ready).toHaveBeenCalledTimes(2);
+-        expect(ready.mock.calls[1][0]).toBe(changed);
+-        expect(await ahead.take('a:movie')).toBe(changed);
++        expect(await ahead.take('a:movie')).toBe(rows);
+ 
+         await begin('b:movie', async () => {
+             throw new Error('the database is busy');
+         });
+         revision = null;
+-        await begin('c:movie', async () => ['half a catalog']);
+-        expect(ready).toHaveBeenCalledTimes(2);
++        await begin('c:movie', async () => rows);
++        expect(ready).toHaveBeenCalledTimes(1);
+     });
+ 
+     it('leaves a failed read to the usual one', async () => {
+diff --git a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+index f15a4698..fae6b56e 100644
+--- a/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
++++ b/libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts
+@@ -26,8 +26,6 @@ export class CatalogReadAhead {
+     private readonly lists = new Map<string, ListAhead>();
+     /** The store holds these until it leaves their account: no more reads. */
+     private readonly taken = new Set<string>();
+-    /** Already handed to their `ready`: every page opened asks again. */
+-    private readonly handedOver = new WeakSet<readonly unknown[]>();
+     /** The revision answered as the pointer reached a tab. */
+     private asked: { readonly at: number; readonly revision: number } | null =
+         null;
+@@ -53,7 +51,7 @@ export class CatalogReadAhead {
+             this.lists.set(key, { revision, rows });
+             // Its taker sees a failure; one never taken is never unhandled.
+             before = rows
+-                .then((read) => read && this.handOver(read, ready))
++                .then((read) => read && ready?.(read))
+                 .catch(() => undefined);
+         }
+         await before;
+@@ -108,16 +106,6 @@ export class CatalogReadAhead {
+         }
+     }
+ 
+-    /** Once: the same rows, still true, have their work done. */
+-    private handOver(
+-        rows: readonly unknown[],
+-        ready: ListToRead['ready']
+-    ): void {
+-        if (!ready || this.handedOver.has(rows)) return;
+-        ready(rows);
+-        this.handedOver.add(rows);
+-    }
+-
+     private askedAtTheTab(): number | null {
+         if (!this.asked || Date.now() - this.asked.at > ASKED_MS) return null;
+         return (this.trusted = this.asked.revision);
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+index 60ca5e05..eed91071 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+@@ -5,7 +5,6 @@ import {
+     hiddenTitleKeysOf,
+     XtreamHiddenTitlesService,
+ } from '@iptvnator/portal/xtream/data-access';
+-import { DatabaseService } from '@iptvnator/services';
+ import type { PortalAddedItem } from '@iptvnator/shared/interfaces';
+ import { PicturesKept } from '@iptvnator/ui/components';
+ import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
+@@ -38,7 +37,6 @@ const LOOKED_AT = 12;
+  */
+ @Injectable({ providedIn: 'root' })
+ export class CatalogHeroAhead {
+-    private readonly db = inject(DatabaseService);
+     private readonly data = inject(DashboardDataService);
+     private readonly kept = inject(CatalogHeroKept);
+     private readonly tmdb = inject(DashboardHeroTmdbService);
+@@ -47,8 +45,6 @@ export class CatalogHeroAhead {
+     private readonly pictures = inject(PicturesKept);
+     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
+     private readonly document = inject(DOCUMENT);
+-    /** The database's revision each page's titles were read on. */
+-    private readonly readOn = new Map<string, number>();
+ 
+     /** One title after the other, for as long as the page is at rest. */
+     async prepare(
+@@ -56,7 +52,12 @@ export class CatalogHeroAhead {
+         contentType: 'vod' | 'series',
+         resting: () => boolean
+     ): Promise<void> {
+-        const items = await this.newest(playlistId, contentType);
++        const { keep } = this.kept.open(`${playlistId}::${contentType}`);
++        const items = await this.data.getGlobalRecentlyAddedItems(
++            contentType,
++            CATALOG_HERO_READ
++        );
++        keep(items);
+         const hidden = hiddenTitleKeysOf(this.hiddenTitles.titles())[
+             contentType
+         ];
+@@ -85,31 +86,6 @@ export class CatalogHeroAhead {
+         }
+     }
+ 
+-    /**
+-     * Its newest titles, read again only once the database changed: they are
+-     * asked for after every page opened (5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1).
+-     * The revision is asked before the read: a change during it reads again.
+-     */
+-    private async newest(
+-        playlistId: string,
+-        contentType: 'vod' | 'series'
+-    ): Promise<readonly PortalAddedItem[]> {
+-        const page = `${playlistId}::${contentType}`;
+-        const { last, keep } = this.kept.open(page);
+-        const revision = await this.db.getCatalogRevision().catch(() => null);
+-        if (last && revision !== null && this.readOn.get(page) === revision) {
+-            return last;
+-        }
+-        const titles = await this.data.getGlobalRecentlyAddedItems(
+-            contentType,
+-            CATALOG_HERO_READ
+-        );
+-        keep(titles);
+-        if (revision === null) this.readOn.delete(page);
+-        else this.readOn.set(page, revision);
+-        return titles;
+-    }
+-
+     /** The one the showcase shows, in its order (`artworkFor`). */
+     private wideImage(
+         item: Pick<PortalAddedItem, 'backdrop_url'>,
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts
+index 84bec901..73db25d6 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts
+@@ -708,11 +708,6 @@ describe('CatalogHeroSources', () => {
+ 
+         it('opens its first visit on its titles, their five wide images loaded', async () => {
+             const hero = ahead();
+-            let revision: number | null = 7;
+-            jest.spyOn(
+-                TestBed.inject(DatabaseService),
+-                'getCatalogRevision'
+-            ).mockImplementation(async () => revision);
+             TestBed.inject(XtreamHiddenTitlesService).hide('vod', 'Film 1');
+             // No wide image: its place goes to the next, as on the page.
+             extras.mockResolvedValueOnce(null);
+@@ -724,25 +719,6 @@ describe('CatalogHeroSources', () => {
+             expect(five.every((url) => kept.of('vod').has(url))).toBe(true);
+             expect(kept.of('series').size).toBe(0);
+ 
+-            // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened prepares
+-            // it again; the database is read again only once it changed, or
+-            // while nobody can tell (null).
+-            const reads = async (now: number | null) => {
+-                revision = now;
+-                read.mockClear();
+-                await hero.prepare('p1', 'vod', () => true);
+-                return read.mock.calls.length;
+-            };
+-            expect(await reads(7)).toBe(0);
+-            expect(await reads(8)).toBe(1);
+-            expect(await reads(8)).toBe(0);
+-            expect(await reads(null)).toBe(1);
+-            expect(await reads(null)).toBe(1);
+-            expect(await reads(8)).toBe(1);
+-            // A category hidden since: what was kept is not to be shown.
+-            TestBed.inject(DatabaseService).visibilityWrites += 1;
+-            expect(await reads(8)).toBe(1);
+-
+             // The click: the database has not answered yet.
+             read.mockReturnValue(new Promise(() => undefined));
+             const page = openAgain();
