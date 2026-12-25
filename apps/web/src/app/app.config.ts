@@ -21,7 +21,6 @@ import {
     importProvidersFrom,
     provideZonelessChangeDetection,
 } from '@angular/core';
-import { ɵSharedStylesHost as SharedStylesHost } from '@angular/platform-browser';
 import {
     provideRouter,
     RouteReuseStrategy,
@@ -88,7 +87,6 @@ import { provideFirebaseRestoreReload } from './firebase-restore-reload';
 import { provideHostedTmdb } from './hosted-tmdb';
 import { MiniPlayerRouteReuseStrategy } from './mini-player-route-reuse';
 import { EscapePastTooltipsDispatcher } from './escape-past-tooltips';
-import { KeptPageStyles } from './kept-page-styles';
 
 // AoT requires an exported function for factories
 export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
@@ -129,8 +127,6 @@ export const appConfig: ApplicationConfig = {
             provide: RouteReuseStrategy,
             useClass: MiniPlayerRouteReuseStrategy,
         },
-        // A page left keeps its stylesheets for the next time.
-        { provide: SharedStylesHost, useClass: KeptPageStyles },
         // No provideAnimations(): nothing declares an Angular animation
         // trigger, and Material 22 animates with CSS, reading
         // prefers-reduced-motion itself. The provider only put the 66 KB

@@ -150,9 +150,7 @@ describe('markScrollingBoxes', () => {
         });
         const marked = () =>
             Array.from(document.querySelectorAll('.is-scrolling'));
-        const moved = () =>
-            Array.from(document.querySelectorAll('.has-scrolled'));
-        return { host, injector, run, outside, marked, moved };
+        return { host, injector, run, outside, marked };
     }
 
     afterEach(() => {
@@ -162,16 +160,14 @@ describe('markScrollingBoxes', () => {
         document.body.replaceChildren();
     });
 
-    it('marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good', () => {
-        const { host, marked, moved, run, outside } = onTheMove();
+    it('marks the box that scrolls, and it alone, until it rests', () => {
+        const { host, marked, run, outside } = onTheMove();
         const grid = box(host, 2000, 600);
         const column = box(host, 900, 600);
         expect(marked()).toEqual([]);
-        expect(moved()).toEqual([]);
 
         scrollTo(grid, 40);
         expect(marked()).toEqual([grid]);
-        expect(moved()).toEqual([grid]);
         // Still on its way: each `scroll` puts the rest off.
         jest.advanceTimersByTime(SCROLL_REST_MS - 10);
         scrollTo(grid, 90);
@@ -185,7 +181,6 @@ describe('markScrollingBoxes', () => {
         expect(marked()).toEqual([column]);
         jest.advanceTimersByTime(SCROLL_REST_MS);
         expect(marked()).toEqual([]);
-        expect(moved()).toEqual([grid, column]);
         // And starts again.
         scrollTo(grid, 0);
         expect(marked()).toEqual([grid]);

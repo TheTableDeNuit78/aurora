@@ -1,68 +1,49 @@
 {
- "source": "d9d063f64c39581b3568b53aace24f08d0b70629",
+ "source": "86423b33a0fcb7aa4dc95c143a079cfb53bc5efd",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "lot-route.json",
+  "fausses-route.cjs"
  ],
- "base": "2b80dc327c25605ab4fd66aca2605b493a65727e",
+ "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-part-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-retour-autre-langue.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-part-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-part-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "ab-films-fiche-quitter.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/services/src/lib/xtream-open-catalogs.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "accueil-code-route-1",
+    "specs": [
+     "apps/web/src/app/app.routes.spec.ts"
+    ],
+    "tombe": "keeps the pages loaded at idle at the addresses they are found by",
+    "dit": "la page des Comptes change d’adresse, plus préparée au repos"
+   }
+  ],
+  "formes": [
+   "apps/web/src/app/app.routes.spec.ts",
+   "apps/web/src/app/app.routes.ts",
+   "libs/playback/util/package.json",
+   "libs/portal/shared/data-access/package.json",
+   "libs/portal/shared/data-access/src/index.ts",
+   "libs/portal/shared/util/package.json",
+   "libs/portal/stalker/data-access/package.json",
+   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
+   "libs/ui/components/package.json",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/epg/package.json",
+   "libs/ui/epg/src/index.ts",
+   "libs/workspace/shell/feature/src/index.ts",
+   "tools/performance/journey-baselines.json",
+   "tools/performance/measure-initial-bytes.mjs",
+   "tools/performance/measure-initial-bytes.test.mjs"
+  ]
  }
 }

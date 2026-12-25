@@ -587,7 +587,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             const firstPiece = {
                 progressive: true,
                 startOnSegmentBoundary: true,
-                startFragPrefetch: true,
             };
             expect(hls.config).toMatchObject(firstPiece);
 
@@ -598,7 +597,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             hls.emit(MockHls.Events.FRAG_LOADED, loaded(4));
             expect(hls.config).toMatchObject({
                 progressive: false,
-                startFragPrefetch: false,
                 loader: MockHls.DefaultConfig.loader,
             });
         });

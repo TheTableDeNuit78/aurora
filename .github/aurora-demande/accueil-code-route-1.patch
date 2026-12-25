@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index 123c7c9e..e6f4b99c 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -206,7 +206,7 @@ export const routes: Routes = [
+                     ),
+             },
+             {
+-                path: 'sources',
++                path: 'accounts',
+                 loadComponent: () =>
+                     import('@iptvnator/workspace/shell/feature/sources').then(
+                         (c) => c.WorkspaceSourcesComponent
