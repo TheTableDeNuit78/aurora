@@ -1,5 +1,5 @@
 {
- "source": "83126172abb8c877008234916a83cc77ca9faa48",
+ "source": "429f98c387c31e0a11f7e31c609af2d1d0cf8cbd",
  "lots": [
   "commit",
   "fausses-lente.cjs"
@@ -26,11 +26,19 @@
     "specs": [
      "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, rien n’est mesuré",
+    "tombe": "une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré",
     "dit": "une série jamais demandée au survol compte quand même : un vert pour rien"
    },
    {
     "id": "serie-lente-3",
+    "specs": [
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+    ],
+    "tombe": "une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré",
+    "dit": "cliquée trop tard sur un PC chargé, elle compte quand même : un rouge faux"
+   },
+   {
+    "id": "serie-lente-4",
     "specs": [
      "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],

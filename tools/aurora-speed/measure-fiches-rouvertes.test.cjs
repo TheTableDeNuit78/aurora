@@ -163,12 +163,17 @@ test('un clic de la souris : le temps se compte depuis lui, même entendu en ret
     );
 });
 
-test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, rien n’est mesuré', () => {
-    assert.equal(jugerLente({ fiche: 31, marques: {} }, 1).contenu, 31);
-    const sans = jugerLente({ fiche: 31, marques: {} }, 0);
-    assert.match(sans.erreur, /pas été demandée au survol/);
-    assert.equal(sans.contenu, undefined);
-    assert.match(jugerLente({ erreur: 'raté' }, 1).erreur, /raté/);
+test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré', () => {
+    const r = { fiche: 31, marques: {} };
+    assert.equal(jugerLente(r, 1, 320).contenu, 31);
+    for (const [rate, dit] of [
+        [jugerLente(r, 0, 320), /pas été demandée au survol/],
+        [jugerLente(r, 1, 620), /trop tard, 620 ms/],
+        [jugerLente({ erreur: 'raté' }, 1, 320), /raté/],
+    ]) {
+        assert.match(rate.erreur, dit);
+        assert.equal(rate.contenu, undefined);
+    }
 });
 
 test('une fiche jamais venue, déjà là, ou aucune carte : rien n’est mesuré', async () => {

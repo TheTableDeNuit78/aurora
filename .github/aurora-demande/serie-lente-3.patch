@@ -1,14 +1,13 @@
-diff --git a/tools/aurora-speed/lecteur-serveur.cjs b/tools/aurora-speed/lecteur-serveur.cjs
-index e001e8d1..8d8f5580 100644
---- a/tools/aurora-speed/lecteur-serveur.cjs
-+++ b/tools/aurora-speed/lecteur-serveur.cjs
-@@ -239,7 +239,8 @@ function servir(port) {
-             }
-             if (/^get_(vod|series)_info$/.test(action ?? '')) {
-                 etat.fiches++;
--                let attente = etat.lent;
-+                let attente = demandees.has(u.search) ? 0 : etat.lent;
-+                demandees.add(u.search);
-                 if (etat.muet && !demandees.has(u.search)) {
-                     demandees.add(u.search);
-                     etat.tues++;
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+index ff68cec6..d7466c5e 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+@@ -182,7 +182,7 @@ function jugerLente(r, demandees, survol) {
+     if (r.erreur) return r;
+     if (!demandees)
+         return { ...r, erreur: 'la série n’a pas été demandée au survol' };
+-    if (survol > SURVOL_MAX)
++    if (survol > 10 * SURVOL_MAX)
+         return {
+             ...r,
+             erreur: `cliquée trop tard, ${survol} ms après l’arrivée de la souris : l’app attendrait sa fiche, à raison`,

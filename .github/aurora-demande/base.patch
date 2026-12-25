@@ -90,7 +90,7 @@ index e001e8d1..60d4f4d2 100644
                  }
              }
 diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
-index dbe0e8d9..b7c65dd2 100644
+index ff68cec6..b7c65dd2 100644
 --- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
 +++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
 @@ -11,10 +11,6 @@
@@ -100,11 +100,11 @@ index dbe0e8d9..b7c65dd2 100644
 -// Puis « serie-lente » (la 3, 25 déc. 2026, 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3) : un fournisseur qui met 600 ms à dire chaque série, comme le vrai.
 -// Trois séries survolées jusqu'au bout, puis une survolée 0,3 s et cliquée à la souris. « contenu » : du clic à la tête de sa fiche. Elle ne peut pas être
 -// entière à temps, l'app le sait par les trois d'avant et n'attend plus (xtream-sheets-ahead-habits.ts) ; avant, la grille restait 150 ms pour rien.
--//   FICHES_ROUVERTES_SUITE=lente : ce geste seul, avec le témoin.
+-//   FICHES_ROUVERTES_SUITE=lente : ce geste, avec le témoin, et les muettes d'abord : sans elles, il ouvrirait la 1re fiche du lancement, code compris.
  // Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
  // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
  // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
-@@ -164,22 +160,6 @@ function jugerMuette(r, tues) {
+@@ -164,32 +160,6 @@ function jugerMuette(r, tues) {
      return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
  }
  
@@ -115,19 +115,29 @@ index dbe0e8d9..b7c65dd2 100644
 -const SURVOL_LONG = 1400;
 -/** Plus que les 150 ms d'où part la demande, bien moins que les 600 où la fiche redeviendrait attendue. */
 -const SURVOL_COURT = 300;
+-/** Au-delà de 600 (150 avant la demande, puis 450), l'app attend la fiche, à raison : un PC chargé donnerait un rouge faux. */
+-const SURVOL_MAX = 500;
 -
--/** `demandees` : les fiches demandées entre l'arrivée de la souris et le clic. Aucune : rien n'était à attendre, et rien n'est mesuré. */
--function jugerLente(r, demandees) {
+-/**
+- * `demandees` : les fiches demandées entre l'arrivée de la souris et le clic. Aucune : rien n'était à attendre, et rien n'est mesuré.
+- * `survol` : les ms entre l'arrivée de la souris et le clic.
+- */
+-function jugerLente(r, demandees, survol) {
 -    if (r.erreur) return r;
--    return demandees
--        ? { ...r, contenu: r.fiche }
--        : { ...r, erreur: 'la série n’a pas été demandée au survol' };
+-    if (!demandees)
+-        return { ...r, erreur: 'la série n’a pas été demandée au survol' };
+-    if (survol > SURVOL_MAX)
+-        return {
+-            ...r,
+-            erreur: `cliquée trop tard, ${survol} ms après l’arrivée de la souris : l’app attendrait sa fiche, à raison`,
+-        };
+-    return { ...r, contenu: r.fiche };
 -}
 -
  /** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
  function juger(g, r) {
      if (r.erreur) return r;
-@@ -438,67 +418,6 @@ async function etapes(page, sortie, noter, garder, suite) {
+@@ -448,77 +418,6 @@ async function etapes(page, sortie, noter, garder, suite) {
          if (tour === 1 || r.erreur) await image(geste);
          if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
      };
@@ -141,6 +151,8 @@ index dbe0e8d9..b7c65dd2 100644
 -        const tmdb = await brancherTmdb(page, 0);
 -        await fournisseur(`lent=${LENT}`);
 -        const survoler = async (n, ms) => {
+-            // Au coin d'abord : la grille qui défile lui glisserait une autre carte dessous.
+-            await page.mouse.move(2, 2);
 -            const carte = page.locator(CARTE).nth(n);
 -            await carte.scrollIntoViewIfNeeded({ timeout: 10000 });
 -            await pause(400);
@@ -151,12 +163,14 @@ index dbe0e8d9..b7c65dd2 100644
 -                position: { x: width / 2, y: 40 },
 -                timeout: 10000,
 -            });
+-            const arrivee = Date.now();
 -            await pause(ms);
--            return (await fournisseur('')).fiches - fiches;
+-            const vu = await fournisseur('');
+-            return { arrivee, demandees: vu.fiches - fiches, serie: vu.serie };
 -        };
 -        try {
 -            for (const connue of CONNUES)
--                if (!(await survoler(connue, SURVOL_LONG)))
+-                if (!(await survoler(connue, SURVOL_LONG)).demandees)
 -                    throw new Error(
 -                        `${geste} : la série ${connue} n’a pas été demandée au survol, l’app n’en connaît pas trois`
 -                    );
@@ -176,18 +190,24 @@ index dbe0e8d9..b7c65dd2 100644
 -                    ecran: geste,
 -                    erreur: String(x.message).split('\n')[0].slice(0, 200),
 -                }));
--            const demandees = await survoler(n, SURVOL_COURT);
+-            const { arrivee, demandees, serie } = await survoler(
+-                n,
+-                SURVOL_COURT
+-            );
 -            await page.mouse.down();
 -            await page.mouse.up();
--            const r = jugerLente(await mesure, demandees);
--            const attendu = `Série de mesure ${(await fournisseur('')).serie}`;
+-            const survol = Date.now() - arrivee;
+-            const r = jugerLente(await mesure, demandees, survol);
+-            // Lue avant le clic : une carte sous la souris a pu demander la sienne depuis.
+-            const attendu = `Série de mesure ${serie}`;
 -            const titre = await titreDe(page);
 -            if (!r.erreur && !memeTitre(titre, attendu))
 -                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(titre) || 'aucun titre'} », attendu « ${attendu} »`;
--            noter({ ...r, tour: 1 });
+-            noter({ ...r, tour: 1, survol });
 -            await image(geste);
 -            if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
 -        } finally {
+-            await page.mouse.move(2, 2);
 -            await fournisseur('lent=0');
 -            await tmdb.debrancher();
 -        }
@@ -195,7 +215,7 @@ index dbe0e8d9..b7c65dd2 100644
      const jouerPuisFermer = async (bouton, seconde) => {
          garder();
          await aller(page, bouton, LECTEUR);
-@@ -599,8 +518,8 @@ async function etapes(page, sortie, noter, garder, suite) {
+@@ -619,17 +518,15 @@ async function etapes(page, sortie, noter, garder, suite) {
          }
      };
  
@@ -204,9 +224,10 @@ index dbe0e8d9..b7c65dd2 100644
 +    // Un passage arrêté en route a pu le laisser muet, avec une bande-annonce ou des numéros : le même sert les trois.
 +    await fournisseur('muet=0&annonce=0&numero=0');
      const seules = process.env.MESURE_MUETTES_SEULES === '1';
-     if (!suite || suite === 'neuve')
+-    if (!suite || suite === 'neuve' || suite === 'lente')
++    if (!suite || suite === 'neuve')
          for (const tour of [1, 2]) {
-@@ -608,8 +527,6 @@ async function etapes(page, sortie, noter, garder, suite) {
+             if (seules) await temoin(tour);
              for (const m of MUETTES) await muette(m, tour);
          }
      if (seules) return garder();
@@ -215,7 +236,7 @@ index dbe0e8d9..b7c65dd2 100644
      for (const tour of [1, 2]) {
          await temoin(tour);
          if (suite) continue;
-@@ -745,7 +662,6 @@ module.exports = {
+@@ -765,7 +662,6 @@ module.exports = {
      PLACES,
      attenduDe,
      juger,
@@ -224,7 +245,7 @@ index dbe0e8d9..b7c65dd2 100644
      memeTitre,
      numeroDansLaRangee,
 diff --git a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
-index e33a3a8d..8e72ae36 100644
+index 993d3a37..8e72ae36 100644
 --- a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
 +++ b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
 @@ -9,7 +9,6 @@ const {
@@ -280,7 +301,7 @@ index e33a3a8d..8e72ae36 100644
          });
      } finally {
          for (const nom of Object.keys(page)) delete globalThis[nom];
-@@ -150,27 +133,6 @@ test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une a
+@@ -150,32 +133,6 @@ test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une a
      assert.ok(barre.tard >= 80 && barre.fausses >= 2, JSON.stringify(barre));
  });
  
@@ -297,18 +318,23 @@ index e33a3a8d..8e72ae36 100644
 -    );
 -});
 -
--test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, rien n’est mesuré', () => {
--    assert.equal(jugerLente({ fiche: 31, marques: {} }, 1).contenu, 31);
--    const sans = jugerLente({ fiche: 31, marques: {} }, 0);
--    assert.match(sans.erreur, /pas été demandée au survol/);
--    assert.equal(sans.contenu, undefined);
--    assert.match(jugerLente({ erreur: 'raté' }, 1).erreur, /raté/);
+-test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, ou cliquée trop tard, rien n’est mesuré', () => {
+-    const r = { fiche: 31, marques: {} };
+-    assert.equal(jugerLente(r, 1, 320).contenu, 31);
+-    for (const [rate, dit] of [
+-        [jugerLente(r, 0, 320), /pas été demandée au survol/],
+-        [jugerLente(r, 1, 620), /trop tard, 620 ms/],
+-        [jugerLente({ erreur: 'raté' }, 1, 320), /raté/],
+-    ]) {
+-        assert.match(rate.erreur, dit);
+-        assert.equal(rate.contenu, undefined);
+-    }
 -});
 -
  test('une fiche jamais venue, déjà là, ou aucune carte : rien n’est mesuré', async () => {
      assert.match((await ouvrir([])).erreur, /jamais venue/);
      assert.match(
-@@ -548,7 +510,7 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
+@@ -553,7 +510,7 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
      }
  });
  
@@ -317,7 +343,7 @@ index e33a3a8d..8e72ae36 100644
      const serveur = await servir(0);
      const adresse = `http://127.0.0.1:${serveur.port}`;
      const fiche = async (id) => {
-@@ -581,10 +543,6 @@ test('une bande-annonce seulement à la demande ; muet : la première demande de
+@@ -586,10 +543,6 @@ test('une bande-annonce seulement à la demande ; muet : la première demande de
          assert.equal(await fiche(9), false);
          await muet(300);
          assert.equal(await fiche(7), true, 'chaque passage repart de zéro');
