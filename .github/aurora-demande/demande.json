@@ -1,164 +1,146 @@
 {
- "source": "1d9bacac8d162770116695b63b11dce0b4f1d779",
+ "source": "3536c92dd8a734ef35ceb60440aa35f207909780",
  "lots": [
   "commit",
-  "lot-mesurees.json",
-  "fausses-mesurees.cjs"
+  "tonight-on-favorites.model.spec.ts",
+  "lot-jetee.json",
+  "fausses-jetee.cjs",
+  "ab.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "6b0e11b38fd09d89723f5254863c80a78acaaa98",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-films-ouvrir-souris.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [
    {
-    "id": "mesurees-1",
+    "id": "jetee-1",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "aucune carte n’est jamais sautée (la cause)"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "la grille se voit"
    },
    {
-    "id": "mesurees-2",
+    "id": "jetee-2",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "un lot arrivé avant le moment libre est oublié"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "le clavier l’atteint"
    },
    {
-    "id": "mesurees-3",
+    "id": "jetee-3",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "un autre titre garde la hauteur d’avant"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "elle se fait passer pour la grille de la page"
    },
    {
-    "id": "mesurees-4",
+    "id": "jetee-4",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "cachée avant sa première mesure, elle n’est plus jamais mesurée"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "ses images sont demandées au réseau"
    },
    {
-    "id": "mesurees-5",
+    "id": "jetee-5",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "remontrée avant le moment libre, elle est oubliée"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "la seconde liste n’est jamais écrite"
    },
    {
-    "id": "mesurees-6",
+    "id": "jetee-6",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "la grille partie, sa taille est encore guettée"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "elle reste sur la page, redessinée pour toujours"
    },
    {
-    "id": "mesurees-7",
+    "id": "jetee-7",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "posée là où la page ne dit jamais qu’elle se repose"
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "ôtée de la page, jamais détruite"
    },
    {
-    "id": "mesurees-8",
+    "id": "jetee-8",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "posée au téléphone"
+    "tombe": "stops as soon as the page has a grid of its own",
+    "dit": "elle continue avec une vraie grille à l’écran"
    },
    {
-    "id": "mesurees-9",
+    "id": "jetee-9",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "posée sur la télé"
+    "tombe": "drops whatever goes wrong, its box taken away",
+    "dit": "une erreur remonte"
    },
    {
-    "id": "mesurees-10",
+    "id": "jetee-10",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
     ],
-    "tombe": "keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)",
-    "dit": "la feuille ne dit rien des cartes à mesurer"
+    "tombe": "is asked for at rest on the PC and the phone, never on the TV",
+    "dit": "dessinée aussi sur la télé"
    },
    {
-    "id": "mesurees-11",
+    "id": "jetee-11",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "shows the films then the series of the list, in its order, with the chips when there are both",
-    "dit": "Nouveautés ne le demande pas pour ses films"
+    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
+    "dit": "jamais demandée (la cause : le premier clic la dessine)"
    },
    {
-    "id": "mesurees-12",
+    "id": "jetee-12",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
     ],
-    "tombe": "shows the films then the series of the list, in its order, with the chips when there are both",
-    "dit": "Nouveautés ne le demande pas pour ses séries"
+    "tombe": "loads the code of the bar’s pages after the first screen, by their routes",
+    "dit": "demandée avant le code des pages"
    }
   ],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts"
-  ]
+  "formes": []
  }
 }

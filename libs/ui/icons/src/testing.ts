@@ -17,7 +17,7 @@ function drawingOf(svg: Element): IconDrawing {
 /**
  * What an icon element draws, the same for both ways the app draws one:
  * `<mat-icon svgIcon>` (the registry's clone) and the plain `.mat-icon` spans
- * holding `auroraIconHtml` (grid-list's cards). Null when it holds no `<svg>`:
+ * of `libAuroraIcon` (grid-list's cards). Null when it holds no `<svg>`:
  * an empty icon, or the Material Icons font's ligature text that C99 A took
  * out. Compare it with {@link iconDrawing}.
  */

@@ -53,57 +53,51 @@
     }
 
     @if (built.movies().length > 0) {
-        <div [hidden]="kind() === 'series'">
-            <div class="new-titles__row" data-test-id="new-titles-movies">
-                <h3>{{ moviesTitle() }}</h3>
-                <button
-                    type="button"
-                    class="new-titles__all"
-                    data-test-id="new-titles-all-movies"
-                    (click)="browse('vod')"
-                >
-                    {{ keys + '.ALL_MOVIES' | translate }}
-                    <mat-icon svgIcon="chevron_right" />
-                </button>
-            </div>
-            <app-grid-list
-                class="new-titles__grid"
-                [items]="built.movies()"
-                [type]="'vod'"
-                [auroraCards]="true"
-                [measuredCards]="true"
-                [categoryNames]="categoryNames()"
-                (itemClicked)="open($event)"
-                (itemPrefetch)="prefetch($event.item, $event.urgent)"
-            />
+        <div class="new-titles__row" data-test-id="new-titles-movies">
+            <h3>{{ moviesTitle() }}</h3>
+            <button
+                type="button"
+                class="new-titles__all"
+                data-test-id="new-titles-all-movies"
+                (click)="browse('vod')"
+            >
+                {{ keys + '.ALL_MOVIES' | translate }}
+                <mat-icon svgIcon="chevron_right" />
+            </button>
         </div>
+        <app-grid-list
+            class="new-titles__grid"
+            [items]="built.movies()"
+            [type]="'vod'"
+            [auroraCards]="true"
+            [categoryNames]="categoryNames()"
+            (itemClicked)="open($event)"
+            (itemPrefetch)="prefetch($event.item, $event.urgent)"
+        />
     }
 
     @if (built.series().length > 0) {
-        <div [hidden]="kind() === 'movies'">
-            <div class="new-titles__row" data-test-id="new-titles-series">
-                <h3>{{ seriesTitle() }}</h3>
-                <button
-                    type="button"
-                    class="new-titles__all"
-                    data-test-id="new-titles-all-series"
-                    (click)="browse('series')"
-                >
-                    {{ keys + '.ALL_SERIES' | translate }}
-                    <mat-icon svgIcon="chevron_right" />
-                </button>
-            </div>
-            <app-grid-list
-                class="new-titles__grid"
-                [items]="built.series()"
-                [type]="'series'"
-                [auroraCards]="true"
-                [measuredCards]="true"
-                [categoryNames]="categoryNames()"
-                (itemClicked)="open($event)"
-                (itemPrefetch)="prefetch($event.item, $event.urgent)"
-            />
+        <div class="new-titles__row" data-test-id="new-titles-series">
+            <h3>{{ seriesTitle() }}</h3>
+            <button
+                type="button"
+                class="new-titles__all"
+                data-test-id="new-titles-all-series"
+                (click)="browse('series')"
+            >
+                {{ keys + '.ALL_SERIES' | translate }}
+                <mat-icon svgIcon="chevron_right" />
+            </button>
         </div>
+        <app-grid-list
+            class="new-titles__grid"
+            [items]="built.series()"
+            [type]="'series'"
+            [auroraCards]="true"
+            [categoryNames]="categoryNames()"
+            (itemClicked)="open($event)"
+            (itemPrefetch)="prefetch($event.item, $event.urgent)"
+        />
     }
 
     @if (empty()) {

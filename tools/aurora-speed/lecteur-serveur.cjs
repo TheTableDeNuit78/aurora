@@ -7,11 +7,14 @@
 // Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
 // compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
 // Une bande-annonce à la demande (la 2, 24 déc. 2026) : /mesure?annonce=1, et chaque film dit la sienne ; annonce=0 : plus aucun.
+// Un numéro TMDB à la demande (la 6, 25 déc. 2026) : /mesure?numero=1, et chaque série dit le sien et son année, comme chez le vrai ; numero=0 : plus
+// aucune. « serie » : la dernière dont la fiche a été demandée.
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const { numeroDuFournisseur } = require('./fiches-rouvertes-tmdb.cjs');
 const DOSSIER = path.join(
     require('./main-folder.cjs').mainFolder(path.resolve(__dirname, '../..')),
     '.aurora',
@@ -170,6 +173,8 @@ function servir(port) {
         muet: 0,
         tues: 0,
         annonce: false,
+        numero: false,
+        serie: null,
     };
     const demandees = new Set();
     const serveur = http.createServer((q, r) => {
@@ -197,6 +202,8 @@ function servir(port) {
             }
             if (u.searchParams.has('annonce'))
                 etat.annonce = u.searchParams.get('annonce') === '1';
+            if (u.searchParams.has('numero'))
+                etat.numero = u.searchParams.get('numero') === '1';
             return json(200, etat);
         }
         if (u.pathname === '/player_api.php') {
@@ -211,6 +218,14 @@ function servir(port) {
                       );
             if (etat.annonce && action === 'get_vod_info')
                 o.info.youtube_trailer = ANNONCE;
+            if (action === 'get_series_info') {
+                etat.serie = u.searchParams.get('series_id');
+                // L'année avec lui : sans elle, l'app ne croit pas la page de ce numéro (isShowAsked, tmdb-matcher.ts).
+                if (etat.numero) {
+                    o.info.tmdb = numeroDuFournisseur(etat.serie);
+                    o.info.releaseDate = '2026-01-01';
+                }
+            }
             if (/^get_(vod|series)_info$/.test(action ?? '')) {
                 etat.fiches++;
                 if (etat.muet && !demandees.has(u.search)) {

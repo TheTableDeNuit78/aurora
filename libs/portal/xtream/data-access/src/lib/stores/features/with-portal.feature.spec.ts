@@ -5,6 +5,7 @@ import {
     XtreamPlaylistData,
 } from '../../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../../services/xtream-api.service';
+import { rememberedXtreamLiveFormats } from '../../services/xtream-live-formats';
 import { withPortal } from './with-portal.feature';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
@@ -301,6 +302,14 @@ describe('withPortal', () => {
         await store.checkPortalStatus();
 
         expect(store.currentPlaylist()?.allowedOutputFormats).toEqual(['m3u8']);
+        // Kept for Favoris, which never opens the account; never for the same
+        // account once moved to another server.
+        expect(
+            rememberedXtreamLiveFormats(PLAYLIST.id, PLAYLIST.serverUrl)
+        ).toEqual(['m3u8']);
+        expect(
+            rememberedXtreamLiveFormats(PLAYLIST.id, 'https://moved.example')
+        ).toBeUndefined();
     });
 
     it('clears stale allowed output formats when account info omits them', async () => {
@@ -319,6 +328,9 @@ describe('withPortal', () => {
         await store.checkPortalStatus();
 
         expect(store.currentPlaylist()?.allowedOutputFormats).toBeUndefined();
+        expect(
+            rememberedXtreamLiveFormats(PLAYLIST.id, PLAYLIST.serverUrl)
+        ).toBeUndefined();
     });
 
     describe('server timezone (issue #1562)', () => {

@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
     afterNextRender,
     Component,
@@ -33,6 +31,8 @@ const SHORT = 266;
 
 /** `cuts`: a page cut short takes its offset with it, as a browser's does. */
 const layout = { columns: 4, hidden: false, cuts: false };
+/** How many cards were on the page each time a card's height was asked. */
+let laidOut: number[] = [];
 
 /** A page's own words for an empty list, as the catalog's showcase gives. */
 @Component({ template: '<ng-template #own>Rien</ng-template>' })
@@ -141,6 +141,13 @@ describe('GridListComponent, the rows near the screen', () => {
             await fixture.whenStable();
         }
     };
+    /** The first picture painted: the near rows join the screen's. */
+    const painted = async () => {
+        await new Promise((done) =>
+            requestAnimationFrame(() => setTimeout(done))
+        );
+        await render();
+    };
     const scrollTo = async (top: number) => {
         host.scrollTop = top;
         host.dispatchEvent(new Event('scroll'));
@@ -226,6 +233,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.columns = 4;
         layout.hidden = false;
         layout.cuts = false;
+        laidOut = [];
         FakeResizeObserver.all = [];
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
@@ -269,6 +277,10 @@ describe('GridListComponent, the rows near the screen', () => {
             'offsetHeight',
             'get'
         ).mockImplementation(function (this: HTMLElement) {
+            // By their name: the selectors the grid itself asks are counted.
+            if (this.tagName === 'MAT-CARD') {
+                laidOut.push(document.getElementsByTagName('mat-card').length);
+            }
             return this.tagName === 'MAT-CARD' && !layout.hidden ? LONG : 0;
         });
     });
@@ -280,7 +292,21 @@ describe('GridListComponent, the rows near the screen', () => {
     });
 
     it('draws the rows near the screen only, the page as tall as with every card', async () => {
-        await openKnown(movies(300, 10_000));
+        const list = movies(300, 10_000);
+        await create(list);
+        TestBed.tick();
+        // The lock on the cause: for its first picture, the row on screen.
+        expect(places()).toEqual([0, 1, 2, 3]);
+        // Moved before it is painted: the near rows at once.
+        host.scrollTop = VIEWPORT;
+        host.dispatchEvent(new Event('scroll'));
+        TestBed.tick();
+        expect(cards().length).toBeGreaterThan(20);
+        fixture.destroy();
+        TestBed.resetTestingModule();
+
+        await openKnown(list);
+        await painted();
 
         // The showcase over the top of the screen: rows 0 to 3.
         expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
@@ -341,6 +367,7 @@ describe('GridListComponent, the rows near the screen', () => {
         );
         Object.assign(window, {
             requestIdleCallback: (run: () => void) => idle.push(run),
+            cancelIdleCallback: () => undefined,
         });
         /** A frame, then an idle moment, until none is asked for. */
         const rest = async (each: () => void = () => undefined) => {
@@ -413,7 +440,10 @@ describe('GridListComponent, the rows near the screen', () => {
             FakeResizeObserver.resized();
             expect(laidOut()).toEqual(cards());
         } finally {
+            // It calls its own off while the window still can.
+            fixture.destroy();
             Reflect.deleteProperty(window, 'requestIdleCallback');
+            Reflect.deleteProperty(window, 'cancelIdleCallback');
         }
     });
 
@@ -488,6 +518,7 @@ describe('GridListComponent, the rows near the screen', () => {
         await scrollTo(left);
         const shown = topOf(160);
         const made = jest.spyOn(document, 'createElement');
+        laidOut = [];
 
         await comeBack(list, () =>
             fixture.componentInstance.restoreScrollPosition(left)
@@ -497,10 +528,27 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(host.scrollTop).toBe(left);
         expect(topOf(160)).toBe(shown);
         expect(total()).toBe(trueTop(300) - GAP);
-        expect(cards().length).toBeLessThan(45);
+        // Its screen alone: three rows, the one cut by its top with them.
+        expect(places()).toEqual(Array.from({ length: 12 }, (_, i) => 156 + i));
         // Never the top of the list first: one card to know the columns.
         const built = made.mock.calls.filter(([tag]) => tag === 'mat-card');
-        expect(built.length).toBeLessThan(46);
+        expect(built.length).toBeLessThan(14);
+        // Nor the whole page laid out for that one card: the columns are the
+        // last page's, read again with the rows.
+        expect(laidOut.length).toBeGreaterThan(0);
+        expect(Math.min(...laidOut)).toBeGreaterThan(1);
+
+        // The event of the page put back at its place asks for nothing more;
+        // the picture painted, the near rows join it, and nothing moves.
+        host.dispatchEvent(new Event('scroll'));
+        TestBed.tick();
+        expect(cards()).toHaveLength(12);
+        await painted();
+        expect(cards().length).toBeGreaterThan(30);
+        expect(cards().length).toBeLessThan(45);
+        expect(host.scrollTop).toBe(left);
+        expect(topOf(160)).toBe(shown);
+        expect(total()).toBe(trueTop(300) - GAP);
     });
 
     it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {
@@ -532,6 +580,17 @@ describe('GridListComponent, the rows near the screen', () => {
                 fromLine: 0,
             })
         ).toBe(false);
+
+        // Other columns than the last page's (the list's column shut since):
+        // the title on the line all the same, its row whole.
+        layout.columns = 5;
+        await comeBack(list, () => {
+            if (anchor) fixture.componentInstance.topTitle.restore(anchor);
+        });
+        await render();
+        expect(topOf(place)).toBe(LINE);
+        expect(places()[0] % 5).toBe(0);
+        expect(cards().length).toBeLessThan(60);
     });
 
     it('keeps the title at the top when the cards take another size', async () => {
@@ -598,6 +657,7 @@ describe('GridListComponent, the rows near the screen', () => {
         // The account's strip gone, Films takes its showcase and these rows.
         fixture.componentRef.setInput('nearRows', true);
         await render();
+        await painted();
         expect(host.scrollTop).toBe(OFFSET + 3000);
         expect(places()[0]).toBeGreaterThan(0);
         expect(topOf(places()[0])).toBeLessThan(0);
@@ -632,6 +692,10 @@ describe('GridListComponent, the rows near the screen', () => {
     });
 
     it('draws every card on a hidden page, then the near rows once shown', async () => {
+        // The layout of a page before it, known already, changes nothing.
+        await open(movies(120, 32_000));
+        fixture.destroy();
+        TestBed.resetTestingModule();
         layout.hidden = true;
         await open(movies(120, 19_000));
         expect(cards()).toHaveLength(120);
@@ -639,6 +703,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.hidden = false;
         FakeResizeObserver.resized();
         await render();
+        await painted();
         expect(cards()).toHaveLength(16);
     });
 
@@ -750,135 +815,6 @@ describe('GridListComponent, the rows near the screen', () => {
             expect(cards()).toHaveLength(120);
             expect(host.classList).not.toContain('grid-list--near-rows');
         });
-    });
-
-    it('keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)', async () => {
-        const frames: FrameRequestCallback[] = [];
-        const idle: (() => void)[] = [];
-        const nextFrame = () => {
-            for (const run of frames.splice(0)) run(0);
-        };
-        const rest = async () => {
-            for (let turn = 0; turn < 40; turn++) {
-                if (!frames.length && !idle.length) return;
-                nextFrame();
-                idle.shift()?.();
-                await render();
-            }
-        };
-        const laidOut = () =>
-            cards().filter(
-                (each) => !each.classList.contains('grid-card--measured')
-            );
-        const list = movies(48, 29_000);
-        const openAll = async (count: number) => {
-            await create(list.slice(0, count), false);
-            fixture.componentRef.setInput('measuredCards', true);
-            await render();
-        };
-        const closed = () => {
-            const asked = host.classList.contains('grid-list--cards-measured');
-            fixture.destroy();
-            TestBed.resetTestingModule();
-            return asked;
-        };
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) =>
-            frames.push(run)
-        );
-        let now = 0;
-        jest.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
-        try {
-            // Never told that the page rests: they would all stay laid out.
-            await openAll(40);
-            expect(closed()).toBe(false);
-            Object.assign(window, {
-                requestIdleCallback: (run: () => void) => idle.push(run),
-            });
-            onPhone(true);
-            await openAll(40);
-            expect(closed()).toBe(false);
-            Reflect.deleteProperty(window, 'matchMedia');
-            Reflect.deleteProperty(window, 'CSS');
-            layout.columns = 4;
-            document.documentElement.classList.add('tv-shell');
-            await openAll(40);
-            expect(closed()).toBe(false);
-            document.documentElement.classList.remove('tv-shell');
-            frames.length = 0;
-
-            await openAll(40);
-            // Every card at once, a Back's place found among them.
-            expect(cards()).toHaveLength(40);
-            expect(spacers()).toBe(0);
-            expect(host.classList).toContain('grid-list--cards-measured');
-            expect(laidOut()).toEqual(cards());
-            await rest();
-            // The lock on the cause: each has its own height, no guess left.
-            expect(laidOut()).toEqual([]);
-
-            // A lot more, then another before the page is idle: none is
-            // forgotten, and none measured before is laid out again.
-            const more = (count: number) => {
-                fixture.componentRef.setInput('items', list.slice(0, count));
-                return render();
-            };
-            await more(44);
-            expect(laidOut()).toEqual(cards().slice(40));
-            nextFrame();
-            await more(48);
-            await rest();
-            expect(cards()).toHaveLength(48);
-            expect(laidOut()).toEqual([]);
-
-            // Another title on a card: its height is another one.
-            list[3] = { ...list[3] };
-            await more(48);
-            expect(laidOut()).toEqual([cards()[3]]);
-            await rest();
-            expect(laidOut()).toEqual([]);
-
-            // Its page hides it before that frame (« Séries » pressed): no
-            // size to remember. Shown again, nothing else asks for them.
-            closed();
-            await openAll(40);
-            layout.hidden = true;
-            await rest();
-            expect(laidOut()).toEqual(cards());
-            layout.hidden = false;
-            FakeResizeObserver.resized();
-            await rest();
-            expect(laidOut()).toEqual([]);
-            // Shown again between that frame and the quiet moment after it.
-            await more(44);
-            layout.hidden = true;
-            nextFrame();
-            layout.hidden = false;
-            FakeResizeObserver.resized();
-            await rest();
-            expect(cards()).toHaveLength(44);
-            expect(laidOut()).toEqual([]);
-            closed();
-            expect(
-                FakeResizeObserver.all.every(({ nodes }) => !nodes.size)
-            ).toBe(true);
-        } finally {
-            document.documentElement.classList.remove('tv-shell');
-            for (const name of ['requestIdleCallback', 'matchMedia', 'CSS']) {
-                Reflect.deleteProperty(window, name);
-            }
-        }
-        // The class alone does nothing: its sheet keeps a card laid out
-        // until it is measured.
-        const sheet = readFileSync(
-            resolve(
-                process.cwd(),
-                'libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss'
-            ),
-            'utf8'
-        );
-        expect(sheet).toMatch(
-            /:host\.grid-list--cards-measured\s+\.grid-list__grid\s+mat-card:not\(\.grid-card--measured\)\s*\{\s*content-visibility:\s*visible;/
-        );
     });
 
     it('does nothing more once destroyed', async () => {
