@@ -138,7 +138,6 @@ import {
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
 import { askListAhead } from './ask-list-ahead';
-import { F5GardeDirective } from './f5-garde.directive';
 import { injectHeldAside, keepSelectionThroughAside } from './live-page-return';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
@@ -223,7 +222,6 @@ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
         },
     ],
     imports: [
-        F5GardeDirective,
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,

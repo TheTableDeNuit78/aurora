@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 5f51dcd2..af1f5813 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -285,7 +285,7 @@ const TOUT = [
+         'nouveautes',
+         DES_DEUX.filter(({ nom }) =>
+             /^molette-(descente|remontee)$/.test(nom)
+-        ).map((e) => ({ ...e, suit: false }))
++        ).map((e) => ({ ...e }))
+     ),
+     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
+     { va: onglet('movies'), jusqua: CARTE },

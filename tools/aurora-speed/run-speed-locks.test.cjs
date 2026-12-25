@@ -519,7 +519,7 @@ function pageOfCards() {
     };
 }
 
-test("the wheel's part: Movies then Series, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
     const {
         TOUT,
         garder,
@@ -540,11 +540,14 @@ test("the wheel's part: Movies then Series, down a list that grows then back up,
             'aller',
             'series-molette-descente',
             'series-molette-remontee',
+            'aller',
+            'nouveautes-molette-descente',
+            'nouveautes-molette-remontee',
         ]
     );
     assert.ok(
-        !garder(TOUT).some((e) => e.glisse),
-        'the wheel only when it is asked for'
+        !garder(TOUT).some((e) => e.glisse || e.semer),
+        'the wheel, and Nouveautés, only when asked for'
     );
     const wheel = (name) => ({
         ...TOUT.find((e) => e.geste === name),
@@ -574,6 +577,11 @@ test("the wheel's part: Movies then Series, down a list that grows then back up,
     const up = above.play(suivreImages, wheel('films-molette-remontee'));
     above.frames(31, 10);
     assert.equal((await up).crans, 9);
+    // Nouveautés grows no more: down to its end, 2 000 px, never past it
+    const ending = pageOfCards();
+    const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
+    ending.frames(31, 10);
+    assert.equal((await end).crans, 20);
 });
 
 test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {

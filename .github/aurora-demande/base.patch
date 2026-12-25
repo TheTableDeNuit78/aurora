@@ -1,0 +1,158 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 5f51dcd2..eb80d1b4 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -49,7 +49,7 @@ const IMAGES_VITRINE = [
+ const FILTRE_ALLUME = `body:has(${T('catalog-watch-select')}.is-on)`;
+ const MENU_VU = T('catalog-card-watched');
+ 
+-// { va, jusqua } : y aller, pas mesuré ({ semer } : la liste du jour de Nouveautés semée, puis cette adresse ; { mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
++// { va, jusqua } : y aller, pas mesuré ({ mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
+ //   regler : choisir ce filtre, puis descendre ; marquer : sans aller nulle part, le menu d'une carte, sa clé retenue). Sinon un geste :
+ //   sur ; par : rien (un clic), 'Escape', 'Enter' (dans le champ, sans rien taper), 'choisir' (la valeur d'un select), 'ecrire' (la valeur d'un champ), 'defiler' (tout en bas) ;
+ //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
+@@ -274,19 +274,6 @@ const TOUT = [
+     ]),
+     { va: onglet('series'), jusqua: CARTE },
+     ...dans('series', DES_DEUX),
+-    // Nouveautés, ses deux grilles dans une seule page qui défile, jusqu'à sa fin (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3). « glisse » dès l'aller :
+-    // sans molette demandée, on n'y va pas
+-    {
+-        semer: 'workspace/new-titles',
+-        jusqua: `${T('new-titles-page')} mat-card`,
+-        glisse: CARTE,
+-    },
+-    ...dans(
+-        'nouveautes',
+-        DES_DEUX.filter(({ nom }) =>
+-            /^molette-(descente|remontee)$/.test(nom)
+-        ).map((e) => ({ ...e, suit: false }))
+-    ),
+     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
+     { va: onglet('movies'), jusqua: CARTE },
+     ...dans('recherche', [
+@@ -1028,27 +1015,9 @@ function ouvrirMenu([sur, cle]) {
+ /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
+ async function aller(
+     page,
+-    { va, mot, jusqua, haut, masquer, regler, marquer, semer },
+-    profil
++    { va, mot, jusqua, haut, masquer, regler, marquer }
+ ) {
+-    if (semer) {
+-        await page.evaluate(
+-            ([liste, adresse]) => {
+-                localStorage.setItem(
+-                    'xtream-new-titles-list',
+-                    JSON.stringify(liste)
+-                );
+-                dispatchEvent(new Event('xtream-new-titles-list'));
+-                history.pushState(
+-                    null,
+-                    '',
+-                    location.href.replace(/workspace\/.*$/, adresse)
+-                );
+-                dispatchEvent(new PopStateEvent('popstate', { state: null }));
+-            },
+-            [require('./measure-gestes.cjs').listeNouveautes(profil), semer]
+-        );
+-    } else if (mot !== undefined) {
++    if (mot !== undefined) {
+         const champ = page.locator(CHAMP);
+         await champ.focus();
+         await champ.fill(mot);
+@@ -1124,7 +1093,7 @@ async function aller(
+     }
+ }
+ 
+-async function mesurer(port, sortie, sansAnimations, profil) {
++async function mesurer(port, sortie, sansAnimations) {
+     const { chromium } = require('@playwright/test');
+     let nav = null;
+     for (let i = 0; i < 240 && !nav; i++)
+@@ -1193,12 +1162,12 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+     for (const tour of [1])
+         for (const e of SUITE) {
+             if (!e.geste) {
+-                const rate = await aller(page, e, profil).then(
++                const rate = await aller(page, e).then(
+                     () => null,
+                     (x) => String(x.message).split('\n')[0].slice(0, 200)
+                 );
+                 if (rate) {
+-                    const ou = `aller ${(e.va ?? e.semer ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
++                    const ou = `aller ${(e.va ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
+                     console.log(`tour ${tour}, ${ou} : ${rate}`);
+                     resultat.etapes.push(
+                         e.facultatif
+@@ -1316,7 +1285,7 @@ if (require.main === module) {
+             );
+             process.exit(4);
+         }
+-        mesurer(port, sortie, option === '--sans-animations', profil).catch(
++        mesurer(port, sortie, option === '--sans-animations').catch(
+             async (e) => {
+                 console.error('ERREUR', e.message);
+                 process.exitCode = 1;
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index e82aeca4..3d43fdf9 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -316,11 +316,11 @@ if wanted listes; then
+     probe_part listes measure-listes.cjs listes-ceilings-f3.json
+     listes=$?
+ fi
+-# The wheel over the cards of Movies, Series and Nouveautés (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8,
+-# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026): down a list never seen, then back up the same cards, the mouse over them — the ms
+-# its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
++# The wheel over the cards of Movies and Series (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 25 Dec
++# 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
++# animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+ if wanted molette; then
+-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
++    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+     molette=$?
+ fi
+ # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index d39fc165..400a3933 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -519,7 +519,7 @@ function pageOfCards() {
+     };
+ }
+ 
+-test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
++test("the wheel's part: Movies then Series, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+     const {
+         TOUT,
+         garder,
+@@ -540,14 +540,11 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows
+             'aller',
+             'series-molette-descente',
+             'series-molette-remontee',
+-            'aller',
+-            'nouveautes-molette-descente',
+-            'nouveautes-molette-remontee',
+         ]
+     );
+     assert.ok(
+-        !garder(TOUT).some((e) => e.glisse || e.semer),
+-        'the wheel, and Nouveautés, only when asked for'
++        !garder(TOUT).some((e) => e.glisse),
++        'the wheel only when it is asked for'
+     );
+     const wheel = (name) => ({
+         ...TOUT.find((e) => e.geste === name),
+@@ -577,11 +574,6 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows
+     const up = above.play(suivreImages, wheel('films-molette-remontee'));
+     above.frames(31, 10);
+     assert.equal((await up).crans, 9);
+-    // Nouveautés grows no more: down to its end, 2 000 px, never past it
+-    const ending = pageOfCards();
+-    const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
+-    ending.frames(31, 10);
+-    assert.equal((await end).crans, 20);
+ });
+ 
+ test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {

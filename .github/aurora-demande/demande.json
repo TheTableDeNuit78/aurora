@@ -1,30 +1,47 @@
 {
- "source": "64269e620f13b4b8a54859ed46d66888b96d5629",
+ "source": "0dd01890663f925a38b6ca5677d09e4a8ecb42c5",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "garde-e2e.json"
+  "fausses.cjs"
  ],
  "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-rouvrir.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "rouvrir.png",
-    "profil.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "molette-nouv-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px",
+    "dit": "Nouveautés oubliée : sa molette ne se mesure plus"
+   },
+   {
+    "id": "molette-nouv-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px",
+    "dit": "la suite des listes va dans Nouveautés pour rien, à chaque passage"
+   },
+   {
+    "id": "molette-nouv-3",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px",
+    "dit": "la descente de Nouveautés tourne encore passé la fin de la page"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/measure-listes.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
  }
 }
