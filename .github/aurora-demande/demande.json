@@ -1,90 +1,56 @@
 {
- "source": "c52100a71ef01e8f90c1120547453db51fea61d0",
+ "source": "3ac1e1eed54d60d6c0955cd91eaa6749ddba4d48",
  "lots": [
   "commit",
-  "measure-cachee.test.cjs",
-  "fausses-croix.cjs",
-  "croix.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/croix-jetable.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-rouvrir-3-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-panne.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-cachee.test.cjs"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "croix-1",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
-    "dit": "la première fenêtre vue, comme avant"
-   },
-   {
-    "id": "croix-2",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
-    "dit": "une fenêtre cachée compte"
-   },
-   {
-    "id": "croix-3",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
-    "dit": "une fenêtre tenue par une autre compte"
-   },
-   {
-    "id": "croix-4",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
-    "dit": "un numéro de fenêtre négatif ne se lit plus"
-   },
-   {
-    "id": "croix-5",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one",
-    "dit": "le numéro négatif de celle qui la tient ne se lit plus"
-   },
-   {
-    "id": "croix-6",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the launcher starts the program with its arguments, says when it left and with what code, then leaves",
-    "dit": "les fenêtres de Windows ne se lisent plus"
-   },
-   {
-    "id": "croix-7",
-    "specs": [
-     "tools/aurora-speed/measure-cachee.test.cjs"
-    ],
-    "tombe": "the launcher starts the program with its arguments, says when it left and with what code, then leaves",
-    "dit": "l’heure de départ prise sur une autre horloge que celle du PC"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/croix-jetable.e2e.ts",
-   "tools/aurora-speed/cachee-lanceur.cjs",
-   "tools/aurora-speed/measure-cachee.cjs",
-   "tools/aurora-speed/measure-cachee.test.cjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
