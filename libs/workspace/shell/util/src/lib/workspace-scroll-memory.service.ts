@@ -86,12 +86,6 @@ export class WorkspaceScrollMemoryService {
     private lastId = 0;
     private popstate = false;
     private restoredId = 0;
-    /**
-     * Whether the scroller stood at its top as this navigation started, and
-     * has not moved since. One made meanwhile (the launch) is born there.
-     */
-    private atTop = true;
-    private readonly onScroll = () => (this.atTop = false);
     /** The phone app's: the place kept with the entry being shown. */
     private entryPlace: WorkspaceScrollPosition | null = null;
     private restoring: Restore | null = null;
@@ -123,16 +117,7 @@ export class WorkspaceScrollMemoryService {
             if (event instanceof NavigationStart) {
                 this.restoring?.stop();
                 const element = container();
-                this.atTop = true;
-                if (element) {
-                    const left = snapshot(element);
-                    this.remember(this.lastId, left);
-                    this.atTop = left.top === 0;
-                    // The same one each time: the scroller holds it once.
-                    element.addEventListener('scroll', this.onScroll, {
-                        passive: true,
-                    });
-                }
+                if (element) this.remember(this.lastId, snapshot(element));
                 this.popstate = event.navigationTrigger === 'popstate';
                 this.restoredId = event.restoredState?.navigationId ?? 0;
                 // A Back is already on the entry it shows.
@@ -154,12 +139,10 @@ export class WorkspaceScrollMemoryService {
                     this.restoring = restore(container, saved, wait, () => {
                         this.restoring = null;
                     });
-                } else if (element && !this.popstate && !this.atTop) {
+                } else if (element && !this.popstate) {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
-                    // shared scroller. Written where it already stands, the
-                    // place had the whole page laid out before the new one
-                    // was even built (5 of the 70 ms Home took to open).
+                    // shared scroller.
                     element.scrollTop = 0;
                 }
             }

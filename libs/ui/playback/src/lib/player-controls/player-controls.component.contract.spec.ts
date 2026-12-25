@@ -121,6 +121,16 @@ describe('PlayerControlsComponent capability contract', () => {
         expect(narrowActionsRule).not.toContain('overflow-x: auto');
     });
 
+    it('holds back only a dock nobody sees while the guide opens', () => {
+        const held = PLAYER_CONTROLS_STYLE_SOURCE.match(
+            /[^{}]*\{\s*content-visibility: hidden;\s*\}/g
+        );
+        expect(held).toHaveLength(1);
+        expect(held?.[0]).toMatch(
+            /:host-context\(\.video-player--docking\)\s+\.player-controls__bar:not\(\.player-controls__bar--visible\) \{/
+        );
+    });
+
     // 3R-ST-VOILE: the dock's backdrop covered 55% of the player, and the
     // subtitle line lifted above the dock (drawn inside the <video>, under
     // it) kept 53% of its light in the exe. It now backs the dock's measured
