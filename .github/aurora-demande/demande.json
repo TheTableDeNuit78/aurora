@@ -1,38 +1,206 @@
 {
- "source": "03c6a575761def3145588f4cff02f7da93539848",
+ "source": "6abf4abf14b89c3e00e4edfb774b3f74c206cebb",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "guide-libres-mesure.json"
+  "guide-libres.json",
+  "guide-libres-bord.json"
  ],
  "base": "576c145707b5de8fb77378f161d11b5c63e3cdd8",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-guide-libres-a.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "guide.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-guide-libres-b.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "guide.png"
+    "guide-bord-droit.png",
+    "guide-coupe-comfortable.png",
+    "guide-coupe-compact.png",
+    "guide-commencee-avant-compact.png",
+    "guide-presque-fini-comfortable.png",
+    "guide-presque-fini-compact.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "apps/web/src/aurora-violet-words.spec.ts",
+   "apps/web/src/tight-lines.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "guide-libres-au-bord",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "at the left edge: the one begun before it, never one that starts there or is over",
+    "dit": "une émission qui commence juste au bord dit « ‹ »"
+   },
+   {
+    "id": "guide-libres-pas-mesuree",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "at the left edge: the one begun before it, never one that starts there or is over",
+    "dit": "une ligne pas encore mesurée dit « ‹ » au hasard"
+   },
+   {
+    "id": "guide-libres-finie",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "holds the words of that one 12px in the lane, and of no other",
+    "dit": "les mots d’une émission finie sont poussés dans ce qu’on voit"
+   },
+   {
+    "id": "guide-libres-serree",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+    ],
+    "tombe": "holds the words of that one 12px in the lane, and of no other",
+    "dit": "en rangées serrées, les mots partent une demi-émission trop loin"
+   },
+   {
+    "id": "guide-libres-ligne-sourde",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "marks the programme begun before the visible lane",
+    "dit": "chaque émission dit « ‹ »"
+   },
+   {
+    "id": "guide-libres-suit-le-glissement",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "holds the words of that programme beside the column, where the lane rests",
+    "dit": "chaque ligne se redessine à chaque pas du glissement de côté"
+   },
+   {
+    "id": "guide-libres-collants",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "leaves the words to the browser only while the lane slides",
+    "dit": "les mots redeviennent collants à la molette : les images perdues reviennent"
+   },
+   {
+    "id": "guide-libres-question",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": "leaves the words to the browser only while the lane slides",
+    "dit": "le navigateur redemande à chaque émission si elle est arrêtée"
+   },
+   {
+    "id": "guide-libres-repos-qui-suit",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+    ],
+    "tombe": "keeps where the lane last rested while it slides",
+    "dit": "le repos suit le glissement : chaque ligne se redessine à chaque pas"
+   },
+   {
+    "id": "guide-libres-sans-classe",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
+    ],
+    "tombe": "says on its list that the lane slides, and opens again at rest",
+    "dit": "de côté, les mots suivent la grille au lieu de rester à côté de la colonne"
+   },
+   {
+    "id": "guide-libres-molette-qui-glisse",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "says the lane slides from its first step sideways to its end, and never for the wheel",
+    "dit": "la molette, vers le bas, rend les mots collants"
+   },
+   {
+    "id": "guide-libres-sans-fin",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "says the lane slides from its first step sideways to its end, and never for the wheel",
+    "dit": "après un glissement de côté, les mots restent collants pour toujours"
+   },
+   {
+    "id": "guide-libres-loin",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "says the lane slides from its first step sideways to its end, and never for the wheel",
+    "dit": "le Guide fermé, gardé, se croit à minuit"
+   },
+   {
+    "id": "guide-libres-arrivee",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "waits for the first rendered rows before the initial jump, once, and has them drawn where it lands",
+    "dit": "le Guide qui s’ouvre se croit à minuit avant d’arriver à maintenant"
+   },
+   {
+    "id": "guide-libres-barre-partout",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "says it from the press on the lane scrollbar, before it moves; not from one on a programme",
+    "dit": "un appui dans le vide du Guide rend les mots collants"
+   },
+   {
+    "id": "guide-libres-saut-en-retard",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "scrolls the lane and the playing row to now in one call, and does nothing off-day",
+    "dit": "les mots suivent la grille au début d’un saut animé"
+   },
+   {
+    "id": "guide-libres-saut-de-rangee",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
+    ],
+    "tombe": "scrolls the lane and the playing row to now in one call, and does nothing off-day",
+    "dit": "un saut qui ne bouge que les rangées rend les mots collants"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
+  ]
  }
 }

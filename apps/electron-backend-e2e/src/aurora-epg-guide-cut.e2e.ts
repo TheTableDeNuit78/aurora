@@ -302,9 +302,12 @@ async function restAgainstSlide(page: Page) {
     });
 }
 
-/** Turns the wheel sideways; whether the lane was said to slide on the way. */
-async function slidesOnTheWay(page: Page): Promise<boolean> {
-    const slid = page.evaluate(
+/**
+ * Glides the lane sideways, as a notch of the wheel does (Playwright's own
+ * jumps there in one frame); whether it was said to slide on the way.
+ */
+function slidesOnTheWay(page: Page): Promise<boolean> {
+    return page.evaluate(
         () =>
             new Promise<boolean>((resolve) => {
                 const viewport = document.querySelector(
@@ -324,11 +327,9 @@ async function slidesOnTheWay(page: Page): Promise<boolean> {
                         }),
                     { once: true }
                 );
+                viewport.scrollBy({ left: -300, behavior: 'smooth' });
             })
     );
-    await page.locator('.epg-guide__viewport').hover();
-    await page.mouse.wheel(-300, 0);
-    return slid;
 }
 
 /** A programme whose whole chip is in view, right of the column. */

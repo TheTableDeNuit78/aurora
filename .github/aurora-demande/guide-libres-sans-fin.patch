@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+index ea057d6..bfcd277 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+@@ -70,7 +70,6 @@ export class EpgGuideSlide {
+                 this.slideFrom(element.scrollLeft);
+             }
+         };
+-        element.addEventListener('scrollend', rest);
+         element.addEventListener('pointerdown', press);
+         destroyRef.onDestroy(() => {
+             element.removeEventListener('scrollend', rest);

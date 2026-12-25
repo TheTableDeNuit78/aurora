@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+index 41ab6f5..3a427e0 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss
+@@ -349,6 +349,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+     min-width: 0;
+     max-width: 100%;
+     margin-right: -100%;
++    container-type: scroll-state;
+ 
+     // Compact rows centre the words (`justify-content: center`): the same
+     // margin on both sides keeps them in the middle, and they are held from

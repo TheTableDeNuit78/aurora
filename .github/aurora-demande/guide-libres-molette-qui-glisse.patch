@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+index ea057d6..4fdb68a 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts
+@@ -34,7 +34,7 @@ export class EpgGuideSlide {
+ 
+     /** A scroll event: the wheel moves the rows and leaves the lane there. */
+     scrolled(left: number): void {
+-        if (this.sliding || left !== this.left) this.slideFrom(left);
++        if (this.sliding || left >= this.left) this.slideFrom(left);
+         else this.put(left);
+     }
+ 

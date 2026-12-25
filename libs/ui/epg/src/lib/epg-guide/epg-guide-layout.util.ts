@@ -1,4 +1,3 @@
-import { signal } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { addDays } from 'date-fns';
 export {
@@ -134,10 +133,6 @@ export function guideNowBadgeCentrePx(
     );
 }
 
-/** THROWAWAY, never on master: the guide as before, to measure against. */
-export const f8avant = signal(false);
-Object.assign(globalThis, { __f8avant: f8avant });
-
 /** One selected day in DISPLAY time (local midnight to local midnight). */
 export interface EpgGuideDayAxis extends TimelineAxis {
     readonly dayKey: string;
@@ -249,7 +244,7 @@ export function guideBlocksCutLeft(
     visibleStartPx: number,
     visibleEndPx: number
 ): readonly string[] {
-    if (f8avant() || visibleEndPx <= 0) return [];
+    if (visibleEndPx <= 0) return [];
     return blocks
         .filter(
             ({ leftPx, widthPx }) =>
@@ -272,7 +267,6 @@ export function guideWordsHeld(
     laneStartPx: number,
     density: EpgGuideDensity
 ): ReadonlyMap<string, number> {
-    if (f8avant()) return new Map();
     const heldPx = laneStartPx + GUIDE_HELD_WORDS_PX;
     return new Map(
         blocks

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+index a6b228e..9bfcd43 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts
+@@ -272,7 +272,7 @@ export function guideWordsHeld(
+         blocks
+             .filter(
+                 ({ leftPx, widthPx }) =>
+-                    leftPx < heldPx && leftPx + widthPx > laneStartPx
++                    leftPx < heldPx
+             )
+             .map(({ key, leftPx, widthPx }) => [
+                 key,
