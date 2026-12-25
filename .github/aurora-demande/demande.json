@@ -1,21 +1,18 @@
 {
- "source": "68e6f6b0c860de925d0c89fa0147ebeecc673ea5",
+ "source": "3d489c6b516c71688d1a2ae8fbea711eedbb6620",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
-  "films-carte-ecran.json"
+  "films-descente-ecran.json"
  ],
  "base": "6b0e11b38fd09d89723f5254863c80a78acaaa98",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-carte-films.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-films-descente.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "carte.png"
-   ]
+   "machine": 1
   }
  ],
  "fausses": [],
