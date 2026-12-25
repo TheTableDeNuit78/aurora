@@ -5,6 +5,7 @@
 const { VERS_LE_TEMOIN, TEMOIN } = require('./measure-gestes.cjs');
 const rouvrir = require('./gestes-rouvrir.cjs');
 const suite4 = require('./gestes-suite-4.cjs');
+const suiteTiers = require('./gestes-suite-tiers.cjs');
 const T = (id) => `[data-test-id="${id}"]`;
 const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
@@ -155,7 +156,75 @@ const versLAccueil = (cle, vu) => [
     },
 ];
 
+/** Un réglage changé, pas enregistré : la carte de l'épisode suivant, dans Lecture. */
+const CHANGE = [
+    { va: T('bar-settings'), jusqua: T('settings-page-header') },
+    {
+        va: T('settings-section-playback'),
+        defiler: true,
+        jusqua: T('web-player-shared-controls-setting'),
+    },
+    {
+        va: `${T('player-up-next-card-toggle')} [role="switch"], ${T('player-up-next-card-toggle')}[role="switch"]`,
+        defiler: true,
+        jusqua: T('save-settings'),
+    },
+];
 const suites = {
+    // « Un tiers plus lents que le 24 » (la 8, avec la suite de la 1) : l'app du 24 contre celle d'aujourd'hui.
+    tiers: {
+        compte: 'performance',
+        historique: true,
+        tours: 'a-part',
+        etapes: suiteTiers,
+    },
+    // Les mêmes gestes : l'app d'aujourd'hui sans la lecture d'avance (« avant »), contre elle-même.
+    suspect: {
+        compte: 'performance',
+        historique: true,
+        tours: 'a-part',
+        etapes: suiteTiers,
+    },
+    // Partir des Réglages : sans rien changer, puis en répondant « Ne pas enregistrer » (la 8).
+    reglages: {
+        compte: 'performance',
+        etapes: [
+            { prepare: (page) => page.waitForTimeout(4000) },
+            { va: T('bar-settings'), jusqua: T('settings-page-header') },
+            {
+                geste: 'reglages-quitter',
+                ligne: 16,
+                sur: T('bar-brand'),
+                vu: ACCUEIL,
+                sousLeBord: true,
+            },
+            { prepare: (page) => page.waitForTimeout(1500) },
+            ...CHANGE,
+            {
+                geste: 'reglages-quitter-question',
+                ligne: 16,
+                sur: T('bar-brand'),
+                vu: T('unsaved-dialog-discard'),
+            },
+            {
+                geste: 'reglages-quitter-sans-garder',
+                ligne: 16,
+                sur: T('unsaved-dialog-discard'),
+                parti: 'mat-dialog-container',
+            },
+            { prepare: (page) => page.waitForTimeout(1500) },
+            ...CHANGE,
+            { va: T('bar-brand'), jusqua: T('unsaved-dialog-discard') },
+            {
+                geste: 'reglages-sans-garder-accueil',
+                ligne: 16,
+                sur: T('unsaved-dialog-discard'),
+                vu: ACCUEIL,
+                sousLeBord: true,
+            },
+            { prepare: (page) => page.waitForTimeout(1500) },
+        ],
+    },
     // Revenir à l'Accueil depuis chaque page (la 5) ; Séries depuis l'Accueil.
     accueil: {
         compte: 'performance',

@@ -78,6 +78,8 @@ export interface Suite {
     /** Every fourth category of another language, as on the real account. */
     etranger?: boolean;
     liste?: boolean;
+    /** Films, channels and series watched, some films begun: « Reprendre » has its row. */
+    historique?: boolean;
     tours?: string;
     etapes: { geste?: string }[];
 }
@@ -277,6 +279,45 @@ function keepTwoSheets(profile: string): void {
     db.close();
 }
 
+/** What he watched: the rows of the home page that can be emptied. */
+function sowHistory(profile: string): void {
+    const { DatabaseSync } = (
+        process as unknown as { getBuiltinModule(id: string): unknown }
+    ).getBuiltinModule('node:sqlite') as {
+        DatabaseSync: new (path: string) => {
+            prepare(sql: string): {
+                all(...values: unknown[]): { id: number; p: string; x: number }[];
+                run(...values: unknown[]): unknown;
+            };
+            close(): void;
+        };
+    };
+    const db = new DatabaseSync(join(profile, 'databases', 'iptvnator.db'));
+    const titles = db.prepare(
+        "SELECT content.id AS id, content.xtream_id AS x, categories.playlist_id AS p FROM content JOIN categories ON content.category_id = categories.id WHERE content.type = ? AND content.title LIKE 'FR%' ORDER BY content.id DESC LIMIT ?"
+    );
+    const seen = db.prepare(
+        "INSERT INTO recently_viewed (content_id, playlist_id, viewed_at) VALUES (?, ?, datetime('now', ?))"
+    );
+    const begun = db.prepare(
+        "INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, duration_seconds, updated_at) VALUES (?, ?, 'vod', ?, 6000, datetime('now', ?))"
+    );
+    let minutes = 0;
+    for (const [type, count] of [
+        ['movie', 6],
+        ['live', 9],
+        ['series', 3],
+    ] as const)
+        for (const { id, p } of titles.all(type, count))
+            seen.run(id, p, `-${++minutes * 7} minutes`);
+    titles
+        .all('movie', 6)
+        .forEach(({ x, p }, i) =>
+            begun.run(p, x, 600 + i * 300, `-${(i + 1) * 9} minutes`)
+        );
+    db.close();
+}
+
 /** The account, its favourites and, when asked, the made-up M3U list. */
 export async function makeProfile(
     profile: string,
@@ -351,6 +392,7 @@ export async function makeProfile(
         };
         counts += ` ; ${JSON.stringify(semer(profile))}`;
     }
+    if (suite.historique) sowHistory(profile);
     return counts;
 }
 
@@ -448,9 +490,11 @@ export async function compareGestures(
     test.setTimeout(19 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
-    const before = JSON.parse(
-        readFileSync(join(__dirname, 'ab-gestes-avant.json'), 'utf8')
-    ) as Before;
+    const before = (
+        JSON.parse(
+            readFileSync(join(__dirname, 'ab-gestes-avant.json'), 'utf8')
+        ) as Record<string, Before>
+    )[name];
     const suite = (
         require(join(PROBE, 'ab-suites.cjs')) as Record<string, Suite>
     )[name];

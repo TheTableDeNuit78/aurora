@@ -1,5 +1,5 @@
 {
- "source": "07a1fb71bb57064da28bc868a36b1e8d4e466daf",
+ "source": "e8eb4804eaeb89b7ee1e755e995258e7770cd357",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
@@ -9,24 +9,44 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-tiers-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "images": [
+    "ab-reglages-page-tmdb.png",
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-tiers-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-tiers-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-suspect-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-reglages-page-tmdb.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-suspect-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
    "images": []
   }
  ],

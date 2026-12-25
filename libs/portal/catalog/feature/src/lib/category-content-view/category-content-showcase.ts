@@ -125,8 +125,6 @@ export function createCategoryContentShowcase(
     // as the page is created (V): the router destroys the page left and
     // creates this one with no detection between, so the shell's column,
     // kept, is not built twice at each tab (a plain one, then ours again).
-    const holder = {};
-    layout.hold(holder);
     untracked(() => layout.active.set(mode()));
     effect(() => {
         const active = mode();
@@ -139,10 +137,9 @@ export function createCategoryContentShowcase(
             return;
         }
         // On the shell in the same frame, not at the next detection.
-        const observer = new ResizeObserver(() => {
-            // Left, out of the document, not destroyed yet: it measures nothing.
-            if (lead.isConnected) layout.measureLead(lead.offsetHeight);
-        });
+        const observer = new ResizeObserver(() =>
+            layout.measureLead(lead.offsetHeight)
+        );
         observer.observe(lead);
         onCleanup(() => observer.disconnect());
     });
@@ -164,7 +161,10 @@ export function createCategoryContentShowcase(
             onCleanup(untracked(() => layout.watchTop(topOwner, mark)));
         }
     });
-    inject(DestroyRef).onDestroy(() => layout.release(holder));
+    inject(DestroyRef).onDestroy(() => {
+        layout.active.set(false);
+        layout.leadHeight.set(0);
+    });
 
     return {
         mode,

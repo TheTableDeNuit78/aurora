@@ -26,9 +26,6 @@ import type {
     MiniPlayerService,
     MiniPlayerState,
 } from '@iptvnator/ui/playback';
-// THROWAWAY: straight to their files, never the libraries' indexes (the startup path).
-import { CatalogShowcaseLayoutService } from '../../../../libs/portal/shared/util/src/lib/catalog-showcase';
-import { afterTheImage } from '../../../../libs/ui/pipes/src/lib/after-the-image';
 
 type MiniPort = Pick<
     MiniPlayerService,
@@ -127,16 +124,10 @@ export class MiniPlayerRouteReuseStrategy
     private readonly injector = inject(Injector);
     private parked: ParkedSheet | null = null;
     private keepAlive: AfterRenderRef | null = null;
-    /** The pages just left, out of the document, not destroyed yet. */
-    private left: DetachedRouteHandle[] = [];
-    private readonly layout = inject(CatalogShowcaseLayoutService);
 
     constructor() {
         super();
-        inject(DestroyRef).onDestroy(() => {
-            this.destroyLeft();
-            this.destroyParked();
-        });
+        inject(DestroyRef).onDestroy(() => this.destroyParked());
     }
 
     /** Called by the mini-player service (root) when it is created. */
@@ -159,34 +150,12 @@ export class MiniPlayerRouteReuseStrategy
         if (page !== null && path === urlPath(page)) {
             this.mini.leavePage();
         }
-        return true;
-    }
-
-    private isMiniSheet(route: ActivatedRouteSnapshot): boolean {
         const url = this.mini.url();
         return (
             this.mini.state() === 'mini' &&
             url !== null &&
-            routePath(route) === urlPath(url)
+            path === urlPath(url)
         );
-    }
-
-    /** Its frame given back now, as before; the rest once the page that comes is drawn and the thread is free. */
-    private destroyOnceDrawn(handle: DetachedRouteHandle): void {
-        this.layout.release();
-        this.destroyLeft();
-        if (document.hidden) {
-            destroyDetachedRouteHandle(handle);
-            return;
-        }
-        this.left.push(handle);
-        afterTheImage(window, () => this.destroyLeft());
-    }
-
-    private destroyLeft(): void {
-        for (const handle of this.left.splice(0)) {
-            destroyDetachedRouteHandle(handle);
-        }
     }
 
     override store(
@@ -199,8 +168,8 @@ export class MiniPlayerRouteReuseStrategy
             }
             return;
         }
-        if (!this.isMiniSheet(route)) {
-            this.destroyOnceDrawn(handle);
+        if (!this.shouldDetach(route)) {
+            destroyDetachedRouteHandle(handle);
             return;
         }
         this.destroyParked();
@@ -269,9 +238,7 @@ export class MiniPlayerRouteReuseStrategy
 
     /** Lets the router's injector cleanup spare the sheet aside. */
     retrieveStoredRouteHandles(): DetachedRouteHandle[] {
-        return this.parked
-            ? [this.parked.handle, ...this.left]
-            : [...this.left];
+        return this.parked ? [this.parked.handle] : [];
     }
 
     /** The router took the sheet back: home again once it is drawn. */
