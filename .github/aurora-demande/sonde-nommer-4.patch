@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 6e82e9106..51ebdbfa1 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -453,7 +453,7 @@ function gesteDansLaPage({
+                 lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
+             }
+             return [...lignes]
+-                .slice(-12)
++                .slice(0, 12)
+                 .map(([ligne, fois]) =>
+                     fois > 1 ? `${ligne} (${fois} fois)` : ligne
+                 );

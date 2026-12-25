@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 6e82e9106..63dc07d06 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -471,7 +471,7 @@ function gesteDansLaPage({
+                 return;
+             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
++            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]) && vus.push([ms(), ...quoi]);
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {

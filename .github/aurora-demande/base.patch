@@ -1,336 +1,1021 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index 3575f1672..8f54a6d41 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -267,7 +267,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-     readonly recoveredPrograms = this.dock.recoveredPrograms;
-     readonly playbackSchedule = this.schedules.forPlayback;
-     readonly knownPrograms = this.schedules.knownWindow;
--    readonly readKnownPrograms = this.schedules.readKnown;
-     readonly loadPrograms = this.schedules.loadWindow;
-     readonly loadCoverage = this.schedules.loadCoverage;
-     readonly programsExpireAt = this.schedules.rowExpiresAt;
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-index d9d86463f..5bc4b0a3d 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-@@ -452,20 +452,6 @@ describe('XtreamGuideScheduleCache', () => {
-         finish(here);
-         await reading;
-         expect(drawn()).toEqual([undefined, undefined]);
--
--        // 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5: another list chosen
--        // there. What this PC has of its rows comes in one reading too, but
--        // for the first, just answered.
--        schedulesHere.mockResolvedValueOnce(here);
--        await service.readKnownPrograms(service.channels().slice(0, 40), hours);
--        expect(schedulesHere.mock.lastCall?.[1]).toEqual(hours);
--        expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
--        expect(drawn()).toEqual([['Known here'], undefined]);
--        // Nothing here of the next ones: what was read of the others stays.
--        await service.readKnownPrograms(service.channels().slice(40), hours);
--        expect(asked().slice(-1)).toEqual([ids.slice(40)]);
--        expect(drawn()).toEqual([['Known here'], undefined]);
--        expect(load).toHaveBeenCalledTimes(1);
-         service.close();
- 
-         // Another category: it would open on that one.
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-index bb9c82eb5..ecb7ed17b 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-@@ -103,15 +103,10 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-     /**
-      * What these are expected to answer, known otherwise: `last` shows it, and
-      * each is asked all the same. One answered meanwhile keeps its own, even
--     * once it is old. Of the others, nothing foreseen is kept, unless these
--     * come on top of them.
-+     * once it is old. Of the others, nothing foreseen is kept.
-      */
--    foresee(
--        ids: readonly string[],
--        values: ReadonlyMap<string, T>,
--        onTop = false
--    ): void {
--        const foreseen = new Map<string, T>(onTop ? this.foreseen : []);
-+    foresee(ids: readonly string[], values: ReadonlyMap<string, T>): void {
-+        const foreseen = new Map<string, T>();
-         for (const id of ids) {
-             if (this.peek(id) !== undefined) continue;
-             const value = values.get(id) ?? this.foreseen.get(id);
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-index 42e6e68d1..c6023e475 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-@@ -228,41 +228,6 @@ export function injectXtreamGuideSchedules(
-             ? shown
-             : undefined;
-     };
--    /**
--     * What this PC has of these rows then, in one reading, the provider never
--     * asked: `known` gives it until each has its own answer. `onTop` of
--     * what was read of the others.
--     */
--    const readHere = async (
--        rows: readonly XtreamLiveChannelItem[],
--        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>,
--        onTop = false
--    ): Promise<void> => {
--        const { playlist, origin } = revision();
--        const playlistId = playlist?.id;
--        if (!playlistId) return;
--        memory.readFrom(origin);
--        const unread = rows.filter((row) => !known(row, window));
--        if (!unread.length) return;
--        const here = await injector.get(XtreamFullEpgService).schedulesHere(
--            unread.map((row) => ({
--                streamId: row.xtream_id,
--                epgChannelId: guideIdOf(row),
--                playlistId,
--            })),
--            window
--        );
--        // Another account, another catalogue meanwhile.
--        if (!memory.isFrom(origin)) return;
--        const read = new Map<string, XtreamGuideSchedule>();
--        for (const row of unread) {
--            const items = here.get(row.xtream_id);
--            if (!items) continue;
--            const programs = items.map(toSharedEpgProgram);
--            read.set(scheduleKey(row), { items, programs });
--        }
--        cache.foresee(rows.map(scheduleKey), read, onTop);
--    };
-     return {
-         reader,
-         /**
-@@ -277,29 +242,41 @@ export function injectXtreamGuideSchedules(
-             playing: XtreamLiveChannelItem,
-             offsetMinutes: number
-         ): Promise<void> {
-+            const { playlist, origin } = revision();
-+            const playlistId = playlist?.id;
-+            if (!playlistId) return;
-             const place = rows.findIndex((row) =>
-                 sameXtreamChannelCopy(row, playing)
-             );
-             const from = Math.max(0, place - AHEAD_ABOVE);
-+            const around = rows.slice(from, from + AHEAD_ROWS);
-             const day = buildGuideDayAxis(getTodayEpgDateKey());
--            memory.open();
--            await readHere(rows.slice(from, from + AHEAD_ROWS), {
-+            const window = {
-                 fromMs: epgProviderClockMs(day.startMs, offsetMinutes),
-                 toMs: epgProviderClockMs(day.endMs, offsetMinutes),
--            });
--        },
--        /** The same of the rows a new list opens on, the guide open. */
--        async readKnown(
--            channels: EpgGuideWindow['channels'],
--            window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
--        ): Promise<void> {
--            const rows = scopedRows();
--            const listed = channels.map(({ id }) => rows.get(id));
--            await readHere(
--                listed.filter((row) => row !== undefined),
--                window,
--                true
-+            };
-+            memory.open();
-+            memory.readFrom(origin);
-+            const unread = around.filter((row) => !known(row, window));
-+            if (!unread.length) return;
-+            const here = await injector.get(XtreamFullEpgService).schedulesHere(
-+                unread.map((row) => ({
-+                    streamId: row.xtream_id,
-+                    epgChannelId: guideIdOf(row),
-+                    playlistId,
-+                })),
-+                window
-             );
-+            // The guide opened meanwhile on another account, another catalogue.
-+            if (!memory.isFrom(origin)) return;
-+            const read = new Map<string, XtreamGuideSchedule>();
-+            for (const row of unread) {
-+                const items = here.get(row.xtream_id);
-+                if (!items) continue;
-+                const programs = items.map(toSharedEpgProgram);
-+                read.set(scheduleKey(row), { items, programs });
+diff --git a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+index 74f1f3db1..8b94d4af7 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+@@ -481,14 +481,14 @@ async function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
 +            }
-+            cache.foresee(around.map(scheduleKey), read);
-         },
-         async loadWindow(
-             window: EpgGuideWindow
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-index 1858cbd29..2d763d765 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
-@@ -641,8 +641,6 @@ describe('EpgGuideProgramsService', () => {
-             TestBed.flushEffects();
-             loadCoverage.mockReturnValue(new Promise(() => undefined));
-             const answers = new Map<string, () => void>();
--            // The others fail.
--            const served = new Map<string, EpgProgram[]>([['c', []]]);
-             loadPrograms.mockImplementation(
-                 (window) =>
-                     new Promise((resolve) => {
-@@ -650,10 +648,9 @@ describe('EpgGuideProgramsService', () => {
-                             window as { channels: EpgGuideChannel[] }
-                         ).channels;
-                         answers.set(id, () => {
--                            const programs = served.get(id);
--                            if (!programs) return resolve(new Map());
-+                            if (id !== 'c') return resolve(new Map());
-                             expiry.set(id, 60_000);
--                            resolve(new Map([[id, programs]]));
-+                            resolve(new Map([[id, []]]));
-                         });
-                     })
-             );
-@@ -688,58 +685,6 @@ describe('EpgGuideProgramsService', () => {
-             expect(service.isCovered('c')).toBe(false);
-             // Its reading failed: the old programmes stay.
-             expect(shown()).toEqual([...full, ['error', []]]);
--
--            // 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5: another list,
--            // none of it read yet. What the host has fills its rows in one
--            // reading, ahead of their answers, each asked for once all the
--            // same; one answered meanwhile keeps its own.
--            const finish: Array<() => Promise<void>> = [];
--            const readKnownPrograms = jest.fn(
--                () =>
--                    new Promise<void>((resolve) =>
--                        finish.push(() => {
--                            for (const id of ['e', 'f'])
--                                known.set(id, [programFor(id)]);
--                            resolve();
--                            return flush();
--                        })
--                    )
--            );
--            Object.assign(source, { readKnownPrograms });
--            const answer = { ...programFor('f'), title: 'Answered first' };
--            served.set('f', [answer]);
--            channels.set(['e', 'f', 'g', 'h'].map((id) => channel(id)));
--            TestBed.flushEffects();
--            loadPrograms.mockClear();
--            const onScreen = channels().slice(0, 3);
--            service.ensureLoaded(onScreen);
--            answers.get('f')?.();
--            await flush();
--            await finish[0]();
--            expect(shown()).toEqual([
--                ['loaded', [programFor('e')]],
--                ['loaded', [answer]],
--                ['loading', []],
--                ['idle', []],
--            ]);
--            // One more scrolled in: asked for, and nothing else.
--            service.ensureLoaded(channels());
--            expect(loadPrograms).toHaveBeenCalledTimes(4);
--            expect(readKnownPrograms.mock.calls).toEqual([
--                [onScreen, { fromMs: 1000, toMs: 4000 }],
--            ]);
--
--            // Another day, and one more before the first is read: that one
--            // is never shown there.
--            known.clear();
--            for (const day of [4000, 7000]) {
--                service.setWindow(day, day + 3000);
--                service.ensureLoaded(channels());
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -503,15 +503,8 @@ async function gesteDansLaPage({
+         const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 if (memeHorsEcran && !voir(change)) r.auMilieu = true;
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+@@ -531,20 +524,18 @@ async function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         document.addEventListener('load', image, true);
+         t0 = performance.now();
+         if (par === 'Escape') {
+diff --git a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+index 94c1e5fef..d6bb90ae1 100644
+--- a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
++++ b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+@@ -619,7 +619,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -631,9 +630,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -652,19 +652,12 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (suivi && suivi() !== dernierSuivi) {
+                 dernierSuivi = suivi();
+                 dernier = t;
+             }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -694,20 +687,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/gestures-f6/measure-suite-5.cjs b/tools/aurora-speed/gestures-f6/measure-suite-5.cjs
+index 2139530d1..000e72565 100644
+--- a/tools/aurora-speed/gestures-f6/measure-suite-5.cjs
++++ b/tools/aurora-speed/gestures-f6/measure-suite-5.cjs
+@@ -407,7 +407,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -419,9 +418,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -435,15 +435,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -472,20 +465,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (touche)
+             element.dispatchEvent(
+diff --git a/tools/aurora-speed/measure-chaine.cjs b/tools/aurora-speed/measure-chaine.cjs
+index 7b64d2377..9823c37a7 100644
+--- a/tools/aurora-speed/measure-chaine.cjs
++++ b/tools/aurora-speed/measure-chaine.cjs
+@@ -318,7 +318,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -330,9 +329,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -346,15 +346,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -383,20 +376,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         if (appui) {
+             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
+             for (const nom of ['pointerover', 'pointerdown'])
+@@ -747,10 +738,12 @@ async function mesurer(port, sortie, sansAnimations) {
+                     });
+                 continue;
+             }
+-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+-                ecran: e.geste,
+-                erreur: String(x.message).split('\n')[0].slice(0, 200),
+-            }));
++            const r = await page
++                .evaluate(gesteDansLaPage, e)
++                .catch((x) => ({
++                    ecran: e.geste,
++                    erreur: String(x.message).split('\n')[0].slice(0, 200),
++                }));
+             if (r.absent && e.facultatif) {
+                 delete r.erreur;
+                 r.passe = 'absent à cette taille de fenêtre';
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 6e82e9106..551cea560 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -428,39 +428,9 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+-        const vus = [];
+-        /**
+-         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant) : « complet » disait quand, jamais quoi
+-         * (5-GUIDE-FINI-PLUS-TARD-F5, 25 déc. 2026). Des balises et des classes, jamais un texte de l'écran.
+-         */
+-        const derniers = () => {
+-            const nom = (n) =>
+-                n.nodeType === 1
+-                    ? [n.localName, ...n.classList].join('.')
+-                    : n.nodeName;
+-            const lignes = new Map();
+-            for (const [quand, signe, noeuds, ou] of vus) {
+-                const ligne = [
+-                    `${Math.round(quand)} ms :`,
+-                    signe,
+-                    ...[...noeuds].map(nom),
+-                    'dans',
+-                    nom(ou),
+-                ]
+-                    .join(' ')
+-                    .slice(0, 200);
+-                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
 -            }
--            await finish[1]();
--            expect(service.statusFor('e')).toBe('loading');
--            await finish[2]();
--            expect(service.programsFor('e')).toEqual([programFor('e')]);
-         } finally {
-             jest.useRealTimers();
-         }
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index a38d2ba8b..02896236b 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-@@ -72,8 +72,6 @@ export class EpgGuideProgramsService {
-     private visibleRows = new Set<string>();
-     /** The guide is closed and kept built: nothing is asked for it. */
-     private isResting = false;
--    /** Every row was just emptied: another list, another day. */
--    private isNewList = false;
-     /** Last channel reference seen by the constructor effect (see below). */
-     private seenChannels: readonly EpgGuideChannel[] | null = null;
-     private seenRevision: unknown;
-@@ -197,11 +195,8 @@ export class EpgGuideProgramsService {
-             this.rows.isDue(channel, now, !previousRows.has(channel.id));
-         this.showKnown(channels.filter(isDue), range, now);
-         const pending = channels.filter(isDue);
--        const isNewList = this.isNewList;
--        this.isNewList = false;
-         if (!pending.length) return;
-         this.rows.reading(pending.map(({ id }) => id));
--        if (isNewList) void this.readKnown(pending, range);
-         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
-         for (let start = 0; start < pending.length; start += batchSize) {
-             const chunk = pending.slice(start, start + batchSize);
-@@ -240,35 +235,6 @@ export class EpgGuideProgramsService {
-         );
-     }
+-            return [...lignes]
+-                .slice(-12)
+-                .map(([ligne, fois]) =>
+-                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
+-                );
+-        };
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+-        const noter = (n, ...quoi) => {
++        const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+             if (
+@@ -469,38 +439,30 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+-                if (m.type !== 'childList')
+-                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
++                if (m.type !== 'childList') noter(m.target);
+                 for (const n of m.addedNodes)
+                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
+-                        noter(n, '+', [n], m.target);
++                        noter(n);
+                 // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
+                 const cale = [...m.removedNodes].some((n) =>
+                     n.classList?.contains('grid-list__spacer')
+                 );
+                 if (cale) r.cale = Math.round(ms());
+                 else if (m.removedNodes.length && !m.addedNodes.length)
+-                    noter(m.target, '−', m.removedNodes, m.target);
++                    noter(m.target);
+             }
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand, quoi] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                    vus.push([quand, ...quoi]);
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -521,24 +483,21 @@ function gesteDansLaPage({
+                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
+                 if (r.contenu === null)
+                     r.erreur = 'l’effet attendu n’est jamais venu';
+-                r.derniers = derniers();
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 7cc10cc53..6992d1338 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -485,39 +485,9 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+-        const vus = [];
+-        /**
+-         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant) : « complet » disait quand, jamais quoi
+-         * (5-GUIDE-FINI-PLUS-TARD-F5, 25 déc. 2026). Des balises et des classes, jamais un texte de l'écran.
+-         */
+-        const derniers = () => {
+-            const nom = (n) =>
+-                n.nodeType === 1
+-                    ? [n.localName, ...n.classList].join('.')
+-                    : n.nodeName;
+-            const lignes = new Map();
+-            for (const [quand, signe, noeuds, ou] of vus) {
+-                const ligne = [
+-                    `${Math.round(quand)} ms :`,
+-                    signe,
+-                    ...[...noeuds].map(nom),
+-                    'dans',
+-                    nom(ou),
+-                ]
+-                    .join(' ')
+-                    .slice(0, 200);
+-                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
+-            }
+-            return [...lignes]
+-                .slice(-12)
+-                .map(([ligne, fois]) =>
+-                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
+-                );
+-        };
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+-        const noter = (n, ...quoi) => {
++        const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+             if (
+@@ -526,38 +496,30 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+-                if (m.type !== 'childList')
+-                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
++                if (m.type !== 'childList') noter(m.target);
+                 for (const n of m.addedNodes)
+                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
+-                        noter(n, '+', [n], m.target);
++                        noter(n);
+                 // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
+                 const cale = [...m.removedNodes].some((n) =>
+                     n.classList?.contains('grid-list__spacer')
+                 );
+                 if (cale) r.cale = Math.round(ms());
+                 else if (m.removedNodes.length && !m.addedNodes.length)
+-                    noter(m.target, '−', m.removedNodes, m.target);
++                    noter(m.target);
+             }
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand, quoi] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                    vus.push([quand, ...quoi]);
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -583,24 +545,21 @@ function gesteDansLaPage({
+                     );
+                 if (r.contenu === null)
+                     r.erreur = 'l’effet attendu n’est jamais venu (8 s)';
+-                r.derniers = derniers();
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index 58c8b5605..fa361931c 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -22,33 +22,17 @@ const GRID_PROBES = {
+     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
+     pages: require('./measure-pages.cjs').etapeDansLaPage,
+ };
+-/** Those that say what moved last, too. */
+-const NAMING = ['gestes', 'direct-guide'];
+-/** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
+-const PROBES = {
+-    ...GRID_PROBES,
+-    chaine: require('./measure-chaine.cjs').gesteDansLaPage,
+-    fiches: require('./gestures-f4/gestes-fiche/measure-fiches.cjs')
+-        .gesteDansLaPage,
+-    m3u: require('./measure-m3u.cjs').gesteDansLaPage,
+-    'suite-5': require('./gestures-f6/measure-suite-5.cjs').gesteDansLaPage,
+-};
  
--    /**
--     * 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5 — what the host has of
--     * the rows of a new list, in one reading ahead of their answers. A source
--     * that reads one channel at a time kept those it has waiting behind those
--     * it asks its provider for. Never while scrolling.
--     */
--    private async readKnown(
--        channels: readonly EpgGuideChannel[],
--        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
--    ): Promise<void> {
--        const isEmpty = ({ id }: EpgGuideChannel) =>
--            this.statusFor(id) !== 'loaded';
--        if (!this.source.readKnownPrograms || !channels.some(isEmpty)) return;
--        try {
--            await this.source.readKnownPrograms(channels, range);
--        } catch {
--            return;
+ /**
+- * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; 250 ms after it, `gone` goes away, `moves` goes from its place into
+- * another one and `later` comes; what the probe says of it; `forced`, the places it asked for in the middle of the page's work, each
+- * of which makes the page lay itself out once more;
+- * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
+- * `slow` ms, as the layout of a change does.
+- * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
++ * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
++ * `already` was in the page before the click; `comes` comes with the card; `moves` goes, 350 ms after it, from its place into another one;
++ * `noted` is the film a suite starred before.
+  */
+ async function play(
+     top,
+     {
+         hidden = false,
+         gone,
+-        later = '',
+-        slow = 0,
+         already = '',
+         comes = '',
+         moves,
+@@ -74,41 +58,9 @@ async function play(
+                 channels.push(this);
+             }
+         };
+-        let watching = false;
+-        let forced = 0;
+-        let early = false;
+-        let clicked = 0;
+-        let came = 0;
+-        let dirty = false;
+-        window.document.addEventListener(
+-            'click',
+-            () => (clicked = window.performance.now()),
+-            true
+-        );
+-        window.MutationObserver = class extends window.MutationObserver {
+-            observe(...asked) {
+-                early ||= !window.document.querySelector('.card');
+-                super.observe(...asked);
+-            }
+-            constructor(heard) {
+-                super((...changes) => {
+-                    watching = true;
+-                    heard(...changes);
+-                    watching = false;
+-                });
+-            }
+-        };
+-        // Nor has jsdom any pointer: the sheets' probe comes over its target first.
+-        window.PointerEvent ??= window.MouseEvent;
+         // jsdom has no layout, and says '' of an opacity where Chromium says 1.
+         window.Element.prototype.getBoundingClientRect = function () {
+-            if (watching) forced++;
+-            if (dirty) {
+-                dirty = false;
+-                const laidOut = performance.now() + slow;
+-                while (performance.now() < laidOut);
+-            }
+-            const at = { card: top, below: 5000 }[this.className] ?? 10;
++            const at = this.className === 'card' ? top : 10;
+             return {
+                 width: 100,
+                 height: 150,
+@@ -133,18 +85,18 @@ async function play(
+                 if (hidden) card.style.visibility = 'hidden';
+                 window.document.body.append(card);
+                 card.insertAdjacentHTML('afterend', comes);
+-                setTimeout(() => {
+-                    if (gone) window.document.querySelector(gone).remove();
+-                    if (moves) {
++                if (gone)
++                    setTimeout(
++                        () => window.document.querySelector(gone).remove(),
++                        350
++                    );
++                if (moves)
++                    setTimeout(() => {
+                         const [what, into] = moves.map((part) =>
+                             window.document.querySelector(part)
+                         );
+                         into.append(what);
+-                    }
+-                    window.document.body.insertAdjacentHTML('beforeend', later);
+-                    came = window.performance.now() - clicked;
+-                    dirty = slow > 0;
+-                }, 250);
++                    }, 350);
+             }, 50);
+         const asked = JSON.stringify({
+             geste: 'films',
+@@ -156,8 +108,7 @@ async function play(
+             contenu: '.card',
+             ...gesture,
+         });
+-        const said = await window.eval(`(${probe})(${asked})`);
+-        return { ...said, early, forced, came };
++        return await window.eval(`(${probe})(${asked})`);
+     } finally {
+         for (const { port1 } of channels) port1.close();
+         window.close();
+@@ -385,91 +336,38 @@ test('a list changes by its own words, never by the showcase turning above it; i
+         }),
+     ]);
+     assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
+-    assert.ok(card.contenu >= 290, `${card.contenu} ms`);
++    assert.ok(card.contenu >= 390, `${card.contenu} ms`);
+     assert.equal(cleared.erreur, undefined);
+     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
+ });
+ 
+-test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
++test('the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see', async () => {
+     // Material's own message: 150 ms after it opens, its words go from one part to the other.
+     const comes =
+         '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
+     const said = await Promise.all(
+-        Object.entries(PROBES).map(async ([name, probe]) => [
++        Object.entries(GRID_PROBES).map(async ([name, probe]) => [
+             name,
+-            {
+-                line: await play(300, { gone: 'p', slow: 30, probe }),
+-                below: await play(300, {
+-                    later: '<i class="below"></i>',
+-                    probe,
+-                }),
+-            },
+-            GRID_PROBES[name] && {
+-                many:
+-                    NAMING.includes(name) &&
+-                    (await play(300, {
+-                        later: Array.from(
+-                            { length: 14 },
+-                            (_, i) => `<i class="c${i} n"></i>`
+-                        ).join(''),
+-                        probe,
+-                    })),
+-                spacer: await play(300, { gone: '.grid-list__spacer', probe }),
+-                words: await play(300, {
+-                    comes,
+-                    moves: ['[aria-hidden]', '[aria-live]'],
+-                    probe,
+-                }),
+-                moved: await play(300, {
+-                    comes,
+-                    moves: ['p', '.card'],
+-                    probe,
+-                }),
+-            },
++            await play(300, { gone: '.grid-list__spacer', probe }),
++            await play(300, { gone: 'p', probe }),
++            await play(300, {
++                comes,
++                moves: ['[aria-hidden]', '[aria-live]'],
++                probe,
++            }),
++            await play(300, { comes, moves: ['p', '.card'], probe }),
+         ])
+     );
+-    for (const [name, { line, below }, grid] of said) {
+-        const heard = `${name}: ${JSON.stringify({ line, below, grid })}`;
+-        assert.ok(line.complet >= line.contenu + 200, heard);
+-        // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
+-        assert.ok(line.complet >= line.came + 29, heard);
++    // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
++    for (const [name, spacer, line, words, moved] of said) {
++        const heard = `${name}: ${JSON.stringify({ spacer, line, words, moved })}`;
++        assert.ok(spacer.complet < spacer.cale, heard);
++        assert.ok(line.complet >= line.contenu + 300, heard);
+         assert.equal(line.cale, undefined, heard);
+-        assert.equal(below.complet, below.contenu, heard);
+-        if (NAMING.includes(name)) {
+-            // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
+-            const named = ({ derniers }) =>
+-                derniers.map((one) => one.replace(/^\d+ ms : /, ''));
+-            assert.deepEqual(named(line), ['− p dans body'], heard);
+-            assert.deepEqual(named(below), [], heard);
+-            assert.deepEqual(
+-                named(grid.moved),
+-                ['− p dans body', '+ p dans div.card'],
+-                heard
+-            );
+-            const last = named(grid.many);
+-            assert.equal(last.length, 12, heard);
+-            assert.equal(last.at(-1), '+ i.c13.n dans body', heard);
 -        }
--        if (this.range !== range) return;
--        const rows = channels.filter(({ id }) => this.visibleRows.has(id));
--        const awaited = rows
--            .map(({ id }) => id)
--            .filter((id) => this.statusFor(id) === 'loading');
--        this.showKnown(rows, range, Date.now());
--        // Their answer is on its way: it replaces this, and is not asked twice.
--        const shown = awaited.filter((id) => this.statusFor(id) === 'loaded');
--        if (shown.length) this.rows.reading(shown);
--    }
--
-     private loadChunk(
-         request: EpgGuideWindow,
-         controller: AbortController
-@@ -438,7 +404,6 @@ export class EpgGuideProgramsService {
-     private invalidate(): void {
-         this.cancelProgramRequests();
-         this.visibleRows.clear();
--        this.isNewList = true;
-         this.cancelCoverageRequest();
-         this.coverageStatus.set('idle');
-         this.rows.reset(this.source.channels());
-diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-index 0327709ab..8a3ca4f53 100644
---- a/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-+++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts
-@@ -102,14 +102,6 @@ export interface EpgGuideSource {
-         channelId: string,
-         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-     ): readonly EpgProgram[] | undefined;
--    /**
--     * Reads in one go, no provider asked, what the host has of these rows:
--     * `knownPrograms` gives it from then on.
--     */
--    readKnownPrograms?(
--        channels: readonly EpgGuideChannel[],
--        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
--    ): Promise<void>;
-     /** An already fetched schedule for the active row when its own read failed. */
-     recoveredPrograms?(
-         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+-        if (grid) {
+-            // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
+-            assert.ok(grid.spacer.complet < grid.spacer.cale, heard);
+-            // No message opens with a page: that probe knows none.
+-            if (name !== 'pages')
+-                assert.ok(grid.words.complet < grid.words.contenu + 200, heard);
+-            assert.ok(grid.moved.complet >= grid.moved.contenu + 200, heard);
+-        }
+-        // 54 of them in one opening of Live TV: 27 ms of the probe's own, told as the app's (GitHub, 25 Dec 2026). And nothing is
+-        // watched before the page has answered: 4 ms more there.
+-        for (const { early, forced } of [
+-            line,
+-            below,
+-            ...Object.values(grid ?? {}).filter(Boolean),
+-        ])
+-            assert.deepEqual(
+-                { early, forced },
+-                { early: false, forced: 0 },
+-                heard
+-            );
++        // No message opens with a page: that probe knows none.
++        if (name !== 'pages')
++            assert.ok(words.complet < words.contenu + 300, heard);
++        assert.ok(moved.complet >= moved.contenu + 300, heard);
+     }
+ });
+ 
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 89892c305..c80def7b3 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -641,7 +641,6 @@ function gesteDansLaListe({
+         };
+         const attente = egal ? 2000 : 8000;
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -653,9 +652,10 @@ function gesteDansLaListe({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -675,12 +675,6 @@ function gesteDansLaListe({
+         if (retrouve) r.place = null;
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (retrouve) {
+                 const c = carte(retrouve, quittee.cle);
+                 r.ecart =
+@@ -695,7 +689,6 @@ function gesteDansLaListe({
+             }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -734,20 +727,18 @@ function gesteDansLaListe({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-current',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-current',
++            ],
++        });
+         document.addEventListener('load', image, true);
+         // Le bouton de la souris qui s'enfonce donne le focus à ce qu'il touche, ou l'ôte ; click() seul ne le fait pas. Sans lui la fiche ne
+         // prend pas le focus : Échap n'y fait rien (17:07), et la carte quittée n'est pas retrouvée au retour (catalog-return-focus.ts).
+diff --git a/tools/aurora-speed/measure-m3u.cjs b/tools/aurora-speed/measure-m3u.cjs
+index aa3bf98c3..e2e1c7b8c 100644
+--- a/tools/aurora-speed/measure-m3u.cjs
++++ b/tools/aurora-speed/measure-m3u.cjs
+@@ -221,7 +221,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -233,9 +232,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -249,15 +249,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -286,20 +279,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/measure-pages.cjs b/tools/aurora-speed/measure-pages.cjs
+index f0934291a..979152d8e 100644
+--- a/tools/aurora-speed/measure-pages.cjs
++++ b/tools/aurora-speed/measure-pages.cjs
+@@ -123,15 +123,15 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+             changements: 0,
+         };
+         let dernier = null;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         // Un changement compte s'il se voit : le nœud, ou son parent pour un texte.
+         const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -151,15 +151,8 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+         const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && voir(contenu) && !(sans && voir(sans))) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -183,13 +176,11 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++        });
+         document.addEventListener('load', image, true);
+         t0 = performance.now();
+         if (entree)

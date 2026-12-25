@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 7cc10cc53..c33796ada 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -543,7 +543,7 @@ function gesteDansLaPage({
+                 );
+                 if (cale) r.cale = Math.round(ms());
+                 else if (m.removedNodes.length && !m.addedNodes.length)
+-                    noter(m.target, '−', m.removedNodes, m.target);
++                    noter(m.target, '−', [], m.target);
+             }
+         });
+         const tour = () => {

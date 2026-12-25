@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 6e82e9106..121d767d1 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -521,7 +521,7 @@ function gesteDansLaPage({
+                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
+                 if (r.contenu === null)
+                     r.erreur = 'l’effet attendu n’est jamais venu';
+-                r.derniers = derniers();
++                r.derniers = [];
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };

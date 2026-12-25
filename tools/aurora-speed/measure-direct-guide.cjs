@@ -428,9 +428,39 @@ function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
+        const bouges = [];
+        const vus = [];
+        /**
+         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant) : « complet » disait quand, jamais quoi
+         * (5-GUIDE-FINI-PLUS-TARD-F5, 25 déc. 2026). Des balises et des classes, jamais un texte de l'écran.
+         */
+        const derniers = () => {
+            const nom = (n) =>
+                n.nodeType === 1
+                    ? [n.localName, ...n.classList].join('.')
+                    : n.nodeName;
+            const lignes = new Map();
+            for (const [quand, signe, noeuds, ou] of vus) {
+                const ligne = [
+                    `${Math.round(quand)} ms :`,
+                    signe,
+                    ...[...noeuds].map(nom),
+                    'dans',
+                    nom(ou),
+                ]
+                    .join(' ')
+                    .slice(0, 200);
+                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
+            }
+            return [...lignes]
+                .slice(-12)
+                .map(([ligne, fois]) =>
+                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
+                );
+        };
         let t0 = 0;
         const ms = () => performance.now() - t0;
-        const noter = (n) => {
+        const noter = (n, ...quoi) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
             if (
@@ -439,30 +469,38 @@ function gesteDansLaPage({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            if (e && vis(e)) {
-                dernier = ms();
-                r.changements++;
-            }
+            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                if (m.type !== 'childList') noter(m.target);
+                if (m.type !== 'childList')
+                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
-                        noter(n);
+                        noter(n, '+', [n], m.target);
                 // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
                 const cale = [...m.removedNodes].some((n) =>
                     n.classList?.contains('grid-list__spacer')
                 );
                 if (cale) r.cale = Math.round(ms());
                 else if (m.removedNodes.length && !m.addedNodes.length)
-                    noter(m.target);
+                    noter(m.target, '−', m.removedNodes, m.target);
             }
         });
         const tour = () => {
             const t = ms();
+            for (const [e, quand, quoi] of bouges.splice(0))
+                if (vis(e)) {
+                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                    dernier = quand + ms() - t;
+                    r.changements++;
+                    vus.push([quand, ...quoi]);
+                }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
+                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -483,21 +521,24 @@ function gesteDansLaPage({
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
                 if (r.contenu === null)
                     r.erreur = 'l’effet attendu n’est jamais venu';
+                r.derniers = derniers();
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        guet.observe(document.body, {
-            subtree: true,
-            childList: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: [
-                'aria-pressed',
-                'aria-checked',
-                'aria-expanded',
-                'aria-selected',
-            ],
-        });
+        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+        const suivre = () =>
+            guet.observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: [
+                    'aria-pressed',
+                    'aria-checked',
+                    'aria-expanded',
+                    'aria-selected',
+                ],
+            });
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();

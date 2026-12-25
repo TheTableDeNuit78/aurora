@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 7cc10cc53..6c76ff66e 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -583,7 +583,7 @@ function gesteDansLaPage({
+                     );
+                 if (r.contenu === null)
+                     r.erreur = 'l’effet attendu n’est jamais venu (8 s)';
+-                r.derniers = derniers();
++                r.derniers = [];
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };

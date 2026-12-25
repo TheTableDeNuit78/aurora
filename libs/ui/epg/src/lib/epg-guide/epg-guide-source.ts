@@ -102,14 +102,6 @@ export interface EpgGuideSource {
         channelId: string,
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
     ): readonly EpgProgram[] | undefined;
-    /**
-     * Reads in one go, no provider asked, what the host has of these rows:
-     * `knownPrograms` gives it from then on.
-     */
-    readKnownPrograms?(
-        channels: readonly EpgGuideChannel[],
-        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-    ): Promise<void>;
     /** An already fetched schedule for the active row when its own read failed. */
     recoveredPrograms?(
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
