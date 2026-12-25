@@ -1,85 +1,43 @@
 {
- "source": "7f8688c701f2c87a890ac7c99a63afa86a8f866a",
+ "source": "b9a96c396673b53540dcb8ab0c380d253dd8137e",
  "lots": [
   "commit",
-  "deja.json",
-  "ecrans.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-activation.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 2,
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-rank.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/startup-bar.spec.ts",
-   "libs/workspace/shell/util/src/lib/startup-intro-state.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/touch-phone.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-bar-overlay.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-modal-cover.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-shell-context-drawer.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-startup-preferences.service.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "deja-1",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "never writes the place of a scroller already at its top",
-    "dit": "l’Accueil recalcule toute la page pour rien à chaque ouverture"
-   },
-   {
-    "id": "deja-2",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "opens home at the top even when the page moved while it was on its way",
-    "dit": "l’Accueil s’ouvre au milieu, si la molette a tourné pendant le clic"
-   },
-   {
-    "id": "deja-3",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "opens home at the top on a new visit, wherever another page left the scroller",
-    "dit": "l’Accueil s’ouvre là où la page d’avant était descendue"
-   },
-   {
-    "id": "deja-4",
-    "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
-    ],
-    "tombe": "leaves a scroller made during the navigation alone, and still brings a page that was there to its top",
-    "dit": "le lancement recalcule la page avant sa première image"
-   }
-  ],
-  "formes": [
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
