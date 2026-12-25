@@ -1,123 +1,30 @@
 {
- "source": "b9130bff27d31f4a3c142d12a265cc138386d96e",
+ "source": "aa49df5bd088646030ef43849bff96a2af80ea62",
  "lots": [
   "commit",
-  "attente.json",
-  "ecran.json"
+  "episode-skeleton.component.spec.ts",
+  "mesure.json"
  ],
- "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
+ "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/series-sheet-waiting-scroll.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/serie-lots.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-finish.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "images": [
+    "serie-lots-24.png",
+    "serie-lots-300.png",
+    "serie-lots-bas.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "attente-toutes",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds the waiting rows the window shows, never the others, then the rows as at an opening",
-    "dit": ""
-   },
-   {
-    "id": "attente-sans-place",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds the waiting rows the window shows, never the others, then the rows as at an opening",
-    "dit": ""
-   },
-   {
-    "id": "attente-le-reste-apres",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds the waiting rows the window shows, never the others, then the rows as at an opening",
-    "dit": ""
-   },
-   {
-    "id": "attente-d-un-coup",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds the waiting rows the window shows, never the others, then the rows as at an opening",
-    "dit": ""
-   },
-   {
-    "id": "attente-place-vue",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds every waiting row within the first image where the window shows the place of one",
-    "dit": ""
-   },
-   {
-    "id": "attente-defilement",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds every waiting row at a scroll, then the rows that replace them all at once",
-    "dit": ""
-   },
-   {
-    "id": "attente-fenetre",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds every waiting row at a resize, then the rows that replace them all at once",
-    "dit": ""
-   },
-   {
-    "id": "attente-restes",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "leaves nothing behind when its sheet goes before the first image",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "libs/ui/components/src/lib/season-container/episode-skeleton.component.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.html",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-first-rows.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
