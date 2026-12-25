@@ -346,24 +346,20 @@
         </ng-template>
 
         @for (rail of railOrder(); track rail) {
-            @if (roomBelow(rail); as room) {
-                <div class="rails-room" [style.height.px]="room"></div>
-            } @else {
-                <ng-container
-                    [ngTemplateOutlet]="
-                        {
-                            continueWatching,
-                            recentlyWatchedLive,
-                            upcomingEpisodes,
-                            liveFavorites,
-                            favoriteMoviesAndSeries,
-                            xtreamRecentlyAdded,
-                            tmdbRecommendations,
-                            tmdbTrending,
-                        }[rail]
-                    "
-                />
-            }
+            <ng-container
+                [ngTemplateOutlet]="
+                    {
+                        continueWatching,
+                        recentlyWatchedLive,
+                        upcomingEpisodes,
+                        liveFavorites,
+                        favoriteMoviesAndSeries,
+                        xtreamRecentlyAdded,
+                        tmdbRecommendations,
+                        tmdbTrending,
+                    }[rail]
+                "
+            />
         }
     }
 </section>
