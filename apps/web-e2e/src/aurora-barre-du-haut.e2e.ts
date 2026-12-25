@@ -202,6 +202,33 @@ test('@barre la barre du haut : ses écrans, « ⋯ » à la souris et au clavie
         ).toHaveCount(0);
     });
 
+    await test.step('un écran s’allume dès l’appui de la souris ; glissé ailleurs, rien ne s’ouvre', async () => {
+        // 5-ONGLET-ALLUME-DES-L-APPUI-F3 : la page part au clic, sans attendre
+        // que l'onglet s'allume. L'écran ouvert, lui, reste Films.
+        const films = page.getByTestId('bar-tab-movies');
+        const series = page.getByTestId('bar-tab-series');
+        await series.hover();
+        await page.mouse.down();
+        await expect(series).toHaveClass(/is-active/);
+        await expect(films).not.toHaveClass(/is-active/);
+        await expect(films).toHaveAttribute('aria-current', 'page');
+
+        // Le lien part avec la souris : le navigateur annule l'appui.
+        await page.mouse.move(800, 500, { steps: 5 });
+        await expect(films).toHaveClass(/is-active/);
+        await expect(series).not.toHaveClass(/is-active/);
+        await page.mouse.up();
+        await expect(page).toHaveURL(ADRESSES['Films']);
+
+        // Enfoncé le temps d'un vrai clic, relâché sur place : il s'ouvre.
+        await series.click({ delay: 80 });
+        await expect(page).toHaveURL(ADRESSES['Séries']);
+        await expect(series).toHaveAttribute('aria-current', 'page');
+        await films.click({ delay: 80 });
+        await expect(page).toHaveURL(ADRESSES['Films']);
+        await expect(films).toHaveAttribute('aria-current', 'page');
+    });
+
     await test.step('Ctrl+K n’ouvre plus rien', async () => {
         // La palette de commandes est partie de l'app avec sa touche (Hugo,
         // 14 déc. 2026 à 13:28, C546 : « De commande, on peut le supprimer

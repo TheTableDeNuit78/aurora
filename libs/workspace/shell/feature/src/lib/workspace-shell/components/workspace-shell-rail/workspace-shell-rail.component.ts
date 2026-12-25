@@ -48,6 +48,17 @@ export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
     'history',
 ];
 
+/** A click that opens here: Ctrl, Shift… keep the browser's own meaning. */
+function isPlainLeftButton(event: MouseEvent): boolean {
+    return (
+        event.button === 0 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey &&
+        !event.altKey
+    );
+}
+
 /**
  * The single top bar of the old Aurora (Hugo, 17 Nov 2026 at 13:46 and
  * 14:09: "you remove IPTVnator's things at the top […] you put my old
@@ -201,6 +212,8 @@ export class WorkspaceShellRailComponent {
     );
 
     readonly tabSelected = output<WorkspaceBarTabKey>();
+    /** The mouse goes down on a tab, its click on the way. */
+    readonly tabPressed = output<WorkspaceBarTabKey>();
 
     private readonly router = inject(Router);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -334,18 +347,23 @@ export class WorkspaceShellRailComponent {
             event.preventDefault();
             return;
         }
-        if (
-            event.button !== 0 ||
-            event.ctrlKey ||
-            event.metaKey ||
-            event.shiftKey ||
-            event.altKey
-        ) {
+        if (!isPlainLeftButton(event)) {
             return;
         }
         event.preventDefault();
         this.closeMore();
         this.tabSelected.emit(tab.key);
+    }
+
+    /** The mouse only: a finger going down may be the start of a scroll. */
+    onTabPress(tab: WorkspaceBarTab, event: PointerEvent): void {
+        if (
+            tab.disabled !== true &&
+            event.pointerType === 'mouse' &&
+            isPlainLeftButton(event)
+        ) {
+            this.tabPressed.emit(tab.key);
+        }
     }
 
     /**

@@ -53,6 +53,7 @@
         [isSettingsRoute]="facade.isSettingsRoute()"
         [hasPageBack]="bar.pageBack() !== null"
         [pageTitled]="bar.phoneTitle() !== null || bar.phoneSearchScreen()"
+        (tabPressed)="bar.press($event)"
         (tabSelected)="bar.open($event)"
     >
         <app-workspace-shell-header

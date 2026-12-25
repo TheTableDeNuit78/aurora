@@ -361,6 +361,59 @@ describe('WorkspaceBarService', () => {
             request.mockRestore();
         });
 
+        // 5-ONGLET-ALLUME-DES-L-APPUI-F3: lit at the click, the tab made
+        // its page wait for a frame.
+        it('as the mouse goes down: drawn by the click, its page leaves at once', async () => {
+            service.press('movies');
+            expect(service.openingTab()).toBe('movies');
+            jest.advanceTimersByTime(80);
+            expect(navigate).not.toHaveBeenCalled();
+
+            window.dispatchEvent(new Event('pointerup'));
+            service.open('movies');
+            expect(navigate).toHaveBeenCalledTimes(1);
+            // The button up puts nothing out, and opens nothing twice.
+            jest.advanceTimersByTime(500);
+            expect(navigate).toHaveBeenCalledTimes(1);
+            expect(service.openingTab()).toBe('movies');
+
+            url.set('/workspace/xtreams/p1/vod');
+            await end(0);
+            expect(service.openingTab()).toBeNull();
+        });
+
+        it('waits for the pressed tab’s own frame when the click comes first', () => {
+            const frames: FrameRequestCallback[] = [];
+            const request = jest
+                .spyOn(window, 'requestAnimationFrame')
+                .mockImplementation((run) => frames.push(run));
+            service.press('movies');
+            service.open('movies');
+            expect(frames).toHaveLength(1);
+            expect(navigate).not.toHaveBeenCalled();
+            frames[0](0);
+            jest.advanceTimersByTime(1);
+            expect(navigate).toHaveBeenCalledTimes(1);
+            request.mockRestore();
+        });
+
+        it.each(['pointerup', 'pointercancel'])(
+            'gives the light back when no click follows the press (%s)',
+            (letGo) => {
+                service.press('movies');
+                jest.advanceTimersByTime(80);
+                window.dispatchEvent(new Event(letGo));
+                jest.advanceTimersByTime(1);
+                expect(service.openingTab()).toBeNull();
+                expect(navigate).not.toHaveBeenCalled();
+            }
+        );
+
+        it('lights nothing as the mouse goes down on the tab already open', () => {
+            service.press('home');
+            expect(service.openingTab()).toBeNull();
+        });
+
         it('gives the light back when the page never comes', async () => {
             open('movies');
             await end(0, false);

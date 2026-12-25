@@ -69,6 +69,7 @@ class MockWorkspaceShellRailComponent {
     readonly isSettingsRoute = input(false);
     readonly hasPageBack = input(false);
     readonly pageTitled = input(false);
+    readonly tabPressed = output<string>();
     readonly tabSelected = output<string>();
 
     closeMore = jest.fn();
@@ -198,6 +199,7 @@ class MockWorkspaceBarService {
     readonly phoneAction = signal<unknown>(null);
     readonly phoneSearchScreen = signal(false);
     runPhoneParentBack = jest.fn((): boolean => false);
+    press = jest.fn();
     open = jest.fn();
 }
 
@@ -353,6 +355,9 @@ describe('WorkspaceShellComponent', () => {
         const header = child(fixture, MockWorkspaceShellHeaderComponent);
         const rail = child(fixture, MockWorkspaceShellRailComponent);
         expect(header.phoneTitle()).toBeNull();
+        // The mouse down on a tab, then its click, reach the bar's service.
+        rail.tabPressed.emit('movies');
+        expect(bar.press).toHaveBeenCalledWith('movies');
         // The tab just clicked reaches the bar before its page is open.
         bar.openingTab.set('movies');
         fixture.detectChanges();
