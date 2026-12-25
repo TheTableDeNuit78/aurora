@@ -109,6 +109,9 @@ async function expectDirectGrid(page: Page): Promise<void> {
  * DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU (24 Dec 2026): then the other
  * category, chosen while that channel plays, opened at its end. It opens at
  * its top; the channel's own, beside the channel.
+ *
+ * DEFAUT-RECHERCHE-CHAINES-AU-MILIEU (25 Dec 2026): a search over that list
+ * opened where the list stood, its first channels hidden above.
  */
 async function listKeptThroughDetours(page: Page): Promise<void> {
     await addXtreamPortal(page, {
@@ -178,10 +181,22 @@ async function listKeptThroughDetours(page: Page): Promise<void> {
     await settle(page);
     await expect(last.locator('.channel-name')).toHaveText(channel);
     await expect(last).toBeInViewport();
+
+    // Every channel's name ends in « TV »: the one that plays stays the last.
+    const search = page.locator('.sidebar').getByTestId('catalog-list-search');
+    await search.fill('tv');
+    await settle(page);
+    await page.screenshot({
+        path: test.info().outputPath('liste-chaines-recherche.png'),
+    });
+    expect(await top(), 'a search').toBe(0);
+    await search.fill('');
+    await settle(page);
+    await expect(last, 'the word gone').toBeInViewport();
 }
 
 test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () => {
-    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left, another category at its top", async ({
+    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left, another category and a search at their top", async ({
         dataDir,
         request,
     }) => {

@@ -804,19 +804,26 @@ test('the night replay of the fifth suite plays only the scenes its ceilings jud
     }
 });
 
-/** A column dragged by its handle; let go at another width, the page works `redoes` ms, 150 ms later, as the grid of Films does. */
-async function dragged(redoes) {
+/**
+ * A column dragged by its handle. The page works `prepares` ms the first time the handle is taken; let go at another width, `redoes` ms, 150 ms
+ * later, as the grid of Films did.
+ */
+async function dragged({ prepares = 0, redoes = 0 }) {
     const { window } = new JSDOM(
         '<body><aside><div class="handle"></div></aside></body>',
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
+    const works = (ms) => {
+        const done = performance.now() + ms;
+        while (performance.now() < done);
+    };
     try {
         const { document } = window;
         const seen = { downs: 0, width: 260 };
         let read = 260;
         let from = null;
         document.querySelector('.handle').onmousedown = ({ clientX }) => {
-            seen.downs++;
+            if (!seen.downs++) works(prepares);
             from = { clientX, width: seen.width };
         };
         document.onmousemove = ({ clientX }) => {
@@ -827,8 +834,7 @@ async function dragged(redoes) {
             setTimeout(() => {
                 if (seen.width === read) return;
                 read = seen.width;
-                const done = performance.now() + redoes;
-                while (performance.now() < done);
+                works(redoes);
             }, 150);
         };
         window.Element.prototype.getBoundingClientRect = function () {
@@ -855,7 +861,7 @@ async function dragged(redoes) {
 }
 
 test('a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame', async () => {
-    const said = await dragged(200);
+    const said = await dragged({ redoes: 200 });
     assert.equal(said.erreur, undefined);
     assert.ok(said.contenu >= 200, `the longest frame: ${said.contenu}`);
     assert.equal(said.apresLacher, said.contenu);
@@ -863,8 +869,16 @@ test('a column dragged is let go at both ends and watched a while more: what the
     // Dragged out, then back where it was: nothing kept for the next pass.
     assert.deepEqual(
         { downs: said.downs, frames: said.changements, width: said.width },
-        { downs: 2, frames: 60, width: 260 }
+        { downs: 2, frames: 61, width: 260 }
     );
+});
+
+test('what the page does as soon as the handle is taken counts too: its first frame waits for it', async () => {
+    const said = await dragged({ prepares: 200 });
+    assert.equal(said.erreur, undefined);
+    assert.ok(said.contenu >= 200, `the longest frame: ${said.contenu}`);
+    assert.ok(said.apresLacher < 100, `once let go: ${said.apresLacher}`);
+    assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
 });
 
 test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {

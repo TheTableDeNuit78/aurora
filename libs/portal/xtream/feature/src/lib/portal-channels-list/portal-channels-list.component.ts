@@ -349,6 +349,7 @@ export class PortalChannelsListComponent implements OnDestroy {
             pane: this.pane,
             channels: this.filteredChannels,
             category: computed(() => this.listed().category),
+            term: this.term,
             revealRequest: this.revealRequest,
             rowHeight: () => this.channelItemSize,
         });

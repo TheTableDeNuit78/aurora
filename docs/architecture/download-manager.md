@@ -482,7 +482,11 @@ available after restart and after the source archive expires.
   episode that is not on the disk is never skipped). The Downloads page, the
   offline rail of Home and a film's sheet without its detail open the offline
   detail with `playOnArrival`.
-- The offline detail writes positions, not « Recently viewed ».
+- The offline detail writes positions, not « Recently viewed ». It gives the
+  player the session key of the title's own sheet (`sessionKey`), so the sound,
+  the subtitles, the speed and the format chosen on either serve both, the next
+  episode and the next launch; never the file's address, which changes with each
+  file and each launch.
 
 ## Played while it downloads (idea 131)
 
