@@ -15,8 +15,6 @@
 //     kept by the app from an earlier opening. The whole one draws more: its ms are not the head's (check-speed-locks.mjs, « fiche »).
 // "demarrage.avantLaPage" (window 1, 24 Dec 2026, 5-LANCEMENT-AVANT-LA-PAGE-SANS-CHIFFRE-F1): what the main process held before opening its
 // page, that no time of the page can see (before-page.cjs); null when it cannot be read.
-// "demarrage.duProgramme" (window 4, 25 Dec 2026, 5-LANCEMENT-AVANT-ELECTRON-SANS-CHIFFRE-F4): from the program's start to its page, the
-// program's own code read and run included, that "avantLaPage" cannot see; null when it cannot be read.
 // "Visible" means no ancestor hidden or under 5 % opacity, so a fade that starts from 0 counts until it shows.
 // Over 15 s: null.
 // Then three sheets opened as Hugo opens them (window 4, 27 Nov 2026, H26 4-2 and 4-9): the pointer 1 s on a card never opened
@@ -44,12 +42,7 @@
 // Usage: node measure.cjs <port> <out.json> [--sans-animations]   (--sans-animations: prefers-reduced-motion, every fade off)
 const fs = require('fs');
 const { chromium } = require('@playwright/test');
-const {
-    beforePage,
-    fromProgram,
-    portFile,
-    programStart,
-} = require('./before-page.cjs');
+const { beforePage, portFile } = require('./before-page.cjs');
 const { codeEntre } = require('./code-du-clic.cjs');
 const { ECRANS } = require('./measure-pages.cjs');
 const CODE_APRES_CLIC_MS = 1500;
@@ -594,8 +587,10 @@ async function changerLeCatalogueHorsAccueil(page) {
         vue: await page.evaluate(vueDansLaPage),
         etapes: [],
     };
-    const origine = await page.evaluate(() => performance.timeOrigin);
-    resultat.demarrage.avantLaPage = beforePage(origine, portFile());
+    resultat.demarrage.avantLaPage = beforePage(
+        await page.evaluate(() => performance.timeOrigin),
+        portFile()
+    );
     console.log('vue', JSON.stringify(resultat.vue));
     const demarrageSeul = process.env.MESURE_DEMARRAGE_SEUL === '1';
     if (!demarrageSeul) await pause(2000);
@@ -696,8 +691,6 @@ async function changerLeCatalogueHorsAccueil(page) {
         if (k < tours.length - 1) await pause(2000);
     }
     resultat.fin = new Date().toISOString();
-    // Demandé en dernier, l'exe encore ouvert : la réponse prend une demi-seconde, qu'aucun tour ne doit porter.
-    resultat.demarrage.duProgramme = fromProgram(origine, programStart());
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
     console.log('démarrage', JSON.stringify(resultat.demarrage));
     const cdp = await nav.newBrowserCDPSession();

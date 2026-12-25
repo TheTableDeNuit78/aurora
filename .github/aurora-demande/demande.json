@@ -1,145 +1,29 @@
 {
- "source": "793a07a5f71a71cfc251afe0775a057b3416608a",
+ "source": "b90a76b3833218ca0ce34b89f3b16fa0defaa6e2",
  "lots": [
   "commit",
-  "pause.json",
-  "pause-ecran.json"
+  "tonight-on-favorites.model.spec.ts",
+  "mesure.json"
  ],
- "base": "403eee62d46f9fc8f1558a45b4a399eb6d264f60",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/serie-a-serie.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
    "images": [
-    "mpegts-live-paused.png",
-    "mpegts-live-at-rest.png"
+    "serie-a-serie-12.png",
+    "serie-a-serie-30.png"
    ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
   }
  ],
- "fausses": [
-  {
-   "id": "pause-ecran-noir",
-   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [
-    "mpegts-live-paused.png",
-    "mpegts-live-at-rest.png"
-   ],
-   "nom": "la pause longue ôte aussi l’image : un écran noir",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-    "de": 574,
-    "a": 575
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "pause-30-secondes",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, it loads for three minutes, then gives its place up; « Lecture » asks for it and opens it at once",
-    "dit": ""
-   },
-   {
-    "id": "pause-minuteur-garde",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, it loads for three minutes, then gives its place up; « Lecture » asks for it and opens it at once",
-    "dit": ""
-   },
-   {
-    "id": "pause-charge-encore",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, it loads for three minutes, then gives its place up; « Lecture » asks for it and opens it at once",
-    "dit": ""
-   },
-   {
-    "id": "pause-place-gardee",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, it loads for three minutes, then gives its place up; « Lecture » asks for it and opens it at once",
-    "dit": ""
-   },
-   {
-    "id": "pause-sans-demander",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, its place taken since shows the failure, and a silent account is asked again",
-    "dit": ""
-   },
-   {
-    "id": "pause-silence-abandonne",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, its place taken since shows the failure, and a silent account is asked again",
-    "dit": ""
-   },
-   {
-    "id": "pause-film-aussi",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, a film goes on loading; a channel paused again during the question, or left, opens nothing",
-    "dit": ""
-   },
-   {
-    "id": "pause-repart-en-pause",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
-    ],
-    "tombe": "left in pause, a film goes on loading; a channel paused again during the question, or left, opens nothing",
-    "dit": ""
-   },
-   {
-    "id": "pause-ts-charge-encore",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "left in pause for three minutes, a channel closes its connection; « Lecture » asks for its place and opens it again",
-    "dit": ""
-   },
-   {
-    "id": "pause-ts-deja-coupee",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "a channel cut in pause waits for « Lecture », its place given up",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/long-pause.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/paused-cut.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

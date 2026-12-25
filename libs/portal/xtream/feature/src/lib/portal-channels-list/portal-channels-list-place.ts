@@ -1,6 +1,5 @@
 import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import {
-    afterNextRender,
     afterRenderEffect,
     computed,
     effect,
@@ -24,8 +23,6 @@ interface ListedChannels {
     readonly loading: boolean;
     readonly items: XtreamChannelListItem[];
     readonly categories: ReturnType<Store['getCategoriesBySelectedType']>;
-    /** The category chosen; null: all of them. */
-    readonly category: unknown;
     readonly term: string;
 }
 
@@ -38,15 +35,13 @@ export function injectListedChannels(
         loading: store.selectedTypeContentLoading(),
         items: store.selectItemsFromSelectedCategory() as XtreamChannelListItem[],
         categories: store.getCategoriesBySelectedType(),
-        category: store.selectedCategoryId(),
         term: term(),
     }));
 }
 
 /**
  * Keeps the list by the channel that plays: asked to show it, chosen
- * elsewhere, or changed from the mini while the page is aside. Another
- * category opens at its top, or beside that channel.
+ * elsewhere, or changed from the mini while the page is aside.
  *
  * Must run in an injection context.
  */
@@ -54,7 +49,6 @@ export function placeListByChannel(list: {
     readonly viewport: Signal<CdkVirtualScrollViewport | undefined>;
     readonly pane: Signal<ChannelScrollFocusDirective | undefined>;
     readonly channels: Signal<readonly XtreamChannelListItem[]>;
-    readonly category: Signal<unknown>;
     readonly revealRequest: Signal<{
         readonly channelId: number;
         readonly sequence: number;
@@ -167,49 +161,5 @@ export function placeListByChannel(list: {
             return;
         }
         viewport.scrollToIndex(selectedIndex, 'smooth');
-    });
-
-    // Another category hands its channels to the same viewport, and the CDK
-    // keeps its scroll: they opened in their middle, or at their end
-    // (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU, 24 Dec 2026). They open as a
-    // list just born does. At the top first, before they are drawn: the rows
-    // of the middle never are, nor their programmes asked for.
-    let listedIn: {
-        category: unknown;
-        viewport: CdkVirtualScrollViewport;
-    } | null = null;
-    effect(() => {
-        const category = list.category();
-        const viewport = list.viewport();
-        if (!viewport) return;
-        const before = listedIn;
-        listedIn = { category, viewport };
-        // Just born, it opens beside the channel above.
-        if (before?.viewport !== viewport || before.category === category)
-            return;
-        untracked(() => {
-            const channels = list.channels();
-            const rowHeight = list.rowHeight();
-            const playing = selectedChannelId();
-            const index = channels.findIndex(
-                (item) => Number(item.xtream_id) === playing
-            );
-            const first = Math.max(0, index - ROWS_ABOVE_PLAYING);
-            const detour = list.pane()?.detour;
-            if (detour && detour.asideTop() !== null) {
-                detour.comeBackAt(first * rowHeight);
-                return;
-            }
-            const standAt = (row: number): void => {
-                viewport.scrollToOffset(row * rowHeight);
-                // As many rows as before: the CDK would wait for the scroll
-                // to be told, an empty list meanwhile.
-                viewport.checkViewportSize();
-            };
-            standAt(0);
-            if (first === 0) return;
-            viewport.setTotalContentSize(channels.length * rowHeight);
-            afterNextRender(() => standAt(first), { injector });
-        });
     });
 }

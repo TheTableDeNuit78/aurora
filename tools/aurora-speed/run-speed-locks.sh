@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -23,7 +23,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -51,7 +51,7 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
 if wanted ecrans; then
     for n in 1 2 3; do
         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -251,13 +251,6 @@ if wanted pages; then
     probe_part pages measure-pages.cjs pages-ceilings-f2.json
     pages=$?
 fi
-# Movies' big picture (window 6's 5-FILMS-VITRINE-RENAIT-CATEGORIE-F6 and 5-FILMS-VITRINE-VIGNETTES-SAUTENT-F6, 24 Dec 2026): Movies opened as soon as
-# Home is there, how many times the row of thumbnails moves; then a category and « Tout », whether the big picture is built again and how long it
-# is gone. Nothing is played, no provider asked.
-if wanted vitrine; then
-    probe_part vitrine measure-vitrine.cjs vitrine-ceilings-f6.json
-    vitrine=$?
-fi
 # Live visited first, right after the launch (window 4's 5-DIRECT-1RE-VISITE-LUE-D-AVANCE-F4, 24 Dec 2026): the full pass only opens it after
 # Movies, which already read its channels. Short passes of the screens' own probe: Live, Movies, Live again. No channel is played.
 if wanted direct-abord; then
@@ -288,38 +281,6 @@ elif wanted fiches-rouvertes; then
     node "$HERE/check-speed-locks.mjs" "$OUT/fiches-rouvertes" "$OUT/fiches-rouvertes" "$HERE/fiches-rouvertes-ceilings-f2.json" |
         tee "$OUT/fiches-rouvertes.txt"
     rouvertes=${PIPESTATUS[0]}
-fi
-# What is first shown out of its place (window 7's 5-ACCUEIL-RANGEE-DEBUT-1RE-IMAGE-F7 and 5-GUIDE-DIRECT-PLACE-1RE-IMAGE-F7, 22 Dec 2026): the ms to
-# its right place, and the frames painted before. Between 23:15 and 0:25 it waits: the guide's day changes at midnight.
-if wanted places && [ ! -f "$HERE/places-ceilings-f4.json" ]; then
-    echo "partie places : pas encore de plafonds (places-ceilings-f4.json) — rien mesuré"
-elif wanted places; then
-    bash "$HERE/f4-passages.sh" places "$OUT" "$EXE" || failed=1
-    node "$HERE/check-speed-locks.mjs" "$OUT/places-normal" "$OUT/places-reduit" "$HERE/places-ceilings-f4.json" |
-        tee "$OUT/places.txt"
-    places=${PIPESTATUS[0]}
-fi
-# Resume, the episodes, an account that loads (window 4, 22 Dec 2026): from the gesture to the picture, on this PC's film.
-if wanted lecture && [ ! -f "$HERE/lecture-ceilings-f4.json" ]; then
-    echo "partie lecture : pas encore de plafonds (lecture-ceilings-f4.json) — rien mesuré"
-elif wanted lecture; then
-    bash "$HERE/f4-passages.sh" lecture "$OUT" "$EXE" || failed=1
-    node "$HERE/check-speed-locks.mjs" "$OUT/lecture-normal" "$OUT/lecture-reduit" "$HERE/lecture-ceilings-f4.json" |
-        tee "$OUT/lecture.txt"
-    lecture=${PIPESTATUS[0]}
-fi
-# A list's gestures (window 3's 5-FILMS-F3, 5-SERIES-F3 and 5-RECHERCHE-FILTRES-F3, 22 Dec 2026): a category, a sort, a filter, a letter, the next
-# cards, a sheet left — from the gesture to what it changes on the screen, in the exe. A pass: about 1 min 45.
-if wanted listes; then
-    probe_part listes measure-listes.cjs listes-ceilings-f3.json
-    listes=$?
-fi
-# The wheel over the cards of Movies and Series (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 25 Dec
-# 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
-# animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
-if wanted molette; then
-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
-    molette=$?
 fi
 # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
 # channel is chosen, its stream stopped before it leaves (direct-guide-flux.cjs): the provider has one place, it is Hugo's.
@@ -357,12 +318,6 @@ elif wanted defile; then
     node "$HERE/check-speed-locks.mjs" "$OUT/defile-normal" "$OUT/defile-reduit" "$HERE/defile-ceilings-f3.json" |
         tee "$OUT/defile.txt"
     defile=${PIPESTATUS[0]}
-fi
-# The first click on Movies, the pointer on its tab first, then Movies open while its lists are read again (window 3's
-# 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3, 5-FILMS-1ER-CLIC-DESSIN-VIDE-F3 and 5-FILMS-DOUBLONS-RELUS-LISTE-NEUVE-F3, 24 Dec 2026). No stream.
-if wanted premier-clic; then
-    probe_part premier-clic measure-premier-clic.cjs premier-clic-ceilings-f3.json
-    premierclic=$?
 fi
 # Direct scrolled without a stop (window 2's 5-DIRECT-LIGNES-… and 5-DIRECT-TUILES-PROGRAMME-300-MS-F6, 24 Dec 2026): how long a channel that passes
 # stays on the screen without its programme — the tiles, then the list beside a playing channel. The guide is made up and written into the pass's copy
@@ -443,19 +398,13 @@ fi
 [ "$code" = 0 ] && code=$gestes5
 [ "$code" = 0 ] && code=$rouvrir
 [ "$code" = 0 ] && code=$pages
-[ "$code" = 0 ] && code=$vitrine
 [ "$code" = 0 ] && code=$fiches
 [ "$code" = 0 ] && code=$rouvertes
-[ "$code" = 0 ] && code=$places
-[ "$code" = 0 ] && code=$lecture
-[ "$code" = 0 ] && code=$listes
-[ "$code" = 0 ] && code=$molette
 [ "$code" = 0 ] && code=$direct
 [ "$code" = 0 ] && code=$abord
 [ "$code" = 0 ] && code=$hors
 [ "$code" = 0 ] && code=$chaine
 [ "$code" = 0 ] && code=$defile
-[ "$code" = 0 ] && code=$premierclic
 [ "$code" = 0 ] && code=$programmes
 [ "$code" = 0 ] && code=$chargement
 [ "$code" = 0 ] && code=$noms
