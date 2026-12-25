@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 68185bb..498b8e9 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -170,7 +170,7 @@ export function createCategoryContentShowcase(
+         layout.leadHeight.set(0);
+     };
+     inject(DestroyRef).onDestroy(() => {
+-        if (!aside) leaveFrame();
++        leaveFrame();
+     });
+ 
+     return {

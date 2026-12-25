@@ -424,6 +424,10 @@ export class DashboardHeroComponent {
         this.secondImage.follow(this.heroBox()?.nativeElement);
     }
 
+    onRotationStart(): void {
+        this.rotationClock.fillStarted(this.paused());
+    }
+
     /** The active dot's fill animation finished: time for the next slide. */
     onRotationTick(): void {
         if (!this.canRotate() || this.paused()) {

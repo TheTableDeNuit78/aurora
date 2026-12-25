@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index 05162e1..1961b13 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -424,7 +424,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+ 
+     ngOnDestroy(): void {
+         // Out of the document since its sheet opened: its offset reads 0.
+-        if (this.aside) return;
+         // Leaving the list without opening a detail (e.g. switching portal
+         // tabs) still snapshots the spot; the facade validates the selection
+         // before ever restoring it. A card just opened (a film's sheet

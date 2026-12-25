@@ -1,0 +1,722 @@
+diff --git a/apps/web/src/app/mini-player-route-reuse.spec.ts b/apps/web/src/app/mini-player-route-reuse.spec.ts
+index 0b279125..288da80a 100644
+--- a/apps/web/src/app/mini-player-route-reuse.spec.ts
++++ b/apps/web/src/app/mini-player-route-reuse.spec.ts
+@@ -55,7 +55,6 @@ function snapshots(
+         routeConfig: config,
+         component: config?.component ?? null,
+         params: config === sheetConfig ? params : {},
+-        data: {},
+         children: [] as unknown[],
+         pathFromRoot: [] as unknown[],
+     }));
+@@ -407,32 +406,6 @@ class SheetStubComponent implements OnDestroy {
+ @Component({ selector: 'app-catalog-stub', template: '<p>catalogue</p>' })
+ class CatalogStubComponent {}
+ 
+-/** What the list's pages did, in order. */
+-let listSays: string[] = [];
+-const favorite = signal('sans étoile');
+-
+-@Component({ selector: 'app-list-stub', template: '<p>{{ favorite() }}</p>' })
+-class ListStubComponent implements OnDestroy {
+-    readonly favorite = favorite;
+-    private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+-
+-    constructor() {
+-        listSays.push('made');
+-    }
+-
+-    routeAside(): void {
+-        listSays.push('aside');
+-    }
+-
+-    routeBack(): void {
+-        listSays.push(this.host.isConnected ? 'back too late' : 'back');
+-    }
+-
+-    ngOnDestroy(): void {
+-        listSays.push('gone');
+-    }
+-}
+-
+ @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+ class ShellStubComponent {}
+ 
+@@ -459,20 +432,6 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
+                                 path: 'catalog',
+                                 component: CatalogStubComponent,
+                             },
+-                            {
+-                                path: 'series',
+-                                children: [
+-                                    {
+-                                        path: ':categoryId',
+-                                        data: { keptUnderSheet: true },
+-                                        component: ListStubComponent,
+-                                    },
+-                                    {
+-                                        path: ':categoryId/:serialId',
+-                                        component: CatalogStubComponent,
+-                                    },
+-                                ],
+-                            },
+                         ],
+                     },
+                 ]),
+@@ -557,89 +516,6 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
+         page.remove();
+     });
+ 
+-    describe('the list a sheet opens from (5-FICHE-QUITTEE-PAGE-GARDEE-F6)', () => {
+-        let page: HTMLElement;
+-        let idle: (() => void)[];
+-
+-        beforeEach(() => {
+-            listSays = [];
+-            favorite.set('sans étoile');
+-            idle = [];
+-            Object.assign(window, {
+-                electron: {},
+-                requestIdleCallback: (run: () => void) => idle.push(run),
+-            });
+-            page = TestBed.createComponent(ShellStubComponent).nativeElement;
+-            document.body.appendChild(page);
+-        });
+-
+-        afterEach(() => {
+-            page.remove();
+-            Reflect.deleteProperty(window, 'electron');
+-            Reflect.deleteProperty(window, 'requestIdleCallback');
+-        });
+-
+-        const list = () => page.querySelector('app-list-stub');
+-        async function open(address: string): Promise<void> {
+-            await TestBed.inject(Router).navigateByUrl(`/xtreams/1/${address}`);
+-            await settle();
+-        }
+-
+-        it('comes back the very same, told before it is in the page, past a sheet opened from a sheet, with what changed meanwhile', async () => {
+-            await open('series/7');
+-            const left = list();
+-            await open('series/7/70');
+-            expect(list()).toBeNull();
+-            expect(listSays).toEqual(['made', 'aside']);
+-
+-            favorite.set('étoile');
+-            await open('series/9/71');
+-            await open('series/7');
+-            expect(list()).toBe(left);
+-            expect(list()?.textContent).toBe('étoile');
+-            expect(listSays).toEqual(['made', 'aside', 'back']);
+-            expect(idle).toEqual([]);
+-
+-            // As many times as asked.
+-            await open('series/7/70');
+-            await open('series/7');
+-            expect(list()).toBe(left);
+-            expect(listSays.slice(3)).toEqual(['aside', 'back']);
+-        });
+-
+-        it.each([
+-            ['catalog', ['gone']],
+-            // The list of the category 8 was kept in its turn, then left.
+-            ['series/8', ['gone', 'gone']],
+-        ])(
+-            'goes once, the page that came drawn, when the reader leaves for %s',
+-            async (elsewhere, gone) => {
+-                await open('series/7');
+-                const left = list();
+-                await open('series/7/70');
+-                listSays = [];
+-                await open(elsewhere);
+-                expect(listSays).not.toContain('gone');
+-
+-                // Its address again before it went: never that one.
+-                await open('series/7/70');
+-                await open('series/7');
+-                expect(list()).not.toBe(left);
+-
+-                listSays = [];
+-                idle.forEach((run) => run());
+-                expect(listSays).toEqual(gone);
+-            }
+-        );
+-
+-        it('is built anew off the PC, as before', async () => {
+-            Reflect.deleteProperty(window, 'electron');
+-            await open('series/7');
+-            await open('series/7/70');
+-            expect(listSays).toEqual(['made', 'gone']);
+-        });
+-    });
+-
+     it('opens another sheet under the small player without touching it, and its « Lire » replaces it', async () => {
+         const fixture = TestBed.createComponent(ShellStubComponent);
+         const router = TestBed.inject(Router);
+diff --git a/apps/web/src/app/mini-player-route-reuse.ts b/apps/web/src/app/mini-player-route-reuse.ts
+index e2e9e358..d68474f4 100644
+--- a/apps/web/src/app/mini-player-route-reuse.ts
++++ b/apps/web/src/app/mini-player-route-reuse.ts
+@@ -13,8 +13,6 @@ import {
+     ActivatedRouteSnapshot,
+     BaseRouteReuseStrategy,
+     DetachedRouteHandle,
+-    NavigationEnd,
+-    Router,
+     destroyDetachedRouteHandle,
+ } from '@angular/router';
+ // Its own entry, not the library's index: this strategy is on the startup
+@@ -74,24 +72,6 @@ interface ParkedSheet {
+     readonly handle: DetachedRouteHandle;
+ }
+ 
+-interface KeptList extends ParkedSheet {
+-    /** `/xtreams/1/vod`: the list's type, its sheets' too. */
+-    readonly under: string;
+-    /** Left for another page: it goes, and never shows again. */
+-    going?: boolean;
+-}
+-
+-/** What a list kept under its sheet does as it goes aside and comes back. */
+-interface KeptPage {
+-    routeAside?(): void;
+-    routeBack?(): void;
+-}
+-
+-/** `/xtreams/1/vod/5/77` under `/xtreams/1/vod`. */
+-const isSheetUnder = (path: string, under: string): boolean =>
+-    path.startsWith(`${under}/`) &&
+-    path.slice(under.length + 1).split('/').length === 2;
+-
+ /** `/xtreams/1/vod/5`: a snapshot's path, segments decoded, no matrix. */
+ export function routePath(route: ActivatedRouteSnapshot): string {
+     const segments: string[] = [];
+@@ -133,13 +113,6 @@ export function urlPath(url: string): string {
+  * leaves the host view's « attached to a ViewContainer » flag up (only
+  * `destroy()` lowers it), so `attachView` throws 902 at once. The sheet aside
+  * is checked after each render instead (`afterEveryRender`), public API only.
+- *
+- * 5-FICHE-QUITTEE-PAGE-GARDEE-F6 (Hugo, 25 Dec 2026 at 00:50: « se concenter
+- * sur les plus de 80 ms d'abord pour vraiment reduire au max ») — on the PC,
+- * the list a sheet opens from (`data.keptUnderSheet`) is kept too, still,
+- * and shown again as it was: it was destroyed at the click, then built again
+- * whole at each way back. One at a time; elsewhere than on it or on one of
+- * its sheets, it goes, once the page that came is drawn.
+  */
+ @Injectable()
+ export class MiniPlayerRouteReuseStrategy
+@@ -150,16 +123,11 @@ export class MiniPlayerRouteReuseStrategy
+     private readonly underBar = inject(SheetUnderBarService);
+     private readonly injector = inject(Injector);
+     private parked: ParkedSheet | null = null;
+-    private list: KeptList | null = null;
+-    private following = false;
+     private keepAlive: AfterRenderRef | null = null;
+ 
+     constructor() {
+         super();
+-        inject(DestroyRef).onDestroy(() => {
+-            this.destroyParked();
+-            this.destroyList(this.list);
+-        });
++        inject(DestroyRef).onDestroy(() => this.destroyParked());
+     }
+ 
+     /** Called by the mini-player service (root) when it is created. */
+@@ -177,9 +145,6 @@ export class MiniPlayerRouteReuseStrategy
+         if (!route.component || route.children.length !== 0) {
+             return false;
+         }
+-        if (this.sheetOpensFrom(route)) {
+-            return true;
+-        }
+         const path = routePath(route);
+         const page = this.mini.page;
+         if (page !== null && path === urlPath(page)) {
+@@ -200,15 +165,9 @@ export class MiniPlayerRouteReuseStrategy
+         if (handle === null) {
+             if (this.parked && routePath(route) === this.parked.path) {
+                 this.consume();
+-            } else if (this.keeps(route)) {
+-                this.showList();
+             }
+             return;
+         }
+-        if (this.sheetOpensFrom(route)) {
+-            this.keepList(route, handle);
+-            return;
+-        }
+         if (!this.shouldDetach(route)) {
+             destroyDetachedRouteHandle(handle);
+             return;
+@@ -225,19 +184,19 @@ export class MiniPlayerRouteReuseStrategy
+     }
+ 
+     override shouldAttach(route: ActivatedRouteSnapshot): boolean {
+-        return this.retrieve(route) !== null;
++        return (
++            !!this.parked &&
++            route.children.length === 0 &&
++            routePath(route) === this.parked.path
++        );
+     }
+ 
+     override retrieve(
+         route: ActivatedRouteSnapshot
+     ): DetachedRouteHandle | null {
+-        if (route.children.length !== 0) {
+-            return null;
+-        }
+-        if (this.parked && routePath(route) === this.parked.path) {
+-            return this.parked.handle;
+-        }
+-        return this.keeps(route) && this.list ? this.list.handle : null;
++        return this.shouldAttach(route) && this.parked
++            ? this.parked.handle
++            : null;
+     }
+ 
+     /**
+@@ -279,95 +238,7 @@ export class MiniPlayerRouteReuseStrategy
+ 
+     /** Lets the router's injector cleanup spare the sheet aside. */
+     retrieveStoredRouteHandles(): DetachedRouteHandle[] {
+-        return [this.parked, this.list].flatMap((kept) =>
+-            kept ? [kept.handle] : []
+-        );
+-    }
+-
+-    /** `route` is a list of the PC's, and the page coming one of its sheets. */
+-    private sheetOpensFrom(route: ActivatedRouteSnapshot): boolean {
+-        if (
+-            !route.data['keptUnderSheet'] ||
+-            !route.parent ||
+-            !('electron' in window)
+-        ) {
+-            return false;
+-        }
+-        const router = this.injector.get(Router);
+-        const coming = router.currentNavigation()?.finalUrl;
+-        return (
+-            !!coming &&
+-            isSheetUnder(
+-                urlPath(router.serializeUrl(coming)),
+-                routePath(route.parent)
+-            )
+-        );
+-    }
+-
+-    private keeps(route: ActivatedRouteSnapshot): boolean {
+-        return (
+-            !!this.list &&
+-            !this.list.going &&
+-            route.children.length === 0 &&
+-            routePath(route) === this.list.path
+-        );
+-    }
+-
+-    private keepList(
+-        route: ActivatedRouteSnapshot,
+-        handle: DetachedRouteHandle
+-    ): void {
+-        if (!this.list?.going) {
+-            this.destroyList(this.list);
+-        }
+-        this.list = {
+-            path: routePath(route),
+-            handle,
+-            under: route.parent ? routePath(route.parent) : '/',
+-        };
+-        this.keptPage(handle).routeAside?.();
+-        if (this.following) {
+-            return;
+-        }
+-        this.following = true;
+-        this.injector.get(Router).events.subscribe((event) => {
+-            const { list } = this;
+-            if (
+-                list &&
+-                !list.going &&
+-                event instanceof NavigationEnd &&
+-                !isSheetUnder(urlPath(event.urlAfterRedirects), list.under)
+-            ) {
+-                // Never in the click that leaves: the page that came first.
+-                list.going = true;
+-                requestIdleCallback(() => this.destroyList(list));
+-            }
+-        });
+-    }
+-
+-    /** The router puts the list back: told before it is in the page again. */
+-    private showList(): void {
+-        const { list } = this;
+-        this.list = null;
+-        if (list) {
+-            this.keptPage(list.handle).routeBack?.();
+-            (
+-                list.handle as StoredRoute
+-            ).componentRef.changeDetectorRef.markForCheck();
+-        }
+-    }
+-
+-    private destroyList(list: KeptList | null): void {
+-        if (list) {
+-            if (this.list === list) {
+-                this.list = null;
+-            }
+-            destroyDetachedRouteHandle(list.handle);
+-        }
+-    }
+-
+-    private keptPage(handle: DetachedRouteHandle): KeptPage {
+-        return (handle as StoredRoute).componentRef.instance as KeptPage;
++        return this.parked ? [this.parked.handle] : [];
+     }
+ 
+     /** The router took the sheet back: home again once it is drawn. */
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 68185bbf..ab5d7499 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -161,31 +161,13 @@ export function createCategoryContentShowcase(
+             onCleanup(untracked(() => layout.watchTop(topOwner, mark)));
+         }
+     });
+-    // Kept under a sheet, the page gives the shell's frame back as one that
+-    // goes, and takes it again as it returns. Gone meanwhile, it touches
+-    // nothing: the frame is another page's by then.
+-    let aside: { readonly leadHeight: number } | null = null;
+-    const leaveFrame = () => {
++    inject(DestroyRef).onDestroy(() => {
+         layout.active.set(false);
+         layout.leadHeight.set(0);
+-    };
+-    inject(DestroyRef).onDestroy(() => {
+-        if (!aside) leaveFrame();
+     });
+ 
+     return {
+         mode,
+-        /** 5-FICHE-QUITTEE-PAGE-GARDEE-F6: under a sheet, out of the document. */
+-        leaveFrame(): void {
+-            aside = { leadHeight: untracked(layout.leadHeight) };
+-            leaveFrame();
+-        },
+-        /** Back in the document. */
+-        takeFrame(): void {
+-            layout.active.set(untracked(mode));
+-            layout.leadHeight.set(aside?.leadHeight ?? 0);
+-            aside = null;
+-        },
+         /** The showcase leaves during a search, as the old one did (D558). */
+         visible: computed(() => mode() && !page.searchTerm().trim()),
+         component: component.asReadonly(),
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+index 05162e12..9ae1dbe9 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.ts
+@@ -253,10 +253,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+     /** Back on the page: the list at its place from its first image. */
+     private readonly bringListBack = createCatalogListBack();
+     private hasAttemptedScrollRestore = false;
+-    /** Out of the document, under one of its sheets (`routeAside`). */
+-    private aside = false;
+-    /** Counts the times this very page came back from under a sheet. */
+-    private readonly backs = signal(0);
+     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
+     private readonly topTitles = createCatalogTopTitleReturn(
+         () => this.gridList(),
+@@ -320,7 +316,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+         // re-arms the shot — Stalker details render inline in THIS instance,
+         // so closing one must restore just like a route round-trip does.
+         effect(() => {
+-            this.backs();
+             if (this.selectedItem()) {
+                 this.hasAttemptedScrollRestore = false;
+                 return;
+@@ -400,31 +395,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
+             });
+     }
+ 
+-    /**
+-     * 5-FICHE-QUITTEE-PAGE-GARDEE-F6: the router keeps this page under the
+-     * sheet just opened from it. Its place is noted already (`onItemClick`).
+-     */
+-    routeAside(): void {
+-        this.aside = true;
+-        this.showcase.leaveFrame();
+-    }
+-
+-    /** Shown again as it was; what a page made anew reads, it reads again. */
+-    routeBack(): void {
+-        this.aside = false;
+-        this.showcase.takeFrame();
+-        const category = this.routeCategory();
+-        if (category) {
+-            this.catalog.initialize(category.id);
+-            this.catalog.setSearchQuery?.(this.routeTerm());
+-        }
+-        this.hasAttemptedScrollRestore = false;
+-        this.backs.update((count) => count + 1);
+-    }
+-
+     ngOnDestroy(): void {
+-        // Out of the document since its sheet opened: its offset reads 0.
+-        if (this.aside) return;
+         // Leaving the list without opening a detail (e.g. switching portal
+         // tabs) still snapshots the spot; the facade validates the selection
+         // before ever restoring it. A card just opened (a film's sheet
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts
+index af7cad36..3a06649a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-detail-leave.cases.ts
+@@ -28,7 +28,6 @@ export function registerDetailLeaveCases({
+     catalog: {
+         saveScrollPosition: jest.Mock;
+         consumeSavedScrollPosition: jest.Mock;
+-        initialize: jest.Mock;
+         selectedItem: WritableSignal<Record<string, unknown> | null>;
+     };
+     isPaginatedContentLoading: WritableSignal<boolean>;
+@@ -132,62 +131,6 @@ export function registerDetailLeaveCases({
+             expect(scrollTo).not.toHaveBeenCalled();
+         });
+ 
+-        // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: the router keeps the page under
+-        // the sheet, out of the document, and puts the very same back.
+-        it('kept under its sheet, gives its list its place back as a page made anew does, each time', () => {
+-            const page = createPage();
+-            const element: HTMLElement = page.nativeElement;
+-            page.detectChanges();
+-            const grid = page.debugElement.query(
+-                By.directive(MockGridListComponent)
+-            );
+-            const mock = grid.componentInstance as MockGridListComponent;
+-            mock.reportedTopTitle = {
+-                key: '42',
+-                layout: '4x190',
+-                fromLine: -42,
+-            };
+-            mock.titleDrawn = true;
+-            Object.defineProperty(grid.nativeElement, 'scrollTop', {
+-                configurable: true,
+-                get: () => (element.isConnected ? 8250 : 0),
+-            });
+-            flushAnimationFrames();
+-            catalog.consumeSavedScrollPosition.mockReturnValue(8250);
+-
+-            for (const round of [1, 2]) {
+-                page.componentInstance.onItemClick({ xtream_id: 42 });
+-                element.remove();
+-                page.componentInstance.routeAside();
+-                catalog.selectedItem.set({ id: '42' });
+-                catalog.selectedItem.set(null);
+-                catalog.initialize.mockClear();
+-                mock.restoredTopTitles.length = 0;
+-
+-                page.componentInstance.routeBack();
+-                document.body.appendChild(element);
+-                page.detectChanges();
+-                flushAnimationFrames();
+-
+-                expect([round, catalog.initialize.mock.calls]).toEqual([
+-                    round,
+-                    [[null]],
+-                ]);
+-                expect(mock.restoredTopTitles).toEqual(titlePutBackTwice(8250));
+-            }
+-        });
+-
+-        it('gone while it was kept under a sheet, saves no offset: out of the document, it reads 0', () => {
+-            const page = createPage();
+-            page.detectChanges();
+-            page.nativeElement.remove();
+-            page.componentInstance.routeAside();
+-            catalog.saveScrollPosition.mockClear();
+-            page.destroy();
+-
+-            expect(catalog.saveScrollPosition).not.toHaveBeenCalled();
+-        });
+-
+         it('saves its own offset on leaving once a sheet opened in the page gave its offset back (Stalker)', () => {
+             const page = createPage();
+             page.detectChanges();
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
+index a3e4019a..6182c1e9 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts
+@@ -286,28 +286,6 @@ export function registerShowcaseCases({
+                 expect(layout.leadHeight()).toBe(0);
+             });
+ 
+-            // 5-FICHE-QUITTEE-PAGE-GARDEE-F6
+-            it('kept under a sheet, gives the frame back, then takes it again at its height; gone meanwhile, it leaves the next page’s alone', async () => {
+-                const layout = TestBed.inject(CatalogShowcaseLayoutService);
+-                const frame = () => [layout.active(), layout.leadHeight()];
+-                await render();
+-                layout.leadHeight.set(612);
+-                const shown = getFixture().componentInstance;
+-
+-                shown.routeAside();
+-                expect(frame()).toEqual([false, 0]);
+-                shown.routeBack();
+-                expect(frame()).toEqual([true, 612]);
+-
+-                shown.routeAside();
+-                layout.active.set(true);
+-                layout.leadHeight.set(430);
+-                getFixture().destroy();
+-                expect(frame()).toEqual([true, 430]);
+-                layout.active.set(false);
+-                layout.leadHeight.set(0);
+-            });
+-
+             it('leaves the showcase out during a search, the title and header staying', async () => {
+                 queryParamMap$.next(convertToParamMap({ q: 'fresh' }));
+                 await render();
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index 025e397e..e070809f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -425,17 +425,6 @@ describe('createXtreamRoutes', () => {
+             }
+         });
+ 
+-        // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: read by the app's route strategy.
+-        it('is kept under its sheets, a sheet never', () => {
+-            const gate = createXtreamRoutes()[0].children?.find(
+-                (route) => route.path === '' && route.loadComponent
+-            );
+-            const pages = gate?.children?.find(({ path }) => path === section);
+-            expect(
+-                pages?.children?.map(({ data }) => data?.['keptUnderSheet'])
+-            ).toEqual([true, undefined]);
+-        });
+-
+         it('leaves its place to a sheet, and to the other section', async () => {
+             const open = await openPages();
+             const { list } = await open(`${section}/42`);
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 2a0c13cc..7e53bcc4 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -205,9 +205,6 @@ export function createXtreamRoutes(): Route[] {
+                             children: [
+                                 {
+                                     matcher: matchCatalogListRoute,
+-                                    // Kept under its sheets on the PC
+-                                    // (`MiniPlayerRouteReuseStrategy`).
+-                                    data: { keptUnderSheet: true },
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+@@ -223,7 +220,6 @@ export function createXtreamRoutes(): Route[] {
+                             children: [
+                                 {
+                                     matcher: matchCatalogListRoute,
+-                                    data: { keptUnderSheet: true },
+                                     loadComponent:
+                                         loadCategoryContentViewComponent,
+                                 },
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts
+index 4c8abd24..0b22cddf 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.ts
+@@ -19,8 +19,6 @@ export class HeroRotationClock {
+     private startedAt: number;
+     private pausedAt: number | null = null;
+     private pausedTotal = 0;
+-    /** The fill of the title on screen has started. */
+-    private filling = false;
+ 
+     constructor(private readonly now: () => number) {
+         this.startedAt = now();
+@@ -32,19 +30,6 @@ export class HeroRotationClock {
+         this.startedAt = time;
+         this.pausedTotal = 0;
+         this.pausedAt = paused ? time : null;
+-        this.filling = false;
+-    }
+-
+-    /**
+-     * The fill starts. Twice for one title, its page came back from under a
+-     * sheet (the browser starts its animations anew): the title's time starts
+-     * with it, else the time spent on the sheet would end it at once.
+-     */
+-    fillStarted(paused: boolean): void {
+-        if (this.filling) {
+-            this.restart(paused);
+-        }
+-        this.filling = true;
+     }
+ 
+     setPaused(paused: boolean): void {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index 3b484618..587870f3 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -578,7 +578,6 @@
+                             <span class="hero__trait">
+                                 <span
+                                     class="hero__dot-fill"
+-                                    (animationstart)="onRotationStart()"
+                                     (animationend)="onRotationTick()"
+                                 ></span>
+                             </span>
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts
+index 2076fe64..0c17840d 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts
+@@ -275,36 +275,6 @@ describe('DashboardHeroComponent', () => {
+         expect(activeTitle()).toBe('First');
+     });
+ 
+-    // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: Films and Series are kept under a sheet
+-    // and put back; the browser then starts the fill anew, from nothing.
+-    it('leaves the title its whole time when its page comes back from under a sheet', () => {
+-        render();
+-        const fillStarts = () => {
+-            host()
+-                .querySelector('.hero__dot--active .hero__dot-fill')
+-                ?.dispatchEvent(new Event('animationstart'));
+-        };
+-        fillStarts();
+-
+-        now = 60_000;
+-        fillStarts();
+-        const fill = fakeActiveFill(0);
+-        now = 60_250;
+-        keepClock();
+-        expect(fill.currentTime).toBe(0);
+-        expect(activeTitle()).toBe('First');
+-
+-        // A fill that starts late with its title still ends on time.
+-        now = 66_000;
+-        keepClock();
+-        expect(activeTitle()).toBe('Second');
+-        now = 67_000;
+-        fillStarts();
+-        const late = fakeActiveFill(0);
+-        keepClock();
+-        expect(late.currentTime).toBe(1000);
+-    });
+-
+     // The second cause, measured on 18 Nov 2026 at 00:16: no frame drawn for
+     // 1.3 s, the fill stood still and the title lasted 7.2 s.
+     it('moves a fill that fell behind the clock, and ends the title on time', () => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+index fa9d6813..48835849 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+@@ -424,10 +424,6 @@ export class DashboardHeroComponent {
+         this.secondImage.follow(this.heroBox()?.nativeElement);
+     }
+ 
+-    onRotationStart(): void {
+-        this.rotationClock.fillStarted(this.paused());
+-    }
+-
+     /** The active dot's fill animation finished: time for the next slide. */
+     onRotationTick(): void {
+         if (!this.canRotate() || this.paused()) {

@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/mini-player-route-reuse.ts b/apps/web/src/app/mini-player-route-reuse.ts
+index e2e9e35..3cbb182 100644
+--- a/apps/web/src/app/mini-player-route-reuse.ts
++++ b/apps/web/src/app/mini-player-route-reuse.ts
+@@ -307,7 +307,6 @@ export class MiniPlayerRouteReuseStrategy
+     private keeps(route: ActivatedRouteSnapshot): boolean {
+         return (
+             !!this.list &&
+-            !this.list.going &&
+             route.children.length === 0 &&
+             routePath(route) === this.list.path
+         );

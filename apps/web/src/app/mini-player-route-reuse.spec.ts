@@ -55,6 +55,7 @@ function snapshots(
         routeConfig: config,
         component: config?.component ?? null,
         params: config === sheetConfig ? params : {},
+        data: {},
         children: [] as unknown[],
         pathFromRoot: [] as unknown[],
     }));
@@ -406,6 +407,32 @@ class SheetStubComponent implements OnDestroy {
 @Component({ selector: 'app-catalog-stub', template: '<p>catalogue</p>' })
 class CatalogStubComponent {}
 
+/** What the list's pages did, in order. */
+let listSays: string[] = [];
+const favorite = signal('sans étoile');
+
+@Component({ selector: 'app-list-stub', template: '<p>{{ favorite() }}</p>' })
+class ListStubComponent implements OnDestroy {
+    readonly favorite = favorite;
+    private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+
+    constructor() {
+        listSays.push('made');
+    }
+
+    routeAside(): void {
+        listSays.push('aside');
+    }
+
+    routeBack(): void {
+        listSays.push(this.host.isConnected ? 'back too late' : 'back');
+    }
+
+    ngOnDestroy(): void {
+        listSays.push('gone');
+    }
+}
+
 @Component({ imports: [RouterOutlet], template: '<router-outlet />' })
 class ShellStubComponent {}
 
@@ -431,6 +458,20 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
                             {
                                 path: 'catalog',
                                 component: CatalogStubComponent,
+                            },
+                            {
+                                path: 'series',
+                                children: [
+                                    {
+                                        path: ':categoryId',
+                                        data: { keptUnderSheet: true },
+                                        component: ListStubComponent,
+                                    },
+                                    {
+                                        path: ':categoryId/:serialId',
+                                        component: CatalogStubComponent,
+                                    },
+                                ],
                             },
                         ],
                     },
@@ -514,6 +555,89 @@ describe('MiniPlayerRouteReuseStrategy with the router (T-TEL-MINI-LECTEUR)', ()
         expect(document.querySelector('video')).toBeNull();
         expect(mini.state()).toBe('off');
         page.remove();
+    });
+
+    describe('the list a sheet opens from (5-FICHE-QUITTEE-PAGE-GARDEE-F6)', () => {
+        let page: HTMLElement;
+        let idle: (() => void)[];
+
+        beforeEach(() => {
+            listSays = [];
+            favorite.set('sans étoile');
+            idle = [];
+            Object.assign(window, {
+                electron: {},
+                requestIdleCallback: (run: () => void) => idle.push(run),
+            });
+            page = TestBed.createComponent(ShellStubComponent).nativeElement;
+            document.body.appendChild(page);
+        });
+
+        afterEach(() => {
+            page.remove();
+            Reflect.deleteProperty(window, 'electron');
+            Reflect.deleteProperty(window, 'requestIdleCallback');
+        });
+
+        const list = () => page.querySelector('app-list-stub');
+        async function open(address: string): Promise<void> {
+            await TestBed.inject(Router).navigateByUrl(`/xtreams/1/${address}`);
+            await settle();
+        }
+
+        it('comes back the very same, told before it is in the page, past a sheet opened from a sheet, with what changed meanwhile', async () => {
+            await open('series/7');
+            const left = list();
+            await open('series/7/70');
+            expect(list()).toBeNull();
+            expect(listSays).toEqual(['made', 'aside']);
+
+            favorite.set('étoile');
+            await open('series/9/71');
+            await open('series/7');
+            expect(list()).toBe(left);
+            expect(list()?.textContent).toBe('étoile');
+            expect(listSays).toEqual(['made', 'aside', 'back']);
+            expect(idle).toEqual([]);
+
+            // As many times as asked.
+            await open('series/7/70');
+            await open('series/7');
+            expect(list()).toBe(left);
+            expect(listSays.slice(3)).toEqual(['aside', 'back']);
+        });
+
+        it.each([
+            ['catalog', ['gone']],
+            // The list of the category 8 was kept in its turn, then left.
+            ['series/8', ['gone', 'gone']],
+        ])(
+            'goes once, the page that came drawn, when the reader leaves for %s',
+            async (elsewhere, gone) => {
+                await open('series/7');
+                const left = list();
+                await open('series/7/70');
+                listSays = [];
+                await open(elsewhere);
+                expect(listSays).not.toContain('gone');
+
+                // Its address again before it went: never that one.
+                await open('series/7/70');
+                await open('series/7');
+                expect(list()).not.toBe(left);
+
+                listSays = [];
+                idle.forEach((run) => run());
+                expect(listSays).toEqual(gone);
+            }
+        );
+
+        it('is built anew off the PC, as before', async () => {
+            Reflect.deleteProperty(window, 'electron');
+            await open('series/7');
+            await open('series/7/70');
+            expect(listSays).toEqual(['made', 'gone']);
+        });
     });
 
     it('opens another sheet under the small player without touching it, and its « Lire » replaces it', async () => {

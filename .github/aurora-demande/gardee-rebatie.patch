@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/mini-player-route-reuse.ts b/apps/web/src/app/mini-player-route-reuse.ts
+index e2e9e35..482e1bb 100644
+--- a/apps/web/src/app/mini-player-route-reuse.ts
++++ b/apps/web/src/app/mini-player-route-reuse.ts
+@@ -287,7 +287,7 @@ export class MiniPlayerRouteReuseStrategy
+     /** `route` is a list of the PC's, and the page coming one of its sheets. */
+     private sheetOpensFrom(route: ActivatedRouteSnapshot): boolean {
+         if (
+-            !route.data['keptUnderSheet'] ||
++            route.data['keptUnderSheet'] ||
+             !route.parent ||
+             !('electron' in window)
+         ) {
