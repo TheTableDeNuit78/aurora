@@ -210,15 +210,10 @@ export class EpgGuideViewState {
         this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
     }
 
-    /**
-     * Select today and re-read the clock; the caller does the scrolling. Says
-     * whether another day was shown.
-     */
-    goToToday(): boolean {
-        const before = this.dayKey();
+    /** Select today and re-read the clock; the caller does the scrolling. */
+    goToToday(): void {
         this.dayKey.set(getTodayEpgDateKey());
         this.nowMs.set(Date.now());
-        return this.dayKey() !== before;
     }
 
     /** Idea 57: select a programme's day; says where it starts on the lane. */

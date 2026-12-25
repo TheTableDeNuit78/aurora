@@ -1,59 +1,31 @@
 {
- "source": "0b75d6b4ea6d3dbe23aff2869bc3013129474a58",
+ "source": "7ebbc50cd7ac1cf86d09a147335722012aaec601",
  "lots": [
   "commit",
-  "entrance-first-frame.spec.ts",
-  "en-route-banc-ecran.json"
+  "main-window-first-show.spec.ts",
+  "liste.json"
  ],
- "base": "36ff2930dcf85ab4dda2aaf12df5900d1594432d",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/carte-liste.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "molette-descente.png",
-    "molette-remontee.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "molette-descente.png",
-    "molette-remontee.png"
+    "carte-V0.png",
+    "carte-VC.png",
+    "carte-V2.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts"
+   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "apps/electron-backend-e2e/src/card-hover.helpers.ts",
-   "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
-   "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
-   "apps/electron-backend-e2e/src/molette-jetable.helpers.ts",
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
-   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
-   "libs/ui/styles/_content-grid.scss",
-   "libs/ui/styles/_hover-at-rest.scss",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts"
-  ]
+  "formes": []
  }
 }
