@@ -7,7 +7,6 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { watchPhonePageScroll } from './phone-page-scroll';
-import { markScrollingBoxes, SCROLL_REST_MS } from './scrolling-boxes';
 
 /** A box that scrolls `height` px of content in `client` px. */
 function box(parent: HTMLElement, height: number, client: number) {
@@ -121,87 +120,5 @@ describe('watchPhonePageScroll', () => {
 
         scrollTo(grid, 300);
         expect(scrolled()).toBe(false);
-    });
-});
-
-// 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8: the cards that pass under a mouse that
-// stays where it is move only once their list rests.
-describe('markScrollingBoxes', () => {
-    const asked = globalThis.matchMedia;
-
-    function onTheMove(hovers = true) {
-        jest.useFakeTimers();
-        globalThis.matchMedia = ((media: string) => ({
-            matches: hovers && media === '(any-hover: hover)',
-        })) as typeof globalThis.matchMedia;
-        const host = document.createElement('div');
-        document.body.append(host);
-        const injector = createEnvironmentInjector(
-            [],
-            TestBed.inject(EnvironmentInjector)
-        );
-        const zone = TestBed.inject(NgZone);
-        const run = jest.spyOn(zone, 'run');
-        const outside = jest.spyOn(zone, 'runOutsideAngular');
-        markScrollingBoxes({
-            host,
-            zone,
-            destroyRef: injector.get(DestroyRef),
-        });
-        const marked = () =>
-            Array.from(document.querySelectorAll('.is-scrolling'));
-        const moved = () =>
-            Array.from(document.querySelectorAll('.has-scrolled'));
-        return { host, injector, run, outside, marked, moved };
-    }
-
-    afterEach(() => {
-        jest.useRealTimers();
-        jest.restoreAllMocks();
-        globalThis.matchMedia = asked;
-        document.body.replaceChildren();
-    });
-
-    it('marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good', () => {
-        const { host, marked, moved, run, outside } = onTheMove();
-        const grid = box(host, 2000, 600);
-        const column = box(host, 900, 600);
-        expect(marked()).toEqual([]);
-        expect(moved()).toEqual([]);
-
-        scrollTo(grid, 40);
-        expect(marked()).toEqual([grid]);
-        expect(moved()).toEqual([grid]);
-        // Still on its way: each `scroll` puts the rest off.
-        jest.advanceTimersByTime(SCROLL_REST_MS - 10);
-        scrollTo(grid, 90);
-        jest.advanceTimersByTime(SCROLL_REST_MS - 10);
-        expect(marked()).toEqual([grid]);
-        scrollTo(column, 20);
-        expect(marked()).toEqual([grid, column]);
-
-        // Each box rests in its own time.
-        jest.advanceTimersByTime(10);
-        expect(marked()).toEqual([column]);
-        jest.advanceTimersByTime(SCROLL_REST_MS);
-        expect(marked()).toEqual([]);
-        expect(moved()).toEqual([grid, column]);
-        // And starts again.
-        scrollTo(grid, 0);
-        expect(marked()).toEqual([grid]);
-
-        expect(outside).toHaveBeenCalledTimes(1);
-        expect(run).not.toHaveBeenCalled();
-    });
-
-    it('marks nothing where nothing hovers (a phone), nor once its owner is gone', () => {
-        const phone = onTheMove(false);
-        scrollTo(box(phone.host, 2000, 600), 40);
-        expect(phone.marked()).toEqual([]);
-
-        const { host, injector, marked } = onTheMove();
-        injector.destroy();
-        scrollTo(box(host, 2000, 600), 40);
-        expect(marked()).toEqual([]);
     });
 });

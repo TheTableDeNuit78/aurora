@@ -1,4 +1,3 @@
-import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -167,7 +166,6 @@ export class WorkspaceShellContextSidebarComponent {
         // keyboard user always lands inside the rail.
         // Seeded on the first run: the required inputs are not readable in
         // the constructor yet.
-        const focusMonitor = inject(FocusMonitor);
         let wasCollapsed: boolean | null = null;
         effect(() => {
             const collapsed = this.isContextPanelCollapsed();
@@ -177,8 +175,7 @@ export class WorkspaceShellContextSidebarComponent {
                 queueMicrotask(() =>
                     focusIfFocusLost(
                         this.contextPanel()?.focusTarget() ??
-                            this.routePanel()?.nativeElement,
-                        focusMonitor
+                            this.routePanel()?.nativeElement
                     )
                 );
             }

@@ -165,7 +165,6 @@
                 [startingIds]="liveStartingIds()"
                 (playClicked)="onLiveTileClick($event)"
                 (playbackRequested)="onLiveTileClick($event)"
-                (versionChosen)="chooseLiveVersion($event)"
             />
         </div>
     </div>
@@ -200,7 +199,6 @@
              is left (4b-1): the programme on air, as the guide's sheet. -->
         <div
             class="video-player"
-            [class.video-player--docking]="guide.opening()"
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
@@ -321,7 +319,7 @@
                             "
                         >
                             <app-live-page-header
-                                [channels]="liveHeaderChannels()"
+                                [channels]="liveRootChannels()"
                                 [favorites]="liveFavoriteCount()"
                             />
                         </div>
@@ -377,12 +375,8 @@
                         [countryScope]="liveRootChannels()"
                         [countryLanguage]="liveLanguage()"
                         [categoryNames]="liveCategoryNames()"
-                        [favoriteIds]="channelVersions.starredIds()"
-                        (favoriteToggled)="channelVersions.toggleStar($event)"
-                        [channelVersion]="channelVersions.qualityOf"
-                        (versionMenuRequested)="
-                            versionMenu.open($any($event.item), $event.button)
-                        "
+                        [favoriteIds]="liveRootFavorites.ids()"
+                        (favoriteToggled)="liveRootFavorites.toggle($event)"
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         [tilesPassing]="liveTileEpg.onPassing"
@@ -399,10 +393,6 @@
                             </ng-container>
                         }
                     </app-grid-list>
-                    <app-live-version-menu
-                        #versionMenu
-                        (chosen)="chooseLiveVersion($event)"
-                    />
                 </div>
             }
         } @else if (isSidebarCollapsed()) {
@@ -516,13 +506,6 @@
         "
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
-        "
-        (versionChosen)="
-            chooseLiveVersion(
-                $event,
-                undefined,
-                fullscreenList.filteredChannels
-            )
         "
     />
 </ng-template>

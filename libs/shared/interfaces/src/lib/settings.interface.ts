@@ -367,12 +367,6 @@ export interface Settings {
      */
     showLiveSectionTitles?: boolean;
     /**
-     * « Une seule ligne par chaîne » (idea 44): Direct shows « CANAL+ » once,
-     * a small menu on it chooses HD, FHD, 4K or HEVC. Default on; off, a row
-     * per version, as the provider files them.
-     */
-    oneLinePerChannel?: boolean;
-    /**
      * « Portails Stalker » (C546 D; Hugo, 14 Dec 2026 at 13:28 and 13:35:
      * « juste le désactiver […] dans un paramètre », « Je valide pour
      * Stalker »): Stalker shows where an account is added. Default off:

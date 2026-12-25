@@ -106,7 +106,6 @@ export const DEFAULT_SETTINGS = {
     startupWindowMode: 'normal',
     stripCountryPrefix: false,
     showLiveSectionTitles: false,
-    oneLinePerChannel: true,
     showStalkerPortals: false,
     epgEnabled: true,
     epgUrl: [] as string[],

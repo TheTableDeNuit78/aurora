@@ -1,4 +1,3 @@
-import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     afterRenderEffect,
     computed,
@@ -89,7 +88,6 @@ export class LivePanelsController {
                   : null
         );
 
-        const focusMonitor = inject(FocusMonitor);
         let focusedControl: HTMLElement | null = null;
         afterRenderEffect((onCleanup) => {
             if (!this.isCategoriesRailFolded()) {
@@ -101,7 +99,7 @@ export class LivePanelsController {
             const dropdown = options.categoryDropdownButton?.()?.nativeElement;
             if (focusedControl && !focusedControl.isConnected) {
                 focusedControl = null;
-                focusIfFocusLost(showButton, focusMonitor);
+                focusIfFocusLost(showButton);
             }
 
             const listeners = new AbortController();

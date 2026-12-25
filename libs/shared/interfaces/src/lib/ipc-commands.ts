@@ -113,8 +113,6 @@ export const WINDOW_MINI_FLOAT_ON_TOP = 'WINDOW:MINI_FLOAT_ON_TOP';
 // To Aurora's page: whether the mouse is over the little window, whose own page
 // never sees it where the window is dragged by (idea 2).
 export const WINDOW_MINI_FLOAT_POINTER = 'WINDOW:MINI_FLOAT_POINTER';
-// Idea 3: a photo of the film's picture, to measure its black bars.
-export const WINDOW_PHOTOGRAPH_PICTURE = 'WINDOW:PHOTOGRAPH_PICTURE';
 
 // Close guard: while active, closing/quitting the app is intercepted in the
 // main process and handed to the renderer for a save/discard/stay decision

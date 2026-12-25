@@ -11,7 +11,6 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     startupWindowMode: 'general',
     stripCountryPrefix: 'general',
     showLiveSectionTitles: 'general',
-    oneLinePerChannel: 'general',
     showStalkerPortals: 'general',
     showFrenchContentOnly: 'general',
     xtreamUpdatePeriod: 'general',

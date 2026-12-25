@@ -301,8 +301,7 @@ describe('a series’ episodes on a phone held upright', () => {
         expect(pause.mock.calls).toEqual([[18]]);
         comes('paused');
         expect(written()).toEqual(['DOWNLOADS.PC_PAUSED']);
-        // Never « Resume », which would read as the episode's own.
-        expect(await press()).toBe('DOWNLOADS.TO_PC');
+        expect(await press()).toBe('DOWNLOADS.RESUME');
         comes('failed');
         expect(await press()).toBe('DOWNLOADS.RETRY');
         expect(resume.mock.calls).toEqual([[18], [18]]);

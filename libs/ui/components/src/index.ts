@@ -9,10 +9,7 @@ export {
     prepareChannelNameSearch,
     searchChannelsByName,
 } from './lib/channel-list-container/channel-name-search';
-export {
-    openChannelListOnPlaying,
-    ROWS_ABOVE_PLAYING,
-} from './lib/channel-list-container/channel-list-opening';
+export { openChannelListOnPlaying } from './lib/channel-list-container/channel-list-opening';
 export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
@@ -55,7 +52,6 @@ export * from './lib/vod-sources/vod-sources-menu.component';
 export * from './lib/watched-badge/watched-badge.component';
 
 export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
-export { keepScrollThroughDetour } from './lib/channel-scroll-focus/detour-scroll';
 export * from './lib/scroll-position/create-scroll-position-preserver';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
 export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';

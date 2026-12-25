@@ -5,8 +5,6 @@ export * from './lib/epg-list-view/epg-list-view.component';
 export * from './lib/epg-list-view/epg-list-view-row/epg-list-view-row.component';
 export * from './lib/epg-list-view/epg-list-view.utils';
 export * from './lib/epg-date';
-// The channel lists come back with the same page as the guides.
-export { observeEpgPageReturn } from './lib/epg-page-return';
 export * from './lib/epg-timeline/epg-timeline.component';
 export * from './lib/epg-timeline/epg-timeline-empty-state.component';
 export * from './lib/epg-timeline/epg-timeline-track.component';
@@ -25,7 +23,6 @@ export * from './lib/epg-guide/epg-guide-layout.util';
 export * from './lib/epg-guide/epg-guide-preferences';
 export * from './lib/epg-guide/epg-guide.component';
 export * from './lib/epg-guide/epg-guide-now-playing.component';
-export * from './lib/epg-guide/epg-guide-styles';
 
 export * from './lib/epg-archive-copy.service';
 

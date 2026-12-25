@@ -455,23 +455,14 @@ export async function compareGestures(
     const suite = (
         require(join(PROBE, 'ab-suites.cjs')) as Record<string, Suite>
     )[name];
-    // One app, three probes: B today's, C the light one, D none (sonde-forcee/ETAT.md).
-    const probe = (file: string) =>
-        (
-            require(join(PROBE, file)) as {
-                jouer: (
-                    page: Page,
-                    steps: unknown[],
-                    said: Step[],
-                    output: string,
-                    profile: string
-                ) => Promise<void>;
-            }
-        ).jouer;
-    const play: Record<Tree, ReturnType<typeof probe>> = {
-        B: probe('measure-gestes.cjs'),
-        C: probe('measure-gestes-legere.cjs'),
-        D: probe('measure-gestes-aucune.cjs'),
+    const { jouer } = require(join(PROBE, 'measure-gestes.cjs')) as {
+        jouer: (
+            page: Page,
+            steps: unknown[],
+            said: Step[],
+            output: string,
+            profile: string
+        ) => Promise<void>;
     };
     const gestures = suite.etapes.flatMap(({ geste }) => geste ?? []);
     const built = builtFolders(before.backend);
@@ -532,9 +523,15 @@ export async function compareGestures(
                 cpSync(folder, join(TREES, tree, part), {
                     recursive: true,
                 });
+        const comeBack = goBack(before);
+        try {
+            buildApp(before.backend);
+        } finally {
+            comeBack();
+        }
         await place('B', false);
         const changed = differences('B', 'C');
-        if (changed) throw new Error('B is not C');
+        if (!changed) throw new Error('B and C are the same build');
         if (differences('D', 'C')) throw new Error('D is not C');
         // The page as the exe carries it: the functions of its lists named
         // first (electron-before-pack.cjs). Without it, a gain that only
@@ -574,7 +571,7 @@ export async function compareGestures(
                 const steps: Step[] = [];
                 try {
                     await open(tree, template(tree), (page) =>
-                        play[tree](
+                        jouer(
                             page,
                             suite.etapes,
                             steps,

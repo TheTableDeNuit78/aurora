@@ -19,7 +19,6 @@ describe('Xtream cached catalog status strip', () => {
     const blocked = signal<XtreamContentInitBlockReason | null>(null);
     const playlist = signal<XtreamPlaylistData | null>(null);
     const checkPortalStatus = jest.fn<Promise<PortalStatusType>, []>();
-    const initializeContent = jest.fn<Promise<void>, []>();
     const sendIpcEvent = jest.fn();
 
     beforeEach(async () => {
@@ -35,7 +34,6 @@ describe('Xtream cached catalog status strip', () => {
             password: 'password',
         });
         checkPortalStatus.mockReset().mockResolvedValue('unavailable');
-        initializeContent.mockReset().mockResolvedValue(undefined);
         sendIpcEvent.mockReset().mockResolvedValue(undefined);
         await TestBed.configureTestingModule({
             imports: [XtreamCachedOfflineNoticeComponent],
@@ -50,7 +48,6 @@ describe('Xtream cached catalog status strip', () => {
                         contentInitBlockReason: blocked,
                         currentPlaylist: playlist,
                         checkPortalStatus,
-                        initializeContent,
                     },
                 },
             ],
@@ -152,7 +149,6 @@ describe('Xtream cached catalog status strip', () => {
             checkPortalStatus.mock.invocationCallOrder[0]
         );
         expect(checkPortalStatus).toHaveBeenCalledTimes(1);
-        expect(initializeContent).not.toHaveBeenCalled();
         expect(initialized()).toBe(true);
     });
 
@@ -187,18 +183,6 @@ describe('Xtream cached catalog status strip', () => {
         fixture.detectChanges();
         expect(strip()).toBeNull();
         expect(fixture.componentInstance.isChecking()).toBe(false);
-        // The page open and empty loads without being left.
-        expect(initializeContent).toHaveBeenCalledTimes(1);
-    });
-
-    it('answers for the account asked about, not for one opened since', async () => {
-        checkPortalStatus.mockImplementation(() => {
-            const asked = playlist();
-            if (asked) playlist.set({ ...asked, id: 'source-2' });
-            return Promise.resolve('active');
-        });
-        await fixture.componentInstance.checkAgain();
-        expect(initializeContent).not.toHaveBeenCalled();
     });
 
     it('allows another attempt after failure', async () => {

@@ -194,31 +194,14 @@ export class EpgGuideViewState {
             : visible;
     }
 
-    /** C65 A (2): whether that row is there without the field's words. */
-    showsWithoutWords(
-        channels: readonly EpgGuideChannel[],
-        isCovered: (channelId: string) => boolean,
-        isIt: (channel: EpgGuideChannel) => boolean
-    ): boolean {
-        return (
-            this.filter().trim() !== '' &&
-            this.filterRows(channels, isCovered, false, '').some(isIt)
-        );
-    }
-
     stepDay(direction: EpgDateNavigationDirection): void {
         this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
     }
 
-    /**
-     * Select today and re-read the clock; the caller does the scrolling. Says
-     * whether another day was shown.
-     */
-    goToToday(): boolean {
-        const before = this.dayKey();
+    /** Select today and re-read the clock; the caller does the scrolling. */
+    goToToday(): void {
         this.dayKey.set(getTodayEpgDateKey());
         this.nowMs.set(Date.now());
-        return this.dayKey() !== before;
     }
 
     /** Idea 57: select a programme's day; says where it starts on the lane. */

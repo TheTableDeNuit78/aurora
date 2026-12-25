@@ -27,6 +27,7 @@ describe('EpgQueueService invalidation', () => {
         ) => Promise<void>;
         shouldFetch: (streamId: number) => boolean;
         xmltvPreviewByStreamId: Map<number, EpgItem>;
+        epgChannelByStreamId: Map<number, string>;
         inFlight: Set<number>;
     };
 
@@ -82,6 +83,7 @@ describe('EpgQueueService invalidation', () => {
     it('drops every cached artifact so the stream refetches', async () => {
         xtreamApi.getShortEpg.mockResolvedValue([makeItem('rtl.de', 'Now')]);
         await priv().fetchEpg(credentials, 555);
+        priv().epgChannelByStreamId.set(555, 'rtl.de');
         priv().xmltvPreviewByStreamId.set(555, makeItem('rtl.de', 'now'));
 
         expect(service.getCached(555)).not.toBeNull();
@@ -91,6 +93,7 @@ describe('EpgQueueService invalidation', () => {
 
         expect(service.getCached(555)).toBeNull();
         expect(priv().shouldFetch(555)).toBe(true);
+        expect(priv().epgChannelByStreamId.has(555)).toBe(false);
         expect(priv().xmltvPreviewByStreamId.has(555)).toBe(false);
     });
 

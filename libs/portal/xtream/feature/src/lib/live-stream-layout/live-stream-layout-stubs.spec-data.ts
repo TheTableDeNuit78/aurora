@@ -26,15 +26,12 @@ export class StubPortalChannelsListComponent {
     readonly sortMode = input<'server' | 'name-asc' | 'name-desc'>('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
-    readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     /** The channel whose start waits (3R-CASE-ROND-SONDE). */
     readonly startingIds = input<ReadonlySet<string> | null>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();
     readonly playbackRequested = output<unknown>();
-    /** Another version, from a row's menu (idea 44). */
-    readonly versionChosen = output<unknown>();
 }
 
 @Component({
@@ -75,11 +72,6 @@ export class StubGridListComponent {
     readonly seenQuality = input<((id: number) => string | null) | null>(null);
     /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
     readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
-    /** The version a tile shows, and its menu asked for (idea 44). */
-    readonly channelVersion = input<((item: object) => string | null) | null>(
-        null
-    );
-    readonly versionMenuRequested = output<unknown>();
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
     readonly retryLoadMore = output<void>();
