@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
+index 0530548..9b7ccfb 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
+@@ -33,7 +33,7 @@ export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
+         playlistId,
+         serialId,
+         inject(SheetPrefetchWait).lastPress(),
+-        XTREAM_SERIES_OPENING_WAIT_MS
++        0
+     );
+     if (!waiting) return true;
+     return Promise.race([

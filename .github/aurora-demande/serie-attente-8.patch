@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+index d19681b..d92d76b 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -199,7 +199,7 @@ export class XtreamKeptSheets {
+         if (this.answersAhead.peek(key) === undefined)
+             void whole.then(
+                 () => this.habits.took(key, performance.now() - at),
+-                () => undefined
++                () => this.habits.took(key, performance.now() - at)
+             );
+         void asked.whole.then(() => {
+             if (this.askedAhead.get(key) === asked) this.askedAhead.delete(key);

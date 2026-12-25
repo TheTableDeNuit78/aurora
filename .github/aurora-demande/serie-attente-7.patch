@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+index d19681b..3bb0eee 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -196,7 +196,6 @@ export class XtreamKeptSheets {
+         this.askedAhead.set(key, asked);
+         // An answer kept already, only its merge is asked: no habit of the
+         // provider's.
+-        if (this.answersAhead.peek(key) === undefined)
+             void whole.then(
+                 () => this.habits.took(key, performance.now() - at),
+                 () => undefined

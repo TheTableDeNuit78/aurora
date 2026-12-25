@@ -1,47 +1,116 @@
 {
- "source": "0dd01890663f925a38b6ca5677d09e4a8ecb42c5",
+ "source": "6c46200cc971c726c19b6ddf3d4de333c436f1ca",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "serie-attente.json",
+  "attente-e2e.json"
  ],
  "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets-disk.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts"
   ],
   "fausses": [
    {
-    "id": "molette-nouv-1",
+    "id": "serie-attente-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px",
-    "dit": "Nouveautés oubliée : sa molette ne se mesure plus"
+    "tombe": "a sheet none of the last ones would be in time for: opens at once; one that may just be: waits",
+    "dit": "la grille attend 150 ms une fiche qui ne peut pas venir (la cause)"
    },
    {
-    "id": "molette-nouv-2",
+    "id": "serie-attente-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px",
-    "dit": "la suite des listes va dans Nouveautés pour rien, à chaque passage"
+    "tombe": "a sheet none of the last ones would be in time for: opens at once; one that may just be: waits",
+    "dit": "une fiche qui viendrait juste à temps n’est plus attendue"
    },
    {
-    "id": "molette-nouv-3",
+    "id": "serie-attente-3",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
     ],
-    "tombe": "the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px",
-    "dit": "la descente de Nouveautés tourne encore passé la fin de la page"
+    "tombe": "two sheets known only",
+    "dit": "deux fiches suffisent à juger un compte"
+   },
+   {
+    "id": "serie-attente-4",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+    ],
+    "tombe": "one of the last came that soon",
+    "dit": "une fiche lente fait oublier les rapides"
+   },
+   {
+    "id": "serie-attente-5",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+    ],
+    "tombe": "the one that came that soon is twenty sheets old",
+    "dit": "une fiche rapide d’il y a longtemps compte toujours"
+   },
+   {
+    "id": "serie-attente-6",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+    ],
+    "tombe": "such a merge, a failure and another account tell nothing of this one",
+    "dit": "une fiche déjà répondue n’est plus attendue"
+   },
+   {
+    "id": "serie-attente-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+    ],
+    "tombe": "such a merge, a failure and another account tell nothing of this one",
+    "dit": "une fiche déjà gardée compte comme une réponse du fournisseur"
+   },
+   {
+    "id": "serie-attente-8",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+    ],
+    "tombe": "such a merge, a failure and another account tell nothing of this one",
+    "dit": "une demande ratée compte comme une réponse"
+   },
+   {
+    "id": "serie-attente-9",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts"
+    ],
+    "tombe": "such a merge, a failure and another account tell nothing of this one",
+    "dit": "les habitudes d’un compte servent à un autre"
+   },
+   {
+    "id": "serie-attente-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts"
+    ],
+    "tombe": "nothing on its way, or asked only by the press",
+    "dit": "l’ouverture ne dit plus combien elle attend"
    }
   ],
   "formes": [
-   "tools/aurora-speed/measure-listes.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts"
   ]
  }
 }

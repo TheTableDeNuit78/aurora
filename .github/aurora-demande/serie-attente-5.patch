@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+index b24fc5e..376c816 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+@@ -18,7 +18,7 @@ export function createSheetsAheadHabits() {
+         /** The sheet `key`, asked of the provider, was whole after `ms`. */
+         took(key: string, ms: number): void {
+             const known = byAccount.get(account(key)) ?? [];
+-            byAccount.set(account(key), [...known, ms].slice(-SHEETS_KNOWN));
++            byAccount.set(account(key), [...known, ms]);
+         },
+         /** Even the quickest of the last ones took longer than `ms`. */
+         alwaysLongerThan(key: string, ms: number): boolean {

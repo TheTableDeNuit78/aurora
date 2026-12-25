@@ -1,158 +1,268 @@
-diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index 5f51dcd2..eb80d1b4 100644
---- a/tools/aurora-speed/measure-listes.cjs
-+++ b/tools/aurora-speed/measure-listes.cjs
-@@ -49,7 +49,7 @@ const IMAGES_VITRINE = [
- const FILTRE_ALLUME = `body:has(${T('catalog-watch-select')}.is-on)`;
- const MENU_VU = T('catalog-card-watched');
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
+index 2a6d68dd..3544913a 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
+@@ -245,13 +245,11 @@ describe('XtreamKeptSheets.answerJustAhead', () => {
+ // button went down only.
+ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
+     const later = () => performance.now() + 1;
+-    /** The most the route waits (`XTREAM_SERIES_OPENING_WAIT_MS`). */
+-    const WITHIN_MS = 150;
  
--// { va, jusqua } : y aller, pas mesuré ({ semer } : la liste du jour de Nouveautés semée, puis cette adresse ; { mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
-+// { va, jusqua } : y aller, pas mesuré ({ mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
- //   regler : choisir ce filtre, puis descendre ; marquer : sans aller nulle part, le menu d'une carte, sa clé retenue). Sinon un geste :
- //   sur ; par : rien (un clic), 'Escape', 'Enter' (dans le champ, sans rien taper), 'choisir' (la valeur d'un select), 'ecrire' (la valeur d'un champ), 'defiler' (tout en bas) ;
- //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
-@@ -274,19 +274,6 @@ const TOUT = [
-     ]),
-     { va: onglet('series'), jusqua: CARTE },
-     ...dans('series', DES_DEUX),
--    // Nouveautés, ses deux grilles dans une seule page qui défile, jusqu'à sa fin (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3). « glisse » dès l'aller :
--    // sans molette demandée, on n'y va pas
--    {
--        semer: 'workspace/new-titles',
--        jusqua: `${T('new-titles-page')} mat-card`,
--        glisse: CARTE,
--    },
--    ...dans(
--        'nouveautes',
--        DES_DEUX.filter(({ nom }) =>
--            /^molette-(descente|remontee)$/.test(nom)
--        ).map((e) => ({ ...e, suit: false }))
--    ),
-     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
-     { va: onglet('movies'), jusqua: CARTE },
-     ...dans('recherche', [
-@@ -1028,27 +1015,9 @@ function ouvrirMenu([sur, cle]) {
- /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
- async function aller(
-     page,
--    { va, mot, jusqua, haut, masquer, regler, marquer, semer },
--    profil
-+    { va, mot, jusqua, haut, masquer, regler, marquer }
- ) {
--    if (semer) {
--        await page.evaluate(
--            ([liste, adresse]) => {
--                localStorage.setItem(
--                    'xtream-new-titles-list',
--                    JSON.stringify(liste)
--                );
--                dispatchEvent(new Event('xtream-new-titles-list'));
--                history.pushState(
--                    null,
--                    '',
--                    location.href.replace(/workspace\/.*$/, adresse)
--                );
--                dispatchEvent(new PopStateEvent('popstate', { state: null }));
--            },
--            [require('./measure-gestes.cjs').listeNouveautes(profil), semer]
--        );
--    } else if (mot !== undefined) {
-+    if (mot !== undefined) {
-         const champ = page.locator(CHAMP);
-         await champ.focus();
-         await champ.fill(mot);
-@@ -1124,7 +1093,7 @@ async function aller(
-     }
- }
+     it('nothing to wait for until a sheet is asked ahead; asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
+         const kept = setUp({});
+         expect(
+-            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
++            kept.askedAheadWait('series', 'p', '7', later())
+         ).toBeUndefined();
+         const key = xtreamDetailsAnswerKey('series', 'p', '7');
+         const answered = deferred<void>();
+@@ -260,7 +258,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
  
--async function mesurer(port, sortie, sansAnimations, profil) {
-+async function mesurer(port, sortie, sansAnimations) {
-     const { chromium } = require('@playwright/test');
-     let nav = null;
-     for (let i = 0; i < 240 && !nav; i++)
-@@ -1193,12 +1162,12 @@ async function mesurer(port, sortie, sansAnimations, profil) {
-     for (const tour of [1])
-         for (const e of SUITE) {
-             if (!e.geste) {
--                const rate = await aller(page, e, profil).then(
-+                const rate = await aller(page, e).then(
-                     () => null,
-                     (x) => String(x.message).split('\n')[0].slice(0, 200)
-                 );
-                 if (rate) {
--                    const ou = `aller ${(e.va ?? e.semer ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
-+                    const ou = `aller ${(e.va ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
-                     console.log(`tour ${tour}, ${ou} : ${rate}`);
-                     resultat.etapes.push(
-                         e.facultatif
-@@ -1316,7 +1285,7 @@ if (require.main === module) {
-             );
-             process.exit(4);
-         }
--        mesurer(port, sortie, option === '--sans-animations', profil).catch(
-+        mesurer(port, sortie, option === '--sans-animations').catch(
-             async (e) => {
-                 console.error('ERREUR', e.message);
-                 process.exitCode = 1;
-diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
-index e82aeca4..3d43fdf9 100644
---- a/tools/aurora-speed/run-speed-locks.sh
-+++ b/tools/aurora-speed/run-speed-locks.sh
-@@ -316,11 +316,11 @@ if wanted listes; then
-     probe_part listes measure-listes.cjs listes-ceilings-f3.json
-     listes=$?
- fi
--# The wheel over the cards of Movies, Series and Nouveautés (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8,
--# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026): down a list never seen, then back up the same cards, the mouse over them — the ms
--# its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
-+# The wheel over the cards of Movies and Series (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 25 Dec
-+# 2026): down a list never seen, then back up the same cards, the mouse over them — the ms its frames lose for 1 000 px. What the
-+# animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
- if wanted molette; then
--    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
-+    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
-     molette=$?
- fi
- # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
-diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
-index d39fc165..400a3933 100644
---- a/tools/aurora-speed/run-speed-locks.test.cjs
-+++ b/tools/aurora-speed/run-speed-locks.test.cjs
-@@ -519,7 +519,7 @@ function pageOfCards() {
-     };
- }
+         let done = false;
+         void kept
+-            .askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
++            .askedAheadWait('series', 'p', '7', later())
+             ?.then(() => (done = true));
+         answered.resolve();
+         await new Promise((tick) => setTimeout(tick, 0));
+@@ -269,7 +267,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
+         await new Promise((tick) => setTimeout(tick, 0));
+         expect(done).toBe(true);
+         expect(
+-            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
++            kept.askedAheadWait('series', 'p', '7', later())
+         ).toBeUndefined();
+     });
  
--test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
-+test("the wheel's part: Movies then Series, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
-     const {
-         TOUT,
-         garder,
-@@ -540,14 +540,11 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows
-             'aller',
-             'series-molette-descente',
-             'series-molette-remontee',
--            'aller',
--            'nouveautes-molette-descente',
--            'nouveautes-molette-remontee',
-         ]
-     );
-     assert.ok(
--        !garder(TOUT).some((e) => e.glisse || e.semer),
--        'the wheel, and Nouveautés, only when asked for'
-+        !garder(TOUT).some((e) => e.glisse),
-+        'the wheel only when it is asked for'
-     );
-     const wheel = (name) => ({
-         ...TOUT.find((e) => e.geste === name),
-@@ -577,11 +574,6 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows
-     const up = above.play(suivreImages, wheel('films-molette-remontee'));
-     above.frames(31, 10);
-     assert.equal((await up).crans, 9);
--    // Nouveautés grows no more: down to its end, 2 000 px, never past it
--    const ending = pageOfCards();
--    const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
--    ending.frames(31, 10);
--    assert.equal((await end).crans, 20);
+@@ -283,10 +281,10 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
+             pending
+         );
+         expect(
+-            kept.askedAheadWait('series', 'p', '7', pressedAt, WITHIN_MS)
++            kept.askedAheadWait('series', 'p', '7', pressedAt)
+         ).toBeUndefined();
+         expect(
+-            kept.askedAheadWait('series', 'p', '7', -Infinity, WITHIN_MS)
++            kept.askedAheadWait('series', 'p', '7', -Infinity)
+         ).toBeUndefined();
+     });
+ 
+@@ -299,111 +297,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
+             pending
+         );
+         expect(
+-            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
++            kept.askedAheadWait('series', 'p', '7', later())
+         ).toBeUndefined();
+     });
+-
+-    // 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3: the user's provider tells a series
+-    // in 576 to 663 ms (25 Dec 2026). Clicked 400 ms after the pointer came,
+-    // each one kept the grid 150 ms, then opened with its head first anyway.
+-    describe('once the account has told how long its sheets take', () => {
+-        beforeEach(() => jest.useFakeTimers());
+-        afterEach(() => jest.useRealTimers());
+-
+-        const after = (ms: number, then: () => void = () => undefined) =>
+-            new Promise<void>((done) =>
+-                setTimeout(() => {
+-                    then();
+-                    done();
+-                }, ms)
+-            );
+-        /** A sheet asked ahead: answered, then whole, after so many ms. */
+-        const ask = (
+-            kept: XtreamKeptSheets,
+-            id: string,
+-            answeredMs: number,
+-            wholeMs = answeredMs,
+-            playlistId = 'p'
+-        ) => {
+-            const key = xtreamDetailsAnswerKey('series', playlistId, id);
+-            const answered = after(answeredMs, () =>
+-                kept.keepAnswerAhead(key, '{}')
+-            );
+-            kept.askingAhead(key, answered, after(wholeMs));
+-        };
+-        /** Sheets asked one after the other, whole after so many ms each. */
+-        const known = async (
+-            kept: XtreamKeptSheets,
+-            times: readonly number[],
+-            playlistId = 'p'
+-        ) => {
+-            for (const [index, ms] of times.entries()) {
+-                ask(kept, `known-${index}`, ms, ms, playlistId);
+-                await jest.advanceTimersByTimeAsync(ms);
+-            }
+-        };
+-        /** Clicked `ms` later: does the grid stay for it? */
+-        const waitsAfter = async (
+-            kept: XtreamKeptSheets,
+-            ms: number,
+-            playlistId = 'p'
+-        ) => {
+-            await jest.advanceTimersByTimeAsync(ms);
+-            return !!kept.askedAheadWait(
+-                'series',
+-                playlistId,
+-                '7',
+-                later(),
+-                WITHIN_MS
+-            );
+-        };
+-
+-        it('a sheet none of the last ones would be in time for: opens at once; one that may just be: waits', async () => {
+-            const kept = setUp({});
+-            await known(kept, [620, 600, 640]);
+-            ask(kept, '7', 620);
+-            // 449 + 150: a millisecond before the quickest of the three.
+-            expect(await waitsAfter(kept, 449)).toBe(false);
+-            expect(await waitsAfter(kept, 1)).toBe(true);
+-        });
+-
+-        it.each([
+-            ['two sheets known only', [620, 600], true],
+-            ['one of the last came that soon', [620, 240, 640], true],
+-            [
+-                'the one that came that soon is twenty sheets old',
+-                [240, ...Array<number>(20).fill(620)],
+-                false,
+-            ],
+-        ])('%s', async (_what, times, waits) => {
+-            const kept = setUp({});
+-            await known(kept, times);
+-            ask(kept, '7', 620);
+-            expect(await waitsAfter(kept, 100)).toBe(waits);
+-        });
+-
+-        it('answered, its merge alone on its way: waits; such a merge, a failure and another account tell nothing of this one', async () => {
+-            const kept = setUp({});
+-            await known(kept, [620, 600, 640]);
+-            // Its answer kept already: its merge alone, whole after 30 ms.
+-            ask(kept, 'known-0', 10, 30);
+-            await jest.advanceTimersByTimeAsync(30);
+-            const failed = after(20).then(() => {
+-                throw new Error('provider');
+-            });
+-            kept.askingAhead(
+-                xtreamDetailsAnswerKey('series', 'p', '8'),
+-                failed,
+-                failed
+-            );
+-            await jest.advanceTimersByTimeAsync(20);
+-            await known(kept, [40, 40, 40], 'q');
+-
+-            ask(kept, '7', 300, 900);
+-            expect(await waitsAfter(kept, 100)).toBe(false);
+-            expect(await waitsAfter(kept, 200)).toBe(true);
+-            ask(kept, '7', 620, 620, 'q');
+-            expect(await waitsAfter(kept, 100, 'q')).toBe(true);
+-        });
+-    });
  });
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+index d19681be..5ffc0391 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
+@@ -19,7 +19,6 @@ import {
+     sheetsAheadView,
+     withSheetsAhead,
+ } from './xtream-sheets-ahead';
+-import { createSheetsAheadHabits } from './xtream-sheets-ahead-habits';
+ import { createXtreamTmdbMergeKeeper } from './xtream-tmdb-kept-merges';
  
- test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
+ type VodDetailsHelpers = typeof import('./xtream-details-request');
+@@ -109,7 +108,6 @@ export class XtreamKeptSheets {
+     private readonly read = new Set<string>();
+     private readonly askedAhead = new Map<string, SheetAskedAhead>();
+     private readonly answeredAheadAt = new Map<string, number>();
+-    private readonly habits = createSheetsAheadHabits();
+     private vodDetailsHelpers: VodDetailsHelpers | undefined;
+ 
+     /**
+@@ -194,13 +192,6 @@ export class XtreamKeptSheets {
+             at,
+         };
+         this.askedAhead.set(key, asked);
+-        // An answer kept already, only its merge is asked: no habit of the
+-        // provider's.
+-        if (this.answersAhead.peek(key) === undefined)
+-            void whole.then(
+-                () => this.habits.took(key, performance.now() - at),
+-                () => undefined
+-            );
+         void asked.whole.then(() => {
+             if (this.askedAhead.get(key) === asked) this.askedAhead.delete(key);
+         });
+@@ -223,27 +214,17 @@ export class XtreamKeptSheets {
+      * the sheet is asked ahead since before `pressedAt` — its card hovered or
+      * framed before the button went down —, what its opening will wait for
+      * to draw it whole (`ready`); undefined otherwise: a sheet asked only by
+-     * the press has no chance to come in time, and opens as before. Neither
+-     * has one still unanswered when none of the account's last ones was ever
+-     * whole that soon — `within` ms from now, the most the opening waits.
++     * the press has no chance to come in time, and opens as before.
+      */
+     askedAheadWait(
+         kind: 'series' | 'vod',
+         playlistId: string,
+         id: string,
+-        pressedAt: number,
+-        within: number
++        pressedAt: number
+     ): Promise<unknown> | undefined {
+         const key = xtreamDetailsAnswerKey(kind, playlistId, id);
+         const asked = this.askedAhead.get(key);
+-        if (!asked || asked.at >= pressedAt) return undefined;
+-        const tooLate =
+-            this.answersAhead.peek(key) === undefined &&
+-            this.habits.alwaysLongerThan(
+-                key,
+-                performance.now() - asked.at + within
+-            );
+-        return tooLate ? undefined : this.ready(key);
++        return asked && asked.at < pressedAt ? this.ready(key) : undefined;
+     }
+ 
+     /**
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
+index 91c35ef3..972200c8 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
+@@ -71,8 +71,7 @@ describe('serialOpeningWaitResolver (C156 b)', () => {
+             'series',
+             'pl-1',
+             '103',
+-            PRESSED_AT,
+-            XTREAM_SERIES_OPENING_WAIT_MS
++            PRESSED_AT
+         );
+     });
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
+index 05305488..08ac6061 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
+@@ -17,9 +17,8 @@ export const XTREAM_SERIES_OPENING_WAIT_MS = 150;
+  * The route of a series' sheet resolves once the series asked ahead can be
+  * drawn whole — its answer, then its TMDB merge, what the opening waits for —
+  * or after `XTREAM_SERIES_OPENING_WAIT_MS`: the router keeps the grid on
+- * screen meanwhile. Nothing on its way, a series asked only by the press of
+- * its card (not hovered), or one that cannot come by then, as the account's
+- * last ones tell: it resolves at once.
++ * screen meanwhile. Nothing on its way, or a series asked only by the press
++ * of its card (not hovered): it resolves at once, as before.
+  */
+ export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
+     const serialId = route.paramMap.get('serialId');
+@@ -32,8 +31,7 @@ export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
+         'series',
+         playlistId,
+         serialId,
+-        inject(SheetPrefetchWait).lastPress(),
+-        XTREAM_SERIES_OPENING_WAIT_MS
++        inject(SheetPrefetchWait).lastPress()
+     );
+     if (!waiting) return true;
+     return Promise.race([

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+index b24fc5e..0292e85 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead-habits.ts
+@@ -13,7 +13,7 @@ const SHEETS_NEEDED = 3;
+ export function createSheetsAheadHabits() {
+     const byAccount = new Map<string, number[]>();
+     /** `series:<playlist>`, of `series:<playlist>:<id>`. */
+-    const account = (key: string) => key.slice(0, key.lastIndexOf(':'));
++    const account = (key: string) => key.slice(0, key.indexOf(':'));
+     return {
+         /** The sheet `key`, asked of the provider, was whole after `ms`. */
+         took(key: string, ms: number): void {
