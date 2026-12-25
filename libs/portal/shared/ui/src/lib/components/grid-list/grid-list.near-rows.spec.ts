@@ -31,7 +31,14 @@ const LONG = 284;
 const SHORT = 266;
 
 /** `cuts`: a page cut short takes its offset with it, as a browser's does. */
-const layout = { columns: 4, width: 600, hidden: false, cuts: false };
+const layout = {
+    columns: 4,
+    width: 600,
+    /** Narrower, the pictures are less tall: each row of cards is, by that. */
+    shorter: 0,
+    hidden: false,
+    cuts: false,
+};
 /** How many cards were on the page each time a card's height was asked. */
 let laidOut: number[] = [];
 
@@ -61,7 +68,8 @@ function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
         const long = cards.some((card) =>
             card.getAttribute('aria-label')?.startsWith('Long')
         );
-        rows.push({ height: long ? LONG : SHORT, nodes: cards });
+        const height = (long ? LONG : SHORT) - layout.shorter;
+        rows.push({ height, nodes: cards });
         cards = [];
     };
     for (const child of Array.from(grid.children)) {
@@ -241,6 +249,7 @@ describe('GridListComponent, the rows near the screen', () => {
     beforeEach(() => {
         layout.columns = 4;
         layout.width = 600;
+        layout.shorter = 0;
         layout.hidden = false;
         layout.cuts = false;
         laidOut = [];
@@ -700,13 +709,17 @@ describe('GridListComponent, the rows near the screen', () => {
     it('leaves the cards alone while the column beside them is dragged', async () => {
         await open(movies(300, 33_000));
         await readAll();
-        await scrollTo(OFFSET);
+        await scrollTo(OFFSET + trueTop(160) - LINE + 40);
         const before = cards();
         laidOut = [];
 
         for (let step = 1; step <= 20; step++) {
             layout.width = 600 - step;
+            layout.shorter = step / 4;
             FakeResizeObserver.resized();
+            // At once, before the frame: the 40 rows above are less tall.
+            expect(topOf(160)).toBe(LINE - 40);
+            host.dispatchEvent(new Event('scroll'));
             await render();
         }
 
@@ -721,8 +734,16 @@ describe('GridListComponent, the rows near the screen', () => {
         // Over: they are measured once, and none is built again.
         expect(laidOut.length).toBeGreaterThan(0);
         expect(cards()).toEqual(before);
-        expect(host.scrollTop).toBe(OFFSET);
-        expect(total()).toBe(trueTop(300) - GAP);
+        expect(topOf(160)).toBe(LINE - 40);
+        expect(total()).toBe(trueTop(300) - GAP - 75 * layout.shorter);
+
+        // Scrolled before they are read: never brought back to that title.
+        layout.width = 590;
+        FakeResizeObserver.resized();
+        await scrollTo(OFFSET + 3000);
+        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+        await render();
+        expect(host.scrollTop).toBe(OFFSET + 3000);
 
         // Another number of columns waits for nothing, as before.
         layout.columns = 5;

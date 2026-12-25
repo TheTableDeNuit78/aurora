@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+index ad91d77..b862c69 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+@@ -195,7 +195,7 @@ function readForeignHidden(): Record<string, number> {
+             localStorage.getItem(FOREIGN_HIDDEN_KEY) ?? '{}'
+         );
+         for (const [key, count] of Object.entries(kept ?? {})) {
+-            if (Number.isInteger(count) && count >= 0) counts[key] = count;
++            if (Number.isInteger(count) && count > 0) counts[key] = count;
+         }
+     } catch {
+         /* As on a first launch. */

@@ -1,29 +1,45 @@
 {
- "source": "7d1cb863f219f37ccc8ee5752fb0535fbaa92c85",
+ "source": "d15eaf4957b02f7c8441626cdb5061c54bd7b705",
  "lots": [
   "commit",
   "grille.json",
-  "colonne-e2e.json"
+  "ligne.json",
+  "colonne-e2e.json",
+  "ligne-e2e.json"
  ],
- "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
+ "base": "4eb8a77bcb61585ba830039d5d5e64d003e72804",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 2,
    "captures": "apres",
    "images": [
     "colonne-tiree.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "apres",
+   "images": [
+    "direct-sans-autre-langue.png",
+    "direct-sans-autre-langue-ensuite.png",
+    "series-premiere-fois-avant-la-base.png",
+    "series-premiere-fois.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "ecran-d-avant",
+   "id": "colonne-d-avant",
    "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 2,
    "captures": "avant",
    "images": [
     "colonne-tiree.png"
@@ -31,8 +47,39 @@
    "nom": "la grille refaite à chaque pixel, comme avant",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 569,
-    "a": 574
+    "de": 596,
+    "a": 601
+   }
+  },
+  {
+   "id": "ecran-place-lachee",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "nom": "le titre du haut pas tenu",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+    "de": 601,
+    "a": 609
+   }
+  },
+  {
+   "id": "ecran-d-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "captures": "avant",
+   "images": [
+    "direct-sans-autre-langue.png",
+    "series-premiere-fois-avant-la-base.png",
+    "series-premiere-fois.png"
+   ],
+   "nom": "la ligne pousse la liste à la toute première ouverture, comme avant",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
+    "de": 172,
+    "a": 173
    }
   }
  ],
@@ -42,11 +89,37 @@
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-french-hidden-notice.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts"
   ],
   "fausses": [
    {
     "id": "app-d-avant",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the cards alone while the column beside them is dragged",
+    "dit": ""
+   },
+   {
+    "id": "place-lachee",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the cards alone while the column beside them is dragged",
+    "dit": ""
+   },
+   {
+    "id": "main-ignoree",
     "specs": [
      "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
@@ -60,14 +133,59 @@
     ],
     "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
     "dit": ""
+   },
+   {
+    "id": "jamais-comptee-sans-place",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
+    "dit": ""
+   },
+   {
+    "id": "liste-qui-remonte",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
+    "dit": ""
+   },
+   {
+    "id": "vide-jamais-rendu",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
+    "dit": ""
+   },
+   {
+    "id": "aucune-oubliee",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
+    "dit": ""
+   },
+   {
+    "id": "place-sans-la-base",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
+    "dit": ""
    }
   ],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
   ]
  }
 }

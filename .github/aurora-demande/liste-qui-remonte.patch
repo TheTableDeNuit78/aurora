@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+index ad91d77..92e8a81 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+@@ -162,7 +162,7 @@ export class EveryXtreamCategoryService {
+                 }
+                 const stays =
+                     !!before?.value &&
+-                    before.source.key === key &&
++                    before.source.key !== key &&
+                     !before.source.count;
+                 return count > 0 || stays;
+             },

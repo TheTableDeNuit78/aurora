@@ -1,212 +1,140 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-index e77e1ea..898c0f8 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
-@@ -291,21 +291,6 @@ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
-     return grid.getBoundingClientRect().top - hostTop + host.scrollTop;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+index ad91d77..f70be54 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/every-xtream-category.service.ts
+@@ -1,16 +1,9 @@
+-import {
+-    inject,
+-    Injectable,
+-    linkedSignal,
+-    type Signal,
+-    signal,
+-} from '@angular/core';
++import { inject, Injectable, signal } from '@angular/core';
+ import {
+     type DbCategoryType,
+     XTREAM_DATA_SOURCE,
+     type XtreamCategoryFromDb,
+ } from '@iptvnator/portal/xtream/data-access';
+-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+ 
+ /** Kept from one launch to the next: the last count of each list. */
+ export const FOREIGN_HIDDEN_KEY = 'aurora:categories:foreign-hidden';
+@@ -28,12 +21,6 @@ interface EveryCategory {
+     readonly shown: object | null;
  }
  
--/** What the grid looks like now: the width of its columns, the cards' look. */
--export function gridLook(
--    host: HTMLElement,
--    { gridTemplateColumns }: CSSStyleDeclaration,
--    cards: Parameters<typeof countColumns>[1]
--): Pick<GridRowsLayout, 'look' | 'columns'> {
--    return {
--        look: [
--            gridTemplateColumns,
--            ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
--        ].join('|'),
--        columns: countColumns(gridTemplateColumns, cards),
--    };
+-/** The list a column shows, and its last count; null before the first. */
+-interface ForeignCount {
+-    readonly key: string | null;
+-    readonly count: number | null;
 -}
 -
- /**
-  * The grid as drawn, and the height of each of its rows (the spacers' too),
-  * read once from its computed style: a hovered card is lifted, its row is
-@@ -324,7 +309,11 @@ export function readGridRows(
-     const line = gridTopLine(host);
-     return {
-         layout: {
--            ...gridLook(host, style, cards),
-+            look: [
-+                style.gridTemplateColumns,
-+                ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
-+            ].join('|'),
-+            columns: countColumns(style.gridTemplateColumns, cards),
-             gap: Number.parseFloat(style.rowGap) || 0,
-             gridOffset: gridOffsetIn(host, grid),
-             viewportHeight:
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
-deleted file mode 100644
-index 54caac0..0000000
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts
-+++ /dev/null
-@@ -1,74 +0,0 @@
--import { GRID_REST_MS, GridRest } from './grid-held-rows';
--import { gridLook, GridRowsLayout } from './grid-near-rows';
--import { gridCards } from './grid-window';
--
--type GridLook = Pick<GridRowsLayout, 'look' | 'columns'>;
--
--/**
-- * The look with the number of the columns for their width. They share the room
-- * there is (`1fr`): one pixel more makes each of them wider, and every title
-- * stays in its row.
-- */
--export function gridShape({ look, columns }: GridLook): string {
--    return [columns, ...look.split('|').slice(1)].join('|');
--}
--
--/** Drawn as `before`, its columns only wider or narrower since. */
--function isStretched(
--    before: GridLook,
--    host: HTMLElement,
--    grid: HTMLElement
--): boolean {
--    const view = host.ownerDocument.defaultView;
--    const cards = gridCards(grid);
--    if (!view || !cards.length) return false;
--    const now = gridLook(host, view.getComputedStyle(grid), cards);
--    return now.look !== before.look && gridShape(now) === gridShape(before);
--}
--
--/**
-- * Has the grid read again when its size, or its host's, is another.
-- *
-- * 5-FILMS-COLONNE-TIREE-A-COUP-F6: the column beside the grid dragged, at each
-- * pixel the rows kept were dropped, every card measured again and the page
-- * drawn anew: a frame of 38 to 69 ms on Films (25 Dec 2026). The browser
-- * stretches the cards alone; they are read once it is over.
-- */
--export class GridResizes {
--    private observer: ResizeObserver | null = null;
--    private watched: HTMLElement | null = null;
--    private stretched: ReturnType<typeof setTimeout> | undefined;
--
--    constructor(
--        private readonly host: HTMLElement,
--        private readonly rest: GridRest,
--        private readonly measure: () => void,
--        /** The rows as drawn; null until they are read for this very page. */
--        private readonly drawn: () => GridRowsLayout | null
--    ) {}
--
--    watch(grid: HTMLElement | null): void {
--        if (!grid || grid === this.watched) return;
--        this.watched = grid;
--        if (typeof ResizeObserver === 'undefined') return;
--        this.observer ??= new ResizeObserver(() => this.resized());
--        this.observer.observe(this.host);
--        this.observer.observe(grid);
+ const TYPES: Readonly<Record<string, DbCategoryType | undefined>> = {
+     vod: 'movies',
+     series: 'series',
+@@ -66,7 +53,6 @@ export class EveryXtreamCategoryService {
+     private readonly dataSource = inject(XTREAM_DATA_SOURCE, {
+         optional: true,
+     });
+-    private readonly runtime = inject(RuntimeCapabilitiesService);
+     private readonly lists = signal<ReadonlyMap<string, EveryCategory>>(
+         new Map()
+     );
+@@ -131,42 +117,9 @@ export class EveryXtreamCategoryService {
+         });
+     }
+ 
+-    /**
+-     * « ⊘ 12 d'une autre langue »: the last count of this list; null before
+-     * its first one, which is not none.
+-     */
+-    foreignHidden(key: string): number | null {
+-        return this.foreign()[key] ?? null;
 -    }
 -
--    stop(): void {
--        clearTimeout(this.stretched);
--        this.observer?.disconnect();
--    }
--
--    private resized(): void {
--        clearTimeout(this.stretched);
--        const { host, watched, measure } = this;
--        const before = this.drawn();
--        if (before && watched && isStretched(before, host, watched)) {
--            // Nor does a row join: it would have them all read, each time.
--            this.rest.moved();
--            this.stretched = setTimeout(measure, GRID_REST_MS);
--        } else measure();
--    }
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index 772d807..d02770c 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -31,7 +31,6 @@ import {
-     sameGridRowsLayout,
-     screenGridRows,
- } from './grid-near-rows';
--import { GridResizes, gridShape } from './grid-resizes';
- import {
-     DrawnRows,
-     firstCards,
-@@ -130,7 +129,7 @@ export function createGridRows<T extends object>(
-                 held?.clear();
-                 return firstCards(Math.min(1, count));
-             }
--            const { columns, gap, gridOffset, viewportHeight } = drawn;
-+            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
-             const place = focused();
-             joined();
-             const y = scrollTop() - gridOffset;
-@@ -138,7 +137,7 @@ export function createGridRows<T extends object>(
-                 ? screenGridRows(tops(), y, viewportHeight)
-                 : nearGridRows(tops(), y, viewportHeight, touch);
-             const rows = drawnGridRows(
--                held?.hold(nearest, items(), gridShape(drawn)) ?? nearest,
-+                held?.hold(nearest, items(), look) ?? nearest,
-                 place === null ? null : Math.floor(place / columns),
-                 tops().length - 1
-             );
-@@ -304,8 +303,6 @@ export function createGridRows<T extends object>(
-             if (destroyRef.destroyed || !near()) return;
-             if (held) rest.ask();
-             const before = layout();
--            // Read for this page, not taken from the last one.
--            const known = !guessed;
-             const seen = guess() ?? read();
-             if (!seen) return;
-             if (!before) {
-@@ -322,10 +319,7 @@ export function createGridRows<T extends object>(
-                 scrollTop.set(host.scrollTop);
-                 return;
-             }
--            // Only stretched, too: every title is in its row, and the
--            // browser's own scroll anchoring holds the one at the top.
--            const stays = known && gridShape(before) === gridShape(seen);
--            if (stays || before.look === seen.look) {
-+            if (before.look === seen.look) {
-                 layout.set(seen);
-                 scrollTop.set(host.scrollTop);
-                 return;
-@@ -399,21 +393,23 @@ export function createGridRows<T extends object>(
-         // Every card drawn: kept for the day the near rows are asked for.
-         else scrollTop.set(host.scrollTop);
-     };
--    const resizes = new GridResizes(host, rest, measure, () =>
--        guessed || !near() ? null : layout()
--    );
-+    const resizeObserver =
-+        !allowed || typeof ResizeObserver === 'undefined'
-+            ? null
-+            : new ResizeObserver(() => measure());
-     host.addEventListener('scroll', onScroll, { passive: true });
-     host.addEventListener('focusin', onFocusIn);
-     host.addEventListener('focusout', onFocusOut);
-     destroyRef.onDestroy(() => {
-         rest.stop();
-         cancelPainted?.();
--        resizes.stop();
-+        resizeObserver?.disconnect();
-         host.removeEventListener('scroll', onScroll);
-         host.removeEventListener('focusin', onFocusIn);
-         host.removeEventListener('focusout', onFocusOut);
+-    /**
+-     * Whether a column keeps the height of that line from the first picture
+-     * of the list it shows. 5-LIGNE-AUTRE-LANGUE-TOUTE-PREMIERE-FOIS-F6: at
+-     * the very first opening of an account's list nothing had counted it, and
+-     * the line pushed the list 33px down (25 Dec 2026). On the PC its base is
+-     * about to say: kept meanwhile. None after all, the list stays where it
+-     * is until the column shows another one: it never moves under the pointer.
+-     */
+-    keepsForeignPlace(
+-        request: () => CategoryListRequest | null
+-    ): Signal<boolean> {
+-        return linkedSignal<ForeignCount, boolean>({
+-            source: () => {
+-                const key = request()?.key ?? null;
+-                return { key, count: key ? this.foreignHidden(key) : null };
+-            },
+-            computation: ({ key, count }, before) => {
+-                if (!key) return false;
+-                if (count === null) {
+-                    return this.runtime.supportsXtreamSqliteDataSource;
+-                }
+-                const stays =
+-                    !!before?.value &&
+-                    before.source.key === key &&
+-                    !before.source.count;
+-                return count > 0 || stays;
+-            },
+-        }).asReadonly();
++    /** « ⊘ 12 d'une autre langue »: the last count of this list. */
++    foreignHidden(key: string): number {
++        return this.foreign()[key] ?? 0;
+     }
+ 
+     keepForeignHidden(key: string, count: number): void {
+@@ -195,7 +148,7 @@ function readForeignHidden(): Record<string, number> {
+             localStorage.getItem(FOREIGN_HIDDEN_KEY) ?? '{}'
+         );
+         for (const [key, count] of Object.entries(kept ?? {})) {
+-            if (Number.isInteger(count) && count >= 0) counts[key] = count;
++            if (Number.isInteger(count) && count > 0) counts[key] = count;
+         }
+     } catch {
+         /* As on a first launch. */
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts
+index dc3132b..f273816 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.ts
+@@ -98,7 +98,7 @@ export class ContextForeignHiddenChipComponent {
+     /** What the last read said, from the first image; see the service. */
+     readonly count = computed(() => {
+         const request = this.request();
+-        return (request && this.every.foreignHidden(request.key)) ?? 0;
++        return request ? this.every.foreignHidden(request.key) : 0;
      });
  
-+    let watched: HTMLElement | null = null;
-     afterRenderEffect({
-         read: () => {
-             if (!near()) {
-@@ -425,7 +421,12 @@ export function createGridRows<T extends object>(
-             range();
-             suspended();
-             untracked(noteDrawn);
--            resizes.watch(gridElement());
-+            const grid = gridElement();
-+            if (grid && grid !== watched) {
-+                watched = grid;
-+                resizeObserver?.observe(host);
-+                resizeObserver?.observe(grid);
-+            }
-             measure();
-             const { defaultView } = page;
-             if (!defaultView || !untracked(layout) || untracked(whole)) return;
+     constructor() {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+index 845a778..31a5cc2 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+@@ -243,16 +243,19 @@ export class WorkspaceContextPanelComponent {
+      * « ⊘ 12 d'une autre langue » is there, or about to: its height is kept
+      * from the list's first picture, its file read after it the first time
+      * (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the line itself
+-     * asks: none with "French only" off.
++     * asks: the count kept, none with "French only" off.
+      */
+-    readonly keepsForeignLine = this.everyXtreamCategory.keepsForeignPlace(
+-        () =>
++    readonly keepsForeignLine = computed(() => {
++        const request =
+             this.isXtreamCategories() &&
+             this.xtreamDataSource &&
+             this.settingsStore.showFrenchContentOnly?.() !== false
+                 ? categoryListRequest(this.context().playlistId, this.section())
+-                : null
+-    );
++                : null;
++        return (
++            !!request && this.everyXtreamCategory.foreignHidden(request.key) > 0
++        );
++    });
+     /** The showcase's read of every category, the masked ones too. */
+     private readonly xtreamCategoryTotalRequest = computed(() =>
+         this.showcase() && this.isXtreamCategories() && this.xtreamDataSource

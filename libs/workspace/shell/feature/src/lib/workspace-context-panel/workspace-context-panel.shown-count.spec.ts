@@ -10,7 +10,7 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 
 import {
@@ -40,6 +40,8 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     const ready = signal('ready');
     const loadingCategories = signal(false);
     const frenchOnly = signal(true);
+    /** The PC, which has its own base, or a page without one. */
+    const runtime = { supportsXtreamSqliteDataSource: false };
     const settle = async (): Promise<void> => {
         for (let turn = 0; turn < 5; turn += 1) {
             TestBed.flushEffects();
@@ -59,6 +61,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         ready.set('ready');
         loadingCategories.set(false);
         frenchOnly.set(true);
+        runtime.supportsXtreamSqliteDataSource = false;
         localStorage.removeItem(FOREIGN_HIDDEN_KEY);
         await TestBed.configureTestingModule({
             imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
@@ -111,6 +114,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
                     provide: SettingsStore,
                     useValue: { showFrenchContentOnly: frenchOnly },
                 },
+                { provide: RuntimeCapabilitiesService, useValue: runtime },
                 { provide: StalkerStore, useValue: {} },
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
@@ -142,7 +146,8 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         const every = TestBed.inject(EveryXtreamCategoryService);
         const panel = fixture.componentInstance;
         fixture.componentRef.setInput('showcase', true);
-        // No line to come: none kept from a launch before, or the option off.
+        // No line to come: never counted where no base will say, or the
+        // option off.
         expect(panel.keepsForeignLine()).toBe(false);
         every.keepForeignHidden(list.key, 2);
         frenchOnly.set(false);
@@ -174,6 +179,38 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         every.keepForeignHidden(list.key, 0);
         fixture.detectChanges();
         expect(seen()).toEqual([false, true]);
+
+        // 5-LIGNE-AUTRE-LANGUE-TOUTE-PREMIERE-FOIS-F6: Séries never opened
+        // yet. On the PC its base is about to say: the line came above the
+        // list, and pushed it 33px down.
+        runtime.supportsXtreamSqliteDataSource = true;
+        const keptOn = (section: string) => {
+            fixture.componentRef.setInput('section', section);
+            fixture.detectChanges();
+            return seen()[0];
+        };
+        const series = 'playlist-1\nseries';
+        everyCategory.mockResolvedValue([{ id: 1, name: 'DE | Krimi' }]);
+        expect(keptOn('series')).toBe(true);
+        await settle();
+        expect(every.foreignHidden(series)).toBe(1);
+        expect(keptOn('series')).toBe(true);
+
+        // None after all: the list does not go up while it is looked at. It
+        // is known from then on, at the next launch too.
+        const live = 'playlist-1\nlive';
+        everyCategory.mockResolvedValue([{ id: 1, name: 'FR | Info' }]);
+        expect(keptOn('live')).toBe(true);
+        await settle();
+        expect(every.foreignHidden(live)).toBe(0);
+        expect(keptOn('live')).toBe(true);
+        expect(keptOn('series')).toBe(true);
+        expect(keptOn('live')).toBe(false);
+        const nextLaunch = TestBed.runInInjectionContext(
+            () => new EveryXtreamCategoryService()
+        );
+        expect(nextLaunch.foreignHidden(live)).toBe(0);
+        expect(nextLaunch.foreignHidden(series)).toBe(1);
     });
 
     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {

@@ -1,9 +1,16 @@
-import { inject, Injectable, signal } from '@angular/core';
+import {
+    inject,
+    Injectable,
+    linkedSignal,
+    type Signal,
+    signal,
+} from '@angular/core';
 import {
     type DbCategoryType,
     XTREAM_DATA_SOURCE,
     type XtreamCategoryFromDb,
 } from '@iptvnator/portal/xtream/data-access';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
 
 /** Kept from one launch to the next: the last count of each list. */
 export const FOREIGN_HIDDEN_KEY = 'aurora:categories:foreign-hidden';
@@ -19,6 +26,12 @@ interface EveryCategory {
     readonly categories: readonly XtreamCategoryFromDb[];
     /** The column's own list when they were read; null once it changed. */
     readonly shown: object | null;
+}
+
+/** The list a column shows, and its last count; null before the first. */
+interface ForeignCount {
+    readonly key: string | null;
+    readonly count: number | null;
 }
 
 const TYPES: Readonly<Record<string, DbCategoryType | undefined>> = {
@@ -53,6 +66,7 @@ export class EveryXtreamCategoryService {
     private readonly dataSource = inject(XTREAM_DATA_SOURCE, {
         optional: true,
     });
+    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly lists = signal<ReadonlyMap<string, EveryCategory>>(
         new Map()
     );
@@ -117,9 +131,42 @@ export class EveryXtreamCategoryService {
         });
     }
 
-    /** « ⊘ 12 d'une autre langue »: the last count of this list. */
-    foreignHidden(key: string): number {
-        return this.foreign()[key] ?? 0;
+    /**
+     * « ⊘ 12 d'une autre langue »: the last count of this list; null before
+     * its first one, which is not none.
+     */
+    foreignHidden(key: string): number | null {
+        return this.foreign()[key] ?? null;
+    }
+
+    /**
+     * Whether a column keeps the height of that line from the first picture
+     * of the list it shows. 5-LIGNE-AUTRE-LANGUE-TOUTE-PREMIERE-FOIS-F6: at
+     * the very first opening of an account's list nothing had counted it, and
+     * the line pushed the list 33px down (25 Dec 2026). On the PC its base is
+     * about to say: kept meanwhile. None after all, the list stays where it
+     * is until the column shows another one: it never moves under the pointer.
+     */
+    keepsForeignPlace(
+        request: () => CategoryListRequest | null
+    ): Signal<boolean> {
+        return linkedSignal<ForeignCount, boolean>({
+            source: () => {
+                const key = request()?.key ?? null;
+                return { key, count: key ? this.foreignHidden(key) : null };
+            },
+            computation: ({ key, count }, before) => {
+                if (!key) return false;
+                if (count === null) {
+                    return this.runtime.supportsXtreamSqliteDataSource;
+                }
+                const stays =
+                    !!before?.value &&
+                    before.source.key === key &&
+                    !before.source.count;
+                return count > 0 || stays;
+            },
+        }).asReadonly();
     }
 
     keepForeignHidden(key: string, count: number): void {
@@ -148,7 +195,7 @@ function readForeignHidden(): Record<string, number> {
             localStorage.getItem(FOREIGN_HIDDEN_KEY) ?? '{}'
         );
         for (const [key, count] of Object.entries(kept ?? {})) {
-            if (Number.isInteger(count) && count > 0) counts[key] = count;
+            if (Number.isInteger(count) && count >= 0) counts[key] = count;
         }
     } catch {
         /* As on a first launch. */

@@ -456,10 +456,10 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
 
             // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the categories column dragged,
             // each pixel dropped the rows kept and drew the page anew (a frame
-            // of 38 to 69 ms). The cards stretch alone, and the browser holds
-            // the title at the top: jsdom has no scroll anchoring.
+            // of 38 to 69 ms). The cards stretch alone, less tall when they are
+            // narrower: the title at the top stays where it is all the same.
             await test.step('the categories column dragged keeps every card, and the title at the top', async () => {
-                const anchor = await halfHideRow(grid, 4);
+                const anchor = await halfHideRow(grid, 12);
                 // At rest the rows missing join, one by one: until the last.
                 let known = -1;
                 await expect
@@ -508,10 +508,33 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     const y = Math.round(
                         Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
                     );
-                    // Told, not judged here: the longest frame, until the
-                    // cards are read, once the column is let go.
-                    await page.evaluate(() => {
-                        const told = { last: 0, longest: 0, over: false };
+                    // How far the title at the top went, and, told only, the
+                    // longest frame: until the cards are read, once the column
+                    // is let go.
+                    await grid.evaluate((host, key) => {
+                        const told = {
+                            last: 0,
+                            longest: 0,
+                            moved: 0,
+                            over: false,
+                        };
+                        const list = host.querySelector(
+                            ':scope > .grid-list__grid'
+                        ) as Element;
+                        const card = [...list.children].find(
+                            (each) =>
+                                (each as HTMLElement).dataset[
+                                    'catalogFocusKey'
+                                ] === key
+                        ) as Element;
+                        const top = () => card.getBoundingClientRect().top;
+                        const start = top();
+                        // Told after the grid, whose own observer is older:
+                        // what the frame is about to show.
+                        new ResizeObserver(() => {
+                            const moved = Math.abs(top() - start);
+                            told.moved = Math.max(told.moved, moved);
+                        }).observe(list);
                         const each = (time: number) => {
                             const lasted = told.last ? time - told.last : 0;
                             told.longest = Math.max(told.longest, lasted);
@@ -520,7 +543,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                         };
                         requestAnimationFrame(each);
                         Object.assign(window, { dragFrames: told });
-                    });
+                    }, anchor.key);
                     await page.mouse.move(x, y);
                     await page.mouse.down();
                     await page.mouse.move(x + way, y, { steps: 40 });
@@ -537,12 +560,16 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     await page.evaluate(
                         () => new Promise((done) => setTimeout(done, 500))
                     );
-                    const longest = await page.evaluate(() => {
+                    const { longest, moved } = await page.evaluate(() => {
                         const { dragFrames } = window as unknown as {
-                            dragFrames: { longest: number; over: boolean };
+                            dragFrames: {
+                                longest: number;
+                                moved: number;
+                                over: boolean;
+                            };
                         };
                         dragFrames.over = true;
-                        return Math.round(dragFrames.longest);
+                        return dragFrames;
                     });
                     await frames(page);
                     await page.screenshot({
@@ -564,21 +591,22 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             ).droppedCards.cards
                     );
                     console.log(
-                        `SEEN column ${width}: ${JSON.stringify({ longest, before, now, dropped, known })}`
+                        `SEEN column ${width}: ${JSON.stringify({ longest, moved, before, now, dropped, known })}`
                     );
                     expect(now).toMatchObject({
                         key: anchor.key,
                         lineUnderHeader: true,
                     });
                     expect(dropped, 'cards dropped by the drag').toBe(0);
+                    expect(
+                        moved,
+                        'px the title went while dragged'
+                    ).toBeLessThanOrEqual(2);
+                    expect(
+                        Math.abs(now.fromLine - before.fromLine),
+                        'px the title is from its place'
+                    ).toBeLessThanOrEqual(2);
                 }
-                // Back at its first width: the title at the very place it was.
-                expect(
-                    Math.abs(
-                        (await titleAtTop(grid, anchor.key)).fromLine -
-                            before.fromLine
-                    )
-                ).toBeLessThanOrEqual(2);
             });
 
             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in

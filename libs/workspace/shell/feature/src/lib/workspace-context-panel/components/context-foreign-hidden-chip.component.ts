@@ -98,7 +98,7 @@ export class ContextForeignHiddenChipComponent {
     /** What the last read said, from the first image; see the service. */
     readonly count = computed(() => {
         const request = this.request();
-        return request ? this.every.foreignHidden(request.key) : 0;
+        return (request && this.every.foreignHidden(request.key)) ?? 0;
     });
 
     constructor() {

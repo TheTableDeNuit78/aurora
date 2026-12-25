@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 66f2e6b..5dfdd9a 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -384,7 +384,6 @@ export function createGridRows<T extends object>(
+     };
+     const onScroll = () => {
+         rest.moved();
+-        resizes.scrolled();
+         if (near() && layout()) {
+             // Moved, not put back at its place: the event of that comes too.
+             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
