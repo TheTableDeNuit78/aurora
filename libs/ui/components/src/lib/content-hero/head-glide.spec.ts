@@ -10,7 +10,8 @@ import {
  * ect »): what arrives after the click glides instead of jumping — each part
  * of the head from where it was seen to its new place, in 0.2 s; nothing with
  * less motion asked, nor on a resize. jsdom lays nothing out: each part says
- * its own `offsetTop`, and a fake ResizeObserver says when the head changed.
+ * its own `offsetTop`, and a fake ResizeObserver says when the head changed —
+ * and a first time once the page is laid out, as the browser's does.
  */
 
 class FakeResizeObserver {
@@ -40,8 +41,15 @@ function hero(width = 1200): HTMLElement & { width: number } {
     element.width = width;
     Object.defineProperty(element, 'clientWidth', {
         get: () => element.width,
+        configurable: true,
     });
     return element;
+}
+
+/** Starts the glide, and the page is laid out: the observer's first word. */
+function startLaidOut(glide: HeadGlide, frame: HTMLElement): void {
+    glide.start([frame]);
+    FakeResizeObserver.last?.changed();
 }
 
 function part(frame: HTMLElement, top: number): Part {
@@ -79,7 +87,7 @@ describe('HeadGlide (C145 d3)', () => {
             () => [title],
             () => false
         );
-        glide.start([frame]);
+        startLaidOut(glide, frame);
         expect(FakeResizeObserver.last?.watched).toEqual([frame]);
         expect(title.animate).not.toHaveBeenCalled();
 
@@ -102,15 +110,46 @@ describe('HeadGlide (C145 d3)', () => {
         expect(HEAD_GLIDE_MS).toBe(200);
     });
 
+    // 5-FICHE-GLISSEMENT-SANS-FORCER-F3: read while the page is being built,
+    // a place lays the whole page out, then once more for the picture.
+    it('reads no place while the page is being built, and glides nothing on its first layout', () => {
+        const frame = hero();
+        const read = jest.fn(() => 1200);
+        Object.defineProperty(frame, 'clientWidth', { get: read });
+        const title = part(frame, 306);
+        const glide = new HeadGlide(
+            frame,
+            () => [title],
+            () => false
+        );
+        glide.start([frame]);
+        expect(read).not.toHaveBeenCalled();
+
+        // The summary came before the first picture: never seen elsewhere.
+        title.top = 145;
+        FakeResizeObserver.last?.changed();
+        expect(read).toHaveBeenCalled();
+        expect(title.animate).not.toHaveBeenCalled();
+
+        // Started again on another head: its first layout glides nothing.
+        glide.start([frame]);
+        title.top = 200;
+        FakeResizeObserver.last?.changed();
+        expect(title.animate).not.toHaveBeenCalled();
+    });
+
     it('fades in a part that was not there before', () => {
         const frame = hero();
         const title = part(frame, 306);
         const parts: Part[] = [title];
-        new HeadGlide(
-            frame,
-            () => parts,
-            () => false
-        ).start([frame]);
+        startLaidOut(
+            new HeadGlide(
+                frame,
+                () => parts,
+                () => false
+            ),
+            frame
+        );
 
         const summary = part(frame, 260);
         parts.push(summary);
@@ -136,11 +175,14 @@ describe('HeadGlide (C145 d3)', () => {
         Object.defineProperty(buttons, 'offsetParent', {
             get: () => (shown ? frame : null),
         });
-        new HeadGlide(
-            frame,
-            () => [title, buttons],
-            () => false
-        ).start([frame]);
+        startLaidOut(
+            new HeadGlide(
+                frame,
+                () => [title, buttons],
+                () => false
+            ),
+            frame
+        );
 
         // The player opens: the row is emptied and has no box.
         shown = false;
@@ -170,11 +212,14 @@ describe('HeadGlide (C145 d3)', () => {
     it('leaves a part that did not move as it is', () => {
         const frame = hero();
         const buttons = part(frame, 520);
-        new HeadGlide(
-            frame,
-            () => [buttons],
-            () => false
-        ).start([frame]);
+        startLaidOut(
+            new HeadGlide(
+                frame,
+                () => [buttons],
+                () => false
+            ),
+            frame
+        );
         FakeResizeObserver.last?.changed();
         expect(buttons.animate).not.toHaveBeenCalled();
     });
@@ -182,11 +227,14 @@ describe('HeadGlide (C145 d3)', () => {
     it('does nothing when the system asks for less motion: the head jumps, as before', () => {
         const frame = hero();
         const title = part(frame, 306);
-        new HeadGlide(
-            frame,
-            () => [title],
-            () => true
-        ).start([frame]);
+        startLaidOut(
+            new HeadGlide(
+                frame,
+                () => [title],
+                () => true
+            ),
+            frame
+        );
         title.top = 145;
         FakeResizeObserver.last?.changed();
         expect(title.animate).not.toHaveBeenCalled();
@@ -195,11 +243,14 @@ describe('HeadGlide (C145 d3)', () => {
     it('does nothing when the width changed: a resize, not something that arrived', () => {
         const frame = hero(1200);
         const title = part(frame, 306);
-        new HeadGlide(
-            frame,
-            () => [title],
-            () => false
-        ).start([frame]);
+        startLaidOut(
+            new HeadGlide(
+                frame,
+                () => [title],
+                () => false
+            ),
+            frame
+        );
         frame.width = 900;
         title.top = 280;
         FakeResizeObserver.last?.changed();
@@ -217,11 +268,14 @@ describe('HeadGlide (C145 d3)', () => {
     it('starts a second glide where the first one has the part, never from its old place', () => {
         const frame = hero();
         const title = part(frame, 306);
-        new HeadGlide(
-            frame,
-            () => [title],
-            () => false
-        ).start([frame]);
+        startLaidOut(
+            new HeadGlide(
+                frame,
+                () => [title],
+                () => false
+            ),
+            frame
+        );
         title.top = 241;
         FakeResizeObserver.last?.changed();
 

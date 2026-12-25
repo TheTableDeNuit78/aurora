@@ -1,30 +1,63 @@
 {
- "source": "900ded6a1899fb2bea2fa8439cd5969987e3a1c3",
+ "source": "3ec453e7f58b61aee6b66f80f8cd89e3a894b20a",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "fiche-glissement.json",
+  "glissement-e2e.json"
  ],
  "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-retour-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-head-glide.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-retour-autre-langue.png",
-    "ab-panne.png"
-   ]
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-next-episode.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/ui/components/src/lib/content-hero/head-glide.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "fiche-glissement-1",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/head-glide.spec.ts"
+    ],
+    "tombe": "reads no place while the page is being built, and glides nothing on its first layout",
+    "dit": "les places lues pendant que la page se construit (la cause)"
+   },
+   {
+    "id": "fiche-glissement-2",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/head-glide.spec.ts"
+    ],
+    "tombe": "reads no place while the page is being built, and glides nothing on its first layout",
+    "dit": "la largeur lue d’avance : la page mise en place, et la première image glisse"
+   },
+   {
+    "id": "fiche-glissement-3",
+    "specs": [
+     "libs/ui/components/src/lib/content-hero/head-glide.spec.ts"
+    ],
+    "tombe": "reads no place while the page is being built, and glides nothing on its first layout",
+    "dit": "une fiche reprise glisse depuis les places de celle d’avant"
+   }
+  ],
+  "formes": [
+   "libs/ui/components/src/lib/content-hero/head-glide.spec.ts",
+   "libs/ui/components/src/lib/content-hero/head-glide.ts"
+  ]
  }
 }

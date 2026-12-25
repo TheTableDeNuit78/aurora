@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/content-hero/head-glide.ts b/libs/ui/components/src/lib/content-hero/head-glide.ts
+index 62a1672..71ec219 100644
+--- a/libs/ui/components/src/lib/content-hero/head-glide.ts
++++ b/libs/ui/components/src/lib/content-hero/head-glide.ts
+@@ -47,6 +47,7 @@ export class HeadGlide {
+     start(watched: readonly HTMLElement[]): void {
+         this.stop();
+         this.width = -1;
++        this.settle();
+         if (typeof ResizeObserver === 'undefined') return;
+         this.observer = new ResizeObserver(() => this.settle());
+         for (const element of watched) this.observer.observe(element);
