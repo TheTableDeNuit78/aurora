@@ -1,8 +1,8 @@
 {
- "source": "7e5aa601bc816f5b401882757824d74f80d463b9",
+ "source": "1377a8d683be075afffe478a7b4831eaeb730c53",
  "lots": [
   "commit",
-  "vitrine-avant.json"
+  "icones-menu.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
@@ -10,76 +10,32 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
   ],
   "fausses": [
    {
-    "id": "vitrine-avant-jamais",
+    "id": "icones-menu-au-clic",
     "specs": [
      "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
     ],
-    "tombe": "then makes Films’ and Séries’ showcases ready, once the three lists are read",
-    "dit": "la vitrine attend le clic, comme avant"
+    "tombe": "has read every icon’s drawing before the click: a page opened reads none",
+    "dit": "les icônes attendent le clic, comme avant"
    },
    {
-    "id": "vitrine-avant-sans-arret",
+    "id": "icones-menu-d-un-coup",
     "specs": [
      "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
     ],
-    "tombe": "stops a showcase at the click, and begins no other",
-    "dit": "le clic ne l’arrête plus"
+    "tombe": "reads the icons a few at a time, after the lists: a click stops them, the next page goes on",
+    "dit": "toutes d’un coup : un clic les attendrait"
    },
    {
-    "id": "vitrine-avant-titres",
+    "id": "icones-menu-redemandees",
     "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
     ],
-    "tombe": "opens its first visit on its titles, their five wide images loaded",
-    "dit": "ses titres ne sont pas gardés : le clic relit la base"
-   },
-   {
-    "id": "vitrine-avant-images",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-    ],
-    "tombe": "opens its first visit on its titles, their five wide images loaded",
-    "dit": "ses images attendent le clic"
-   },
-   {
-    "id": "vitrine-avant-texte",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-    ],
-    "tombe": "opens its first visit on its titles, their five wide images loaded",
-    "dit": "une autre image que celle montrée"
-   },
-   {
-    "id": "vitrine-avant-place",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-    ],
-    "tombe": "opens its first visit on its titles, their five wide images loaded",
-    "dit": "un titre sans image prend une place"
-   },
-   {
-    "id": "vitrine-avant-video",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-    ],
-    "tombe": "asks for nothing more once clicked, nor for an image beside a video",
-    "dit": "des images chargées pendant une vidéo"
-   },
-   {
-    "id": "vitrine-avant-rien",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts"
-    ],
-    "tombe": "leaves « nothing » heard before the click for the click to ask again",
-    "dit": "le « rien » d’une coupure reste toute la séance"
+    "tombe": "reads the icons a few at a time, after the lists: a click stops them, the next page goes on",
+    "dit": "les mêmes relues à chaque repos"
    }
   ],
   "formes": [

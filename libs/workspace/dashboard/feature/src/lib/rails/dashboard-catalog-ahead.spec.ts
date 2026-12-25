@@ -5,6 +5,7 @@ import {
     signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatIconRegistry } from '@angular/material/icon';
 import {
     NavigationCancel,
     NavigationEnd,
@@ -14,6 +15,7 @@ import {
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { announceContentLanguageChange } from '@iptvnator/services';
+import { AURORA_ICON_NAMES } from '@iptvnator/ui/icons';
 import { Subject } from 'rxjs';
 import { CatalogHeroAhead } from '../catalog-hero/catalog-hero-ahead';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
@@ -52,7 +54,7 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
     /** The page has nothing to do: what waits for it runs. */
     const rest = async (): Promise<void> => {
         TestBed.tick();
-        for (let turn = 0; turn < 15; turn++) {
+        for (let turn = 0; turn < 60; turn++) {
             idle.splice(0).forEach((run) => run());
             await Promise.resolve();
             await Promise.resolve();
@@ -177,6 +179,48 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
             'showcase mine vod',
             'showcase mine series',
         ]);
+    });
+
+    // 5-FILMS-1ER-CLIC-ICONES-DU-MENU-LUES-UNE-A-UNE-F3.
+    it('has read every icon’s drawing before the click: a page opened reads none', async () => {
+        const icons = TestBed.inject(MatIconRegistry);
+        const reads = jest.spyOn(Element.prototype, 'innerHTML', 'set');
+        try {
+            ready.set(true);
+            await rest();
+            expect(reads).toHaveBeenCalledTimes(AURORA_ICON_NAMES.length);
+            reads.mockClear();
+            AURORA_ICON_NAMES.forEach((name) =>
+                icons.getNamedSvgIcon(name).subscribe()
+            );
+            expect(reads).not.toHaveBeenCalled();
+        } finally {
+            reads.mockRestore();
+        }
+    });
+
+    it('reads the icons a few at a time, after the lists: a click stops them, the next page goes on', async () => {
+        const icons = TestBed.inject(MatIconRegistry);
+        const lookUp = icons.getNamedSvgIcon.bind(icons);
+        const asked: string[] = [];
+        jest.spyOn(icons, 'getNamedSvgIcon').mockImplementation((name) => {
+            if (asked.push(name) === 1) {
+                expect(readAhead.mock.calls).toEqual(ALL_THREE);
+                click();
+            }
+            return lookUp(name);
+        });
+        ready.set(true);
+        await rest();
+        expect(asked.length).toBeGreaterThan(0);
+        expect(asked.length).toBeLessThan(20);
+        expect(prepare).not.toHaveBeenCalled();
+
+        arrive();
+        jest.advanceTimersByTime(1000);
+        await rest();
+        expect(asked).toEqual(AURORA_ICON_NAMES);
+        expect(prepare).toHaveBeenCalledTimes(2);
     });
 
     it('stops a showcase at the click, and begins no other', async () => {
