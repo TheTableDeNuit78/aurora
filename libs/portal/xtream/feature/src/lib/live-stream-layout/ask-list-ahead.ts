@@ -26,8 +26,9 @@ export interface DirectNow {
 
 /**
  * 5-CHAINE-LISTE-DES-L-APPUI-F5: another channel's list is asked as the
- * mouse's button goes down on it, in the column, over the picture or in the
- * guide; the click, told once the button is released, finds it on its way
+ * mouse's button goes down on it, in the column, over the picture, in the
+ * guide or on the player's « previous channel »; the click, told once the
+ * button is released, finds it on its way
  * ({@link HlsListAhead}). Only when that click starts it at once: a channel
  * plays, so its account is this app's and nothing is asked first (« Compte
  * plein », whose count this list would change); no header is set for it
@@ -57,9 +58,11 @@ export function askListAhead(direct: DirectNow): void {
     const pressed = (event: PointerEvent): void => {
         if (event.button !== 0 || event.pointerType !== 'mouse') return;
         if (!(event.target instanceof Element)) return;
-        // The row's star, its version and its programme are buttons too.
+        // The row's star, its version and its programme are buttons too; the
+        // player's « previous channel » names its own.
         const button = event.target.closest('button');
-        if (button && !button.matches('.channel-content')) return;
+        if (button && !button.matches('.channel-content, [data-live-channel]'))
+            return;
         const id = event.target
             .closest('[data-live-channel]')
             ?.getAttribute('data-live-channel');

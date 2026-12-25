@@ -5,8 +5,19 @@
  */
 export const CATALOG_HEADER_BLOCK = '--catalog-header-block';
 
-/** The last header read: the next page's too, nearly always. */
+/** The two pages it heads. */
+export type CatalogHeaderPage = 'vod' | 'series';
+
+/** The last header read, on either page: one never opened starts with it. */
 let lastHeight = 0;
+
+/**
+ * Then each page starts with its own. With the other's, the way back that puts
+ * a title at its place (`catalog-top-title-return.ts`) wrote the right one in
+ * the frame that opens the page, all it holds restyled a second time
+ * (5-FILMS-RETOUR-EN-TETE-D-UNE-AUTRE-PAGE-F3).
+ */
+const pageHeights = new Map<CatalogHeaderPage, number>();
 
 /** Once this frame is drawn, half a second later at most. Returns its cancel. */
 function onceDrawn(run: () => void): () => void {
@@ -56,9 +67,11 @@ export function readCatalogHeaderLine(page: HTMLElement): void {
  * scroller holds a second time in the frame that opens Films or Series (505
  * elements, 10 ms, 5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5). And the
  * next page starts with it, before its first layout: nothing left to write.
+ * `page` says which one: each starts with its own last height.
  */
 export function watchCatalogHeaderLine(
     lead: HTMLElement,
+    page: CatalogHeaderPage,
     Observer: typeof ResizeObserver | undefined = globalThis.ResizeObserver
 ): () => void {
     const scroller = lead.parentElement;
@@ -73,15 +86,20 @@ export function watchCatalogHeaderLine(
     if (lead.closest('[data-rehearsal]')) {
         return () => undefined;
     }
-    if (lastHeight) {
-        writeLine(scroller, lastHeight);
+    const known = pageHeights.get(page) ?? lastHeight;
+    // Read on this very page already: that line stands.
+    if (known && !scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)) {
+        writeLine(scroller, known);
     }
     let cancel: (() => void) | undefined;
     const observer = new Observer(([entry]) => {
         const height =
             entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight;
         cancel?.();
-        cancel = onceDrawn(() => writeLine(scroller, height));
+        cancel = onceDrawn(() => {
+            pageHeights.set(page, height);
+            writeLine(scroller, height);
+        });
     });
     observer.observe(header, { box: 'border-box' });
     return () => {

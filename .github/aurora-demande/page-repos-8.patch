@@ -1,13 +1,12 @@
-diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
-index fab6ff9b..c3b9351e 100644
---- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
-+++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
-@@ -70,7 +70,7 @@ export function watchCatalogHeaderLine(
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 20dad5f7..b8beedb6 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -210,7 +210,6 @@ export async function rehearseGrid(
+     } catch {
+         // Nobody waits for it.
      }
-     // A page drawn ahead of the click (`grid-rehearsal.ts`) is as wide as its
-     // box, and its header as tall: no next page may start with that height.
--    if (lead.closest('[data-rehearsal]')) {
-+    if (!lead) {
-         return () => undefined;
-     }
-     if (lastHeight) {
+-    clicks.unsubscribe();
+     // Its box leaves the page with it.
+     films?.destroy();
+     environmentInjector.destroy();

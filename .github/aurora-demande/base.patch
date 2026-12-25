@@ -1,5 +1,5 @@
 diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
-index d0439f0e..b3d008b6 100644
+index 96642579..006bb813 100644
 --- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
 +++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
 @@ -105,18 +105,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
@@ -15,17 +15,17 @@ index d0439f0e..b3d008b6 100644
 -        box.append(ahead.scroller);
 -        FakeObserver.last = null;
 -        expect(() =>
--            watchCatalogHeaderLine(ahead.lead, Observer)()
+-            watchCatalogHeaderLine(ahead.lead, 'vod', Observer)()
 -        ).not.toThrow();
 -        expect(FakeObserver.last).toBeNull();
      });
  
-     it('waits for the browser’s idle moment, half a second at most', () => {
+     // 5-FILMS-RETOUR-EN-TETE-D-UNE-AUTRE-PAGE-F3
 diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
-index fab6ff9b..54cc8716 100644
+index 5f9ea464..2e288e17 100644
 --- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
 +++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
-@@ -68,11 +68,6 @@ export function watchCatalogHeaderLine(
+@@ -81,11 +81,6 @@ export function watchCatalogHeaderLine(
      if (!scroller || !header || !Observer) {
          return () => undefined;
      }
@@ -34,9 +34,9 @@ index fab6ff9b..54cc8716 100644
 -    if (lead.closest('[data-rehearsal]')) {
 -        return () => undefined;
 -    }
-     if (lastHeight) {
-         writeLine(scroller, lastHeight);
-     }
+     const known = pageHeights.get(page) ?? lastHeight;
+     // Read on this very page already: that line stands.
+     if (known && !scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)) {
 diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
 index 6650d152..27e22104 100644
 --- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
@@ -110,7 +110,7 @@ index 898c0f80..9fa6306f 100644
          ].join('|');
      }
 diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
-index fb9a07ee..c4797197 100644
+index 2940f626..c4797197 100644
 --- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
 @@ -1,38 +1,23 @@
@@ -228,7 +228,7 @@ index fb9a07ee..c4797197 100644
              // No picture is asked of anyone.
              expect(pictures.length).toBeGreaterThan(0);
              expect(pictures.filter((src) => !/^data:/.test(src))).toEqual([]);
-@@ -132,37 +101,16 @@ describe("Films' page drawn once before the first click", () => {
+@@ -132,45 +101,18 @@ describe("Films' page drawn once before the first click", () => {
          ]);
      });
  
@@ -251,27 +251,35 @@ index fb9a07ee..c4797197 100644
 -
 -    it('leaves the page as soon as he clicks, before the one he asked for', async () => {
 -        const clicks = TestBed.inject(Router).events as Subject<RouterEvent>;
--        const boxes: number[] = [];
--        const count = () =>
--            boxes.push(document.querySelectorAll('[data-rehearsal]').length);
+-        const boxes: Element[][] = [];
+-        const look = () =>
+-            boxes.push(
+-                Array.from(document.querySelectorAll('[data-rehearsal]'))
+-            );
 +    it('stops as soon as the page has a grid of its own', async () => {
 +        let moments = 0;
          await rehearseGrid(TestBed.inject(Injector), async () => {
--            count();
+-            look();
 -            if (boxes.length === 2) {
 -                clicks.next(new NavigationStart(1, '/workspace'));
--                count();
+-                look();
 +            moments += 1;
 +            if (moments === 2) {
 +                document.body.append(document.createElement('app-grid-list'));
              }
          });
  
--        expect(boxes).toEqual([0, 1, 0]);
+-        expect(boxes.map((found) => found.length)).toEqual([0, 1, 0]);
 +        expect(moments).toBe(2);
          expect(cardsMade()).toHaveLength(1);
          expect(cards()).toEqual([]);
+-        // Nothing of it follows his next clicks: the box would stay in memory.
+-        const removed = jest.spyOn(boxes[1][0], 'remove');
+-        clicks.next(new NavigationStart(2, '/workspace'));
+-        expect(removed).not.toHaveBeenCalled();
      });
+ 
+     it('drops whatever goes wrong, its box taken away', async () => {
 diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
 index 20dad5f7..94e51977 100644
 --- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts

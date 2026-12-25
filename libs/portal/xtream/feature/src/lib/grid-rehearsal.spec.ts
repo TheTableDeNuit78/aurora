@@ -151,20 +151,26 @@ describe("Films' page drawn once before the first click", () => {
 
     it('leaves the page as soon as he clicks, before the one he asked for', async () => {
         const clicks = TestBed.inject(Router).events as Subject<RouterEvent>;
-        const boxes: number[] = [];
-        const count = () =>
-            boxes.push(document.querySelectorAll('[data-rehearsal]').length);
+        const boxes: Element[][] = [];
+        const look = () =>
+            boxes.push(
+                Array.from(document.querySelectorAll('[data-rehearsal]'))
+            );
         await rehearseGrid(TestBed.inject(Injector), async () => {
-            count();
+            look();
             if (boxes.length === 2) {
                 clicks.next(new NavigationStart(1, '/workspace'));
-                count();
+                look();
             }
         });
 
-        expect(boxes).toEqual([0, 1, 0]);
+        expect(boxes.map((found) => found.length)).toEqual([0, 1, 0]);
         expect(cardsMade()).toHaveLength(1);
         expect(cards()).toEqual([]);
+        // Nothing of it follows his next clicks: the box would stay in memory.
+        const removed = jest.spyOn(boxes[1][0], 'remove');
+        clicks.next(new NavigationStart(2, '/workspace'));
+        expect(removed).not.toHaveBeenCalled();
     });
 
     it('drops whatever goes wrong, its box taken away', async () => {
