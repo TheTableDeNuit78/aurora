@@ -4,7 +4,7 @@ import {
     XtreamApiService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { DownloadsService } from '@iptvnator/services';
+import { DownloadsService, NetworkStatusService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
 import {
     LIVE_FAILED_ANSWER_MS,
@@ -34,6 +34,8 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
     const currentPlaylist = signal<{ id: string } | null>({ id: 'p1' });
     const refused = new Map<string, number | null>();
     const answeredAt = new Map<string, number>();
+    const silentAt = new Map<string, number>();
+    const offlineSince = signal<number | null>(null);
     const getAccountInfo = jest.fn(async () => {
         if (userInfo instanceof Error) throw userInfo;
         return { user_info: userInfo };
@@ -43,6 +45,7 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
             { provide: XtreamStore, useValue: { currentPlaylist } },
             { provide: XtreamApiService, useValue: { getAccountInfo } },
             { provide: DownloadsService, useValue: { downloads: () => [] } },
+            { provide: NetworkStatusService, useValue: { offlineSince } },
             {
                 provide: PlayingStreamsService,
                 useValue: {
@@ -52,6 +55,7 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
                     stoppedWithin: () => [],
                     answeredWithin: () => [],
                     answeredAt: (url: string) => answeredAt.get(url),
+                    silences: { at: (url: string) => silentAt.get(url) },
                 },
             },
         ],
@@ -66,6 +70,8 @@ function setup(userInfo: unknown = { active_cons: '0', max_connections: '1' }) {
         currentPlaylist,
         refused,
         answeredAt,
+        silentAt,
+        offlineSince,
         getAccountInfo,
     };
 }
@@ -200,12 +206,21 @@ describe('What Direct remembers of the channels he started', () => {
         expect(direct().failed(7)).toBe(true);
     });
 
-    it('only a fresh answer of the server belongs to this failure', () => {
-        const { starts, answeredAt } = setup();
+    it('only a fresh answer of the server, or a fresh silence, belongs to this failure', () => {
+        const { starts, answeredAt, silentAt, offlineSince } = setup();
         expect(starts.answeredNow(URL_7)).toBe(false);
+        expect(starts.silentNow(URL_7)).toBe(false);
         answeredAt.set(URL_7, Date.now());
         expect(starts.answeredNow(URL_7)).toBe(true);
+        expect(starts.silentNow(URL_7)).toBe(false);
+        silentAt.set(URL_7, Date.now());
+        expect(starts.silentNow(URL_7)).toBe(true);
+        // Without the Internet, nothing says anything.
+        offlineSince.set(Date.now());
+        expect(starts.silentNow(URL_7)).toBe(false);
+        offlineSince.set(null);
         jest.advanceTimersByTime(LIVE_FAILED_ANSWER_MS);
         expect(starts.answeredNow(URL_7)).toBe(false);
+        expect(starts.silentNow(URL_7)).toBe(false);
     });
 });

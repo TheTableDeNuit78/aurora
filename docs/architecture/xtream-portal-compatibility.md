@@ -952,9 +952,12 @@ same credential encoding and provider-subpath URL builder as the initial URL;
 no URL string replacement, manifest preflight, stream download, or API probe is
 introduced. Unknown/empty formats and manual HLS/TS have no alternative.
 
-`WebPlayerLiveAutoFormat` may consume that alternative once per mounted logical
-live session, in the same selected web player, after an owned terminal network
-diagnostic with HTTP 4xx/5xx, before the native video element reports `playing`.
+`WebPlayerLiveAutoFormat` may consume that alternative once per TS address in a
+mounted logical live session, in the same selected web player, after an owned
+terminal network diagnostic with HTTP 4xx/5xx, before the native video element
+reports `playing`. Another version of the channel, tried under the same tile,
+has a TS address of its own and gets its own attempt, whether the version before
+it failed or played; no address is tried twice, so versions cannot loop.
 A successful manifest is not playback. HLS key/media/unknown-stage failures,
 DRM payloads, content-info VOD/episodes, and catch-up are excluded. Generic
 network failures, status zero, cancellation, timeouts without an HTTP response,
@@ -970,8 +973,9 @@ the separate portal-API host-connectivity guard. Recovery recommendations still
 require a user action and never auto-switch engines. No settings or playlist
 cache is changed. A TS failure displays normal recovery actions; Retry repeats
 TS without rearming the automatic attempt. Changing the actual logical channel
-or playlist, or mounting a new host, creates a new session; same-session metadata
-or provider-source refresh does not rearm it. Same-channel replay and metadata
+or playlist, or mounting a new host, creates a new session; a same-session
+metadata or provider-source refresh that keeps the TS address does not rearm it.
+Same-channel replay and metadata
 refresh preserve the chosen TS while the candidate URLs, headers and mode stay
 the same; an actual transport/provider change discards that selection. This deliberately avoids a sticky
 playlist preference and reevaluates advertised formats on the next channel.
@@ -990,6 +994,19 @@ Synthetic regression media lives in the mock's `live-fallback:live-fallback`
 account: HLS manifest 200 plus segment 403, manifest 403, a playable local
 H.264/AAC TS alternative, a failing TS alternative, and a delayed HLS segment.
 Tests assert actual video progress and the number of concrete TS requests.
+
+### A channel that sends nothing
+
+A server may accept a live request and then send nothing. hls.js skips such a
+segment as a hole for as long as the playlist moves on, and mpegts.js waits for
+ever, so neither engine reports a failure. `SilentStream`
+(`libs/ui/playback/src/lib/web-video-support/silent-stream.ts`) watches both
+until the first picture of a live channel. After 12 s without a byte when the
+host's `anotherVersion` input says another version of the channel may follow,
+25 s otherwise, it stops the engine and reports a network timeout, which takes
+the ordinary failure path. Playlist refreshes are not a sign of life; an HTTP
+refusal is, because its retries belong to hls.js. Time in pause does not count.
+Films and episodes are not watched.
 
 If stored Xtream playback credentials contain an invalid server URL or blank
 username/password, stream URL construction returns an empty URL instead of

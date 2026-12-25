@@ -104,6 +104,7 @@ export class StubWebPlayerViewComponent {
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
     readonly playbackReconnecting = output<void>();
     readonly accountInUse = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
     readonly pausedByAurora = jest.fn(() => false);

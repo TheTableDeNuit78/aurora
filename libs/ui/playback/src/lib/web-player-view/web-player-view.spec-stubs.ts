@@ -37,6 +37,8 @@ export class StubHtmlVideoPlayerComponent {
     readonly placeAwaited = input(false);
     /** 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8: before the engine's tries. */
     readonly askPlace = input<(() => Promise<unknown>) | null>(null);
+    /** DEFAUT-CHAINE-MUETTE-SANS-RELEVE: asked of a channel that is silent. */
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     /** Handed as a function; `startTime()` is what it answers now. */
     readonly startsAt = input<() => number>(() => 0, { alias: 'startTime' });
     readonly startTime = (): number => this.startsAt()();

@@ -131,6 +131,40 @@ describe('PortalDetailShellComponent', () => {
         expect(shell.classList).not.toContain('shell-host--pointer-focus');
     });
 
+    // DEFAUT-TEL-FICHE-LISERE-VIOLET: on a phone, a page reloaded on its sheet
+    // drew the ring around it until the first touch.
+    it.each([
+        { opened: 'by a page load, nothing touched', touched: false },
+        { opened: 'by a key', touched: true },
+    ])('rings a sheet opened $opened: $touched', async ({ touched }) => {
+        fixture.destroy();
+        const matches = Element.prototype.matches;
+        const spy = jest
+            .spyOn(Element.prototype, 'matches')
+            .mockImplementation(function (this: Element, selector: string) {
+                return selector === ':focus-visible'
+                    ? this === document.activeElement
+                    : matches.call(this, selector);
+            });
+        Object.defineProperty(navigator, 'userActivation', {
+            configurable: true,
+            value: { hasBeenActive: touched },
+        });
+        try {
+            fixture = TestBed.createComponent(HostComponent);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const shell = requiredQuery('app-portal-detail-shell');
+            expect(document.activeElement).toBe(shell);
+            expect(shell.classList.contains('shell-host--pointer-focus')).toBe(
+                !touched
+            );
+        } finally {
+            Reflect.deleteProperty(navigator, 'userActivation');
+            spy.mockRestore();
+        }
+    });
+
     it('switches an already keyboard-focused shell to pointer focus on a primary press', () => {
         const shell = requiredQuery('app-portal-detail-shell');
         jest.spyOn(shell, 'matches').mockImplementation(
