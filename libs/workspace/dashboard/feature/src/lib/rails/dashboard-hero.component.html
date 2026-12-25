@@ -58,30 +58,16 @@
                     >
                         <span class="hero__backdrop-fallback"></span>
                         @if (slide.backdropUrl; as backdropUrl) {
-                            <!-- Films and Series opened again: the first
-                             title's image as the last visit drew it, nothing
-                             to decode (dashboard-hero-still.ts). -->
-                            @if (slide.still; as still) {
-                                <div
-                                    class="hero__backdrop-image"
-                                    [libDashboardHeroStill]="still"
-                                ></div>
-                            } @else {
-                                <img
-                                    class="hero__backdrop-image"
-                                    [src]="backdropUrl"
-                                    alt=""
-                                    decoding="async"
-                                    [attr.loading]="
-                                        $index === activeIndex()
-                                            ? 'eager'
-                                            : 'lazy'
-                                    "
-                                    (error)="
-                                        presenter.markImageFailed(backdropUrl)
-                                    "
-                                />
-                            }
+                            <img
+                                class="hero__backdrop-image"
+                                [src]="backdropUrl"
+                                alt=""
+                                decoding="async"
+                                [attr.loading]="
+                                    $index === activeIndex() ? 'eager' : 'lazy'
+                                "
+                                (error)="presenter.markImageFailed(backdropUrl)"
+                            />
                             <!-- C261: the title's second image (Films and Series),
                              over the first with its framing and its slow zoom,
                              faded in at half time. The image only once

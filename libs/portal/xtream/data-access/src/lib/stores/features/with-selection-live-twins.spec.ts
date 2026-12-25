@@ -125,19 +125,29 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
         };
         let idleQueue: Idle[];
         let reads: number;
-        /** A category read again is its count made again. */
+        /**
+         * A category read again is its count made again; a guide's id, the
+         * header's « avec programme ». Only « CANAL+ 4K » (8) has one: its
+         * line, or the line of its HD (9), which it lends it to.
+         */
         const watched = () =>
             channels.map((row) => {
-                const read = (key: 'title' | 'category_id') => ({
+                const read = (value: string | null) => ({
                     enumerable: true,
                     get: () => {
                         reads += 1;
-                        return row[key];
+                        return value;
                     },
                 });
                 return Object.defineProperties(
                     { ...row },
-                    { title: read('title'), category_id: read('category_id') }
+                    {
+                        title: read(row.title),
+                        category_id: read(row.category_id),
+                        epg_channel_id: read(
+                            row.xtream_id === 8 ? 'Canal.fr' : null
+                        ),
+                    }
                 );
             });
         const runIdle = () => {
@@ -152,6 +162,7 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
                 root: ids(root),
                 counts: [...store.getCategoryItemCounts()],
                 apart: [...accountCountriesApart(root)],
+                guided: store.liveGuideCount(),
             };
         };
 
@@ -168,15 +179,23 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
             patchState(store, { liveStreams: watched() });
             const cold = open();
             expect(reads).toBeGreaterThan(0);
+            expect(cold.guided).toBe(1);
+            // Direct left for Films, then opened again: nothing is counted anew
+            // (5-DIRECT-EN-TETE-RECOMPTE-F5).
+            store.setSelectedContentType('vod');
+            reads = 0;
+            expect(open()).toEqual(cold);
+            expect(reads).toBe(0);
 
             store.setSelectedContentType('vod');
             patchState(store, { liveStreams: watched() });
             readChannelNamesAhead(store.liveStreams());
             TestBed.tick();
             runIdle();
-            // The names are read: the counts and the countries come next.
+            // The names are read: the counts, the countries and the guides
+            // come next.
             TestBed.tick();
-            expect(idleQueue).toHaveLength(2);
+            expect(idleQueue).toHaveLength(3);
             runIdle();
             reads = 0;
             expect(open()).toEqual(cold);
@@ -188,7 +207,7 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
             readChannelNamesAhead(store.liveStreams());
             runIdle();
             TestBed.tick();
-            expect(idleQueue).toHaveLength(2);
+            expect(idleQueue).toHaveLength(3);
             patchState(store, { liveStreams: watched() });
             reads = 0;
             runIdle();

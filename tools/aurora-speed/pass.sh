@@ -6,7 +6,6 @@
 # the player's gestures play a film; Hugo's provider has one place, it stays his). Refused: exit 4, nothing opens.
 # SPEED_BEFORE_EXE: a script of this folder, given the pass's copy of the profile just before the exe opens (window 4, 22 Dec 2026: the downloads go
 # into that copy). Refused: exit 4, nothing opens.
-# SPEED_INTRO=1: the app's intro is played before every probe, as before (window 7, 25 Dec 2026; « The app's intro », below).
 # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
@@ -147,32 +146,12 @@ PW=$(cygpath -w "$PROFIL")
 if [ -n "${SPEED_BEFORE_EXE:-}" ]; then
     node "$HERE/$SPEED_BEFORE_EXE" "$PROFIL" || exit 4
 fi
-# The app's intro (window 7, 25 Dec 2026, 5-MESURE-INTRO-SAUTEE-F7; Hugo at 00:33: « pour les freins actuel et ceux que vous trouvez si vous avez
-# des solutions ect code les »): these probes wait for its end, then 4 s more, and time none of it: about 2.6 s a launch for nothing. The switch
-# makes navigator.webdriver true, read in one place of the app: the gate of its intro (intro-gate.ts). Never for what times the start itself
-# (measure.cjs, the first loading, Movies' big picture, the first click), nor for a probe that is not named here: they keep it.
-INTRO=""
-if [ "${SPEED_INTRO:-0}" != 1 ]; then
-    case "${SPEED_PROBE:-}" in
-        measure-gestes.cjs | measure-direct-guide.cjs | measure-listes.cjs | measure-m3u.cjs | measure-chaine.cjs | measure-lecteur.cjs | \
-            measure-programmes.cjs | measure-defile.cjs | measure-fiches-rouvertes.cjs | gestures-f4/*.cjs | gestures-f6/*.cjs)
-            INTRO=" --enable-automation"
-            echo "passage $N : sans l'intro de l'app (SPEED_INTRO=1 : la garder)"
-            ;;
-    esac
-fi
 EW=$(cygpath -w "$E")
-# The exe at the priority of Hugo's own (window 1, 25 Dec 2026, 5-MESURES-APP-EN-PRIORITE-BASSE-F1): every command of a window goes below normal
-# (priorite-basse.sh) and its children inherit it, the exe's main process with them — the base, the answers to the page —, on a par with the small
-# commands of eight windows; Chromium raises only the page and the GPU. Double-clicked, his is at normal. PASS_BASSE=1: the old way, to compare.
-CLASSE=()
-BASSE=$(nice 2>/dev/null)
-if [ "${PASS_BASSE:-0}" != 1 ] && [[ $BASSE =~ ^[1-9][0-9]*$ ]]; then CLASSE=(nice -n "-$BASSE"); fi
 (
-    "${CLASSE[@]}" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
+    powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
-        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
+        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
     echo "code $?"
 ) > "$OUT/exe-$N.txt" 2>&1 &
 EXE=$!
