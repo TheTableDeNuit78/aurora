@@ -25,9 +25,7 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
  * selectors inside the host; the host itself when empty). A change of
  * `layoutSlideRecordOn`, and a resize of the host or a target, only records
  * where the targets are, so the next slide starts from where they are
- * really drawn. Positions are `offsetLeft` values, which ignore transforms;
- * recording them never lays the page out: the ResizeObserver reads them once
- * the browser has, in the same frame.
+ * really drawn. Positions are `offsetLeft` values, which ignore transforms.
  * Under `prefers-reduced-motion` the change stays an instant jump.
  * Contract: docs/architecture/workspace-shell.md ("Layout slides").
  */
@@ -53,23 +51,21 @@ export class LayoutSlideDirective {
                 const key = this.appLayoutSlide();
                 this.layoutSlideRecordOn();
                 const targets = this.targets();
-                const sliding = initialized && key !== previousKey;
-                if (sliding) this.slide(targets);
+                if (initialized && key !== previousKey) {
+                    this.slide(targets);
+                } else {
+                    this.record(targets);
+                }
                 previousKey = key;
                 initialized = true;
                 if (typeof ResizeObserver === 'undefined') {
-                    if (!sliding) this.record(targets);
                     return;
                 }
                 resizeObserver ??= new ResizeObserver(() =>
                     this.record(this.targets())
                 );
                 const next = [this.host.nativeElement, ...targets];
-                // An element observed anew is reported in the next frame,
-                // after its layout and before its paint, whatever its size
-                // was: a record costs nothing there. Reading `offsetLeft`
-                // here had the whole page laid out at the launch.
-                if (!sliding || !sameElements(observed, next)) {
+                if (!sameElements(observed, next)) {
                     resizeObserver.disconnect();
                     next.forEach((element) => resizeObserver?.observe(element));
                     observed = next;

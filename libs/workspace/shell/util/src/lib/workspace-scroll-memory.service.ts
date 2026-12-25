@@ -86,8 +86,6 @@ export class WorkspaceScrollMemoryService {
     private lastId = 0;
     private popstate = false;
     private restoredId = 0;
-    /** The scroller that was there when this navigation started. */
-    private scrollerBefore: HTMLElement | null = null;
     /** The phone app's: the place kept with the entry being shown. */
     private entryPlace: WorkspaceScrollPosition | null = null;
     private restoring: Restore | null = null;
@@ -119,7 +117,6 @@ export class WorkspaceScrollMemoryService {
             if (event instanceof NavigationStart) {
                 this.restoring?.stop();
                 const element = container();
-                this.scrollerBefore = element;
                 if (element) this.remember(this.lastId, snapshot(element));
                 this.popstate = event.navigationTrigger === 'popstate';
                 this.restoredId = event.restoredState?.navigationId ?? 0;
@@ -142,16 +139,10 @@ export class WorkspaceScrollMemoryService {
                     this.restoring = restore(container, saved, wait, () => {
                         this.restoring = null;
                     });
-                } else if (
-                    element &&
-                    element === this.scrollerBefore &&
-                    !this.popstate
-                ) {
+                } else if (element && !this.popstate) {
                     // A new visit opens at the top, as the window's own
                     // restoration does: never where another page left the
-                    // shared scroller. One made since the navigation started
-                    // (the launch) is at its top already: writing it there
-                    // had the page laid out before its first picture.
+                    // shared scroller.
                     element.scrollTop = 0;
                 }
             }

@@ -310,13 +310,14 @@ export class DashboardHeroSlidesPresenter {
         });
 
         if (this.decodeFirst) {
-            // Each place's first wide image that has not failed, decoded
-            // apart; a failed one hands the decode to the next (#11).
+            // Each place's best wide image that has not failed, decoded
+            // apart, and that one only; a failed one hands the decode to the
+            // next (#11). Each title decoded two, and showed one of them.
             effect(() => {
                 const failed = this.failedImages();
                 const urls = this.sources()
                     .map((source) =>
-                        this.wideCandidates(
+                        this.wideImages(
                             source.item,
                             this.extrasFor(source.item)
                         ).find((url) => !failed[url])
@@ -349,9 +350,14 @@ export class DashboardHeroSlidesPresenter {
         });
     }
 
+    /**
+     * The home page shows a wide image at once, and switches to the one with
+     * no text when it is decoded. Films and Series ask for it in the order
+     * of their places (the constructor's effect).
+     */
     private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
         const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        if (textless) {
+        if (textless && !this.decodeFirst) {
             this.images.prepare(textless);
         }
     }
@@ -423,7 +429,7 @@ export class DashboardHeroSlidesPresenter {
             return 'ready';
         }
         const failed = this.failedImages();
-        const urls = this.wideCandidates(item, extras);
+        const urls = this.wideImages(item, extras);
         // Its wide image still decoding apart, or TMDB yet to answer: it
         // keeps its place, off screen.
         if (
@@ -433,11 +439,19 @@ export class DashboardHeroSlidesPresenter {
         ) {
             return 'pending';
         }
-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        const known = textless ? [textless, ...urls] : urls;
-        return known.length > 0 && known.every((url) => failed[url])
+        return urls.length > 0 && urls.every((url) => failed[url])
             ? 'broken'
             : 'none';
+    }
+
+    /** Every wide image of a title, in Hugo's order: the one with no text first. */
+    private wideImages(
+        item: PortalActivityItem,
+        extras: DashboardHeroTmdbExtras | null
+    ): string[] {
+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+        const others = this.wideCandidates(item, extras);
+        return textless ? [textless, ...others] : others;
     }
 
     /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */

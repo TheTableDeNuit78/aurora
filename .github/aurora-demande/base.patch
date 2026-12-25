@@ -1,228 +1,170 @@
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts
-index a0263ff6..4c8da497 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts
-@@ -37,36 +37,21 @@ describe('LayoutSlideDirective', () => {
-     let left: number;
-     let animations: FakeAnimation[];
-     let reducedMotion: boolean;
--    /** How many times a position was read: each read may lay the page out. */
--    let reads: number;
-     const originalMatchMedia = window.matchMedia;
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+index 00b40007..9ffc57a9 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+@@ -360,33 +360,23 @@ describe('DashboardHeroSlidesPresenter', () => {
  
-     beforeEach(() => {
-         left = 60;
-         animations = [];
-         reducedMotion = false;
--        reads = 0;
-         window.matchMedia = ((query: string) => ({
-             matches: reducedMotion && query.includes('reduce'),
-         })) as unknown as typeof window.matchMedia;
- 
--        create();
--        render();
--    });
--
--    afterEach(() => {
--        window.matchMedia = originalMatchMedia;
--    });
--
--    function create(): void {
-         fixture = TestBed.createComponent(HostComponent);
-         target = fixture.nativeElement.querySelector('.target');
-         Object.defineProperty(target, 'offsetLeft', {
-             configurable: true,
--            get: () => {
--                reads++;
--                return left;
--            },
-+            get: () => left,
-         });
-         target.animate = ((
-             keyframes: Keyframe[],
-@@ -88,7 +73,12 @@ describe('LayoutSlideDirective', () => {
-             animations.push(animation);
-             return animation;
-         }) as unknown as HTMLElement['animate'];
--    }
-+        render();
-+    });
-+
-+    afterEach(() => {
-+        window.matchMedia = originalMatchMedia;
-+    });
- 
-     function render(): void {
-         fixture.detectChanges();
-@@ -134,59 +124,6 @@ describe('LayoutSlideDirective', () => {
-         });
-     });
- 
--    // 5-LANCEMENT-MISES-EN-PAGE-FORCEES-F4: the shell's first render laid the
--    // whole page out to read where its header stood.
--    it('has the browser say where the targets are, and lays nothing out to record them', () => {
--        const original = globalThis.ResizeObserver;
--        const observed = new Set<Element>();
--        /** A frame: what was observed anew since the last one is reported. */
--        let frame: () => void = () => undefined;
--        globalThis.ResizeObserver = class implements ResizeObserver {
--            constructor(callback: ResizeObserverCallback) {
--                frame = () => {
--                    if (observed.size === 0) return;
--                    observed.clear();
--                    callback([], this);
--                };
--            }
--            observe(element: Element): void {
--                observed.add(element);
--            }
--            unobserve(element: Element): void {
--                observed.delete(element);
--            }
--            disconnect(): void {
--                observed.clear();
--            }
--        };
--        try {
--            create();
--            reads = 0;
--            render();
--            expect(reads).toBe(0);
--            frame();
--            expect(reads).toBe(1);
--
--            // Moved by something else than the slide: recorded the same way.
--            left = 120;
--            reads = 0;
--            fixture.componentInstance.recordKey.set(1);
--            render();
--            expect(reads).toBe(0);
--            frame();
--
--            left = 80;
--            fixture.componentInstance.slideKey.set('single-pane');
--            render();
--            expect(animations).toHaveLength(1);
--            expect(animations[0].keyframes[0]).toEqual({
--                transform: 'translateX(40px)',
--            });
--        } finally {
--            globalThis.ResizeObserver = original;
--        }
--    });
--
-     it('keeps a finished slide from clearing a newer one', () => {
-         left = 383;
-         fixture.componentInstance.slideKey.set('single-pane');
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
-index 82d150ee..823d1c50 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
-@@ -25,9 +25,7 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
-  * selectors inside the host; the host itself when empty). A change of
-  * `layoutSlideRecordOn`, and a resize of the host or a target, only records
-  * where the targets are, so the next slide starts from where they are
-- * really drawn. Positions are `offsetLeft` values, which ignore transforms;
-- * recording them never lays the page out: the ResizeObserver reads them once
-- * the browser has, in the same frame.
-+ * really drawn. Positions are `offsetLeft` values, which ignore transforms.
-  * Under `prefers-reduced-motion` the change stays an instant jump.
-  * Contract: docs/architecture/workspace-shell.md ("Layout slides").
-  */
-@@ -53,23 +51,21 @@ export class LayoutSlideDirective {
-                 const key = this.appLayoutSlide();
-                 this.layoutSlideRecordOn();
-                 const targets = this.targets();
--                const sliding = initialized && key !== previousKey;
--                if (sliding) this.slide(targets);
-+                if (initialized && key !== previousKey) {
-+                    this.slide(targets);
-+                } else {
-+                    this.record(targets);
-+                }
-                 previousKey = key;
-                 initialized = true;
-                 if (typeof ResizeObserver === 'undefined') {
--                    if (!sliding) this.record(targets);
-                     return;
-                 }
-                 resizeObserver ??= new ResizeObserver(() =>
-                     this.record(this.targets())
+             // 5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4: TMDB's
+             // answers were asked for again at each visit.
+-            // 5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4: each title
+-            // decoded two wide images, ten of 33 MB for five titles, and
+-            // showed one of them.
+-            it('opened again, decodes at once what TMDB already answered, asking nothing: one wide image a title, the next only when it fails', async () => {
+-                const { done, failed } = pending();
++            it('opened again, decodes at once what TMDB already answered, asking nothing', async () => {
++                const { done } = pending();
+                 tmdbEnabled.set(true);
+-                const answer = (id: number, titled = true) => ({
+-                    backdropUrl: titled
+-                        ? `https://tmdb/titled-${id}.jpg`
+-                        : null,
+-                    textlessBackdropUrl: `https://tmdb/textless-${id}.jpg`,
++                const answer = {
++                    backdropUrl: 'https://tmdb/titled.jpg',
++                    textlessBackdropUrl: 'https://tmdb/textless.jpg',
+                     rating: null,
+                     genres: [],
+                     overview: null,
+                     year: null,
+-                });
+-                tmdbAnswers.set('en-US//Film 1', answer(1));
++                };
++                tmdbAnswers.set('en-US//Film 1', answer);
+                 tmdbAnswers.set('en-US//Film 2', null);
+-                tmdbAnswers.set('en-US//Film 4', answer(4));
+-                tmdbAnswers.set('en-US//Film 5', answer(5, false));
+-                const asked = () => decodeImage.mock.calls.map(([url]) => url);
+                 // Wide images of their own: the showcase keeps to them.
+                 const presenter = create(
+                     1024,
+-                    filmsOwn(
+-                        added([noWide(1), wide(2), wide(3), wide(4), noWide(5)])
+-                    ),
++                    filmsOwn(added([noWide(1), wide(2), wide(3)])),
+                     true
                  );
-                 const next = [this.host.nativeElement, ...targets];
--                // An element observed anew is reported in the next frame,
--                // after its layout and before its paint, whatever its size
--                // was: a record costs nothing there. Reading `offsetLeft`
--                // here had the whole page laid out at the launch.
--                if (!sliding || !sameElements(observed, next)) {
-+                if (!sameElements(observed, next)) {
-                     resizeObserver.disconnect();
-                     next.forEach((element) => resizeObserver?.observe(element));
-                     observed = next;
-diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts
-index faadc468..463f0464 100644
---- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts
-+++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts
-@@ -148,22 +148,6 @@ describe('WorkspaceScrollMemoryService', () => {
-         expect(container.scrollTop).toBe(0);
+                 TestBed.tick();
+@@ -394,44 +384,20 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 expect(
+                     getExtras.mock.calls.map(([item]) => item.title)
+                 ).toEqual(['Film 3']);
+-                // In the order of the places: the first title waits for none.
+-                expect(asked()).toEqual([
+-                    'https://tmdb/textless-1.jpg',
++                expect(
++                    decodeImage.mock.calls.map(([url]) => url).sort()
++                ).toEqual([
+                     'https://images.example.test/wide-2.jpg',
+                     'https://images.example.test/wide-3.jpg',
+-                    'https://tmdb/textless-4.jpg',
+-                    'https://tmdb/textless-5.jpg',
++                    'https://tmdb/textless.jpg',
++                    'https://tmdb/titled.jpg',
+                 ]);
+-                // None decoded yet: every place kept, no poster meanwhile.
+-                expect(presenter.slides()).toEqual([]);
+ 
+-                done['https://tmdb/textless-1.jpg']();
++                done['https://tmdb/textless.jpg']();
+                 await settle();
+                 expect(presenter.slides()[0].backdropUrl).toBe(
+-                    'https://tmdb/textless-1.jpg'
++                    'https://tmdb/textless.jpg'
+                 );
+-                expect(presenter.thumbnails()).toEqual({
+-                    waiting: [1, 2, 3, 4],
+-                    order: [0],
+-                });
+-
+-                // The provider's own next, then TMDB's with its text.
+-                failed['https://tmdb/textless-4.jpg']();
+-                await settle();
+-                TestBed.tick();
+-                failed['https://images.example.test/wide-4.jpg']();
+-                await settle();
+-                TestBed.tick();
+-                expect(asked().slice(5)).toEqual([
+-                    'https://images.example.test/wide-4.jpg',
+-                    'https://tmdb/titled-4.jpg',
+-                ]);
+-                done['https://tmdb/titled-4.jpg']();
+-                await settle();
+-                expect(presenter.slides().map((s) => s.backdropUrl)).toEqual([
+-                    'https://tmdb/textless-1.jpg',
+-                    'https://tmdb/titled-4.jpg',
+-                ]);
+             });
+ 
+             it('leaves the home page showing its wide images at once', () => {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index 9508447d..9502e0b6 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -310,14 +310,13 @@ export class DashboardHeroSlidesPresenter {
+         });
+ 
+         if (this.decodeFirst) {
+-            // Each place's best wide image that has not failed, decoded
+-            // apart, and that one only; a failed one hands the decode to the
+-            // next (#11). Each title decoded two, and showed one of them.
++            // Each place's first wide image that has not failed, decoded
++            // apart; a failed one hands the decode to the next (#11).
+             effect(() => {
+                 const failed = this.failedImages();
+                 const urls = this.sources()
+                     .map((source) =>
+-                        this.wideImages(
++                        this.wideCandidates(
+                             source.item,
+                             this.extrasFor(source.item)
+                         ).find((url) => !failed[url])
+@@ -350,14 +349,9 @@ export class DashboardHeroSlidesPresenter {
+         });
      }
  
--    // 5-LANCEMENT-MISES-EN-PAGE-FORCEES-F4: any write to `scrollTop`, even 0
--    // on a page already at its top, lays the page out on the spot.
--    it('leaves a scroller made during the navigation alone, and still brings a page that was there to its top', () => {
--        const written = jest.spyOn(container, 'scrollTop', 'set');
--        shown = null;
--        events.next(new NavigationStart(nextId, '/page', 'imperative', null));
--        shown = container;
--        leafData = home;
--        events.next(new NavigationEnd(nextId++, '/page', '/page'));
--        expect(written).not.toHaveBeenCalled();
--
--        container.scrollTop = 700;
--        navigate(home);
--        expect(container.scrollTop).toBe(0);
--    });
--
-     it('puts home back where it was on a Back, once the page has grown tall and wide enough', () => {
-         leaveHomeForDetail();
+-    /**
+-     * The home page shows a wide image at once, and switches to the one with
+-     * no text when it is decoded. Films and Series ask for it in the order
+-     * of their places (the constructor's effect).
+-     */
+     private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
+         const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+-        if (textless && !this.decodeFirst) {
++        if (textless) {
+             this.images.prepare(textless);
+         }
+     }
+@@ -429,7 +423,7 @@ export class DashboardHeroSlidesPresenter {
+             return 'ready';
+         }
+         const failed = this.failedImages();
+-        const urls = this.wideImages(item, extras);
++        const urls = this.wideCandidates(item, extras);
+         // Its wide image still decoding apart, or TMDB yet to answer: it
+         // keeps its place, off screen.
+         if (
+@@ -439,21 +433,13 @@ export class DashboardHeroSlidesPresenter {
+         ) {
+             return 'pending';
+         }
+-        return urls.length > 0 && urls.every((url) => failed[url])
++        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
++        const known = textless ? [textless, ...urls] : urls;
++        return known.length > 0 && known.every((url) => failed[url])
+             ? 'broken'
+             : 'none';
+     }
  
-diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
-index 1b0e9620..5f7bc3e6 100644
---- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
-+++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
-@@ -86,8 +86,6 @@ export class WorkspaceScrollMemoryService {
-     private lastId = 0;
-     private popstate = false;
-     private restoredId = 0;
--    /** The scroller that was there when this navigation started. */
--    private scrollerBefore: HTMLElement | null = null;
-     /** The phone app's: the place kept with the entry being shown. */
-     private entryPlace: WorkspaceScrollPosition | null = null;
-     private restoring: Restore | null = null;
-@@ -119,7 +117,6 @@ export class WorkspaceScrollMemoryService {
-             if (event instanceof NavigationStart) {
-                 this.restoring?.stop();
-                 const element = container();
--                this.scrollerBefore = element;
-                 if (element) this.remember(this.lastId, snapshot(element));
-                 this.popstate = event.navigationTrigger === 'popstate';
-                 this.restoredId = event.restoredState?.navigationId ?? 0;
-@@ -142,16 +139,10 @@ export class WorkspaceScrollMemoryService {
-                     this.restoring = restore(container, saved, wait, () => {
-                         this.restoring = null;
-                     });
--                } else if (
--                    element &&
--                    element === this.scrollerBefore &&
--                    !this.popstate
--                ) {
-+                } else if (element && !this.popstate) {
-                     // A new visit opens at the top, as the window's own
-                     // restoration does: never where another page left the
--                    // shared scroller. One made since the navigation started
--                    // (the launch) is at its top already: writing it there
--                    // had the page laid out before its first picture.
-+                    // shared scroller.
-                     element.scrollTop = 0;
-                 }
-             }
+-    /** Every wide image of a title, in Hugo's order: the one with no text first. */
+-    private wideImages(
+-        item: PortalActivityItem,
+-        extras: DashboardHeroTmdbExtras | null
+-    ): string[] {
+-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+-        const others = this.wideCandidates(item, extras);
+-        return textless ? [textless, ...others] : others;
+-    }
+-
+     /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
+     private wideCandidates(
+         item: PortalActivityItem,

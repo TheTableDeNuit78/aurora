@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index 9508447d..7606cb66 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -429,7 +429,7 @@ export class DashboardHeroSlidesPresenter {
+             return 'ready';
+         }
+         const failed = this.failedImages();
+-        const urls = this.wideImages(item, extras);
++        const urls = this.wideCandidates(item, extras);
+         // Its wide image still decoding apart, or TMDB yet to answer: it
+         // keeps its place, off screen.
+         if (

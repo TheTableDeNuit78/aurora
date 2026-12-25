@@ -1,110 +1,61 @@
 {
- "source": "0f7d23dd15532871b9a5e037db7451c4013c18b8",
+ "source": "96f87db09ed466c405dfbbc480e259277bdc6e38",
  "lots": [
   "commit",
-  "forcees.json",
-  "lancement-e2e.json"
+  "fausses.cjs"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-demarrage.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/relecture-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/repos-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "at-rest.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "forcees-haut-toujours",
+    "id": "vitrine-une-image-1",
     "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
     ],
-    "tombe": "leaves a scroller made during the navigation alone, and still brings a page that was there to its top",
-    "dit": "l’ancien code : le cadre tout neuf remis en haut, la page mise en page pour rien"
+    "tombe": "one wide image a title, the next only when it fails",
+    "dit": "l'ancien départ : les images sans texte demandées avant toutes les autres, hors de l'ordre des places"
    },
    {
-    "id": "forcees-haut-jamais",
+    "id": "vitrine-une-image-2",
     "specs": [
-     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
     ],
-    "tombe": "leaves a scroller made during the navigation alone, and still brings a page that was there to its top",
-    "dit": "une page ouverte dans le cadre qui était déjà là reste où l’autre l’avait laissé"
+    "tombe": "one wide image a title, the next only when it fails",
+    "dit": "l'image au texte demandée la première"
    },
    {
-    "id": "forcees-lecture-au-rendu",
+    "id": "vitrine-une-image-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
     ],
-    "tombe": "has the browser say where the targets are, and lays nothing out to record them",
-    "dit": "l’ancien code : la place lue pendant le rendu, la page mise en page pour rien"
+    "tombe": "one wide image a title, the next only when it fails",
+    "dit": "un titre qui n'a que l'image sans texte perd sa place le temps du décodage : toute la vitrine passe aux affiches"
    },
    {
-    "id": "forcees-jamais-relue",
+    "id": "vitrine-une-image-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
     ],
-    "tombe": "has the browser say where the targets are, and lays nothing out to record them",
-    "dit": "une place changée sans glissade n’est plus relue : la glissade d’après part du mauvais endroit"
+    "tombe": "one wide image a title, the next only when it fails",
+    "dit": "une image ratée ne passe plus la main à la suivante"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/ab-demarrage-avant.json",
-   "apps/electron-backend-e2e/src/ab-demarrage-juge.cjs",
-   "apps/electron-backend-e2e/src/ab-demarrage.e2e.ts",
-   "apps/electron-backend-e2e/src/relecture-jetable.e2e.ts",
-   "apps/electron-backend-e2e/src/repos-jetable.e2e.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
-   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts",
-   "tools/aurora-speed/at-rest.cjs",
-   "tools/aurora-speed/reduire.ps1"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts"
   ]
  }
 }

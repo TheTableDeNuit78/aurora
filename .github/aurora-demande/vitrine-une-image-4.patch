@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index 9508447d..44499dc9 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -320,7 +320,7 @@ export class DashboardHeroSlidesPresenter {
+                         this.wideImages(
+                             source.item,
+                             this.extrasFor(source.item)
+-                        ).find((url) => !failed[url])
++                        ).find((url) => url || failed[url])
+                     )
+                     .filter((url): url is string => !!url);
+                 untracked(() =>
