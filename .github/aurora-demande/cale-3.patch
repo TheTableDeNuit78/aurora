@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 24ac9bc8..9b5d905e 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -411,7 +411,7 @@ function gesteDansLaPage({
+                     n.classList?.contains('grid-list__spacer')
+                 );
+                 if (cale) r.cale = Math.round(ms());
+-                else if (m.removedNodes.length && !m.addedNodes.length)
++                if (m.removedNodes.length && !m.addedNodes.length)
+                     noter(m.target);
+             }
+         });
