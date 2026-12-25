@@ -2,9 +2,13 @@
 import { test } from './electron-test-fixtures';
 import { jouer } from './f8-formes-affiches.support';
 
-test('@electron @xtream the first wheel down Films: which poster asks the graphics card for a new program', async ({
+test('@electron @xtream the first wheel down Films: which poster asks the graphics card for a new program (3)', async ({
     dataDir,
     request,
 }) => {
-    await jouer(dataDir, request);
+    await jouer(dataDir, request, [
+        'toutes pareilles',
+        'avec profil',
+        'sans affiche',
+    ]);
 });

@@ -51,6 +51,8 @@ interface Facon {
     /** One poster in so many has one of them. */
     readonly une: number;
     readonly aucune?: true;
+    /** The remedy tried: one poster of each shape painted at rest, in a box nobody sees. */
+    readonly boite?: true;
 }
 
 // Read in the cache of a copy of his profile (sortes-affiches.txt).
@@ -66,18 +68,16 @@ const A_PEU_PRES: readonly Forme[] = [
     [342, 507],
 ];
 const PROFIL: Forme = [342, 513, true];
+const CHEZ_LUI: readonly Forme[] = [...PLUS_COURTES, ...A_PEU_PRES, PROFIL];
 const FACONS: Readonly<Record<string, Facon>> = {
     'toutes pareilles': { formes: [], une: 1 },
-    'comme chez lui': {
-        formes: [...PLUS_COURTES, ...A_PEU_PRES, PROFIL],
-        une: 9,
-    },
+    'comme chez lui': { formes: CHEZ_LUI, une: 9 },
+    'comme chez lui, boîte': { formes: CHEZ_LUI, une: 9, boite: true },
     'plus courtes': { formes: PLUS_COURTES, une: 6 },
     'à peu près': { formes: A_PEU_PRES, une: 6 },
     'avec profil': { formes: [PROFIL], une: 6 },
     'sans affiche': { formes: [], une: 1, aucune: true },
 };
-const NOMS = Object.keys(FACONS);
 
 interface TraceEvent {
     readonly name: string;
@@ -144,6 +144,46 @@ async function servir(page: Page, { aucune, formes, une }: Facon) {
         }
     );
     return suivi;
+}
+
+/** The box, on the Home page at rest: what each poster in it costs the page's pictures. */
+async function peindreAuRepos(page: Page): Promise<string> {
+    const adresses = await Promise.all(
+        [COURANTE, ...CHEZ_LUI].map(
+            async (forme) =>
+                `data:image/webp;base64,${(await image('boite', forme)).toString('base64')}`
+        )
+    );
+    const trous = await page.evaluate(async (sources) => {
+        const boite = document.createElement('div');
+        // Of a card's size: another scale would be another program.
+        boite.style.cssText =
+            'position:fixed;left:0;top:0;width:200px;height:300px;overflow:hidden;border-radius:10px;opacity:.001;will-change:opacity;pointer-events:none;z-index:2147483647;contain:strict';
+        document.body.append(boite);
+        const image = () =>
+            new Promise<number>((ok) => requestAnimationFrame(ok));
+        const pires: number[] = [];
+        for (const source of sources) {
+            await new Promise((ok) => requestIdleCallback(ok));
+            const img = new Image();
+            img.style.cssText =
+                'width:100%;height:100%;object-fit:cover;border-radius:10px;display:block';
+            img.src = source;
+            await img.decode();
+            boite.replaceChildren(img);
+            let avant = await image();
+            let pire = 0;
+            for (let n = 0; n < 12; n++) {
+                const t = await image();
+                pire = Math.max(pire, t - avant);
+                avant = t;
+            }
+            pires.push(pire);
+        }
+        boite.remove();
+        return pires;
+    }, adresses);
+    return trous.map((ms) => ms.toFixed(0)).join(', ');
 }
 
 interface Programme {
@@ -347,7 +387,8 @@ const serrer = (texte: string) =>
 
 export async function jouer(
     dataDir: string,
-    request: APIRequestContext
+    request: APIRequestContext,
+    NOMS: readonly string[] = Object.keys(FACONS)
 ): Promise<void> {
     test.setTimeout(19 * 60_000);
     const depuis = Date.now();
@@ -396,6 +437,20 @@ export async function jouer(
                 };
                 const debut = neufs(dossier, vus);
                 note('d', debut);
+                if (FACONS[nom].boite) {
+                    const trous = await peindreAuRepos(page);
+                    await pause(1000);
+                    const faits = neufs(dossier, vus);
+                    note('r', faits);
+                    lignes.push(
+                        `-- la boîte au repos : ${faits.filter(({ sommets }) => !sommets).length} programmes (${faits
+                            .filter(({ sommets }) => !sommets)
+                            .map(({ cle }) => court(cle))
+                            .join(
+                                ', '
+                            )}) ; pire image par affiche, ms : ${trous}`
+                    );
+                }
                 suivi.films = true;
                 suivi.servies.clear();
                 const cdp = await app.electronApp.context().newCDPSession(page);
@@ -473,7 +528,7 @@ export async function jouer(
         }))
         .filter(({ dit }) => dit.some((d) => /[obh]/.test(d)));
     const resume = [
-        `QUI, LE PREMIER, DEMANDE CHAQUE PROGRAMME (d démarrage, o ouvrir, b bas, h haut, - jamais) : ${NOMS.join(' | ')}`,
+        `QUI, LE PREMIER, DEMANDE CHAQUE PROGRAMME (d démarrage, r la boîte au repos, o ouvrir, b bas, h haut, - jamais) : ${NOMS.join(' | ')}`,
         ...tableau.map(({ cle, dit }) => `${court(cle)} ${dit.join(' ')}`),
     ];
     console.log([...resume, ...lignes].join('\n'));
