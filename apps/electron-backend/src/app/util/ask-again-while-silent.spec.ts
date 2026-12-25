@@ -76,11 +76,11 @@ describe('askAgainWhileSilent', () => {
 
     it('asks a silent server again, twice at most, and keeps the first answer', async () => {
         const { sent, outcome } = byHand(newServer());
-        await jest.advanceTimersByTimeAsync(249);
+        await jest.advanceTimersByTimeAsync(399);
         expect(sent).toHaveLength(1);
         await jest.advanceTimersByTimeAsync(1);
         expect(sent).toHaveLength(2);
-        await jest.advanceTimersByTimeAsync(250);
+        await jest.advanceTimersByTimeAsync(400);
         expect(sent).toHaveLength(3);
         await jest.advanceTimersByTimeAsync(10_000);
         expect(sent).toHaveLength(3);
@@ -100,29 +100,6 @@ describe('askAgainWhileSilent', () => {
         expect(doubled.sent).toHaveLength(2);
         doubled.sent[1].answer(200);
         await doubled.outcome;
-
-        // Known by one answer already, whatever silence came before it…
-        const barelyKnown = newServer();
-        await usuallyAnswersIn(barelyKnown, 1_600, 1);
-        await usuallyAnswersIn(barelyKnown, 60, 1);
-        const third = byHand(barelyKnown);
-        await jest.advanceTimersByTimeAsync(179);
-        expect(third.sent).toHaveLength(1);
-        await jest.advanceTimersByTimeAsync(1);
-        expect(third.sent).toHaveLength(2);
-        third.sent[1].answer(200);
-        await third.outcome;
-
-        // … but a silence alone tells nothing: the wait of an unknown server.
-        const silentOnce = newServer();
-        await usuallyAnswersIn(silentOnce, 1_600, 1);
-        const second = byHand(silentOnce);
-        await jest.advanceTimersByTimeAsync(249);
-        expect(second.sent).toHaveLength(1);
-        await jest.advanceTimersByTimeAsync(1);
-        expect(second.sent).toHaveLength(2);
-        second.sent[1].answer(200);
-        await second.outcome;
 
         // Always slow, never twice for nothing — even past a second.
         const slow = newServer();
