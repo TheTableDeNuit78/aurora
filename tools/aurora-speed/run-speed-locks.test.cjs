@@ -5,6 +5,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
@@ -139,6 +140,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
+                    `[ "\${MESURE_DEMARRAGE_SEUL:-}\${MESURE_SERVEUR_TELEPHONE:-}\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = 11measure.cjsphone-server-on.cjs ] && nom=$nom-serveur-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -146,7 +148,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|lancement-serveur|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
                 `fs.appendFileSync(process.env.TRACE + '.ceilings', 'juge ' + (process.argv.slice(4).map((f) => f.split(/[\\\\/]/).pop()).join(',') || 'all') + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
@@ -408,7 +410,7 @@ test('« fond » : the click made during the background work is judged once the 
     );
 });
 
-test("the other suites of window 1's gestures, the pages, Movies' big picture, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
+test("the other suites of window 1's gestures, the pages, Movies' big picture, window 4's sheets, Live first, Series after a change and the launch with the phone's server: each its own suite and ceilings; without them, nothing measured", () => {
     const parts = {
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
         cachee: ['cachee-ceilings-f3.json', 'cachee'],
@@ -425,6 +427,7 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
         fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
+        'lancement-serveur': ['lancement-serveur-ceilings-f4.json', 'serveur'],
         listes: ['listes-ceilings-f3.json', 'listes'],
         molette: ['molette-ceilings-f8.json', 'listes-choisis'],
     };
@@ -962,11 +965,6 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     }
     held.add(temoin.ecran);
     assert.deepEqual([...held].sort(), [...gestures].sort());
-    // Last, never in the middle: the ceiling of « acteur-retour » was measured with no title opened from the actor's page before it.
-    assert.deepEqual(gestures.slice(-2), [
-        'acteur-titre',
-        'acteur-titre-retour',
-    ]);
     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
     const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
     assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);
@@ -983,6 +981,92 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     const tied = measure();
     assert.equal(tied.status, 4, tied.stderr);
     assert.match(tied.stderr, /REFUS/);
+});
+
+// Window 4, 25 Dec 2026 (5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4). A test of its own: no other opens the settings of a copy of the profile,
+// nor listens on a port of this PC.
+test("the launch with the phone's server: switched on in the pass's copy alone, under the app's own names, and a server that never answers is no measure", async (t) => {
+    const {
+        ADDRESS,
+        answers,
+        free,
+        switchOn,
+    } = require('./phone-server-on.cjs');
+    const said = (file, name) =>
+        new RegExp(`export const ${name} =\\s*'?(\\w+)'?;`).exec(
+            fs.readFileSync(path.join(__dirname, '../..', file), 'utf8')
+        )?.[1];
+    const [enabled, lan, previous] = [
+        'ENABLED',
+        'LAN_ADDRESS',
+        'PREVIOUS_LAN_ADDRESS',
+    ].map((name) =>
+        said(
+            'apps/electron-backend/src/app/services/store.service.ts',
+            `HOSTED_SERVER_${name}`
+        )
+    );
+    const port = said(
+        'libs/shared/interfaces/src/lib/hosted-server.interface.ts',
+        'HOSTED_SERVER_PORT'
+    );
+    assert.equal(ADDRESS, `http://127.0.0.1:${port}/`);
+    assert.ok(enabled && lan && previous);
+
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-server-'));
+    t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+    const before = {
+        OTHER: 'é',
+        [lan]: '192.168.1.2',
+        [previous]: '192.168.1.3',
+    };
+    const settings = (name) =>
+        path.join(folder, name, 'user-data', 'config.json');
+    const read = (name) => JSON.parse(fs.readFileSync(settings(name), 'utf8'));
+    for (const name of [
+        'profil-mesure-speed-essai',
+        'nouvelle-aurora',
+        'profil-copie',
+    ]) {
+        const own = path.join(folder, name);
+        for (const inside of ['databases', 'user-data'])
+            fs.mkdirSync(path.join(own, inside), { recursive: true });
+        fs.writeFileSync(path.join(own, 'databases', 'iptvnator.db'), '');
+        fs.writeFileSync(settings(name), JSON.stringify(before));
+        if (name.startsWith('profil-mesure')) {
+            switchOn(own);
+            assert.deepEqual(read(name), { OTHER: 'é', [enabled]: true });
+        } else {
+            assert.throws(() => switchOn(own), /copie de mesure/);
+            assert.deepEqual(read(name), before, name);
+        }
+    }
+
+    const server = http.createServer((_, response) =>
+        response.writeHead(403).end()
+    );
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    assert.equal(await answers(url, 1000), true, 'a refusal is an answer');
+    assert.equal(await free(url, 0), false, 'somebody listens there');
+    await new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+    });
+    assert.equal(await answers(url, 100), false, 'nobody is there any more');
+    assert.equal(await free(url, 0), true);
+
+    // Asked once every time is read and before the pass is written: no time carries the wait, and a pass without that server is not kept.
+    const probe = fs.readFileSync(path.join(__dirname, 'measure.cjs'), 'utf8');
+    const places = [
+        'resultat.demarrage.duProgramme = ',
+        'await answers(ADDRESS, 30_000)',
+        'fs.writeFileSync(sortie',
+    ].map((text) => probe.indexOf(text));
+    assert.ok(
+        places[0] > 0 && places[1] > places[0] && places[2] > places[1],
+        places.join(', ')
+    );
 });
 
 test('an unknown or an empty part runs nothing', () => {

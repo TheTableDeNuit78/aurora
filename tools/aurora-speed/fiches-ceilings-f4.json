@@ -191,16 +191,6 @@
             "ecran": "createur-ouvrir",
             "tour": 2,
             "raison": "peut-être plus lente qu’avant : 79 ms (67–98) puis 104 (76–120), six passages qui se croisent, 24 déc. 2026 ; à remesurer avant tout plafond (5-FICHE-CREATEUR-2E-OUVERTURE-PLUS-LENTE-F4)"
-        },
-        {
-            "nom": "Fiche d’un acteur, ouvrir un de ses films",
-            "ecran": "acteur-titre",
-            "raison": "dans la suite depuis le 25 déc. 2026 seulement ; son plafond vient de sa première mesure au PC, fiches-33 (5-ACTEUR-REVENU-DES-LA-1RE-IMAGE-F4)"
-        },
-        {
-            "nom": "Fiche d’un acteur, y revenir depuis un de ses films",
-            "ecran": "acteur-titre-retour",
-            "raison": "dans la suite depuis le 25 déc. 2026 seulement ; son plafond vient de sa première mesure au PC, fiches-33 (5-ACTEUR-REVENU-DES-LA-1RE-IMAGE-F4)"
         }
     ]
 }

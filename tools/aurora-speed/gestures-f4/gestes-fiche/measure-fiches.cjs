@@ -340,21 +340,9 @@ const DES_CASES = [
     'createur-ouvrir',
     'createur-retour',
 ];
-// Au bout, jamais au milieu : la fiche d'un titre ouverte depuis un acteur, puis son retour. « acteur-retour » a son plafond, mesuré sans elle.
-const DEPUIS_UN_ACTEUR = [
-    { fiche: 'film', jusqua: TITRE, puis: SAGA },
-    { va: '.person--clickable', jusqua: ACTEUR, defiler: true },
-    ...SUITE_FICHES.filter((e) =>
-        ['acteur-titre', 'acteur-titre-retour'].includes(e.geste)
-    ),
-    ACCUEIL,
-];
-const SUITE_CASES = [
-    ...SUITE_FICHES.filter(
-        (e) => !e.geste || e === TEMOIN || DES_CASES.includes(e.geste)
-    ),
-    ...DEPUIS_UN_ACTEUR,
-];
+const SUITE_CASES = SUITE_FICHES.filter(
+    (e) => !e.geste || e === TEMOIN || DES_CASES.includes(e.geste)
+);
 // FICHES_SUITE=vu : l'autre suite, à part (suite-vu.cjs). Un nom inconnu : refusé, jamais les 33 gestes à sa place.
 const NOM_SUITE = process.env.FICHES_SUITE || 'fiches';
 if (!['fiches', 'vu', 'cases'].includes(NOM_SUITE)) {

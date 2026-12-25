@@ -1,48 +1,72 @@
 {
- "source": "13a87432dcd5458cb60b8026175f856477c7fdb5",
+ "source": "fbb2a60309e35ef52aa4f3fb8ce930ed917a2303",
  "lots": [
   "commit",
-  "run-speed-locks.test.cjs",
+  "check-speed-locks.test.mjs",
   "fausses.cjs"
  ],
- "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
+ "base": "e2d12c04f647065de0aacf93a2e3c8387f83619b",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [
    {
-    "id": "acteur-titre-1",
+    "id": "chrono-programme-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "a sheet's gestures (window 4): every one has its ceiling or the reason it has none",
-    "dit": "la suite de la nuit n’ouvre plus aucun titre depuis un acteur"
+    "tombe": "the launch has no step",
+    "dit": "le temps du programme n’est pas ajouté"
    },
    {
-    "id": "acteur-titre-2",
+    "id": "chrono-programme-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "a sheet's gestures (window 4): every one has its ceiling or the reason it has none",
-    "dit": "les deux gestes joués au milieu, avant « acteur-retour »"
+    "tombe": "the launch has no step",
+    "dit": "un passage sans le temps du programme se juge sur celui de la page"
    },
    {
-    "id": "acteur-titre-3",
+    "id": "chrono-programme-3",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "a sheet's gestures (window 4): every one has its ceiling or the reason it has none",
-    "dit": "un des deux gestes sans plafond ni raison"
+    "tombe": "the launch has no step",
+    "dit": "le juge ne lit plus d’où part le temps"
+   },
+   {
+    "id": "chrono-programme-4",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "every ceilings file",
+    "dit": "le départ de l’intro repart de la page"
+   },
+   {
+    "id": "chrono-programme-5",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "every ceilings file",
+    "dit": "un départ que le juge ne connaît pas"
+   },
+   {
+    "id": "chrono-programme-6",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "today's ceilings are the ones posed then",
+    "dit": "l’Accueil repart de la page, avec le plafond compté depuis le programme"
    }
   ],
   "formes": [
-   "tools/aurora-speed/fiches-ceilings-f4.json",
-   "tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/ceilings-f1.json",
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ]
  }
 }
