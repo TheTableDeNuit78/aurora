@@ -1,454 +1,138 @@
-diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-index ba6130227..c71e1144a 100644
---- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
-+++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-@@ -1,13 +1,9 @@
- import { and, eq, isNull, or } from 'drizzle-orm';
--import { basename, dirname, relative } from 'node:path';
- import type {
-     CatchupDownloadMetadata,
-     ElectronBridgeEpisodeIdentityScope,
- } from '@iptvnator/shared/interfaces';
- import * as schema from '../../database/schema';
--import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
--import { getPartialDownloadPath } from './download-file-path';
--import { isDownloadMediaFile } from './download-media-file';
- import type { DownloadsDatabase } from './download-task';
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
+index 8ef33ffe9..73127f95d 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
+@@ -29,8 +29,8 @@ function createPlaylistFavoriteChannelsDbMock(row: unknown | null) {
  
- type DownloadRow = typeof schema.downloads.$inferSelect;
-@@ -208,44 +204,3 @@ export async function resolveExistingDownloadIdentity(
+ /**
+  * Runs `updatePlaylist` against Electron's native SQLite on the real
+- * `playlists` and `downloads` tables (create + column migrations), the way the
+- * database worker executes it; the scenario prints one JSON document.
++ * `playlists` table (create + column migrations), the way the database
++ * worker executes it; the scenario prints one JSON document.
+  */
+ function runPlaylistUpdateScenario(scenario: string): unknown {
+     const operationsUrl = pathToFileURL(
+@@ -53,7 +53,7 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
+         const statements = [
+             ...__databaseConnectionTestHooks.createTableStatements,
+             ...__databaseConnectionTestHooks.columnMigrationStatements,
+-        ].filter((statement) => /TABLE IF NOT EXISTS (playlists|downloads)\\b|ALTER TABLE (playlists|downloads)\\b/.test(statement));
++        ].filter((statement) => /TABLE IF NOT EXISTS playlists\\b|ALTER TABLE playlists\\b/.test(statement));
+         for (const statement of statements) {
+             try { sqlite.exec(statement); } catch { /* column already in the base table */ }
+         }
+@@ -514,66 +514,6 @@ describe('playlist.operations', () => {
+         expect(result['moved'].payload).not.toHaveProperty('serverTimezone');
+     });
  
-     return { kind: DOWNLOAD_IDENTITY_KIND.NONE };
- }
+-    it('moves the addresses of an account with it, so that a failed download is asked again at the new one', () => {
+-        // DEFAUT-TELECHARGEMENTS-ANCIENNE-ADRESSE: Retry and Resume read the
+-        // address of the row, which kept the former server and password.
+-        const rows = runPlaylistUpdateScenario(`
+-            const account = (id) => sqlite.prepare(
+-                'INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES (?, ?, ?, ?, ?, ?)'
+-            ).run(id, id, 'xtream', 'http://old.example:80/', ' me@home ', 'a/b');
+-            const download = (id, playlistId, type, url) => sqlite.prepare(
+-                "INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url, resume_validator, status) VALUES (?, ?, ?, ?, 'Film', ?, 'etag', 'failed')"
+-            ).run(id, playlistId, id, type, url);
+-            const old = (kind, file) => 'http://old.example/' + kind + '/me%40home/a%2Fb/' + file;
+-            ['mine', 'moved-only', 'renamed', 'other', 'phone'].forEach(account);
+-            download(1, 'mine', 'vod', old('movie', '1.mkv'));
+-            download(2, 'mine', 'episode', old('series', '2.mp4'));
+-            download(3, 'mine', 'vod', 'http://cdn.example/movie/me%40home/a%2Fb/3.mkv');
+-            download(4, 'moved-only', 'vod', old('movie', '4.mkv'));
+-            download(5, 'renamed', 'vod', old('movie', '5.mkv'));
+-            download(6, 'other', 'vod', old('movie', '6.mkv'));
+-            download(7, 'phone', 'vod', old('movie', '7.mkv'));
+-            await updatePlaylist(db, 'mine', { serverUrl: 'https://new.example', username: 'me', password: 'é' });
+-            await updatePlaylist(db, 'moved-only', { serverUrl: 'https://new.example' });
+-            await updatePlaylist(db, 'renamed', { name: 'Renamed', serverUrl: 'http://old.example', username: 'me@home', password: 'a/b' });
+-            await upsertAppPlaylist(db, { _id: 'phone', title: 'Phone', serverUrl: 'https://new.example', username: 'me@home', password: 'new' });
+-            process.stdout.write(JSON.stringify(
+-                sqlite.prepare('SELECT url, resume_validator AS validator FROM downloads ORDER BY id').all()
+-            ));
+-        `);
 -
--function fileNamedBy(url: string): string {
--    return basename(new URL(url).pathname);
--}
--
--/**
-- * The file a failed download began, for its sheet's « Download » to go on with
-- * it like Retry, instead of erasing it. Null to start over: another file is
-- * another version, chosen by him, and a canceled download keeps nothing. Only
-- * the end of the address names the file; the server, the name and the password
-- * before it change with his account, and the film stays the same.
-- *
-- * An unplugged disk says « missing » too. In the folder asked for, the disk is
-- * not even asked: starting over would need that same disk, and a file really
-- * gone is written again under its name. In another folder, only « missing »
-- * starts over there; a disk asleep keeps its film.
-- */
--export async function findBegunFile(
--    item: DownloadRow,
--    url: string,
--    directory: string
--): Promise<string | null> {
--    const { filePath } = item;
--    if (
--        item.status !== 'failed' ||
--        item.contentType === 'catchup' ||
--        fileNamedBy(item.url) !== fileNamedBy(url) ||
--        !filePath ||
--        !isDownloadMediaFile(filePath)
--    ) {
--        return null;
--    }
--    if (relative(directory, dirname(filePath)) === '') {
--        return filePath;
--    }
--    const partial = await getDownloadFileAvailabilityWithTimeoutAsync({
--        filePath: getPartialDownloadPath(filePath),
--        status: 'completed',
+-        expect(rows).toEqual([
+-            {
+-                url: 'https://new.example/movie/me/%C3%A9/1.mkv',
+-                validator: null,
+-            },
+-            {
+-                url: 'https://new.example/series/me/%C3%A9/2.mp4',
+-                validator: null,
+-            },
+-            {
+-                url: 'http://cdn.example/movie/me%40home/a%2Fb/3.mkv',
+-                validator: 'etag',
+-            },
+-            {
+-                url: 'https://new.example/movie/me%40home/a%2Fb/4.mkv',
+-                validator: null,
+-            },
+-            {
+-                url: 'http://old.example/movie/me%40home/a%2Fb/5.mkv',
+-                validator: 'etag',
+-            },
+-            {
+-                url: 'http://old.example/movie/me%40home/a%2Fb/6.mkv',
+-                validator: 'etag',
+-            },
+-            {
+-                url: 'https://new.example/movie/me%40home/new/7.mkv',
+-                validator: null,
+-            },
+-        ]);
 -    });
--    return partial === 'missing' ? null : filePath;
--}
-diff --git a/apps/electron-backend/src/app/events/database/download-requests.spec.ts b/apps/electron-backend/src/app/events/database/download-requests.spec.ts
-index 0d51f2796..641bcc5c3 100644
---- a/apps/electron-backend/src/app/events/database/download-requests.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/download-requests.spec.ts
-@@ -924,163 +924,159 @@ describe('download requests resume', () => {
-         });
-     });
- 
--    // DEFAUT-TELECHARGER-EFFACE-LE-COMMENCE: « Download » on the sheet of a
--    // film whose download failed erased what it had, where Retry goes on.
--    const begunRow = {
--        contentType: 'vod',
--        filePath: '/downloads/Movie (1).mp4',
--        resumeValidator: '"etag-9"',
--        status: 'failed',
--        title: 'Movie',
--        totalBytes: 100,
--        url: 'https://example.test/movie.mp4',
--        xtreamId: 7,
--    } as const;
--    const otherVersion = 'https://example.test/movie-4k.mp4';
--    it.each([
--        // An unplugged disk says « missing » too.
--        ['goes on with a failed row', {}, '/downloads', 'missing', true],
--        ['goes on in the folder it left', {}, '/other', 'available', true],
--        ['goes on when the disk is asleep', {}, '/other', 'unknown', true],
--        [
--            'goes on after his account changed',
--            { url: 'https://old.test/user/pass/movie.mp4' },
--            '/downloads',
--            'missing',
--            true,
--        ],
--        ['starts over, its file gone', {}, '/other', 'missing', false],
--        [
--            'starts over for another version',
--            { url: otherVersion },
--            '/downloads',
--            'available',
--            false,
--        ],
--        [
--            'starts over a canceled row',
--            { status: 'canceled' },
--            '/downloads',
--            'available',
--            false,
--        ],
--        [
--            'starts over a file that is no film',
--            { filePath: '/downloads/movie.php' },
--            '/downloads',
--            'available',
--            false,
--        ],
--    ] as const)(
--        '%s when its sheet asks for it again',
--        async (_label, changes, downloadFolder, disk, goesOn) => {
-+    it.each(['failed', 'canceled'] as const)(
-+        'deletes the retained partial asynchronously before re-downloading a %s row from scratch',
-+        async (status) => {
-+            jest.resetModules();
-+
-+            const terminalRow = {
-+                contentType: 'vod',
-+                filePath: '/downloads/movie.mp4',
-+                id: 42,
-+                playlistId: 'playlist-1',
-+                status,
-+                title: 'Movie',
-+                url: 'https://example.test/movie.mp4',
-+                xtreamId: 7,
-+            };
-+            const limit = jest
-+                .fn()
-+                .mockResolvedValueOnce([{ id: 'playlist-1' }])
-+                .mockResolvedValueOnce([terminalRow]);
-+            const set = jest.fn<
-+                { where: jest.Mock },
-+                [Record<string, unknown>]
-+            >(() => ({
-+                where: jest.fn().mockResolvedValue(undefined),
-+            }));
-+            const db = {
-+                select: jest.fn(() => ({
-+                    from: jest.fn(() => ({
-+                        where: jest.fn(() => ({ limit })),
-+                    })),
-+                })),
-+                update: jest.fn(() => ({ set })),
-+            };
-+            const enqueueDownload = jest.fn();
-             const removePartialDownloadFileAsync = jest.fn(
-                 async () => 'removed' as const
-             );
-+            const authorizer = {
-+                requireAuthorized: jest.fn(
-+                    async (directory: string) => directory
-+                ),
-+            } as unknown as DownloadDirectoryAuthorizer;
-+
-+            jest.doMock('../../database/connection', () => ({
-+                getDatabase: jest.fn().mockResolvedValue(db),
-+            }));
-+            jest.doMock('../url-safety', () => ({
-+                assertRemoteUrlAllowed: jest.fn().mockResolvedValue(undefined),
-+            }));
-             jest.doMock('./download-partial-cleanup', () => ({
-                 removePartialDownloadFileAsync,
-             }));
--            const row = createStartDownloadRow({ ...begunRow, ...changes });
--            // From another address, the end of the file is compared instead.
--            const resumeValidator =
--                goesOn && row.url === begunRow.url ? '"etag-9"' : null;
--            const request = await setupStartMetadataRequest(row, [], disk);
-+            jest.doMock('./download-runtime', () => ({
-+                enqueueDownload,
-+            }));
-+
-+            const { startDownloadRequest } =
-+                await import('./download-requests');
- 
-             await expect(
--                request.startDownloadRequest(
-+                startDownloadRequest(
-                     {
-                         contentType: 'vod',
--                        downloadFolder,
-+                        downloadFolder: '/downloads',
-                         playlistId: 'playlist-1',
-                         title: 'Movie',
--                        url: begunRow.url,
-+                        url: 'https://example.test/movie.mp4',
-                         xtreamId: 7,
-                     },
--                    request.authorizer
-+                    authorizer
-                 )
-             ).resolves.toEqual({ id: 42, success: true });
- 
--            expect(
--                request.getDownloadFileAvailabilityWithTimeoutAsync.mock.calls
--            ).toEqual(
--                downloadFolder === '/other'
--                    ? [
--                          [
--                              {
--                                  filePath: '/downloads/Movie (1).mp4.part',
--                                  status: 'completed',
--                              },
--                          ],
--                      ]
--                    : []
--            );
--            expect(removePartialDownloadFileAsync.mock.calls).toEqual(
--                goesOn ? [] : [[row.filePath]]
-+            expect(removePartialDownloadFileAsync).toHaveBeenCalledWith(
-+                '/downloads/movie.mp4'
-             );
--            const written = request.set.mock.calls[0][0];
--            expect(written).toMatchObject({
--                errorMessage: null,
--                fileName: goesOn ? 'Movie (1).mp4' : 'Movie.mp4',
--                resumeValidator,
--                status: 'queued',
--                url: begunRow.url,
--            });
--            expect({
--                bytesDownloaded: written.bytesDownloaded,
--                filePath: written.filePath,
--                totalBytes: written.totalBytes,
--            }).toEqual(
--                goesOn
--                    ? {}
--                    : { bytesDownloaded: 0, filePath: null, totalBytes: null }
-+            expect(set).toHaveBeenCalledWith(
-+                expect.objectContaining({
-+                    filePath: null,
-+                    resumeValidator: null,
-+                    status: 'queued',
-+                })
-             );
--            expect(request.enqueueDownload.mock.calls).toEqual([
--                [
--                    {
--                        id: 42,
--                        url: begunRow.url,
--                        ...(goesOn
--                            ? {
--                                  directory: '/downloads',
--                                  fileName: 'Movie (1).mp4',
--                                  filePath: '/downloads/Movie (1).mp4',
--                                  resumeValidator,
--                                  totalBytes: 100,
--                              }
--                            : {
--                                  directory: downloadFolder,
--                                  fileName: 'Movie.mp4',
--                              }),
--                    },
--                ],
--            ]);
-         }
-     );
- 
-     it('fails the re-download when the retained partial cannot be deleted', async () => {
--        jest.doMock('./download-partial-cleanup', () => ({
--            removePartialDownloadFileAsync: jest.fn(
--                async () => 'unknown' as const
--            ),
-+        jest.resetModules();
-+
-+        const failedRow = {
-+            contentType: 'vod',
-+            filePath: '/downloads/movie.mp4',
-+            id: 42,
-+            playlistId: 'playlist-1',
-+            status: 'failed',
-+            title: 'Movie',
-+            url: 'https://example.test/movie.mp4',
-+            xtreamId: 7,
-+        };
-+        const limit = jest
-+            .fn()
-+            .mockResolvedValueOnce([{ id: 'playlist-1' }])
-+            .mockResolvedValueOnce([failedRow]);
-+        const set = jest.fn(() => ({
-+            where: jest.fn().mockResolvedValue(undefined),
-         }));
--        const request = await setupStartMetadataRequest(
--            createStartDownloadRow({ ...begunRow, url: otherVersion })
-+        const db = {
-+            select: jest.fn(() => ({
-+                from: jest.fn(() => ({
-+                    where: jest.fn(() => ({ limit })),
-+                })),
-+            })),
-+            update: jest.fn(() => ({ set })),
-+        };
-+        const enqueueDownload = jest.fn();
-+        const removePartialDownloadFileAsync = jest.fn(
-+            async () => 'unknown' as const
-         );
-+        const authorizer = {
-+            requireAuthorized: jest.fn(async (directory: string) => directory),
-+        } as unknown as DownloadDirectoryAuthorizer;
-+
-+        jest.doMock('../../database/connection', () => ({
-+            getDatabase: jest.fn().mockResolvedValue(db),
-+        }));
-+        jest.doMock('../url-safety', () => ({
-+            assertRemoteUrlAllowed: jest.fn().mockResolvedValue(undefined),
-+        }));
-+        jest.doMock('./download-partial-cleanup', () => ({
-+            removePartialDownloadFileAsync,
-+        }));
-+        jest.doMock('./download-runtime', () => ({
-+            enqueueDownload,
-+        }));
-+
-         const consoleError = jest
-             .spyOn(console, 'error')
-             .mockImplementation(() => undefined);
-         try {
-+            const { startDownloadRequest } =
-+                await import('./download-requests');
-+
-             await expect(
--                request.startDownloadRequest(
-+                startDownloadRequest(
-                     {
-                         contentType: 'vod',
-                         downloadFolder: '/downloads',
-                         playlistId: 'playlist-1',
-                         title: 'Movie',
--                        url: begunRow.url,
-+                        url: 'https://example.test/movie.mp4',
-                         xtreamId: 7,
-                     },
--                    request.authorizer
-+                    authorizer
-                 )
-             ).resolves.toEqual({
-                 error: 'Could not delete the previous partial file',
-@@ -1092,8 +1088,8 @@ describe('download requests resume', () => {
-         }
- 
-         // The row keeps its filePath ownership and nothing is enqueued.
--        expect(request.set).not.toHaveBeenCalled();
--        expect(request.enqueueDownload).not.toHaveBeenCalled();
-+        expect(set).not.toHaveBeenCalled();
-+        expect(enqueueDownload).not.toHaveBeenCalled();
-     });
- });
- 
-diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
-index e9aa46769..993901f6b 100644
---- a/apps/electron-backend/src/app/events/database/download-requests.ts
-+++ b/apps/electron-backend/src/app/events/database/download-requests.ts
-@@ -12,17 +12,13 @@ import { catchupForDownload } from './download-catchup';
- import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
- import { ELECTRON_BRIDGE_DOWNLOAD_START_REASONS } from '@iptvnator/shared/interfaces';
- import { eq, sql } from 'drizzle-orm';
--import { basename, dirname } from 'node:path';
- import { getDatabase } from '../../database/connection';
- import * as schema from '../../database/schema';
- import { assertRemoteUrlAllowed } from '../url-safety';
- import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
- import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
- import { removePartialDownloadFileAsync } from './download-partial-cleanup';
+-
+     it('hands an Xtream account its saved backup addresses with the startup metadata, and keeps them through an edit (C96-2 B)', () => {
+         const result = runPlaylistUpdateScenario(`
+             await upsertAppPlaylist(db, {
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+index 7230f7585..acceca4ec 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+@@ -28,10 +28,6 @@ import type {
+ } from '@iptvnator/shared/interfaces';
+ import { setConditionalCatalogState } from './xtream-catalog-state';
+ import { deleteExplicitCategoryVisibility } from './category-visibility';
 -import {
--    findBegunFile,
--    resolveExistingDownloadIdentity,
--} from './download-request-identity';
-+import { resolveExistingDownloadIdentity } from './download-request-identity';
+-    moveDownloadAddresses,
+-    readDownloadAccount,
+-} from './download-account-address';
  import {
-     decodeDownloadSubtitles,
-     encodeDownloadSubtitles,
-@@ -163,9 +159,7 @@ export async function startDownloadRequest(
+     noteHeardFrenchWrite,
+     noteLanguageExceptionsWrite,
+@@ -173,7 +169,6 @@ export async function upsertAppPlaylist(
+     }
  
-     if (identity.kind === 'match') {
-         const item = identity.item;
--        const begunFile = await findBegunFile(item, data.url, directory);
-         if (
--            !begunFile &&
-             ['completed', 'failed', 'canceled'].includes(item.status) &&
-             item.filePath
-         ) {
-@@ -194,39 +188,21 @@ export async function startDownloadRequest(
-             }
-         }
- 
--        // Begun, it goes on in its own folder, even if he chose another since
--        // (see retryDownloadRequest). A validator speaks for its own address:
--        // without one, the end of the file is compared before going on.
--        const target = begunFile
--            ? {
--                  directory: dirname(begunFile),
--                  fileName: basename(begunFile),
--                  filePath: begunFile,
--                  resumeValidator:
--                      item.url === data.url ? item.resumeValidator : null,
--                  totalBytes: item.totalBytes,
--              }
--            : { directory, fileName };
+     const write = async () => {
+-        const before = await readDownloadAccount(db, row.id, row);
          await db
-             .update(schema.downloads)
-             .set({
-                 catchup,
-                 programmeStart: catchup?.startTimestamp ?? 0,
-+                bytesDownloaded: 0,
-                 errorMessage: null,
--                fileName: target.fileName,
--                resumeValidator: target.resumeValidator ?? null,
--                ...(begunFile
--                    ? {}
--                    : {
--                          bytesDownloaded: 0,
--                          filePath: null,
--                          totalBytes: null,
--                      }),
-+                fileName,
-+                filePath: null,
-                 ...(encodedMetadataSnapshot === undefined
-                     ? {}
-                     : { metadataSnapshot: encodedMetadataSnapshot }),
-                 queuePosition: NEXT_QUEUE_POSITION,
-                 requestHeaders: serializeHeaders(headers),
-+                resumeValidator: null,
-                 // Asked for again; those written before stay listed, so that
-                 // « Supprimer du disque » still takes them with the film.
-                 subtitles: encodeDownloadSubtitles({
-@@ -234,6 +210,7 @@ export async function startDownloadRequest(
-                     written: decodeDownloadSubtitles(item.subtitles).written,
-                 }),
-                 status: 'queued',
-+                totalBytes: null,
-                 updatedAt: sql`CURRENT_TIMESTAMP`,
-                 url: data.url,
-                 ...(identity.migrateCanonicalId
-@@ -245,8 +222,9 @@ export async function startDownloadRequest(
-             })
-             .where(eq(schema.downloads.id, item.id));
-         enqueueDownload({
--            ...target,
-             catchup,
-+            directory,
-+            fileName,
-             headers,
-             id: item.id,
-             url: data.url,
+             .insert(schema.playlists)
+             .values(row)
+@@ -181,7 +176,6 @@ export async function upsertAppPlaylist(
+                 target: schema.playlists.id,
+                 set: playlistConflictUpdate(row, playlist),
+             });
+-        await moveDownloadAddresses(db, row.id, before, row);
+     };
+     if (capturePhase) {
+         await capturePhase.captureAsync(
+@@ -487,7 +481,6 @@ export async function updatePlaylist(
+         columns.serverUrl === undefined
+             ? sql`${schema.playlists.payload}`
+             : serverTimezoneInvalidation(columns.serverUrl);
+-    const before = await readDownloadAccount(db, playlistId, columns);
+     await db
+         .update(schema.playlists)
+         .set({
+@@ -501,7 +494,6 @@ export async function updatePlaylist(
+                   : { payload }),
+         })
+         .where(eq(schema.playlists.id, playlistId));
+-    await moveDownloadAddresses(db, playlistId, before, columns);
+ 
+     return { success: true };
+ }

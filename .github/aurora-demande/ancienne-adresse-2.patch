@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+index 7230f7585f..6fd83a0bf8 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+@@ -181,7 +181,7 @@ export async function upsertAppPlaylist(
+                 target: schema.playlists.id,
+                 set: playlistConflictUpdate(row, playlist),
+             });
+-        await moveDownloadAddresses(db, row.id, before, row);
++        void before;
+     };
+     if (capturePhase) {
+         await capturePhase.captureAsync(

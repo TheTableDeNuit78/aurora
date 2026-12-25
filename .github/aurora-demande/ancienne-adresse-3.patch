@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/download-account-address.ts b/apps/electron-backend/src/app/database/operations/download-account-address.ts
+index b723d57ba7..a3e54d4ba8 100644
+--- a/apps/electron-backend/src/app/database/operations/download-account-address.ts
++++ b/apps/electron-backend/src/app/database/operations/download-account-address.ts
+@@ -78,7 +78,7 @@ export async function moveDownloadAddresses(
+     const next = addressStarts({
+         serverUrl: changes.serverUrl ?? before.serverUrl,
+         username: changes.username ?? before.username,
+-        password: changes.password ?? before.password,
++        password: before.password,
+     });
+     for (const [index, start] of addressStarts(before).entries()) {
+         if (!next[index] || next[index] === start) {

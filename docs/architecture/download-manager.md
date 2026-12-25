@@ -202,6 +202,12 @@ available after restart and after the source archive expires.
   a canceled row, or a `.part` missing from a folder that is no longer the
   selected one. When only the account in the address changed, the stored
   validator is dropped, so the overlap verification judges the file.
+- **The address follows the account**
+  The stored address of a film or an episode holds the server, the user name and
+  the password. Saving another one for the account (`DB_UPDATE_PLAYLIST`) moves
+  the addresses that begin with the former account (`moveDownloadAddresses`), so
+  that Retry, Resume and missing-file recovery ask the new one. A file served
+  from elsewhere, by a direct source or a backup server, keeps its address.
 - **Derived file readiness and recovery**
   `DOWNLOADS_GET_LIST` and `DOWNLOADS_GET` inspect completed destinations on
   every read. Only regular, non-symbolic-link files are reported as available;

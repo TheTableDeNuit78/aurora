@@ -1,188 +1,125 @@
 {
- "source": "d8c2aff200ad011da405052ff370f1ab2d20ae02",
+ "source": "54511fcc8428a0684afcbe3760301619adbfc3b0",
  "lots": [
   "commit",
-  "telecharger-reprend.json"
+  "ancienne-adresse.json"
  ],
- "base": "9846a2ed4aca51d6d74910f79cfebaecb0e4fc10",
+ "base": "e198c12f85b75c9885c4576652aef7d56f6cffdf",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-catchup-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-journal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-limits.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-removal.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-reservation.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-stats.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup-transfer.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-catchup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-directory-authorization.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-availability.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-deletion.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-path.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-file-sheet.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-finalize.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-folder-exists.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-icon.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-idle-timeout.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-kept-artwork.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata-snapshot.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-metadata.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-move-request.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-partial-cleanup.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-order.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-recovery.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-redownload.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-removal-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-headers.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-identity.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-request-options.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-reserve.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-slow-relaunch.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-speed-test.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-record.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles-store.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads-actions.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads-file-availability.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/downloads.events.startup-resume.spec.ts",
-   "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
-   "apps/electron-backend/src/app/services/local-film/pc-films.sqlite.spec.ts"
+   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-get-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-upsert-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-catalog-state.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
+   "apps/electron-backend/src/app/workers/worker-performance-integration.spec.ts"
   ],
   "fausses": [
    {
-    "id": "telecharger-reprend-1",
+    "id": "ancienne-adresse-1",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on with a failed row when its sheet asks for it again",
-    "dit": "l’ancien code : « Télécharger » efface le morceau"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "l’ancien code, la page du compte : les téléchargements gardent l’ancienne adresse"
    },
    {
-    "id": "telecharger-reprend-2",
+    "id": "ancienne-adresse-2",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on with a failed row when its sheet asks for it again",
-    "dit": "la taille du film n’est pas rendue à la file"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "l’ancien code, un compte changé au téléphone : l’ancienne adresse reste"
    },
    {
-    "id": "telecharger-reprend-3",
+    "id": "ancienne-adresse-3",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on with a failed row when its sheet asks for it again",
-    "dit": "la ligne reprise oublie ses octets et son fichier"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "le nouveau mot de passe n’entre pas dans l’adresse"
    },
    {
-    "id": "telecharger-reprend-4",
+    "id": "ancienne-adresse-4",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on in the folder it left when its sheet asks for it again",
-    "dit": "le film repris change de dossier"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "serveur seul changé : rien ne suit"
    },
    {
-    "id": "telecharger-reprend-5",
+    "id": "ancienne-adresse-5",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on with a failed row when its sheet asks for it again",
-    "dit": "un disque débranché passe pour un fichier effacé"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "les épisodes gardent l’ancienne adresse"
    },
    {
-    "id": "telecharger-reprend-6",
+    "id": "ancienne-adresse-6",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on when the disk is asleep when its sheet asks for it again",
-    "dit": "un disque endormi passe pour un fichier effacé"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "la preuve de l’ancienne adresse reste à la neuve"
    },
    {
-    "id": "telecharger-reprend-7",
+    "id": "ancienne-adresse-7",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on in the folder it left when its sheet asks for it again",
-    "dit": "le disque est interrogé sur le film, pas sur son morceau"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "les téléchargements d’un autre compte bougent aussi"
    },
    {
-    "id": "telecharger-reprend-8",
+    "id": "ancienne-adresse-8",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "starts over for another version when its sheet asks for it again",
-    "dit": "une autre version reprend le morceau de la première"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "un film servi par un autre serveur change d’adresse"
    },
    {
-    "id": "telecharger-reprend-9",
+    "id": "ancienne-adresse-9",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on after his account changed when its sheet asks for it again",
-    "dit": "un mot de passe ou un serveur changé efface le film"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "un compte renommé perd la preuve de ses films"
    },
    {
-    "id": "telecharger-reprend-10",
+    "id": "ancienne-adresse-10",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on after his account changed when its sheet asks for it again",
-    "dit": "le film d’une autre adresse se reprend sans comparer ses octets"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "l’adresse neuve garde un caractère de l’ancienne"
    },
    {
-    "id": "telecharger-reprend-11",
+    "id": "ancienne-adresse-11",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "goes on with a failed row when its sheet asks for it again",
-    "dit": "la preuve du fichier n’est plus écrite dans la ligne"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "un mot de passe à signes n’est pas reconnu"
    },
    {
-    "id": "telecharger-reprend-12",
+    "id": "ancienne-adresse-12",
     "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "starts over a canceled row when its sheet asks for it again",
-    "dit": "un téléchargement annulé se reprend"
-   },
-   {
-    "id": "telecharger-reprend-13",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
-    ],
-    "tombe": "starts over a file that is no film when its sheet asks for it again",
-    "dit": "un fichier qui n’est pas un film se reprend"
+    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
+    "dit": "un serveur écrit avec son port ou sa barre n’est pas reconnu"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/database/download-request-identity.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-requests.ts"
+   "apps/electron-backend/src/app/database/operations/download-account-address.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.ts"
   ]
  }
 }

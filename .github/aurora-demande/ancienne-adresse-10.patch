@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/download-account-address.ts b/apps/electron-backend/src/app/database/operations/download-account-address.ts
+index b723d57ba7..0e9a1abf19 100644
+--- a/apps/electron-backend/src/app/database/operations/download-account-address.ts
++++ b/apps/electron-backend/src/app/database/operations/download-account-address.ts
+@@ -88,7 +88,7 @@ export async function moveDownloadAddresses(
+             .update(downloads)
+             .set({
+                 resumeValidator: null,
+-                url: sql`${next[index]} || substr(${downloads.url}, ${start.length + 1})`,
++                url: sql`${next[index]} || substr(${downloads.url}, ${start.length})`,
+             })
+             .where(
+                 and(
