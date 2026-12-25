@@ -1,15 +1,26 @@
 import { DOCUMENT } from '@angular/common';
 import {
     ApplicationRef,
-    type ComponentRef,
+    computed,
     createComponent,
+    createEnvironmentInjector,
     EnvironmentInjector,
     type Injector,
+    type Provider,
+    signal,
+    type Signal,
 } from '@angular/core';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import type { GridListItem } from '@iptvnator/portal/shared/ui';
 import {
-    GridListComponent,
-    type GridListItem,
-} from '@iptvnator/portal/shared/ui';
+    CATALOG_LIST_SEARCH,
+    CATALOG_SHOWCASE,
+    CatalogShowcaseLayoutService,
+    PORTAL_CATALOG_DETAIL_COMPONENT,
+    PORTAL_CATALOG_FACADE,
+    type PortalCatalogFacade,
+} from '@iptvnator/portal/shared/util';
+import { of } from 'rxjs';
 
 /** One transparent pixel, in the address itself: nothing is asked for. */
 const NO_PICTURE =
@@ -46,16 +57,95 @@ function madeUpTitles(from: number): GridListItem[] {
     });
 }
 
+const nothing = () => undefined;
+
+/**
+ * An account of its own for the page drawn ahead: made-up titles, no store,
+ * no address, nothing asked of anyone. Whatever the page would change for the
+ * others (the shell's layout) is its own copy.
+ */
+function madeUpAccount(titles: Signal<readonly GridListItem[]>): Provider[] {
+    const marked = (id: string) => () => ({
+        ids: signal(new Set([id])),
+        toggle: nothing,
+        mark: nothing,
+        choose: nothing,
+    });
+    const catalog: PortalCatalogFacade<unknown, GridListItem> = {
+        provider: 'xtream',
+        contentType: signal('vod'),
+        playlist: signal({ id: 'rehearsal' }),
+        selectedCategory: signal({ id: 'rehearsal' }),
+        selectedCategoryTitle: signal(null),
+        selectedItem: signal(null),
+        paginatedContent: titles,
+        categoryItemCount: computed(() => titles().length),
+        isPaginatedContentLoading: signal(false),
+        hasMore: signal(false),
+        isAppending: signal(false),
+        appendError: signal(false),
+        searchQuery: signal(''),
+        contentSortMode: signal('date-desc'),
+        supportsRatingSort: true,
+        supportsWatchStateFilter: true,
+        watchStateFilter: signal(null),
+        watchFilterLoadState: signal('ready'),
+        setWatchStateFilter: nothing,
+        mergeDuplicates: {
+            supported: signal(true),
+            enabled: signal(false),
+            setEnabled: nothing,
+        },
+        createGridFavorites: marked('rehearsal-1'),
+        createTitleLists: marked('rehearsal-2'),
+        getItemProgress: ({ progress, watchState }) => ({
+            progress,
+            watchState,
+        }),
+        initialize: nothing,
+        loadMore: nothing,
+        retryAppend: nothing,
+        clearSelectedItem: nothing,
+        setContentSortMode: nothing,
+        selectItem: () => null,
+    };
+    const noParameters = of(convertToParamMap({}));
+    return [
+        CatalogShowcaseLayoutService,
+        { provide: PORTAL_CATALOG_FACADE, useValue: catalog },
+        { provide: PORTAL_CATALOG_DETAIL_COMPONENT, useValue: null },
+        {
+            provide: CATALOG_LIST_SEARCH,
+            useValue: { query: signal(''), input: nothing },
+        },
+        // Its place only: the home page's showcase, drawn already, reads the
+        // account's titles.
+        {
+            provide: CATALOG_SHOWCASE,
+            useValue: () => new Promise<never>(nothing),
+        },
+        {
+            provide: ActivatedRoute,
+            useValue: {
+                paramMap: noParameters,
+                queryParamMap: noParameters,
+                routeConfig: { path: 'vod' },
+                parent: null,
+            },
+        },
+    ];
+}
+
 /**
  * 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3 (Hugo, 22 Dec 2026: every answer of
- * the app as short as it can be): the first grid of a session took twice the
- * time of the next ones. Its code was there already, but none of it had run,
- * and its styles were read after the click.
+ * the app as short as it can be): the first page of titles of a session took
+ * twice the time of the next ones. Its code was there already, but none of it
+ * had run, and its styles were read after the click.
  *
- * So a grid of made-up titles is drawn once while nobody waits, in a box laid
- * out with the page but never shown, one idle moment per step. A real grid on
- * the page: there is nothing left to prepare. Whatever goes wrong here is
- * dropped: the click draws the grid as before.
+ * So Films' own page, with made-up titles, is drawn once while nobody waits,
+ * in a box laid out with the app but never shown, one idle moment per step. A
+ * real page of titles there: nothing is left to prepare. Whatever goes wrong
+ * here is dropped: the click draws the page as before.
  */
 export async function rehearseGrid(
     injector: Injector,
@@ -63,43 +153,48 @@ export async function rehearseGrid(
 ): Promise<void> {
     const app = injector.get(ApplicationRef);
     const page = injector.get(DOCUMENT);
-    const environmentInjector = injector.get(EnvironmentInjector);
-    // Not an `app-grid-list`: whoever looks for the page's grid finds it only.
+    const titles = signal<readonly GridListItem[]>(madeUpTitles(0).slice(0, 1));
+    const environmentInjector = createEnvironmentInjector(
+        madeUpAccount(titles),
+        injector.get(EnvironmentInjector)
+    );
     const box = page.createElement('div');
     box.style.cssText = BOX;
     box.inert = true;
+    box.dataset['rehearsal'] = '';
     box.setAttribute('aria-hidden', 'true');
 
-    let grid: ComponentRef<GridListComponent> | undefined;
-    const steps = [
-        () => {
-            grid = createComponent(GridListComponent, {
-                environmentInjector,
-                hostElement: box,
-            });
-            grid.setInput('type', 'vod');
-            grid.setInput('auroraCards', true);
-            grid.setInput('nearRows', true);
-            grid.setInput('favoriteIds', new Set(['rehearsal-1']));
-            grid.setInput('listedIds', new Set(['rehearsal-2']));
-            grid.setInput('items', madeUpTitles(0).slice(0, 1));
-            page.body.append(box);
-            app.attachView(grid.hostView);
-        },
-        () => grid?.setInput('items', madeUpTitles(0)),
-        // Other titles in the cards already there, as a new list or a sort.
-        () => grid?.setInput('items', madeUpTitles(TITLES)),
-    ];
+    /** His own page of titles, its grid there or still to come. */
+    const realPage = () =>
+        Array.from(
+            page.querySelectorAll('app-category-content-view, app-grid-list')
+        ).some((part) => !box.contains(part));
     try {
+        const { CategoryContentViewComponent } =
+            await import('@iptvnator/portal/catalog/feature');
+        const steps = [
+            () => {
+                const films = createComponent(CategoryContentViewComponent, {
+                    environmentInjector,
+                    hostElement: box,
+                });
+                environmentInjector.onDestroy(() => films.destroy());
+                page.body.append(box);
+                app.attachView(films.hostView);
+            },
+            () => titles.set(madeUpTitles(0)),
+            // Other titles in the cards already there, as a new list or a sort.
+            () => titles.set(madeUpTitles(TITLES)),
+        ];
         for (const step of steps) {
             await idle();
-            if (page.querySelector('app-grid-list')) break;
+            if (realPage()) break;
             step();
             app.tick();
         }
     } catch {
         // Nobody waits for it.
     }
-    // Its box leaves the page with it.
-    grid?.destroy();
+    // Its page goes with it, and the box leaves with its page.
+    environmentInjector.destroy();
 }
