@@ -470,7 +470,6 @@ describe('app routes', () => {
             at(at(children, 'settings')?.children, ':section'),
             at(children, 'downloads'),
             at(children, 'global-favorites'),
-            at(children, 'sources'),
         ]) {
             expect(route?.loadComponent).toEqual(expect.any(Function));
         }

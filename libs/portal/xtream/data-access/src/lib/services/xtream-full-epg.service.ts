@@ -9,7 +9,6 @@ import {
     EpgItem,
 } from '@iptvnator/shared/interfaces';
 import { merge } from 'rxjs';
-import { type EpgQueueEntry, resolveManualMappings } from './epg-queue-this-pc';
 import {
     XtreamApiService,
     XtreamCredentials,
@@ -108,31 +107,6 @@ export class XtreamFullEpgService {
         return this.settings.preferUploadedEpgOverXtream?.()
             ? this.xmltv.idsOnThisPc(epgChannelIds)
             : null;
-    }
-
-    /**
-     * The programmes this PC has of these channels between two hours of the
-     * provider's clock, by stream id: one reading for them all, the provider
-     * never asked. A guide tied by hand to a channel goes first, as in
-     * {@link load}.
-     */
-    async schedulesHere(
-        channels: readonly EpgQueueEntry[],
-        window: { fromMs: number; toMs: number }
-    ): Promise<ReadonlyMap<number, EpgItem[]>> {
-        const entries = channels.map((channel) => ({ ...channel }));
-        if (this.runtime.supportsEpgMapping)
-            await resolveManualMappings(entries);
-        const read = await this.xmltv.getProgramsForChannels(
-            entries.map(({ epgChannelId }) => epgChannelId),
-            window
-        );
-        const found = new Map<number, EpgItem[]>();
-        for (const { streamId, epgChannelId } of entries) {
-            const items = read.get(epgChannelId?.trim() ?? '');
-            if (items) found.set(streamId, items);
-        }
-        return found;
     }
 
     async load(

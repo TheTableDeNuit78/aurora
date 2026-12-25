@@ -41,7 +41,7 @@ import {
 } from './xtream-guide-programme-search';
 import {
     sameXtreamGuideRows,
-    xtreamGuideScopeChannels,
+    xtreamGuideScopeRows,
 } from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
@@ -177,33 +177,26 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 : ALL,
     });
 
-    /** One list whichever channel plays: `linesOf` joins its versions once. */
-    private readonly scopeChannels = computed(() =>
-        xtreamGuideScopeChannels(
-            this.scopeId(),
-            this.items(),
-            this.store.getCategoriesBySelectedType()
-        )
-    );
     private readonly scopedRows = computed(() => this.rowsOfScope(), {
         equal: sameXtreamGuideRows,
     });
 
     private rowsOfScope(): Map<string, XtreamLiveChannelItem> {
-        if (this.scopeId() === FAVORITES) {
+        const scope = this.scopeId();
+        const items = this.items();
+        if (scope === FAVORITES) {
             const favorites = this.favorites();
             return xtreamRowsByStreamId(
-                this.items().filter(
-                    (item) => favorites.get(item.xtream_id) === item
-                )
+                items.filter((item) => favorites.get(item.xtream_id) === item)
             );
         }
-        // As Direct's tiles: a channel is one row, the version its line shows,
-        // in « Tout » and per group (C87 A, ideas 3 and 44; defect (n), 23 Nov
-        // 2026: two « FRANCE 2 » rows). The favorites, above, stay as they
-        // are, as the Favorites screen keeps them.
-        return xtreamRowsByStreamId(
-            this.store.liveLines().linesOf(this.scopeChannels())
+        // As Direct's tiles (C87 A, ideas 3 and 44). The favorites, above,
+        // stay as they are, as the Favorites screen keeps them.
+        return xtreamGuideScopeRows(
+            scope,
+            this.items(),
+            this.store.getCategoriesBySelectedType(),
+            this.store.liveLines()
         );
     }
 
@@ -235,12 +228,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     isChannelVisible = (epgKey: string) =>
         this.items().some((item) => channelEpgKey(item) === epgKey);
     readonly livePlayback = computed(() => this.playback().live);
-    /** What a closed guide would open on: another, and it reads ahead again. */
-    readonly opensOn = computed(() => {
-        const { item } = this.playback();
-        const category = categoryKey(this.store.selectedCategoryId());
-        return `${category}|${item ? channelEpgKey(item) : ''}`;
-    });
     readonly closeOnPlaybackConfirmation = true;
     readonly playingItem = computed(() => {
         const item = this.playback().item;
@@ -345,19 +332,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.close();
         this.schedules.open();
         this.session.set(new AbortController());
-        this.showDirectScope();
-    }
-
-    /** The rows it opens on worked out, and what this PC has of them read. */
-    async readAhead(): Promise<void> {
-        const { item } = this.playback();
-        if (!item || this.session() || !this.runtime.supportsEpgGuide) return;
-        this.showDirectScope();
-        await this.schedules.readAhead(
-            this.scopedItems(),
-            item,
-            this.settings.resolvedEpgOffsetMinutes()
-        );
+        this.setScope(categoryKey(this.store.selectedCategoryId()) || ALL);
     }
 
     close(): void {
@@ -365,15 +340,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.session.set(null);
         this.schedules.stop();
         this.favorites.set(new Map());
-        this.showDirectScope();
-    }
-
-    /** Where the guide opens: on Direct's category. */
-    private showDirectScope(): void {
-        const id = categoryKey(this.store.selectedCategoryId());
-        const isListed = this.scopes().some((scope) => scope.id === id);
-        // Written once: the same scope works out no row again.
-        this.scopeId.set(isListed ? id : ALL);
+        this.scopeId.set(ALL);
     }
 
     setScope(id: string): void {

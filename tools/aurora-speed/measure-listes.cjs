@@ -265,21 +265,6 @@ const FILMS_SEULS = [
 const dans = (ecran, gestes) =>
     gestes.map(({ nom, ...g }) => ({ ...g, geste: `${ecran}-${nom}` }));
 const FILTRE = `${RESULTATS.split(' ')[0]} .type-filters mat-checkbox input`;
-const LIGNE_CATEGORIE = '.category-management .category-item';
-/** La molette ailleurs que dans une grille d'affiches : une distance, sans compter de cartes. */
-const roue = (ecran, ligne, sur, glisse) =>
-    dans(
-        ecran,
-        [1, -1].map((sens) => ({
-            nom: sens > 0 ? 'molette-descente' : 'molette-remontee',
-            ligne,
-            sur,
-            par: 'molette',
-            sens,
-            px: 5000,
-            glisse,
-        }))
-    );
 const TOUT = [
     { va: onglet('movies'), jusqua: CARTE },
     ...dans('films', [
@@ -302,18 +287,6 @@ const TOUT = [
             /^molette-(descente|remontee)$/.test(nom)
         ).map((e) => ({ ...e, suit: false }))
     ),
-    // L'Accueil, les tuiles du Direct et sa fenêtre des catégories (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8) : 5 000 px,
-    // ou jusqu'à la fin. Aucune chaîne touchée. La fenêtre en dernier : elle reste ouverte
-    { va: T('bar-brand'), jusqua: '.rails-page img', glisse: 'mat-card' },
-    ...roue('accueil', 22, '.rails-page', 'mat-card'),
-    { va: onglet('live'), jusqua: '.channel-tile-name', glisse: 'mat-card' },
-    ...roue('direct-tuiles', 74, GRILLE, 'mat-card'),
-    {
-        va: `${T('live-manage-categories')}:not([disabled])`,
-        jusqua: LIGNE_CATEGORIE,
-        glisse: LIGNE_CATEGORIE,
-    },
-    ...roue('direct-categories', 76, LIGNE_CATEGORIE, LIGNE_CATEGORIE),
     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
     { va: onglet('movies'), jusqua: CARTE },
     ...dans('recherche', [
@@ -777,7 +750,7 @@ function gesteDansLaListe({
  * Avant de défiler : le guet des images part, et 30 images au repos disent le rythme normal. Rend où poser la souris, et de combien aller.
  * Dans la page, comme le geste au-dessus.
  */
-function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
+function suivreImages({ geste, sur, glisse, sens, cartes, par, suit }) {
     const element = [...document.querySelectorAll(sur)].find(
         (e) => e.getBoundingClientRect().height > 0
     );
@@ -801,7 +774,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
     );
     const colonnes = hauts.filter((h) => Math.abs(h - hauts[0]) < 8).length;
     const rangee = hauts[colonnes] - hauts[0];
-    if (!px && !(rangee > 0))
+    if (!(rangee > 0))
         return Promise.resolve({
             ecran: geste,
             erreur: 'moins de deux rangées de cartes',
@@ -874,7 +847,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
                     par === 'barre'
                         ? y / 2
                         : Math.min(
-                              px ?? (cartes / colonnes) * rangee,
+                              (cartes / colonnes) * rangee,
                               // « suit » : la liste s'allonge en route, sa fin d'à présent ne borne rien
                               sens < 0 ? y : suit ? Infinity : reste - y
                           );

@@ -43,8 +43,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         string,
         { value: T; expiresAt: number }
     >();
-    /** Expected of those not answered yet: {@link last} alone shows them. */
-    private foreseen = new Map<string, T>();
     private readonly pending = new Map<string, PendingSchedule<T>>();
     private readonly slots = new Set<Promise<void>>();
     private controller = new AbortController();
@@ -57,7 +55,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     clear(): void {
         this.stop();
         this.cached.clear();
-        this.foreseen.clear();
     }
 
     /**
@@ -90,29 +87,9 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             : undefined;
     }
 
-    /**
-     * The last answer, even one to ask again: `expiresAt` says so. Or what is
-     * {@link foresee}n, its own is not there yet.
-     */
+    /** The last answer, even one to ask again: `expiresAt` says so. */
     last(id: string): T | undefined {
-        return (
-            this.peek(id) ?? this.foreseen.get(id) ?? this.cached.get(id)?.value
-        );
-    }
-
-    /**
-     * What these are expected to answer, known otherwise: `last` shows it, and
-     * each is asked all the same. One answered meanwhile keeps its own, even
-     * once it is old. Of the others, nothing foreseen is kept.
-     */
-    foresee(ids: readonly string[], values: ReadonlyMap<string, T>): void {
-        const foreseen = new Map<string, T>();
-        for (const id of ids) {
-            if (this.peek(id) !== undefined) continue;
-            const value = values.get(id) ?? this.foreseen.get(id);
-            if (value !== undefined) foreseen.set(id, value);
-        }
-        this.foreseen = foreseen;
+        return this.cached.get(id)?.value;
     }
 
     async load(
@@ -193,7 +170,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         if (this.pending.get(id) !== entry) return;
         this.pending.delete(id);
         if (value === undefined) return;
-        this.foreseen.delete(id);
         this.cached.delete(id);
         this.cached.set(id, {
             value,
