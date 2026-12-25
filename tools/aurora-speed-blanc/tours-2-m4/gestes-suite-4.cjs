@@ -41,12 +41,14 @@ module.exports = [
         ligne: 28,
         sur: onglet('movies'),
         vu: 'app-grid-list mat-card[data-poster-flight]',
+        sousLeBord: true,
     },
     // Le même retour, jusqu'à l'étoile d'un favori (la 3, 24 déc. 2026, 5-ETOILES-RETOUR-VIDES-F3) : avant elle, l'affiche arrivait sans étoile, qui
     // s'allumait quand la base avait relu tous les favoris. Elle est mise sur la 1re affiche sans étoile, dans la copie (au 2e tour, la suivante).
     {
         va: 'app-grid-list mat-card[data-poster-flight] [data-test-id="grid-card-fav"][aria-pressed="false"]',
         jusqua: ETOILE_D_UN_FILM,
+        defiler: true,
     },
     {
         va: onglet('series'),
@@ -57,15 +59,21 @@ module.exports = [
         ligne: 28,
         sur: onglet('movies'),
         vu: ETOILE_D_UN_FILM,
+        sousLeBord: true,
     },
     // 56 (la 3, 24 déc. 2026, 5-FICHE-ETOILE-DE-LA-FICHE-D-AVANT-F3) : la fiche d'un favori, jusqu'à son étoile allumée. Avant elle, la fiche gardait
     // l'étoile de la fiche d'avant tant que la base n'avait pas été lue deux fois : un film pas en favori est donc ouvert d'abord.
-    { va: film(false), jusqua: 'app-content-hero .details__title' },
+    {
+        va: film(false),
+        jusqua: 'app-content-hero .details__title',
+        defiler: true,
+    },
     { va: T('workspace-header-back'), jusqua: ETOILE_D_UN_FILM },
     {
         geste: 'favori-fiche-etoile',
         ligne: 56,
         sur: film(true),
+        defiler: true,
         vu: '[data-testid="vod-favorite-toggle"][aria-pressed="true"]',
     },
     { va: T('workspace-header-back'), jusqua: ETOILE_D_UN_FILM },
@@ -128,9 +136,9 @@ module.exports = [
         reseau: true,
     },
     // 63 encore (la 3, 24 déc. 2026, 5-RECHERCHE-REVENUE-TELE-ET-PHOTO-TARD-F3) : revenir de la fiche d'un film trouvé, jusqu'au même bouton. Avant
-    // elle, le guide du PC était relu d'abord. Un film seulement, jamais une chaîne : elle prendrait la place du compte.
+    // elle, le guide du PC était relu d'abord. Un titre avec son année, jamais une chaîne : elle prendrait la place du compte.
     {
-        va: 'app-search-layout app-content-card:has(.type-badge.movie)',
+        va: 'app-search-layout .content-card__activation:is([aria-label*="(19"], [aria-label*="(20"])',
         jusqua: 'app-content-hero .details__title',
     },
     {

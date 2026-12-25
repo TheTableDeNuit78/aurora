@@ -37,7 +37,7 @@ const PROFILE = join(workspaceRoot, '.aurora/profil-mesure-speed-f7');
 const ELECTRON = join(workspaceRoot, 'node_modules/electron/dist/electron.exe');
 /** The runner stops a test at 20 minutes: what is not played by then is said. */
 const LAST_START_MS = 13 * 60_000;
-const PROBE_LIMIT_MS = 6 * 60_000;
+const PROBE_LIMIT_MIN = 6;
 const PICTURES = 6;
 
 interface Measure {
@@ -49,6 +49,10 @@ interface Measure {
     avant: string | null;
     /** The gestures the probe lists; empty when it lists none. */
     gestes: string[];
+    /** Minutes the probe may take, six when it does not say. */
+    limite?: number;
+    /** Its times are told too, round after round: what a later round gives next to the 2nd, inside one launch. */
+    temps?: boolean;
 }
 interface Failure {
     tour: string;
@@ -110,7 +114,7 @@ function sowHistory(profile: string): void {
 
 /** One probe on the app, started and closed as pass.sh does. */
 async function play(
-    { avant, env, nom, sonde }: Measure,
+    { avant, env, limite = PROBE_LIMIT_MIN, nom, sonde }: Measure,
     port: number,
     output: string
 ): Promise<{ code: number | null; said: string }> {
@@ -161,9 +165,9 @@ async function play(
                 .setEncoding('utf8')
                 .on('data', (text: string) => (said += text));
         const limit = setTimeout(() => {
-            said += `\narrêtée après ${PROBE_LIMIT_MS / 60_000} min\n`;
+            said += `\narrêtée après ${limite} min\n`;
             probe.kill();
-        }, PROBE_LIMIT_MS);
+        }, limite * 60_000);
         const code = await new Promise<number | null>((done) =>
             probe.once('close', done)
         );
@@ -181,10 +185,12 @@ function read(said: string): {
     failures: Failure[];
     played: Set<string>;
     skipped: string[];
+    times: string[];
 } {
     const failures: Failure[] = [];
     const played = new Set<string>();
     const skipped = new Set<string>();
+    const times = new Map<string, unknown[]>();
     for (const line of said.split(/\r?\n/)) {
         const going = /^tour (\d), y aller a raté : (.*)$/.exec(line);
         if (going)
@@ -202,6 +208,9 @@ function read(said: string): {
         }
         const ecran = String(step['ecran']);
         played.add(ecran);
+        const rounds = times.get(ecran) ?? [];
+        rounds[Number(step['tour']) - 1] = step['contenu'];
+        times.set(ecran, rounds);
         if (step['erreur'])
             failures.push({
                 ecran,
@@ -210,7 +219,15 @@ function read(said: string): {
             });
         else if (step['passe']) skipped.add(`${ecran} (${step['passe']})`);
     }
-    return { failures, played, skipped: [...skipped] };
+    return {
+        failures,
+        played,
+        skipped: [...skipped],
+        times: [...times].map(
+            ([ecran, rounds]) =>
+                `${ecran} ${Array.from(rounds, (ms) => ms ?? '-').join(' ')}`
+        ),
+    };
 }
 
 /** The same failure in both turns is one line. */
@@ -273,7 +290,8 @@ export function playDry(names: string[], machine: number): void {
                 const output = join(folder, 'passage-1.json');
                 const since = Date.now();
                 const { code, said } = await play(measure, 9600 + i, output);
-                const { failures, played, skipped } = read(said);
+                const { failures, played, skipped, times } = read(said);
+                if (measure.temps) announce(`TEMPS ${nom}`, times.join('\n'));
                 const missing = gestes.filter((geste) => !played.has(geste));
 
                 const shown: string[] = [];

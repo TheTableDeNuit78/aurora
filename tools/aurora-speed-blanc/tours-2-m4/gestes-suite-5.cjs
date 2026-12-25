@@ -46,10 +46,11 @@ module.exports = [
         change: T(REPRENDRE),
     },
 
+    // La grille de Films commence sous le bord de la fenêtre mesurée (681 px, vu par la 3) : chaque carte à toucher est amenée d'abord.
     // 42 et 15 : le menu du clic droit d'une affiche. Le lien se demande au fournisseur à l'ouverture du menu ; le geste part 1,2 s après.
     { va: onglet('movies'), jusqua: CARTE },
     { prepare: 'presse-papiers-ferme' },
-    { va: CARTE, par: 'menu', jusqua: MENU_CARTE },
+    { va: CARTE, par: 'menu', defiler: true, jusqua: MENU_CARTE },
     {
         geste: 'films-copier-lien',
         ligne: 42,
@@ -57,7 +58,7 @@ module.exports = [
         vu: 'html[data-mesure-lien] mat-snack-bar-container',
         reseau: true,
     },
-    { va: CARTE, par: 'menu', jusqua: MENU_CARTE },
+    { va: CARTE, par: 'menu', defiler: true, jusqua: MENU_CARTE },
     {
         geste: 'films-cacher',
         ligne: 42,
@@ -70,7 +71,7 @@ module.exports = [
         sur: '.hidden-toast__undo',
         parti: '.hidden-toast__undo',
     },
-    { va: CARTE, par: 'menu', jusqua: MENU_CARTE },
+    { va: CARTE, par: 'menu', defiler: true, jusqua: MENU_CARTE },
     { va: T('catalog-card-hide'), jusqua: '.hidden-toast__close' },
     {
         geste: 'message-fermer',
@@ -81,6 +82,7 @@ module.exports = [
     // Un film de plus en favori : plus bas, « tout effacer » vide les films à chaque tour.
     {
         va: `${CARTE} [data-test-id="grid-card-fav"][aria-pressed="false"]`,
+        defiler: true,
         jusqua: `${CARTE} [data-test-id="grid-card-fav"][aria-pressed="true"]`,
     },
 
@@ -276,6 +278,7 @@ module.exports = [
         ligne: 58,
         sur: T('vod-menu-show-in-category'),
         vu: CARTE,
+        sousLeBord: true,
     },
 
     // 129 : son choix se garde ; la copie n'a qu'une liste M3U, l'ordre ne bouge donc pas : c'est le menu qui se referme.

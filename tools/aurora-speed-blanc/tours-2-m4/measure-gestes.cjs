@@ -778,7 +778,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
 async function jouer(page, suite, etapes, sortie, profil) {
     const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
     let perdu = null;
-    for (const tour of [1, 2])
+    for (let tour = 1; tour <= Number(process.env.SPEED_ROUNDS || 2); tour++)
         for (const e of suite) {
             if (e.neuf && perdu && !e.geste) continue;
             if (e.va) {

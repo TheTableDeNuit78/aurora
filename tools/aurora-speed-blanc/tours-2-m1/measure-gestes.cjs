@@ -23,6 +23,7 @@ const MENU = '.catalog-card-menu-panel';
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
 //   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
+// sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
     { va: T('bar-brand'), jusqua: '.rails-page img' },
     // Une étoile éteinte : ôtée dans « Mes favoris », la carte quitte la rangée, et l'étoile touchée avec elle (essai de 18:03).
@@ -282,6 +283,7 @@ function gesteDansLaPage({
     change,
     tire,
     ranger,
+    sousLeBord,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -295,8 +297,7 @@ function gesteDansLaPage({
             r.left < innerWidth
         );
     };
-    const vis = (e) => {
-        if (!place(e)) return false;
+    const montre = (e) => {
         for (let n = e; n && n !== document.body; n = n.parentElement) {
             const s = getComputedStyle(n);
             if (
@@ -308,7 +309,13 @@ function gesteDansLaPage({
         }
         return true;
     };
-    const voir = (sel) => [...document.querySelectorAll(sel)].some(vis);
+    const vis = (e) => place(e) && montre(e);
+    const rendu = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && montre(e);
+    };
+    const voir = (sel, juge = vis) =>
+        [...document.querySelectorAll(sel)].some(juge);
     // L'étoile d'une carte ne se montre qu'au survol : à sa place suffit pour la toucher.
     const element = [...document.querySelectorAll(sur)].find(place);
     if (!element)
@@ -454,7 +461,7 @@ function gesteDansLaPage({
     const avantAttribut = bascule && element.getAttribute(bascule);
     const avantNombre = compte && nombre();
     const fait = () => {
-        if (vu) return voir(vu);
+        if (vu) return voir(vu, sousLeBord ? rendu : vis);
         if (parti) return !voir(parti);
         if (change) return lu() !== avantTexte;
         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
@@ -771,7 +778,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
 async function jouer(page, suite, etapes, sortie, profil) {
     const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
     let perdu = null;
-    for (const tour of [1, 2])
+    for (let tour = 1; tour <= Number(process.env.SPEED_ROUNDS || 2); tour++)
         for (const e of suite) {
             if (e.neuf && perdu && !e.geste) continue;
             if (e.va) {
@@ -781,11 +788,12 @@ async function jouer(page, suite, etapes, sortie, profil) {
                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
                     );
                     if (e.neuf) perdu = `y aller a raté : ${e.va} — ${rate}`;
-                    else etapes.push({
-                        ecran: `aller ${e.va.slice(0, 50)}`,
-                        tour,
-                        erreur: rate,
-                    });
+                    else
+                        etapes.push({
+                            ecran: `aller ${e.va.slice(0, 50)}`,
+                            tour,
+                            erreur: rate,
+                        });
                 }
                 continue;
             }

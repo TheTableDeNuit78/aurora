@@ -1,4 +1,4 @@
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type APIRequestContext, type Page } from '@playwright/test';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
     cpSync,
