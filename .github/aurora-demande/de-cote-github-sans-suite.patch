@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+index e623828..81ba415 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -230,8 +230,6 @@ export class GridRest {
+             view.requestAnimationFrame(() => {
+                 if (this.stopped) return;
+                 this.over();
+-                // Those drawn meanwhile.
+-                this.pass();
+             });
+         });
+     }

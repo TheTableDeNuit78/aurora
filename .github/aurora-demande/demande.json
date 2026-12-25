@@ -1,26 +1,75 @@
 {
- "source": "3d489c6b516c71688d1a2ae8fbea711eedbb6620",
+ "source": "86200318d93f8f06d85abc89f45a9ff33a2bfecb",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "films-descente-ecran.json"
+  "github.json",
+  "films-de-cote-ecran.json"
  ],
- "base": "6b0e11b38fd09d89723f5254863c80a78acaaa98",
+ "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-films-descente.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-films-de-cote.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "de-cote-github-jamais",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "de-cote-github-trop-tot",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   },
+   {
+    "id": "de-cote-github-sans-suite",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
+    ],
+    "tombe": "waits for the list to rest, then for the page to be idle",
+    "dit": ""
+   },
+   {
+    "id": "de-cote-github-sans-bouger",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
+    ],
+    "tombe": "waits for the list to rest, then for the page to be idle",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
+   "apps/electron-backend-e2e/src/f6-films-de-cote.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
+  ]
  }
 }

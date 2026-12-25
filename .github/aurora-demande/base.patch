@@ -1,0 +1,198 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+index e623828a..b05661fc 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -161,44 +161,22 @@ export class MeasuredCards {
+  * `frame` was told of; asked again while one waits, it waits no more. Never
+  * without `requestIdleCallback` (Safari, jest): a row is then built when the
+  * wheel reaches it.
+- *
+- * `over`: a frame has shown what `frame` was told of. At rest, before each
+- * step; and while the list moves, a frame after the rows were drawn
+- * (5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8; Hugo, 24 Dec 2026: a wheel is judged
+- * by its pictures). It waited for a rest: down Films without a pause, the 200
+- * cards drawn were all painted, wherever they were, to the last.
+  */
+ export class GridRest {
+     private movedAt = performance.now();
+-    private scrolled = false;
+-    /** Rows drawn as the list moved, which no frame has shown yet. */
+-    private drawn = false;
+-    private passing = false;
+     private waiting = false;
+     private stopped = false;
+ 
+     constructor(
+         private readonly view: Window | null,
+         private readonly frame: () => void,
+-        private readonly over: () => void,
+         private readonly step: () => void
+     ) {}
+ 
+     moved(): void {
+-        this.scrolled = true;
+         this.movedAt = performance.now();
+     }
+ 
+-    /** Rows were drawn: shown then over as the list moves, a step at rest. */
+-    drew(): void {
+-        this.ask();
+-        this.drawn =
+-            this.view?.localStorage?.getItem('f6-de-cote') !== 'avant' &&
+-            this.scrolled &&
+-            performance.now() - this.movedAt < GRID_REST_MS;
+-        if (!this.passing) this.pass();
+-    }
+-
+     ask(): void {
+         const { view } = this;
+         if (this.waiting || typeof view?.requestIdleCallback !== 'function') {
+@@ -219,32 +197,11 @@ export class GridRest {
+         this.stopped = true;
+     }
+ 
+-    private pass(): void {
+-        const { view } = this;
+-        this.passing = this.drawn && !!view;
+-        this.drawn = false;
+-        if (!this.passing) return;
+-        view?.requestAnimationFrame(() => {
+-            if (this.stopped) return;
+-            this.frame();
+-            view.requestAnimationFrame(() => {
+-                if (this.stopped) return;
+-                this.over();
+-                // Those drawn meanwhile.
+-                this.pass();
+-            });
+-        });
+-    }
+-
+     private run(): void {
+         this.waiting = false;
+         if (this.stopped) return;
+         // Moved while this waited: from its last move again.
+-        if (performance.now() - this.movedAt < GRID_REST_MS) {
+-            this.ask();
+-            return;
+-        }
+-        this.over();
+-        this.step();
++        if (performance.now() - this.movedAt < GRID_REST_MS) this.ask();
++        else this.step();
+     }
+ }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 17fcfc22..27e22104 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -7,7 +7,6 @@ import {
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { MockPipe } from 'ng-mocks';
+-import { GRID_REST_MS } from './grid-held-rows';
+ import { GridListComponent } from './grid-list.component';
+ import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+ 
+@@ -385,26 +384,15 @@ describe('GridListComponent, the rows near the screen', () => {
+                 (each) => !each.classList.contains('grid-card--measured')
+             );
+         let now = 0;
+-        let step = 0;
+         const clock = jest.spyOn(performance, 'now');
+-        clock.mockImplementation(() => (now += step));
++        clock.mockImplementation(() => (now += 1000));
+         try {
+             const list = movies(100, 28_000);
+             await openKnown(list);
+             await scrollTo(OFFSET + 3000);
+             const shown = cards();
+-            // None has been through a frame: all are laid out.
++            // None has been through a frame at rest: all are laid out.
+             expect(laidOut()).toEqual(shown);
+-            // The lock on the cause: as the wheel turned without a rest, the
+-            // cards were painted wherever they were. One frame shows them,
+-            // the next one skips them.
+-            for (const run of frames.splice(0)) run(0);
+-            expect(laidOut()).toEqual(shown);
+-            for (const run of frames.splice(0)) run(0);
+-            expect(laidOut()).toEqual([]);
+-            // Then the list rests.
+-            step = 1000;
+-            await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+             // Rows are missing above the near ones, and below.
+             expect(places()[0]).toBeGreaterThan(0);
+             const place = places()[8];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index d8ac8725..d02770c3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -301,7 +301,7 @@ export function createGridRows<T extends object>(
+     const measure = (): void =>
+         untracked(() => {
+             if (destroyRef.destroyed || !near()) return;
+-            if (held) rest.drew();
++            if (held) rest.ask();
+             const before = layout();
+             const seen = guess() ?? read();
+             if (!seen) return;
+@@ -338,9 +338,9 @@ export function createGridRows<T extends object>(
+     const canRest = () => near() && !!layout() && !whole() && !suspended();
+     const show = () =>
+         measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
+-    const keep = () => canRest() && measured.keep();
+-    const rest = new GridRest(page.defaultView, show, keep, () => {
++    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
+         if (!canRest()) return;
++        measured.keep();
+         const shown = range();
+         // A row the focus already keeps changes nothing: the next one.
+         while (held?.grow(tops().length - 1)) {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+index d5ce6dea..ab9c4ca5 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts
+@@ -167,8 +167,7 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         } as unknown as Window;
+         const frame = jest.fn();
+         const step = jest.fn();
+-        const over = jest.fn();
+-        const rest = new GridRest(view, frame, over, step);
++        const rest = new GridRest(view, frame, step);
+ 
+         rest.ask();
+         rest.ask();
+@@ -199,31 +198,9 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
+         expect(frame).toHaveBeenCalledTimes(2);
+         expect(step).toHaveBeenCalledTimes(1);
+ 
+-        // Rows drawn before the list ever moved: at rest only.
+-        const calls = () => [frame.mock.calls.length, over.mock.calls.length];
+-        jest.clearAllMocks();
+-        const wheel = new GridRest(view, frame, over, step);
+-        wheel.drew();
+-        expect(frames).toHaveLength(0);
+-        // As the wheel turns: one frame shows them, it is over at the next.
+-        wheel.moved();
+-        wheel.drew();
+-        frames.pop()?.();
+-        expect(calls()).toEqual([1, 0]);
+-        // More of them meanwhile: two frames of their own, after those.
+-        wheel.drew();
+-        expect(frames).toHaveLength(1);
+-        frames.pop()?.();
+-        expect(calls()).toEqual([1, 1]);
+-        frames.pop()?.();
+-        frames.pop()?.();
+-        expect(calls()).toEqual([2, 2]);
+-        expect(frames).toHaveLength(0);
+-        expect(step).not.toHaveBeenCalled();
+-
+         // No window, or a browser without it: nothing is asked.
+-        new GridRest(null, frame, over, step).ask();
+-        new GridRest({} as Window, frame, over, step).ask();
++        new GridRest(null, frame, step).ask();
++        new GridRest({} as Window, frame, step).ask();
+         clock.mockRestore();
+     });
+ 

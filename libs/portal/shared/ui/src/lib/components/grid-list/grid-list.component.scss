@@ -4,7 +4,6 @@
     $list: false
 );
 @use '../../styles/content-grid' as grid;
-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 // ─── Card base ───────────────────────────────────────────────────────────────
 mat-card {
@@ -16,7 +15,7 @@ mat-card {
     background: transparent;
 }
 
-mat-card#{at-rest.hover('.mat-mdc-card')} {
+mat-card:hover {
     transform: translateY(-3px);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
 }
@@ -104,7 +103,7 @@ mat-card {
             @include grid.cover-title-overlay;
         }
 
-        &#{at-rest.hover('.mat-mdc-card')} .cover-title-overlay,
+        &:hover .cover-title-overlay,
         &:focus-visible .cover-title-overlay {
             opacity: 1;
         }
@@ -310,7 +309,7 @@ mat-card {
             transition: none;
         }
 
-        &#{at-rest.hover('.mat-mdc-card')} {
+        &:hover {
             transform: none;
             box-shadow: none;
             background: var(--app-card-hover-bg);
@@ -396,7 +395,7 @@ mat-card {
     }
 }
 
-mat-card#{at-rest.hover('.mat-mdc-card')} .grid-card-fav {
+mat-card:hover .grid-card-fav {
     opacity: 1;
 }
 

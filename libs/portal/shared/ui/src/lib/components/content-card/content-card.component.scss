@@ -1,6 +1,5 @@
 @use '../../styles/content-grid' as grid;
 @use '../grid-list/grid-card-language' as language;
-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 .content-card {
     @include grid.content-card;
@@ -61,7 +60,7 @@
     }
 }
 
-.content-card#{at-rest.hover('.content-card')} .cover-title-overlay,
+.content-card:hover .cover-title-overlay,
 .content-card__activation:focus-visible .cover-title-overlay {
     opacity: 1;
 }

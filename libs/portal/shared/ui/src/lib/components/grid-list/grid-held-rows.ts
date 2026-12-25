@@ -161,20 +161,42 @@ export class MeasuredCards {
  * `frame` was told of; asked again while one waits, it waits no more. Never
  * without `requestIdleCallback` (Safari, jest): a row is then built when the
  * wheel reaches it.
+ *
+ * `over`: a frame has shown what `frame` was told of. At rest, before each
+ * step; and while the list moves, a frame after the rows were drawn
+ * (5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8; Hugo, 24 Dec 2026: a wheel is judged
+ * by its pictures). It waited for a rest: down Films without a pause, the 200
+ * cards drawn were all painted, wherever they were, to the last.
  */
 export class GridRest {
     private movedAt = performance.now();
+    private scrolled = false;
+    /** Rows drawn as the list moved, which no frame has shown yet. */
+    private drawn = false;
+    private passing = false;
     private waiting = false;
     private stopped = false;
 
     constructor(
         private readonly view: Window | null,
         private readonly frame: () => void,
+        private readonly over: () => void,
         private readonly step: () => void
     ) {}
 
     moved(): void {
+        this.scrolled = true;
         this.movedAt = performance.now();
+    }
+
+    /** Rows were drawn: shown then over as the list moves, a step at rest. */
+    drew(): void {
+        this.ask();
+        this.drawn =
+            this.view?.localStorage?.getItem('f6-de-cote') !== 'avant' &&
+            this.scrolled &&
+            performance.now() - this.movedAt < GRID_REST_MS;
+        if (!this.passing) this.pass();
     }
 
     ask(): void {
@@ -197,11 +219,32 @@ export class GridRest {
         this.stopped = true;
     }
 
+    private pass(): void {
+        const { view } = this;
+        this.passing = this.drawn && !!view;
+        this.drawn = false;
+        if (!this.passing) return;
+        view?.requestAnimationFrame(() => {
+            if (this.stopped) return;
+            this.frame();
+            view.requestAnimationFrame(() => {
+                if (this.stopped) return;
+                this.over();
+                // Those drawn meanwhile.
+                this.pass();
+            });
+        });
+    }
+
     private run(): void {
         this.waiting = false;
         if (this.stopped) return;
         // Moved while this waited: from its last move again.
-        if (performance.now() - this.movedAt < GRID_REST_MS) this.ask();
-        else this.step();
+        if (performance.now() - this.movedAt < GRID_REST_MS) {
+            this.ask();
+            return;
+        }
+        this.over();
+        this.step();
     }
 }

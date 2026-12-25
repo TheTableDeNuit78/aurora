@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index d8ac872..64deb8b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -301,7 +301,7 @@ export function createGridRows<T extends object>(
+     const measure = (): void =>
+         untracked(() => {
+             if (destroyRef.destroyed || !near()) return;
+-            if (held) rest.drew();
++            if (held) rest.ask();
+             const before = layout();
+             const seen = guess() ?? read();
+             if (!seen) return;
