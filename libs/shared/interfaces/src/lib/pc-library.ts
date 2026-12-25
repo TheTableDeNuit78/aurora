@@ -26,6 +26,8 @@ export interface PcLibraryFile {
     readonly tmdbId?: number;
     readonly sizeBytes: number;
     readonly modifiedAt: number;
+    /** A film's, read from the file behind the list: absent until then. */
+    readonly durationSeconds?: number;
     /** The picture beside it on the disk, at an address of this PC. */
     readonly posterUrl?: string;
     /** `false`: a format only the system's player reads. */

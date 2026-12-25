@@ -535,6 +535,22 @@ for (const timeZone of ['UTC', 'Europe/Berlin'] as const) {
             await expect(channelRow).toBeVisible({ timeout: 20000 });
             await expect(noProgramRow).toBeVisible({ timeout: 20000 });
 
+            // DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR (25 Dec 2026): a guide
+            // that stopped days ago has nothing for its row either — its last
+            // programme stayed there, days after its end.
+            const stoppedRow = channelItemByTitle(
+                app.mainWindow,
+                'Archive Cinema'
+            ).first();
+            await expect(stoppedRow).toBeVisible();
+            await app.mainWindow
+                .locator('app-live-stream-layout .sidebar')
+                .screenshot({
+                    path: test.info().outputPath('direct-lignes-emission.png'),
+                });
+            await expect(stoppedRow.locator('.epg-placeholder')).toBeVisible();
+            await expect(stoppedRow.locator('.epg-title')).toHaveCount(0);
+
             const currentTitle = channelRow.locator('.epg-title');
             const progressTrack = channelRow.locator('.epg-progress-track');
             const favoriteAction = channelRow.locator('.favorite-button');

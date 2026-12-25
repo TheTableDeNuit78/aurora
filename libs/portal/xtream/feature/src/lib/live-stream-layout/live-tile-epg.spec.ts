@@ -166,8 +166,17 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
 
     it('shows a cached tile at once and asks the queue for the others, with the tiles on screen', () => {
         cache.set(101, [JOURNAL, FILM]);
+        // Its guide stopped six days ago: the tile names nothing
+        // (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR).
+        cache.set(103, [item('Il y a six jours', -8640, -8605)]);
         const { epg } = create();
-        epg.onVisible([tile(101), tile(102), tile('pas-un-id'), tile(0)]);
+        epg.onVisible([
+            tile(101),
+            tile(102),
+            tile(103),
+            tile('pas-un-id'),
+            tile(0),
+        ]);
 
         expect(titles(epg)).toEqual({ '101': 'Le Journal' });
         expect(epg.programs()?.get('101')?.progress).toBeCloseTo(25);
@@ -176,7 +185,7 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         expect(
             entries.map((entry: { streamId: number }) => entry.streamId)
         ).toEqual([102]);
-        expect([...onScreen]).toEqual([101, 102]);
+        expect([...onScreen]).toEqual([101, 102, 103]);
     });
 
     // The lock of the cause (5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4):
@@ -248,16 +257,20 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         results.next({ streamId: 102, items: [FILM] });
         expect(titles(epg)).toEqual({ '102': 'Le Film' });
 
-        // Only finished programmes in a later answer: the tile keeps its own.
+        // Only finished programmes in a later answer: the tile keeps its own,
+        // and one that shows nothing stays so.
         results.next({ streamId: 102, items: [item('Avant', -60, -30)] });
+        results.next({ streamId: 103, items: [item('Avant', -60, -30)] });
         expect(titles(epg)).toEqual({ '102': 'Le Film' });
     });
 
-    it('moves the bar every minute, swaps a finished programme from the cache, and asks again once', () => {
+    it('moves the bar every minute, swaps a finished programme from the cache, asks again once, and names it no more after five minutes', () => {
         cache.set(101, [JOURNAL]);
         cache.set(102, [JOURNAL]);
         const { epg } = create();
         epg.onVisible([tile(101), tile(102)]);
+        // A tile off the screen.
+        results.next({ streamId: 109, items: [JOURNAL] });
         expect(epg.programs()?.get('101')?.progress).toBeCloseTo(25);
 
         now = BASE + 30 * 60_000; // 20:30
@@ -280,6 +293,23 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         queue.invalidate.mockClear();
         expect(collect?.()).toBeNull();
         expect(queue.invalidate).not.toHaveBeenCalled();
+        expect(titles(epg)).toEqual({
+            '101': 'Le Film',
+            '102': 'Le Journal',
+            '109': 'Le Journal',
+        });
+
+        // 20:46: nothing came after it.
+        now = BASE + 46 * 60_000;
+        expect(collect?.()).toBeNull();
+        expect(titles(epg)).toEqual({ '101': 'Le Film' });
+
+        // 21:36, the film over too, with no tile on screen (a search that
+        // finds nothing).
+        epg.onVisible([]);
+        now = BASE + 96 * 60_000;
+        expect(collect?.()).toBeNull();
+        expect(titles(epg)).toEqual({});
     });
 
     it('picks the tiles again in the new clock when the display offset moves', () => {

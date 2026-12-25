@@ -121,11 +121,17 @@ describe('EpgQueueService', () => {
     });
 
     // 3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4: the empty answer held a
-    // channel without its programme for five minutes after the import.
+    // channel without its programme for five minutes after the import; a guide
+    // that has stopped does the same (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR).
     it('forgets its empty answers when a source’s programmes are in, and keeps the others', async () => {
         await priv().fetchEpg(credentials, 42);
         xtreamApi.getShortEpg.mockResolvedValue([listing('On air', -15, 30)]);
         await priv().fetchEpg(credentials, 43);
+        xtreamApi.getShortEpg.mockResolvedValue([
+            listing('Six days ago', -8640, 35),
+        ]);
+        await priv().fetchEpg(credentials, 45);
+        expect(service.getCached(45)).toHaveLength(1);
         let answer!: (items: EpgItem[]) => void;
         xtreamApi.getShortEpg.mockReturnValueOnce(
             new Promise<EpgItem[]>((resolve) => (answer = resolve))
@@ -143,6 +149,7 @@ describe('EpgQueueService', () => {
         expect(service.getCached(42)).toBeNull();
         expect(service.getCached(43)).toHaveLength(1);
         expect(service.getCached(44)).toBeNull();
+        expect(service.getCached(45)).toBeNull();
     });
 
     it('keeps using the cheap short EPG without an offset and drops the cache when the offset changes', async () => {
@@ -286,8 +293,16 @@ describe('EpgQueueService', () => {
         expect(priv().shouldFetch(202)).toBe(true);
     });
 
-    it('falls back to pre-fetched XMLTV when Xtream returns empty', async () => {
-        xtreamApi.getShortEpg.mockResolvedValue([]);
+    // DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR: a guide that has stopped says no
+    // more than an empty one.
+    it.each([
+        ['nothing', (): EpgItem[] => []],
+        [
+            'a guide that has stopped',
+            (): EpgItem[] => [listing('Six days ago', -8640, 35)],
+        ],
+    ])('falls back to fetched XMLTV when Xtream says %s', async (_, said) => {
+        xtreamApi.getShortEpg.mockResolvedValue(said());
         const xmltvItem = seedXmltvPreview(303, 'rtl.de');
 
         await priv().fetchEpg(credentials, 303);
@@ -956,15 +971,18 @@ describe('EpgQueueService', () => {
     });
 });
 
+/** An hour, half of it gone. */
 function makeEpgItem(channelId: string, title: string): EpgItem {
+    const start = new Date(Date.now() - 30 * 60_000).toISOString();
+    const stop = new Date(Date.now() + 30 * 60_000).toISOString();
     return {
         id: `${channelId}|x`,
         epg_id: '',
         title,
         lang: '',
-        start: '2026-05-07T08:00:00Z',
-        end: '2026-05-07T09:00:00Z',
-        stop: '2026-05-07T09:00:00Z',
+        start,
+        end: stop,
+        stop,
         description: '',
         channel_id: channelId,
         start_timestamp: '0',

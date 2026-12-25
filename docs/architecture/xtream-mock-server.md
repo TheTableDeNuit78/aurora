@@ -445,6 +445,8 @@ This scenario is reserved for Xtream EPG tests:
   `get_simple_data_table` schedule. The current programme ends 15 minutes
   after the fixture is generated so it stays on air throughout the test.
 - the full schedule includes a program that spans a UTC midnight boundary and another program after midnight
+- `Night Sports` has an empty guide; `Archive Cinema` has one that stopped six
+  days ago, and both calls still answer with its last programme
 - raw `start` / `end` strings are intentionally offset from `start_timestamp` / `stop_timestamp`
 
 That deliberate mismatch lets Electron tests verify the renderer uses timestamp
