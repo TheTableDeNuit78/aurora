@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index 2c35d11..fe7c0ec 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -441,7 +441,7 @@ export class SettingsComponent
+             // The question off the screen first: the page that comes is built
+             // in one go, and the click seemed unheard all that time
+             // (5-REGLAGES-QUESTION-PARTIE-D-ABORD-F8).
+-            await new Promise<void>((drawn) => onceDrawn(window, drawn));
++            void onceDrawn;
+             this.discardChanges();
+             return true;
+         }

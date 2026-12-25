@@ -1,0 +1,93 @@
+diff --git a/apps/web/src/app/settings/settings.component.spec.ts b/apps/web/src/app/settings/settings.component.spec.ts
+index e4e8429c..7a6f2fc0 100644
+--- a/apps/web/src/app/settings/settings.component.spec.ts
++++ b/apps/web/src/app/settings/settings.component.spec.ts
+@@ -511,31 +511,15 @@ describe('SettingsComponent', () => {
+             expect(component.settingsForm.dirty).toBe(true);
+         });
+ 
+-        it('discard-and-leave reverts the staged edits, once the question has left the screen', async () => {
+-            const saved = component.settingsForm.get('coverSize')?.value;
++        it('discard-and-leave reverts the staged edits', async () => {
+             component.settingsForm.get('coverSize')?.setValue('large');
+             component.settingsForm.markAsDirty();
+             answerDialogWith('discard');
+-            const frames: FrameRequestCallback[] = [];
+-            const frame = jest
+-                .spyOn(window, 'requestAnimationFrame')
+-                .mockImplementation((drawn) => frames.push(drawn));
+-            const left = jest.fn();
+-
+-            const leaving = component.confirmLeaveWithUnsavedChanges();
+-            void leaving.then(left);
+-            await new Promise((done) => setTimeout(done));
+-
+-            // The page that comes, built in the click's own task, held the
+-            // question on the screen until its own first frame.
+-            expect(left).not.toHaveBeenCalled();
+-            frames.forEach((drawn) => drawn(performance.now()));
+-            await Promise.resolve();
+-            expect(left).not.toHaveBeenCalled();
+-            await expect(leaving).resolves.toBe(true);
++
++            await expect(
++                component.confirmLeaveWithUnsavedChanges()
++            ).resolves.toBe(true);
+             expect(component.settingsForm.pristine).toBe(true);
+-            expect(component.settingsForm.get('coverSize')?.value).toBe(saved);
+-            frame.mockRestore();
+         });
+ 
+         it('save-and-leave persists before allowing the navigation', async () => {
+diff --git a/apps/web/src/app/settings/settings.component.ts b/apps/web/src/app/settings/settings.component.ts
+index 2c35d111..0713bb5f 100644
+--- a/apps/web/src/app/settings/settings.component.ts
++++ b/apps/web/src/app/settings/settings.component.ts
+@@ -25,7 +25,6 @@ import {
+     MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
+     type MatSlideToggleDefaultOptions,
+ } from '@angular/material/slide-toggle';
+-import { onceDrawn } from '@iptvnator/workspace/shell/util';
+ import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
+ import { TranslateModule, TranslateService } from '@ngx-translate/core';
+ import {
+@@ -438,10 +437,6 @@ export class SettingsComponent
+         }
+ 
+         if (choice === 'discard') {
+-            // The question off the screen first: the page that comes is built
+-            // in one go, and the click seemed unheard all that time
+-            // (5-REGLAGES-QUESTION-PARTIE-D-ABORD-F8).
+-            await new Promise<void>((drawn) => onceDrawn(window, drawn));
+             this.discardChanges();
+             return true;
+         }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+index 5d64f1aa..15e69dc4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -24,7 +24,6 @@ import {
+ } from '@iptvnator/services';
+ import {
+     keepStartupBar,
+-    onceDrawn,
+     WorkspaceScrollMemoryService,
+ } from '@iptvnator/workspace/shell/util';
+ import {
+@@ -35,6 +34,7 @@ import {
+     WorkspaceBarTabKey,
+     WorkspaceBarTabsInput,
+ } from './helpers/workspace-bar-tabs';
++import { onceDrawn } from './helpers/once-drawn';
+ import { touchPhone } from './helpers/touch-phone';
+ import { GUIDE_ACTION_IDS } from './helpers/workspace-shell-constants';
+ import { BOTTOM_TAB_KEYS } from '../components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component';
+diff --git a/libs/workspace/shell/util/src/index.ts b/libs/workspace/shell/util/src/index.ts
+index 9ee316ae..11d49d30 100644
+--- a/libs/workspace/shell/util/src/index.ts
++++ b/libs/workspace/shell/util/src/index.ts
+@@ -11,4 +11,3 @@ export * from './lib/workspace-scroll-memory.service';
+ export * from './lib/touch-phone';
+ export * from './lib/backup-stopped';
+ export * from './lib/bar-page-ahead';
+-export * from './lib/once-drawn';
