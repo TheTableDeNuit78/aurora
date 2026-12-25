@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts
+index 71042b4..0a96a6b 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts
+@@ -174,7 +174,7 @@ export async function bestPcLibraryCopy(
+         if (!isSameFilm(wanted, copy, facts)) continue;
+         const width = facts?.width ?? 0;
+         const height = facts?.height ?? 0;
+-        const stated = width > 0 && height > 0;
++        const stated = width > 0 && height > 0 && !copy.announced;
+         const its = stated ? linesOf(width, height) : (copy.announced ?? 0);
+         const quality = stated
+             ? pcLibraryQuality({ height, width })

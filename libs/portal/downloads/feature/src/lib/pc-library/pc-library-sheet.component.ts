@@ -20,7 +20,10 @@ import {
     pcLibraryTitles,
     pcLibraryUpNext,
 } from '@iptvnator/portal/shared/util';
-import { injectByteSizeText } from '@iptvnator/services';
+import {
+    CrossPortalSimilarService,
+    injectByteSizeText,
+} from '@iptvnator/services';
 import {
     PcLibraryService,
     PcLibraryTmdbService,
@@ -50,7 +53,14 @@ import {
     offlineRatingLabel,
 } from '../offline-detail/download-offline-detail.presentation';
 import { playOfflineOnArrival } from '../offline-detail/download-offline-playback.service';
+import {
+    type PcLibraryBetter,
+    pcLibraryQuality,
+    pcLibraryWanted,
+} from './pc-library-better-quality';
+import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
 import { PcLibraryPlaybackService } from './pc-library-playback.service';
+import { PcLibrarySagaRowComponent } from './pc-library-saga-row.component';
 import {
     pcLibraryEpisodeRow,
     type PcLibraryEpisodeRow,
@@ -80,6 +90,7 @@ const TMDB_AWAITED_MS = 4000;
         MatIconModule,
         MatMenuModule,
         MetaChipComponent,
+        PcLibrarySagaRowComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonTabsComponent,
@@ -98,6 +109,8 @@ const TMDB_AWAITED_MS = 4000;
 export class PcLibrarySheetComponent {
     private readonly library = inject(PcLibraryService);
     private readonly tmdbTitles = inject(PcLibraryTmdbService);
+    private readonly betterQuality = inject(PcLibraryBetterQualityService);
+    private readonly accounts = inject(CrossPortalSimilarService);
     private readonly location = inject(Location);
     private readonly router = inject(Router);
     private readonly snackBar = inject(MatSnackBar);
@@ -182,6 +195,26 @@ export class PcLibrarySheetComponent {
         const film = this.film();
         return film ? [{ items: this.menuOf(film) }] : [];
     });
+    /** Read on the disk, never from its name. */
+    readonly quality = computed(() => {
+        const size = this.film()?.videoSize;
+        return size ? pcLibraryQuality(size) : null;
+    });
+    /** The same while he watches, and his place moves. */
+    private readonly wanted = computed(
+        () => {
+            const title = this.title();
+            return title?.kind === 'film'
+                ? pcLibraryWanted(title, this.tmdb())
+                : null;
+        },
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+    );
+    /** His provider's copy, once it is found: another film starts anew. */
+    readonly better = linkedSignal<string | null, PcLibraryBetter | null>({
+        source: this.key,
+        computation: () => null,
+    });
     /** TMDB's, else the file's own. */
     readonly durationLabel = computed(() => {
         const film = this.film();
@@ -258,6 +291,16 @@ export class PcLibrarySheetComponent {
             );
             onCleanup(() => clearTimeout(timer));
         });
+        effect((onCleanup) => {
+            const wanted = this.wanted();
+            // TMDB's title and year first: the file's name is often wrong.
+            if (!wanted || this.awaited()) return;
+            let left = false;
+            onCleanup(() => (left = true));
+            void this.betterQuality.offer(wanted).then((better) => {
+                if (!left) this.better.set(better);
+            });
+        });
         playOfflineOnArrival(this.primary, ({ file }) => void this.play(file));
     }
 
@@ -296,6 +339,13 @@ export class PcLibrarySheetComponent {
             positionSeconds: pcLibraryProgress(file).watched
                 ? 0
                 : durationSeconds,
+        });
+    }
+
+    /** Its sheet plays it, downloads it, and lists the other copies. */
+    openBetter(better: PcLibraryBetter): void {
+        void this.router.navigate(this.accounts.buildLink(better), {
+            state: { returnUrl: this.router.url },
         });
     }
 

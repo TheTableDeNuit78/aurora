@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+index a85923a..63e523a 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts
+@@ -294,7 +294,7 @@ export class PcLibrarySheetComponent {
+         effect((onCleanup) => {
+             const wanted = this.wanted();
+             // TMDB's title and year first: the file's name is often wrong.
+-            if (!wanted || this.awaited()) return;
++            if (!wanted) return;
+             let left = false;
+             onCleanup(() => (left = true));
+             void this.betterQuality.offer(wanted).then((better) => {

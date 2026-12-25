@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts b/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
+index b229c76..46aba0d 100644
+--- a/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
++++ b/libs/services/src/lib/pc-library/pc-library-tmdb.service.ts
+@@ -133,7 +133,7 @@ export class PcLibraryTmdbService {
+         if (!this.tmdb.isEnabled()) return null;
+         const measured = measuredOf(title);
+         const page =
+-            this.pages.get(this.idOf(pageOf(title)))?.value ??
++            this.page(title, 'card') ??
+             (measured && this.pages.get(this.idOf(measured))?.value);
+         return page?.shown ?? null;
+     }

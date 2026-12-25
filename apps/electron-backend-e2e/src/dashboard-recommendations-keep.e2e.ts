@@ -177,6 +177,10 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
             page.locator(`[data-test-id="${RESUME}-card"]`)
         ).toHaveCount(2, { timeout: 20_000 });
         await expect(recommended).toHaveCount(1, { timeout: 40_000 });
+        // The cards the window shows come first, the others right after the
+        // row's first image (`dashboard-rail-first-cards.ts`), in the place
+        // `.rail__rest` keeps: counted before, the row told 9 of its 18.
+        await expect(recommended.locator('.rail__rest')).toHaveCount(0);
         const shownBefore = await recommendedCards.count();
         expect(shownBefore).toBeGreaterThanOrEqual(5);
         // Never a title already watched.

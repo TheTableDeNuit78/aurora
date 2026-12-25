@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts
+index 63e70c7..bf98750 100644
+--- a/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts
+@@ -238,7 +238,7 @@ export class VodSourceResolverService {
+                 deps.api,
+                 account.credentials,
+                 source,
+-                { suppressErrorLog: true }
++                { suppressErrorLog: false }
+             );
+             const { height, width } = providerVodMetadataOf(details);
+             return {

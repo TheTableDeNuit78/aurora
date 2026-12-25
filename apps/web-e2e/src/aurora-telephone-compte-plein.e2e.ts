@@ -81,10 +81,10 @@ async function poserLeCompte(request: APIRequestContext): Promise<void> {
     expect(cree.ok()).toBe(true);
 }
 
-/** Le 1er film du compte : l'adresse de sa fiche, et celle de son flux. */
+/** Le 1er film du compte : l'adresse de sa fiche, celle de son flux, son nom. */
 async function premierFilm(
     request: APIRequestContext
-): Promise<{ fiche: string; flux: string }> {
+): Promise<{ fiche: string; flux: string; nom: string }> {
     const credentials = new URLSearchParams(COMPTE);
     const [categorie] = (await (
         await request.get(
@@ -98,8 +98,10 @@ async function premierFilm(
     ).json()) as Array<{
         stream_id: number | string;
         container_extension?: string;
+        name: string;
     }>;
     return {
+        nom: film.name,
         fiche: `/workspace/xtreams/${PORTAIL.id}/vod/${categorie.category_id}/${film.stream_id}`,
         flux: `${MOCK_SERVER}/movie/${COMPTE.username}/${COMPTE.password}/${film.stream_id}.${film.container_extension ?? 'mkv'}`,
     };
@@ -690,7 +692,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         request,
     }, testInfo) => {
         test.setTimeout(120_000);
-        const { fiche, flux } = await premierFilm(request);
+        const { fiche, flux, nom } = await premierFilm(request);
         const [categoryId, xtreamId] = fiche.split('/').slice(-2).map(Number);
         const clip = makeSoundClip();
         const { page } = await telephone(browser, [flux]);
@@ -1009,6 +1011,64 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 );
                 await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
                 await expect(lire).toContainText('Reprendre');
+            });
+
+            await test.step('un film du disque, mieux chez son fournisseur : son bouton, sur une ligne, ouvre la fiche du fournisseur', async () => {
+                // Hugo, 25 déc. 2026, #2998 : « me proposer sur ceux quej'ai
+                // dl si meilleurs qualite dans l'app ».
+                await page.route(
+                    (url) =>
+                        url.origin === AURORA_STORAGE_BACKEND_URL &&
+                        url.searchParams.get('action') === 'get_vod_info',
+                    async (route) => {
+                        const response = await route.fetch();
+                        const body = await response.json();
+                        const { info } = body?.payload ?? body;
+                        info.tmdb_id = 4242;
+                        info.video = { width: 3840, height: 1600 };
+                        await route.fulfill({ response, json: body });
+                    }
+                );
+                lePc.disque = [
+                    {
+                        ...unFichier,
+                        id: 'hd',
+                        kind: 'film',
+                        title: nom,
+                        tmdbId: 4242,
+                        videoSize: { height: 536, width: 1280 },
+                    },
+                ];
+                await page.goto('/workspace/downloads/files/hd');
+                const mieux = page.locator('[data-testid="pc-library-better"]');
+                await expect(mieux).toHaveText(
+                    /^\s*En 4K chez ton fournisseur\s*$/,
+                    { timeout: 30_000 }
+                );
+                await nomEntier(mieux);
+                await expect(
+                    page.locator('[data-testid="pc-library-quality"]')
+                ).toHaveText('720p');
+                // Une seule rangée de ronds, son nom sur une ligne (16 px).
+                const haut = async (nomDuBouton: string) =>
+                    (
+                        await page
+                            .locator(`[data-testid="${nomDuBouton}"]`)
+                            .boundingBox()
+                    )?.y;
+                expect(await haut('pc-library-better')).toBe(
+                    await haut('pc-library-more')
+                );
+                expect(
+                    (await mieux.locator('.play-btn__label').boundingBox())
+                        ?.height
+                ).toBe(16);
+                await image('mes-fichiers-fiche-mieux.png');
+                await mieux.tap();
+                await expect(page).toHaveURL(new RegExp(`${fiche}$`));
+                await expect(
+                    page.locator('[data-testid="vod-primary-action"]')
+                ).toBeVisible({ timeout: 20_000 });
             });
             expect(auFournisseur).toEqual([]);
         } finally {

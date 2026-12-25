@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, readFileSync } from 'fs';
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    truncateSync,
+} from 'fs';
 import { join, parse } from 'path';
 import type { Locator, Page } from '@playwright/test';
 import {
@@ -14,6 +20,7 @@ import {
     setSwitch,
     test,
     waitForXtreamWorkspaceReady,
+    workspaceRoot,
     xtreamMockServer,
 } from './electron-test-fixtures';
 import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
@@ -27,11 +34,12 @@ import {
     pressed,
 } from './support/sheet-look';
 import { openDownloads } from './workspace-bar.helpers';
+import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 
 // A movie's sheet, in two journeys: without TMDB (its look, its « ⋯ », its
 // buttons held, the file quality and the subtitles the provider lists, the
 // film downloaded), then with TMDB (its saga, « Similar titles », its words in
-// French). Each `test.step` was its own test, from the same start: ten
+// French, and the films of his disk by saga). Each `test.step` was its own test, from the same start: ten
 // launches of the app became two (Hugo, 22 Dec 2026 at 01:53: « les réduire
 // au maximum, du coup les fusionner et mettre à jour »).
 //
@@ -98,7 +106,8 @@ const SAGA = { id: 7_001, name: 'Harbor - Saga' };
 
 /** TMDB's films; `saga: true` puts one in SAGA. */
 const FILMS = [
-    { id: 93_001, title: 'Black Harbor', day: '2026-01-01', saga: true },
+    // The number its provider gives it too; the others', TMDB does not know.
+    { id: 62_000, title: 'Black Harbor', day: '2026-01-01', saga: true },
     { id: 93_002, title: 'House of Tides', day: '2025-05-01', saga: true },
     { id: 93_003, title: 'White Room Six', day: '2026-02-01', saga: true },
     // No day at TMDB yet: last, as an announced film.
@@ -203,7 +212,7 @@ async function routeTmdb(
         if (url.pathname.endsWith(`/collection/${SAGA.id}`)) {
             collectionRequests += 1;
             // TMDB's own order is not the order they came out.
-            const order = [93_004, 93_003, 93_005, 93_001, 93_002];
+            const order = [93_004, 93_003, 93_005, 62_000, 93_002];
             return route.fulfill({
                 json: {
                     id: SAGA.id,
@@ -213,7 +222,7 @@ async function routeTmdb(
                             id: film.id,
                             title: film.title,
                             release_date: film.day,
-                            poster_path: null,
+                            poster_path: `/${film.id}.jpg`,
                         }))
                     ),
                 },
@@ -229,9 +238,18 @@ async function routeTmdb(
         // title search decides, as it does for a wrong provider id.
         return route.fulfill({ status: 404, json: { status_code: 34 } });
     });
-    await page.route('https://image.tmdb.org/**', (route) =>
-        route.fulfill({ status: 404, body: '' })
-    );
+    // A plain poster for the saga's films, each its own colour.
+    await page.route('https://image.tmdb.org/**', (route) => {
+        const film = FILMS.find((item) =>
+            route.request().url().endsWith(`/${item.id}.jpg`)
+        );
+        if (!film) return route.fulfill({ status: 404, body: '' });
+        const fill = `hsl(${(FILMS.indexOf(film) + 1) * 60}, 45%, 42%)`;
+        return route.fulfill({
+            contentType: 'image/svg+xml',
+            body: `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450"><rect width="300" height="450" fill="${fill}"/></svg>`,
+        });
+    });
     return () => collectionRequests;
 }
 
@@ -803,7 +821,7 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
     dataDir,
     request,
 }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     await resetMockServers(request, ['xtream']);
     // TMDB recommends, beside « Signal Nine », titles of the same catalog, as
     // many as the app keeps (12, `MAX_RECOMMENDATIONS`), enough to overflow
@@ -1083,6 +1101,160 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
             await cast.scrollIntoViewIfNeeded();
             await page.screenshot({
                 path: test.info().outputPath('fiche-mots-francais.png'),
+            });
+        });
+
+        // Hugo, 25 Dec 2026 at 20:04: « me proposer sur ceux quej'ai dl […] ou
+        // la suite […] pareil avoir les sagas ect dedans? »; at 21:51: « fait
+        // ca mtn ». The saga of a film of « Mes fichiers »: his files, the
+        // film he lacks that his account has, and the one nobody has.
+        await test.step('« Mes fichiers » by saga, with the film he lacks and his account has', async () => {
+            const folder = join(dataDir, 'e2e-films-par-saga');
+            mkdirSync(folder);
+            for (const name of ['Black Harbor', 'White Room Six']) {
+                const video = join(folder, `${name} (2026).mkv`);
+                // A real picture, of 160 × 90.
+                copyFileSync(
+                    join(
+                        workspaceRoot,
+                        'apps/xtream-mock-server/src/fixtures/episode.mkv'
+                    ),
+                    video
+                );
+                // Any smaller, a video is not a film.
+                truncateSync(video, 11 * 1024 * 1024);
+            }
+            await app.electronApp.evaluate(({ dialog }, chosen) => {
+                dialog.showOpenDialog = async () =>
+                    ({
+                        canceled: false,
+                        filePaths: [chosen],
+                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+            }, folder);
+            await navigateWithinWorkspace(page, '/workspace/downloads');
+            await page.getByTestId('downloads-tab-files').click();
+            await page
+                .getByTestId('downloads-files-no-folder')
+                .getByTestId('downloads-files-add')
+                .click();
+            const cards = page
+                .getByTestId('downloads-files')
+                .locator('mat-card');
+            await expect(cards).toHaveText([/Black Harbor/, /White Room Six/], {
+                timeout: 20_000,
+            });
+            await page.screenshot({
+                path: test.info().outputPath('mes-fichiers-films.png'),
+                animations: 'disabled',
+            });
+
+            // At the foot of a film's sheet: only what he can open.
+            await cards.first().click();
+            await expect(
+                page.locator('[data-testid="pc-library-play"]')
+            ).toBeVisible();
+            // Its provider states a picture of 3840 × 1600: offered, after
+            // the « ⋯ », without moving it.
+            const better = page.locator('[data-testid="pc-library-better"]');
+            await expect
+                .soft(better)
+                .toHaveText('En 4K chez ton fournisseur', { timeout: 30_000 });
+            await expect
+                .soft(page.locator('[data-testid="pc-library-quality"]'))
+                .toHaveText('160×90');
+            const around = page.getByTestId('pc-library-saga');
+            await expect
+                .soft(around.locator('.similar-card__title'))
+                .toHaveText(['House of Tides', 'White Room Six'], {
+                    timeout: 20_000,
+                });
+            await page.screenshot({
+                path: test.info().outputPath('mes-fichiers-fiche-saga.png'),
+                animations: 'disabled',
+            });
+            const more = await box(
+                page.locator('[data-testid="pc-library-more"]')
+            );
+            const offer = await box(better);
+            expect(offer.x).toBeGreaterThan(more.x + more.width);
+            expect(
+                Math.abs(
+                    offer.y + offer.height / 2 - (more.y + more.height / 2)
+                )
+            ).toBeLessThan(2);
+
+            // His provider's sheet, and « Back » to his file's.
+            const back = page.getByTestId('workspace-header-back');
+            await better.click();
+            await expect(page).toHaveURL(/\/workspace\/xtreams\/.+\/vod\//);
+            await expect(page.locator('.details__title')).toContainText(
+                'Black Harbor',
+                { timeout: 20_000 }
+            );
+            await back.click();
+            await expect(page).toHaveURL(/\/downloads\/files\//);
+            await back.click();
+            // What the sheet learned, on its card.
+            await expect
+                .soft(cards.first().getByTestId('grid-card-tags'))
+                .toHaveText('4K dispo');
+            await expect
+                .soft(cards.last().getByTestId('grid-card-tags'))
+                .toHaveCount(0);
+            await page.mouse.move(1, 1);
+            await page.screenshot({
+                path: test.info().outputPath('mes-fichiers-dispo.png'),
+                animations: 'disabled',
+            });
+            await page.getByTestId('downloads-files-kind-sagas').click();
+            const row = page.getByTestId('downloads-files-saga');
+            const heading = row.locator('.section-header__title');
+            await expect(heading).toHaveText('Harbor');
+            // In the order they came out; the announced one, with no day, out.
+            await expect(row.locator('.similar-card__title')).toHaveText([
+                'The Harbor Prequel',
+                'House of Tides',
+                'Black Harbor',
+                'White Room Six',
+            ]);
+            await expect(row.locator('.similar-card__where')).toHaveText(
+                ['Pas dans ton IPTV', 'Dans ton IPTV'],
+                { timeout: 20_000 }
+            );
+            await expect(page.getByTestId('downloads-files-status')).toHaveText(
+                ''
+            );
+            await page.mouse.move(1, 1);
+            await page.screenshot({
+                path: test.info().outputPath('mes-fichiers-sagas.png'),
+                animations: 'disabled',
+            });
+            // The whole badge on the poster, and the row under the pills.
+            const badges = await row
+                .locator('.similar-card__where')
+                .evaluateAll((elements) =>
+                    elements.map(
+                        (element) => element.scrollWidth <= element.clientWidth
+                    )
+                );
+            expect(badges).toEqual([true, true]);
+            const pill = page.getByTestId('downloads-files-kind-films');
+            expect((await box(heading)).x).toBeCloseTo((await box(pill)).x, 0);
+
+            // The account's sheet of the missing one, and « Back » to his files,
+            // still by saga.
+            await row
+                .locator('.similar-card')
+                .filter({ hasText: 'House of Tides' })
+                .click();
+            await expect(page).toHaveURL(/\/workspace\/xtreams\/.+\/vod\//);
+            await expect(page.locator('.details__title')).toContainText(
+                'House of Tides',
+                { timeout: 20_000 }
+            );
+            await back.click();
+            await expect(row.locator('.similar-card')).toHaveCount(4, {
+                timeout: 20_000,
             });
         });
     } finally {

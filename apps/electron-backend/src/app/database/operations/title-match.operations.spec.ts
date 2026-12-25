@@ -44,6 +44,7 @@ const matrixRow = {
     type: 'movie',
     categoryRowId: 70,
     categoryXtreamId: 7,
+    categoryName: 'VOD - FRENCH 4K',
     playlistId: 'playlist-1',
     playlistName: 'My Portal',
 };
@@ -63,6 +64,7 @@ describe('title-match.operations', () => {
                 trailingYear: null,
                 catalogTitle: 'The Matrix [4K]',
                 catalogCategoryId: 70,
+                catalogCategoryName: 'VOD - FRENCH 4K',
             },
         ]);
     });

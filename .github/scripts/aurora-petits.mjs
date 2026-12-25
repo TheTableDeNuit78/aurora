@@ -17,7 +17,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } 
 import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DOSSIER, conclure, direMessage, git, lancer, poser, propre } from './aurora-voie-courte.mjs';
+import { DOSSIER, bloque, conclure, direBloque, direMessage, git, lancer, poser, propre } from './aurora-voie-courte.mjs';
 
 export const WEB_ESM = 'jest.web-esm.workspace.ts';
 const NODE = 'node --test';
@@ -202,8 +202,27 @@ const sansDetail = () => {
     return f;
 };
 
-/** Joue ces fichiers d'essais, config par config ; rend { r, fin } (fin : la fin de la sortie d'un jest sans résultat). */
+/** Un fichier d'essais tombé sur « EBUSY » et rien d'autre : un seul essai tombé pour une autre raison, et le rouge est à lui. */
+export const seulBloque = (x) => (x.tombes.length ? x.tombes.every((t) => bloque(t.message)) : bloque(x.erreur));
+
+/** Ces fichiers-là, une fois de plus : le second résultat remplace le premier ; sans second résultat, le rouge reste. */
+export function rejouerBloques(r, joue, dire = direBloque) {
+    const siens = [...r].filter(([, x]) => seulBloque(x)).map(([s]) => s);
+    if (!siens.length) return r;
+    dire(siens.join(', '));
+    const { r: neufs } = joue(siens);
+    for (const s of siens) if (neufs.has(s)) r.set(s, neufs.get(s));
+    return r;
+}
+
+/** Joue ces fichiers d'essais ; ceux que Windows a bloqués un instant, une fois de plus. */
 function jouer(specs) {
+    const { r, fin } = jouerUneFois(specs);
+    return { r: rejouerBloques(r, jouerUneFois), fin };
+}
+
+/** Joue ces fichiers d'essais, config par config ; rend { r, fin } (fin : la fin de la sortie d'un jest sans résultat). */
+function jouerUneFois(specs) {
     const parConf = new Map();
     for (const s of specs) parConf.set(configDe(s), [...(parConf.get(configDe(s)) ?? []), s]);
     const r = new Map();

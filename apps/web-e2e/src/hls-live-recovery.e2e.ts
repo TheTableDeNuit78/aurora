@@ -42,6 +42,8 @@ interface MediaCounters {
     __failurePanelSeen?: boolean;
     __emptied?: number;
     __playingAfterEmptied?: number;
+    /** How long its picture had been still when it was opened again. */
+    __stillForMs?: number;
 }
 
 test.use({
@@ -58,21 +60,44 @@ test.skip(
  * A live channel: a window of three segments that slides every six seconds,
  * each after a discontinuity (the same file replayed restarts its
  * timestamps). While `state.refuse` is above 0, playlist requests answer 403;
- * while `state.down`, the provider does not answer at all.
+ * while `state.down`, the provider does not answer at all. With
+ * `state.bySession`, as CANAL+ on Hugo's account (25 Dec 2026), its address
+ * opens a session, whose own playlist is read from then on; the pieces of the
+ * sessions up to `state.frozen` never answer, their playlist going on.
  */
 async function routeLiveChannel(page: Page) {
-    const state = { refuse: 0, refused: 0, down: false, asked: 0 };
+    const state = {
+        refuse: 0,
+        refused: 0,
+        down: false,
+        asked: 0,
+        bySession: false,
+        sessions: 0,
+        frozen: 0,
+    };
     const startedAt = Date.now();
     await page.route(`${origin}/**`, async (route) => {
         state.asked++;
         if (state.down) return route.abort('connectionrefused');
-        if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
+        const { pathname } = new URL(route.request().url());
+        const session = Number(/^\/session-(\d+)\//u.exec(pathname)?.[1] ?? 0);
+        if (!pathname.endsWith('.m3u8')) {
+            // Left open without a byte: neither a refusal nor a cut.
+            if (session > 0 && session <= state.frozen) return undefined;
             return route.fulfill({ contentType: 'video/mp2t', body: segment });
         }
         if (state.refuse > 0) {
             state.refuse--;
             state.refused++;
             return route.fulfill({ status: 403, body: 'Token expired' });
+        }
+        if (state.bySession && session === 0) {
+            state.sessions++;
+            return route.fulfill({
+                contentType: 'application/vnd.apple.mpegurl',
+                headers: { 'Cache-Control': 'no-store' },
+                body: `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nsession-${state.sessions}/live.m3u8\n`,
+            });
         }
         const first = Math.floor(
             (Date.now() - startedAt) / 1000 / SEGMENT_SECONDS
@@ -161,7 +186,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
 test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
     page,
 }, testInfo) => {
-    test.setTimeout(390_000);
+    test.setTimeout(480_000);
     const state = await routeLiveChannel(page);
     const video = await startChannel(page);
     const listUrl = page.url();
@@ -398,6 +423,71 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
             element.dispatchEvent(new Event('playing'));
         });
         await expect(word).toHaveCount(0, { timeout: 10_000 });
+    });
+
+    // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE. jest holds its rules; here,
+    // what hls.js really does of pieces that never answer: it tries each one
+    // again, takes it for a hole, goes on with the next, and never fails.
+    await test.step('its pieces no longer answer while it plays, their connection left open: it is opened again without the failure panel', async () => {
+        state.bySession = true;
+        await page.goto(listUrl);
+        await m3uChannels(page).first().click();
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(1);
+        await page.evaluate(() => {
+            const c = window as unknown as MediaCounters;
+            c.__playingAfterEmptied = 0;
+            let [at, movedAt] = [0, Date.now()];
+            document.addEventListener(
+                'timeupdate',
+                ({ target }) => {
+                    const { currentTime } = target as HTMLVideoElement;
+                    if (currentTime !== at) movedAt = Date.now();
+                    at = currentTime;
+                },
+                true
+            );
+            document.addEventListener(
+                'emptied',
+                () => (c.__stillForMs ??= Date.now() - movedAt),
+                true
+            );
+        });
+
+        // What is held plays on, up to three pieces; then nothing comes.
+        state.frozen = state.sessions;
+        const reopened = await expect
+            .poll(() => state.sessions, { timeout: 75_000 })
+            .toBeGreaterThan(state.frozen)
+            .then(
+                () => true,
+                () => false
+            );
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('hls-live-frozen.png'),
+        });
+        expect(reopened, 'the channel is opened again').toBe(true);
+        await expect
+            .poll(async () => (await counters(page)).playingAfterEmptied, {
+                timeout: 30_000,
+            })
+            .toBeGreaterThan(0);
+        const resumedAt = await currentTime(video);
+        await expect
+            .poll(() => currentTime(video), { timeout: 15_000 })
+            .toBeGreaterThan(resumedAt + 1.5);
+        // Never cut while it still plays what it holds, nor for a piece only
+        // late; the exact wait, which counts from the last byte, is jest's.
+        const still = await page.evaluate(
+            () => (window as unknown as MediaCounters).__stillForMs ?? 0
+        );
+        expect(still).toBeGreaterThan(3_000);
+        expect(still).toBeLessThan(25_000);
+        expect((await counters(page)).failurePanelSeen).toBe(false);
+        await expect(page.locator(banner)).toHaveCount(0);
+        state.bySession = false;
     });
 
     await test.step('refused before it ever played, it still shows the failure panel', async () => {

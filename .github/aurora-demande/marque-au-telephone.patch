@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+index c3fd894..bb2d17f 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+@@ -279,7 +279,7 @@ export class PcLibraryTabComponent {
+      * name TMDB gives the film, so once it has answered.
+      */
+     private offeredQuality(title: PcLibraryTitle): string | null {
+-        if (title.kind !== 'film' || this.phone()) return null;
++        if (title.kind !== 'film') return null;
+         const asked = pcLibraryTmdbTitle(title);
+         if (!title.posterUrl && this.tmdb.waiting(asked)) return null;
+         const quality = this.betterQuality.badge(title, this.tmdb.known(asked));

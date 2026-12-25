@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts
+index 71042b4..6119cb9 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts
+@@ -19,7 +19,7 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ 
+ /** Under it, the eye sees no difference: 576 → 720 is one, 1040 → 1080 none. */
+-const BETTER_FROM = 1.2;
++const BETTER_FROM = 1;
+ /** From here on a file is 4K: his provider has nothing above. */
+ const ULTRA_HD_LINES = 1800;
+ /** What a film may be when nothing says more: 4K is always announced. */

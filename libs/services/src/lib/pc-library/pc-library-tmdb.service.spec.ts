@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TmdbCacheService } from '../tmdb/tmdb-cache.service';
+import { TmdbCollectionService } from '../tmdb/tmdb-collection.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
 import { PcLibraryFilmByLength } from './pc-library-film-by-length';
 import { pcLibraryTitleForms } from './pc-library-title-forms';
@@ -19,6 +20,8 @@ const DUNE = film('Dune', { year: 2021, tmdbId: 438631 });
 const DUNE_PAGE = {
     id: 438631,
     title: 'Dune : Première partie',
+    original_title: 'Dune',
+    release_date: '2021-09-15',
     overview: ' Paul Atréides part pour Arrakis. ',
     poster_path: '/dune.jpg',
     backdrop_path: '/sable.jpg',
@@ -39,6 +42,7 @@ describe('PcLibraryTmdbService', () => {
     const enrichTv = jest.fn();
     const getSeason = jest.fn();
     const findByLength = jest.fn();
+    const getCollection = jest.fn();
     let service: PcLibraryTmdbService;
 
     /** Everything asked is answered, told and drawn. */
@@ -54,6 +58,7 @@ describe('PcLibraryTmdbService', () => {
         enrichTv.mockReset().mockResolvedValue(null);
         getSeason.mockReset().mockResolvedValue(null);
         findByLength.mockReset().mockResolvedValue(null);
+        getCollection.mockReset().mockResolvedValue(null);
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -68,6 +73,10 @@ describe('PcLibraryTmdbService', () => {
                 },
                 { provide: TmdbCacheService, useValue: { clears } },
                 {
+                    provide: TmdbCollectionService,
+                    useValue: { getCollection },
+                },
+                {
                     provide: PcLibraryFilmByLength,
                     useValue: { find: findByLength },
                 },
@@ -81,6 +90,10 @@ describe('PcLibraryTmdbService', () => {
     it("asks a film by its .nfo's number, its title and its year, once for its card, its sheet and its other file", async () => {
         enrichMovie.mockResolvedValue(DUNE_PAGE);
         const sheet = service.detail(DUNE);
+        // What is known of it asks nothing.
+        expect(service.known(DUNE)).toBeNull();
+        await settle();
+        expect(enrichMovie).not.toHaveBeenCalled();
 
         expect(sheet()).toBeNull();
         expect(service.poster(DUNE)).toBeNull();
@@ -92,7 +105,10 @@ describe('PcLibraryTmdbService', () => {
         ]);
         expect(service.poster(DUNE)).toBe(`${IMAGES}/w500/dune.jpg`);
         expect(sheet()).toEqual({
+            tmdbId: 438631,
             title: 'Dune : Première partie',
+            originalTitle: 'Dune',
+            year: 2021,
             posterUrl: `${IMAGES}/w500/dune.jpg`,
             backdropUrl: `${IMAGES}/w1280/sable.jpg`,
             plot: 'Paul Atréides part pour Arrakis.',
@@ -107,6 +123,7 @@ describe('PcLibraryTmdbService', () => {
             ],
             durationMinutes: 155,
         });
+        expect(service.known(DUNE)).toBe(sheet());
     });
 
     it('asks a name TMDB does not know by its other spellings, in turn, until one is known', async () => {
@@ -115,10 +132,12 @@ describe('PcLibraryTmdbService', () => {
         );
         const five = film('Fast and Furious 5', { year: 2011, tmdbId: 7 });
         service.poster(five);
+        expect(service.year(five)).toBe(2011);
         service.poster(film('Zodiac'));
         await settle();
 
         expect(service.poster(five)).toBe(`${IMAGES}/w500/dune.jpg`);
+        expect(service.year(five)).toBe(2021);
         expect(enrichMovie.mock.calls).toEqual([
             [{ tmdbId: 7, title: 'Fast and Furious 5', year: 2011 }],
             [{ title: 'Zodiac' }],
@@ -144,6 +163,8 @@ describe('PcLibraryTmdbService', () => {
         ]);
         expect(service.waiting(measured)).toBe(false);
         expect(service.poster(measured)).toBe(`${IMAGES}/w500/dune.jpg`);
+        expect(service.known(measured)?.tmdbId).toBe(438631);
+        expect(service.known(five)).toBeNull();
 
         enrichMovie.mockReset().mockResolvedValue(DUNE_PAGE);
         service.poster(DUNE);
@@ -186,7 +207,9 @@ describe('PcLibraryTmdbService', () => {
     it('asks a series once, then the seasons of the disk alone, and leaves out a name that is only a number', async () => {
         enrichTv.mockResolvedValue({
             id: 95396,
-            name: 'Severance',
+            name: 'Severance : Dissociation',
+            original_name: 'Severance',
+            first_air_date: '2022-02-17',
             poster_path: '/severance.jpg',
             seasons: [{ season_number: 1 }, { season_number: 2 }],
         });
@@ -206,7 +229,11 @@ describe('PcLibraryTmdbService', () => {
         sheet();
         await settle();
         // Its page is here, its season is not yet: the page shows.
-        expect(sheet()?.posterUrl).toBe(`${IMAGES}/w500/severance.jpg`);
+        expect(sheet()).toMatchObject({
+            originalTitle: 'Severance',
+            posterUrl: `${IMAGES}/w500/severance.jpg`,
+            year: 2022,
+        });
         await settle();
 
         expect(sheet()?.episodes).toEqual({
@@ -272,6 +299,42 @@ describe('PcLibraryTmdbService', () => {
         service.detail(DUNE)();
         await settle(10);
         expect(asked()[0]).toBe('Dune');
+    });
+
+    it('gives a film its saga, asked behind the cards drawn, and the saga whole', async () => {
+        const saga = { id: 726871, name: 'Dune - Saga' };
+        enrichMovie.mockImplementation(async ({ title }) => ({
+            ...DUNE_PAGE,
+            belongs_to_collection: title === 'Dune' ? saga : null,
+        }));
+        const disk = Array.from({ length: 12 }, (_, at) => film(`F${at}`));
+        [DUNE, ...disk].forEach((title) => service.film(title));
+        disk.slice(6).forEach((title) => service.poster(title));
+        await settle(10);
+        // Read by « Sagas » first, and still after the six cards.
+        expect(asked().slice(0, 6).sort()).toEqual([
+            'F10',
+            'F11',
+            'F6',
+            'F7',
+            'F8',
+            'F9',
+        ]);
+        await settle();
+        expect(service.film(DUNE)).toMatchObject({ saga, tmdbId: 438631 });
+        expect(service.film(disk[0])?.saga).toBeUndefined();
+
+        // On its way, then not to be had: a saga nobody could read.
+        expect(service.saga(saga)).toBeUndefined();
+        await settle();
+        expect(service.saga(saga)).toBeNull();
+        const whole = { ...saga, parts: [] };
+        getCollection.mockResolvedValue(whole);
+        globalThis.dispatchEvent(new Event('online'));
+        service.saga(saga);
+        await settle();
+        expect(service.saga(saga)).toBe(whole);
+        expect(getCollection.mock.calls).toEqual([[saga], [saga]]);
     });
 
     it('asks a title without an answer again only later, or once the internet is back', async () => {

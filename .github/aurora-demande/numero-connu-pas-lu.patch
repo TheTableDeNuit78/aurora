@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library-measures.ts b/apps/electron-backend/src/app/services/pc-library/pc-library-measures.ts
+index 7d8e604..6fc0988 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library-measures.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library-measures.ts
+@@ -62,7 +62,7 @@ export class PcLibraryMeasures {
+                     ({ id, kind, tmdbId }) =>
+                         kind === 'film' &&
+                         !this.silent.has(id) &&
+-                        (!videoSizes[id] || (!tmdbId && !lengths[id]))
++                        !tmdbId && (!videoSizes[id] || !lengths[id])
+                 )
+                 .slice(0, TOLD_TOGETHER);
+             if (next.length === 0) return;

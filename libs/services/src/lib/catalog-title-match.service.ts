@@ -47,24 +47,18 @@ export function groupTitleMatchesByKey(
     return grouped;
 }
 
-/**
- * The catalog row this lookup should resolve to, or null.
- *
- * Aliases are tried in order, but ranking is by EVIDENCE across all of
- * them at once — a bad hit under the first alias must not veto a good one
- * under the second. A row whose stripped year IS the lookup's wins: that
- * is positive evidence for this exact film, while an untagged row merely
- * fails to contradict one ("Dune" could be either cut, so resolving a
- * 2021 lookup to it when "Dune 2021" also exists throws better evidence
- * away). Untagged rows come next — the only tier reachable when the
- * lookup's own year is unknown — then anything else year-compatible.
- * Alias order survives as the tiebreaker within a tier.
- */
-export function pickTitleMatch(
+/** A row that may be the title looked up, and the year it states. */
+export interface CompatibleTitleMatch {
+    readonly row: CatalogTitleMatch;
+    readonly year: number | null;
+}
+
+/** Every row a lookup may resolve to, in the order of its aliases. */
+export function compatibleTitleMatches(
     lookup: CatalogTitleLookup,
     grouped: ReadonlyMap<string, CatalogTitleMatch[]>
-): CatalogTitleMatch | null {
-    const compatible: { row: CatalogTitleMatch; year: number | null }[] = [];
+): CompatibleTitleMatch[] {
+    const compatible: CompatibleTitleMatch[] = [];
     const seenKeys = new Set<string>();
     for (const title of lookup.titles) {
         const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
@@ -82,7 +76,27 @@ export function pickTitleMatch(
             }
         }
     }
+    return compatible;
+}
 
+/**
+ * The catalog row this lookup should resolve to, or null.
+ *
+ * Aliases are tried in order, but ranking is by EVIDENCE across all of
+ * them at once — a bad hit under the first alias must not veto a good one
+ * under the second. A row whose stripped year IS the lookup's wins: that
+ * is positive evidence for this exact film, while an untagged row merely
+ * fails to contradict one ("Dune" could be either cut, so resolving a
+ * 2021 lookup to it when "Dune 2021" also exists throws better evidence
+ * away). Untagged rows come next — the only tier reachable when the
+ * lookup's own year is unknown — then anything else year-compatible.
+ * Alias order survives as the tiebreaker within a tier.
+ */
+export function pickTitleMatch(
+    lookup: CatalogTitleLookup,
+    grouped: ReadonlyMap<string, CatalogTitleMatch[]>
+): CatalogTitleMatch | null {
+    const compatible = compatibleTitleMatches(lookup, grouped);
     const best =
         (lookup.year !== null
             ? compatible.find((hit) => hit.year === lookup.year)
