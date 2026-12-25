@@ -4,6 +4,7 @@
 //   GESTES_SUITE=rouvrir SPEED_BEFORE_EXE=gestes-rouvrir-semer.cjs SPEED_PROBE=measure-gestes.cjs bash pass.sh <n> <sortie> <exe>
 // Ses chaînes à lui n'ont que les émissions du fournisseur ; la fausse liste M3U a son guide (gestes-rouvrir-semer.cjs).
 'use strict';
+const { arreterLesFlux, attendreLeCalme } = require('./direct-guide-flux.cjs');
 const T = (id) => `[data-test-id="${id}"]`;
 const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const FICHE = 'app-content-hero .details__title';
@@ -25,6 +26,13 @@ const M3U_LOGO = 'app-m3u-live-tiles .channel-tile-logo img';
 const SOURCE = '.source-row';
 const LOUPE = '#workspace-shell-search-input';
 const CE_SOIR = T('search-tonight-row');
+const TOUTES = T('context-show-all');
+const CHAINE = `#live-channel-tiles ${T('channel-tile-title')}`;
+// Le bouton du Guide TV est toujours dans la barre ; une chaîne choisie l'allume.
+const GUIDE = `${T('xtream-epg-guide')}:not(:disabled)`;
+// Rempli : des émissions à l'écran, et plus aucune ligne qui attend les siennes.
+const GUIDE_REMPLI =
+    '.epg-guide__viewport:not(:has(.epg-guide-row__loading)) .epg-guide-row__block';
 
 const AILLEURS = {
     va: onglet('movies'),
@@ -48,6 +56,26 @@ const loinDeMinuit = (page) =>
         const reste = new Date(avant()).setHours(24, 0, 0, 0) - avant();
         if (reste < 30 * 60000) Date.now = () => avant() + reste + 60000;
     });
+
+/** Une chaîne ne se choisit qu'après : son flux est arrêté avant de partir, jusqu'à la fin de la mesure. La place du compte reste à Hugo. */
+let flux = null;
+const sansFlux = async (page) => {
+    flux ??= await arreterLesFlux(page);
+};
+const chaineCalme = async (page) => {
+    await attendreLeCalme(page, flux);
+    if (flux.partis)
+        throw new Error('REFUS : un flux est parti chez le fournisseur');
+};
+const fermerLeGuide = async (page) => {
+    const guide = page.locator('app-epg-guide');
+    for (let i = 0; i < 8 && (await guide.count()); i++) {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+    }
+    if (await guide.count())
+        throw new Error('le Guide TV ne se ferme pas à Échap');
+};
 
 /** Amener à l'écran ce que l'étape d'après touche. */
 const amener = (sur) => async (page) => {
@@ -166,6 +194,32 @@ module.exports = [
             vu: CE_SOIR,
             reseau: true,
         },
+    ].map((etape) => ({ ...etape, neuf: true })),
+
+    // 84 (5-GUIDE-REVENU-AU-DIRECT-REMPLI-F4) : le Guide TV lu une fois, Direct quitté pour Films, puis revenu : de son bouton à ses lignes remplies.
+    // Avant la liste M3U, comme le geste d'avant ; neuf, comme lui.
+    ...[
+        AILLEURS,
+        { va: onglet('live'), jusqua: CHAINE },
+        { va: TOUTES, jusqua: `${TOUTES}.is-chosen` },
+        { prepare: sansFlux },
+        { va: CHAINE, jusqua: GUIDE },
+        { prepare: chaineCalme },
+        { va: GUIDE, jusqua: GUIDE_REMPLI },
+        { prepare: fermerLeGuide },
+        AILLEURS,
+        { va: onglet('live'), jusqua: CHAINE },
+        { va: CHAINE, jusqua: GUIDE },
+        { prepare: chaineCalme },
+        {
+            geste: 'guide-revenu',
+            ligne: 84,
+            sur: GUIDE,
+            vu: GUIDE_REMPLI,
+            reseau: true,
+        },
+        { prepare: fermerLeGuide },
+        AILLEURS,
     ].map((etape) => ({ ...etape, neuf: true })),
 
     // 80 (5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4,5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4) : la liste M3U, jusqu'à la première émission, puis

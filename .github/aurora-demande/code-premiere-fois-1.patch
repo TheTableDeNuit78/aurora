@@ -1,0 +1,13 @@
+diff --git a/tools/packaging/electron-before-pack.cjs b/tools/packaging/electron-before-pack.cjs
+index 1ba5e035..cf538ded 100644
+--- a/tools/packaging/electron-before-pack.cjs
++++ b/tools/packaging/electron-before-pack.cjs
+@@ -16,7 +16,7 @@ const { addHints, removeHints } = require('./startup-code-hints.cjs');
+ const SCREEN_CODE = /^(main|chunk|polyfills)-[\w-]+\.js$/;
+ const WEB_DIR = path.join(__dirname, '..', '..', 'dist', 'apps', 'web');
+ /** The launch's, then those of the first time each screen opens. */
+-const LISTS = ['startup-functions.txt', 'first-use-functions.txt'];
++const LISTS = ['startup-functions.txt'];
+ /** Under it the code moved too far from a list: its screens gain less. */
+ const FRESH_SHARE = 0.8;
+ 

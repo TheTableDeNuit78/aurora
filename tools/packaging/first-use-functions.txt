@@ -1,4 +1,5 @@
-# Les fonctions que la première ouverture de chaque écran appelle, par empreinte (startup-code-hints.cjs) ; relevées par f7-code-ecrans-0137, page de production de master 83fa9f288d.
+# The functions each screen of Aurora calls the first time it opens, those of the launch apart, by fingerprint (startup-code-hints.cjs).
+# Measured in the page of 83fa9f288d: Films and Séries and their sheets, a film, Direct, Favorites, History, Downloads, Accounts, Settings.
 --B_rOTaeJ
 -0qz6pgREM
 -1nD3yVo0Q

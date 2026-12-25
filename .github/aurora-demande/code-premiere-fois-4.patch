@@ -1,0 +1,10 @@
+diff --git a/tools/packaging/first-use-functions.txt b/tools/packaging/first-use-functions.txt
+index f54ef66e..fb272856 100644
+--- a/tools/packaging/first-use-functions.txt
++++ b/tools/packaging/first-use-functions.txt
+@@ -1,4 +1,5 @@
+ # The functions each screen of Aurora calls the first time it opens, those of the launch apart, by fingerprint (startup-code-hints.cjs).
++-1vKgApW83
+ # Measured in the page of 83fa9f288d: Films and Séries and their sheets, a film, Direct, Favorites, History, Downloads, Accounts, Settings.
+ --B_rOTaeJ
+ -0qz6pgREM

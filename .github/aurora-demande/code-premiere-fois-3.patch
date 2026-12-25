@@ -1,0 +1,13 @@
+diff --git a/tools/packaging/electron-before-pack.cjs b/tools/packaging/electron-before-pack.cjs
+index 1ba5e035..70a125b1 100644
+--- a/tools/packaging/electron-before-pack.cjs
++++ b/tools/packaging/electron-before-pack.cjs
+@@ -60,7 +60,7 @@ function hintScreens(webDir = WEB_DIR, lists = readLists()) {
+         return hinted.code;
+     });
+     const shareOf = (list) =>
+-        [...list].filter((one) => found.has(one)).length / list.size;
++        [...list].filter((one) => found.has(one)).length / fingerprints.size;
+     return { files, functions, shares: lists.map(shareOf) };
+ }
+ 

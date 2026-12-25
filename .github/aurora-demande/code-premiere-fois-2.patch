@@ -1,0 +1,13 @@
+diff --git a/tools/packaging/electron-before-pack.cjs b/tools/packaging/electron-before-pack.cjs
+index 1ba5e035..b72dc610 100644
+--- a/tools/packaging/electron-before-pack.cjs
++++ b/tools/packaging/electron-before-pack.cjs
+@@ -50,7 +50,7 @@ function rewriteScreens(webDir, change) {
+ 
+ /** Each file with its functions first; how much of each list the build holds. */
+ function hintScreens(webDir = WEB_DIR, lists = readLists()) {
+-    const fingerprints = new Set(lists.flatMap((list) => [...list]));
++    const fingerprints = new Set(lists[0]);
+     const found = new Set();
+     let functions = 0;
+     const files = rewriteScreens(webDir, (code) => {

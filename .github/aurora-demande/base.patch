@@ -1,0 +1,271 @@
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
+index bdcdaf5d..1981717a 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts
+@@ -1,8 +1,6 @@
+ const mockSetPath = jest.fn();
+ const mockHasSwitch = jest.fn();
+ const mockAppendSwitch = jest.fn();
+-const mockGetSwitchValue = jest.fn();
+-const mockSetFlags = jest.fn();
+ const mockStatfs = jest.fn();
+ 
+ jest.mock('electron', () => ({
+@@ -15,14 +13,9 @@ jest.mock('electron', () => ({
+         commandLine: {
+             hasSwitch: (...args: unknown[]) => mockHasSwitch(...args),
+             appendSwitch: (...args: unknown[]) => mockAppendSwitch(...args),
+-            getSwitchValue: (...args: unknown[]) => mockGetSwitchValue(...args),
+         },
+     },
+ }));
+-jest.mock('node:v8', () => ({
+-    ...jest.requireActual('node:v8'),
+-    setFlagsFromString: (...args: unknown[]) => mockSetFlags(...args),
+-}));
+ jest.mock('node:fs', () => ({
+     ...jest.requireActual('node:fs'),
+     statfsSync: (...args: unknown[]) => mockStatfs(...args),
+@@ -35,12 +28,6 @@ jest.mock('@iptvnator/shared/database/path-utils', () => ({
+ /** What `statfsSync` says of a disk with that many GiB free. */
+ const freeGiB = (gib: number) => ({ bavail: gib * 256 * 1024, bsize: 4096 });
+ 
+-/** Every value the bootstrap gives Chromium for this switch. */
+-const given = (name: string) =>
+-    mockAppendSwitch.mock.calls
+-        .filter(([known]) => known === name)
+-        .map(([, value]) => value);
+-
+ describe('Electron profile bootstrap (Aurora)', () => {
+     const saved = {
+         data: process.env.IPTVNATOR_DATA_DIR,
+@@ -54,7 +41,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
+         jest.resetModules();
+         jest.clearAllMocks();
+         mockHasSwitch.mockReturnValue(false);
+-        mockGetSwitchValue.mockReturnValue('');
+         mockStatfs.mockReturnValue(freeGiB(400));
+         delete process.env.IPTVNATOR_DATA_DIR;
+         delete process.env.IPTVNATOR_E2E_DATA_DIR;
+@@ -86,7 +72,9 @@ describe('Electron profile bootstrap (Aurora)', () => {
+         await import('./electron-profile-bootstrap');
+         expect(mockStatfs).toHaveBeenCalledTimes(1);
+         expect(mockStatfs.mock.calls[0][0]).toBe(mockSetPath.mock.calls[0][1]);
+-        expect(given('disk-cache-size')).toEqual(['1610612736']);
++        expect(mockAppendSwitch.mock.calls).toEqual([
++            ['disk-cache-size', '1610612736'],
++        ]);
+     });
+ 
+     it.each<[string, () => unknown]>([
+@@ -101,7 +89,7 @@ describe('Electron profile bootstrap (Aurora)', () => {
+         mockStatfs.mockImplementation(disk);
+         await import('./electron-profile-bootstrap');
+         expect(mockSetPath).toHaveBeenCalledTimes(1);
+-        expect(given('disk-cache-size')).toEqual([]);
++        expect(mockAppendSwitch).not.toHaveBeenCalled();
+     });
+ 
+     it('keeps the size given on the command line', async () => {
+@@ -109,30 +97,6 @@ describe('Electron profile bootstrap (Aurora)', () => {
+             (name: string) => name === 'disk-cache-size'
+         );
+         await import('./electron-profile-bootstrap');
+-        expect(given('disk-cache-size')).toEqual([]);
+-    });
+-
+-    // 5-CODE-JETE-APRES-3-MIN-F7: V8 threw away the code of any screen left
+-    // for three minutes, and compiled it again under the next click.
+-    it.each([
+-        ['', '--no-flush-bytecode'],
+-        ['--expose-gc', '--no-flush-bytecode --expose-gc'],
+-    ])(
+-        'keeps the compiled code, the pages\' and its own (asked: "%s")',
+-        async (asked, flags) => {
+-            mockGetSwitchValue.mockImplementation((name: string) =>
+-                name === 'js-flags' ? asked : ''
+-            );
+-            await import('./electron-profile-bootstrap');
+-            expect(given('js-flags')).toEqual([flags]);
+-            expect(mockSetFlags.mock.calls).toEqual([['--no-flush-bytecode']]);
+-        }
+-    );
+-
+-    it('leaves the compiled code to the command line that names it', async () => {
+-        mockGetSwitchValue.mockReturnValue('--flush-bytecode');
+-        await import('./electron-profile-bootstrap');
+-        expect(given('js-flags')).toEqual([]);
+-        expect(mockSetFlags).not.toHaveBeenCalled();
++        expect(mockAppendSwitch).not.toHaveBeenCalled();
+     });
+ });
+diff --git a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+index 740e8da7..ac76fd31 100644
+--- a/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
++++ b/apps/electron-backend/src/app/services/electron-profile-bootstrap.ts
+@@ -4,7 +4,6 @@ import {
+     IPTVNATOR_DATA_DIR_ENV,
+ } from '@iptvnator/shared/database/path-utils';
+ import { resolveAuroraProfile } from './aurora-profile';
+-import { keepCompiledCode } from './keep-compiled-code';
+ import { keepSeenImages } from './seen-images-cache';
+ 
+ // Aurora's own folders, before anything creates the data root.
+@@ -15,4 +14,3 @@ if (!process.env[IPTVNATOR_DATA_DIR_ENV]?.trim())
+ getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
+ app.setPath('userData', profile.userData);
+ keepSeenImages(app.commandLine, profile.userData);
+-keepCompiledCode(app.commandLine);
+diff --git a/tools/packaging/electron-before-pack.cjs b/tools/packaging/electron-before-pack.cjs
+index 1ba5e035..abd04d91 100644
+--- a/tools/packaging/electron-before-pack.cjs
++++ b/tools/packaging/electron-before-pack.cjs
+@@ -6,30 +6,23 @@ const { addHints, removeHints } = require('./startup-code-hints.cjs');
+ // by one on the page's thread (about 100 ms, trace of 23 Dec 2026). Each file of
+ // the screens now says first which of its functions the launch calls
+ // (startup-code-hints.cjs), so V8 compiles them in the background while it loads.
+-// 5-LECTEUR-1RE-FOIS-CODE-COMPILE-F7: and those each screen calls the first time
+-// it opens. The first film, sheet or page of the evening compiled its own under
+-// the click, which waited for it.
+ // Only the files inside app.asar carry it: electron-after-pack.cjs gives
+ // dist/apps/web back as nx built it.
+ 
+ /** What the window loads from file://. */
+ const SCREEN_CODE = /^(main|chunk|polyfills)-[\w-]+\.js$/;
+ const WEB_DIR = path.join(__dirname, '..', '..', 'dist', 'apps', 'web');
+-/** The launch's, then those of the first time each screen opens. */
+-const LISTS = ['startup-functions.txt', 'first-use-functions.txt'];
+-/** Under it the code moved too far from a list: its screens gain less. */
++const STARTUP_FUNCTIONS = path.join(__dirname, 'startup-functions.txt');
++/** Under it the code moved too far from the list: the launch gains less. */
+ const FRESH_SHARE = 0.8;
+ 
+-/** The fingerprints of each list. */
+-function readLists() {
+-    return LISTS.map(
+-        (name) =>
+-            new Set(
+-                fs
+-                    .readFileSync(path.join(__dirname, name), 'utf8')
+-                    .split(/\r?\n/)
+-                    .filter((line) => line && !line.startsWith('#'))
+-            )
++/** The fingerprints of the functions the launch calls. */
++function readStartupFunctions(file = STARTUP_FUNCTIONS) {
++    return new Set(
++        fs
++            .readFileSync(file, 'utf8')
++            .split(/\r?\n/)
++            .filter((line) => line && !line.startsWith('#'))
+     );
+ }
+ 
+@@ -48,9 +41,8 @@ function rewriteScreens(webDir, change) {
+     return changed;
+ }
+ 
+-/** Each file with its functions first; how much of each list the build holds. */
+-function hintScreens(webDir = WEB_DIR, lists = readLists()) {
+-    const fingerprints = new Set(lists.flatMap((list) => [...list]));
++/** Each file with its list first; how much of the list the build still holds. */
++function hintScreens(webDir = WEB_DIR, fingerprints = readStartupFunctions()) {
+     const found = new Set();
+     let functions = 0;
+     const files = rewriteScreens(webDir, (code) => {
+@@ -59,28 +51,25 @@ function hintScreens(webDir = WEB_DIR, lists = readLists()) {
+         for (const fingerprint of hinted.matched) found.add(fingerprint);
+         return hinted.code;
+     });
+-    const shareOf = (list) =>
+-        [...list].filter((one) => found.has(one)).length / list.size;
+-    return { files, functions, shares: lists.map(shareOf) };
++    return { files, functions, share: found.size / fingerprints.size };
+ }
+ 
+ const restoreScreens = (webDir = WEB_DIR) =>
+     rewriteScreens(webDir, removeHints);
+ 
+ async function beforePackHook() {
+-    const { files, functions, shares } = hintScreens();
+-    const percents = shares.map((share) => Math.round(share * 100));
++    const { files, functions, share } = hintScreens();
++    const percent = Math.round(share * 100);
+     console.log(
+-        `  - screen code: ${functions} functions named in ${files} files, ${percents.join(' and ')} % of the lists found`
++        `  - startup code: ${functions} functions named in ${files} files, ${percent} % of the list found`
+     );
+-    for (const [at, name] of LISTS.entries())
+-        if (shares[at] < FRESH_SHARE)
+-            console.warn(
+-                `  - screen code: only ${percents[at]} % of tools/packaging/${name} is in this build, measure it again`
+-            );
++    if (share < FRESH_SHARE)
++        console.warn(
++            `  - startup code: only ${percent} % of tools/packaging/startup-functions.txt is in this build, measure it again`
++        );
+ }
+ 
+ module.exports = beforePackHook;
+ module.exports.hintScreens = hintScreens;
+-module.exports.readLists = readLists;
++module.exports.readStartupFunctions = readStartupFunctions;
+ module.exports.restoreScreens = restoreScreens;
+diff --git a/tools/packaging/startup-code-hints.test.mjs b/tools/packaging/startup-code-hints.test.mjs
+index 0ed703f0..877cea96 100644
+--- a/tools/packaging/startup-code-hints.test.mjs
++++ b/tools/packaging/startup-code-hints.test.mjs
+@@ -16,7 +16,7 @@ const {
+     removeHints,
+ } = require('./startup-code-hints.cjs');
+ const beforePack = require('./electron-before-pack.cjs');
+-const { hintScreens, readLists, restoreScreens } = beforePack;
++const { hintScreens, readStartupFunctions, restoreScreens } = beforePack;
+ const builder = require('../../electron-builder.json');
+ 
+ const BASE64 =
+@@ -104,12 +104,11 @@ test('the package names them, and dist/apps/web comes back as nx built it', (t)
+             ])
+         );
+ 
+-    // Two lists, named together; the share of each is its own.
+-    const all = [...fingerprintsOf(BUILT)];
+-    const launch = new Set([...all.slice(0, 5), 'gone']);
+-    const said = hintScreens(web, [launch, new Set(all.slice(5))]);
++    const list = fingerprintsOf(BUILT);
++    list.add('gone');
++    const said = hintScreens(web, list);
+     assert.deepEqual([said.files, said.functions], [1, 16]);
+-    assert.deepEqual(said.shares, [5 / 6, 1]);
++    assert.equal(said.share, (list.size - 1) / list.size);
+     const packed = read();
+     assert.ok(packed['main-AAAAAAAA.js'].startsWith(PREFIX));
+     assert.deepEqual({ ...packed, 'main-AAAAAAAA.js': BUILT }, built);
+@@ -120,24 +119,15 @@ test('the package names them, and dist/apps/web comes back as nx built it', (t)
+     assert.equal(restoreScreens(path.join(web, 'none')), 0);
+ });
+ 
+-test('electron-builder calls it, with a list of the launch and one of the first time each screen opens', () => {
++test('electron-builder calls it, with a list of the launch', () => {
+     assert.equal(
+         require(path.resolve(import.meta.dirname, '../..', builder.beforePack)),
+         beforePack
+     );
+-    const lists = readLists();
+-    assert.equal(lists.length, 2);
+-    for (const list of lists) {
+-        assert.ok(list.size > 2_000, `${list.size} functions`);
+-        assert.deepEqual(
+-            [...list].filter((line) => !/^[\w-]{10}$/.test(line)),
+-            []
+-        );
+-    }
+-    // Measured apart: nothing of the launch is in the second.
+-    const [launch, firstUse] = lists;
++    const list = [...readStartupFunctions()];
++    assert.ok(list.length > 2_000, `${list.length} functions`);
+     assert.deepEqual(
+-        [...firstUse].filter((line) => launch.has(line)),
++        list.filter((line) => !/^[\w-]{10}$/.test(line)),
+         []
+     );
+ });

@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/services/keep-compiled-code.ts b/apps/electron-backend/src/app/services/keep-compiled-code.ts
+index ee42cc5b..6420bc5f 100644
+--- a/apps/electron-backend/src/app/services/keep-compiled-code.ts
++++ b/apps/electron-backend/src/app/services/keep-compiled-code.ts
+@@ -27,5 +27,5 @@ export function keepCompiledCode(commandLine: CompiledCodeCommandLine): void {
+     if (asked.includes('flush-bytecode')) return;
+     // This process and its workers (the database), started already.
+     setFlagsFromString(KEEP_CODE);
+-    commandLine.appendSwitch(JS_FLAGS_SWITCH, `${KEEP_CODE} ${asked}`.trim());
++    commandLine.appendSwitch(JS_FLAGS_SWITCH, KEEP_CODE);
+ }

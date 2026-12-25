@@ -1,80 +1,94 @@
 {
- "source": "925723c63010855b00bc271369f1b9275f9afdd5",
+ "source": "0a9e57f3f507d62b0b2ab5af786abed3d1037ef4",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "sonde-attente-e2e.json"
+  "startup-code-hints.test.mjs",
+  "electron-profile-bootstrap.spec.ts",
+  "fausses.cjs",
+  "fausses.cjs"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-attente-un.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-attente-deux.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-attente-trois.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-attente-quatre.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-attente-cinq.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f7-code-attente-repos.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 6,
-   "images": [
-    "sonde-mesures.png",
-    "sonde-details.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "tools/packaging/startup-code-hints.test.mjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "code-premiere-fois-1",
+    "specs": [
+     "tools/packaging/startup-code-hints.test.mjs"
+    ],
+    "tombe": "electron-builder calls it, with a list of the launch and one of the first time each screen opens",
+    "dit": "l’ancien défaut : la première ouverture de chaque écran oubliée"
+   },
+   {
+    "id": "code-premiere-fois-2",
+    "specs": [
+     "tools/packaging/startup-code-hints.test.mjs"
+    ],
+    "tombe": "the package names them, and dist/apps/web comes back as nx built it",
+    "dit": "la 2e liste lue, jamais nommée dans les fichiers"
+   },
+   {
+    "id": "code-premiere-fois-3",
+    "specs": [
+     "tools/packaging/startup-code-hints.test.mjs"
+    ],
+    "tombe": "the package names them, and dist/apps/web comes back as nx built it",
+    "dit": "les parts mélangées : une liste périmée se cache derrière l’autre"
+   },
+   {
+    "id": "code-premiere-fois-4",
+    "specs": [
+     "tools/packaging/startup-code-hints.test.mjs"
+    ],
+    "tombe": "electron-builder calls it, with a list of the launch and one of the first time each screen opens",
+    "dit": "une fonction du lancement dans les deux listes"
+   },
+   {
+    "id": "code-garde-1",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps the compiled code, the pages",
+    "dit": "l’ancien défaut : V8 jette le code après trois minutes"
+   },
+   {
+    "id": "code-garde-2",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps the compiled code, the pages",
+    "dit": "le réglage déjà demandé est perdu"
+   },
+   {
+    "id": "code-garde-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "keeps the compiled code, the pages",
+    "dit": "le programme et sa base jettent encore le leur"
+   },
+   {
+    "id": "code-garde-4",
+    "specs": [
+     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
+    ],
+    "tombe": "leaves the compiled code to the command line that names it",
+    "dit": "un choix de la ligne de commande est écrasé"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
+   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
+   "apps/electron-backend/src/app/services/keep-compiled-code.ts",
+   "tools/packaging/electron-before-pack.cjs",
+   "tools/packaging/first-use-functions.txt",
+   "tools/packaging/startup-code-hints.test.mjs"
+  ]
  }
 }
