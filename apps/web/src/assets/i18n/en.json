@@ -2115,6 +2115,7 @@
             "REFUSED": "Your provider refuses this download for now. Try again in a moment.",
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
+            "ANOTHER_FILE": "Your provider sends a different file. What you already have is kept: try again later, or remove it from the list to start over.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
             "GAME_RUNNING": "You are playing: it will start once your game is over.",
             "ACCOUNT_IN_USE": "You are watching something on your account: it starts on its own after it.",

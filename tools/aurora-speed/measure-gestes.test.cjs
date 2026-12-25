@@ -698,6 +698,83 @@ test('the night replay of the fifth suite plays only the scenes its ceilings jud
     }
 });
 
+/**
+ * A column dragged by its handle. The page works `prepares` ms the first time the handle is taken; let go at another width, `redoes` ms, 150 ms
+ * later, as the grid of Films did.
+ */
+async function dragged({ prepares = 0, redoes = 0 }) {
+    const { window } = new JSDOM(
+        '<body><aside><div class="handle"></div></aside></body>',
+        { runScripts: 'outside-only', pretendToBeVisual: true }
+    );
+    const works = (ms) => {
+        const done = performance.now() + ms;
+        while (performance.now() < done);
+    };
+    try {
+        const { document } = window;
+        const seen = { downs: 0, width: 260 };
+        let read = 260;
+        let from = null;
+        document.querySelector('.handle').onmousedown = ({ clientX }) => {
+            if (!seen.downs++) works(prepares);
+            from = { clientX, width: seen.width };
+        };
+        document.onmousemove = ({ clientX }) => {
+            if (from) seen.width = from.width + clientX - from.clientX;
+        };
+        document.onmouseup = () => {
+            from = null;
+            setTimeout(() => {
+                if (seen.width === read) return;
+                read = seen.width;
+                works(redoes);
+            }, 150);
+        };
+        window.Element.prototype.getBoundingClientRect = function () {
+            const left = this.className === 'handle' ? seen.width - 4 : 0;
+            const width = this.className === 'handle' ? 8 : seen.width;
+            const box = { top: 0, bottom: 600, height: 600, y: 0 };
+            return { ...box, left, x: left, width, right: left + width };
+        };
+        const style = window.getComputedStyle.bind(window);
+        window.getComputedStyle = (element) => {
+            const { visibility, display, opacity } = style(element);
+            return { visibility, display, opacity: opacity || '1' };
+        };
+        const asked = JSON.stringify({
+            geste: 'column',
+            sur: '.handle',
+            tire: 160,
+        });
+        const said = await window.eval(`(${gesteDansLaPage})(${asked})`);
+        return { ...said, ...seen };
+    } finally {
+        window.close();
+    }
+}
+
+test('a column dragged is let go at both ends and watched a while more: what the page redoes once it is over counts in its longest frame', async () => {
+    const said = await dragged({ redoes: 200 });
+    assert.equal(said.erreur, undefined);
+    assert.ok(said.contenu >= 200, `the longest frame: ${said.contenu}`);
+    assert.equal(said.apresLacher, said.contenu);
+    assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
+    // Dragged out, then back where it was: nothing kept for the next pass.
+    assert.deepEqual(
+        { downs: said.downs, frames: said.changements, width: said.width },
+        { downs: 2, frames: 61, width: 260 }
+    );
+});
+
+test('what the page does as soon as the handle is taken counts too: its first frame waits for it', async () => {
+    const said = await dragged({ prepares: 200 });
+    assert.equal(said.erreur, undefined);
+    assert.ok(said.contenu >= 200, `the longest frame: ${said.contenu}`);
+    assert.ok(said.apresLacher < 100, `once let go: ${said.apresLacher}`);
+    assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
+});
+
 test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
     const at = (name) => path.join(__dirname, name);
     const files = new Set(

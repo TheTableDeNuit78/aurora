@@ -5,9 +5,9 @@ import {
     viewChild,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ColumnDrag } from '@iptvnator/ui/components';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { GRID_REST_MS } from './grid-held-rows';
 import { GridListComponent } from './grid-list.component';
 import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
@@ -137,6 +137,11 @@ describe('GridListComponent, the rows near the screen', () => {
             each.getAttribute('aria-label')?.endsWith(` ${place}`)
         ) as HTMLElement;
     const topOf = (place: number) => card(place).getBoundingClientRect().top;
+    /** The first title of the row at the top of the screen. */
+    const atTop = () =>
+        places().find(
+            (place) => card(place).getBoundingClientRect().bottom > LINE
+        ) as number;
     /** The same within the grid, wherever the page is scrolled. */
     const topIn = (place: number) => topOf(place) - OFFSET + host.scrollTop;
     const spacers = () => host.querySelectorAll('.grid-list__spacer').length;
@@ -160,11 +165,6 @@ describe('GridListComponent, the rows near the screen', () => {
     const scrollTo = async (top: number) => {
         host.scrollTop = top;
         host.dispatchEvent(new Event('scroll'));
-        await render();
-    };
-    /** The cards are read once the column beside them is dragged no more. */
-    const dragOver = async () => {
-        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
         await render();
     };
     /** Down the whole list, a screen at a time: every row was drawn once. */
@@ -314,7 +314,6 @@ describe('GridListComponent, the rows near the screen', () => {
 
     afterEach(() => {
         localStorage.removeItem(GRID_WINDOW_KILL_SWITCH_KEY);
-        document.documentElement.removeAttribute('data-cover-size');
         globalThis.ResizeObserver = realObserver;
         jest.restoreAllMocks();
     });
@@ -397,14 +396,14 @@ describe('GridListComponent, the rows near the screen', () => {
             requestIdleCallback: (run: () => void) => idle.push(run),
             cancelIdleCallback: () => undefined,
         });
-        /** A frame, then an idle moment, until none is asked for or `each` is done. */
-        const rest = async (each: () => unknown = () => undefined) => {
+        /** A frame, then an idle moment, until none is asked for. */
+        const rest = async (each: () => void = () => undefined) => {
             for (let turn = 0; turn < 40; turn++) {
                 if (!frames.length && !idle.length) return;
                 for (const run of frames.splice(0)) run(0);
                 idle.shift()?.();
                 await render();
-                if (each() === true) return;
+                each();
             }
         };
         const laidOut = () =>
@@ -412,9 +411,8 @@ describe('GridListComponent, the rows near the screen', () => {
                 (each) => !each.classList.contains('grid-card--measured')
             );
         let now = 0;
-        let pace = 1000;
         const clock = jest.spyOn(performance, 'now');
-        clock.mockImplementation(() => (now += pace));
+        clock.mockImplementation(() => (now += 1000));
         try {
             const list = movies(100, 28_000);
             await openKnown(list);
@@ -430,30 +428,13 @@ describe('GridListComponent, the rows near the screen', () => {
 
             let count = shown.length;
             expect(count).toBeLessThan(45);
-
-            // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the column beside them dragged
-            // while rows still join. Each one had every card laid out and read
-            // again, at a new width: none joins until the drag is over.
-            await rest(() => laidOut().length < cards().length);
-            const there = cards();
-            const toMeasure = laidOut();
-            expect(toMeasure.length).toBeLessThan(there.length);
-            expect(there.length).toBeLessThan(100);
-            pace = 0;
-            for (const width of [599, 598, 597]) {
-                layout.width = width;
-                FakeResizeObserver.resized();
-                await render();
-                await rest(() => true);
-            }
-            expect(cards()).toEqual(there);
-            expect(laidOut()).toEqual(toMeasure);
-            // Back at its first width, and at rest: they join again.
-            layout.width = 600;
-            FakeResizeObserver.resized();
-            pace = 1000;
-            await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
-            count = cards().length;
+            // None joins while the column beside them is dragged: the browser
+            // would place it too, at each pixel.
+            TestBed.inject(ColumnDrag).active.set(true);
+            await render();
+            await rest(() => expect(cards()).toEqual(shown));
+            TestBed.inject(ColumnDrag).active.set(false);
+            await render();
             await rest(() => {
                 expect(cards().length - count).toBeLessThanOrEqual(4);
                 count = cards().length;
@@ -466,6 +447,20 @@ describe('GridListComponent, the rows near the screen', () => {
             expect(spacers()).toBe(0);
             // The lock on the cause: 300 cards kept laid out were painted
             // at each frame of the wheel.
+            expect(laidOut()).toEqual([]);
+
+            // The column let go: the cards skipped remember a width they went
+            // through, all are measured again. The others come back at rest.
+            TestBed.inject(ColumnDrag).active.set(true);
+            await render();
+            expect(cards().length).toBeLessThan(45);
+            expect(laidOut()).toEqual([]);
+            TestBed.inject(ColumnDrag).active.set(false);
+            await render();
+            expect(laidOut()).toEqual(cards());
+            await rest();
+            expect(cards()).toHaveLength(100);
+            expect(topOf(place)).toBe(top);
             expect(laidOut()).toEqual([]);
 
             // Another title at that place: its card is measured again. On a
@@ -483,32 +478,15 @@ describe('GridListComponent, the rows near the screen', () => {
             await renamed(place + 1);
             await rest();
             expect(laidOut()).toEqual([card(place + 1)]);
-            // Nor has a title there a place to be held at.
-            const put = host.scrollTop;
-            layout.width = 599;
-            FakeResizeObserver.resized();
-            expect(host.scrollTop).toBe(put);
-            layout.width = 600;
             layout.hidden = false;
             FakeResizeObserver.resized();
             await rest();
             expect(laidOut()).toEqual([]);
 
-            // The column dragged until the cards are five a row. Every row
-            // is there from the first: the browser puts each card where it
-            // will be, none is built again, 40 at the top stays there.
-            const all = cards();
-            const at = topOf(40);
-            expect(at).toBeLessThan(LINE);
+            // Other columns: what they remember is another height.
             layout.columns = 5;
             FakeResizeObserver.resized();
-            expect(laidOut()).toEqual([]);
-            expect(topOf(40)).toBe(at);
-            await dragOver();
-            // What they remember is another height.
-            expect(laidOut()).toEqual(all);
-            expect(cards()).toEqual(all);
-            expect(topOf(40)).toBe(at);
+            expect(laidOut()).toEqual(cards());
         } finally {
             // It calls its own off while the window still can.
             fixture.destroy();
@@ -699,8 +677,8 @@ describe('GridListComponent, the rows near the screen', () => {
     ])(
         'keeps it too when the window alone changes the columns%s',
         async (_far, focused, from) => {
-            // The first rows are not there: nothing waits.
-            await openKnown(movies(300, from));
+            await open(movies(300, from));
+            await readAll();
             if (focused !== null) {
                 await scrollTo(OFFSET + trueTop(focused));
                 card(focused).focus();
@@ -726,89 +704,146 @@ describe('GridListComponent, the rows near the screen', () => {
 
         layout.columns = 6;
         FakeResizeObserver.resized();
-        await dragOver();
 
         expect(host.scrollTop).toBe(0);
         expect(places()[0]).toBe(0);
         expect(cards().length % 6).toBe(0);
-
-        // Covers of another size, chosen there: nothing is dragged, they are
-        // read at once.
-        document.documentElement.dataset['coverSize'] = 'large';
-        layout.columns = 5;
-        laidOut = [];
-        FakeResizeObserver.resized();
-        expect(laidOut.length).toBeGreaterThan(0);
-        expect(cards().length % 5).toBe(0);
-
-        // At once too in a window made so wide that they end on the screen.
-        await scrollTo(OFFSET + 200);
-        const few = cards().length;
-        layout.columns = 20;
-        FakeResizeObserver.resized();
-        expect(cards().length).toBeGreaterThan(few);
     });
 
-    it('leaves the cards alone while the column beside them is dragged', async () => {
+    it('leaves the cards alone while the column beside them is dragged, the title at the top held', async () => {
         await open(movies(300, 33_000));
         await readAll();
         await scrollTo(OFFSET + trueTop(160) - LINE + 40);
-        const before = cards();
-        laidOut = [];
-
-        for (let step = 1; step <= 20; step++) {
-            layout.width = 600 - step;
-            layout.shorter = step / 4;
+        const all = cards();
+        const { active } = TestBed.inject(ColumnDrag);
+        const pixel = async (width: number, shorter: number) => {
+            layout.width = width;
+            layout.shorter = shorter;
             FakeResizeObserver.resized();
-            // At once, before the frame: the 40 rows above are less tall.
+        };
+
+        // Taken: the rows far from the screen leave, before the first pixel.
+        active.set(true);
+        await render();
+        const near = cards();
+        expect(all).toHaveLength(300);
+        expect(near.length).toBeLessThan(45);
+        expect(near.every((each) => all.includes(each))).toBe(true);
+        expect(topOf(160)).toBe(LINE - 40);
+
+        laidOut = [];
+        for (let step = 1; step <= 20; step++) {
+            await pixel(600 - step, step / 4);
+            // At once, before the frame: the rows above it are less tall.
             expect(topOf(160)).toBe(LINE - 40);
             host.dispatchEvent(new Event('scroll'));
             await render();
         }
-
         // The lock on the cause: at each pixel the rows kept were dropped,
         // every card measured again and the page drawn anew.
         expect(laidOut).toEqual([]);
-        expect(cards()).toEqual(before);
+        expect(cards()).toEqual(near);
 
-        await dragOver();
-
-        // Over: they are measured once, and none is built again.
-        expect(laidOut.length).toBeGreaterThan(0);
-        expect(cards()).toEqual(before);
+        // Fewer cards a row: the rows not drawn are elsewhere, once.
+        layout.columns = 3;
+        await pixel(579, 5.25);
         expect(topOf(160)).toBe(LINE - 40);
-        expect(total()).toBe(trueTop(300) - GAP - 75 * layout.shorter);
+        await render();
+        expect(places()[0] % 3).toBe(0);
+        const fewer = cards();
+        laidOut = [];
+        await pixel(578, 5.5);
+        await render();
+        expect(topOf(160)).toBe(LINE - 40);
+        expect(laidOut).toEqual([]);
+        expect(cards()).toEqual(fewer);
 
-        // Scrolled before they are read: the list stays where the hand left
-        // it, though the heights known are those of before.
-        layout.width = 590;
-        layout.shorter = 8;
+        // Scrolled by a hand meanwhile: the title it leaves there is held.
+        await scrollTo(host.scrollTop + 700);
+        const left = atTop();
+        expect(left).toBeGreaterThan(162);
+        const from = topOf(left);
+        await pixel(570, 7.5);
+        expect(topOf(left)).toBe(from);
+        expect(laidOut).toEqual([]);
+
+        // Let go: they are measured, once, and the page is as tall as it is
+        // with every card of that size.
+        active.set(false);
+        await render();
+        expect(laidOut.length).toBeGreaterThan(0);
+        expect(topOf(left)).toBe(from);
         FakeResizeObserver.resized();
-        const from = topOf(164);
-        await scrollTo(host.scrollTop + 300);
-        await dragOver();
-        expect(topOf(164)).toBe(from - 300);
+        await render();
+        expect(topOf(left)).toBe(from);
 
-        // Near its end, the page less tall takes the list up with it, and the
-        // event of that comes before the cards' new size: no hand did it.
+        // A click on the handle moves nothing.
+        const put = host.scrollTop;
+        const still = cards();
+        active.set(true);
+        await render();
+        active.set(false);
+        await render();
+        expect(host.scrollTop).toBe(put);
+        expect(cards()).toEqual(still);
+
+        // Every card drawn for a while, and the list scrolled: asked for again
+        // in the same drag, the title now at the top is the one held.
+        active.set(true);
+        await render();
+        fixture.componentRef.setInput('nearRows', false);
+        await render();
+        await scrollTo(host.scrollTop + 700);
+        fixture.componentRef.setInput('nearRows', true);
+        await render();
+        const again = atTop();
+        const there = topOf(again);
+        expect(again).not.toBe(left);
+        await pixel(560, 10);
+        expect(topOf(again)).toBe(there);
+    });
+
+    it('holds the title of the end of the list, and the top of the page, while the column is dragged', async () => {
+        await openKnown(movies(300, 34_000));
+        const { active } = TestBed.inject(ColumnDrag);
         layout.cuts = true;
-        await scrollTo(OFFSET + total() - VIEWPORT - 200);
-        const near = topOf(288);
-        expect(near).toBeLessThan(LINE);
-        expect(topOf(292)).toBeGreaterThan(LINE);
+        await scrollTo(OFFSET + total() - VIEWPORT - 40);
+        // Between two rows there: the one under the line is the one held.
+        const last = atTop();
+        const from = topOf(last);
+        expect(from).toBeGreaterThan(LINE);
+        active.set(true);
+        await render();
+        expect(topOf(last)).toBe(from);
+
+        // The page less tall takes the list up with it, and the event of that
+        // comes before the cards' new size: no hand did it.
+        const lower = host.scrollTop;
         layout.width = 580;
         layout.shorter = 9;
-        FakeResizeObserver.resized();
-        expect(topOf(288)).toBe(near);
-        const lower = host.scrollTop;
-        layout.width = 570;
-        layout.shorter = 13;
         host.dispatchEvent(new Event('scroll'));
         expect(host.scrollTop).toBeLessThan(lower);
         FakeResizeObserver.resized();
-        expect(topOf(288)).toBe(near);
-        await dragOver();
-        expect(topOf(288)).toBe(near);
+        expect(topOf(last)).toBe(from);
+        active.set(false);
+        await render();
+        expect(topOf(last)).toBe(from);
+
+        // Nothing is held at the top of the page, nor on a hidden one.
+        await scrollTo(0);
+        active.set(true);
+        await render();
+        layout.width = 560;
+        layout.shorter = 15;
+        FakeResizeObserver.resized();
+        expect(host.scrollTop).toBe(0);
+        layout.hidden = true;
+        FakeResizeObserver.resized();
+        layout.hidden = false;
+        active.set(false);
+        await render();
+        expect(host.scrollTop).toBe(0);
+        expect(places()[0]).toBe(0);
     });
 
     it('leaves the list where it is when they are asked for down the page', async () => {

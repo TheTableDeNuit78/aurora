@@ -147,6 +147,41 @@ export class GridRowHeights {
         return true;
     }
 
+    /**
+     * The `tracks` read for the rows `drawn`, spacers included. True when one
+     * of them is news; null when they are not those rows.
+     */
+    learnRows(
+        { look, columns }: GridRowsLayout,
+        tracks: readonly number[],
+        drawn: { items: readonly object[]; window: GridRowsWindow }
+    ): boolean | null {
+        const { items } = drawn;
+        const { parts, spacers } = drawn.window;
+        const rows = parts.reduce(
+            (sum, { start, end }) => sum + Math.ceil((end - start) / columns),
+            spacers.filter((px) => px > 0).length
+        );
+        if (tracks.length !== rows) return null;
+        let news = false;
+        let row = 0;
+        for (const [part, { start, end }] of parts.entries()) {
+            if (spacers[part] > 0) row++;
+            for (let at = start; at < end; at += columns) {
+                const height = tracks[row++];
+                // Other columns: the cards there are no whole rows.
+                const isRow =
+                    start % columns === 0 &&
+                    Math.min(items.length, at + columns) <= end;
+                const told = isRow
+                    ? this.learn(look, gridRowName(items, at, columns), height)
+                    : this.guess(look, height);
+                news ||= told;
+            }
+        }
+        return news;
+    }
+
     of(look: string, row: string): number {
         return (
             this.heights.get(`${look}|${row}`) ?? this.tallest.get(look) ?? 0
@@ -291,22 +326,6 @@ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
     return grid.getBoundingClientRect().top - hostTop + host.scrollTop;
 }
 
-/** What the grid looks like now: its columns' width, its covers' size, its look. */
-export function gridLook(
-    host: HTMLElement,
-    { gridTemplateColumns }: CSSStyleDeclaration,
-    cards: Parameters<typeof countColumns>[1]
-): Pick<GridRowsLayout, 'look' | 'columns'> {
-    return {
-        look: [
-            gridTemplateColumns,
-            host.ownerDocument.documentElement.dataset['coverSize'],
-            ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
-        ].join('|'),
-        columns: countColumns(gridTemplateColumns, cards),
-    };
-}
-
 /**
  * The grid as drawn, and the height of each of its rows (the spacers' too),
  * read once from its computed style: a hovered card is lifted, its row is
@@ -325,7 +344,11 @@ export function readGridRows(
     const line = gridTopLine(host);
     return {
         layout: {
-            ...gridLook(host, style, cards),
+            look: [
+                style.gridTemplateColumns,
+                ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
+            ].join('|'),
+            columns: countColumns(style.gridTemplateColumns, cards),
             gap: Number.parseFloat(style.rowGap) || 0,
             gridOffset: gridOffsetIn(host, grid),
             viewportHeight:

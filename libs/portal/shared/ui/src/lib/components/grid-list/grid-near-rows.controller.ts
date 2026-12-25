@@ -10,6 +10,8 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { ColumnDrag } from '@iptvnator/ui/components';
+import { GridColumnDrag, gridTitleAtTop } from './grid-column-drag';
 import { oncePainted } from './grid-first-screen';
 import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
@@ -18,7 +20,6 @@ import {
     gridItemKey,
     gridOffsetIn,
     GridRowHeights,
-    gridRowName,
     GridRowsLayout,
     GridRowsWindow,
     gridRowTops,
@@ -30,7 +31,6 @@ import {
     sameGridRowsLayout,
     screenGridRows,
 } from './grid-near-rows';
-import { GridResizes, gridShape, gridTitleAtTop } from './grid-resizes';
 import {
     DrawnRows,
     firstCards,
@@ -85,6 +85,9 @@ export function createGridRows<T extends object>(
     const allowed = canKeepNearRows(page);
     const touch = isTouchPage(page);
     const near = computed(() => allowed && asked());
+    const columnDrag = inject(ColumnDrag).active;
+    /** The column beside the grid is dragged. */
+    const dragged = computed(() => columnDrag() && near() && !suspended());
 
     const layout = signal<GridRowsLayout | null>(null, {
         equal: sameGridRowsLayout,
@@ -129,7 +132,7 @@ export function createGridRows<T extends object>(
                 held?.clear();
                 return firstCards(Math.min(1, count));
             }
-            const { columns, gap, gridOffset, viewportHeight } = drawn;
+            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
             const place = focused();
             joined();
             const y = scrollTop() - gridOffset;
@@ -137,7 +140,7 @@ export function createGridRows<T extends object>(
                 ? screenGridRows(tops(), y, viewportHeight)
                 : nearGridRows(tops(), y, viewportHeight, touch);
             const rows = drawnGridRows(
-                held?.hold(nearest, items(), gridShape(drawn)) ?? nearest,
+                held?.hold(nearest, items(), look) ?? nearest,
                 place === null ? null : Math.floor(place / columns),
                 tops().length - 1
             );
@@ -185,13 +188,16 @@ export function createGridRows<T extends object>(
     };
     const gridElement = () =>
         host.querySelector<HTMLElement>(':scope > .grid-list__grid');
+    const drag = new GridColumnDrag(host, gridElement, () => drawn.cells);
 
     /** Reads the rows drawn, and keeps their heights; null without any. */
     const read = (): GridRowsLayout | null => {
         const grid = gridElement();
-        const { parts, spacers } = drawn.window;
+        const { parts } = drawn.window;
         if (!grid || suspended() || parts[0].end === 0) return null;
-        const seen = measured.read(host, grid, drawn.cells, layout()?.look);
+        // Dragged, the cards skipped remember a width they went through.
+        const known = drag.on ? undefined : layout()?.look;
+        const seen = measured.read(host, grid, drawn.cells, known);
         if (!seen) {
             // Hidden before its first measure; hidden later, it stays as is.
             if (guessed) layout.set(null);
@@ -202,43 +208,17 @@ export function createGridRows<T extends object>(
         guessed = false;
         lastLayout.keep(host, seen.layout);
         const { look, columns } = seen.layout;
-        const count = drawn.items.length;
-        let news = false;
+        let news: boolean | null;
         if (parts.length > 1 && layout()?.columns !== columns) {
             // Drawn for other columns, two parts share a row: which height
             // is a spacer's cannot be told. A card says how tall a row can be.
             const tall = gridCards(grid).map((card) => card.offsetHeight);
             news = heights.guess(look, Math.max(...tall));
-        } else {
-            const rows = parts.reduce(
-                (sum, { start, end }) =>
-                    sum + Math.ceil((end - start) / columns),
-                spacers.filter((px) => px > 0).length
-            );
-            if (seen.tracks.length !== rows) {
-                // Rows this cannot read: every card, as without it.
-                whole.set(true);
-                return null;
-            }
-            let row = 0;
-            for (const [part, { start, end }] of parts.entries()) {
-                if (spacers[part] > 0) row++;
-                for (let at = start; at < end; at += columns) {
-                    const height = seen.tracks[row++];
-                    // Other columns: the cards there are no whole rows.
-                    const isRow =
-                        start % columns === 0 &&
-                        Math.min(count, at + columns) <= end;
-                    const told = isRow
-                        ? heights.learn(
-                              look,
-                              gridRowName(drawn.items, at, columns),
-                              height
-                          )
-                        : heights.guess(look, height);
-                    news ||= told;
-                }
-            }
+        } else news = heights.learnRows(seen.layout, seen.tracks, drawn);
+        if (news === null) {
+            // Rows this cannot read: every card, as without it.
+            whole.set(true);
+            return null;
         }
         if (news) learnt.update((count) => count + 1);
         whole.set(false);
@@ -293,7 +273,21 @@ export function createGridRows<T extends object>(
         return last;
     };
 
-    const titleAtTop = () => gridTitleAtTop(layout(), tops(), scrollTop());
+    /**
+     * True while the column beside the grid is dragged, the title at the top
+     * held: there is nothing else to do. Taken, the rows far from the screen
+     * leave first.
+     */
+    const isDragged = (before: GridRowsLayout | null): boolean => {
+        if (!before || guessed || !dragged()) return false;
+        if (!drag.on) {
+            drag.take(gridTitleAtTop(before, tops(), scrollTop()));
+            held?.clear();
+            joined.update((count) => count + 1);
+            if (!sameGridRows(drawn.window, range())) draw();
+        }
+        return drag.holds(before.columns);
+    };
 
     /**
      * Reads the grid as drawn. In another layout than before (a cover size,
@@ -303,12 +297,13 @@ export function createGridRows<T extends object>(
     const measure = (): void =>
         untracked(() => {
             if (destroyRef.destroyed || !near()) return;
-            resizes.scrolled();
-            if (held) rest.ask();
             const before = layout();
+            if (isDragged(before)) return;
+            if (held) rest.ask();
             const seen = guess() ?? read();
+            const wasDragged = drag.on;
+            drag.on &&= dragged();
             if (!seen) return;
-            const waited = resizes.release();
             if (!before) {
                 // Asked for on a list already down the page (the account's
                 // strip gone, Films takes its showcase): with one card drawn
@@ -323,24 +318,26 @@ export function createGridRows<T extends object>(
                 scrollTop.set(host.scrollTop);
                 return;
             }
-            if (!waited?.title && before.look === seen.look) {
+            if (!wasDragged && before.look === seen.look) {
                 layout.set(seen);
                 scrollTop.set(host.scrollTop);
                 return;
             }
-            const title = waited ? waited.title : titleAtTop();
-            if (waited) {
-                held?.turn(before.columns, seen.columns, gridShape(seen));
-            }
+            const title = wasDragged
+                ? drag.title
+                : gridTitleAtTop(before, tops(), scrollTop());
             layout.set(seen);
-            if (title) bring(title.place, title.above);
-            else {
+            if (title && title.place < items().length) {
+                bring(title.place, title.above);
+            } else {
                 scrollTop.set(host.scrollTop);
                 draw();
             }
+            drag.put();
         });
 
-    const canRest = () => near() && !!layout() && !whole() && !suspended();
+    const canRest = () =>
+        near() && !!layout() && !whole() && !suspended() && !dragged();
     const show = () =>
         measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
     const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
@@ -388,7 +385,7 @@ export function createGridRows<T extends object>(
     };
     const onScroll = () => {
         rest.moved();
-        resizes.scrolled();
+        drag.scrolled();
         if (near() && layout()) {
             // Moved, not put back at its place: the event of that comes too.
             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
@@ -399,37 +396,42 @@ export function createGridRows<T extends object>(
         // Every card drawn: kept for the day the near rows are asked for.
         else scrollTop.set(host.scrollTop);
     };
-    const resizes = new GridResizes(host, rest, {
-        drawn: () => (guessed || !near() ? null : layout()),
-        titleAtTop,
-        window: () => drawn.window,
-        cells: () => drawn.cells,
-        measure,
-    });
+    const resizeObserver =
+        !allowed || typeof ResizeObserver === 'undefined'
+            ? null
+            : new ResizeObserver(() => measure());
     host.addEventListener('scroll', onScroll, { passive: true });
     host.addEventListener('focusin', onFocusIn);
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
         rest.stop();
         cancelPainted?.();
-        resizes.stop();
+        resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
         host.removeEventListener('focusout', onFocusOut);
     });
 
+    let watched: HTMLElement | null = null;
     afterRenderEffect({
         read: () => {
             if (!near()) {
                 // Asked for again, they are measured anew, where the list is.
                 layout.set(null);
+                drag.on = false;
                 return;
             }
             rendered();
             range();
             suspended();
+            dragged();
             untracked(noteDrawn);
-            resizes.watch(gridElement());
+            const grid = gridElement();
+            if (grid && grid !== watched) {
+                watched = grid;
+                resizeObserver?.observe(host);
+                resizeObserver?.observe(grid);
+            }
             measure();
             const { defaultView } = page;
             if (!defaultView || !untracked(layout) || untracked(whole)) return;

@@ -455,10 +455,10 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
             });
 
             // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the categories column dragged,
-            // each pixel dropped the rows kept and drew the page anew (a frame
+            // each pixel measured every card and drew the page anew (a frame
             // of 38 to 69 ms). The cards stretch alone, less tall when they are
             // narrower: the title at the top stays where it is all the same.
-            await test.step('the categories column dragged keeps every card, and the title at the top', async () => {
+            await test.step('the categories column dragged draws nothing anew, and keeps the title at the top', async () => {
                 // At rest the rows missing join, one by one: until the last.
                 // Before the 12th is looked for too: a few of them there, half
                 // a screen further showed no new card, and it was not found.
@@ -493,21 +493,10 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             (sum, px) => sum + Number.parseFloat(px) - 172,
                             0
                         );
-                    const dropped = { cards: 0 };
-                    new MutationObserver((changes) => {
-                        for (const { removedNodes } of changes) {
-                            dropped.cards += [...removedNodes].filter(
-                                ({ nodeName }) => nodeName === 'MAT-CARD'
-                            ).length;
-                        }
-                    }).observe(list, { childList: true });
-                    Object.assign(window, { droppedCards: dropped });
                     return room > 50 ? 40 : -40;
                 });
                 const column = page.locator('aside.context-panel--showcase');
                 const handle = column.locator(':scope > .resize-handle');
-                // Then 160px, where a column of cards goes, and comes back:
-                // no card is built again either.
                 const columns = () =>
                     grid.evaluate(
                         (host) =>
@@ -518,6 +507,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             ).gridTemplateColumns.split(' ').length
                     );
                 const drawn = await columns();
+                // Then 160px, where a column of cards goes, and comes back.
                 for (const [way, width, photo] of [
                     [by, 260 + by, 'colonne-tiree'],
                     [-by, 260, 'colonne-ramenee'],
@@ -529,33 +519,55 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     const y = Math.round(
                         Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
                     );
-                    // How far the title at the top went, and, told only, the
-                    // longest frame: until the cards are read, once the column
-                    // is let go.
+                    await page.mouse.move(x, y);
+                    await page.mouse.down();
+                    await frames(page);
+                    // Until it is let go, and the cards read: how far the title
+                    // at the top went, the times the rows were drawn anew while
+                    // it was dragged, and, told only, the longest frame.
                     await grid.evaluate((host, key) => {
+                        const list = host.querySelector(
+                            ':scope > .grid-list__grid'
+                        ) as Element;
+                        const cards = [...list.children].filter(
+                            ({ nodeName }) => nodeName === 'MAT-CARD'
+                        ) as HTMLElement[];
+                        const card = cards.find(
+                            ({ dataset }) => dataset['catalogFocusKey'] === key
+                        ) as HTMLElement;
+                        const { top, bottom } = host.getBoundingClientRect();
                         const told = {
                             last: 0,
                             longest: 0,
                             moved: 0,
+                            redrawn: 0,
+                            there: cards.length,
+                            onScreen: cards.filter((each) => {
+                                const box = each.getBoundingClientRect();
+                                return box.bottom > top && box.top < bottom;
+                            }),
                             over: false,
                         };
-                        const list = host.querySelector(
-                            ':scope > .grid-list__grid'
-                        ) as Element;
-                        const card = [...list.children].find(
-                            (each) =>
-                                (each as HTMLElement).dataset[
-                                    'catalogFocusKey'
-                                ] === key
-                        ) as Element;
-                        const top = () => card.getBoundingClientRect().top;
-                        const start = top();
+                        const place = () => card.getBoundingClientRect().top;
+                        const start = place();
                         // Told after the grid, whose own observer is older:
                         // what the frame is about to show.
                         new ResizeObserver(() => {
-                            const moved = Math.abs(top() - start);
+                            const moved = Math.abs(place() - start);
                             told.moved = Math.max(told.moved, moved);
                         }).observe(list);
+                        const drawn = new MutationObserver(
+                            () => told.redrawn++
+                        );
+                        drawn.observe(list, { childList: true });
+                        for (const each of list.children) {
+                            if (each.nodeName === 'MAT-CARD') continue;
+                            drawn.observe(each, { attributes: true });
+                        }
+                        addEventListener('mouseup', () => drawn.disconnect(), {
+                            capture: true,
+                            once: true,
+                        });
                         const each = (time: number) => {
                             const lasted = told.last ? time - told.last : 0;
                             told.longest = Math.max(told.longest, lasted);
@@ -563,11 +575,21 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             if (!told.over) requestAnimationFrame(each);
                         };
                         requestAnimationFrame(each);
-                        Object.assign(window, { dragFrames: told });
+                        Object.assign(window, { columnDragged: told });
                     }, anchor.key);
-                    await page.mouse.move(x, y);
-                    await page.mouse.down();
                     await page.mouse.move(x + way, y, { steps: 40 });
+                    await frames(page);
+                    // The cursor of the drag over the page, not on every element.
+                    expect(
+                        await page.evaluate(
+                            ([left, top]) => [
+                                document.elementFromPoint(left, top)?.nodeName,
+                                getComputedStyle(document.body, '::after')
+                                    .cursor,
+                            ],
+                            [x + way + 300, y]
+                        )
+                    ).toEqual(['BODY', 'col-resize']);
                     await page.mouse.up();
                     await expect
                         .poll(() =>
@@ -576,53 +598,64 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             )
                         )
                         .toBe(width);
-                    // The cards are read once the drag is over (150 ms), then
-                    // drawn: well past it.
+                    // Read once the column is let go, the cards are drawn; the
+                    // rows far from the screen come back at rest.
                     await page.evaluate(
                         () => new Promise((done) => setTimeout(done, 500))
                     );
-                    const { longest, moved } = await page.evaluate(() => {
-                        const { dragFrames } = window as unknown as {
-                            dragFrames: {
+                    const told = await page.evaluate(() => {
+                        const { columnDragged } = window as unknown as {
+                            columnDragged: {
                                 longest: number;
                                 moved: number;
+                                redrawn: number;
+                                there: number;
+                                onScreen: Element[];
                                 over: boolean;
                             };
                         };
-                        dragFrames.over = true;
-                        return dragFrames;
+                        columnDragged.over = true;
+                        const { onScreen, ...rest } = columnDragged;
+                        const gone = onScreen.filter(
+                            ({ isConnected }) => !isConnected
+                        ).length;
+                        return { ...rest, onScreen: onScreen.length, gone };
                     });
                     await frames(page);
                     await page.screenshot({
                         path: test.info().outputPath(`${photo}.png`),
                     });
                     const now = await titleAtTop(grid, anchor.key);
-                    const dropped = await page.evaluate(
-                        () =>
-                            (
-                                window as unknown as {
-                                    droppedCards: { cards: number };
-                                }
-                            ).droppedCards.cards
-                    );
                     console.log(
-                        `SEEN column ${width}: ${JSON.stringify({ longest, moved, before, now, dropped, known })}`
+                        `SEEN column ${width}: ${JSON.stringify({ ...told, before, now, known })}`
                     );
                     expect((await columns()) < drawn).toBe(way === 160);
                     expect(now).toMatchObject({
                         inTopRow: true,
                         lineUnderHeader: true,
                     });
-                    expect(dropped, 'cards dropped by the drag').toBe(0);
+                    expect(told.onScreen).toBeGreaterThan(0);
+                    expect(told.gone, 'cards on screen built again').toBe(0);
+                    // The lock on the cause, where the columns stay the same.
+                    if (Math.abs(way) === 40) {
+                        expect(
+                            told.redrawn,
+                            'times the rows were drawn anew while dragged'
+                        ).toBeLessThanOrEqual(2);
+                    }
                     expect(
-                        moved,
+                        told.moved,
                         'px the title went while dragged'
                     ).toBeLessThanOrEqual(2);
                     expect(
                         Math.abs(now.fromLine - before.fromLine),
                         'px the title is from its place'
                     ).toBeLessThanOrEqual(2);
+                    await allThere();
                 }
+                await expect(page.locator('body')).not.toHaveClass(
+                    /resizing-active/
+                );
             });
 
             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in
