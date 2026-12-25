@@ -6,12 +6,11 @@ import {
     DOCUMENT,
     ElementRef,
     inject,
-    linkedSignal,
     Signal,
     signal,
     untracked,
 } from '@angular/core';
-import { oncePainted } from './grid-first-screen';
+import { createScreenAlone } from './grid-first-screen';
 import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
@@ -28,6 +27,7 @@ import {
     isTouchPage,
     LastGridLayout,
     nearGridRows,
+    outgrewScreen,
     sameGridRows,
     sameGridRowsLayout,
     screenGridRows,
@@ -107,17 +107,12 @@ export function createGridRows<T extends object>(
      * than 80 ms, as short as it can be). Films drew 32 cards before its first
      * picture, 6 to 18 of them on screen. True until that picture is painted:
      * the rows on screen alone, the near ones join them right after. The first
-     * list, and one that comes back after fewer titles than the screen holds
-     * ({@link outgrown}).
+     * list, and one that comes back after fewer titles than the screen holds.
      */
-    const screenAlone = linkedSignal<readonly T[], boolean>({
-        source: items,
-        computation: (list, before) =>
-            !before ||
-            before.value ||
-            untracked(() => outgrown(before.source.length, list.length)),
+    const screenAlone = createScreenAlone(items, (had, has) => {
+        const now = layout();
+        return !!now && outgrewScreen(tops(), scrollTop(), now, had, has);
     });
-    let cancelPainted: (() => void) | null = null;
     /** The layout is the last page's: this one's is not read yet. */
     let guessed = false;
 
@@ -126,19 +121,6 @@ export function createGridRows<T extends object>(
         learnt();
         return drawn ? gridRowTops(items(), drawn, heights) : [0];
     });
-    /**
-     * 5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5: a search cleared, a status
-     * back on « Tous » built 32 cards at once, as Films once did. A list of
-     * `had` titles, now `has`, filled less than the screen, none above it:
-     * the screen alone takes no card off. A full list keeps all of its own.
-     */
-    const outgrown = (had: number, has: number): boolean => {
-        const now = layout();
-        if (!now) return false;
-        const y = scrollTop() - now.gridOffset;
-        const { start, end } = screenGridRows(tops(), y, now.viewportHeight);
-        return start === 0 && had < Math.min(has, end * now.columns);
-    };
     const range = computed<GridRowsWindow>(
         () => {
             const count = items().length;
@@ -154,7 +136,7 @@ export function createGridRows<T extends object>(
             const place = focused();
             joined();
             const y = scrollTop() - gridOffset;
-            const nearest = screenAlone()
+            const nearest = screenAlone.on()
                 ? screenGridRows(tops(), y, viewportHeight)
                 : nearGridRows(tops(), y, viewportHeight, touch);
             const rows = drawnGridRows(
@@ -407,7 +389,7 @@ export function createGridRows<T extends object>(
         if (near() && layout()) {
             // Moved, not put back at its place: the event of that comes too.
             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
-                screenAlone.set(false);
+                screenAlone.end();
             }
             follow();
         }
@@ -423,7 +405,6 @@ export function createGridRows<T extends object>(
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
         rest.stop();
-        cancelPainted?.();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
@@ -449,13 +430,7 @@ export function createGridRows<T extends object>(
                 resizeObserver?.observe(grid);
             }
             measure();
-            const { defaultView } = page;
-            if (!defaultView || !untracked(layout) || untracked(whole)) return;
-            if (cancelPainted || !untracked(screenAlone)) return;
-            cancelPainted = oncePainted(defaultView, () => {
-                cancelPainted = null;
-                screenAlone.set(false);
-            });
+            if (untracked(layout) && !untracked(whole)) screenAlone.drawn();
         },
     });
 

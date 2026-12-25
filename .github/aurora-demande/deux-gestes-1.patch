@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index 0ecb70c..5e4b317 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -15,7 +15,7 @@
+                  the grid's box, under the showcase and the page title, and
+                  stays under the bar; anywhere else, above the grid. -->
+             @let headerInGrid =
+-                showcase.mode() && !contentError() && !watchFilter.blocked();
++                showcase.mode() && !contentError() && !watchFilter.blocked() && !watchFilter.empty();
+             @if (!headerInGrid) {
+                 @if (showcase.mode()) {
+                     <!-- A filter being read, or in error, stands in the
