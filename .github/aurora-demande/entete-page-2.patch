@@ -1,0 +1,12 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+index 2e288e1..e6f7c84 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+@@ -92,7 +92,6 @@ export function watchCatalogHeaderLine(
+             entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight;
+         cancel?.();
+         cancel = onceDrawn(() => {
+-            pageHeights.set(page, height);
+             writeLine(scroller, height);
+         });
+     });

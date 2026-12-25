@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+index 2e288e1..4470ab3 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+@@ -81,7 +81,7 @@ export function watchCatalogHeaderLine(
+     if (!scroller || !header || !Observer) {
+         return () => undefined;
+     }
+-    const known = pageHeights.get(page) ?? lastHeight;
++    const known = lastHeight;
+     // Read on this very page already: that line stands.
+     if (known && !scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)) {
+         writeLine(scroller, known);

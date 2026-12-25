@@ -1,0 +1,186 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+index 006bb813..b3d008b6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+@@ -67,7 +67,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+ 
+     it('writes the header’s border-box height on its scroller once drawn, as it changes', () => {
+         const { scroller, lead, header } = page();
+-        watchCatalogHeaderLine(lead, 'vod', Observer);
++        watchCatalogHeaderLine(lead, Observer);
+ 
+         const observer = FakeObserver.last as FakeObserver;
+         expect(observer.observed).toEqual([
+@@ -94,39 +94,19 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+     // 5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5
+     it('gives the next page that line before its first layout, with nothing left to write', () => {
+         const first = page();
+-        watchCatalogHeaderLine(first.lead, 'vod', Observer);
++        watchCatalogHeaderLine(first.lead, Observer);
+         (FakeObserver.last as FakeObserver).resize(91.25);
+         drawn();
+ 
+         const next = page();
+         const written = jest.spyOn(next.scroller.style, 'setProperty');
+-        watchCatalogHeaderLine(next.lead, 'vod', Observer);
++        watchCatalogHeaderLine(next.lead, Observer);
+         expect(written.mock.calls).toEqual([[CATALOG_HEADER_BLOCK, '91.25px']]);
+         (FakeObserver.last as FakeObserver).resize(91.25);
+         drawn();
+         expect(written).toHaveBeenCalledTimes(1);
+     });
+ 
+-    // 5-FILMS-RETOUR-EN-TETE-D-UNE-AUTRE-PAGE-F3
+-    it('starts Films and Series each with its own header, whichever was read last', () => {
+-        const open = (type: 'vod' | 'series', height: number) => {
+-            const { scroller, lead } = page();
+-            const written = jest.spyOn(scroller.style, 'setProperty');
+-            const stop = watchCatalogHeaderLine(lead, type, Observer);
+-            const start = scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK);
+-            (FakeObserver.last as FakeObserver).resize(height);
+-            drawn();
+-            const writes = written.mock.calls.length;
+-            stop();
+-            return { start, writes };
+-        };
+-        open('vod', 91.25);
+-        open('series', 68);
+-
+-        expect(open('vod', 91.25)).toEqual({ start: '91.25px', writes: 1 });
+-        expect(open('series', 68)).toEqual({ start: '68px', writes: 1 });
+-    });
+-
+     it('waits for the browser’s idle moment, half a second at most', () => {
+         const idle: (() => void)[] = [];
+         const scope = globalThis as Record<string, unknown>;
+@@ -136,7 +116,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+         scope['cancelIdleCallback'] = cancelled;
+         try {
+             const { scroller, lead } = page();
+-            const stop = watchCatalogHeaderLine(lead, 'vod', Observer);
++            const stop = watchCatalogHeaderLine(lead, Observer);
+             (FakeObserver.last as FakeObserver).resize(83.5);
+             expect(request).toHaveBeenCalledWith(expect.any(Function), {
+                 timeout: 500,
+@@ -157,7 +137,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+     it('reads its offset height where the browser gives no box size', () => {
+         const { scroller, lead, header } = page();
+         Object.defineProperty(header, 'offsetHeight', { value: 84 });
+-        watchCatalogHeaderLine(lead, 'vod', Observer);
++        watchCatalogHeaderLine(lead, Observer);
+ 
+         (FakeObserver.last as FakeObserver).resize();
+         drawn();
+@@ -185,7 +165,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+         readCatalogHeaderLine(host);
+         expect(line()).toBe('97.5px');
+         readCatalogHeaderLine(host);
+-        watchCatalogHeaderLine(lead, 'vod', Observer);
++        watchCatalogHeaderLine(lead, Observer);
+         (FakeObserver.last as FakeObserver).resize(97.5);
+         drawn();
+         expect(written).toHaveBeenCalledTimes(1);
+@@ -196,7 +176,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+ 
+     it('stops watching when the page leaves, and takes its line back', () => {
+         const { scroller, lead } = page();
+-        const stop = watchCatalogHeaderLine(lead, 'vod', Observer);
++        const stop = watchCatalogHeaderLine(lead, Observer);
+         const observer = FakeObserver.last as FakeObserver;
+         observer.resize(97.5);
+         drawn();
+@@ -211,14 +191,12 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+ 
+     it('watches nothing without a header, or without ResizeObserver', () => {
+         const { lead } = page(false);
+-        expect(() =>
+-            watchCatalogHeaderLine(lead, 'vod', Observer)()
+-        ).not.toThrow();
++        expect(() => watchCatalogHeaderLine(lead, Observer)()).not.toThrow();
+         expect(FakeObserver.last).toBeNull();
+ 
+         const other = page();
+         expect(() =>
+-            watchCatalogHeaderLine(other.lead, 'vod', undefined)()
++            watchCatalogHeaderLine(other.lead, undefined)()
+         ).not.toThrow();
+         expect(
+             other.scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+index 2e288e17..54cc8716 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+@@ -5,20 +5,9 @@
+  */
+ export const CATALOG_HEADER_BLOCK = '--catalog-header-block';
+ 
+-/** The two pages it heads. */
+-export type CatalogHeaderPage = 'vod' | 'series';
+-
+-/** The last header read, on either page: one never opened starts with it. */
++/** The last header read: the next page's too, nearly always. */
+ let lastHeight = 0;
+ 
+-/**
+- * Then each page starts with its own. With the other's, the way back that puts
+- * a title at its place (`catalog-top-title-return.ts`) wrote the right one in
+- * the frame that opens the page, all it holds restyled a second time
+- * (5-FILMS-RETOUR-EN-TETE-D-UNE-AUTRE-PAGE-F3).
+- */
+-const pageHeights = new Map<CatalogHeaderPage, number>();
+-
+ /** Once this frame is drawn, half a second later at most. Returns its cancel. */
+ function onceDrawn(run: () => void): () => void {
+     if (typeof requestIdleCallback === 'function') {
+@@ -67,11 +56,9 @@ export function readCatalogHeaderLine(page: HTMLElement): void {
+  * scroller holds a second time in the frame that opens Films or Series (505
+  * elements, 10 ms, 5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5). And the
+  * next page starts with it, before its first layout: nothing left to write.
+- * `page` says which one: each starts with its own last height.
+  */
+ export function watchCatalogHeaderLine(
+     lead: HTMLElement,
+-    page: CatalogHeaderPage,
+     Observer: typeof ResizeObserver | undefined = globalThis.ResizeObserver
+ ): () => void {
+     const scroller = lead.parentElement;
+@@ -81,20 +68,15 @@ export function watchCatalogHeaderLine(
+     if (!scroller || !header || !Observer) {
+         return () => undefined;
+     }
+-    const known = pageHeights.get(page) ?? lastHeight;
+-    // Read on this very page already: that line stands.
+-    if (known && !scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)) {
+-        writeLine(scroller, known);
++    if (lastHeight) {
++        writeLine(scroller, lastHeight);
+     }
+     let cancel: (() => void) | undefined;
+     const observer = new Observer(([entry]) => {
+         const height =
+             entry?.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight;
+         cancel?.();
+-        cancel = onceDrawn(() => {
+-            pageHeights.set(page, height);
+-            writeLine(scroller, height);
+-        });
++        cancel = onceDrawn(() => writeLine(scroller, height));
+     });
+     observer.observe(header, { box: 'border-box' });
+     return () => {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+index 063971c2..ab5d7499 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts
+@@ -147,9 +147,8 @@ export function createCategoryContentShowcase(
+     // read from the header itself (`catalog-header-line.ts`).
+     effect((onCleanup) => {
+         const lead = page.showcaseLead()?.nativeElement;
+-        const type = showcaseType();
+-        if (lead && type) {
+-            onCleanup(watchCatalogHeaderLine(lead, type));
++        if (lead) {
++            onCleanup(watchCatalogHeaderLine(lead));
+         }
+     });
+     // C276 a: with no showcase at its top (a search, the showcase loading),

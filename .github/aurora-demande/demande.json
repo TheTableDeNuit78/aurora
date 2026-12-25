@@ -1,44 +1,60 @@
 {
- "source": "1ba7555c4b8c2f281a4c57cae4c3b2a3bcd05427",
+ "source": "fdb8f17f1a53a35fce225e5fe66305da8bfa7d12",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "entete-page.json",
+  "entete-e2e.json"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-retour-autre-langue.png",
-    "ab-panne.png"
-   ]
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/accessibility-followup.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "entete-page-1",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts"
+    ],
+    "tombe": "starts Films and Series each with its own header, whichever was read last",
+    "dit": "chaque page repart de la dernière lue, l’autre comprise (la cause)"
+   },
+   {
+    "id": "entete-page-2",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts"
+    ],
+    "tombe": "starts Films and Series each with its own header, whichever was read last",
+    "dit": "la hauteur de la page n’est jamais gardée"
+   },
+   {
+    "id": "entete-page-3",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts"
+    ],
+    "tombe": "reads it at once when asked, and writes it again only when it changed",
+    "dit": "la hauteur gardée écrase celle qu’on vient de lire"
+   }
+  ],
+  "formes": [
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts"
+  ]
  }
 }
