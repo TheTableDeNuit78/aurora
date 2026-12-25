@@ -1,0 +1,19 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index f78e3af..59742fa 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1097,14 +1097,6 @@ export function withContent() {
+                     },
+                     () => ({ items: content.length })
+                 );
+-                // Read elsewhere than behind the resting home, its titles are
+-                // worked out from here, not in one go at the click.
+-                if (type !== 'live') {
+-                    workOutRowsAhead(
+-                        toStreamType(type),
+-                        rows as readonly object[]
+-                    );
+-                }
+                 updateContentTypeLoadState(type, 'ready');
+             };
+ 

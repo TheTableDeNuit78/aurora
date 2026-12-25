@@ -1,60 +1,195 @@
 {
- "source": "0f1a721d03b7d7f021d650277dbc9865d4e286d4",
+ "source": "8be8da5b57583f4abde3f4c8e497b0b61e415024",
  "lots": [
   "commit",
-  "lot.json",
-  "fiche-e2e.json"
+  "listes.json",
+  "ecrans.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-merge-duplicates.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "fiche-ancien-en-retard",
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "nom": "l’ancien essai, l’horloge de la page toujours en retard (doit tomber)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
-    "de": 1,
-    "a": 413
-   }
   },
   {
-   "id": "fiche-corrige-en-retard",
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-daily-refresh.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "nom": "l’essai corrigé, l’horloge de la page toujours en retard (PAS VU = juste)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
-    "de": 1,
-    "a": 419
-   }
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-refresh-stays.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-refresh-empty-kept.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-series-playback.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/account-info/account-connections.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/clicked-star-notes.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/content-metadata-backfill.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-cancel-helper-load.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-content-selection.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.user-data.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-deferred-restore.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-history-ownership.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-import-cancellation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-incomplete-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-request-ownership.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-selection-metadata.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-standalone-refill.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/index.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pc-catalog-language.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/provider-catalog-now.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-categories.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-pc-recent.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-match.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-title-search.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-catalog-cache.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-cold-vod-favorite.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-availability.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-collection-identity.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-data-source.storage.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-favorite-actions.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-pc-categories.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-xtream-saved-catalog.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-section-titles.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.stale-short-epg.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-server-mirrors.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-vod-playback-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-tmdb-episode-metadata.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-visible-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-read-with-one-retry.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-vod-watch-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-category-recovery.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-category-rows-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-detail-metadata.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-details-request-guard.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-details-request.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets-disk.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-positions-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheets-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-merges.disk.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-kept-seasons.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-title-choice.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-vod-selection.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-favorites.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/with-recent-items.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/xtream-content-metadata.util.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "listes-1",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts"
+    ],
+    "tombe": "works out the films and the series on each read too, before their click",
+    "dit": "une liste lue ailleurs que pendant le repos de l’Accueil n’est pas préparée"
+   },
+   {
+    "id": "listes-2",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts"
+    ],
+    "tombe": "works out the films and the series on each read too, before their click",
+    "dit": "les films relus par la mise à jour ne sont pas préparés"
+   },
+   {
+    "id": "listes-3",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts"
+    ],
+    "tombe": "works out the films and the series on each read too, before their click",
+    "dit": "les séries relues par la mise à jour ne sont pas préparées"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.scss"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts"
   ]
  }
 }

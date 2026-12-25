@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index f78e3af..b261cc4 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -2407,7 +2407,6 @@ export function withContent() {
+                                 ),
+                                 vodStreamsPlaylistId: ctx.playlistId,
+                             });
+-                            workOutRowsAhead('movie', store.vodStreams());
+                         } else {
+                             patchState(store, {
+                                 serialStreams: keepUnchangedRows(
