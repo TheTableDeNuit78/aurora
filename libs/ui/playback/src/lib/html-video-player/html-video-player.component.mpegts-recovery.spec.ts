@@ -295,7 +295,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
 
         engine.emit('loading_complete');
         failElement(component.videoPlayer.nativeElement);
-        jest.advanceTimersByTime(60_000);
 
         expect(issues).toEqual([
             expect.objectContaining({
@@ -304,52 +303,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             }),
         ]);
         expect(mpegTsInstances).toHaveLength(1);
-    });
-
-    // 5-TS-DEMANDE-DES-LE-DEPART-F5: asked for at once, an empty answer can
-    // end before the element's media source is open. mpegts.js has nothing to
-    // end there, and the element would wait for ever, without its error.
-    it('says an empty answer the element never fails on, once, and nothing else', () => {
-        const { fixture, component, engine, issues } = playLive();
-        const next = (channel: number) => {
-            component.playChannel({
-                ...LIVE_TS,
-                url: `https://example.test/live/${channel}.ts`,
-            });
-            return mpegTsInstances[mpegTsInstances.length - 1];
-        };
-
-        engine.emit('loading_complete');
-        jest.advanceTimersByTime(49);
-        expect(issues).toEqual([]);
-        jest.advanceTimersByTime(60_000);
-        expect(issues).toEqual([
-            expect.objectContaining({
-                nativeErrorCode: 4,
-                sourceAnsweredEmpty: true,
-            }),
-        ]);
-
-        // Left before it is said: nothing of it is told of the next one.
-        next(2).emit('loading_complete');
-        next(3);
-        jest.advanceTimersByTime(60_000);
-
-        // Two archives read to their end: the second holds a picture whose
-        // details mpegts.js never knew in full.
-        fixture.componentRef.setInput('isLive', false);
-        const archive = next(4);
-        archive.emit('media_info');
-        archive.emit('loading_complete');
-        jest.advanceTimersByTime(60_000);
-        Object.defineProperty(
-            component.videoPlayer.nativeElement,
-            'readyState',
-            { configurable: true, value: 4 }
-        );
-        next(5).emit('loading_complete');
-        jest.advanceTimersByTime(60_000);
-        expect(issues).toHaveLength(1);
     });
 
     it('says no such thing of a picture that came, a stream not over, nor the next channel', () => {

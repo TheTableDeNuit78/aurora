@@ -1019,6 +1019,12 @@ describe('PortalChannelsListComponent', () => {
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);
+        // What Direct reads as the button goes down (`askListAhead`).
+        expect(
+            fixture.nativeElement
+                .querySelector('[data-live-channel] .channel-content')
+                .closest('[data-live-channel]').dataset.liveChannel
+        ).toBe('50');
         // Idea 50: said once the channel was watched here.
         expect(channelRow.seenQuality()).toBeNull();
         currentPlaylist.set(demoPlaylist);

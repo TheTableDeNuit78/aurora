@@ -20,8 +20,6 @@ export interface HtmlVideoMpegTsConfig {
     readonly paused: () => boolean;
     /** Cut in pause, a channel gives its place up until « Lecture ». */
     readonly onHeld?: () => void;
-    /** An empty answer the element will never say itself. */
-    readonly onAnsweredEmpty?: () => void;
 }
 
 /** What a stream the provider closed for good tells the panel. */
@@ -30,14 +28,6 @@ const CLOSED_FOR_GOOD = {
     details: 'UnrecoverableEarlyEof',
     info: { code: -1, msg: 'The provider closed the stream' },
 };
-
-/**
- * 5-TS-DEMANDE-DES-LE-DEPART-F5: how long the element has to say an empty
- * answer itself. Asked for at once, that answer can end before the element's
- * media source is open: mpegts.js then has nothing to end, and the element
- * waits for ever without an error. Its own error takes a few ms.
- */
-const EMPTY_ANSWER_SAID_MS = 50;
 
 /**
  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
@@ -51,7 +41,6 @@ export class HtmlVideoMpegTs {
     private recovery: MpegTsLiveRecovery | null = null;
     /** See {@link answeredEmpty}. */
     private endedEmpty = false;
-    private emptyTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
 
@@ -90,17 +79,11 @@ export class HtmlVideoMpegTs {
     }
 
     private startEngine(url: string, beforeLoad?: () => void): void {
-        const engine = mpegts.createPlayer(
-            {
-                type: 'mpegts',
-                isLive: this.config.isLive(),
-                url: url,
-            },
-            // Asked for at once: by default, it waits until the element has
-            // opened its media source, once the page is drawn. What comes
-            // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
-            { deferLoadAfterSourceOpen: false }
-        );
+        const engine = mpegts.createPlayer({
+            type: 'mpegts',
+            isLive: this.config.isLive(),
+            url: url,
+        });
         this.player = engine;
         let parsed = false;
         engine.attachMediaElement(this.config.video());
@@ -136,27 +119,16 @@ export class HtmlVideoMpegTs {
             if (!current()) return;
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
-            if (this.endedEmpty) this.sayIfSilent();
             this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
         });
         engine.load();
         this.config.play();
     }
 
-    /** Said only of an element without an error that received nothing. */
-    private sayIfSilent(): void {
-        this.emptyTimer = setTimeout(() => {
-            const video = this.config.video();
-            if (!video.error && !video.readyState)
-                this.config.onAnsweredEmpty?.();
-        }, EMPTY_ANSWER_SAID_MS);
-    }
-
     private destroyEngine(): void {
         const player = this.player;
         this.player = null;
         this.endedEmpty = false;
-        clearTimeout(this.emptyTimer);
         if (!player) {
             return;
         }
