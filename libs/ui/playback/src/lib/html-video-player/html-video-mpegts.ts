@@ -2,6 +2,7 @@ import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
+import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
@@ -39,6 +40,7 @@ export class HtmlVideoMpegTs {
     /** The engine playing now; null between channels. */
     player: mpegts.Player | null = null;
     private recovery: MpegTsLiveRecovery | null = null;
+    private longPause: LongPause | null = null;
     /** See {@link answeredEmpty}. */
     private endedEmpty = false;
 
@@ -68,11 +70,25 @@ export class HtmlVideoMpegTs {
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
         });
+        this.longPause = new LongPause(this.config.video(), () =>
+            this.recovery?.rest(
+                () => this.player?.unload(),
+                () =>
+                    emitMpegTsPlaybackError(
+                        url,
+                        CLOSED_FOR_GOOD,
+                        this.config.emitPlaybackIssue,
+                        this.player?.mediaInfo
+                    )
+            )
+        );
         this.startEngine(url, beforeLoad);
     }
 
     /** Another source, or none: the engine goes and no restart waits. */
     stop(): void {
+        this.longPause?.stop();
+        this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
         this.destroyEngine();

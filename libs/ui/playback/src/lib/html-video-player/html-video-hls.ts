@@ -1,18 +1,31 @@
-import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
+import Hls, {
+    ErrorDetails,
+    ErrorTypes,
+    type ErrorData,
+    type ManifestParsedData,
+} from 'hls.js';
 import { HlsFatalRecovery } from '../web-video-support/hls-fatal-recovery';
 import {
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
-import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { HtmlVideoMpegTsConfig } from './html-video-mpegts';
 import {
     emitFatalHlsPlaybackError,
     emitUnsupportedHlsManifestCodecs,
 } from './html-video-player-diagnostics';
+
+/** A channel left in pause, whose account does not answer at « Lecture ». */
+const LEFT_IN_PAUSE: ErrorData = {
+    type: ErrorTypes.NETWORK_ERROR,
+    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
+    fatal: true,
+    error: new Error('Left in pause'),
+};
 
 /**
  * The HTML5 player's hls.js engine: an HLS manifest, or a raw `.ts` stream
@@ -24,16 +37,15 @@ export class HtmlVideoHls {
     /** The engine playing now; null between channels. */
     player: Hls | null = null;
     private recovery: HlsFatalRecovery | null = null;
+    private longPause: LongPause | null = null;
 
     /**
      * What both live engines ask of the player is the same; `handover` hands
-     * the worker that cuts a channel up to the next channel, `ahead` a
-     * channel's list asked as the button went down on it.
+     * the worker that cuts a channel up to the next channel.
      */
     constructor(
         private readonly config: HtmlVideoMpegTsConfig,
-        private readonly handover: HlsWorkerHandover,
-        private readonly ahead: HlsListAhead
+        private readonly handover: HlsWorkerHandover
     ) {}
 
     /**
@@ -43,15 +55,8 @@ export class HtmlVideoHls {
     start(url: string, beforeLoad: (hls: Hls) => void): void {
         const isLive = this.config.isLive();
         const hls = this.handover.start(
-            isLive
-                ? {
-                      ...HLS_LIVE_HELD,
-                      ...HLS_LIVE_FIRST_PIECE,
-                      pLoader: this.ahead.loader(),
-                  }
-                : {}
+            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
         );
-        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
@@ -61,6 +66,11 @@ export class HtmlVideoHls {
             askPlace: this.config.askPlace?.(),
             pausedCut: new PausedCut(this.config),
         });
+        this.longPause = new LongPause(this.config.video(), () =>
+            this.recovery?.rest(LEFT_IN_PAUSE, () =>
+                this.fail(url, LEFT_IN_PAUSE)
+            )
+        );
         // A replaced engine's late events are not the channel's.
         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
             if (this.player !== hls) return;
@@ -79,9 +89,10 @@ export class HtmlVideoHls {
 
     /** Another source, or none: the engine goes and no reload waits. */
     stop(): void {
+        this.longPause?.stop();
+        this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
-        this.ahead.stopped(this);
         const hls = this.player;
         this.player = null;
         if (hls) this.handover.leave(hls);
@@ -101,13 +112,16 @@ export class HtmlVideoHls {
     }
 
     private handleError(url: string, data: ErrorData): void {
-        const fail = (): void =>
-            emitFatalHlsPlaybackError(
-                url,
-                data,
-                this.config.emitPlaybackIssue,
-                this.player?.levels ?? []
-            );
+        const fail = (): void => this.fail(url, data);
         if (!this.recovery?.handle(data, fail)) fail();
+    }
+
+    private fail(url: string, data: ErrorData): void {
+        emitFatalHlsPlaybackError(
+            url,
+            data,
+            this.config.emitPlaybackIssue,
+            this.player?.levels ?? []
+        );
     }
 }

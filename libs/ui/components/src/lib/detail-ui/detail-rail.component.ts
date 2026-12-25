@@ -1,5 +1,6 @@
 import {
     ChangeDetectionStrategy,
+    ChangeDetectorRef,
     Component,
     DestroyRef,
     ElementRef,
@@ -37,6 +38,7 @@ export class DetailRailComponent {
     private readonly scroller =
         viewChild.required<ElementRef<HTMLElement>>('scroller');
     private readonly destroyRef = inject(DestroyRef);
+    private readonly changes = inject(ChangeDetectorRef);
 
     constructor() {
         afterNextRender(() => this.observeOverflow());
@@ -52,11 +54,19 @@ export class DetailRailComponent {
         const element = this.scroller().nativeElement;
         const measure = () =>
             this.overflowing.set(element.scrollWidth > element.clientWidth + 1);
-        measure();
         if (typeof ResizeObserver === 'undefined') {
+            measure();
             return;
         }
-        const observer = new ResizeObserver(measure);
+        // 5-FICHE-PLACES-LUES-AVANT-L-IMAGE-F5: the browser first tells the
+        // size once it has laid the page out, before it draws it. Read here,
+        // while the sheet is being built, it cost one layout more.
+        const observer = new ResizeObserver(() => {
+            const before = this.overflowing();
+            measure();
+            // The arrows in this very image, not in the next one.
+            if (this.overflowing() !== before) this.changes.detectChanges();
+        });
         observer.observe(element);
         const mutations = new MutationObserver(measure);
         mutations.observe(element, { childList: true, subtree: true });

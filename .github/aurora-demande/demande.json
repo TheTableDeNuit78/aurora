@@ -1,22 +1,36 @@
 {
- "source": "fffb1a4c137b553663deb351b8bcbe64ae7119b4",
+ "source": "061e9145d1bd3f22630a0706b9862a6a353a9101",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
-  "mesure-e2e.json"
+  "ab.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-fiche-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "mesures.png",
-    "details.png"
+    "ab-serie-fiche-b.png",
+    "ab-panne.png"
    ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-fiche-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-fiche-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],

@@ -13,7 +13,7 @@
 # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture, cachee; a part not asked for counts as held. Without it: all of them, as before.
 # Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
 # lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
@@ -25,7 +25,7 @@
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
 # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
 set -u
-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture
+ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,cachee
 PARTS=$ALL_PARTS
 case "${1:-}" in
     --parties=*)
@@ -53,7 +53,7 @@ mkdir -p "$OUT"
 export PASS_MALGRE=1
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 cachee=0
 if wanted ecrans; then
     for n in 1 2 3; do
         SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
@@ -427,6 +427,13 @@ elif wanted ouverture; then
     bash "$HERE/phone-page-speed.sh" "$OUT/ouverture" "$EXE" | tee "$OUT/ouverture-verrou.txt"
     ouverture=${PIPESTATUS[0]}
 fi
+# Aurora hidden by its cross, then brought back by its Desktop icon (window 3's 5-ROUVRIR-AURORA-CACHEE-F3, 25 Dec 2026): from the launch of the
+# second program to the window's first image. The probe starts that second program itself, on the exe's own hidden desktop
+# (cachee-lanceur.cjs): it is told which exe, and where the main folder is. Six reopenings a pass. No film, no provider.
+if wanted cachee; then
+    CACHEE_EXE="$EXE" AURORA_MAIN="$MAIN" probe_part cachee measure-cachee.cjs cachee-ceilings-f3.json
+    cachee=$?
+fi
 [ "$code" = 0 ] && code=$son
 [ "$code" = 0 ] && code=$lecteur
 [ "$code" = 0 ] && code=$cadre
@@ -464,5 +471,6 @@ fi
 [ "$code" = 0 ] && code=$moteur
 [ "$code" = 0 ] && code=$base
 [ "$code" = 0 ] && code=$ouverture
+[ "$code" = 0 ] && code=$cachee
 [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
 exit $code

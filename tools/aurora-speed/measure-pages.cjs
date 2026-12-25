@@ -139,7 +139,12 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
                         noter(n);
-                if (m.removedNodes.length && !m.addedNodes.length)
+                // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
+                const cale = [...m.removedNodes].some((n) =>
+                    n.classList?.contains('grid-list__spacer')
+                );
+                if (cale) r.cale = Math.round(ms());
+                else if (m.removedNodes.length && !m.addedNodes.length)
                     noter(m.target);
             }
         });
