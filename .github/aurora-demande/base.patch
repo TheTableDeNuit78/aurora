@@ -1,307 +1,198 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
-index 95cf19bd..3544913a 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
-@@ -11,7 +11,6 @@ import {
-     XTREAM_SHEET_AHEAD_SLOW_FAILURE_MS,
-     XtreamKeptSheets,
- } from './xtream-kept-sheets';
--import { SHEETS_AHEAD_HABITS_KEY } from './xtream-sheets-ahead-habits';
- 
- // C145 d1 (Hugo, 25 Nov 2026 at 21:00: « C145 fait le meilleur possible
- // ect »): after a restart, a sheet opened before is drawn whole at once —
-@@ -68,10 +67,7 @@ function sheetRequest() {
-     return { drawn, steps, provider, options };
+diff --git a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+index 09138eff..f11d0804 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+@@ -43,9 +43,6 @@ const ACCUEIL = { va: T('bar-brand'), jusqua: '.rails-page img' };
+ // facultatif : absent de cette fiche, il se dit sans compter pour une erreur.
+ // memeHorsEcran : le texte changé compte même sorti de l'écran, et la sortie dit alors « auMilieu ». Un exe d'avant 5-FICHE-DEPUIS-UNE-FICHE-AU-MILIEU-F4
+ //   ouvre une fiche au milieu de sa page quand sa réponse est déjà là : le temps y est juste, l'endroit non (24 déc. 2026, 03:03 : « jamais venu »).
+-// survole : la souris posée sur tant de cartes de « va », sans cliquer, au 1er tour seulement (la 3, 25 déc. 2026, 5-FICHE-SERIE-DU-CREATEUR-ATTEND-F3).
+-//   L'app juge un compte sur ses dernières séries demandées au survol, dès trois (xtream-sheets-ahead-habits.ts) ; ici, chaque fiche s'ouvre par son
+-//   adresse : sans ces survols, « createur-ouvrir » attendrait 150 ms que l'app n'attend plus chez Hugo.
+ // apres : le retour de ce geste-là ; absent, pas de retour ; raté, pas de retour non plus, et la fiche se rouvre pour les gestes suivants.
+ const SUITE_FICHES = [
+     VERS_LE_TEMOIN,
+@@ -283,7 +280,6 @@ const SUITE_FICHES = [
+         compte: '.episodes-list',
+         facultatif: true,
+     },
+-    { survole: 6, va: SIMILAIRE, sauf: CREATEUR, defiler: true },
+     {
+         geste: 'createur-ouvrir',
+         ligne: 53,
+@@ -596,43 +592,7 @@ async function clicDroit(e) {
+     );
  }
  
--afterEach(() => {
--    TestBed.resetTestingModule();
--    localStorage.clear();
--});
-+afterEach(() => TestBed.resetTestingModule());
- 
- describe('XtreamKeptSheets (C145 d1, after a restart)', () => {
-     it('draws a sheet opened while the kept sheets are read back whole, once they are here', async () => {
-@@ -249,13 +245,11 @@ describe('XtreamKeptSheets.answerJustAhead', () => {
- // button went down only.
- describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-     const later = () => performance.now() + 1;
--    /** The most the route waits (`XTREAM_SERIES_OPENING_WAIT_MS`). */
--    const WITHIN_MS = 150;
- 
-     it('nothing to wait for until a sheet is asked ahead; asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
-         const kept = setUp({});
-         expect(
--            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', later())
-         ).toBeUndefined();
-         const key = xtreamDetailsAnswerKey('series', 'p', '7');
-         const answered = deferred<void>();
-@@ -264,7 +258,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
- 
-         let done = false;
-         void kept
--            .askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            .askedAheadWait('series', 'p', '7', later())
-             ?.then(() => (done = true));
-         answered.resolve();
-         await new Promise((tick) => setTimeout(tick, 0));
-@@ -273,7 +267,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-         await new Promise((tick) => setTimeout(tick, 0));
-         expect(done).toBe(true);
-         expect(
--            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', later())
-         ).toBeUndefined();
-     });
- 
-@@ -287,10 +281,10 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-             pending
-         );
-         expect(
--            kept.askedAheadWait('series', 'p', '7', pressedAt, WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', pressedAt)
-         ).toBeUndefined();
-         expect(
--            kept.askedAheadWait('series', 'p', '7', -Infinity, WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', -Infinity)
-         ).toBeUndefined();
-     });
- 
-@@ -303,130 +297,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-             pending
-         );
-         expect(
--            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', later())
-         ).toBeUndefined();
-     });
--
--    // 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3: the user's provider tells a series
--    // in 576 to 663 ms (25 Dec 2026). Clicked 400 ms after the pointer came,
--    // each one kept the grid 150 ms, then opened with its head first anyway.
--    describe('once the account has told how long its sheets take', () => {
--        beforeEach(() => jest.useFakeTimers());
--        afterEach(() => jest.useRealTimers());
--
--        const after = (ms: number, then: () => void = () => undefined) =>
--            new Promise<void>((done) =>
--                setTimeout(() => {
--                    then();
--                    done();
--                }, ms)
--            );
--        /** A sheet asked ahead: answered, then whole, after so many ms. */
--        const ask = (
--            kept: XtreamKeptSheets,
--            id: string,
--            answeredMs: number,
--            wholeMs = answeredMs,
--            playlistId = 'p'
--        ) => {
--            const key = xtreamDetailsAnswerKey('series', playlistId, id);
--            const answered = after(answeredMs, () =>
--                kept.keepAnswerAhead(key, '{}')
--            );
--            kept.askingAhead(key, answered, after(wholeMs));
--        };
--        /** Sheets asked one after the other, whole after so many ms each. */
--        const known = async (
--            kept: XtreamKeptSheets,
--            times: readonly number[],
--            playlistId = 'p'
--        ) => {
--            for (const [index, ms] of times.entries()) {
--                ask(kept, `known-${index}`, ms, ms, playlistId);
--                await jest.advanceTimersByTimeAsync(ms);
--            }
--        };
--        /** Clicked `ms` later: does the grid stay for it? */
--        const waitsAfter = async (
--            kept: XtreamKeptSheets,
--            ms: number,
--            playlistId = 'p'
--        ) => {
--            await jest.advanceTimersByTimeAsync(ms);
--            return !!kept.askedAheadWait(
--                'series',
--                playlistId,
--                '7',
--                later(),
--                WITHIN_MS
--            );
--        };
--
--        it('a sheet none of the last ones would be in time for: opens at once; one that may just be: waits', async () => {
--            const kept = setUp({});
--            await known(kept, [620, 600, 640]);
--            ask(kept, '7', 620);
--            // 449 + 150: a millisecond before the quickest of the three.
--            expect(await waitsAfter(kept, 449)).toBe(false);
--            expect(await waitsAfter(kept, 1)).toBe(true);
--        });
--
--        it.each([
--            ['two sheets known only', [620, 600], true],
--            ['one of the last came that soon', [620, 240, 640], true],
--            [
--                'the one that came that soon is twenty sheets old',
--                [240, ...Array<number>(20).fill(620)],
--                false,
--            ],
--        ])('%s', async (_what, times, waits) => {
--            const kept = setUp({});
--            await known(kept, times);
--            ask(kept, '7', 620);
--            expect(await waitsAfter(kept, 100)).toBe(waits);
--        });
--
--        it('answered, its merge alone on its way: waits; such a merge, a failure and another account tell nothing of this one', async () => {
--            const kept = setUp({});
--            await known(kept, [620, 600, 640]);
--            // Its answer kept already: its merge alone, whole after 30 ms.
--            ask(kept, 'known-0', 10, 30);
--            await jest.advanceTimersByTimeAsync(30);
--            const failed = after(20).then(() => {
--                throw new Error('provider');
--            });
--            kept.askingAhead(
--                xtreamDetailsAnswerKey('series', 'p', '8'),
--                failed,
--                failed
--            );
--            await jest.advanceTimersByTimeAsync(20);
--            await known(kept, [40, 40, 40], 'q');
--
--            ask(kept, '7', 300, 900);
--            expect(await waitsAfter(kept, 100)).toBe(false);
--            expect(await waitsAfter(kept, 200)).toBe(true);
--            ask(kept, '7', 620, 620, 'q');
--            expect(await waitsAfter(kept, 100, 'q')).toBe(true);
--        });
--
--        it('the last launch told it: the first sheet hovered after a restart opens at once', async () => {
--            await known(setUp({}), [620, 600, 640]);
--            TestBed.resetTestingModule();
--            const next = setUp({});
--            ask(next, '7', 620);
--            expect(await waitsAfter(next, 100)).toBe(false);
--        });
--
--        it.each(['[["series:p"', '{}', '[["series:p",5]]'])(
--            'kept unreadable (%s): learnt again',
--            async (unreadable) => {
--                localStorage.setItem(SHEETS_AHEAD_HABITS_KEY, unreadable);
--                const kept = setUp({});
--                await known(kept, [620, 600, 640]);
--                ask(kept, '7', 620);
--                expect(await waitsAfter(kept, 100)).toBe(false);
--            }
+-/**
+- * Dans la page : la souris posée 0,9 s sur `survole` cartes de `va`, l'une après l'autre, sans appuyer : le temps que le vrai fournisseur dise chaque série
+- * (0,6 s, demandée 0,15 s après l'arrivée). Jamais la 1re ni celle que montre `sauf` : un geste les clique, leur fiche serait déjà là. Rend combien.
+- */
+-async function survolerDansLaPage({ va, sauf, survole }) {
+-    const titre = (carte) =>
+-        carte.querySelector('.similar-card__title')?.textContent.trim();
+-    const cliquees = new Set([...document.querySelectorAll(sauf)].map(titre));
+-    const cartes = [...document.querySelectorAll(va)]
+-        .slice(1)
+-        .filter((carte) => !cliquees.has(titre(carte)))
+-        .slice(0, survole);
+-    if (cartes.length < 3)
+-        throw new Error(
+-            `${cartes.length} série(s) à survoler, il en faut trois : le geste d’après attendrait 150 ms pour rien`
 -        );
--    });
- });
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
-index d19681be..5ffc0391 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
-@@ -19,7 +19,6 @@ import {
-     sheetsAheadView,
-     withSheetsAhead,
- } from './xtream-sheets-ahead';
--import { createSheetsAheadHabits } from './xtream-sheets-ahead-habits';
- import { createXtreamTmdbMergeKeeper } from './xtream-tmdb-kept-merges';
- 
- type VodDetailsHelpers = typeof import('./xtream-details-request');
-@@ -109,7 +108,6 @@ export class XtreamKeptSheets {
-     private readonly read = new Set<string>();
-     private readonly askedAhead = new Map<string, SheetAskedAhead>();
-     private readonly answeredAheadAt = new Map<string, number>();
--    private readonly habits = createSheetsAheadHabits();
-     private vodDetailsHelpers: VodDetailsHelpers | undefined;
- 
-     /**
-@@ -194,13 +192,6 @@ export class XtreamKeptSheets {
-             at,
-         };
-         this.askedAhead.set(key, asked);
--        // An answer kept already, only its merge is asked: no habit of the
--        // provider's.
--        if (this.answersAhead.peek(key) === undefined)
--            void whole.then(
--                () => this.habits.took(key, performance.now() - at),
--                () => undefined
+-    for (const carte of cartes) {
+-        const souris = (type, bubbles) =>
+-            carte.dispatchEvent(
+-                new PointerEvent(type, {
+-                    bubbles,
+-                    cancelable: bubbles,
+-                    button: -1,
+-                    isPrimary: true,
+-                    pointerType: 'mouse',
+-                })
 -            );
-         void asked.whole.then(() => {
-             if (this.askedAhead.get(key) === asked) this.askedAhead.delete(key);
-         });
-@@ -223,27 +214,17 @@ export class XtreamKeptSheets {
-      * the sheet is asked ahead since before `pressedAt` — its card hovered or
-      * framed before the button went down —, what its opening will wait for
-      * to draw it whole (`ready`); undefined otherwise: a sheet asked only by
--     * the press has no chance to come in time, and opens as before. Neither
--     * has one still unanswered when none of the account's last ones was ever
--     * whole that soon — `within` ms from now, the most the opening waits.
-+     * the press has no chance to come in time, and opens as before.
-      */
-     askedAheadWait(
-         kind: 'series' | 'vod',
-         playlistId: string,
-         id: string,
--        pressedAt: number,
--        within: number
-+        pressedAt: number
-     ): Promise<unknown> | undefined {
-         const key = xtreamDetailsAnswerKey(kind, playlistId, id);
-         const asked = this.askedAhead.get(key);
--        if (!asked || asked.at >= pressedAt) return undefined;
--        const tooLate =
--            this.answersAhead.peek(key) === undefined &&
--            this.habits.alwaysLongerThan(
--                key,
--                performance.now() - asked.at + within
--            );
--        return tooLate ? undefined : this.ready(key);
-+        return asked && asked.at < pressedAt ? this.ready(key) : undefined;
-     }
- 
-     /**
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
-index 91c35ef3..972200c8 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
-@@ -71,8 +71,7 @@ describe('serialOpeningWaitResolver (C156 b)', () => {
-             'series',
-             'pl-1',
-             '103',
--            PRESSED_AT,
--            XTREAM_SERIES_OPENING_WAIT_MS
-+            PRESSED_AT
+-        souris('pointerover', true);
+-        souris('pointerenter', false);
+-        await new Promise((r) => setTimeout(r, 900));
+-        souris('pointerout', true);
+-        souris('pointerleave', false);
+-    }
+-    return cartes.length;
+-}
+-
+-/** Y aller, hors du temps mesuré : une fiche par son adresse, des survols, le reste par un clic. */
++/** Y aller, hors du temps mesuré : une fiche par son adresse, le reste par un clic. */
+ async function aller(page, e, fiches) {
+     if (e.fiche) return ouvrirFiche(page, e, fiches);
+     const { va, jusqua, defiler, par, repos = 1500 } = e;
+@@ -644,11 +604,6 @@ async function aller(page, e, fiches) {
          );
-     });
+         await pause(600);
+     }
+-    if (e.survole) {
+-        const survolees = await page.evaluate(survolerDansLaPage, e);
+-        await pause(repos);
+-        return { survolees };
+-    }
+     await cible.evaluate(par === 'menu' ? clicDroit : (e) => e.click());
+     await page
+         .locator(jusqua)
+@@ -824,14 +779,12 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+                     });
+                 continue;
+             }
+-            if (e.survole && tour > 1) continue;
+             if (!e.geste) {
+                 if (e.fiche) fiche = e;
+                 const venue = await aller(page, e, fiches).catch((x) =>
+                     String(x.message).split('\n')[0].slice(0, 200)
+                 );
+                 const rate = typeof venue === 'string' && venue;
+-                if (venue?.survolees) resultat.survolees = venue.survolees;
+                 if (venue?.fiche) {
+                     resultat.ouvertures.push({ ...venue, tour });
+                     if (venue.rang || venue.demandes > 1)
+@@ -931,8 +884,6 @@ module.exports = {
+     gesteDansLaPage,
+     sansPressePapiers,
+     clicDroit,
+-    survolerDansLaPage,
+-    aller,
+     ouvrirFiche,
+     ficheVenue,
+     sautees,
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index b97cfd9a..c141bffb 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -117,90 +117,6 @@ test('an effect lower than the window is timed when the gesture says so, never a
+         assert.match(said.erreur ?? '', /jamais venu/, where);
+ });
  
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
-index 05305488..08ac6061 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
-@@ -17,9 +17,8 @@ export const XTREAM_SERIES_OPENING_WAIT_MS = 150;
-  * The route of a series' sheet resolves once the series asked ahead can be
-  * drawn whole — its answer, then its TMDB merge, what the opening waits for —
-  * or after `XTREAM_SERIES_OPENING_WAIT_MS`: the router keeps the grid on
-- * screen meanwhile. Nothing on its way, a series asked only by the press of
-- * its card (not hovered), or one that cannot come by then, as the account's
-- * last ones tell: it resolves at once.
-+ * screen meanwhile. Nothing on its way, or a series asked only by the press
-+ * of its card (not hovered): it resolves at once, as before.
-  */
- export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
-     const serialId = route.paramMap.get('serialId');
-@@ -32,8 +31,7 @@ export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
-         'series',
-         playlistId,
-         serialId,
--        inject(SheetPrefetchWait).lastPress(),
--        XTREAM_SERIES_OPENING_WAIT_MS
-+        inject(SheetPrefetchWait).lastPress()
-     );
-     if (!waiting) return true;
-     return Promise.race([
+-test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {
+-    const {
+-        SUITE_CASES,
+-        aller,
+-        survolerDansLaPage,
+-    } = require('./gestures-f4/gestes-fiche/measure-fiches.cjs');
+-    const opened = SUITE_CASES.findIndex((e) => e.geste === 'createur-ouvrir');
+-    const step = SUITE_CASES[opened - 1];
+-    const card = (title) =>
+-        `<button class="similar-card"><span class="similar-card__title"> ${title} </span></button>`;
+-    const rest = async (...similar) => {
+-        const { window } = new JSDOM(
+-            `<body><div data-test-id="tmdb-creator">${card('Three')}</div>` +
+-                `<div data-test-id="tmdb-similar">${similar.map(card).join('')}</div></body>`,
+-            { runScripts: 'outside-only' }
+-        );
+-        const heard = [];
+-        for (const type of ['pointerenter', 'pointerleave', 'pointerdown'])
+-            window.document.addEventListener(
+-                type,
+-                ({ target }) => heard.push([type, target.textContent.trim()]),
+-                true
+-            );
+-        // jsdom has none.
+-        window.PointerEvent = window.MouseEvent;
+-        // The time a card is rested on, told instead of waited.
+-        window.setTimeout = (then, ms) => {
+-            heard.push(['rests', ms]);
+-            then();
+-        };
+-        const asked = JSON.stringify({ ...step, survole: 3 });
+-        const count = await window
+-            .eval(`(${survolerDansLaPage})(${asked})`)
+-            .catch((error) => error.message);
+-        window.close();
+-        return { count, heard };
+-    };
+-
+-    const { count, heard } = await rest(
+-        'One',
+-        'Two',
+-        'Three',
+-        'Four',
+-        'Five',
+-        'Six'
+-    );
+-    assert.equal(count, 3);
+-    assert.deepEqual(
+-        heard.filter(([type]) => type !== 'rests'),
+-        ['Two', 'Four', 'Five'].flatMap((title) => [
+-            ['pointerenter', title],
+-            ['pointerleave', title],
+-        ])
+-    );
+-    // Asked after 150 ms, the user's provider tells a series in 663 at most.
+-    const rests = heard.filter(([type]) => type === 'rests');
+-    assert.equal(rests.length, 3);
+-    for (const [, ms] of rests) assert.ok(ms > 150 + 663, `${ms} ms`);
+-
+-    // The app waits as before for an account it knows fewer than three of.
+-    const few = await rest('One', 'Two', 'Three', 'Four');
+-    assert.match(few.count, /il en faut trois/);
+-    assert.deepEqual(few.heard, []);
+-
+-    // On its way in the suite: rested on, never clicked.
+-    const done = [];
+-    const page = {
+-        locator: () => ({
+-            first: () => ({
+-                waitFor: async () => undefined,
+-                evaluate: async (what) => done.push(String(what)),
+-            }),
+-        }),
+-        evaluate: async (what, given) => {
+-            assert.equal(what, survolerDansLaPage);
+-            return given.survole;
+-        },
+-    };
+-    assert.deepEqual(await aller(page, { ...step, repos: 0 }), {
+-        survolees: step.survole,
+-    });
+-    assert.ok(step.survole >= 3 && !done.join().includes('click'));
+-});
+-
+ test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+     const said = await Promise.all(
+         Object.entries(GRID_PROBES).map(async ([name, probe]) => [

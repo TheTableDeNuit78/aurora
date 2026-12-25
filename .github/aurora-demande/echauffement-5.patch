@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+index 09138eff..bbfca76c 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+@@ -644,7 +644,7 @@ async function aller(page, e, fiches) {
+         );
+         await pause(600);
+     }
+-    if (e.survole) {
++    if (e.survole === true) {
+         const survolees = await page.evaluate(survolerDansLaPage, e);
+         await pause(repos);
+         return { survolees };
