@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+index 45b9acd..ec0a3d2 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+@@ -131,7 +131,7 @@ const GESTES = [
+         marques: PREMIERE_LIGNE,
+         fin: { image: /\/mesure-s1e1\.jpg$/, resume: /de la saison 1\.$/ },
+         tmdb: 2 * DELAI,
+-        survol: 3 * DELAI,
++        survol: 5 * DELAI,
+         calme: 5 * DELAI,
+     },
+ ];

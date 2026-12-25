@@ -1,101 +1,340 @@
-diff --git a/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts b/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts
-index b9eb92e6..fbd96456 100644
---- a/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts
-+++ b/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts
-@@ -76,11 +76,11 @@ describe('askAgainWhileSilent', () => {
+diff --git a/tools/aurora-speed/fiches-rouvertes-tmdb.cjs b/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
+index f6b5e359..8442e663 100644
+--- a/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
++++ b/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
+@@ -18,37 +18,18 @@ const PIXEL = Buffer.from(
+     'base64'
+ );
  
-     it('asks a silent server again, twice at most, and keeps the first answer', async () => {
-         const { sent, outcome } = byHand(newServer());
--        await jest.advanceTimersByTimeAsync(249);
-+        await jest.advanceTimersByTimeAsync(399);
-         expect(sent).toHaveLength(1);
-         await jest.advanceTimersByTimeAsync(1);
-         expect(sent).toHaveLength(2);
--        await jest.advanceTimersByTimeAsync(250);
-+        await jest.advanceTimersByTimeAsync(400);
-         expect(sent).toHaveLength(3);
-         await jest.advanceTimersByTimeAsync(10_000);
-         expect(sent).toHaveLength(3);
-@@ -101,29 +101,6 @@ describe('askAgainWhileSilent', () => {
-         doubled.sent[1].answer(200);
-         await doubled.outcome;
+-/** Le numéro TMDB que le faux fournisseur donne à sa série (lecteur-serveur.cjs, /mesure?numero=1) ; loin des vrais. */
+-const DU_FOURNISSEUR = 800000000;
+-const AUTRES = 900000000;
+-const numeroDuFournisseur = (serie) => DU_FOURNISSEUR + Number(serie);
+-/**
+- * Le même titre a toujours le même numéro. Une série du faux fournisseur a celui qu'il en dit, comme chez le vrai : deux numéros pour la même,
+- * et l'app redemanderait sa saison.
+- */
+-const numeroDe = (titre) => {
+-    const serie = /^s[ée]rie de mesure (\d+)$/i.exec(titre)?.[1];
+-    return serie
+-        ? numeroDuFournisseur(serie)
+-        : AUTRES +
+-              [...titre].reduce(
+-                  (h, c) => (h * 31 + c.codePointAt(0)) % 99999989,
+-                  7
+-              );
+-};
++/** Le même titre a toujours le même numéro ; loin des vrais. */
++const numeroDe = (titre) =>
++    900000000 +
++    [...titre].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99999989, 7);
  
--        // Known by one answer already, whatever silence came before it…
--        const barelyKnown = newServer();
--        await usuallyAnswersIn(barelyKnown, 1_600, 1);
--        await usuallyAnswersIn(barelyKnown, 60, 1);
--        const third = byHand(barelyKnown);
--        await jest.advanceTimersByTimeAsync(179);
--        expect(third.sent).toHaveLength(1);
--        await jest.advanceTimersByTimeAsync(1);
--        expect(third.sent).toHaveLength(2);
--        third.sent[1].answer(200);
--        await third.outcome;
--
--        // … but a silence alone tells nothing: the wait of an unknown server.
--        const silentOnce = newServer();
--        await usuallyAnswersIn(silentOnce, 1_600, 1);
--        const second = byHand(silentOnce);
--        await jest.advanceTimersByTimeAsync(249);
--        expect(second.sent).toHaveLength(1);
--        await jest.advanceTimersByTimeAsync(1);
--        expect(second.sent).toHaveLength(2);
--        second.sent[1].answer(200);
--        await second.outcome;
--
-         // Always slow, never twice for nothing — even past a second.
-         const slow = newServer();
-         await usuallyAnswersIn(slow, 390);
-@@ -228,7 +205,7 @@ describe('askAgainWhileSilent', () => {
-         const { sent, app, outcome } = byHand(newServer());
-         await jest.advanceTimersByTimeAsync(800);
-         expect(sent.map((request) => request.config.timeout)).toEqual([
--            30_000, 29_750, 29_500,
-+            30_000, 29_600, 29_200,
-         ]);
-         app.abort();
-         await outcome;
-diff --git a/apps/electron-backend/src/app/util/ask-again-while-silent.ts b/apps/electron-backend/src/app/util/ask-again-while-silent.ts
-index 640559da..5ad2a9b0 100644
---- a/apps/electron-backend/src/app/util/ask-again-while-silent.ts
-+++ b/apps/electron-backend/src/app/util/ask-again-while-silent.ts
-@@ -12,17 +12,11 @@ import type { ValidatedAxiosRequestConfig } from './validated-axios';
-  * The wait has no upper bound: a server that is always slow would otherwise get
-  * every request twice for nothing. An answer that has begun is never doubled
-  * either, however long it takes to arrive.
-- *
-- * The habits start anew at each launch. Until three answers tell them, the
-- * quickest one does — the first also opens the connection, and one may have come
-- * out of a silence — and never past a quarter of a second: at worst a slow server
-- * gets a few of its first sheets asked twice
-- * (5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6: 400 ms each time before).
+-/** Ce que TMDB répond à une adresse, ou null (404). Il retient les titres cherchés : la page d'une série redit le sien ; celle du fournisseur le sait déjà. */
++/** Ce que TMDB répond à une adresse, ou null (404). Il retient les titres cherchés : la page d'une série redit le sien. */
+ function fauxTmdb() {
+     const titres = new Map();
+-    const nomDe = (id) =>
+-        titres.get(id) ??
+-        (id > DU_FOURNISSEUR && id < AUTRES
+-            ? `Série de mesure ${id - DU_FOURNISSEUR}`
+-            : '');
+     const serie = (id) => ({
+         id,
+-        name: nomDe(id),
+-        original_name: nomDe(id),
++        name: titres.get(id) ?? '',
++        original_name: titres.get(id) ?? '',
+         original_language: 'fr',
+         first_air_date: '2026-01-01',
+         overview: 'Une série que seul ce PC connaît.',
+@@ -149,12 +130,4 @@ async function brancherTmdb(page, delai = DELAI, patience = 20000) {
+     };
+ }
+ 
+-module.exports = {
+-    API,
+-    DELAI,
+-    IMAGES,
+-    PIXEL,
+-    brancherTmdb,
+-    fauxTmdb,
+-    numeroDuFournisseur,
+-};
++module.exports = { API, DELAI, IMAGES, PIXEL, brancherTmdb, fauxTmdb };
+diff --git a/tools/aurora-speed/lecteur-serveur.cjs b/tools/aurora-speed/lecteur-serveur.cjs
+index 4438109b..22560532 100644
+--- a/tools/aurora-speed/lecteur-serveur.cjs
++++ b/tools/aurora-speed/lecteur-serveur.cjs
+@@ -7,14 +7,11 @@
+ // Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
+ // compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
+ // Une bande-annonce à la demande (la 2, 24 déc. 2026) : /mesure?annonce=1, et chaque film dit la sienne ; annonce=0 : plus aucun.
+-// Un numéro TMDB à la demande (la 6, 25 déc. 2026) : /mesure?numero=1, et chaque série dit le sien et son année, comme chez le vrai ; numero=0 : plus
+-// aucune. « serie » : la dernière dont la fiche a été demandée.
+ // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
+ 'use strict';
+ const fs = require('node:fs');
+ const http = require('node:http');
+ const path = require('node:path');
+-const { numeroDuFournisseur } = require('./fiches-rouvertes-tmdb.cjs');
+ const DOSSIER = path.join(
+     require('./main-folder.cjs').mainFolder(path.resolve(__dirname, '../..')),
+     '.aurora',
+@@ -173,8 +170,6 @@ function servir(port) {
+         muet: 0,
+         tues: 0,
+         annonce: false,
+-        numero: false,
+-        serie: null,
+     };
+     const demandees = new Set();
+     const serveur = http.createServer((q, r) => {
+@@ -202,8 +197,6 @@ function servir(port) {
+             }
+             if (u.searchParams.has('annonce'))
+                 etat.annonce = u.searchParams.get('annonce') === '1';
+-            if (u.searchParams.has('numero'))
+-                etat.numero = u.searchParams.get('numero') === '1';
+             return json(200, etat);
+         }
+         if (u.pathname === '/player_api.php') {
+@@ -218,14 +211,6 @@ function servir(port) {
+                       );
+             if (etat.annonce && action === 'get_vod_info')
+                 o.info.youtube_trailer = ANNONCE;
+-            if (action === 'get_series_info') {
+-                etat.serie = u.searchParams.get('series_id');
+-                // L'année avec lui : sans elle, l'app ne croit pas la page de ce numéro (isShowAsked, tmdb-matcher.ts).
+-                if (etat.numero) {
+-                    o.info.tmdb = numeroDuFournisseur(etat.serie);
+-                    o.info.releaseDate = '2026-01-01';
+-                }
+-            }
+             if (/^get_(vod|series)_info$/.test(action ?? '')) {
+                 etat.fiches++;
+                 if (etat.muet && !demandees.has(u.search)) {
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+index 45b9acdd..93c00505 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+@@ -15,10 +15,6 @@
+ // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
+ // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
+ //   FICHES_ROUVERTES_SUITE=saison : ce geste seul, avec le témoin.
+-// Puis « serie-neuve » (la 6, 25 déc. 2026, 5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6) : une série JAMAIS ouverte, dont le fournisseur dit le numéro
+-// TMDB. « imageTard » et « resumeTard » de sa première ligne : la page de ce numéro part dès sa réponse ; avant, l'app cherchait d'abord le titre, et la
+-// page attendait cette recherche. TMDB met ici deux secondes à répondre, la souris reste trois : une réponse a le temps d'arriver, deux à la suite non.
+-//   FICHES_ROUVERTES_SUITE=neuve : ce geste seul, avec le témoin.
+ // Et, en dernier, « film-annonce » (la 2, 24 déc. 2026, 5-BANDE-ANNONCE-DES-LE-SURVOL-F3) : la souris posée sur « Bande-annonce », puis le clic.
+ // « contenu » : du clic à la vidéo qui joue, chez un faux YouTube aux temps fixes (fiches-rouvertes-annonce.cjs). L'app charge le lecteur dès le
+ // survol ; avant, rien n'était demandé avant le clic.   FICHES_ROUVERTES_SUITE=annonce : ce geste seul, avec le témoin.
+@@ -95,7 +91,8 @@ const SERIE = [
+         lire: 'largeur',
+     },
+ ];
+-const PREMIERE_LIGNE = [
++const SAISON_SUIVANTE = [
++    { nom: 'saison', sel: SAISON, lire: 'texte' },
+     { nom: 'image', sel: `${LIGNE} .episode-item__thumb img`, lire: 'src' },
+     {
+         nom: 'resume',
+@@ -103,15 +100,10 @@ const PREMIERE_LIGNE = [
+         lire: 'texte',
+     },
+ ];
+-const SAISON_SUIVANTE = [
+-    { nom: 'saison', sel: SAISON, lire: 'texte' },
+-    ...PREMIERE_LIGNE,
+-];
+ /**
+  * `place` : celle que la fiche doit montrer à la fin ; `saison` : la deuxième, où l'épisode a été joué ; `fin` : ce que d'autres repères
+  * doivent dire à la fin ; `survol` : la souris reste posée sur la carte plus longtemps que TMDB ne met à répondre ;
+- * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite ;
+- * `tmdb` : ce que TMDB met à répondre pendant ce geste (DELAI sinon).
++ * `calme` : la fiche est finie quand plus rien n'y bouge depuis ce temps, plus long que deux réponses de TMDB à la suite.
   */
- const MOST_REQUESTS = 3;
- const SILENCES_KEPT = 20;
- const SILENCES_NEEDED = 3;
--const UNKNOWN_SERVER_WAIT_MS = 250;
-+const UNKNOWN_SERVER_WAIT_MS = 400;
- const SHORTEST_WAIT_MS = 150;
- /** A server that refuses to be asked twice is asked once, for this long. */
- const ASKED_ONCE_MS = 60_000;
-@@ -45,15 +39,12 @@ function habitsOf(server: string): ServerHabits {
- }
+ const GESTES = [
+     { geste: 'film-accueil', marques: FILM, place: PLACES.un },
+@@ -126,14 +118,6 @@ const GESTES = [
+         survol: 2 * DELAI,
+         calme: 3 * DELAI,
+     },
+-    {
+-        geste: 'serie-neuve',
+-        marques: PREMIERE_LIGNE,
+-        fin: { image: /\/mesure-s1e1\.jpg$/, resume: /de la saison 1\.$/ },
+-        tmdb: 2 * DELAI,
+-        survol: 3 * DELAI,
+-        calme: 5 * DELAI,
+-    },
+ ];
  
- function waitBeforeAskingAgain({ silences }: ServerHabits): number {
--    const threeTimes = (silence: number) =>
--        Math.max(SHORTEST_WAIT_MS, 3 * silence);
--    if (silences.length < SILENCES_NEEDED)
--        return Math.min(
--            UNKNOWN_SERVER_WAIT_MS,
--            threeTimes(Math.min(...silences))
+ /** Le silence du vrai fournisseur, mesuré : 1 595 ms avant le premier octet, une demande sur vingt. */
+@@ -369,7 +353,7 @@ async function etapes(page, sortie, noter, garder, suite) {
+         await carte.hover({ timeout: 10000 }).catch(() => undefined);
+         await pause(g.survol ?? 300);
+         // Lu juste avant le clic : après lui, on ne saurait plus ce que le survol avait déjà fait.
+-        const { attendu = titre, ...enPlus } = await dire();
++        const enPlus = dire();
+         let r = await page
+             .evaluate(rouvrirDansLaPage, {
+                 geste,
+@@ -385,8 +369,8 @@ async function etapes(page, sortie, noter, garder, suite) {
+             }));
+         if (!r.erreur) {
+             const vu = await titreDe(page);
+-            if (!memeTitre(vu, attendu))
+-                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(attendu)} »`;
++            if (!memeTitre(vu, titre))
++                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(vu) || 'aucun titre'} », attendu « ${titreNet(titre)} »`;
+         }
+         r = resumer(juger(g, r));
+         noter({ ...r, tour, ...enPlus });
+@@ -451,35 +435,6 @@ async function etapes(page, sortie, noter, garder, suite) {
+         }
+     };
+ 
+-    /** Une série que personne n'a encore touchée, dont le fournisseur dit le numéro TMDB : sa page a-t-elle attendu la recherche du titre ? */
+-    const serieNeuve = async (tour) => {
+-        garder();
+-        const geste = 'serie-neuve';
+-        // Le geste d'avant a laissé la souris sur une carte : au retour de la grille, elle en demanderait une autre.
+-        await page.mouse.move(2, 2);
+-        await aller(page, onglet('series'), CARTE);
+-        const tmdb = await brancherTmdb(
+-            page,
+-            GESTES.find((g) => g.geste === geste).tmdb
 -        );
-+    if (silences.length < SILENCES_NEEDED) return UNKNOWN_SERVER_WAIT_MS;
-     const sorted = [...silences].sort((a, b) => a - b);
--    return threeTimes(sorted[Math.floor(sorted.length / 2)]);
-+    return Math.max(
-+        SHORTEST_WAIT_MS,
-+        3 * sorted[Math.floor(sorted.length / 2)]
-+    );
+-        await fournisseur('numero=1');
+-        try {
+-            // Les gestes d'avant ont pris les six premières séries.
+-            await rouvrir(geste, tour, CARTE, tour + 5, null, async () => ({
+-                // Jamais ouverte, elle n'a dit son titre à personne : celui de la série que le survol vient de demander au fournisseur.
+-                attendu: `Série de mesure ${(await fournisseur('')).serie}`,
+-                demandeeAuSurvol: tmdb.demandees.includes(1),
+-            }));
+-            if (!tmdb.demandees.includes(1))
+-                throw new Error(
+-                    'serie-neuve : la saison 1 n’a pas été demandée à TMDB, la fiche était déjà connue : rien n’est mesuré'
+-                );
+-        } finally {
+-            await fournisseur('numero=0');
+-            await tmdb.debrancher();
+-        }
+-    };
+-
+     /** Un film neuf, dont le fournisseur dit la bande-annonce ; TMDB n'en connaît aucune, sinon la sienne passerait devant. */
+     const annonce = async (tour) => {
+         garder();
+@@ -518,8 +473,8 @@ async function etapes(page, sortie, noter, garder, suite) {
+         }
+     };
+ 
+-    // Un passage arrêté en route a pu le laisser muet, avec une bande-annonce ou des numéros : le même sert les trois.
+-    await fournisseur('muet=0&annonce=0&numero=0');
++    // Un passage arrêté en route a pu le laisser muet, ou avec une bande-annonce : le même sert les trois.
++    await fournisseur('muet=0&annonce=0');
+     const seules = process.env.MESURE_MUETTES_SEULES === '1';
+     if (!suite)
+         for (const tour of [1, 2]) {
+@@ -566,13 +521,9 @@ async function etapes(page, sortie, noter, garder, suite) {
+             await rouvrir(`${sorte}-grille`, tour, CARTE, n, titre);
+         }
+     }
+-    for (const [nom, jouer] of [
+-        ['saison', saisonSuivante],
+-        ['neuve', serieNeuve],
+-        ['annonce', annonce],
+-    ])
+-        if (!suite || suite === nom)
+-            for (const tour of [1, 2]) await jouer(tour);
++    if (suite !== 'annonce')
++        for (const tour of [1, 2]) await saisonSuivante(tour);
++    if (suite !== 'saison') for (const tour of [1, 2]) await annonce(tour);
+     garder();
  }
  
- export interface AskedAgainConfig extends ValidatedAxiosRequestConfig {
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
+index 55c71997..ab431e52 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
+@@ -22,7 +22,6 @@ const {
+     PIXEL,
+     brancherTmdb,
+     fauxTmdb,
+-    numeroDuFournisseur,
+ } = require('./fiches-rouvertes-tmdb.cjs');
+ 
+ const {
+@@ -177,7 +176,7 @@ test('ce que la fiche montre à la fin doit être la place laissée, sinon le ge
+     assert.match(serie('Saison 1'), /attendu la 2e saison/);
+ });
+ 
+-test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re ; une série neuve, avec ceux de la 1re', () => {
++test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re', () => {
+     const suivante = (saison, image, resume) =>
+         juger(
+             geste('serie-suivante'),
+@@ -190,19 +189,6 @@ test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ce
+     assert.match(suivante('Saison 2', image(1), resume(2)), /repère, image/);
+     assert.match(suivante('Saison 2', image(2), resume(1)), /repère, resume/);
+     assert.match(suivante('Saison 2', null, resume(2)), /sans rien dire/);
+-    const neuve = (image, resume) =>
+-        juger(
+-            geste('serie-neuve'),
+-            vu({ image: [image, 9], resume: [resume, 9] })
+-        ).erreur;
+-    assert.equal(neuve(image(1), resume(1)), undefined);
+-    assert.match(neuve(image(2), resume(1)), /repère, image/);
+-    assert.match(neuve(image(1), resume(2)), /repère, resume/);
+-    // La souris laisse à TMDB le temps d'une réponse, jamais de deux à la suite : sinon le geste ne voit plus rien.
+-    const { tmdb, survol, calme } = geste('serie-neuve');
+-    assert.ok(survol >= 1.4 * tmdb, 'une réponse n’a pas le temps d’arriver');
+-    assert.ok(survol <= 1.6 * tmdb, 'deux réponses à la suite s’y cachent');
+-    assert.ok(calme > 2 * tmdb, 'la fiche se dit finie entre deux réponses');
+     assert.equal(
+         resumer(
+             vu({
+@@ -234,16 +220,6 @@ test('le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à le
+     const [{ id }] = results;
+     assert.notEqual(demander('/search/tv?query=Autre').results[0].id, id);
+     assert.equal(demander(`/tv/${id}`).name, 'Série de mesure 7');
+-    assert.equal(
+-        id,
+-        numeroDuFournisseur(7),
+-        'la recherche et le fournisseur doivent dire le même numéro'
+-    );
+-    assert.equal(
+-        demander(`/tv/${numeroDuFournisseur(12)}`).name,
+-        'Série de mesure 12',
+-        'la page du numéro donné doit dire son titre sans aucune recherche'
+-    );
+     const { episodes } = demander(`/tv/${id}/season/2?language=fr-FR`);
+     assert.equal(episodes.length, 300);
+     assert.equal(new Set(episodes.map((e) => e.still_path)).size, 300);
+@@ -591,25 +567,6 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
+         assert.equal(new Set(numeros).size, 900);
+         assert.equal(serveur.etat.fiches, 1);
+         assert.equal(serveur.etat.pannes, 0);
+-        const adresse = `http://127.0.0.1:${serveur.port}`;
+-        const serie = async (demande) => {
+-            await fetch(`${adresse}/mesure?${demande}`);
+-            const fiche = await fetch(
+-                `${adresse}/player_api.php?action=get_series_info&series_id=12`
+-            );
+-            return (await fiche.json()).info;
+-        };
+-        const avec = await serie('numero=1');
+-        assert.equal(avec.tmdb, numeroDuFournisseur(12));
+-        // Le même nom ET la même année que la page de ce numéro : l'app ne la croit qu'ainsi.
+-        const page = fauxTmdb()(`https://api.themoviedb.org/3/tv/${avec.tmdb}`);
+-        assert.deepEqual(
+-            [avec.name, avec.releaseDate],
+-            [page.name, page.first_air_date]
+-        );
+-        assert.equal(serveur.etat.serie, '12');
+-        const sans = await serie('numero=0');
+-        assert.deepEqual([sans.tmdb, sans.releaseDate], [undefined, '']);
+     } finally {
+         serveur.fermer();
+     }

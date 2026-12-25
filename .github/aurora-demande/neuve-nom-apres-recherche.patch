@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/fiches-rouvertes-tmdb.cjs b/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
+index f6b5e35..fa75837 100644
+--- a/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
++++ b/tools/aurora-speed/fiches-rouvertes-tmdb.cjs
+@@ -42,7 +42,7 @@ function fauxTmdb() {
+     const titres = new Map();
+     const nomDe = (id) =>
+         titres.get(id) ??
+-        (id > DU_FOURNISSEUR && id < AUTRES
++        (id > AUTRES && id < DU_FOURNISSEUR
+             ? `Série de mesure ${id - DU_FOURNISSEUR}`
+             : '');
+     const serie = (id) => ({

@@ -44,6 +44,15 @@ ANCIEN=${PASS_ANCIEN:-0}
 mkdir -p "$OUT"
 [ -f "$E" ] || { echo "aucun Aurora.exe dans $3"; exit 2; }
 [ -d "$MAIN/.aurora/profil-copie" ] || { echo "pas de copie du profil ($MAIN/.aurora/profil-copie)"; exit 2; }
+# SPEED_CEILINGS=<the ceilings files the series will be judged on, a,b — or all>, given by run-speed-locks.sh: the third pass is played only when it
+# can still change what a lock says (passes-enough.mjs; window 6, 25 Dec 2026). Not given — a measure that SETS a ceiling — or at the least doubt:
+# it is played. TROIS_PASSAGES=1: always.
+if [ "$N" = 3 ] && [ -n "${SPEED_CEILINGS:-}" ] && [ -z "${TROIS_PASSAGES:-}" ]; then
+    if ASSEZ=$(node "$HERE/passes-enough.mjs" "$OUT" "$SPEED_CEILINGS" "${SANS_ANIMATIONS:-0}" 2>/dev/null) && [ -n "$ASSEZ" ]; then
+        echo "passage 3 : pas joué — $ASSEZ"
+        exit 0
+    fi
+fi
 if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
     echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
 fi
@@ -51,10 +60,29 @@ fi
 # les trucs que tu peux pour regler nos freins »): of the 61 measures of three days, 13 had one, 12 of them to the last pass, none done at the
 # second — 58 min of tables with a hole that same day. The next passes do not start (8), and the step is said. PASS_MALGRE=1: they do, for who
 # wants the other steps (run-speed-locks.sh).
-if [ "$N" != 1 ] && [ -z "${PASS_MALGRE:-}" ] && [ -f "$OUT/passage-1.json" ]; then
-    MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
+# The first pass of its twin stops it too, pass 1 included (window 7, 25 Dec 2026, 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7; Hugo at 00:33: « pour les
+# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the same gestures with or without animations, in the folder
+# beside, « …normal » and « …reduit ». In the night of the 24th they went all the same after a first pass that had failed: about 29 min of the 109
+# lost to failed measures. Only the twin of this very measure: missing-steps.cjs reads when it began, in the heavy lock.
+if [ -z "${PASS_MALGRE:-}" ]; then
+    MANQUE=""
+    OU="au passage 1"
+    if [ "$N" != 1 ] && [ -f "$OUT/passage-1.json" ]; then
+        MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
+    fi
+    case "$OUT" in
+        *normal) JUMEAU=${OUT%normal}reduit ;;
+        *reduit) JUMEAU=${OUT%reduit}normal ;;
+        *avec-animations) JUMEAU=${OUT%avec-animations}sans-animations ;;
+        *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
+        *) JUMEAU="" ;;
+    esac
+    if [ -z "$MANQUE" ] && [ -n "$JUMEAU" ] && [ -f "$JUMEAU/passage-1.json" ]; then
+        MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/passage-1.json" "$MAIN/.aurora/lourd.json" 2>/dev/null)
+        OU="au passage 1 de « ${JUMEAU##*/} »"
+    fi
     if [ -n "$MANQUE" ]; then
-        echo "passage $N : pas parti — au passage 1, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
+        echo "passage $N : pas parti — $OU, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
         exit 8
     fi
 fi

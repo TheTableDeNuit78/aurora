@@ -1,54 +1,80 @@
 {
- "source": "74273a221ac1f43755319a59be97810b7883a113",
+ "source": "4c0a9cada66d5f9332f6fddb7d54bf93f02c6e04",
  "lots": [
   "commit",
-  "inconnu.json"
+  "neuve.json"
  ],
- "base": "403eee62d46f9fc8f1558a45b4a399eb6d264f60",
+ "base": "6b16a4f693772aa603134af9c7996e3d14a8acea",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
+   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
   ],
   "fausses": [
    {
-    "id": "inconnu-inconnu-400",
+    "id": "neuve-sans-numero",
     "specs": [
-     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "asks a silent server again, twice at most, and keeps the first answer",
+    "tombe": "le faux fournisseur : chaque film dit son numéro, une série a trois saisons de 300 épisodes, les autres serveurs n’en ont aucune",
     "dit": ""
    },
    {
-    "id": "inconnu-trois-reponses-d-abord",
+    "id": "neuve-sans-annee",
     "specs": [
-     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "waits three times the usual silence of that server, 150 ms at least",
+    "tombe": "le faux fournisseur : chaque film dit son numéro, une série a trois saisons de 300 épisodes, les autres serveurs n’en ont aucune",
     "dit": ""
    },
    {
-    "id": "inconnu-la-plus-lente",
+    "id": "neuve-numero-toujours",
     "specs": [
-     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "waits three times the usual silence of that server, 150 ms at least",
+    "tombe": "le faux fournisseur : chaque film dit son numéro, une série a trois saisons de 300 épisodes, les autres serveurs n’en ont aucune",
     "dit": ""
    },
    {
-    "id": "inconnu-sans-plafond",
+    "id": "neuve-deux-numeros",
     "specs": [
-     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "waits three times the usual silence of that server, 150 ms at least",
+    "tombe": "le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à leur image et à leur résumé",
+    "dit": ""
+   },
+   {
+    "id": "neuve-nom-apres-recherche",
+    "specs": [
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+    ],
+    "tombe": "le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à leur image et à leur résumé",
+    "dit": ""
+   },
+   {
+    "id": "neuve-survol-trop-long",
+    "specs": [
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+    ],
+    "tombe": "la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re ; une série neuve, avec ceux de la 1re",
+    "dit": ""
+   },
+   {
+    "id": "neuve-saison-2-acceptee",
+    "specs": [
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
+    ],
+    "tombe": "la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re ; une série neuve, avec ceux de la 1re",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts",
-   "apps/electron-backend/src/app/util/ask-again-while-silent.ts"
+   "tools/aurora-speed/fiches-rouvertes-tmdb.cjs",
+   "tools/aurora-speed/lecteur-serveur.cjs",
+   "tools/aurora-speed/measure-fiches-rouvertes.cjs",
+   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
   ]
  }
 }

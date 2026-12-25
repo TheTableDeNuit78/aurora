@@ -5,11 +5,12 @@ import type { SearchFilters } from '@iptvnator/portal/xtream/data-access';
 export const SEARCH_HOLD_MS = 400;
 
 /**
- * 5-RECHERCHE-TELE-ET-PERSONNE-TARD-F3: the typing pauses this long before
- * TMDB is asked for a person and the guide on the PC for a programme (300
- * before). Never at each letter: a face would change under the typing, and
- * the next letter's titles wait for the guide — the database answers one
- * request at a time, 8 to 14 ms for most names, 104 for « the ».
+ * 5-RECHERCHE-TELE-ET-PERSONNE-TARD-F3: the typing pauses this long, from
+ * its last letter, before TMDB is asked for a person and the guide on the PC
+ * for a programme (300 before). Never at each letter: a face would change
+ * under the typing, and the next letter's titles wait for the guide — the
+ * database answers one request at a time, 8 to 14 ms for most names, 104 for
+ * « the ».
  */
 export const SEARCH_PAUSE_MS = 150;
 
