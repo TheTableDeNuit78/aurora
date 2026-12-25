@@ -1,29 +1,22 @@
 {
- "source": "7f45c6e125db03ca1afcf6df998fca114966cce1",
+ "source": "f00d69813cc591bb781a59dcf45ddc5131531984",
  "lots": [
   "commit",
   "main-window-first-show.spec.ts",
-  "ab.json"
+  "eclair.json"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/carte-ab-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/eclair.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "carte-V0.png",
-    "carte-V1.png"
+    "eclair-V0.png",
+    "eclair-VC.png"
    ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/carte-ab-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
   }
  ],
  "fausses": [],
