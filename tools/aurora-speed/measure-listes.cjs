@@ -49,7 +49,7 @@ const IMAGES_VITRINE = [
 const FILTRE_ALLUME = `body:has(${T('catalog-watch-select')}.is-on)`;
 const MENU_VU = T('catalog-card-watched');
 
-// { va, jusqua } : y aller, pas mesuré ({ mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
+// { va, jusqua } : y aller, pas mesuré ({ semer } : la liste du jour de Nouveautés semée, puis cette adresse ; { mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
 //   regler : choisir ce filtre, puis descendre ; marquer : sans aller nulle part, le menu d'une carte, sa clé retenue). Sinon un geste :
 //   sur ; par : rien (un clic), 'Escape', 'Enter' (dans le champ, sans rien taper), 'choisir' (la valeur d'un select), 'ecrire' (la valeur d'un champ), 'defiler' (tout en bas) ;
 //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
@@ -274,6 +274,19 @@ const TOUT = [
     ]),
     { va: onglet('series'), jusqua: CARTE },
     ...dans('series', DES_DEUX),
+    // Nouveautés, ses deux grilles dans une seule page qui défile, jusqu'à sa fin (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3). « glisse » dès l'aller :
+    // sans molette demandée, on n'y va pas
+    {
+        semer: 'workspace/new-titles',
+        jusqua: `${T('new-titles-page')} mat-card`,
+        glisse: CARTE,
+    },
+    ...dans(
+        'nouveautes',
+        DES_DEUX.filter(({ nom }) =>
+            /^molette-(descente|remontee)$/.test(nom)
+        ).map((e) => ({ ...e, suit: false }))
+    ),
     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
     { va: onglet('movies'), jusqua: CARTE },
     ...dans('recherche', [
@@ -1015,9 +1028,27 @@ function ouvrirMenu([sur, cle]) {
 /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
 async function aller(
     page,
-    { va, mot, jusqua, haut, masquer, regler, marquer }
+    { va, mot, jusqua, haut, masquer, regler, marquer, semer },
+    profil
 ) {
-    if (mot !== undefined) {
+    if (semer) {
+        await page.evaluate(
+            ([liste, adresse]) => {
+                localStorage.setItem(
+                    'xtream-new-titles-list',
+                    JSON.stringify(liste)
+                );
+                dispatchEvent(new Event('xtream-new-titles-list'));
+                history.pushState(
+                    null,
+                    '',
+                    location.href.replace(/workspace\/.*$/, adresse)
+                );
+                dispatchEvent(new PopStateEvent('popstate', { state: null }));
+            },
+            [require('./measure-gestes.cjs').listeNouveautes(profil), semer]
+        );
+    } else if (mot !== undefined) {
         const champ = page.locator(CHAMP);
         await champ.focus();
         await champ.fill(mot);
@@ -1093,7 +1124,7 @@ async function aller(
     }
 }
 
-async function mesurer(port, sortie, sansAnimations) {
+async function mesurer(port, sortie, sansAnimations, profil) {
     const { chromium } = require('@playwright/test');
     let nav = null;
     for (let i = 0; i < 240 && !nav; i++)
@@ -1162,12 +1193,12 @@ async function mesurer(port, sortie, sansAnimations) {
     for (const tour of [1])
         for (const e of SUITE) {
             if (!e.geste) {
-                const rate = await aller(page, e).then(
+                const rate = await aller(page, e, profil).then(
                     () => null,
                     (x) => String(x.message).split('\n')[0].slice(0, 200)
                 );
                 if (rate) {
-                    const ou = `aller ${(e.va ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
+                    const ou = `aller ${(e.va ?? e.semer ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
                     console.log(`tour ${tour}, ${ou} : ${rate}`);
                     resultat.etapes.push(
                         e.facultatif
@@ -1285,7 +1316,7 @@ if (require.main === module) {
             );
             process.exit(4);
         }
-        mesurer(port, sortie, option === '--sans-animations').catch(
+        mesurer(port, sortie, option === '--sans-animations', profil).catch(
             async (e) => {
                 console.error('ERREUR', e.message);
                 process.exitCode = 1;

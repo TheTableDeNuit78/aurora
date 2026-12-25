@@ -117,8 +117,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const file of ceilings) {
-            fs.writeFileSync(path.join(speed, file), '{}');
+        for (const [file, text = '{}'] of ceilings.map((c) => [c].flat())) {
+            fs.writeFileSync(path.join(speed, file), text);
         }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
@@ -140,6 +140,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
                     `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `nom=$nom\${SPEED_ROUNDS:+-tours-$SPEED_ROUNDS}\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
@@ -439,6 +440,13 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             r.out
         );
         assert.equal(r.code, 0);
+        // Its ceilings posed on four rounds: one launch a side, and the probe is told
+        const four = run([`--parties=${part}`], {}, [[file, '{ "tours": 4 }']]);
+        assert.deepEqual(
+            four.ran,
+            [...both.map((x) => `${x}-tours-4`), `juge-${part}`],
+            four.out
+        );
         const fell = { [`juge-${part}`]: 1 };
         assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
         assert.equal(
@@ -519,7 +527,7 @@ function pageOfCards() {
     };
 }
 
-test("the wheel's part: Movies then Series, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
     const {
         TOUT,
         garder,
@@ -540,11 +548,14 @@ test("the wheel's part: Movies then Series, down a list that grows then back up,
             'aller',
             'series-molette-descente',
             'series-molette-remontee',
+            'aller',
+            'nouveautes-molette-descente',
+            'nouveautes-molette-remontee',
         ]
     );
     assert.ok(
-        !garder(TOUT).some((e) => e.glisse),
-        'the wheel only when it is asked for'
+        !garder(TOUT).some((e) => e.glisse || e.semer),
+        'the wheel, and Nouveautés, only when asked for'
     );
     const wheel = (name) => ({
         ...TOUT.find((e) => e.geste === name),
@@ -574,6 +585,11 @@ test("the wheel's part: Movies then Series, down a list that grows then back up,
     const up = above.play(suivreImages, wheel('films-molette-remontee'));
     above.frames(31, 10);
     assert.equal((await up).crans, 9);
+    // Nouveautés grows no more: down to its end, 2 000 px, never past it
+    const ending = pageOfCards();
+    const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
+    ending.frames(31, 10);
+    assert.equal((await end).crans, 20);
 });
 
 test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {
