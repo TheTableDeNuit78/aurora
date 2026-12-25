@@ -45,15 +45,6 @@ function numberOf(words: readonly string[], at: number): number | null {
     return roman > 0 && placed ? roman : null;
 }
 
-/** « 1ère », « Deuxième ». */
-function rankOf(word: string): number | null {
-    if (word === 'premiere') return 1;
-    if (word === 'deuxieme' || word === 'seconde') return 2;
-    return /^\d{1,2}(?:ere?|re|e|eme|nde?)$/.test(word)
-        ? parseInt(word, 10)
-        : null;
-}
-
 function read(name: string): ReadName {
     const all = name
         .normalize('NFD')
@@ -75,13 +66,6 @@ function read(name: string): ReadName {
     });
     const subtitled =
         numbers.length === 1 && before > 0 && words.length > before;
-    // « 2ème partie » is « Partie 2 », where no other number tells the film.
-    const at = words.indexOf('partie') - 1;
-    const rank = at >= 0 && numbers.length === 0 ? rankOf(words[at]) : null;
-    if (rank !== null) {
-        words.splice(at, 1);
-        numbers.push(rank);
-    }
     return { episode, numbers, subtitled, words };
 }
 

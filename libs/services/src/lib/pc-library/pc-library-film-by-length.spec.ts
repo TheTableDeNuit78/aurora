@@ -70,14 +70,6 @@ describe('pcLibraryKinOf', () => {
             "Star Wars, épisode V : L'Empire contre-attaque",
             null,
         ],
-        // A part is a number, however it is written, unless another one is there.
-        ['Reliques Partie 2', 'Reliques : 2ème partie', 'same'],
-        ['Reliques 1re partie', 'Reliques : 1ère partie', 'same'],
-        ['Reliques Partie 1', 'Reliques : 2ème partie', null],
-        ['Dune Partie 1', 'Dune : Première partie', 'same'],
-        ['Dune 2', 'Dune : Deuxième partie', 'kin'],
-        ['Dune 2', 'Dune : Première partie', null],
-        ['Twilight 1', 'Twilight, chapitre 4 : 1re partie', null],
         ['', 'Heat', null],
     ])('« %s » for « %s »: %s', (file, title, kin) => {
         expect(kinOf(file, title)).toBe(kin);
@@ -177,9 +169,6 @@ describe('pcLibraryMayBe', () => {
         );
         expect(potter('Harry Potter 1')).toEqual([2001, 2010, 2011]);
         expect(potter('Harry Potter 7')).toEqual([2001, 2010, 2011]);
-        expect(
-            potter('Harry Potter et les Reliques de la mort Partie 2')
-        ).toEqual([2011]);
         const twilight = saga(
             'Twilight',
             ['Twilight, chapitre 1 : Fascination', 2008, 'Twilight'],
@@ -198,7 +187,7 @@ describe('pcLibraryMayBe', () => {
             ['Le Parrain, 3e partie', 1990, 'The Godfather Part III']
         );
         expect(godfather('Le Parrain 1')).toEqual([1972]);
-        expect(godfather('Le Parrain 2')).toEqual([1974]);
+        expect(godfather('Le Parrain 2')).toEqual([1972, 1974]);
 
         const bond = saga('James Bond', ['Casino Royale', 2006]);
         expect(bond('James Bond Casino Royale')).toEqual([2006]);

@@ -1,23 +1,8 @@
 diff --git a/libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts b/libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts
-index 30e7e94b1..abb045507 100644
+index f86ad3967..abb045507 100644
 --- a/libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts
 +++ b/libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts
-@@ -70,14 +70,6 @@ describe('pcLibraryKinOf', () => {
-             "Star Wars, épisode V : L'Empire contre-attaque",
-             null,
-         ],
--        // A part is a number, however it is written, unless another one is there.
--        ['Reliques Partie 2', 'Reliques : 2ème partie', 'same'],
--        ['Reliques 1re partie', 'Reliques : 1ère partie', 'same'],
--        ['Reliques Partie 1', 'Reliques : 2ème partie', null],
--        ['Dune Partie 1', 'Dune : Première partie', 'same'],
--        ['Dune 2', 'Dune : Deuxième partie', 'kin'],
--        ['Dune 2', 'Dune : Première partie', null],
--        ['Twilight 1', 'Twilight, chapitre 4 : 1re partie', null],
-         ['', 'Heat', null],
-     ])('« %s » for « %s »: %s', (file, title, kin) => {
-         expect(kinOf(file, title)).toBe(kin);
-@@ -160,46 +152,6 @@ describe('pcLibraryMayBe', () => {
+@@ -152,43 +152,6 @@ describe('pcLibraryMayBe', () => {
          );
          expect(narnia('Narnia 1')).toEqual([2005, 2010]);
  
@@ -38,9 +23,6 @@ index 30e7e94b1..abb045507 100644
 -        );
 -        expect(potter('Harry Potter 1')).toEqual([2001, 2010, 2011]);
 -        expect(potter('Harry Potter 7')).toEqual([2001, 2010, 2011]);
--        expect(
--            potter('Harry Potter et les Reliques de la mort Partie 2')
--        ).toEqual([2011]);
 -        const twilight = saga(
 -            'Twilight',
 -            ['Twilight, chapitre 1 : Fascination', 2008, 'Twilight'],
@@ -59,13 +41,13 @@ index 30e7e94b1..abb045507 100644
 -            ['Le Parrain, 3e partie', 1990, 'The Godfather Part III']
 -        );
 -        expect(godfather('Le Parrain 1')).toEqual([1972]);
--        expect(godfather('Le Parrain 2')).toEqual([1974]);
+-        expect(godfather('Le Parrain 2')).toEqual([1972, 1974]);
 -
          const bond = saga('James Bond', ['Casino Royale', 2006]);
          expect(bond('James Bond Casino Royale')).toEqual([2006]);
          expect(bond('James Bond Casino Royale', 1967)).toEqual([]);
 diff --git a/libs/services/src/lib/pc-library/pc-library-title-kin.ts b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
-index 44e588e3b..09525b630 100644
+index baae5cbb1..09525b630 100644
 --- a/libs/services/src/lib/pc-library/pc-library-title-kin.ts
 +++ b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
 @@ -24,8 +24,6 @@ export interface ProposedFilm {
@@ -77,37 +59,7 @@ index 44e588e3b..09525b630 100644
  /** « Fast and Furious », « Fast & Furious ». */
  const AND = /^(?:and|et)$/;
  /** What TMDB adds to a saga's name: « Star Wars - Saga ». */
-@@ -45,15 +43,6 @@ function numberOf(words: readonly string[], at: number): number | null {
-     return roman > 0 && placed ? roman : null;
- }
- 
--/** « 1ère », « Deuxième ». */
--function rankOf(word: string): number | null {
--    if (word === 'premiere') return 1;
--    if (word === 'deuxieme' || word === 'seconde') return 2;
--    return /^\d{1,2}(?:ere?|re|e|eme|nde?)$/.test(word)
--        ? parseInt(word, 10)
--        : null;
--}
--
- function read(name: string): ReadName {
-     const all = name
-         .normalize('NFD')
-@@ -75,13 +64,6 @@ function read(name: string): ReadName {
-     });
-     const subtitled =
-         numbers.length === 1 && before > 0 && words.length > before;
--    // « 2ème partie » is « Partie 2 », where no other number tells the film.
--    const at = words.indexOf('partie') - 1;
--    const rank = at >= 0 && numbers.length === 0 ? rankOf(words[at]) : null;
--    if (rank !== null) {
--        words.splice(at, 1);
--        numbers.push(rank);
--    }
-     return { episode, numbers, subtitled, words };
- }
- 
-@@ -120,24 +102,6 @@ const sagaWordsOf = (saga: string): readonly string[] =>
+@@ -104,24 +102,6 @@ const sagaWordsOf = (saga: string): readonly string[] =>
  const isFirstOne = ({ numbers }: ReadName): boolean =>
      numbers.length === 1 && numbers[0] === 1;
  
@@ -132,7 +84,7 @@ index 44e588e3b..09525b630 100644
  /** Both write a number, and not the same. */
  const isAnotherOne = (file: ReadName, names: readonly ReadName[]): boolean =>
      file.numbers.length > 0 &&
-@@ -239,8 +203,7 @@ export function pcLibraryAreNamesakes(
+@@ -223,8 +203,7 @@ export function pcLibraryAreNamesakes(
   * answer, a doubt: wider than `pcLibraryKinOf`, for « Star Wars 1 » may be
   * « Star Wars, épisode I ». Those that bear its name or its number first:
   * « Saw » is no « Saw II ». Else all that it may be: « Indiana Jones 1 » names
@@ -142,7 +94,7 @@ index 44e588e3b..09525b630 100644
   *
   * Asked at each answer of TMDB, for each such file and each saga: a name is
   * read once, and a file's films are kept.
-@@ -251,16 +214,6 @@ export function pcLibraryMayBe<T extends ProposedFilm>(
+@@ -235,16 +214,6 @@ export function pcLibraryMayBe<T extends ProposedFilm>(
  ): (file: NamedFile) => readonly T[] {
      const named = films.map((film) => ({ film, names: namesOf(film) }));
      const sagaWords = sagaWordsOf(saga);
@@ -159,7 +111,7 @@ index 44e588e3b..09525b630 100644
      const kept = new Map<string, readonly T[]>();
  
      const find = ({ title, year }: NamedFile): readonly T[] => {
-@@ -271,7 +224,7 @@ export function pcLibraryMayBe<T extends ProposedFilm>(
+@@ -255,7 +224,7 @@ export function pcLibraryMayBe<T extends ProposedFilm>(
          const bare = isFirstOne(file) ? { ...file, numbers: [] } : file;
          const kin: T[] = [];
          const same: T[] = [];
