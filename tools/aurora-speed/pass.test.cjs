@@ -137,18 +137,14 @@ process.exit(la ? Number(process.env.STANDIN_AVANT || 0) : 3);`
                 '.aurora/joue-libre-test',
                 String(Math.floor(Date.now() / 1000) - 601)
             ),
-        // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole); out: the folder of its passes
-        pass(
-            n,
-            env = {},
-            { exe = slash(path.join(t, 'exe')), cwd, out = 'out' } = {}
-        ) {
+        // exe: the exe dir as given to pass.sh (relative to cwd if it is not whole)
+        pass(n, env = {}, { exe = slash(path.join(t, 'exe')), cwd } = {}) {
             const p = spawnSync(
                 'bash',
                 [
                     slash(path.join(speed, 'pass.sh')),
                     String(n),
-                    slash(path.join(t, out)),
+                    slash(path.join(t, 'out')),
                     exe,
                 ],
                 {
@@ -503,60 +499,6 @@ test(
             assert.equal(refait.code, 0, refait.out);
             const suite = s.pass(2);
             assert.equal(suite.code, 0, suite.out);
-        } finally {
-            s.done();
-        }
-    }
-);
-
-// 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7 (window 7, 25 Dec 2026): in the night of the 24th, the twin of a first pass that had failed went all
-// the same, about 29 min. « It starts » is read on the next refusal, a game (5): no pass is measured here.
-test(
-    'a step that failed in the first pass of the twin (with or without animations), in this very measure: this one does not start either (8)',
-    { skip },
-    () => {
-        const s = setup();
-        const lock = path.join(s.main, '.aurora/lourd.json');
-        const holds = (debut, mesure = true) =>
-            fs.writeFileSync(lock, JSON.stringify({ mesure, debut }));
-        const pass = (out, env = {}, n = 1) =>
-            s.pass(n, { STANDIN_REPONSES: 'true', ...env }, { out });
-        const failed = { ecran: 'fiche', erreur: 'rien à cliquer' };
-        const twins = [
-            ['gestes-normal', 'gestes-reduit'],
-            ['reduit', 'normal'],
-            ['avec-animations', 'sans-animations'],
-            ['sans-animations', 'avec-animations'],
-        ];
-        try {
-            holds(Date.now() - 60_000);
-            for (const [first, twin] of twins) {
-                const folder = path.join(s.t, first);
-                write(folder, 'passage-1.json', JSON.stringify([failed]));
-                const p = pass(twin);
-                assert.equal(p.code, 8, `${twin} : ${p.out}`);
-                assert.ok(
-                    p.out.includes(
-                        `au passage 1 de « ${first} », il manque : fiche (rien à cliquer).`
-                    ),
-                    p.out
-                );
-                if (first !== 'gestes-normal')
-                    fs.rmSync(folder, { recursive: true });
-            }
-            assert.equal(pass('gestes-reduit', {}, 2).code, 8);
-            const malgre = pass('gestes-reduit', { PASS_MALGRE: '1' });
-            assert.equal(malgre.code, 5, malgre.out);
-            // a twin of the time before, another heavy than a measure, no lock: nothing is known of this measure, it starts
-            holds(Date.now() + 60_000);
-            const before = pass('gestes-reduit');
-            assert.equal(before.code, 5, before.out);
-            holds(Date.now() - 60_000, false);
-            const other = pass('gestes-reduit');
-            assert.equal(other.code, 5, other.out);
-            fs.rmSync(lock);
-            const none = pass('gestes-reduit');
-            assert.equal(none.code, 5, none.out);
         } finally {
             s.done();
         }

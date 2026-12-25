@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/util/ask-again-while-silent.ts b/apps/electron-backend/src/app/util/ask-again-while-silent.ts
+index 640559d..af5f96f 100644
+--- a/apps/electron-backend/src/app/util/ask-again-while-silent.ts
++++ b/apps/electron-backend/src/app/util/ask-again-while-silent.ts
+@@ -50,7 +50,7 @@ function waitBeforeAskingAgain({ silences }: ServerHabits): number {
+     if (silences.length < SILENCES_NEEDED)
+         return Math.min(
+             UNKNOWN_SERVER_WAIT_MS,
+-            threeTimes(Math.min(...silences))
++            threeTimes(Math.max(...silences))
+         );
+     const sorted = [...silences].sort((a, b) => a - b);
+     return threeTimes(sorted[Math.floor(sorted.length / 2)]);
