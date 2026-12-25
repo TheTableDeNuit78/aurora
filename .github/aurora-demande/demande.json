@@ -1,5 +1,5 @@
 {
- "source": "b85875b3d71991c86a09db31917b43e704f874b0",
+ "source": "8fcdfdf62381eabd16adf0fe2138add1b40041cb",
  "lots": [
   "commit",
   "grille.json",
@@ -20,6 +20,31 @@
     "colonne-rangees-rendues.png",
     "colonne-double-clic.png"
    ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-live-layout.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
  "fausses": [
@@ -45,8 +70,34 @@
    "nom": "le film du haut saute avec l'en-tête au double-clic, comme dans l'app d'avant",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 687,
-    "a": 693
+    "de": 705,
+    "a": 711
+   }
+  },
+  {
+   "id": "ecran-lacher-glisse",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "nom": "lâchée en plein mouvement, la colonne glisse encore, comme dans l'app d'avant",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+    "de": 668,
+    "a": 688
+   }
+  },
+  {
+   "id": "ecran-direct-traine",
+   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "nom": "la colonne des chaînes du Direct glisse derrière la souris, comme dans l'app d'avant",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
+    "de": 451,
+    "a": 452
    }
   }
  ],
@@ -108,14 +159,24 @@
     ],
     "tombe": "hands its width to the blocks that ask for it alone, its cursor to one box",
     "dit": ""
+   },
+   {
+    "id": "lacher-glisse",
+    "specs": [
+     "libs/ui/components/src/lib/resizable/resizable.directive.spec.ts"
+    ],
+    "tombe": "persists the width a user drags to",
+    "dit": ""
    }
   ],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
    "libs/ui/components/src/lib/resizable/resizable.directive.spec.ts",
+   "libs/ui/components/src/lib/resizable/resizable.directive.ts",
    "libs/ui/components/src/lib/resizable/resizable.scss"
   ]
  },

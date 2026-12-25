@@ -665,8 +665,26 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 );
                 await page.mouse.move(x, y);
                 await page.mouse.down();
-                await page.mouse.move(x + 160, y, { steps: 10 });
+                await page.mouse.move(x + 100, y, { steps: 10 });
                 await frames(page);
+                // Let go as it moves: the last move and the release in one
+                // frame. The column is there at once, it does not slide to it.
+                expect(
+                    await column.evaluate(async (el, clientX) => {
+                        for (const type of ['mousemove', 'mouseup']) {
+                            document.dispatchEvent(
+                                new MouseEvent(type, { clientX, bubbles: true })
+                            );
+                        }
+                        const seen: string[] = [];
+                        while (seen.length < 2) {
+                            await new Promise(requestAnimationFrame);
+                            seen.push(getComputedStyle(el).width);
+                        }
+                        return seen;
+                    }, x + 160),
+                    'let go as it moves: the column, frame after frame'
+                ).toEqual(['420px', '420px']);
                 await page.mouse.up();
                 await expect.poll(columns).toBeLessThan(drawn);
                 await allThere();

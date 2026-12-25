@@ -1,0 +1,12 @@
+diff --git a/libs/ui/components/src/lib/resizable/resizable.directive.ts b/libs/ui/components/src/lib/resizable/resizable.directive.ts
+index 6c3283d..048505d 100644
+--- a/libs/ui/components/src/lib/resizable/resizable.directive.ts
++++ b/libs/ui/components/src/lib/resizable/resizable.directive.ts
+@@ -394,7 +394,6 @@ export class ResizableDirective
+ 
+         // Let go while the mouse still moves, the last width comes in the same
+         // frame: laid out here, still held. After, the column would slide to it.
+-        this.renderedWidth();
+         this.letGo();
+         // A click on the handle is not a resize: persisting would save the
+         // width this sidebar clamped instead of the shared one.

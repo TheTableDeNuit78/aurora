@@ -1,5 +1,5 @@
 diff --git a/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts b/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts
-index a8d80707d..2ccf5c6dd 100644
+index 752d43eaf..2ccf5c6dd 100644
 --- a/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts
 +++ b/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts
 @@ -508,10 +508,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
@@ -35,7 +35,32 @@ index a8d80707d..2ccf5c6dd 100644
                      // Read once the column is let go, the cards are drawn; the
                      // rows far from the screen come back at rest.
                      await page.evaluate(
-@@ -671,7 +667,13 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
+@@ -665,31 +661,19 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
+                 );
+                 await page.mouse.move(x, y);
+                 await page.mouse.down();
+-                await page.mouse.move(x + 100, y, { steps: 10 });
++                await page.mouse.move(x + 160, y, { steps: 10 });
+                 await frames(page);
+-                // Let go as it moves: the last move and the release in one
+-                // frame. The column is there at once, it does not slide to it.
+-                expect(
+-                    await column.evaluate(async (el, clientX) => {
+-                        for (const type of ['mousemove', 'mouseup']) {
+-                            document.dispatchEvent(
+-                                new MouseEvent(type, { clientX, bubbles: true })
+-                            );
+-                        }
+-                        const seen: string[] = [];
+-                        while (seen.length < 2) {
+-                            await new Promise(requestAnimationFrame);
+-                            seen.push(getComputedStyle(el).width);
+-                        }
+-                        return seen;
+-                    }, x + 160),
+-                    'let go as it moves: the column, frame after frame'
+-                ).toEqual(['420px', '420px']);
+                 await page.mouse.up();
                  await expect.poll(columns).toBeLessThan(drawn);
                  await allThere();
                  await page.mouse.dblclick(x + 160, y);
@@ -50,7 +75,7 @@ index a8d80707d..2ccf5c6dd 100644
                  await expect.poll(columns).toBe(drawn);
                  await frames(page);
                  await page.screenshot({
-@@ -683,13 +685,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
+@@ -701,13 +685,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                          message: 'the double-click on the handle',
                      })
                      .toMatchObject({ inTopRow: true, lineUnderHeader: true });
@@ -64,6 +89,34 @@ index a8d80707d..2ccf5c6dd 100644
              });
  
              // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in
+diff --git a/apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts b/apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts
+index 346873489..6c431b5d5 100644
+--- a/apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts
+@@ -432,15 +432,6 @@ test('keeps Live TV scrolling, row actions and resizing independently accessible
+             .poll(() => viewport.evaluate((el) => el.scrollTop))
+             .toBeGreaterThan(100);
+         expect((await viewport.boundingBox())!.width).toBe(before.width);
+-        // Dragged, then let go as it moves, the column never slides.
+-        const slides = await handle.evaluateHandle((el) => {
+-            const seen: string[] = [];
+-            const sidebar = el.parentElement as HTMLElement;
+-            sidebar.addEventListener('transitionrun', (event) => {
+-                if (event.target === sidebar) seen.push(event.propertyName);
+-            });
+-            return seen;
+-        });
+         await page.mouse.move(resize.x + 2, resize.y + 100);
+         await page.mouse.down();
+         await page.mouse.move(resize.x + 62, resize.y + 100, { steps: 10 });
+@@ -448,7 +439,6 @@ test('keeps Live TV scrolling, row actions and resizing independently accessible
+         await expect
+             .poll(async () => (await viewport.boundingBox())!.width)
+             .toBeGreaterThan(before.width + 30);
+-        expect(await slides.jsonValue()).toEqual([]);
+         await viewport.focus();
+         await page.keyboard.press('ArrowLeft');
+         await expect(category).toBeFocused();
 diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
 index 00bd54848..402c9fdc2 100644
 --- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
@@ -196,10 +249,34 @@ index a26c354df..f23496fc1 100644
                  scrollTop.set(host.scrollTop);
                  draw();
 diff --git a/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts b/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts
-index 61ac338c9..78fa29adc 100644
+index 35726bbea..78fa29adc 100644
 --- a/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts
 +++ b/libs/ui/components/src/lib/resizable/resizable.directive.spec.ts
-@@ -169,10 +169,6 @@ describe('ResizableDirective', () => {
+@@ -142,23 +142,8 @@ describe('ResizableDirective', () => {
+         const aside = render({ maxWidth: 560 });
+ 
+         expect(aside.style.getPropertyValue('--resizable-width')).toBe('300px');
+-        const { active } = TestBed.inject(ColumnDrag);
+-        const laidOut: [string, boolean][] = [];
+-        const real = window.getComputedStyle.bind(window);
+-        jest.spyOn(window, 'getComputedStyle').mockImplementation(
+-            (el, pseudo) => {
+-                if (el === aside) laidOut.push([aside.style.width, active()]);
+-                return real(el, pseudo);
+-            }
+-        );
+         drag(aside, 100, 180);
+ 
+-        // Let go as it moves: the last width is laid out while still held.
+-        // Once let go, the column would slide to it.
+-        expect(laidOut).toEqual([
+-            ['300px', true],
+-            ['380px', true],
+-        ]);
+         expect(aside.style.width).toBe('380px');
+         // What the element holds lays itself out by it while it slides.
+         expect(aside.style.getPropertyValue('--resizable-width')).toBe('380px');
+@@ -184,10 +169,6 @@ describe('ResizableDirective', () => {
          expect(rules.match(/.*resizing-active.*/g)).toEqual([
              'body.resizing-active::after {',
          ]);
@@ -210,6 +287,20 @@ index 61ac338c9..78fa29adc 100644
      });
  
      it('tells the page it is dragged, and covers it once it is no click', () => {
+diff --git a/libs/ui/components/src/lib/resizable/resizable.directive.ts b/libs/ui/components/src/lib/resizable/resizable.directive.ts
+index 6c3283dcc..4eba2f6a9 100644
+--- a/libs/ui/components/src/lib/resizable/resizable.directive.ts
++++ b/libs/ui/components/src/lib/resizable/resizable.directive.ts
+@@ -392,9 +392,6 @@ export class ResizableDirective
+     private endResize(): void {
+         if (!this.isResizing()) return;
+ 
+-        // Let go while the mouse still moves, the last width comes in the same
+-        // frame: laid out here, still held. After, the column would slide to it.
+-        this.renderedWidth();
+         this.letGo();
+         // A click on the handle is not a resize: persisting would save the
+         // width this sidebar clamped instead of the shared one.
 diff --git a/libs/ui/components/src/lib/resizable/resizable.scss b/libs/ui/components/src/lib/resizable/resizable.scss
 index 813d7fad1..04b2e8dd2 100644
 --- a/libs/ui/components/src/lib/resizable/resizable.scss
