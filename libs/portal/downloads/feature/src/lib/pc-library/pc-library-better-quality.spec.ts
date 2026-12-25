@@ -9,6 +9,7 @@ import { XtreamHiddenTitlesService } from '@iptvnator/portal/xtream/data-access'
 import {
     announceContentLanguageChange,
     CatalogTitleMatchService,
+    DownloadsService,
 } from '@iptvnator/services';
 import {
     PcLibraryService,
@@ -20,7 +21,11 @@ import type {
     CatalogTitleMatch,
     PcLibraryFile,
 } from '@iptvnator/shared/interfaces';
-import { pcLibraryQuality, pcLibraryWanted } from './pc-library-better-quality';
+import {
+    downloadedFilmWanted,
+    pcLibraryQuality,
+    pcLibraryWanted,
+} from './pc-library-better-quality';
 import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
 
 const NAME = 'Dune : Première partie';
@@ -81,6 +86,11 @@ describe('PcLibraryBetterQualityService', () => {
     const stated = jest.fn();
     /** The other files of his disk, and what TMDB told of each. */
     const disk = signal<readonly PcLibraryFile[]>([]);
+    /** « Mes fichiers » was read once; `load` reads it. */
+    const read = signal(true);
+    const load = jest.fn(async () => read.set(true));
+    /** The copies Aurora downloaded, by number. */
+    const downloaded = signal<readonly number[]>([]);
     let pages: Record<string, PcLibraryTmdb>;
     let service: PcLibraryBetterQualityService;
 
@@ -90,6 +100,9 @@ describe('PcLibraryBetterQualityService', () => {
         catalog = [];
         says = {};
         disk.set([]);
+        read.set(true);
+        load.mockClear();
+        downloaded.set([]);
         pages = {};
         matchTitles
             .mockReset()
@@ -111,7 +124,17 @@ describe('PcLibraryBetterQualityService', () => {
                 { provide: VodSourceResolverService, useValue: { stated } },
                 {
                     provide: PcLibraryService,
-                    useValue: { contents: () => ({ files: disk() }) },
+                    useValue: {
+                        contents: () => (read() ? { files: disk() } : null),
+                        load,
+                    },
+                },
+                {
+                    provide: DownloadsService,
+                    useValue: {
+                        isDownloaded: (id: number, account: string) =>
+                            account === 'his' && downloaded().includes(id),
+                    },
                 },
                 {
                     provide: PcLibraryTmdbService,
@@ -160,9 +183,8 @@ describe('PcLibraryBetterQualityService', () => {
 
     it('looks for nothing above a 4K file, nor above one whose picture was not read', () => {
         expect(pcLibraryWanted(film([3840, 1600]), TMDB)).toBeNull();
-        const unread = film();
-        const { videoSize: _unread, ...file } = unread.file;
-        expect(pcLibraryWanted({ ...unread, file }, TMDB)).toBeNull();
+        const file = { ...film().file, videoSize: undefined };
+        expect(pcLibraryWanted({ ...film(), file }, TMDB)).toBeNull();
     });
 
     it('looks above his best file of a film he keeps twice, told by its number, else by its name', async () => {
@@ -194,6 +216,99 @@ describe('PcLibraryBetterQualityService', () => {
         // His other file of that name is another film.
         kept([3840, 1600], 'Dune Part One', { title: 'Dune', tmdbId: 841 });
         expect(await offered()).toBe('2 1080p');
+    });
+
+    it('proposes only what is better than the copies Aurora downloaded, as soon as one comes or goes', async () => {
+        const film2021 = `FR - ${NAME} (2021)`;
+        catalog = [
+            copy(1, film2021),
+            copy(2, film2021, 'VOD - FRENCH 4K'),
+            copy(3, `${film2021} FHD`),
+        ];
+        says = { 1: size(FULL_HD), 3: size(FULL_HD) };
+        const answers = async () => {
+            const its = await offered();
+            return [its, service.badge(film(), TMDB)];
+        };
+        expect(await answers()).toEqual(['2 4K ?', '4K']);
+        // The best one is on his disk: nothing is left to propose.
+        downloaded.set([2]);
+        expect(await answers()).toEqual([null, null]);
+        // Deleted, and the 1080p one downloaded: the 4K is better still.
+        downloaded.set([3]);
+        expect(await answers()).toEqual(['2 4K ?', '4K']);
+        // Not in 4K after all: no better than the one he has.
+        says = { ...says, 2: size([1920, 1080]) };
+        announceContentLanguageChange();
+        expect(await answers()).toEqual([null, null]);
+        downloaded.set([]);
+        expect(await answers()).toEqual(['2 1080p', '1080p']);
+    });
+
+    it('marks no card once Aurora downloaded its best copy, its sheet never opened', async () => {
+        catalog = [
+            copy(1, `FR - ${NAME} (2021) HD`),
+            copy(2, `FR - ${NAME} (2021)`, 'VOD - FRENCH 4K'),
+        ];
+        service.badge(film(), TMDB);
+        await jest.advanceTimersByTimeAsync(50);
+        expect(service.badge(film(), TMDB)).toBe('4K');
+        downloaded.set([2]);
+        expect(service.badge(film(), TMDB)).toBeNull();
+        // Its « HD » one is no better than what a name may hide.
+        downloaded.set([1]);
+        expect(service.badge(film(), TMDB)).toBe('4K');
+    });
+
+    it('looks for a film Aurora downloaded as for his own files, never the copy it is', async () => {
+        const film2021 = `FR - ${NAME} (2021)`;
+        catalog = [
+            copy(1, film2021, 'VOD - FRENCH 4K'),
+            copy(2, `${film2021} FHD`),
+        ];
+        says = { 2: size(FULL_HD) };
+        downloaded.set([1]);
+        // Its page says no year: its account's name does.
+        const its = downloadedFilmWanted(
+            { playlistId: 'his', title: film2021, xtreamId: 1 },
+            { ...TMDB, year: undefined },
+            { height: 576, width: 720 }
+        );
+        if (!its) throw new Error('nothing is looked for');
+        expect(its).toMatchObject({
+            lines: 576,
+            titles: [NAME, 'Dune'],
+            tmdbId: 438631,
+            year: 2021,
+        });
+        const offer = async () =>
+            (await service.offer(its))?.match.xtreamId ?? null;
+
+        const keptIn4K = (
+            title: string,
+            year: number,
+            page?: PcLibraryTmdb
+        ) => {
+            pages = page ? { [title]: page } : {};
+            disk.set([{ ...film([3840, 1600], title).file, year }]);
+        };
+        // In « Mes fichiers », that he has not opened yet: TMDB has not named
+        // that file, whose year may be one apart.
+        keptIn4K('Dune', 2020);
+        read.set(false);
+        expect(await offer()).toBeNull();
+        expect(load).toHaveBeenCalledTimes(1);
+        // Named since: its number tells, whatever its name.
+        keptIn4K('Dune.p1', 2019, TMDB);
+        expect(await offer()).toBeNull();
+        // Another film of that name: announced in 4K, the copy he has is that
+        // very file, in 576p.
+        keptIn4K('Dune', 1984);
+        expect(await offer()).toBe(2);
+        keptIn4K('Dune', 2021, { title: 'Dune', tmdbId: 841 });
+        expect(await offer()).toBe(2);
+        expect(asked()).toEqual([2]);
+        expect(load).toHaveBeenCalledTimes(1);
     });
 
     it('believes his provider over a name, and stops asking once nothing can be better', async () => {

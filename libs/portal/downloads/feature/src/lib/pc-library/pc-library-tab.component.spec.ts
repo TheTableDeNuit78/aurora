@@ -34,6 +34,7 @@ import { AURORA_HIDDEN_TITLES_STORAGE_KEY } from '@iptvnator/shared/interfaces';
 import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import type { Subject } from 'rxjs';
 import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
+import { PcLibrarySagaRowComponent } from './pc-library-saga-row.component';
 import { PcLibraryTabComponent } from './pc-library-tab.component';
 
 // The real French texts: the tab is checked as Hugo reads it.
@@ -561,23 +562,28 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         const films = (row: Element) => [
             ...row.querySelectorAll<HTMLElement>('.similar-card'),
         ];
-        /** Each saga's name, then its films and where each one is. */
+        /** The films of a row, and where each one is. */
+        const said = (row: Element) =>
+            films(row).map((card) =>
+                [
+                    text(card.querySelector('.similar-card__title')),
+                    text(card.querySelector('.similar-card__where')),
+                ]
+                    .filter(Boolean)
+                    .join(' | ')
+            );
+        /** Each saga's name, then its films. */
         const sagas = () =>
             rows().map((row) => [
                 text(row.querySelector('h2, h3, [class*="header__title"]')),
-                ...films(row).map((card) =>
-                    [
-                        text(card.querySelector('.similar-card__title')),
-                        text(card.querySelector('.similar-card__where')),
-                    ]
-                        .filter(Boolean)
-                        .join(' | ')
-                ),
+                ...said(row),
             ]);
-        const settle = async () => {
+        const settle = async (
+            shown: ComponentFixture<unknown> = fixture
+        ): Promise<void> => {
             for (let turn = 0; turn < 4; turn += 1) {
                 await new Promise((resolve) => setTimeout(resolve));
-                await fixture.whenStable();
+                await shown.whenStable();
             }
         };
         const openSagas = async () => {
@@ -816,6 +822,8 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             pages.set({ ...SAGA_PAGES, 'aurora-20': page(102, STAR_WARS) });
             collections.set(COLLECTIONS);
             await settle();
+            // Its list is read, and an episode is no film of his.
+            expect(sagas()[0]).toEqual(ALL[0]);
             expect(sagas()[1][2]).toBe('L’Empire contre-attaque');
             const router = TestBed.inject(Router);
             const navigate = jest
@@ -830,6 +838,33 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                 '7',
                 '920',
             ]);
+        });
+
+        it('ends the sheet of a film Aurora downloaded on its saga, once « Mes fichiers » is read', async () => {
+            downloads.set([downloaded(20, 'L’Empire contre-attaque (1980)')]);
+            pages.set({ ...SAGA_PAGES, 'aurora-20': page(102, STAR_WARS) });
+            collections.set(COLLECTIONS);
+            inAccounts = new Set([
+                'La Guerre des étoiles',
+                'La Menace fantôme',
+            ]);
+            // His sheet is opened first, straight after the start.
+            contents.set(null);
+            const row = TestBed.createComponent(PcLibrarySagaRowComponent);
+            row.componentRef.setInput('filmKey', 'aurora-20');
+            await settle(row);
+            expect(library.load).toHaveBeenCalledTimes(1);
+            expect(said(row.nativeElement)).toEqual([]);
+            expect(accounts.matchRecommendations).not.toHaveBeenCalled();
+
+            contents.set({ ...DISK, files: SAGA_FILES });
+            await settle(row);
+            expect(said(row.nativeElement)).toEqual([
+                'La Guerre des étoiles',
+                'Le Retour du Jedi',
+                'La Menace fantôme | Dans ton IPTV',
+            ]);
+            row.destroy();
         });
 
         it('proposes no film hidden by hand, and finds a saga by its name or a film', async () => {
