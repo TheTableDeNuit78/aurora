@@ -1,57 +1,32 @@
 {
- "source": "96cca3a187a44fe417b2702551698fd9451b3b9d",
+ "source": "7c86e33e06824e96f948418291ba89c3a5960275",
  "lots": [
   "commit",
-  "dashboard-hero-slides.utils.spec.ts",
-  "ab.json"
+  "actor-view.component.spec.ts",
+  "repos-jetable.json"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/repos-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "at-rest.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts"
+   "libs/ui/shared-portals/src/lib/actor-view/actor-view.component.spec.ts"
   ],
   "fausses": [],
-  "formes": []
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "ligne": 5,
-   "fois": 1,
-   "workers": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "ligne": 5,
-   "fois": 1,
-   "workers": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "ligne": 5,
-   "fois": 1,
-   "workers": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-vitrine-carte-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "ligne": 5,
-   "fois": 1,
-   "workers": 1
-  }
- ]
+  "formes": [
+   "apps/electron-backend-e2e/src/repos-jetable.e2e.ts",
+   "tools/aurora-speed/at-rest.cjs",
+   "tools/aurora-speed/reduire.ps1"
+  ]
+ }
 }

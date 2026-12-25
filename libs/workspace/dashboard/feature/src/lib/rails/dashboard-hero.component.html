@@ -58,30 +58,16 @@
                     >
                         <span class="hero__backdrop-fallback"></span>
                         @if (slide.backdropUrl; as backdropUrl) {
-                            <!-- Films and Series opened again: the first
-                             title's image as the last visit drew it, nothing
-                             to decode (dashboard-hero-still.ts). -->
-                            @if (slide.still; as still) {
-                                <div
-                                    class="hero__backdrop-image"
-                                    [libDashboardHeroStill]="still"
-                                ></div>
-                            } @else {
-                                <img
-                                    class="hero__backdrop-image"
-                                    [src]="backdropUrl"
-                                    alt=""
-                                    decoding="async"
-                                    [attr.loading]="
-                                        $index === activeIndex()
-                                            ? 'eager'
-                                            : 'lazy'
-                                    "
-                                    (error)="
-                                        presenter.markImageFailed(backdropUrl)
-                                    "
-                                />
-                            }
+                            <img
+                                class="hero__backdrop-image"
+                                [src]="backdropUrl"
+                                alt=""
+                                decoding="async"
+                                [attr.loading]="
+                                    $index === activeIndex() ? 'eager' : 'lazy'
+                                "
+                                (error)="presenter.markImageFailed(backdropUrl)"
+                            />
                             <!-- C261: the title's second image (Films and Series),
                              over the first with its framing and its slow zoom,
                              faded in at half time. The image only once
@@ -313,11 +299,10 @@
                      (Hugo's choice C120 1): a real link, so the keyboard
                      reaches it too, which the old Aurora's clickable h2
                      never did. A channel has no page: its title stays. -->
-                    <h2 class="hero__title" elementtiming="vitrine-titre">
+                    <h2 class="hero__title">
                         @if (slide.detailLink; as detail) {
                             <a
                                 class="hero__title-link"
-                                elementtiming="vitrine-titre"
                                 [attr.data-test-id]="
                                     current ? 'dashboard-hero-title-link' : null
                                 "

@@ -70,12 +70,6 @@ import {
 } from './dashboard-hero-slide-fields';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
-import { vitrineWay } from './dashboard-hero-ab';
-import { injectDashboardHeroStills } from './dashboard-hero-still';
-import {
-    dashboardHeroWideCandidates,
-    dashboardHeroWideImages,
-} from './dashboard-hero-wide-images';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
@@ -114,20 +108,12 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
+    private readonly images = new DashboardHeroImages(
+        inject(DASHBOARD_HERO_IMAGE_DECODER)
+    );
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
-    private readonly asBefore = vitrineWay() === 'V0';
-    /** And the first title's kept drawn: the next visit decodes nothing for it. */
-    private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
-        this.postersOnly() || this.slides().length < this.sources().length
-            ? null
-            : (this.slides()[0]?.backdropUrl ?? null)
-    );
-    private readonly images = new DashboardHeroImages(
-        inject(DASHBOARD_HERO_IMAGE_DECODER),
-        this.stills.keys()
-    );
     /** Films' own titles, when the hero is the old Aurora's Films showcase. */
     private readonly ownSources = inject(DASHBOARD_HERO_SOURCES, {
         optional: true,
@@ -324,19 +310,15 @@ export class DashboardHeroSlidesPresenter {
         });
 
         if (this.decodeFirst) {
-            // Each place's best wide image that has not failed, decoded
-            // apart, and that one only; a failed one hands the decode to the
-            // next (#11). Each title decoded two, and showed one of them.
+            // Each place's first wide image that has not failed, decoded
+            // apart; a failed one hands the decode to the next (#11).
             effect(() => {
                 const failed = this.failedImages();
                 const urls = this.sources()
                     .map((source) =>
-                        (this.asBefore
-                            ? dashboardHeroWideCandidates
-                            : dashboardHeroWideImages)(
+                        this.wideCandidates(
                             source.item,
-                            this.extrasFor(source.item),
-                            this.screenPixels
+                            this.extrasFor(source.item)
                         ).find((url) => !failed[url])
                     )
                     .filter((url): url is string => !!url);
@@ -367,14 +349,9 @@ export class DashboardHeroSlidesPresenter {
         });
     }
 
-    /**
-     * The home page shows a wide image at once, and switches to the one with
-     * no text when it is decoded. Films and Series ask for it in the order
-     * of their places (the constructor's effect).
-     */
     private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
         const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        if (textless && (this.asBefore || !this.decodeFirst)) {
+        if (textless) {
             this.images.prepare(textless);
         }
     }
@@ -413,11 +390,7 @@ export class DashboardHeroSlidesPresenter {
             {
                 backdropUrls: [
                     textless && ready[textless] ? textless : null,
-                    ...dashboardHeroWideCandidates(
-                        item,
-                        extras,
-                        this.screenPixels
-                    ).map(drawable),
+                    ...this.wideCandidates(item, extras).map(drawable),
                 ],
                 posterUrl: dashboardPosterUrl(item.poster_url),
             },
@@ -450,7 +423,7 @@ export class DashboardHeroSlidesPresenter {
             return 'ready';
         }
         const failed = this.failedImages();
-        const urls = dashboardHeroWideImages(item, extras, this.screenPixels);
+        const urls = this.wideCandidates(item, extras);
         // Its wide image still decoding apart, or TMDB yet to answer: it
         // keeps its place, off screen.
         if (
@@ -460,9 +433,22 @@ export class DashboardHeroSlidesPresenter {
         ) {
             return 'pending';
         }
-        return urls.length > 0 && urls.every((url) => failed[url])
+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
+        const known = textless ? [textless, ...urls] : urls;
+        return known.length > 0 && known.every((url) => failed[url])
             ? 'broken'
             : 'none';
+    }
+
+    /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
+    private wideCandidates(
+        item: PortalActivityItem,
+        extras: DashboardHeroTmdbExtras | null
+    ): string[] {
+        return [
+            this.sharpBackdrop(item.backdrop_url),
+            this.sharpBackdrop(extras?.backdropUrl),
+        ].filter((url): url is string => !!url);
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {
@@ -491,7 +477,6 @@ export class DashboardHeroSlidesPresenter {
         const display = dashboardTitleDisplay(item.title, countries);
         return {
             ...artwork,
-            still: this.stills.get(artwork.backdropUrl ?? ''),
             id: dashboardHeroSlideId(source),
             kind: source.kind,
             contentType: item.type,

@@ -1,5 +1,4 @@
 import { InjectionToken } from '@angular/core';
-import { noteVitrine, vitrinePixels } from './dashboard-hero-ab';
 
 /** Resolves once the image is loaded and decoded; rejects when it fails. */
 export type DashboardHeroImageDecoder = (url: string) => Promise<void>;
@@ -43,8 +42,6 @@ export const DASHBOARD_HERO_SCREEN_PIXELS = new InjectionToken<number>(
         providedIn: 'root',
         factory: () => {
             if (typeof window === 'undefined') return 0;
-            const asked = vitrinePixels();
-            if (asked) return asked;
             const css = Math.max(
                 window.screen?.width ?? 0,
                 window.innerWidth ?? 0
@@ -55,8 +52,6 @@ export const DASHBOARD_HERO_SCREEN_PIXELS = new InjectionToken<number>(
 );
 
 export function decodeDashboardHeroImage(url: string): Promise<void> {
-    const start = performance.now();
-    const done = () => noteVitrine('decode', url, start);
     const image = new Image();
     image.decoding = 'async';
     const loaded = new Promise<void>((resolve, reject) => {
@@ -66,8 +61,5 @@ export function decodeDashboardHeroImage(url: string): Promise<void> {
     });
     image.src = url;
     // decode() also fails on a broken image; onload covers engines without it
-    const decoded =
-        typeof image.decode === 'function' ? image.decode() : loaded;
-    void decoded.then(done, done);
-    return decoded;
+    return typeof image.decode === 'function' ? image.decode() : loaded;
 }

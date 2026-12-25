@@ -193,6 +193,38 @@ export function injectLiveLines(
     return {
         lines,
         shown,
+        /**
+         * The titles a category files. In Direct, with the version chosen of
+         * a channel beside its own when another category files that one: its
+         * line shows it, a word typed over the category finds it.
+         */
+        filedIn(
+            rows: XtreamSelectionItem[],
+            categoryId: number
+        ): XtreamSelectionItem[] {
+            const own = rows.filter(
+                (item) => Number(item.category_id) === categoryId
+            );
+            if (store.selectedContentType() !== 'live' || !oneLine())
+                return own;
+            const channels = own as unknown as readonly LiveLineRow[];
+            const lent = new Map<LiveLineRow, LiveLineRow>();
+            for (const [channel, version] of chosen()) {
+                const here = liveChannelRows(channels, channel);
+                const name = liveTwinKeyOf(version);
+                // Its name filed here too: this category's own row says it.
+                const said = here.some((row) => liveTwinKeyOf(row) === name);
+                if (here.length > 0 && !said) lent.set(here[0], version);
+            }
+            if (lent.size === 0) return own;
+            const filed: LiveLineRow[] = [];
+            for (const row of channels) {
+                filed.push(row);
+                const version = lent.get(row);
+                if (version) filed.push(version);
+            }
+            return filed as unknown as XtreamSelectionItem[];
+        },
         /** The open page's titles: Direct's by lines, the others as they are. */
         contentOf(kept: Signal<XtreamSelectionItem[]>) {
             const channels = shown(
