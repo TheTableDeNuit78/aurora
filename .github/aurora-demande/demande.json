@@ -1,29 +1,34 @@
 {
- "source": "43492148cf1451960cf0f499912988b4f051c9fb",
+ "source": "88473cba5ba6a3055c8ce6642ee0f1214a80dcca",
  "lots": [
   "commit",
-  "main-window-first-show.spec.ts",
-  "liste.json"
+  "cast-crew-row.component.spec.ts",
+  "mesure.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/carte-liste.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ouvrir-serie-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
    "images": [
-    "carte-V0.png",
-    "carte-V1.png",
-    "carte-V2.png"
+    "ouvrir-serie-1.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ouvrir-serie-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "ouvrir-serie-2.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
   ],
   "fausses": [],
   "formes": []
