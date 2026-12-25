@@ -1,8 +1,10 @@
 {
- "source": "96f87db09ed466c405dfbbc480e259277bdc6e38",
+ "source": "e7bb6a805fe6ad789c4da6282ffc46f35adaa57e",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "engine-ceiling.test.mjs",
+  "run-speed-locks.test.cjs",
+  "moteur-lancement.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
@@ -10,52 +12,51 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+   "tools/aurora-speed/engine-ceiling.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [
-   {
-    "id": "vitrine-une-image-1",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "one wide image a title, the next only when it fails",
-    "dit": "l'ancien départ : les images sans texte demandées avant toutes les autres, hors de l'ordre des places"
-   },
-   {
-    "id": "vitrine-une-image-2",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "one wide image a title, the next only when it fails",
-    "dit": "l'image au texte demandée la première"
-   },
-   {
-    "id": "vitrine-une-image-3",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "one wide image a title, the next only when it fails",
-    "dit": "un titre qui n'a que l'image sans texte perd sa place le temps du décodage : toute la vitrine passe aux affiches"
-   },
-   {
-    "id": "vitrine-une-image-4",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "one wide image a title, the next only when it fails",
-    "dit": "une image ratée ne passe plus la main à la suivante"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts"
+   "tools/aurora-speed/engine-ceiling.mjs",
+   "tools/aurora-speed/engine-speed.mts",
+   "tools/aurora-speed/engine-speed.sh",
+   "tools/aurora-speed/f4-base-speed.mts",
+   "tools/aurora-speed/f4-moteur-emballage.mjs",
+   "tools/aurora-speed/f4-reglages-speed.mts",
+   "tools/aurora-speed/f4-script-speed.mts",
+   "tools/aurora-speed/launch-in-worker.cjs"
+  ],
+  "mesures": [
+   {
+    "id": "moteur-base",
+    "banc": "tools/aurora-speed/f4-base-speed.mts",
+    "cle": "base",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "vingt ouvertures d’une base déjà à jour"
+   },
+   {
+    "id": "moteur-reglages",
+    "banc": "tools/aurora-speed/f4-reglages-speed.mts",
+    "cle": "reglages",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "les réglages de cinq lancements"
+   },
+   {
+    "id": "moteur-script",
+    "banc": "tools/aurora-speed/f4-script-speed.mts",
+    "cle": "script",
+    "avant": "--avant",
+    "attendu": "plus rapide",
+    "fois": 3,
+    "tours": 5,
+    "dit": "le script d’avant la page, cinq lancements"
+   }
   ]
  }
 }

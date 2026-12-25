@@ -1,170 +1,227 @@
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
-index 00b40007..9ffc57a9 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
-@@ -360,33 +360,23 @@ describe('DashboardHeroSlidesPresenter', () => {
+diff --git a/tools/aurora-speed/engine-ceiling.mjs b/tools/aurora-speed/engine-ceiling.mjs
+index 8f1fe216..b48f4ec9 100644
+--- a/tools/aurora-speed/engine-ceiling.mjs
++++ b/tools/aurora-speed/engine-ceiling.mjs
+@@ -1,4 +1,4 @@
+-// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times fifteen gestures of the app's
++// The engine's ceilings, judged (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts times twelve gestures of the app's
+ // own code, and a witness that runs none of it beside them in each round. A loaded machine only slows a gesture, so a median under its
+ // ceiling passes whatever the witness says; over it, a witness over its own ceiling says « machine chargée » (run again), a calm one
+ // « tombé ». A gesture that fell wins over a loaded one. Pure.
+diff --git a/tools/aurora-speed/engine-speed.mts b/tools/aurora-speed/engine-speed.mts
+index 0542696f..9c353022 100644
+--- a/tools/aurora-speed/engine-speed.mts
++++ b/tools/aurora-speed/engine-speed.mts
+@@ -1,5 +1,5 @@
+ // The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5; Hugo, 23 Dec 2026 at 12:10: « N'oublie pas de mettre des
+-// verrous, surtout sur les chiffres. »). Fifteen slownesses corrected in series 5 have no gesture of their own on a screen: their cause
++// verrous, surtout sur les chiffres. »). Twelve slownesses corrected in series 5 have no gesture of their own on a screen: their cause
+ // is locked by a jest test, this is their ceiling, in ms, on the app's own code, without a window or the network:
+ //   guide-entier     a channel's full guide decoded three times (XtreamEpgNormalizer.normalizeFullEpgItems), 807 programmes, FRANCE 4's size;
+ //   connexion-gardee five requests in a row to a portal (requestWithValidatedRedirects), each new connection answered 30 ms late;
+@@ -12,10 +12,7 @@
+ //   liens-du-guide   the links made by hand, for the 10 000 channels of a list, read three times (getEpgMappingsBatch);
+ //   sources-du-guide which guides this PC keeps something of, asked ten times, 144 000 programmes (getStoredEpgSourceUrls, window 4, 24 Dec);
+ //   liste-disque-endormi  the list of 100 downloaded films, their disk asleep (decorateDownloadItemAsync);
+-//   disque-endormi-moteur the longest the app is held for at its start, a download cut off on a disk 300 ms to wake (resetStaleDownloads);
+-//   base-a-jour      a base already up to date, opened twenty times (initDatabase, window 4, 25 Dec: too short for a whole launch to say);
+-//   reglages-ouverts the settings of five launches, their package read with them (electron-conf, launch-in-worker.cjs);
+-//   script-avant-la-page  the script five launches run before their page, main.preload.ts and all it asks for (launch-in-worker.cjs).
++//   disque-endormi-moteur the longest the app is held for at its start, a download cut off on a disk 300 ms to wake (resetStaleDownloads).
+ // The portal is this process's own, on 127.0.0.1; the database is a file in the temporary folder, removed at the end. One warm-up round
+ // first. The witness runs none of the app's code: the guide written to JSON and read back; it only tells a loaded machine from a slower
+ // app (engine-ceiling.mjs).
+@@ -26,14 +23,7 @@
+ //   ELECTRON_RUN_AS_NODE=1 TSX_TSCONFIG_PATH=tsconfig.base.json node_modules/electron/dist/electron.exe
+ //     --import ./node_modules/tsx/dist/loader.mjs tools/aurora-speed/engine-speed.mts [ceilings.json|-] [rounds] [out.json] [--avant]
+ // Exit 0 passes, 1 falls, 3 the machine is loaded (run again); without a ceilings file (« - ») it only prints the times.
+-import fs, {
+-    mkdirSync,
+-    mkdtempSync,
+-    readFileSync,
+-    rmSync,
+-    statSync,
+-    writeFileSync,
+-} from 'node:fs';
++import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import fsPromises from 'node:fs/promises';
+ import { createServer } from 'node:http';
+ import { syncBuiltinESMExports } from 'node:module';
+@@ -44,7 +34,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
+ import { MessageChannel, receiveMessageOnPort } from 'node:worker_threads';
+ import { judgeEngine } from './engine-ceiling.mjs';
+ import { median } from './import-ceiling.mjs';
+-import { launches } from './launch-in-worker.cjs';
  
-             // 5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4: TMDB's
-             // answers were asked for again at each visit.
--            // 5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4: each title
--            // decoded two wide images, ten of 33 MB for five titles, and
--            // showed one of them.
--            it('opened again, decodes at once what TMDB already answered, asking nothing: one wide image a title, the next only when it fails', async () => {
--                const { done, failed } = pending();
-+            it('opened again, decodes at once what TMDB already answered, asking nothing', async () => {
-+                const { done } = pending();
-                 tmdbEnabled.set(true);
--                const answer = (id: number, titled = true) => ({
--                    backdropUrl: titled
--                        ? `https://tmdb/titled-${id}.jpg`
--                        : null,
--                    textlessBackdropUrl: `https://tmdb/textless-${id}.jpg`,
-+                const answer = {
-+                    backdropUrl: 'https://tmdb/titled.jpg',
-+                    textlessBackdropUrl: 'https://tmdb/textless.jpg',
-                     rating: null,
-                     genres: [],
-                     overview: null,
-                     year: null,
--                });
--                tmdbAnswers.set('en-US//Film 1', answer(1));
-+                };
-+                tmdbAnswers.set('en-US//Film 1', answer);
-                 tmdbAnswers.set('en-US//Film 2', null);
--                tmdbAnswers.set('en-US//Film 4', answer(4));
--                tmdbAnswers.set('en-US//Film 5', answer(5, false));
--                const asked = () => decodeImage.mock.calls.map(([url]) => url);
-                 // Wide images of their own: the showcase keeps to them.
-                 const presenter = create(
-                     1024,
--                    filmsOwn(
--                        added([noWide(1), wide(2), wide(3), wide(4), noWide(5)])
--                    ),
-+                    filmsOwn(added([noWide(1), wide(2), wide(3)])),
-                     true
-                 );
-                 TestBed.tick();
-@@ -394,44 +384,20 @@ describe('DashboardHeroSlidesPresenter', () => {
-                 expect(
-                     getExtras.mock.calls.map(([item]) => item.title)
-                 ).toEqual(['Film 3']);
--                // In the order of the places: the first title waits for none.
--                expect(asked()).toEqual([
--                    'https://tmdb/textless-1.jpg',
-+                expect(
-+                    decodeImage.mock.calls.map(([url]) => url).sort()
-+                ).toEqual([
-                     'https://images.example.test/wide-2.jpg',
-                     'https://images.example.test/wide-3.jpg',
--                    'https://tmdb/textless-4.jpg',
--                    'https://tmdb/textless-5.jpg',
-+                    'https://tmdb/textless.jpg',
-+                    'https://tmdb/titled.jpg',
-                 ]);
--                // None decoded yet: every place kept, no poster meanwhile.
--                expect(presenter.slides()).toEqual([]);
+ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+ const url = (file: string) => pathToFileURL(resolve(ROOT, file)).href;
+@@ -104,17 +93,6 @@ const schema = await import(backend('database/schema.ts'));
+ const { closeDatabase, getDatabasePath, initDatabase } = await import(
+     backend('database/connection.ts')
+ );
+-// The app's connection a second time, for a base of its own: the first one holds the filled base the other gestures read.
+-const ownBase = await import(
+-    `${url('libs/shared/database/src/lib/connection.ts')}?a-jour`
+-);
+-const { markSchemaGeneration } = await import(
+-    url('libs/shared/database/src/lib/schema-generation.ts')
+-);
+-const { setUpSchemaUnlessWhole } = await import(
+-    url('libs/shared/database/src/lib/schema-whole.ts')
+-);
+-const { buildSync } = await import(url('node_modules/esbuild/lib/main.js'));
  
--                done['https://tmdb/textless-1.jpg']();
-+                done['https://tmdb/textless.jpg']();
-                 await settle();
-                 expect(presenter.slides()[0].backdropUrl).toBe(
--                    'https://tmdb/textless-1.jpg'
-+                    'https://tmdb/textless.jpg'
-                 );
--                expect(presenter.thumbnails()).toEqual({
--                    waiting: [1, 2, 3, 4],
--                    order: [0],
--                });
+ const args = process.argv.slice(2);
+ const AVANT = args.includes('--avant');
+@@ -676,108 +654,6 @@ async function heldAtStart(
+     }
+ }
+ 
+-// 10. A base already up to date, opened as many times as twenty launches do: once, 3 ms are won on some 12, that no ceiling can hold. Its
+-// closing is not counted.
+-const OPENINGS = 20;
+-const upToDate = join(directory, 'a-jour');
 -
--                // The provider's own next, then TMDB's with its text.
--                failed['https://tmdb/textless-4.jpg']();
--                await settle();
--                TestBed.tick();
--                failed['https://images.example.test/wide-4.jpg']();
--                await settle();
--                TestBed.tick();
--                expect(asked().slice(5)).toEqual([
--                    'https://images.example.test/wide-4.jpg',
--                    'https://tmdb/titled-4.jpg',
--                ]);
--                done['https://tmdb/titled-4.jpg']();
--                await settle();
--                expect(presenter.slides().map((s) => s.backdropUrl)).toEqual([
--                    'https://tmdb/textless-1.jpg',
--                    'https://tmdb/titled-4.jpg',
--                ]);
-             });
- 
-             it('leaves the home page showing its wide images at once', () => {
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
-index 9508447d..9502e0b6 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
-@@ -310,14 +310,13 @@ export class DashboardHeroSlidesPresenter {
-         });
- 
-         if (this.decodeFirst) {
--            // Each place's best wide image that has not failed, decoded
--            // apart, and that one only; a failed one hands the decode to the
--            // next (#11). Each title decoded two, and showed one of them.
-+            // Each place's first wide image that has not failed, decoded
-+            // apart; a failed one hands the decode to the next (#11).
-             effect(() => {
-                 const failed = this.failedImages();
-                 const urls = this.sources()
-                     .map((source) =>
--                        this.wideImages(
-+                        this.wideCandidates(
-                             source.item,
-                             this.extrasFor(source.item)
-                         ).find((url) => !failed[url])
-@@ -350,14 +349,9 @@ export class DashboardHeroSlidesPresenter {
-         });
-     }
- 
--    /**
--     * The home page shows a wide image at once, and switches to the one with
--     * no text when it is decoded. Films and Series ask for it in the order
--     * of their places (the constructor's effect).
--     */
-     private prepareTextless(extras: DashboardHeroTmdbExtras | null): void {
-         const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
--        if (textless && !this.decodeFirst) {
-+        if (textless) {
-             this.images.prepare(textless);
-         }
-     }
-@@ -429,7 +423,7 @@ export class DashboardHeroSlidesPresenter {
-             return 'ready';
-         }
-         const failed = this.failedImages();
--        const urls = this.wideImages(item, extras);
-+        const urls = this.wideCandidates(item, extras);
-         // Its wide image still decoding apart, or TMDB yet to answer: it
-         // keeps its place, off screen.
-         if (
-@@ -439,21 +433,13 @@ export class DashboardHeroSlidesPresenter {
-         ) {
-             return 'pending';
-         }
--        return urls.length > 0 && urls.every((url) => failed[url])
-+        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-+        const known = textless ? [textless, ...urls] : urls;
-+        return known.length > 0 && known.every((url) => failed[url])
-             ? 'broken'
-             : 'none';
-     }
- 
--    /** Every wide image of a title, in Hugo's order: the one with no text first. */
--    private wideImages(
--        item: PortalActivityItem,
--        extras: DashboardHeroTmdbExtras | null
--    ): string[] {
--        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
--        const others = this.wideCandidates(item, extras);
--        return textless ? [textless, ...others] : others;
+-/** `setUpAgain`: every table and every migration run again, as each launch did until 24 Dec 2026. */
+-async function openUpToDate(
+-    setUpAgain: boolean,
+-    openings = OPENINGS
+-): Promise<number> {
+-    const { createTables, runMigrations } =
+-        ownBase.__databaseConnectionTestHooks;
+-    let spent = 0;
+-    process.env.IPTVNATOR_E2E_DATA_DIR = upToDate;
+-    try {
+-        for (let at = 0; at < openings; at += 1) {
+-            spent += await timed(async () => {
+-                if (!setUpAgain) return ownBase.initDatabase();
+-                const { $client } = await ownBase.initDatabase({
+-                    skipTableCreation: true,
+-                });
+-                createTables($client);
+-                runMigrations($client);
+-                markSchemaGeneration($client);
+-            });
+-            const { $client } = await ownBase.getDatabase();
+-            setUpSchemaUnlessWhole($client, () => {
+-                throw new Error('the base is not up to date: nothing measured');
+-            });
+-            ownBase.closeDatabase();
+-        }
+-        return spent;
+-    } finally {
+-        process.env.IPTVNATOR_E2E_DATA_DIR = directory;
 -    }
+-}
 -
-     /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
-     private wideCandidates(
-         item: PortalActivityItem,
+-// 11 and 12. What a launch reads before its window and before its page, each time in a new worker: five launches, for the old way to pass
+-// far over the 20 ms a ceiling leaves at least.
+-const LAUNCHES = 5;
+-const settingsFolder = join(directory, 'reglages');
+-const SETTING = 'STARTUP_WINDOW_MODE';
+-const settingsOpened = (validator: boolean): Promise<number> =>
+-    launches(
+-        'settings',
+-        {
+-            from: resolve(ROOT, 'package.json'),
+-            folder: settingsFolder,
+-            key: SETTING,
+-            validator,
+-        },
+-        LAUNCHES
+-    );
+-
+-/** main.preload.ts and all it asks for, in one file; `first`: what it asked for before, every file of it kept. */
+-function assemblePreload(name: string, first = ''): string {
+-    const outfile = join(directory, name);
+-    buildSync({
+-        stdin: {
+-            contents: `${first}import './main.preload';`,
+-            resolveDir: resolve(ROOT, 'apps/electron-backend/src/app/api'),
+-            loader: 'ts',
+-        },
+-        bundle: true,
+-        external: ['electron'],
+-        format: 'cjs',
+-        // The list says « no side effects »: esbuild would leave out what the old script, assembled by webpack, carried.
+-        ignoreAnnotations: true,
+-        logLevel: 'error',
+-        outfile,
+-        platform: 'node',
+-        target: 'es2022',
+-        treeShaking: false,
+-        tsconfig: resolve(ROOT, 'tsconfig.base.json'),
+-    });
+-    return outfile;
+-}
+-const preload = assemblePreload('preload.js');
+-// Until 24 Dec 2026: a few constants taken from the whole common list, and its 149 files came with them.
+-const preloadWithAll = assemblePreload(
+-    'preload-avant.js',
+-    "import '@iptvnator/shared/interfaces';"
+-);
+-// Both came out alike once, the list left out: nothing was won, and nothing said why.
+-if (statSync(preloadWithAll).size < 2 * statSync(preload).size)
+-    throw new Error('the old script lost its list: nothing measured');
+-
+-/** What the last launch left: a base up to date, a file of settings. */
+-async function lastLaunch(): Promise<void> {
+-    mkdirSync(settingsFolder);
+-    writeFileSync(
+-        join(settingsFolder, 'config.json'),
+-        JSON.stringify({
+-            [SETTING]: 'maximized',
+-            WINDOW_BOUNDS: { x: 0, y: 0, width: 1920, height: 1040 },
+-        })
+-    );
+-    if (ownBase.isDatabaseOpen())
+-        throw new Error('the filled base and the one up to date are the same');
+-    await openUpToDate(false, 1);
+-}
+-
+ function witness(): void {
+     for (let at = 0; at < 20; at += 1)
+         if (
+@@ -796,7 +672,6 @@ const keep = (times: Times, name: string, ms: number, timing: boolean) => {
+ };
+ try {
+     const db = await openFilled();
+-    await lastLaunch();
+     const gestures = [
+         {
+             name: 'guide-entier',
+@@ -952,22 +827,6 @@ try {
+             now: () => heldAtStart(db.$client, true),
+             before: () => heldAtStart(db.$client, false),
+         },
+-        {
+-            name: 'base-a-jour',
+-            now: () => openUpToDate(false),
+-            before: () => openUpToDate(true),
+-        },
+-        {
+-            name: 'reglages-ouverts',
+-            now: () => settingsOpened(false),
+-            before: () => settingsOpened(true),
+-        },
+-        {
+-            name: 'script-avant-la-page',
+-            now: () => launches('preload', { file: preload }, LAUNCHES),
+-            before: () =>
+-                launches('preload', { file: preloadWithAll }, LAUNCHES),
+-        },
+     ];
+     for (let round = -1; round < ROUNDS; round += 1) {
+         const timing = round >= 0; // the first one warms up
+diff --git a/tools/aurora-speed/engine-speed.sh b/tools/aurora-speed/engine-speed.sh
+index f76cd2ad..35f71b78 100644
+--- a/tools/aurora-speed/engine-speed.sh
++++ b/tools/aurora-speed/engine-speed.sh
+@@ -1,6 +1,6 @@
+ #!/usr/bin/env bash
+ # The engine's speed locks (window 5, 23 Dec 2026, 5-PLAFONDS-DU-MOTEUR-F5): engine-speed.mts in this copy's Electron as node
+-# (better-sqlite3 is built for Electron), fifteen gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
++# (better-sqlite3 is built for Electron), twelve gestures of the app's own code judged on engine-ceilings-f5.json with a witness timed
+ # beside them, round by round. No window, no Aurora.exe, nothing asked of the network: a portal of this PC, a database file in the
+ # temporary folder, removed at the end. Refuses while Hugo plays (hugo-joue.sh) and says so when he started meanwhile. One heavy
+ # command at a time.
