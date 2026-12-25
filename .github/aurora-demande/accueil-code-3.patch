@@ -1,9 +1,0 @@
-diff --git a/libs/workspace/shell/feature/src/index.ts b/libs/workspace/shell/feature/src/index.ts
-index d9d531ea..8cbc83be 100644
---- a/libs/workspace/shell/feature/src/index.ts
-+++ b/libs/workspace/shell/feature/src/index.ts
-@@ -2,3 +2,4 @@
- // named here loads before the home page can draw. The accounts' page has its
- // own path, @iptvnator/workspace/shell/feature/sources.
- export * from './lib/workspace-shell/workspace-shell.component';
-+export * from './lib/workspace-sources/workspace-sources.component';

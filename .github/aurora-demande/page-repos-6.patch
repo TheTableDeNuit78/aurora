@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 20dad5f7..782fa34b 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -182,7 +182,6 @@ export async function rehearseGrid(
+     const clicks = injector.get(Router).events.subscribe((event) => {
+         if (event instanceof NavigationStart) {
+             clicked = true;
+-            box.remove();
+         }
+     });
+     try {
