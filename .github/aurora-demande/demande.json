@@ -1,7 +1,8 @@
 {
- "source": "361716592894acd694388ef0f44acd0842eba361",
+ "source": "018533750a7dde555d44ec0de74a6967caba436f",
  "lots": [
   "commit",
+  "run-speed-locks.test.cjs",
   "fausses.cjs"
  ],
  "base": "ee832c9f3ca316578649ca5e38fc24c3d521e8d1",
@@ -10,49 +11,37 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
    "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "gestes-lecteur-1",
+    "id": "bon-dossier-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs",
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "with --parties, only the parts asked for run",
-    "dit": "la partie du lecteur ne cherche plus ses plafonds"
+    "tombe": "the launch with the phone's server",
+    "dit": "le serveur s’active dans un fichier que l’app ne lit pas (le défaut du 25 déc.)"
    },
    {
-    "id": "gestes-lecteur-2",
+    "id": "bon-dossier-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs",
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "every part tells its passes the ceilings it is judged on",
-    "dit": "les passages du lecteur ne savent plus sur quels plafonds ils sont jugés"
+    "tombe": "the launch with the phone's server",
+    "dit": "l’app range ses réglages ailleurs, et l’outil ne suit pas"
    },
    {
-    "id": "gestes-lecteur-3",
+    "id": "bon-dossier-3",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs",
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "today's ceilings are the ones posed then",
-    "dit": "la fiche entière, complète, repasse au-dessus de son plafond d’avant"
-   },
-   {
-    "id": "gestes-lecteur-4",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs",
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "today's ceilings are the ones posed then",
-    "dit": "la 1re image de la fiche entière repasse au-dessus de son plafond d’avant"
+    "tombe": "the launch with the phone's server",
+    "dit": "une adresse de partage reste : le serveur écoute sur le réseau"
    }
   ],
   "formes": [
-   "tools/aurora-speed/lecteur-ceilings-f5.json"
+   "tools/aurora-speed/phone-server-on.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }
