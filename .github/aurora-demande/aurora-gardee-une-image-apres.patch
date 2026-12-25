@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/app/intro/intro-gate.ts b/apps/web/src/app/intro/intro-gate.ts
+index e6d0b7b..0372e18 100644
+--- a/apps/web/src/app/intro/intro-gate.ts
++++ b/apps/web/src/app/intro/intro-gate.ts
+@@ -51,7 +51,6 @@ export async function dropSplash(
+     const drop = () => win.document.getElementById('initial-splash')?.remove();
+     if (win.electron) {
+         await intro;
+-        if (win.document.querySelector('.aurora-intro')) return drop();
+     }
+     win.requestAnimationFrame(drop);
+ }
