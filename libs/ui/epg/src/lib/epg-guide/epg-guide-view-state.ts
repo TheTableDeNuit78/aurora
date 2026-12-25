@@ -33,7 +33,6 @@ import { EpgGuideChannel } from './epg-guide-source';
 
 /** How often the guide re-reads the clock; drives "on now" and the now-line. */
 const CLOCK_TICK_MS = 60_000;
-const minuteOf = (ms: number) => Math.floor(ms / CLOCK_TICK_MS);
 
 /**
  * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the field's channel filter, through
@@ -151,7 +150,7 @@ export class EpgGuideViewState {
         this.nowMs.set(Date.now())
     );
 
-    constructor(private readonly rememberCoverageFilter = true) {
+    constructor(rememberCoverageFilter = true) {
         this.onlyWithEpg = signal(
             rememberCoverageFilter && this.preferences.onlyWithEpg
         );
@@ -218,17 +217,8 @@ export class EpgGuideViewState {
     goToToday(): boolean {
         const before = this.dayKey();
         this.dayKey.set(getTodayEpgDateKey());
-        const now = Date.now();
-        // The same minute shows the same hours, and would draw each row again.
-        if (minuteOf(now) !== minuteOf(this.nowMs())) this.nowMs.set(now);
+        this.nowMs.set(Date.now());
         return this.dayKey() !== before;
-    }
-
-    /** What a new guide opens on: today, every channel. */
-    openAnew(): void {
-        this.goToToday();
-        this.filter.set('');
-        if (!this.rememberCoverageFilter) this.onlyWithEpg.set(false);
     }
 
     /** Idea 57: select a programme's day; says where it starts on the lane. */

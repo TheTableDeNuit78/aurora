@@ -1,84 +1,41 @@
 {
- "source": "1330d14bd2be782bbb4f4d6d5bd87bc3a4684880",
+ "source": "e0640856791ff335d4baa9071c5afc1991e89ee3",
  "lots": [
   "commit",
-  "epg-guide-kept.spec.ts",
-  "guide-garde-seul.json"
+  "main-window-first-show.spec.ts",
+  "tout.json"
  ],
- "base": "2b80dc327c25605ab4fd66aca2605b493a65727e",
+ "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
+   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "guide-garde-jete",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "le Guide fermé est encore jeté, et rebâti à chaque ouverture"
-   },
-   {
-    "id": "guide-garde-voisines",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "les dix-huit lignes voisines reviennent dans la page avec celles de l’écran"
-   },
-   {
-    "id": "guide-garde-fenetre",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "la fenêtre changée de taille, le Guide fermé garde les premières lignes de la liste, et celles de l’écran sont refaites à la réouverture"
-   },
-   {
-    "id": "guide-garde-place",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "la liste rouverte n’est pas remise à sa place"
-   },
-   {
-    "id": "guide-garde-touches",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "takes no key and asks for nothing once closed, and only its own channel closes it",
-    "dit": "un Guide fermé prend encore les touches"
-   },
-   {
-    "id": "guide-garde-referme",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "takes no key and asks for nothing once closed, and only its own channel closes it",
-    "dit": "une chaîne demandée avant la fermeture referme le Guide rouvert"
-   },
-   {
-    "id": "guide-garde-logo",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "asks again for a logo that failed, as a new guide does",
-    "dit": "un logo raté reste en lettres d’une ouverture à l’autre"
-   },
-   {
-    "id": "guide-garde-menu",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "is kept for one account, and never under a menu of its own",
-    "dit": "un menu du Guide reste seul à l’écran après la fermeture"
-   }
-  ],
+  "fausses": [],
   "formes": []
  }
 }

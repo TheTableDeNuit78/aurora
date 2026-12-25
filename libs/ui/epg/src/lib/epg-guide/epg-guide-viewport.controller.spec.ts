@@ -103,7 +103,6 @@ function harness(rowCount = 100): Harness {
         renderedRangeStream: renderedRange$.asObservable(),
         elementScrolled: () => scrolled$.asObservable(),
         measureScrollOffset: jest.fn(() => 0),
-        getViewportSize: () => element.clientHeight,
         scrollToIndex,
         setRenderedRange,
         setRenderedContentOffset: jest.fn(),

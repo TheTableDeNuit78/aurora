@@ -410,31 +410,6 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             await expect(dialog).toHaveCount(0);
             await dock.getByRole('button', { name: 'Expand player' }).click();
             await expect(dockTitle).toHaveCSS('font-size', '44px');
-
-            // 5-GUIDE-ROUVRIR-PLEIN-F5: left far down its list, closed, then
-            // opened again after another channel: on that one, at now.
-            await guide
-                .locator('.epg-guide__viewport')
-                .evaluate((list) => list.scrollTo(4_000, 3_000));
-            await dock.getByRole('button', { name: /^Close guide/ }).click();
-            await expect(guide).toHaveCount(0);
-            await page
-                .locator('app-portal-channels-list')
-                .getByText(otherName, { exact: true })
-                .first()
-                .click();
-            await shortcut.click();
-            await expect(cellOf(otherName)).toHaveAttribute(
-                'aria-pressed',
-                'true'
-            );
-            await expect(cellOf(otherName)).toBeInViewport();
-            await expect(
-                guide.locator('.epg-guide__now-line')
-            ).toBeInViewport();
-            await expect(
-                other.locator('.epg-guide-row__block.is-now').first()
-            ).toBeInViewport();
         } finally {
             await closeElectronApp(app);
         }
