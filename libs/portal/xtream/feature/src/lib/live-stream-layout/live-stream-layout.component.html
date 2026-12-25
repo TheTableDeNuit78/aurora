@@ -385,9 +385,6 @@
                         (versionMenuRequested)="
                             versionMenu.open($any($event.item), $event.button)
                         "
-                        (cardMenuRequested)="
-                            channelHiding.openMenu($event, channelMenu)
-                        "
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         [tilesPassing]="liveTileEpg.onPassing"
@@ -407,11 +404,6 @@
                     <app-live-version-menu
                         #versionMenu
                         (chosen)="chooseLiveVersion($event)"
-                    />
-                    <app-channel-context-menu
-                        #channelMenu
-                        [showHide]="true"
-                        (hideChannel)="channelHiding.hideAsked()"
                     />
                 </div>
             }

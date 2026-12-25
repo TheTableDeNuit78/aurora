@@ -1,12 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
-import { Subject } from 'rxjs';
-import {
-    EpgQueueService,
-    HIDDEN_TITLES_STORAGE_KEY,
-    XtreamHiddenTitlesService,
-} from '@iptvnator/portal/xtream/data-access';
+import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import { EpgItem } from '@iptvnator/shared/interfaces';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
@@ -130,72 +124,6 @@ describe("LiveStreamLayoutComponent — the programme under Direct's tiles", () 
         expect(
             fixture.debugElement.query(By.directive(StubWebPlayerViewComponent))
         ).not.toBeNull();
-        fixture.destroy();
-    });
-
-    // C704 A (Hugo, 25 Dec 2026 at 21:51): « Masquer cette chaîne ».
-    it('hides the channel of a tile, with all its versions, from its right click, and « Annuler » gives it back; a section title keeps the system’s menu', async () => {
-        localStorage.removeItem(HIDDEN_TITLES_STORAGE_KEY);
-        const undo = new Subject<void>();
-        const toast = jest
-            .spyOn(TestBed.inject(MatSnackBar), 'openFromComponent')
-            .mockReturnValue({ onAction: () => undo } as never);
-        const hidden = TestBed.inject(XtreamHiddenTitlesService);
-        const channel = {
-            xtream_id: 7,
-            title: 'FR - FRANCE 2 FHD ◉',
-            category_id: '7',
-        };
-        xtreamStore.selectedItem.set(null);
-        xtreamStore.selectedCategoryId.set(null);
-        emptyList.set([channel]);
-        const fixture = TestBed.createComponent(LiveStreamLayoutComponent);
-        fixture.detectChanges();
-        const grid = fixture.debugElement.query(
-            By.directive(StubGridListComponent)
-        ).componentInstance as StubGridListComponent;
-        const rightClick = async (item: object) => {
-            const event = new MouseEvent('contextmenu', { cancelable: true });
-            grid.cardMenuRequested.emit({
-                item,
-                clientX: 144,
-                clientY: 188,
-                event,
-            });
-            await Promise.resolve();
-            fixture.detectChanges();
-            return {
-                taken: event.defaultPrevented,
-                hide: document.querySelector<HTMLElement>(
-                    '.cdk-overlay-container [data-testid="channel-hide"]'
-                ),
-            };
-        };
-
-        expect(
-            await rightClick({ xtream_id: 8, title: '##### FRANCE #####' })
-        ).toEqual({ taken: false, hide: null });
-
-        const { taken, hide } = await rightClick(channel);
-        expect(taken).toBe(true);
-        const anchor = fixture.nativeElement.querySelector(
-            '.channel-context-menu-anchor'
-        ) as HTMLElement;
-        expect([anchor.style.left, anchor.style.top]).toEqual([
-            '144px',
-            '188px',
-        ]);
-        hide?.click();
-        expect(hidden.titles()).toEqual([
-            { type: 'live', name: 'FR - FRANCE 2' },
-        ]);
-        expect(toast.mock.lastCall?.[1]).toMatchObject({
-            data: { name: 'FR - FRANCE 2' },
-            duration: 6000,
-        });
-
-        undo.next();
-        expect(hidden.titles()).toEqual([]);
         fixture.destroy();
     });
 

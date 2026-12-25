@@ -1,52 +1,59 @@
 {
- "source": "a8228cbbae8a072bc8728ab6f12dbd0edffdb239",
+ "source": "5d189cf7f53e588e510053adbd4e1d5308afb222",
  "lots": [
   "commit",
-  "channel-context-menu.component.spec.ts",
-  "ecran.json"
+  "portal-detail-shell.component.spec.ts",
+  "fausses-2.cjs",
+  "ecran-2.json"
  ],
- "base": "6a84c978c6b520c506a3303a1de690aec8639d63",
+ "base": "361c20c36624206176a2e874faa1c32491add2d5",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "captures": "apres",
    "images": [
-    "menu-bord-tuile.png",
-    "menu-bord-ligne.png"
+    "mes-fichiers-fiche.png",
+    "mes-fichiers-fiche-mieux.png"
    ]
   }
  ],
- "fausses": [
-  {
-   "id": "ecran-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "captures": "avant",
-   "images": [
-    "menu-bord-tuile.png",
-    "menu-bord-ligne.png"
-   ],
-   "nom": "L’APP D’AVANT : le menu d’une chaîne retourné par Material",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
-    "de": 160,
-    "a": 162
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "lisere-fiche-2-1",
+    "specs": [
+     "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts"
+    ],
+    "tombe": "rings a sheet opened by a page load, touched while it waited: false",
+    "dit": "un doigt posé pendant l’attente remet le contour"
+   },
+   {
+    "id": "lisere-fiche-2-2",
+    "specs": [
+     "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts"
+    ],
+    "tombe": "rings a sheet opened by a page load, nothing touched: false",
+    "dit": "la page rechargée sur sa fiche garde son contour"
+   },
+   {
+    "id": "lisere-fiche-2-3",
+    "specs": [
+     "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts"
+    ],
+    "tombe": "rings a sheet opened by a key: true",
+    "dit": "une fiche ouverte au clavier perd son contour"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts"
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.spec.ts",
+   "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts"
   ]
  }
 }

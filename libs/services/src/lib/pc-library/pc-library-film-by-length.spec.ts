@@ -8,7 +8,7 @@ import {
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
 import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
 import { PcLibraryFilmByLength } from './pc-library-film-by-length';
-import { pcLibraryKinOf } from './pc-library-title-kin';
+import { pcLibraryKinOf, pcLibraryMayBe } from './pc-library-title-kin';
 
 interface Film {
     readonly id: number;
@@ -16,6 +16,7 @@ interface Film {
     readonly original_title?: string;
     readonly release_date?: string;
     readonly runtime?: number;
+    readonly belongs_to_collection?: { readonly name: string };
 }
 
 describe('pcLibraryKinOf', () => {
@@ -93,6 +94,70 @@ describe('pcLibraryKinOf', () => {
     });
 });
 
+describe('pcLibraryMayBe', () => {
+    /** The years of the films a file may be, in a saga whose films are given. */
+    const saga = (
+        name: string,
+        ...films: [title: string, year: number, original?: string][]
+    ) => {
+        const mayBe = pcLibraryMayBe(
+            films.map(([title, year, original_title]) => ({
+                original_title,
+                release_date: `${year}-06-01`,
+                title,
+            })),
+            `${name} - Saga`
+        );
+        return (title: string, year?: number) =>
+            mayBe({ title, year }).map(({ release_date }) =>
+                Number(release_date.slice(0, 4))
+            );
+    };
+
+    it('doubts the film of that name or number, else every film the file may be', () => {
+        const saw = saga(
+            'Saw',
+            ['Saw', 2004],
+            ['Saw II', 2005],
+            ['Saw 3D : Chapitre final', 2010, 'Saw 3D']
+        );
+        expect(saw('Saw')).toEqual([2004]);
+        expect(saw('Saw 1')).toEqual([2004]);
+        expect(saw('Saw 2')).toEqual([2005]);
+        expect(saw('Chainsaw')).toEqual([]);
+
+        const starWars = saga(
+            'Star Wars',
+            ['La Guerre des étoiles', 1977, 'Star Wars'],
+            ["L'Empire contre-attaque", 1980, 'The Empire Strikes Back'],
+            ['Star Wars, épisode I - La Menace fantôme', 1999],
+            ["Star Wars, épisode II - L'Attaque des clones", 2002]
+        );
+        expect(starWars('Star Wars 1')).toEqual([1977, 1999]);
+        expect(starWars('Star Wars Episode II')).toEqual([2002]);
+        expect(starWars("Star Wars 5 L'Empire contre-attaque")).toEqual([1980]);
+
+        // The saga's name alone, or a part of it.
+        const jones = saga(
+            'Indiana Jones',
+            ["Les Aventuriers de l'arche perdue", 1981],
+            ['Indiana Jones et le Temple maudit', 1984]
+        );
+        expect(jones('Indiana Jones 1')).toEqual([1981, 1984]);
+        const narnia = saga(
+            'Le Monde de Narnia',
+            ['Le Monde de Narnia : Le Lion', 2005],
+            ['Le Monde de Narnia, chapitre 2 : Le Prince Caspian', 2008],
+            ["Le Monde de Narnia : L'Odyssée", 2010]
+        );
+        expect(narnia('Narnia 1')).toEqual([2005, 2010]);
+
+        const bond = saga('James Bond', ['Casino Royale', 2006]);
+        expect(bond('James Bond Casino Royale')).toEqual([2006]);
+        expect(bond('James Bond Casino Royale', 1967)).toEqual([]);
+    });
+});
+
 describe('PcLibraryFilmByLength', () => {
     const searchMovie = jest.fn();
     const getDetailsForMatch = jest.fn();
@@ -154,7 +219,7 @@ describe('PcLibraryFilmByLength', () => {
             [
                 {
                     language: 'fr-FR',
-                    lookupKey: 'title:rambo 4|year:|length:5460|v5',
+                    lookupKey: 'title:rambo 4|year:|length:5460|v6',
                     mediaType: 'movie',
                     payload: null,
                     tmdbId: 1,
@@ -198,7 +263,7 @@ describe('PcLibraryFilmByLength', () => {
         expect(await find('Aliens', 140.1)).toBeNull();
         expect(await find('Aliens', 147, 1986)).toBe(1);
         expect(get.mock.lastCall?.[1]).toBe(
-            'title:aliens|year:1986|length:8820|v5'
+            'title:aliens|year:1986|length:8820|v6'
         );
         expect(await find('Aliens', 147.1, 1986)).toBeNull();
         // Never asked with its year: TMDB would hide the film of the year before.
@@ -206,6 +271,107 @@ describe('PcLibraryFilmByLength', () => {
             Array(5).fill(null)
         );
     });
+
+    it('takes the only film whose name the file says whole, whatever its length', async () => {
+        const saga = { belongs_to_collection: { name: 'Star Wars - Saga' } };
+        const empire = {
+            ...saga,
+            id: 1891,
+            title: "L'Empire contre-attaque",
+            original_title: 'The Empire Strikes Back',
+            release_date: '1980-05-20',
+            runtime: 124,
+        };
+        proposes(
+            { id: 1, title: 'Star Wars', runtime: 127 },
+            empire,
+            {
+                ...saga,
+                id: 1893,
+                title: 'Star Wars, épisode I - La Menace fantôme',
+                original_title: 'Star Wars: Episode I - The Phantom Menace',
+                release_date: '1999-05-19',
+                runtime: 133,
+            },
+            {
+                ...saga,
+                id: 1894,
+                title: "Star Wars, épisode II - L'Attaque des clones",
+                original_title: 'Star Wars: Episode II - Attack of the Clones',
+                release_date: '2002-05-15',
+                runtime: 132,
+            }
+        );
+        const file = 'Star Wars L Empire Contre Attaque';
+
+        // Hugo's three files: 11, 22 and 28 seconds past what a length allows.
+        expect(await find('Star Wars La Menace Fantome', 8171 / 60)).toBe(1893);
+        expect(await find(file, 7642 / 60)).toBe(1891);
+        expect(
+            await find('Star Wars L Attaque Des Clones', 8548 / 60, 2001)
+        ).toBe(1894);
+        expect(
+            await find('Star Wars Episode 1 La Menace Fantome', 8171 / 60)
+        ).toBe(1893);
+
+        proposes({
+            ...empire,
+            belongs_to_collection: { name: 'Star Wars Collection' },
+        });
+        expect(await find('Star Wars The Empire Strikes Back', 200)).toBe(1891);
+
+        // Two said whole: the length tells them apart.
+        proposes(empire, {
+            ...saga,
+            id: 2,
+            title: "Star Wars, épisode V - L'Empire contre-attaque",
+            runtime: 128,
+        });
+        expect(await find(file, 129)).toBe(2);
+        expect(await find(file, 200)).toBeNull();
+
+        // So does it for a namesake the saga does not hold.
+        const royale = { title: 'Casino Royale' };
+        proposes(
+            {
+                ...royale,
+                belongs_to_collection: { name: 'James Bond - Saga' },
+                id: 36557,
+                runtime: 144,
+            },
+            { ...royale, id: 12208, runtime: 131 }
+        );
+        expect(await find('James Bond Casino Royale', 131)).toBe(12208);
+        expect(await find('James Bond Casino Royale', 144)).toBe(36557);
+        expect(await find('James Bond Casino Royale', 200)).toBeNull();
+    });
+
+    it.each([
+        // In no saga, or in another one.
+        ['Star Wars L Empire Contre Attaque', "L'Empire contre-attaque", ''],
+        [
+            'Star Wars L Empire Contre Attaque',
+            "L'Empire contre-attaque",
+            'Indiana Jones - Saga',
+        ],
+        // Other words than the saga's and the film's.
+        ['Marvel Black Panther', 'Black Panther', 'Black Panther - Saga'],
+        // A number that is a word of the name, or all that tells the film.
+        ['Les Fantastiques', 'Les 4 Fantastiques', 'Les 4 Fantastiques - Saga'],
+        ['Insidious', 'Insidious : Chapitre 3', 'Insidious - Saga'],
+    ])(
+        'holds « %s » to the length of « %s », in « %s »',
+        async (file, title, name) => {
+            proposes({
+                belongs_to_collection: { name },
+                id: 1,
+                runtime: 100,
+                title,
+            });
+            expect(await find(file, 100)).toBe(1);
+            expect(await find(file, 110)).toBeNull();
+        }
+    );
 
     it("tells a saga's first film from a later one as long: the oldest, if it is the nearest", async () => {
         const halloween = { title: 'Halloween' };
@@ -277,7 +443,7 @@ describe('PcLibraryFilmByLength', () => {
 
         expect(get.mock.calls[0]).toEqual([
             'movie',
-            'title:rambo 4|year:|length:5460|v5',
+            'title:rambo 4|year:|length:5460|v6',
             'fr-FR',
         ]);
         expect(isFresh.mock.calls.map(([, kept]) => kept)).toEqual([

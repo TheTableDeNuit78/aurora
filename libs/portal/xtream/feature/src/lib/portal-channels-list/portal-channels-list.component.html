@@ -52,9 +52,7 @@
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
                 [showProgramInfoButton]="true"
-                [showDetailsContextMenu]="
-                    supportsEpgMapping || channelHiding.canHide(item)
-                "
+                [showDetailsContextMenu]="supportsEpgMapping"
                 [isFavorite]="isFavoriteShown(item)"
                 [version]="versionOf(item)"
                 (versionClicked)="versionMenu.open(item, $event)"
@@ -71,10 +69,8 @@
         />
 
         <app-channel-context-menu
-            [showMapEpg]="supportsEpgMapping"
-            [showHide]="channelHiding.canHide(contextMenuChannel())"
+            [showMapEpg]="true"
             (mapEpg)="openEpgMapping()"
-            (hideChannel)="channelHiding.hide(contextMenuChannel())"
         />
     } @else {
         <div class="empty-search-state">

@@ -80,8 +80,6 @@ export class StubGridListComponent {
         null
     );
     readonly versionMenuRequested = output<unknown>();
-    /** A tile's right click (C704 A). */
-    readonly cardMenuRequested = output<unknown>();
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
     readonly retryLoadMore = output<void>();

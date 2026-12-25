@@ -25,7 +25,6 @@ import {
     liveChannelKey,
     liveLines as linesOfChannels,
     type XtreamLiveLines,
-    XtreamHiddenTitlesService,
     XtreamLiveVersionsService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -203,36 +202,6 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.remoteChannels()).toEqual([second, event, sport, first]);
         service.capture(first, undefined, 'preserve');
         expect(service.remoteChannels()).toEqual([second, event, first]);
-    });
-
-    it('skips a channel he hid, the one that plays keeping its place until ⏭ leaves it (C704 A)', () => {
-        const hd = { xtream_id: 11, category_id: '10', title: 'FR - TF1 HD' };
-        const fhd = { xtream_id: 12, category_id: '10', title: 'FR - TF1 FHD' };
-        const hiding = TestBed.inject(XtreamHiddenTitlesService);
-        liveStreams.set([first, hd, fhd, second, other]);
-        service.capture(hd);
-        const tf1 = hiding.hide('live', 'FR - TF1 FHD');
-        try {
-            // It plays on: ⏮ ⏭ go from it to its neighbours, never to its
-            // other version, and no list has it to be shown in.
-            expect(service.remoteChannels()).toEqual([first, hd, second]);
-            selectedCategoryId.set(20);
-            expect(service.canReveal()).toBe(false);
-            service.capture(second, undefined, 'preserve');
-            expect(service.remoteChannels()).toEqual([first, second]);
-            expect(service.canReveal()).toBe(true);
-
-            // Opened from the History, it is there; from another, it is not.
-            expect(service.channelsForAutoOpen(hd)).toEqual([
-                first,
-                hd,
-                second,
-            ]);
-            expect(service.channelsForAutoOpen(first)).toEqual([first, second]);
-        } finally {
-            hiding.unhide(tf1 as NonNullable<typeof tf1>);
-        }
-        expect(service.remoteChannels()).toEqual([first, hd, fhd, second]);
     });
 
     it('lists the dotted capital İ for a lower-case route query, like the sidebar (issue #609)', () => {

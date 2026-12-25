@@ -35,8 +35,13 @@
                     'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE_NAMED'
                         | translate: { size: sizeText(file.sizeBytes) }
                 }}</app-meta-chip>
+                @if (quality(); as itsQuality) {
+                    <app-meta-chip data-testid="pc-library-quality">{{
+                        itsQuality
+                    }}</app-meta-chip>
+                }
             }
-            @if (shown.year; as year) {
+            @if (tmdb()?.year ?? shown.year; as year) {
                 <app-meta-chip>{{ year }}</app-meta-chip>
             }
             @if (durationLabel(); as duration) {
@@ -104,6 +109,26 @@
                     [sections]="filmMenu()"
                     (selected)="run($event, file)"
                 />
+                <!-- Last: it comes later, and moves no button. -->
+                @if (better(); as found) {
+                    <app-detail-action-button
+                        class="pc-library-sheet__better"
+                        variant="secondary"
+                        icon="auto_awesome"
+                        testId="pc-library-better"
+                        [label]="
+                            (found.stated
+                                ? 'DOWNLOADS.PC_FILE_SHEET.BETTER_STATED'
+                                : 'DOWNLOADS.PC_FILE_SHEET.BETTER_ANNOUNCED'
+                            ) | translate: { quality: found.quality }
+                        "
+                        [tooltip]="
+                            'DOWNLOADS.PC_FILE_SHEET.BETTER_HINT'
+                                | translate: { file: quality() }
+                        "
+                        (pressed)="openBetter(found)"
+                    />
+                }
             }
         </ng-template>
 
@@ -336,6 +361,9 @@
         }
 
         <div detail-extras>
+            @if (shown.kind === 'film') {
+                <app-pc-library-saga-row [filmKey]="shown.key" />
+            }
             <!-- No actor page without an account: the people stay plain
                  entries. -->
             <app-cast-crew-row [cast]="castMembers()" [interactive]="false" />

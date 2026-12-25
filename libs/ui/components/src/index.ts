@@ -52,7 +52,6 @@ export * from './lib/watched-badge/watched-badge.component';
 export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
 export * from './lib/channel-scroll-focus/detour-scroll';
 export * from './lib/scroll-position/create-scroll-position-preserver';
-export * from './lib/menu-at-pointer/menu-at-pointer';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
 export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';
 export * from './lib/sheet-prefetch/sheet-prefetch.directive';

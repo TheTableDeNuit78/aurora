@@ -40,6 +40,12 @@
     }
 }
 
+// On the phone, four rounds to a row, each its name under it: this name is
+// long, and the row has two places left after « Vu » and « ⋯ ».
+.pc-library-sheet__better {
+    grid-column: span 2;
+}
+
 // On the phone, a file only Windows reads: its row starts nothing.
 .pc-library-sheet__episode--unread,
 .pc-library-sheet__episode--unread .offline-detail__episode-title {
