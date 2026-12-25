@@ -1,56 +1,54 @@
 {
- "source": "2bf5757f8dc6b657b85f82196246cf5776fe6fbb",
+ "source": "4e19f0c701d896df0edddf0fbe2864f99039ff97",
  "lots": [
   "commit",
-  "xtream-feature.routes.spec.ts",
-  "mesure.json"
+  "fausses.cjs"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "premiere-fiche-1.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "premiere-fiche-2.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "premiere-fiche-3.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "premiere-fiche-4.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
    "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "import-deja-la-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "hands over at once the page or the sheet whose code is here, a failed one asked again",
+    "dit": "le composant chargé pas gardé : chaque première ouverture rappelle import()"
+   },
+   {
+    "id": "import-deja-la-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "hands over at once the page or the sheet whose code is here, a failed one asked again",
+    "dit": "le composant gardé rendu par une promesse : la réponse n'est plus là tout de suite"
+   },
+   {
+    "id": "import-deja-la-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "hands over at once the page or the sheet whose code is here, a failed one asked again",
+    "dit": "la fiche d'une série oubliée : elle seule attend encore"
+   },
+   {
+    "id": "import-deja-la-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+    ],
+    "tombe": "hands over at once the page or the sheet whose code is here, a failed one asked again",
+    "dit": "une promesse ratée gardée : la fiche ne se rouvre plus jamais"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts"
+  ]
  }
 }

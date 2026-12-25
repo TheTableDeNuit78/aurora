@@ -24,7 +24,7 @@ type ComponentLoader = NonNullable<Route['loadComponent']>;
 function keptOnceLoaded(load: () => Promise<Type<unknown>>): ComponentLoader {
     let loaded: Type<unknown> | undefined;
     return () =>
-        (!(globalThis as { __import?: boolean }).__import && loaded) ||
+        loaded ??
         load().then((component) => {
             loaded = component;
             return component;

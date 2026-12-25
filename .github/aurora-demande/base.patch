@@ -1,0 +1,167 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index 05f262c2..e070809f 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -25,36 +25,10 @@ import { barPageLoaders, loadBarPages } from './load-bar-pages';
+ import {
+     createXtreamRoutes,
+     warmXtreamSheets,
+-    XTREAM_PAGE_LOADERS,
+     XTREAM_SHEET_LOADERS,
+     xtreamSpaceWarmLoaders,
+ } from './xtream-feature.routes';
+ 
+-// The pages' and the sheets' own modules: a class each, the router's only need.
+-jest.mock('./xtream-content-gate.component', () => ({
+-    XtreamContentGateComponent: class {},
+-}));
+-jest.mock('@iptvnator/portal/catalog/feature', () => ({
+-    CategoryContentViewComponent: class {},
+-}));
+-jest.mock('./live-stream-layout/live-stream-layout.component', () => ({
+-    LiveStreamLayoutComponent: class {},
+-}));
+-jest.mock('./search-results/search-results.component', () => ({
+-    SearchResultsComponent: class {},
+-}));
+-jest.mock('./vod-details/vod-details-route.component', () => ({
+-    VodDetailsRouteComponent: class {},
+-}));
+-class MockSerialSheet {}
+-const mockSerialSheet = { failures: 0 };
+-jest.mock('./serial-details/serial-details.component', () => ({
+-    get SerialDetailsComponent() {
+-        if (mockSerialSheet.failures-- > 0) throw new Error('offline');
+-        return MockSerialSheet;
+-    },
+-}));
+-
+ @Component({ template: '<router-outlet />', imports: [RouterOutlet] })
+ class ContentGateStubComponent {}
+ 
+@@ -239,21 +213,6 @@ describe('createXtreamRoutes', () => {
+             expect(failing).toHaveBeenCalledTimes(1);
+         });
+ 
+-        // 5-FICHES-1RE-OUVERTURE-IMPORT-DEJA-LA-F4: `import()` answers a task
+-        // later even once done, under the first click on each page or sheet.
+-        it('hands over at once the page or the sheet whose code is here, a failed one asked again', async () => {
+-            mockSerialSheet.failures = 1;
+-            const loaders = [...XTREAM_PAGE_LOADERS, ...XTREAM_SHEET_LOADERS];
+-            const serial = loaders[loaders.length - 1];
+-            await expect(serial()).rejects.toThrow('offline');
+-
+-            const loaded = await Promise.all(loaders.map((load) => load()));
+-            expect(loaded[loaded.length - 1]).toBe(MockSerialSheet);
+-            expect(new Set(loaded).size).toBe(6);
+-            // The very components, not a promise of them.
+-            loaders.forEach((load, i) => expect(load()).toBe(loaded[i]));
+-        });
+-
+         it('subscribes a loader that answers with an Observable', async () => {
+             const scheduled: Array<() => void> = [];
+             let subscribed = 0;
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 6659cf1e..7e53bcc4 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -1,9 +1,4 @@
+-import {
+-    inject,
+-    Injector,
+-    provideEnvironmentInitializer,
+-    type Type,
+-} from '@angular/core';
++import { inject, Injector, provideEnvironmentInitializer } from '@angular/core';
+ import { Route, UrlMatcher } from '@angular/router';
+ import { XtreamSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
+ import { WORKSPACE_KEEP_SCROLL_ON_BACK } from '@iptvnator/shared/interfaces';
+@@ -14,23 +9,6 @@ import { serialOpeningWaitResolver } from './serial-details/serial-opening-wait.
+ 
+ type ComponentLoader = NonNullable<Route['loadComponent']>;
+ 
+-/**
+- * 5-FICHES-1RE-OUVERTURE-IMPORT-DEJA-LA-F4: a page whose code is here already
+- * is handed to the router at once. The first opening of each route asks its
+- * loader, and an `import()` answers a task later even once done: the click on
+- * the first sheet of its kind left 7 ms without any work. A load that fails
+- * keeps nothing: the click asks again.
+- */
+-function keptOnceLoaded(load: () => Promise<Type<unknown>>): ComponentLoader {
+-    let loaded: Type<unknown> | undefined;
+-    return () =>
+-        loaded ??
+-        load().then((component) => {
+-            loaded = component;
+-            return component;
+-        });
+-}
+-
+ const loadDownloadsComponent: ComponentLoader = () =>
+     import('@iptvnator/portal/downloads/feature').then(
+         (c) => c.DownloadsComponent
+@@ -41,17 +19,15 @@ const loadDownloadOfflineDetailComponent: ComponentLoader = () =>
+         (c) => c.DownloadOfflineDetailComponent
+     );
+ 
+-const loadXtreamContentGateComponent = keptOnceLoaded(() =>
++const loadXtreamContentGateComponent: ComponentLoader = () =>
+     import('./xtream-content-gate.component').then(
+         (c) => c.XtreamContentGateComponent
+-    )
+-);
++    );
+ 
+-const loadLiveStreamLayoutComponent = keptOnceLoaded(() =>
++const loadLiveStreamLayoutComponent: ComponentLoader = () =>
+     import('./live-stream-layout/live-stream-layout.component').then(
+         (c) => c.LiveStreamLayoutComponent
+-    )
+-);
++    );
+ 
+ const matchLiveRoute: UrlMatcher = (segments) => {
+     if (segments[0]?.path !== 'live' || segments.length > 2) {
+@@ -82,34 +58,30 @@ const matchCatalogListRoute: UrlMatcher = (segments) => {
+     };
+ };
+ 
+-const loadCategoryContentViewComponent = keptOnceLoaded(() =>
++const loadCategoryContentViewComponent: ComponentLoader = () =>
+     import('@iptvnator/portal/catalog/feature').then(
+         (c) => c.CategoryContentViewComponent
+-    )
+-);
++    );
+ 
+ const loadXtreamCollectionRouteComponent: ComponentLoader = () =>
+     import('./xtream-collection-route.component').then(
+         (c) => c.XtreamCollectionRouteComponent
+     );
+ 
+-const loadSearchResultsComponent = keptOnceLoaded(() =>
++const loadSearchResultsComponent: ComponentLoader = () =>
+     import('./search-results/search-results.component').then(
+         (c) => c.SearchResultsComponent
+-    )
+-);
++    );
+ 
+-const loadVodDetailsRouteComponent = keptOnceLoaded(() =>
++const loadVodDetailsRouteComponent: ComponentLoader = () =>
+     import('./vod-details/vod-details-route.component').then(
+         (c) => c.VodDetailsRouteComponent
+-    )
+-);
++    );
+ 
+-const loadSerialDetailsComponent = keptOnceLoaded(() =>
++const loadSerialDetailsComponent: ComponentLoader = () =>
+     import('./serial-details/serial-details.component').then(
+         (c) => c.SerialDetailsComponent
+-    )
+-);
++    );
+ 
+ const loadXtreamActorRouteComponent: ComponentLoader = () =>
+     import('./actor/xtream-actor-route.component').then(

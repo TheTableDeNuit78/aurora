@@ -1,0 +1,21 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+index 6659cf1e..3239e82a 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.ts
+@@ -22,13 +22,14 @@ type ComponentLoader = NonNullable<Route['loadComponent']>;
+  * keeps nothing: the click asks again.
+  */
+ function keptOnceLoaded(load: () => Promise<Type<unknown>>): ComponentLoader {
++    let asked: Promise<Type<unknown>> | undefined;
+     let loaded: Type<unknown> | undefined;
+     return () =>
+         loaded ??
+-        load().then((component) => {
++        (asked ??= load().then((component) => {
+             loaded = component;
+             return component;
+-        });
++        }));
+ }
+ 
+ const loadDownloadsComponent: ComponentLoader = () =>
