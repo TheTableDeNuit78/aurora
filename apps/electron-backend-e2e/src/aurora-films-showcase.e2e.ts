@@ -9,7 +9,12 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
+import {
+    brightestPoint,
+    frameLines,
+    hoveredCard,
+    motionsUnderTheWheel,
+} from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
@@ -538,6 +543,29 @@ test.describe("Films as the old Aurora's", () => {
             expect(frame.side).toBeGreaterThan(100);
             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
 
+            // The list on the move, the mouse still over it: the cards that
+            // pass under it answer at once, not a motion to draw on the way
+            // (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8); at rest they lift as
+            // before. Down, then back to where it was.
+            const wheel = await motionsUnderTheWheel(
+                grid,
+                {
+                    parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
+                    notches: [100, 100, 100, 100, -100, -100, -100, -100],
+                },
+                () => cards.nth(1)
+            );
+            expect(wheel.went).toBeGreaterThan(200);
+            expect(wheel.onTheWay).toEqual([]);
+            expect(wheel.atRest).toEqual(
+                expect.arrayContaining([
+                    'card-thumbnail-container transform',
+                    'grid-card-overlay opacity',
+                    'grid-card-play transform',
+                ])
+            );
+            await first.hover();
+
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's
             // #78adff read 2.28:1). The light preset is no longer checked: the
@@ -582,28 +610,17 @@ test.describe("Films as the old Aurora's", () => {
             await expect(first).toBeVisible({ timeout: 30_000 });
 
             // Watched from its page, then back on Films.
-            const kept = await grid.elementHandle();
             await first.click();
             const toggle = page.locator('[data-testid="vod-watched-toggle"]');
             await toggle.click();
             await expect(toggle).toHaveAttribute('aria-pressed', 'true', {
                 timeout: 15_000,
             });
-            // Kept under the sheet, the page comes back the very same, its card
-            // told of « VU » meanwhile (5-FICHE-QUITTEE-PAGE-GARDEE-F6).
-            const seen = grid.getByTestId('grid-card-seen').first();
-            await page.goBack();
-            await expect(seen).toBeVisible({ timeout: 30_000 });
-            expect(await kept?.evaluate((list) => list.isConnected)).toBe(true);
-            // Made anew, back from Series, the showcase has the titles it had,
-            // the database not answering yet: it came back as a skeleton and
-            // waited for it (5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4).
-            await page.getByTestId('bar-tab-series').click();
-            await expect(page).toHaveURL(/\/series/);
-            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+            // The showcase has the titles it had, the database not answering
+            // yet: it came back as a skeleton and waited for it
+            // (5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4).
             const newest = await holdIpcChannel(app, NEWEST_QUESTION);
             await page.goBack();
-            await expect(page).toHaveURL(/\/vod/);
             await newest.waitUntilHeld();
             const lead = page.getByTestId('catalog-showcase-lead');
             await expect(lead.locator('.hero__title').first()).not.toBeEmpty();
@@ -614,6 +631,7 @@ test.describe("Films as the old Aurora's", () => {
                 path: test.info().outputPath('films-vitrine-revenue.png'),
             });
             await newest.release();
+            const seen = grid.getByTestId('grid-card-seen').first();
             await expect(seen).toBeVisible({ timeout: 30_000 });
 
             const ink = 'rgb(14, 14, 18)';

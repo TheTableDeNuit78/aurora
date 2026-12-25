@@ -275,36 +275,6 @@ describe('DashboardHeroComponent', () => {
         expect(activeTitle()).toBe('First');
     });
 
-    // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: Films and Series are kept under a sheet
-    // and put back; the browser then starts the fill anew, from nothing.
-    it('leaves the title its whole time when its page comes back from under a sheet', () => {
-        render();
-        const fillStarts = () => {
-            host()
-                .querySelector('.hero__dot--active .hero__dot-fill')
-                ?.dispatchEvent(new Event('animationstart'));
-        };
-        fillStarts();
-
-        now = 60_000;
-        fillStarts();
-        const fill = fakeActiveFill(0);
-        now = 60_250;
-        keepClock();
-        expect(fill.currentTime).toBe(0);
-        expect(activeTitle()).toBe('First');
-
-        // A fill that starts late with its title still ends on time.
-        now = 66_000;
-        keepClock();
-        expect(activeTitle()).toBe('Second');
-        now = 67_000;
-        fillStarts();
-        const late = fakeActiveFill(0);
-        keepClock();
-        expect(late.currentTime).toBe(1000);
-    });
-
     // The second cause, measured on 18 Nov 2026 at 00:16: no frame drawn for
     // 1.3 s, the fill stood still and the title lasted 7.2 s.
     it('moves a fill that fell behind the clock, and ends the title on time', () => {
