@@ -266,6 +266,12 @@
                     [section]="section()"
                     (choose)="openManageCategories()"
                 />
+            } @placeholder {
+                <!-- Its place, kept while that file is read: the list
+                     was painted without it, then pushed down. -->
+                @if (keepsForeignLine()) {
+                    <div class="context-foreign-place" aria-hidden="true"></div>
+                }
             }
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"

@@ -1,0 +1,229 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/_showcase-category-button.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/_showcase-category-button.scss
+index b926d8d4..f2e82ec1 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/_showcase-category-button.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/_showcase-category-button.scss
+@@ -1,7 +1,3 @@
+-// « ⊘ 12 d'une autre langue », its 4px of margin counted: the height of the
+-// line, and of the place the column keeps for it.
+-$hidden-line: 33px;
+-
+ // The old Aurora's category button (`.catBtn`, notes/ecrans-ancien/films.md
+ // § 5.3): a plain line of text, 7px 9px of padding and a 9px corner, the dim
+ // text of the page; the hovered one lifts, the chosen one takes the iris
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.scss
+index 42969a1e..472b655a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.scss
+@@ -17,7 +17,6 @@
+     align-items: center;
+     gap: 6px;
+     width: auto;
+-    min-height: showcase.$hidden-line - 4px;
+     margin: 0 26px 4px 0;
+     color: var(--app-faint-color, var(--app-muted-color, #9494a4));
+     font-size: 11.5px;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss
+index af9ef1ef..3a822b71 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss
+@@ -150,13 +150,4 @@
+             font-weight: 700;
+         }
+     }
+-
+-    // As the line it stands for (`context-foreign-hidden-chip.component.scss`).
+-    .context-foreign-place {
+-        box-sizing: border-box;
+-        height: 44px;
+-        border: 1px solid var(--app-search-border, #24242e);
+-        border-bottom: none;
+-        background: var(--app-widget-bg, #1a1a22);
+-    }
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+index 88b81e4c..d5b8067a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+@@ -266,12 +266,6 @@
+                     [section]="section()"
+                     (choose)="openManageCategories()"
+                 />
+-            } @placeholder {
+-                <!-- Its place, kept while that file is read: the list
+-                     was painted without it, then pushed down. -->
+-                @if (keepsForeignLine()) {
+-                    <div class="context-foreign-place" aria-hidden="true"></div>
+-                }
+             }
+             <app-workspace-context-category-view
+                 [columnHandoff]="presentation() === 'sidebar'"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
+index 6444d6cb..6e904914 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
+@@ -279,12 +279,6 @@ app-workspace-context-category-view {
+     }
+ }
+ 
+-// The place of « ⊘ 12 d'une autre langue » until the line is there.
+-.context-foreign-place {
+-    flex: none;
+-    height: showcase.$hidden-line;
+-}
+-
+ .context-skeleton {
+     display: grid;
+     gap: 8px;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+index 7ddf5b9a..3b8e2bd4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
+@@ -37,7 +37,7 @@ import {
+     mostlySunkLiveCategoryIds,
+     sinkStreamingPlatforms,
+ } from '@iptvnator/portal/xtream/data-access';
+-import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
++import { injectTranslationTick } from '@iptvnator/services';
+ import {
+     MenuItemRadioCheckDirective,
+     MenuItemRadioDirective,
+@@ -238,24 +238,6 @@ export class WorkspaceContextPanelComponent {
+         optional: true,
+     });
+     private readonly everyXtreamCategory = inject(EveryXtreamCategoryService);
+-    private readonly settingsStore = inject(SettingsStore);
+-    /**
+-     * « ⊘ 12 d'une autre langue » is about to come: its place is kept while
+-     * its file is read, the first time after a launch, and the list under it
+-     * does not move (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the
+-     * line itself asks: the count kept, none with "French only" off.
+-     */
+-    readonly keepsForeignLine = computed(() => {
+-        const request =
+-            this.isXtreamCategories() &&
+-            this.xtreamDataSource &&
+-            this.settingsStore.showFrenchContentOnly?.() !== false
+-                ? categoryListRequest(this.context().playlistId, this.section())
+-                : null;
+-        return (
+-            !!request && this.everyXtreamCategory.foreignHidden(request.key) > 0
+-        );
+-    });
+     /** The showcase's read of every category, the masked ones too. */
+     private readonly xtreamCategoryTotalRequest = computed(() =>
+         this.showcase() && this.isXtreamCategories() && this.xtreamDataSource
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
+index 894279b5..260c0b5b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
+@@ -62,28 +62,6 @@ describe('The Films showcase column’s look', () => {
+         expect(chosen).toMatch(/font-weight: 600;/);
+     });
+ 
+-    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: one height, or the list under
+-    // them moves when the line takes its place.
+-    it('keeps for « ⊘ 12 d’une autre langue » a place of its very height', () => {
+-        const chip = read(
+-            'components/context-foreign-hidden-chip.component.scss'
+-        );
+-        expect(button).toMatch(/\$hidden-line: 33px;/);
+-        expect(block(chip, '.foreign-hidden-chip {')).toMatch(
+-            /min-height: showcase\.\$hidden-line - 4px;\s*margin: 0 26px 4px 0;/
+-        );
+-        expect(block(panel, '.context-foreign-place {')).toMatch(
+-            /height: showcase\.\$hidden-line;/
+-        );
+-        const phone = read('workspace-context-panel-phone.scss');
+-        expect(block(chip, ':host-context(.context-column--showcase)')).toMatch(
+-            /min-height: 44px;\s*margin: 0;/
+-        );
+-        expect(block(phone, '.context-foreign-place {')).toMatch(
+-            /height: 44px;/
+-        );
+-    });
+-
+     it('gives Aurora alone the old chosen tint, readable on the page', () => {
+         expect(palettes.match(/--app-category-chosen-(bg|fg):[^;]+;/g)).toEqual(
+             [
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+index 09778163..7b257bda 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
+@@ -10,14 +10,12 @@ import {
+     XTREAM_DATA_SOURCE,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+-import { SettingsStore } from '@iptvnator/services';
+ import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+ 
+ import {
+     type CategoryListRequest,
+     categoryListRequest,
+     EveryXtreamCategoryService,
+-    FOREIGN_HIDDEN_KEY,
+ } from './every-xtream-category.service';
+ import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
+ import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
+@@ -39,7 +37,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+     const everyCategory = jest.fn();
+     const ready = signal('ready');
+     const loadingCategories = signal(false);
+-    const frenchOnly = signal(true);
+     const settle = async (): Promise<void> => {
+         for (let turn = 0; turn < 5; turn += 1) {
+             TestBed.flushEffects();
+@@ -58,8 +55,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+         everyCategory.mockResolvedValue(new Array(5).fill({}));
+         ready.set('ready');
+         loadingCategories.set(false);
+-        frenchOnly.set(true);
+-        localStorage.removeItem(FOREIGN_HIDDEN_KEY);
+         await TestBed.configureTestingModule({
+             imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
+             providers: [
+@@ -107,10 +102,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+                     provide: XTREAM_DATA_SOURCE,
+                     useValue: { getAllCategories: everyCategory },
+                 },
+-                {
+-                    provide: SettingsStore,
+-                    useValue: { showFrenchContentOnly: frenchOnly },
+-                },
+                 { provide: StalkerStore, useValue: {} },
+                 { provide: Router, useValue: { navigate: jest.fn() } },
+                 { provide: MatDialog, useValue: { open: jest.fn() } },
+@@ -133,34 +124,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+         fixture.componentRef.setInput('section', 'vod');
+     }
+ 
+-    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
+-    // langue » came once the list was painted, and the line pushed it down.
+-    // The first test here: Angular reads that file once, for all of them.
+-    it('keeps the place of the line under « Tout » until its file is read', async () => {
+-        const list = categoryListRequest('playlist-1', 'vod');
+-        if (!list) throw new Error('no list');
+-        const every = TestBed.inject(EveryXtreamCategoryService);
+-        const panel = fixture.componentInstance;
+-        fixture.componentRef.setInput('showcase', true);
+-        // No line to come: none kept from a launch before, or the option off.
+-        expect(panel.keepsForeignLine()).toBe(false);
+-        every.keepForeignHidden(list.key, 2);
+-        frenchOnly.set(false);
+-        expect(panel.keepsForeignLine()).toBe(false);
+-        frenchOnly.set(true);
+-
+-        const parts = () =>
+-            [
+-                '.context-foreign-place',
+-                'app-context-foreign-hidden-chip',
+-                'app-workspace-context-category-view',
+-            ].map((part) => !!fixture.nativeElement.querySelector(part));
+-        fixture.detectChanges();
+-        expect(parts()).toEqual([true, false, true]);
+-        await settle();
+-        expect(parts()).toEqual([false, true, true]);
+-    });
+-
+     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {
+         fixture.componentRef.setInput('showcase', true);
+         fixture.detectChanges();

@@ -1,47 +1,71 @@
 {
- "source": "00368dee5ad6a4fb18b94ce1b622331ccbf265f0",
+ "source": "6893372064e437165451965c954222acdefe8673",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "github.json",
+  "colonne-remede-ecran.json"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-cinq-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-recherche-resultat-retour.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-cinq-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-cinq-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "ab-recherche-resultat-retour.png",
-    "ab-panne.png"
-   ]
+   "machine": 1
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "colonne-github-jamais",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » until its file is read",
+    "dit": ""
+   },
+   {
+    "id": "colonne-github-option",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » until its file is read",
+    "dit": ""
+   },
+   {
+    "id": "colonne-github-hauteur",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts"
+    ],
+    "tombe": "keeps for « ⊘ 12 d’une autre langue » a place of its very height",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/_showcase-category-button.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+  ]
  }
 }

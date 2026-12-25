@@ -279,6 +279,12 @@ app-workspace-context-category-view {
     }
 }
 
+// The place of « ⊘ 12 d'une autre langue » until the line is there.
+.context-foreign-place {
+    flex: none;
+    height: showcase.$hidden-line;
+}
+
 .context-skeleton {
     display: grid;
     gap: 8px;

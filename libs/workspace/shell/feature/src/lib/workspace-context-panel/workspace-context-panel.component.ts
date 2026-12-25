@@ -37,7 +37,7 @@ import {
     mostlySunkLiveCategoryIds,
     sinkStreamingPlatforms,
 } from '@iptvnator/portal/xtream/data-access';
-import { injectTranslationTick } from '@iptvnator/services';
+import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
 import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -238,6 +238,24 @@ export class WorkspaceContextPanelComponent {
         optional: true,
     });
     private readonly everyXtreamCategory = inject(EveryXtreamCategoryService);
+    private readonly settingsStore = inject(SettingsStore);
+    /**
+     * « ⊘ 12 d'une autre langue » is about to come: its place is kept while
+     * its file is read, the first time after a launch, and the list under it
+     * does not move (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the
+     * line itself asks: the count kept, none with "French only" off.
+     */
+    readonly keepsForeignLine = computed(() => {
+        const request =
+            this.isXtreamCategories() &&
+            this.xtreamDataSource &&
+            this.settingsStore.showFrenchContentOnly?.() !== false
+                ? categoryListRequest(this.context().playlistId, this.section())
+                : null;
+        return (
+            !!request && this.everyXtreamCategory.foreignHidden(request.key) > 0
+        );
+    });
     /** The showcase's read of every category, the masked ones too. */
     private readonly xtreamCategoryTotalRequest = computed(() =>
         this.showcase() && this.isXtreamCategories() && this.xtreamDataSource
