@@ -10,7 +10,7 @@
 // écrire qu'à réinstaller ; un disque est UN fichier.
 // Codes : 0 fait ; 2 une panne (la machine s'installe alors comme avant).
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -20,9 +20,6 @@ const MODULES = path.join(RACINE, 'node_modules');
 const DISQUE = path.join(TEMP, 'aurora-disque', 'modules.vhdx');
 const OUTILS = path.join(MODULES, '.aurora-outils');
 const PRET = path.join(OUTILS, 'pret');
-// « dossier » : le disque est node_modules lui-même ; « lien » : il est monté à côté, et node_modules y mène
-const FACON = process.env.AURORA_DISQUE_FACON ?? 'dossier';
-const MONTAGE = FACON === 'lien' ? path.join(path.dirname(RACINE), 'aurora-modules') : MODULES;
 
 const net = (t) => String(t ?? '').replace(/\x1b\[[0-9;]*m/g, '');
 
@@ -42,18 +39,23 @@ function diskpart(lignes) {
     lancer(`diskpart /s "${f}"`);
 }
 
+/** Au dossier, et là seulement : Windows donne une lettre à tout disque neuf, et le vrai chemin d'un module devenait « E:/.pnpm/… », sans
+ *  « node_modules » dedans : jest et esbuild n'y trouvaient plus rxjs (run 51689192051). */
+const AU_DOSSIER = ['remove all noerr', `assign mount="${MODULES}"`];
+
+/** Le vrai chemin d'un module, celui que lisent jest et esbuild, passe par node_modules : sinon le disque ne sert pas. */
+function verifierLeChemin() {
+    const vrai = realpathSync.native(path.join(MODULES, 'typescript'));
+    console.log(`typescript : ${vrai}`);
+    if (!vrai.toLowerCase().startsWith(`${path.join(MODULES, '.pnpm').toLowerCase()}${path.sep}`)) throw new Error(`le vrai chemin des modules est « ${vrai} »`);
+}
+
 /** Windows pose « System Volume Information » à la racine d'un disque, fermé à tous : un outil qui liste node_modules y tomberait. */
 function sansDossierDeWindows() {
-    const d = path.join(MONTAGE, 'System Volume Information');
+    const d = path.join(MODULES, 'System Volume Information');
     if (!existsSync(d)) return;
     spawnSync(`takeown /f "${d}" /r /d Y & icacls "${d}" /grant *S-1-5-32-544:F /t & rd /s /q "${d}"`, { shell: true, encoding: 'utf8' });
     console.log(`System Volume Information : ${existsSync(d) ? 'encore là' : 'ôté'}`);
-}
-
-function relier() {
-    if (FACON !== 'lien') return;
-    mkdirSync(path.join(MONTAGE, 'node_modules'), { recursive: true });
-    symlinkSync(path.join(MONTAGE, 'node_modules'), MODULES, 'junction');
 }
 
 /** node et pnpm du disque, devant le PATH des étapes suivantes. */
@@ -65,17 +67,17 @@ function prendre() {
 const GESTES = {
     faire() {
         mkdirSync(path.dirname(DISQUE), { recursive: true });
-        mkdirSync(MONTAGE, { recursive: true });
+        mkdirSync(MODULES, { recursive: true });
         diskpart([
             `create vdisk file="${DISQUE}" maximum=16384 type=expandable`,
             `select vdisk file="${DISQUE}"`,
+            'automount disable',
             'attach vdisk',
             'create partition primary',
             'format fs=ntfs label=modules quick',
-            `assign mount="${MONTAGE}"`,
+            ...AU_DOSSIER,
         ]);
         sansDossierDeWindows();
-        relier();
         lancer('pnpm install --frozen-lockfile');
         // le téléchargement d'Electron rate parfois (run n° 47) : retenté
         for (const attente of [0, 5, 15, 30, 60]) {
@@ -92,18 +94,19 @@ const GESTES = {
         const corepack = `"${path.join(OUTILS, 'node', 'corepack.cmd')}"`;
         lancer(`${corepack} install`, { COREPACK_HOME: path.join(OUTILS, 'corepack') });
         lancer(`${corepack} enable --install-directory "${path.join(OUTILS, 'node')}"`, { COREPACK_HOME: path.join(OUTILS, 'corepack') });
+        verifierLeChemin();
         writeFileSync(PRET, `node ${process.version}, ${JSON.parse(readFileSync('package.json', 'utf8')).packageManager.split('+')[0]}`);
         sansDossierDeWindows();
         diskpart([`select vdisk file="${DISQUE}"`, 'detach vdisk']);
-        console.log(`::notice title=Le disque tout prêt::fait (${FACON}), ${(statSync(DISQUE).size / 1048576).toFixed(0)} Mo`);
+        console.log(`::notice title=Le disque tout prêt::fait, ${(statSync(DISQUE).size / 1048576).toFixed(0)} Mo`);
     },
     monter() {
         if (!existsSync(DISQUE)) throw new Error(`${DISQUE} : pas rendu par le cache`);
-        mkdirSync(MONTAGE, { recursive: true });
-        diskpart([`select vdisk file="${DISQUE}"`, 'attach vdisk', 'select partition 1', `assign mount="${MONTAGE}"`]);
+        mkdirSync(MODULES, { recursive: true });
+        diskpart(['automount disable', `select vdisk file="${DISQUE}"`, 'attach vdisk', 'select partition 1', ...AU_DOSSIER]);
         sansDossierDeWindows();
-        relier();
         if (!existsSync(PRET)) throw new Error('le disque est monté, mais il n’est pas entier');
+        verifierLeChemin();
         prendre();
         console.log(`::notice title=La machine toute prête::${readFileSync(PRET, 'utf8')} ; ${cpus()[0].model.trim()}`);
     },
