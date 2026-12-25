@@ -1,5 +1,5 @@
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-index 96a0bdde4..d9d86463f 100644
+index fa9dfcb28..d9d86463f 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
 @@ -229,20 +229,6 @@ describe('XtreamGuideScheduleCache', () => {
@@ -23,6 +23,66 @@ index 96a0bdde4..d9d86463f 100644
      });
  
      it('serves again only what comes from the same account, guides and catalogue, and the last 64 once Direct is closed', async () => {
+@@ -386,22 +372,14 @@ describe('XtreamGuideScheduleCache', () => {
+         // The provider's clock, two hours behind the one shown.
+         const behind = 7_200;
+         const now = Math.floor(Date.now() / 1000) - behind;
+-        // Today as it is shown, from midnight to midnight.
+-        const [fromMs, toMs, end] = [0, 24, 48].map(
+-            (hour) => new Date().setHours(hour, 0, 0, 0) - behind * 1000
+-        );
+-        const tomorrow = { fromMs: toMs, toMs: end };
+-        const hours = {
+-            fromMs: Math.max(fromMs, (now - 60) * 1000),
+-            toMs: Math.min(toMs, (now + 60) * 1000),
+-        };
++        const hours = { fromMs: (now - 60) * 1000, toMs: (now + 60) * 1000 };
+         const onNow = {
+             title: 'Known here',
+             description: '',
+             start: new Date(hours.fromMs).toISOString(),
+-            stop: new Date(tomorrow.fromMs + 60_000).toISOString(),
++            stop: new Date(hours.toMs).toISOString(),
+             start_timestamp: String(now - 60),
+-            stop_timestamp: String(tomorrow.fromMs / 1000 + 60),
++            stop_timestamp: String(now + 60),
+         } as EpgItem;
+         const here = new Map([[1030, [onNow]]]);
+         const asked = () =>
+@@ -424,6 +402,10 @@ describe('XtreamGuideScheduleCache', () => {
+             epgChannelId: 'guide.1030',
+             playlistId: 'synthetic-portal',
+         });
++        // Today as it is shown, from midnight to midnight.
++        const [fromMs, toMs] = [0, 24].map(
++            (hour) => new Date().setHours(hour, 0, 0, 0) - behind * 1000
++        );
+         expect(day).toEqual({ fromMs, toMs });
+         // The locks on both causes: its rows are worked out already, and drawn
+         // with what is known. Each is asked all the same: none is recent.
+@@ -433,8 +415,6 @@ describe('XtreamGuideScheduleCache', () => {
+         expect(linesOf).toHaveBeenCalledTimes(workedOut);
+         expect(drawn()).toEqual([['Known here'], undefined]);
+         expect(service.programsExpireAt('1030')).toBe(0);
+-        // Tomorrow is not known by the one programme on at midnight.
+-        expect(service.knownPrograms('1030', tomorrow)).toBeUndefined();
+         // Open, the guide reads for itself.
+         await service.readAhead();
+         expect(asked()).toHaveLength(1);
+@@ -485,13 +465,6 @@ describe('XtreamGuideScheduleCache', () => {
+         await service.readKnownPrograms(service.channels().slice(40), hours);
+         expect(asked().slice(-1)).toEqual([ids.slice(40)]);
+         expect(drawn()).toEqual([['Known here'], undefined]);
+-        // Another day: it is read for the row shown today as well.
+-        await service.readKnownPrograms(
+-            service.channels().slice(0, 40),
+-            tomorrow
+-        );
+-        expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
+-        expect(drawn()).toEqual([['Known here'], undefined]);
+         expect(load).toHaveBeenCalledTimes(1);
+         service.close();
+ 
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
 index 365acb6fc..bb9c82eb5 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
@@ -71,6 +131,59 @@ index 365acb6fc..bb9c82eb5 100644
          this.foreseen = foreseen;
      }
  
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
+index e0dc124bb..cfadd1de5 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
+@@ -6,12 +6,7 @@ import type { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
+ import { merge } from 'rxjs';
+ import { XtreamGuideScheduleCache } from './xtream-guide-schedule-cache';
+ 
+-export type XtreamGuideSchedule = {
+-    items: EpgItem[];
+-    programs: EpgProgram[];
+-    /** Read on this PC for these hours alone; a provider answers for all. */
+-    hours?: { readonly fromMs: number; readonly toMs: number };
+-};
++export type XtreamGuideSchedule = { items: EpgItem[]; programs: EpgProgram[] };
+ /** What schedules are read from: the account, its catalogue, the guides here. */
+ export type XtreamGuideOrigin = readonly unknown[];
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index e4b56055b..42e6e68d1 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -220,11 +220,7 @@ export function injectXtreamGuideSchedules(
+         item: XtreamLiveChannelItem,
+         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+     ): EpgProgram[] | undefined => {
+-        const { programs: last, hours } = cache.last(scheduleKey(item)) ?? {};
+-        // Read for another day, it has of this one what is on at midnight: a
+-        // row all but empty, and taken for known.
+-        if (hours && (hours.fromMs > window.fromMs || hours.toMs < window.toMs))
+-            return undefined;
++        const last = cache.last(scheduleKey(item))?.programs;
+         const shown = last?.filter((program) =>
+             programmeOverlapsGuideWindow(program, window)
+         );
+@@ -263,7 +259,7 @@ export function injectXtreamGuideSchedules(
+             const items = here.get(row.xtream_id);
+             if (!items) continue;
+             const programs = items.map(toSharedEpgProgram);
+-            read.set(scheduleKey(row), { items, programs, hours: window });
++            read.set(scheduleKey(row), { items, programs });
+         }
+         cache.foresee(rows.map(scheduleKey), read, onTop);
+     };
+@@ -292,7 +288,7 @@ export function injectXtreamGuideSchedules(
+                 toMs: epgProviderClockMs(day.endMs, offsetMinutes),
+             });
+         },
+-        /** The same of the rows asked for, the guide open. */
++        /** The same of the rows a new list opens on, the guide open. */
+         async readKnown(
+             channels: EpgGuideWindow['channels'],
+             window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
 index 59776f2de..1858cbd29 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
@@ -158,7 +271,7 @@ index 59776f2de..1858cbd29 100644
          } finally {
              jest.useRealTimers();
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index 030e51c39..a38d2ba8b 100644
+index 760dc4fb3..a38d2ba8b 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 @@ -15,7 +15,6 @@ import {
@@ -181,7 +294,15 @@ index 030e51c39..a38d2ba8b 100644
      /** Last channel reference seen by the constructor effect (see below). */
      private seenChannels: readonly EpgGuideChannel[] | null = null;
      private seenRevision: unknown;
-@@ -199,9 +197,11 @@ export class EpgGuideProgramsService {
+@@ -87,7 +85,6 @@ export class EpgGuideProgramsService {
+         inject(DestroyRef).onDestroy(() => {
+             this.cancelProgramRequests();
+             this.cancelCoverageRequest();
+-            this.knownReading.reset();
+         });
+         // A new channel set (scope change) invalidates everything, including
+         // coverage: the toggle must be answered for the new rows. The first
+@@ -200,9 +197,11 @@ export class EpgGuideProgramsService {
              this.rows.isDue(channel, now, !previousRows.has(channel.id));
          this.showKnown(channels.filter(isDue), range, now);
          const pending = channels.filter(isDue);
@@ -194,7 +315,7 @@ index 030e51c39..a38d2ba8b 100644
          const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
          for (let start = 0; start < pending.length; start += batchSize) {
              const chunk = pending.slice(start, start + batchSize);
-@@ -242,27 +242,23 @@ export class EpgGuideProgramsService {
+@@ -243,27 +242,23 @@ export class EpgGuideProgramsService {
  
      /**
       * 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5 — what the host has of
@@ -235,7 +356,7 @@ index 030e51c39..a38d2ba8b 100644
          const rows = channels.filter(({ id }) => this.visibleRows.has(id));
          const awaited = rows
              .map(({ id }) => id)
-@@ -442,7 +438,7 @@ export class EpgGuideProgramsService {
+@@ -443,7 +438,7 @@ export class EpgGuideProgramsService {
      private invalidate(): void {
          this.cancelProgramRequests();
          this.visibleRows.clear();

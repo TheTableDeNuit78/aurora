@@ -87,6 +87,7 @@ export class EpgGuideProgramsService {
         inject(DestroyRef).onDestroy(() => {
             this.cancelProgramRequests();
             this.cancelCoverageRequest();
+            this.knownReading.reset();
         });
         // A new channel set (scope change) invalidates everything, including
         // coverage: the toggle must be answered for the new rows. The first

@@ -335,8 +335,41 @@ const SUITE = [
     {
         refermer: 'app-epg-guide',
     },
+    // The « i » of a channel's row, in the column left open: its programme, then closed.
+    {
+        geste: 'direct-chaine-programme',
+        ligne: 77,
+        sur: 'app-portal-channels-list .program-info-button:not([disabled])',
+        attendre:
+            'app-portal-channels-list .program-info-button:not([disabled])',
+        vu: 'mat-dialog-container',
+        neuf: true,
+    },
+    {
+        geste: 'direct-chaine-programme-fermer',
+        ligne: 77,
+        sur: 'mat-dialog-container',
+        par: 'Escape',
+        parti: 'mat-dialog-container',
+        neuf: true,
+    },
     {
         revenir: '[data-test-id="live-view-toggle"]',
+    },
+    // Judged on the way back (« > »), there only while the categories are hidden: the hidden column may keep its own button in the page.
+    {
+        geste: 'direct-categories-cacher',
+        ligne: 76,
+        sur: '[data-test-id="context-hide-categories"]',
+        vu: '[data-test-id="live-show-categories"]',
+        neuf: true,
+    },
+    {
+        geste: 'direct-categories-montrer',
+        ligne: 76,
+        sur: '[data-test-id="live-show-categories"]',
+        parti: '[data-test-id="live-show-categories"]',
+        neuf: true,
     },
 ];
 const GESTES = SUITE.filter((e) => e.geste);

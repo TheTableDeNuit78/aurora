@@ -386,14 +386,22 @@ describe('XtreamGuideScheduleCache', () => {
         // The provider's clock, two hours behind the one shown.
         const behind = 7_200;
         const now = Math.floor(Date.now() / 1000) - behind;
-        const hours = { fromMs: (now - 60) * 1000, toMs: (now + 60) * 1000 };
+        // Today as it is shown, from midnight to midnight.
+        const [fromMs, toMs, end] = [0, 24, 48].map(
+            (hour) => new Date().setHours(hour, 0, 0, 0) - behind * 1000
+        );
+        const tomorrow = { fromMs: toMs, toMs: end };
+        const hours = {
+            fromMs: Math.max(fromMs, (now - 60) * 1000),
+            toMs: Math.min(toMs, (now + 60) * 1000),
+        };
         const onNow = {
             title: 'Known here',
             description: '',
             start: new Date(hours.fromMs).toISOString(),
-            stop: new Date(hours.toMs).toISOString(),
+            stop: new Date(tomorrow.fromMs + 60_000).toISOString(),
             start_timestamp: String(now - 60),
-            stop_timestamp: String(now + 60),
+            stop_timestamp: String(tomorrow.fromMs / 1000 + 60),
         } as EpgItem;
         const here = new Map([[1030, [onNow]]]);
         const asked = () =>
@@ -416,10 +424,6 @@ describe('XtreamGuideScheduleCache', () => {
             epgChannelId: 'guide.1030',
             playlistId: 'synthetic-portal',
         });
-        // Today as it is shown, from midnight to midnight.
-        const [fromMs, toMs] = [0, 24].map(
-            (hour) => new Date().setHours(hour, 0, 0, 0) - behind * 1000
-        );
         expect(day).toEqual({ fromMs, toMs });
         // The locks on both causes: its rows are worked out already, and drawn
         // with what is known. Each is asked all the same: none is recent.
@@ -429,6 +433,8 @@ describe('XtreamGuideScheduleCache', () => {
         expect(linesOf).toHaveBeenCalledTimes(workedOut);
         expect(drawn()).toEqual([['Known here'], undefined]);
         expect(service.programsExpireAt('1030')).toBe(0);
+        // Tomorrow is not known by the one programme on at midnight.
+        expect(service.knownPrograms('1030', tomorrow)).toBeUndefined();
         // Open, the guide reads for itself.
         await service.readAhead();
         expect(asked()).toHaveLength(1);
@@ -478,6 +484,13 @@ describe('XtreamGuideScheduleCache', () => {
         // Nothing here of the next ones: what was read of the others stays.
         await service.readKnownPrograms(service.channels().slice(40), hours);
         expect(asked().slice(-1)).toEqual([ids.slice(40)]);
+        expect(drawn()).toEqual([['Known here'], undefined]);
+        // Another day: it is read for the row shown today as well.
+        await service.readKnownPrograms(
+            service.channels().slice(0, 40),
+            tomorrow
+        );
+        expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
         expect(drawn()).toEqual([['Known here'], undefined]);
         expect(load).toHaveBeenCalledTimes(1);
         service.close();

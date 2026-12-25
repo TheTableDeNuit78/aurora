@@ -1,11 +1,11 @@
 {
- "source": "32e319221c271e424169416464c58b1b95ab35c4",
+ "source": "f4552833cab7bee290f2609199e69af80671f0d3",
  "lots": [
   "commit",
   "guide-saut.json",
   "ecrans.json"
  ],
- "base": "df937e6cf59685ae0c97a5350f094971b3846ba6",
+ "base": "ca4624162658dc3ddc592d8fa8061752093fe863",
  "copie": null,
  "verts": [
   {
@@ -210,11 +210,21 @@
     ],
     "tombe": "holds 256 schedules, and every channel left empty beside them: a second scan skips those",
     "dit": "Direct quitté, tout ce qui a défilé reste en mémoire"
+   },
+   {
+    "id": "guide-saut-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "un autre jour : la seule émission de minuit, et la ligne tenue pour connue"
    }
   ],
   "formes": [
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts"

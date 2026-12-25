@@ -1,8 +1,8 @@
 diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-index 030e51c..8ba0e1b 100644
+index 760dc4f..5810d32 100644
 --- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
 +++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
-@@ -227,7 +227,7 @@ export class EpgGuideProgramsService {
+@@ -228,7 +228,7 @@ export class EpgGuideProgramsService {
      ): void {
          const known: EpgGuideRowEntry[] = [];
          for (const { id } of channels) {

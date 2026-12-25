@@ -220,7 +220,11 @@ export function injectXtreamGuideSchedules(
         item: XtreamLiveChannelItem,
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
     ): EpgProgram[] | undefined => {
-        const last = cache.last(scheduleKey(item))?.programs;
+        const { programs: last, hours } = cache.last(scheduleKey(item)) ?? {};
+        // Read for another day, it has of this one what is on at midnight: a
+        // row all but empty, and taken for known.
+        if (hours && (hours.fromMs > window.fromMs || hours.toMs < window.toMs))
+            return undefined;
         const shown = last?.filter((program) =>
             programmeOverlapsGuideWindow(program, window)
         );
@@ -259,7 +263,7 @@ export function injectXtreamGuideSchedules(
             const items = here.get(row.xtream_id);
             if (!items) continue;
             const programs = items.map(toSharedEpgProgram);
-            read.set(scheduleKey(row), { items, programs });
+            read.set(scheduleKey(row), { items, programs, hours: window });
         }
         cache.foresee(rows.map(scheduleKey), read, onTop);
     };
@@ -288,7 +292,7 @@ export function injectXtreamGuideSchedules(
                 toMs: epgProviderClockMs(day.endMs, offsetMinutes),
             });
         },
-        /** The same of the rows a new list opens on, the guide open. */
+        /** The same of the rows asked for, the guide open. */
         async readKnown(
             channels: EpgGuideWindow['channels'],
             window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
