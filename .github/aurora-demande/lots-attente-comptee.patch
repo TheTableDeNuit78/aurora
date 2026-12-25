@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/season-container/season-first-rows.ts b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+index b662de8..c678568 100644
+--- a/libs/ui/components/src/lib/season-container/season-first-rows.ts
++++ b/libs/ui/components/src/lib/season-container/season-first-rows.ts
+@@ -76,7 +76,7 @@ export function createSeasonFirstRows(list: {
+     const waitingRows = computed(() => list.metaState() === 'loading');
+     /** The rows the page may hold: over again once the real ones replace the waiting ones. */
+     const count = linkedSignal<boolean, number>({
+-        source: waitingRows,
++        source: computed(() => false),
+         computation: () => shown,
+     });
+ 

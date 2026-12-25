@@ -74,31 +74,20 @@ export function createSeasonFirstRows(list: {
                   )
               );
     const waitingRows = computed(() => list.metaState() === 'loading');
-    // THROWAWAY (window 6): the way the measure asks for, while it runs.
-    const way = () => (globalThis as unknown as { __rows?: string }).__rows;
-    let once = false;
-    const start = computed(() => {
-        const season = (
-            list as unknown as { selectedSeason: Signal<string | undefined> }
-        ).selectedSeason();
-        return `${waitingRows()} ${way() === 'neuf12' ? season : ''}`;
-    });
     /** The rows the page may hold: over again once the real ones replace the waiting ones. */
-    const count = linkedSignal<string, number>({
-        source: start,
+    const count = linkedSignal<boolean, number>({
+        source: waitingRows,
         computation: () => shown,
     });
 
     const built = computed(() => {
         const all = list.selectedSeasonEpisodes();
-        if (way() === 'bloc' && once) return all;
         return list.effectiveViewMode() === 'grid' ||
             all.length <= count() + FEW_ROWS
             ? all
             : all.slice(0, count());
     });
-    const build = (rows: number) =>
-        count.update((now) => Math.max(now, rows));
+    const build = (rows: number) => count.update((now) => Math.max(now, rows));
     /**
      * In the page before anything else runs. Left to the next render, a frame's
      * own callback would see its rows an image late.
@@ -123,7 +112,6 @@ export function createSeasonFirstRows(list: {
             const rows = built().length;
             const waiting = waitingRows();
             if (rows === all) {
-                if (all && !waiting) once = true;
                 count.set(Math.max(shown, all));
                 return;
             }
@@ -139,11 +127,10 @@ export function createSeasonFirstRows(list: {
                         frame = view.requestAnimationFrame(() => {
                             const more = missing();
                             if (more > 0) {
-                                if (way() === 'bloc') build(all);
-                                else buildNow(waiting ? all : rows + more);
+                                buildNow(waiting ? all : rows + more);
                             } else if (!waiting) {
                                 timer = view.setTimeout(() =>
-                                    build(way() === 'bloc' ? all : rows + (way() === 'lots24' ? 24 : ROWS_AN_IMAGE))
+                                    build(rows + ROWS_AN_IMAGE)
                                 );
                             }
                         });
