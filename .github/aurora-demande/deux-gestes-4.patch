@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 21fd8ea..d6a0a41 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -214,7 +214,7 @@ export function outgrewScreen(
+ ): boolean {
+     const y = scrollTop - layout.gridOffset;
+     const { start, end } = screenGridRows(tops, y, layout.viewportHeight);
+-    return start === 0 && had < Math.min(has, end * layout.columns);
++    return start === 0;
+ }
+ 
+ /**

@@ -10,7 +10,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { oncePainted } from './grid-first-screen';
+import { createScreenAlone } from './grid-first-screen';
 import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
@@ -27,6 +27,7 @@ import {
     isTouchPage,
     LastGridLayout,
     nearGridRows,
+    outgrewScreen,
     sameGridRows,
     sameGridRowsLayout,
     screenGridRows,
@@ -105,11 +106,13 @@ export function createGridRows<T extends object>(
      * 5-FILMS-GRILLE-L-ECRAN-D-ABORD-F3 (Hugo, 25 Dec 2026: what takes more
      * than 80 ms, as short as it can be). Films drew 32 cards before its first
      * picture, 6 to 18 of them on screen. True until that picture is painted:
-     * the rows on screen alone, the near ones join them right after. Once per
-     * grid, as Direct does (`grid-first-screen.ts`).
+     * the rows on screen alone, the near ones join them right after. The first
+     * list, and one that comes back after fewer titles than the screen holds.
      */
-    const screenAlone = signal(true);
-    let cancelPainted: (() => void) | null = null;
+    const screenAlone = createScreenAlone(items, (had, has) => {
+        const now = layout();
+        return !!now && outgrewScreen(tops(), scrollTop(), now, had, has);
+    });
     /** The layout is the last page's: this one's is not read yet. */
     let guessed = false;
 
@@ -133,7 +136,7 @@ export function createGridRows<T extends object>(
             const place = focused();
             joined();
             const y = scrollTop() - gridOffset;
-            const nearest = screenAlone()
+            const nearest = screenAlone.on()
                 ? screenGridRows(tops(), y, viewportHeight)
                 : nearGridRows(tops(), y, viewportHeight, touch);
             const rows = drawnGridRows(
@@ -386,7 +389,7 @@ export function createGridRows<T extends object>(
         if (near() && layout()) {
             // Moved, not put back at its place: the event of that comes too.
             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
-                screenAlone.set(false);
+                screenAlone.end();
             }
             follow();
         }
@@ -402,7 +405,6 @@ export function createGridRows<T extends object>(
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
         rest.stop();
-        cancelPainted?.();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
@@ -428,11 +430,7 @@ export function createGridRows<T extends object>(
                 resizeObserver?.observe(grid);
             }
             measure();
-            const { defaultView } = page;
-            if (!defaultView || !untracked(layout) || untracked(whole)) return;
-            cancelPainted ??= oncePainted(defaultView, () =>
-                screenAlone.set(false)
-            );
+            if (untracked(layout) && !untracked(whole)) screenAlone.drawn();
         },
     });
 

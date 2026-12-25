@@ -250,10 +250,10 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
         expect(styles).not.toContain('mat-card');
     });
 
-    it('stops a filter state’s buttons under that line too, without the grid (4-FILMS-TAB-EN-TETE-SAUTE-F4)', () => {
-        // Without the grid the page scrolls under the same sticky header; its
-        // padding is the bar's alone, so the state's buttons keep the
-        // header's height as their own margin.
+    it('stops a filter state’s buttons under that line too, in the grid or without it (4-FILMS-TAB-EN-TETE-SAUTE-F4)', () => {
+        // The grid, or the page without it, scrolls under the same sticky
+        // header; its padding is the bar's alone, so the state's buttons keep
+        // the header's height as their own margin.
         const styles = readFileSync(
             resolve(__dirname, 'category-showcase.scss'),
             'utf8'
@@ -262,7 +262,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
             .replace(/\( /g, '(')
             .replace(/ \)/g, ')');
         expect(styles).toContain(
-            `.category-content-layout--showcase > .watch-filter-state button { scroll-margin-top: var(${CATALOG_HEADER_BLOCK}, 72px); }`
+            `.category-content-layout--showcase .watch-filter-state button { scroll-margin-top: var(${CATALOG_HEADER_BLOCK}, 72px); }`
         );
     });
 });

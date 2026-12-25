@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { WritableSignal } from '@angular/core';
+import type { TemplateRef, WritableSignal } from '@angular/core';
 
 /**
  * The last of the old Films and Series pages (Hugo, 24 Nov 2026 at 14:50):
@@ -18,6 +18,7 @@ export function registerOldPageFinishCases({
     catalog: {
         supportsWatchStateFilter: boolean;
         watchStateFilter: WritableSignal<string | null>;
+        watchFilterLoadState: WritableSignal<string>;
     };
     emptyTemplate: () => unknown;
 }): void {
@@ -35,8 +36,42 @@ export function registerOldPageFinishCases({
     it('keeps the showcase, the title and the header above a status no title matches', async () => {
         const supported = catalog.supportsWatchStateFilter;
         catalog.supportsWatchStateFilter = true;
-        catalog.watchStateFilter.set('in-progress');
+        const parts = () =>
+            [
+                'app-grid-list',
+                'app-grid-list > .catalog-showcase-lead .test-showcase',
+                'app-grid-list > .catalog-showcase-lead h1.catalog-page-title',
+                'app-grid-list > .catalog-showcase-header .category-content-header',
+            ].map(query);
         try {
+            await render();
+            const before = parts();
+            expect(before).not.toContain(null);
+            // The lock on the cause (5-FILMS-STATUT-VIDE-PAGE-REBATIE-F5):
+            // the state is the empty grid's, nothing around it is built again.
+            catalog.watchStateFilter.set('in-progress');
+            await render();
+            parts().forEach((part, at) => expect(part).toBe(before[at]));
+            expect(query('.watch-filter-state')).toBeNull();
+            const state = (
+                emptyTemplate() as TemplateRef<unknown>
+            ).createEmbeddedView({});
+            state.detectChanges();
+            const [shown] = (state.rootNodes as Node[]).filter(
+                (node): node is HTMLElement => node instanceof HTMLElement
+            );
+            expect(shown.className).toBe('watch-filter-state');
+            expect(shown.textContent).toContain(
+                'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
+            );
+            state.destroy();
+            catalog.watchStateFilter.set(null);
+            await render();
+            parts().forEach((part, at) => expect(part).toBe(before[at]));
+
+            // In error, without a grid: the page's own box holds them.
+            catalog.watchStateFilter.set('in-progress');
+            catalog.watchFilterLoadState.set('error');
             await render();
             expect(query('app-grid-list')).toBeNull();
             const page = '.category-content-layout--showcase';
@@ -54,6 +89,7 @@ export function registerOldPageFinishCases({
             ).not.toBeNull();
         } finally {
             catalog.watchStateFilter.set(null);
+            catalog.watchFilterLoadState.set('ready');
             catalog.supportsWatchStateFilter = supported;
         }
         await render();

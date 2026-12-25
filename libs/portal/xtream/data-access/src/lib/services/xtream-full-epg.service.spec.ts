@@ -18,12 +18,6 @@ describe('XtreamFullEpgService', () => {
     const getFullEpg = jest.fn(async () => []);
     const getProgramsForChannel = jest.fn(async () => []);
     const idsOnThisPc = jest.fn(async () => new Set(['synthetic.here']));
-    const getEpgMappingsBatch = jest.fn(async () => ({
-        'xtream:synthetic-portal:102': ' synthetic.mapped ',
-    }));
-    const getProgramsForChannels = jest.fn(
-        async () => new Map<string, string[]>()
-    );
     let importedFirst = true;
     const credentials = {
         id: 'synthetic-portal',
@@ -41,7 +35,7 @@ describe('XtreamFullEpgService', () => {
         });
         Object.defineProperty(window, 'electron', {
             configurable: true,
-            value: { getEpgMapping, getEpgMappingsBatch },
+            value: { getEpgMapping },
         });
         TestBed.configureTestingModule({
             providers: [
@@ -60,7 +54,6 @@ describe('XtreamFullEpgService', () => {
                     provide: XtreamXmltvFallbackService,
                     useValue: {
                         getProgramsForChannel,
-                        getProgramsForChannels,
                         idsOnThisPc,
                         resolveCurrentEpg:
                             XtreamXmltvFallbackService.prototype
@@ -141,31 +134,6 @@ describe('XtreamFullEpgService', () => {
         importedFirst = false;
         expect(service.answeredHere(ids)).toBeNull();
         expect(idsOnThisPc).toHaveBeenCalledTimes(1);
-
-        // Their programmes, whichever comes first: one reading of this PC, the
-        // guide tied by hand ahead of the channel's own, no provider.
-        const hours = { fromMs: 100_000, toMs: 200_000 };
-        const channels = [101, 102, 103].map((streamId) => ({
-            streamId,
-            epgChannelId: streamId === 103 ? null : 'synthetic.here',
-            playlistId: credentials.id,
-        }));
-        getProgramsForChannels.mockResolvedValueOnce(
-            new Map([
-                ['synthetic.here', ['own']],
-                ['synthetic.mapped', ['tied']],
-            ])
-        );
-        const read = await service.schedulesHere(channels, hours);
-        expect([...read]).toEqual([
-            [101, ['own']],
-            [102, ['tied']],
-        ]);
-        expect(getProgramsForChannels.mock.calls).toEqual([
-            [['synthetic.here', 'synthetic.mapped', null], hours],
-        ]);
-        expect(channels[1].epgChannelId).toBe('synthetic.here');
-        expect(getFullEpg).not.toHaveBeenCalled();
     });
 
     it('says when the imported guide answered without the provider, and only then', async () => {

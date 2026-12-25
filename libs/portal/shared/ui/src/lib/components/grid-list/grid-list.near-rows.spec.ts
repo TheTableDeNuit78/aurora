@@ -159,6 +159,15 @@ describe('GridListComponent, the rows near the screen', () => {
             await scrollTo(top);
         }
     };
+    /** The page's own words for an empty list, as Films always gives. */
+    const giveOwnEmpty = () => {
+        const own = TestBed.createComponent(OwnEmptyHost);
+        own.detectChanges();
+        fixture.componentRef.setInput(
+            'emptyTemplate',
+            own.componentInstance.own()
+        );
+    };
     /** A page made anew: every height is known, its near rows alone drawn. */
     const openKnown = async (items: object[]) => {
         await open(items);
@@ -322,6 +331,26 @@ describe('GridListComponent, the rows near the screen', () => {
         // Every title where it is with every card drawn.
         expect(topOf(120)).toBe(LINE);
         expect(topOf(124) - topOf(120)).toBe(trueTop(124) - trueTop(120));
+
+        // Emptied or down to two titles, then full again: the screen first,
+        // as for its first picture (5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5).
+        await scrollTo(0);
+        giveOwnEmpty();
+        const show = (items: object[]) => {
+            fixture.componentRef.setInput('items', items);
+            TestBed.tick();
+        };
+        for (const few of [0, 2]) {
+            show(movies(few, 10_500));
+            await render();
+            show(list);
+            expect(places()).toEqual([0, 1, 2, 3]);
+            await painted();
+            expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
+        }
+        // A full list for another: its cards are used again, none is taken off.
+        show(movies(300, 12_000));
+        expect(cards().length).toBeGreaterThan(15);
     });
 
     it('keeps the cards still there as the rows change', async () => {
@@ -710,12 +739,7 @@ describe('GridListComponent, the rows near the screen', () => {
     it('shows an empty list, then a longer one, without a spacer left behind', async () => {
         await open(movies(300, 20_000));
         await scrollTo(OFFSET + 6000);
-        const own = TestBed.createComponent(OwnEmptyHost);
-        own.detectChanges();
-        fixture.componentRef.setInput(
-            'emptyTemplate',
-            own.componentInstance.own()
-        );
+        giveOwnEmpty();
 
         fixture.componentRef.setInput('items', []);
         await render();
@@ -772,6 +796,16 @@ describe('GridListComponent, the rows near the screen', () => {
         it('keeps under 45 cards once 300 titles have gone past, the page as tall as with every card', async () => {
             onPhone(true);
             const list = movies(300, 24_000);
+            // At the end of its first page, the next one: no card is taken off.
+            await open(list.slice(0, 50));
+            await readAll();
+            const above = places()[0];
+            fixture.componentRef.setInput('items', list);
+            TestBed.tick();
+            expect(places()[0]).toBe(above);
+            fixture.destroy();
+            TestBed.resetTestingModule();
+
             await open(list, false);
             const whole = total();
             fixture.destroy();

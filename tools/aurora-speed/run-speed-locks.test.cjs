@@ -519,7 +519,7 @@ function pageOfCards() {
     };
 }
 
-test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+test("the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px", async () => {
     const {
         TOUT,
         garder,
@@ -543,11 +543,22 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows 
             'aller',
             'nouveautes-molette-descente',
             'nouveautes-molette-remontee',
+            'aller',
+            'accueil-molette-descente',
+            'accueil-molette-remontee',
+            'aller',
+            'direct-tuiles-molette-descente',
+            'direct-tuiles-molette-remontee',
+            'aller',
+            'direct-categories-molette-descente',
+            'direct-categories-molette-remontee',
         ]
     );
     assert.ok(
-        !garder(TOUT).some((e) => e.glisse || e.semer),
-        'the wheel, and Nouveautés, only when asked for'
+        !garder(TOUT).some(
+            (e) => e.glisse || e.semer || /brand|live/.test(e.va)
+        ),
+        'the wheel, Nouveautés, Home and Live only when asked for'
     );
     const wheel = (name) => ({
         ...TOUT.find((e) => e.geste === name),
@@ -582,6 +593,20 @@ test("the wheel's part: Movies, Series then Nouveautés, down a list that grows 
     const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
     ending.frames(31, 10);
     assert.equal((await end).crans, 20);
+    // Elsewhere no card is counted: 5 000 px, or down to the end
+    for (const [scrollHeight, crans] of [
+        [9000, 50],
+        [3000, 20],
+    ]) {
+        const rails = pageOfCards();
+        rails.box.scrollHeight = scrollHeight;
+        const far = rails.play(suivreImages, {
+            ...wheel('accueil-molette-descente'),
+            glisse: 'none',
+        });
+        rails.frames(31, 10);
+        assert.equal((await far).crans, crans);
+    }
 });
 
 test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {

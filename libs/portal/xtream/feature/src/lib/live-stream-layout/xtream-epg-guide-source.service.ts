@@ -228,12 +228,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     isChannelVisible = (epgKey: string) =>
         this.items().some((item) => channelEpgKey(item) === epgKey);
     readonly livePlayback = computed(() => this.playback().live);
-    /** What a closed guide would open on: another, and it reads ahead again. */
-    readonly opensOn = computed(() => {
-        const { item } = this.playback();
-        const category = categoryKey(this.store.selectedCategoryId());
-        return `${category}|${item ? channelEpgKey(item) : ''}`;
-    });
     readonly closeOnPlaybackConfirmation = true;
     readonly playingItem = computed(() => {
         const item = this.playback().item;
@@ -338,19 +332,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.close();
         this.schedules.open();
         this.session.set(new AbortController());
-        this.showDirectScope();
-    }
-
-    /** The rows it opens on worked out, and what this PC has of them read. */
-    async readAhead(): Promise<void> {
-        const { item } = this.playback();
-        if (!item || this.session() || !this.runtime.supportsEpgGuide) return;
-        this.showDirectScope();
-        await this.schedules.readAhead(
-            this.scopedItems(),
-            item,
-            this.settings.resolvedEpgOffsetMinutes()
-        );
+        this.setScope(categoryKey(this.store.selectedCategoryId()) || ALL);
     }
 
     close(): void {
@@ -358,15 +340,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.session.set(null);
         this.schedules.stop();
         this.favorites.set(new Map());
-        this.showDirectScope();
-    }
-
-    /** Where the guide opens: on Direct's category. */
-    private showDirectScope(): void {
-        const id = categoryKey(this.store.selectedCategoryId());
-        const isListed = this.scopes().some((scope) => scope.id === id);
-        // Written once: the same scope works out no row again.
-        this.scopeId.set(isListed ? id : ALL);
+        this.scopeId.set(ALL);
     }
 
     setScope(id: string): void {

@@ -1,0 +1,551 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts b/apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts
+index 692035e0..ef2665f1 100644
+--- a/apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts
+@@ -489,7 +489,7 @@ test.describe('Films and Series: the last of the old pages', () => {
+             await expect(watch).toHaveClass(/is-on/);
+             const state = page.locator('.watch-filter-state');
+             await expect(state).toBeVisible();
+-            await expect(page.locator(`${GRID} mat-card`)).toHaveCount(0);
++            await expect(page.locator(GRID)).toHaveCount(0);
+             await expect(page.locator('lib-catalog-hero')).toBeVisible();
+ 
+             // Nothing above the cards moves.
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+index fcb19f2d..006bb813 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+@@ -250,10 +250,10 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+         expect(styles).not.toContain('mat-card');
+     });
+ 
+-    it('stops a filter state’s buttons under that line too, in the grid or without it (4-FILMS-TAB-EN-TETE-SAUTE-F4)', () => {
+-        // The grid, or the page without it, scrolls under the same sticky
+-        // header; its padding is the bar's alone, so the state's buttons keep
+-        // the header's height as their own margin.
++    it('stops a filter state’s buttons under that line too, without the grid (4-FILMS-TAB-EN-TETE-SAUTE-F4)', () => {
++        // Without the grid the page scrolls under the same sticky header; its
++        // padding is the bar's alone, so the state's buttons keep the
++        // header's height as their own margin.
+         const styles = readFileSync(
+             resolve(__dirname, 'category-showcase.scss'),
+             'utf8'
+@@ -262,7 +262,7 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+             .replace(/\( /g, '(')
+             .replace(/ \)/g, ')');
+         expect(styles).toContain(
+-            `.category-content-layout--showcase .watch-filter-state button { scroll-margin-top: var(${CATALOG_HEADER_BLOCK}, 72px); }`
++            `.category-content-layout--showcase > .watch-filter-state button { scroll-margin-top: var(${CATALOG_HEADER_BLOCK}, 72px); }`
+         );
+     });
+ });
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+index 0ecb70cf..e954510a 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html
+@@ -15,12 +15,15 @@
+                  the grid's box, under the showcase and the page title, and
+                  stays under the bar; anywhere else, above the grid. -->
+             @let headerInGrid =
+-                showcase.mode() && !contentError() && !watchFilter.blocked();
++                showcase.mode() &&
++                !contentError() &&
++                !watchFilter.pending() &&
++                !(watchFilter.error() || watchFilter.empty());
+             @if (!headerInGrid) {
+                 @if (showcase.mode()) {
+-                    <!-- A filter being read, or in error, stands in the
+-                         cards' place: the page keeps the old one's lead and
+-                         header above it, in the layout's own scrolling box. -->
++                    <!-- A filter's state stands in the cards' place: the
++                         page keeps the old one's lead and header above it,
++                         in the layout's own scrolling box. -->
+                     <ng-container *ngTemplateOutlet="catalogLead" />
+                 } @else {
+                     <ng-container *ngTemplateOutlet="catalogHeader" />
+@@ -33,55 +36,6 @@
+                     <app-catalog-platforms [platforms]="platforms" />
+                 }
+             </ng-template>
+-            <!-- A status in error, or no title matches: the second stands in
+-                 the grid under the showcase, as a search without a result
+-                 does; the page taken down and built again for it cost the
+-                 way back to « Tous » (5-FILMS-STATUT-VIDE-PAGE-REBATIE-F5). -->
+-            <ng-template #watchState>
+-                <div
+-                    class="watch-filter-state"
+-                    role="status"
+-                    aria-live="polite"
+-                >
+-                    <h3>
+-                        {{
+-                            (watchFilter.error()
+-                                ? 'WORKSPACE.REFINE_WATCH_ERROR_TITLE'
+-                                : 'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
+-                            ) | translate
+-                        }}
+-                    </h3>
+-                    <p>
+-                        {{
+-                            (watchFilter.error()
+-                                ? 'WORKSPACE.REFINE_WATCH_ERROR_DESCRIPTION'
+-                                : 'WORKSPACE.REFINE_WATCH_EMPTY_DESCRIPTION'
+-                            ) | translate
+-                        }}
+-                    </p>
+-                    <div class="watch-filter-state-actions">
+-                        @if (watchFilter.error()) {
+-                            <button
+-                                type="button"
+-                                mat-flat-button
+-                                class="is-primary"
+-                                (click)="watchFilter.retry()"
+-                            >
+-                                {{ 'WORKSPACE.REFINE_WATCH_RETRY' | translate }}
+-                            </button>
+-                        }
+-                        <button
+-                            type="button"
+-                            mat-button
+-                            class="watch-filter-clear"
+-                            [class.is-primary]="watchFilter.empty()"
+-                            (click)="watchFilter.set(null)"
+-                        >
+-                            {{ 'WORKSPACE.REFINE_WATCH_RESET' | translate }}
+-                        </button>
+-                    </div>
+-                </div>
+-            </ng-template>
+             <!-- The old Films page, top to bottom: the showcase (gone during
+                  a search, D558), the page title, then the header beside the
+                  categories. -->
+@@ -726,10 +680,50 @@
+                 >
+                     <p>{{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}</p>
+                 </div>
+-            } @else if (
+-                watchFilter.error() || (watchFilter.empty() && !headerInGrid)
+-            ) {
+-                <ng-container *ngTemplateOutlet="watchState" />
++            } @else if (watchFilter.error() || watchFilter.empty()) {
++                <div
++                    class="watch-filter-state"
++                    role="status"
++                    aria-live="polite"
++                >
++                    <h3>
++                        {{
++                            (watchFilter.error()
++                                ? 'WORKSPACE.REFINE_WATCH_ERROR_TITLE'
++                                : 'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
++                            ) | translate
++                        }}
++                    </h3>
++                    <p>
++                        {{
++                            (watchFilter.error()
++                                ? 'WORKSPACE.REFINE_WATCH_ERROR_DESCRIPTION'
++                                : 'WORKSPACE.REFINE_WATCH_EMPTY_DESCRIPTION'
++                            ) | translate
++                        }}
++                    </p>
++                    <div class="watch-filter-state-actions">
++                        @if (watchFilter.error()) {
++                            <button
++                                type="button"
++                                mat-flat-button
++                                class="is-primary"
++                                (click)="watchFilter.retry()"
++                            >
++                                {{ 'WORKSPACE.REFINE_WATCH_RETRY' | translate }}
++                            </button>
++                        }
++                        <button
++                            type="button"
++                            mat-button
++                            class="watch-filter-clear"
++                            [class.is-primary]="watchFilter.empty()"
++                            (click)="watchFilter.set(null)"
++                        >
++                            {{ 'WORKSPACE.REFINE_WATCH_RESET' | translate }}
++                        </button>
++                    </div>
++                </div>
+             } @else {
+                 <app-grid-list
+                     appInfiniteScroll
+@@ -781,11 +775,9 @@
+                     [categoryNames]="catalog.categoryNames?.() ?? null"
+                     [openedIds]="catalog.openedIds?.() ?? null"
+                     [emptyTemplate]="
+-                        watchFilter.empty()
+-                            ? watchState
+-                            : headerInGrid || catalog.platforms?.chosen()
+-                              ? emptyList
+-                              : null
++                        headerInGrid || catalog.platforms?.chosen()
++                            ? emptyList
++                            : null
+                     "
+                 >
+                     @if (headerInGrid) {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+index c2dd07b0..a44949c0 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+@@ -18,7 +18,7 @@
+         var(--catalog-gutter) + var(--catalog-column-width, 260px) + 7px + 20px
+     );
+ 
+-    // Without the grid (a filter being read), the page is the scrolling box:
++    // Without the grid (a filter's state), the page is the scrolling box:
+     // its lead and its header where the grid has them, the state after them.
+     &:not(:has(> app-grid-list)) {
+         display: block;
+@@ -27,9 +27,8 @@
+     }
+ 
+     // The state draws as the old page's, its buttons as the old ones:
+-    // Material's height, gaps and state layer go. In the grid's box when no
+-    // title matches the filter, under the page's header otherwise.
+-    .watch-filter-state {
++    // Material's height, gaps and state layer go.
++    > .watch-filter-state {
+         @include state.away;
+         overflow: visible;
+         padding: 0;
+@@ -283,10 +282,10 @@
+         --grid-list-card-scroll-margin: var(--catalog-header-block, 72px);
+     }
+ 
+-    // A filter's state scrolls under the same sticky header, in the grid or
+-    // without it: its buttons stop below it too, as they did when the header
+-    // was the scroller's padding.
+-    .category-content-layout--showcase .watch-filter-state button {
++    // Without the grid (a filter's state), the page scrolls under the same
++    // sticky header: its buttons stop below it too, as they did when the
++    // header was the scroller's padding.
++    .category-content-layout--showcase > .watch-filter-state button {
+         scroll-margin-top: var(--catalog-header-block, 72px);
+     }
+ 
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
+index a41b1b69..47f9631f 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
+@@ -1,6 +1,6 @@
+ import { readFileSync } from 'node:fs';
+ import { resolve } from 'node:path';
+-import type { TemplateRef, WritableSignal } from '@angular/core';
++import type { WritableSignal } from '@angular/core';
+ 
+ /**
+  * The last of the old Films and Series pages (Hugo, 24 Nov 2026 at 14:50):
+@@ -18,7 +18,6 @@ export function registerOldPageFinishCases({
+     catalog: {
+         supportsWatchStateFilter: boolean;
+         watchStateFilter: WritableSignal<string | null>;
+-        watchFilterLoadState: WritableSignal<string>;
+     };
+     emptyTemplate: () => unknown;
+ }): void {
+@@ -36,42 +35,8 @@ export function registerOldPageFinishCases({
+     it('keeps the showcase, the title and the header above a status no title matches', async () => {
+         const supported = catalog.supportsWatchStateFilter;
+         catalog.supportsWatchStateFilter = true;
+-        const parts = () =>
+-            [
+-                'app-grid-list',
+-                'app-grid-list > .catalog-showcase-lead .test-showcase',
+-                'app-grid-list > .catalog-showcase-lead h1.catalog-page-title',
+-                'app-grid-list > .catalog-showcase-header .category-content-header',
+-            ].map(query);
++        catalog.watchStateFilter.set('in-progress');
+         try {
+-            await render();
+-            const before = parts();
+-            expect(before).not.toContain(null);
+-            // The lock on the cause (5-FILMS-STATUT-VIDE-PAGE-REBATIE-F5):
+-            // the state is the empty grid's, nothing around it is built again.
+-            catalog.watchStateFilter.set('in-progress');
+-            await render();
+-            parts().forEach((part, at) => expect(part).toBe(before[at]));
+-            expect(query('.watch-filter-state')).toBeNull();
+-            const state = (
+-                emptyTemplate() as TemplateRef<unknown>
+-            ).createEmbeddedView({});
+-            state.detectChanges();
+-            const [shown] = (state.rootNodes as Node[]).filter(
+-                (node): node is HTMLElement => node instanceof HTMLElement
+-            );
+-            expect(shown.className).toBe('watch-filter-state');
+-            expect(shown.textContent).toContain(
+-                'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
+-            );
+-            state.destroy();
+-            catalog.watchStateFilter.set(null);
+-            await render();
+-            parts().forEach((part, at) => expect(part).toBe(before[at]));
+-
+-            // In error, without a grid: the page's own box holds them.
+-            catalog.watchStateFilter.set('in-progress');
+-            catalog.watchFilterLoadState.set('error');
+             await render();
+             expect(query('app-grid-list')).toBeNull();
+             const page = '.category-content-layout--showcase';
+@@ -89,7 +54,6 @@ export function registerOldPageFinishCases({
+             ).not.toBeNull();
+         } finally {
+             catalog.watchStateFilter.set(null);
+-            catalog.watchFilterLoadState.set('ready');
+             catalog.supportsWatchStateFilter = supported;
+         }
+         await render();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+index 209ec943..a72f46c8 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+@@ -4,10 +4,8 @@ import {
+     DestroyRef,
+     DOCUMENT,
+     inject,
+-    linkedSignal,
+     signal,
+     type Signal,
+-    untracked,
+ } from '@angular/core';
+ import type { CoverSize } from '@iptvnator/shared/interfaces';
+ import { isGridWindowingEnabled } from './grid-window';
+@@ -115,48 +113,6 @@ export function createGridFirstScreen<T>(
+     };
+ }
+ 
+-export interface ScreenAlone {
+-    /** True until the picture of these rows is painted. */
+-    readonly on: Signal<boolean>;
+-    /** The rows on screen are drawn: the others come once they are painted. */
+-    drawn(): void;
+-    /** The list moved: the others now. */
+-    end(): void;
+-}
+-
+-/**
+- * The rows on screen first, for Films and Series: a grid's first list, and
+- * one that has `outgrown` the one before it. A search cleared, a status back
+- * on « Tous » built 32 cards at once
+- * (5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5).
+- */
+-export function createScreenAlone<T>(
+-    items: Signal<readonly T[]>,
+-    outgrown: (had: number, has: number) => boolean
+-): ScreenAlone {
+-    const view = inject(DOCUMENT).defaultView;
+-    const on = linkedSignal<readonly T[], boolean>({
+-        source: items,
+-        computation: (list, before) =>
+-            !before ||
+-            before.value ||
+-            untracked(() => outgrown(before.source.length, list.length)),
+-    });
+-    let cancel: (() => void) | null = null;
+-    inject(DestroyRef).onDestroy(() => cancel?.());
+-    return {
+-        on: on.asReadonly(),
+-        drawn() {
+-            if (!view || cancel || !untracked(on)) return;
+-            cancel = oncePainted(view, () => {
+-                cancel = null;
+-                on.set(false);
+-            });
+-        },
+-        end: () => on.set(false),
+-    };
+-}
+-
+ /**
+  * Runs `task` once the next picture is painted and the page has a quiet
+  * moment, {@link FILL_AT_MOST_MS} later at most; gives what calls it off.
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 65d3fcc2..27e22104 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -159,15 +159,6 @@ describe('GridListComponent, the rows near the screen', () => {
+             await scrollTo(top);
+         }
+     };
+-    /** The page's own words for an empty list, as Films always gives. */
+-    const giveOwnEmpty = () => {
+-        const own = TestBed.createComponent(OwnEmptyHost);
+-        own.detectChanges();
+-        fixture.componentRef.setInput(
+-            'emptyTemplate',
+-            own.componentInstance.own()
+-        );
+-    };
+     /** A page made anew: every height is known, its near rows alone drawn. */
+     const openKnown = async (items: object[]) => {
+         await open(items);
+@@ -331,26 +322,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         // Every title where it is with every card drawn.
+         expect(topOf(120)).toBe(LINE);
+         expect(topOf(124) - topOf(120)).toBe(trueTop(124) - trueTop(120));
+-
+-        // Emptied or down to two titles, then full again: the screen first,
+-        // as for its first picture (5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5).
+-        await scrollTo(0);
+-        giveOwnEmpty();
+-        const show = (items: object[]) => {
+-            fixture.componentRef.setInput('items', items);
+-            TestBed.tick();
+-        };
+-        for (const few of [0, 2]) {
+-            show(movies(few, 10_500));
+-            await render();
+-            show(list);
+-            expect(places()).toEqual([0, 1, 2, 3]);
+-            await painted();
+-            expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
+-        }
+-        // A full list for another: its cards are used again, none is taken off.
+-        show(movies(300, 12_000));
+-        expect(cards().length).toBeGreaterThan(15);
+     });
+ 
+     it('keeps the cards still there as the rows change', async () => {
+@@ -739,7 +710,12 @@ describe('GridListComponent, the rows near the screen', () => {
+     it('shows an empty list, then a longer one, without a spacer left behind', async () => {
+         await open(movies(300, 20_000));
+         await scrollTo(OFFSET + 6000);
+-        giveOwnEmpty();
++        const own = TestBed.createComponent(OwnEmptyHost);
++        own.detectChanges();
++        fixture.componentRef.setInput(
++            'emptyTemplate',
++            own.componentInstance.own()
++        );
+ 
+         fixture.componentRef.setInput('items', []);
+         await render();
+@@ -796,16 +772,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         it('keeps under 45 cards once 300 titles have gone past, the page as tall as with every card', async () => {
+             onPhone(true);
+             const list = movies(300, 24_000);
+-            // At the end of its first page, the next one: no card is taken off.
+-            await open(list.slice(0, 50));
+-            await readAll();
+-            const above = places()[0];
+-            fixture.componentRef.setInput('items', list);
+-            TestBed.tick();
+-            expect(places()[0]).toBe(above);
+-            fixture.destroy();
+-            TestBed.resetTestingModule();
+-
+             await open(list, false);
+             const whole = total();
+             fixture.destroy();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index a5864c1c..d02770c3 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -10,7 +10,7 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { createScreenAlone } from './grid-first-screen';
++import { oncePainted } from './grid-first-screen';
+ import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+@@ -27,7 +27,6 @@ import {
+     isTouchPage,
+     LastGridLayout,
+     nearGridRows,
+-    outgrewScreen,
+     sameGridRows,
+     sameGridRowsLayout,
+     screenGridRows,
+@@ -106,13 +105,11 @@ export function createGridRows<T extends object>(
+      * 5-FILMS-GRILLE-L-ECRAN-D-ABORD-F3 (Hugo, 25 Dec 2026: what takes more
+      * than 80 ms, as short as it can be). Films drew 32 cards before its first
+      * picture, 6 to 18 of them on screen. True until that picture is painted:
+-     * the rows on screen alone, the near ones join them right after. The first
+-     * list, and one that comes back after fewer titles than the screen holds.
++     * the rows on screen alone, the near ones join them right after. Once per
++     * grid, as Direct does (`grid-first-screen.ts`).
+      */
+-    const screenAlone = createScreenAlone(items, (had, has) => {
+-        const now = layout();
+-        return !!now && outgrewScreen(tops(), scrollTop(), now, had, has);
+-    });
++    const screenAlone = signal(true);
++    let cancelPainted: (() => void) | null = null;
+     /** The layout is the last page's: this one's is not read yet. */
+     let guessed = false;
+ 
+@@ -136,7 +133,7 @@ export function createGridRows<T extends object>(
+             const place = focused();
+             joined();
+             const y = scrollTop() - gridOffset;
+-            const nearest = screenAlone.on()
++            const nearest = screenAlone()
+                 ? screenGridRows(tops(), y, viewportHeight)
+                 : nearGridRows(tops(), y, viewportHeight, touch);
+             const rows = drawnGridRows(
+@@ -389,7 +386,7 @@ export function createGridRows<T extends object>(
+         if (near() && layout()) {
+             // Moved, not put back at its place: the event of that comes too.
+             if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
+-                screenAlone.end();
++                screenAlone.set(false);
+             }
+             follow();
+         }
+@@ -405,6 +402,7 @@ export function createGridRows<T extends object>(
+     host.addEventListener('focusout', onFocusOut);
+     destroyRef.onDestroy(() => {
+         rest.stop();
++        cancelPainted?.();
+         resizeObserver?.disconnect();
+         host.removeEventListener('scroll', onScroll);
+         host.removeEventListener('focusin', onFocusIn);
+@@ -430,7 +428,11 @@ export function createGridRows<T extends object>(
+                 resizeObserver?.observe(grid);
+             }
+             measure();
+-            if (untracked(layout) && !untracked(whole)) screenAlone.drawn();
++            const { defaultView } = page;
++            if (!defaultView || !untracked(layout) || untracked(whole)) return;
++            cancelPainted ??= oncePainted(defaultView, () =>
++                screenAlone.set(false)
++            );
+         },
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 21fd8ea7..9fa6306f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -200,23 +200,6 @@ export function screenGridRows(
+     };
+ }
+ 
+-/**
+- * 5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5: a list of `had` titles, now of
+- * `has`, filled less than the screen, none of them above it: drawn on screen
+- * alone, it takes no card off. A list already full keeps all of its own.
+- */
+-export function outgrewScreen(
+-    tops: readonly number[],
+-    scrollTop: number,
+-    layout: GridRowsLayout,
+-    had: number,
+-    has: number
+-): boolean {
+-    const y = scrollTop - layout.gridOffset;
+-    const { start, end } = screenGridRows(tops, y, layout.viewportHeight);
+-    return start === 0 && had < Math.min(has, end * layout.columns);
+-}
+-
+ /**
+  * The rows on screen, and a screen more on each side. By `touch`, more below
+  * and less above ({@link GRID_TOUCH_AHEAD_PX}).
