@@ -144,7 +144,7 @@ function madeUpAccount(titles: Signal<readonly GridListItem[]>): Provider[] {
  *
  * So Films' own page, with made-up titles, is drawn once while nobody waits,
  * in a box laid out with the app but never shown, one idle moment per step. A
- * real grid on the page: there is nothing left to prepare. Whatever goes wrong
+ * real page of titles there: nothing is left to prepare. Whatever goes wrong
  * here is dropped: the click draws the page as before.
  */
 export async function rehearseGrid(
@@ -164,11 +164,11 @@ export async function rehearseGrid(
     box.dataset['rehearsal'] = '';
     box.setAttribute('aria-hidden', 'true');
 
-    /** The page's own grid, once he has opened a list. */
-    const realGrid = () =>
-        Array.from(page.querySelectorAll('app-grid-list')).some(
-            (grid) => !box.contains(grid)
-        );
+    /** His own page of titles, its grid there or still to come. */
+    const realPage = () =>
+        Array.from(
+            page.querySelectorAll('app-category-content-view, app-grid-list')
+        ).some((part) => !box.contains(part));
     try {
         const { CategoryContentViewComponent } =
             await import('@iptvnator/portal/catalog/feature');
@@ -188,7 +188,7 @@ export async function rehearseGrid(
         ];
         for (const step of steps) {
             await idle();
-            if (realGrid()) break;
+            if (realPage()) break;
             step();
             app.tick();
         }
