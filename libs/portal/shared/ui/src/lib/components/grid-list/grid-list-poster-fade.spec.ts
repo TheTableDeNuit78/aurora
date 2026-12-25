@@ -43,27 +43,9 @@ describe('GridListComponent poster fade', () => {
         );
     });
 
-    // An opacity that waits is a layer of its own: one per card, for 300 ms, each
-    // time a card first came on screen (window 3, 24 Dec 2026: 133 ms of images
-    // lost per 1 000 px of wheel, 20 to 36 once the cards had been seen).
-    it('makes the letters wait hidden, never see-through', () => {
-        expect(styles).toMatch(
-            /\.grid-poster-initials--waiting::before \{\s*animation: grid-poster-letters 0s 300ms both;\s*\}/
-        );
-        // Only its start is said: over, the letters follow their card's again,
-        // hidden under a poster that came.
-        expect(styles).toMatch(
-            /@keyframes grid-poster-letters \{\s*from \{\s*visibility: hidden;\s*\}\s*\}/
-        );
-    });
-
-    // While the list scrolls too: `entrance-first-frame.spec.ts` holds it.
     it('drops the fade when the system asks for less motion', () => {
         expect(styles).toMatch(
-            /@mixin still \{[^}]*\.grid-list__grid mat-card \.stream-icon,[^}]*transition: none;/
-        );
-        expect(styles).toMatch(
-            /@media \(prefers-reduced-motion: reduce\) \{\s*@include still;\s*\}/
+            /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.grid-list__grid mat-card \.stream-icon,[^}]*transition: none;/
         );
     });
 });

@@ -79,23 +79,3 @@
         display: none;
     }
 }
-
-// ─── A page, or a row, on the move under the mouse ──────────────────────────
-// `scrolling-boxes.ts`: what passes under it answers at once, « Resume » waits
-// for the rest, as it waits for the mouse to stay. Not the card the keyboard is
-// on: a row that follows the arrows keeps its motions.
-.is-scrolling,
-:host-context(.is-scrolling) {
-    .rail__card:not(:focus-within) .rail__art,
-    .rail__card:not(:focus-within) .rail__fav-zone,
-    .rail__card:not(:focus-within) .rail__fav,
-    .rail__card--channel:not(:focus-within),
-    .rail__chev {
-        transition: none;
-    }
-
-    .rail__card:not(:focus-within) .rail__resume-pill {
-        opacity: 0;
-        transition: none;
-    }
-}

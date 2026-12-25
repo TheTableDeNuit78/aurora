@@ -93,12 +93,6 @@ export interface SelectionState {
      */
     detailsErrorStatus: number | null;
     detailsErrorCode: string | null;
-    /**
-     * How many times the selection was emptied with its account (`resetStore`):
-     * an open sheet then lost its detail, and asks for it again
-     * (DEFAUT-FICHE-CHARGE-SANS-FIN).
-     */
-    selectionResets: number;
 }
 
 /**
@@ -120,14 +114,7 @@ export const initialSelectionState: SelectionState = {
     detailsError: null,
     detailsErrorStatus: null,
     detailsErrorCode: null,
-    selectionResets: 0,
 };
-
-/** Back to the start, and counted. */
-export const emptiedSelection = (state: SelectionState): SelectionState => ({
-    ...initialSelectionState,
-    selectionResets: state.selectionResets + 1,
-});
 
 export const matchesCurrentSelection = (
     snapshot: CatalogScrollState,

@@ -209,21 +209,6 @@ export class MpegTsLiveRecovery {
         return restarts;
     }
 
-    /**
-     * Its pause lasts (`LongPause`): `close` ends its connection, and its
-     * place is given up until « Lecture ».
-     */
-    rest(close: () => void, fail: () => void): void {
-        if (this.disposed || !this.options.isLive()) return;
-        if (this.timer !== null || this.place.inCharge) return;
-        const rests = this.options.pausedCut?.rests(this.place, {
-            restart: () => this.options.restart(),
-            tryLater: () => this.handle({ event: 'end' }, fail),
-            fail,
-        });
-        if (rests) close();
-    }
-
     dispose(): void {
         this.disposed = true;
         this.place.drop();

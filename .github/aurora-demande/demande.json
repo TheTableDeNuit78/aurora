@@ -1,27 +1,62 @@
 {
- "source": "6df043ef113e41f65897e1c7eb7fb46aa9338d2e",
+ "source": "717d11678fa7eef13ecb0027d2f8c50388b2dec6",
  "lots": [
   "commit",
-  "lot-jetee.json"
+  "warm-player-chunk.spec.ts",
+  "nouveautes.json"
  ],
- "base": "6b0e11b38fd09d89723f5254863c80a78acaaa98",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "libs/portal/xtream/feature/src/index.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.ts",
-   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts"
-  ]
+  "formes": []
  }
 }

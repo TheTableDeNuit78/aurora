@@ -161,7 +161,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
 test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
     page,
 }, testInfo) => {
-    test.setTimeout(390_000);
+    test.setTimeout(330_000);
     const state = await routeLiveChannel(page);
     const video = await startChannel(page);
     const listUrl = page.url();
@@ -406,45 +406,6 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
         await m3uChannels(page).first().click();
 
         await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
-    });
-
-    // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6. jest holds its rules, on an engine
-    // made up; here, what hls.js really stops asking for. Last: its clock stays.
-    await test.step('left in pause for three minutes, it asks for nothing more, and « Lecture » opens it again', async () => {
-        state.refuse = 0;
-        await page.clock.install();
-        await page.goto(listUrl);
-        await m3uChannels(page).first().click();
-        await expect
-            .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(1);
-        await video.evaluate((v: HTMLVideoElement) => v.pause());
-        const { playingAfterEmptied } = await counters(page);
-        const inPause = state.asked;
-        await expect
-            .poll(() => state.asked, { timeout: 20_000 })
-            .toBeGreaterThan(inPause);
-
-        await page.clock.fastForward(180_000);
-        // What was on its way ends; then the playlist is due every six seconds.
-        // eslint-disable-next-line playwright/no-wait-for-timeout -- nothing says that a request will not come
-        await page.waitForTimeout(1_000);
-        const asked = state.asked;
-        // eslint-disable-next-line playwright/no-wait-for-timeout -- proves that nothing happens: there is nothing to wait for
-        await page.waitForTimeout(9_000);
-        expect(state.asked).toBe(asked);
-
-        await video.evaluate((v: HTMLVideoElement) => v.play());
-        await expect
-            .poll(async () => (await counters(page)).playingAfterEmptied, {
-                timeout: 30_000,
-            })
-            .toBeGreaterThan(playingAfterEmptied);
-        const resumedAt = await currentTime(video);
-        await expect
-            .poll(() => currentTime(video), { timeout: 15_000 })
-            .toBeGreaterThan(resumedAt + 1.5);
-        expect((await counters(page)).failurePanelSeen).toBe(false);
     });
 });
 

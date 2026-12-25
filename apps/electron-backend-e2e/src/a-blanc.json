@@ -1,0 +1,363 @@
+[
+ {
+  "nom": "nouv-sans-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bornee-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bornee",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc4-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc4",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-deux-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "deux",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-deux-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "deux",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc4-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc4",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bornee-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bornee",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-sans-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc4-3",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc4",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-deux-3",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "deux",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-sans-3",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bornee-3",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bornee",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bornee-4",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bornee",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-sans-4",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-deux-4",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "deux",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc4-4",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc4",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-sans-trace",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^(series|nouveautes)$",
+   "CARTES_MIN": "60",
+   "TRACE": "1"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "series",
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bornee-trace",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bornee",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "1"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc4-trace",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc4",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "1"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-sans-5",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc2-5",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc2",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc4-5",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc4",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-bloc2-6",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "bloc2",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "nouv-sans-6",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^nouveautes$",
+   "CARTES_MIN": "60",
+   "TRACE": "0"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "nouveautes"
+  ]
+ }
+]

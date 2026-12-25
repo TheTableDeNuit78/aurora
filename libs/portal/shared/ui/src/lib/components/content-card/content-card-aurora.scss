@@ -10,17 +10,6 @@
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
 
-// What the mouse lights on the card answers at once.
-@mixin still {
-    .thumbnail-wrapper,
-    .content-card__veil,
-    .content-card__veil::before,
-    .content-card__play,
-    .content-card__fav-zone {
-        transition: none;
-    }
-}
-
 :host.content-card--aurora {
     display: block;
 
@@ -214,11 +203,12 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
     }
 
     @media (prefers-reduced-motion: reduce) {
-        @include still;
+        .thumbnail-wrapper,
+        .content-card__veil,
+        .content-card__veil::before,
+        .content-card__play,
+        .content-card__fav-zone {
+            transition: none;
+        }
     }
-}
-
-// The list on the move under the mouse (`scrolling-boxes.ts`).
-:host-context(.is-scrolling).content-card--aurora {
-    @include still;
 }
