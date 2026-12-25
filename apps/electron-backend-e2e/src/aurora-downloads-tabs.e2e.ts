@@ -244,6 +244,10 @@ test('@downloads @electron the two tabs: where the files are, read again, and «
         await page.waitForURL(/[?&]view=files(?:&|$)/);
         const noFolder = page.getByTestId('downloads-files-no-folder');
         await expect(noFolder).toBeVisible();
+        // The button's « + », not as big as the icon above the text.
+        await expect(
+            noFolder.getByTestId('downloads-files-add').locator('mat-icon')
+        ).toHaveCSS('width', '15px');
         await page.screenshot({
             path: test.info().outputPath('mes-fichiers-vide.png'),
             animations: 'disabled',

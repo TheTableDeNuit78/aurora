@@ -1,0 +1,14 @@
+diff --git a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss
+index ad880e625b..259370810c 100644
+--- a/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss
++++ b/libs/portal/downloads/feature/src/lib/library/download-disk-tab.component.scss
+@@ -196,8 +196,7 @@
+     font-size: 14px;
+     text-align: center;
+ 
+-    // Its own icon, not the one of a button under it.
+-    > mat-icon {
++    mat-icon {
+         width: 40px;
+         height: 40px;
+         font-size: 40px;
