@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+index dbe0e8d9..5291e686 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+@@ -175,7 +175,7 @@ const SURVOL_COURT = 300;
+ /** `demandees` : les fiches demandées entre l'arrivée de la souris et le clic. Aucune : rien n'était à attendre, et rien n'est mesuré. */
+ function jugerLente(r, demandees) {
+     if (r.erreur) return r;
+-    return demandees
++    return demandees !== null
+         ? { ...r, contenu: r.fiche }
+         : { ...r, erreur: 'la série n’a pas été demandée au survol' };
+ }

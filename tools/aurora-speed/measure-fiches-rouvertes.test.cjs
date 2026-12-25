@@ -9,6 +9,7 @@ const {
     PLACES,
     attenduDe,
     juger,
+    jugerLente,
     jugerMuette,
     memeTitre,
     rangDe,
@@ -45,8 +46,14 @@ const {
 
 const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
 
-/** Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre). */
-async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
+/**
+ * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre).
+ * `souris` : le clic vient de la souris, 50 ms plus tard, fait à cette heure-là (null : il ne vient jamais).
+ */
+async function ouvrir(
+    scene,
+    { deja = false, sansCarte = false, souris, delai = 1500 } = {}
+) {
     let fiche = deja;
     let barre = null;
     const element = (autres = {}) => ({
@@ -75,7 +82,16 @@ async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
                 : [],
     };
     const page = {
-        document: { body: null, querySelectorAll: (s) => vus[s]() },
+        document: {
+            body: null,
+            querySelectorAll: (s) => vus[s](),
+            addEventListener: (type, entendre) =>
+                souris &&
+                setTimeout(() => {
+                    entendre({ type, timeStamp: souris() });
+                    carte.click();
+                }, 50),
+        },
         getComputedStyle: () => ({
             visibility: 'visible',
             display: 'block',
@@ -91,7 +107,8 @@ async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
             fiche: '.fiche',
             marques: MARQUES,
             calme: 200,
-            delai: 1500,
+            delai,
+            vraiClic: souris !== undefined,
         });
     } finally {
         for (const nom of Object.keys(page)) delete globalThis[nom];
@@ -131,6 +148,27 @@ test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une a
         [null, '41']
     );
     assert.ok(barre.tard >= 80 && barre.fausses >= 2, JSON.stringify(barre));
+});
+
+test('un clic de la souris : le temps se compte depuis lui, même entendu en retard ; jamais venu, rien n’est mesuré', async () => {
+    // Fait une demi-seconde avant que la page, occupée, ne l'entende : ces 500 ms, on les attend devant l'écran.
+    const r = await ouvrir([[0, 41]], {
+        souris: () => performance.now() - 500,
+    });
+    assert.equal(r.erreur, undefined);
+    assert.ok(r.fiche >= 500, `fiche ${r.fiche}`);
+    assert.match(
+        (await ouvrir([[0, 41]], { souris: null, delai: 100 })).erreur,
+        /aucun clic/
+    );
+});
+
+test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, rien n’est mesuré', () => {
+    assert.equal(jugerLente({ fiche: 31, marques: {} }, 1).contenu, 31);
+    const sans = jugerLente({ fiche: 31, marques: {} }, 0);
+    assert.match(sans.erreur, /pas été demandée au survol/);
+    assert.equal(sans.contenu, undefined);
+    assert.match(jugerLente({ erreur: 'raté' }, 1).erreur, /raté/);
 });
 
 test('une fiche jamais venue, déjà là, ou aucune carte : rien n’est mesuré', async () => {
@@ -510,7 +548,7 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
     }
 });
 
-test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus', async () => {
+test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus ; lent : toutes attendent', async () => {
     const serveur = await servir(0);
     const adresse = `http://127.0.0.1:${serveur.port}`;
     const fiche = async (id) => {
@@ -543,6 +581,10 @@ test('une bande-annonce seulement à la demande ; muet : la première demande de
         assert.equal(await fiche(9), false);
         await muet(300);
         assert.equal(await fiche(7), true, 'chaque passage repart de zéro');
+        await fetch(`${adresse}/mesure?muet=0&lent=300`);
+        assert.deepEqual([await fiche(7), await fiche(7)], [true, true]);
+        await fetch(`${adresse}/mesure?lent=0`);
+        assert.equal(await fiche(7), false);
     } finally {
         serveur.fermer();
     }

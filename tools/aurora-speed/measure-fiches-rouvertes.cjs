@@ -11,6 +11,10 @@
 // chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
 // redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
 // même temps (UNKNOWN_SERVER_WAIT_MS) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
+// Puis « serie-lente » (la 3, 25 déc. 2026, 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3) : un fournisseur qui met 600 ms à dire chaque série, comme le vrai.
+// Trois séries survolées jusqu'au bout, puis une survolée 0,3 s et cliquée à la souris. « contenu » : du clic à la tête de sa fiche. Elle ne peut pas être
+// entière à temps, l'app le sait par les trois d'avant et n'attend plus (xtream-sheets-ahead-habits.ts) ; avant, la grille restait 150 ms pour rien.
+//   FICHES_ROUVERTES_SUITE=lente : ce geste seul, avec le témoin.
 // Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
 // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
 // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
@@ -158,6 +162,22 @@ function jugerMuette(r, tues) {
             ? 'la fiche est restée grise'
             : null;
     return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
+}
+
+/** Ce que le vrai fournisseur met à dire une série, demandé sans l'app : 603 ms au milieu, 587 au plus vite (25 déc. 2026). */
+const LENT = 600;
+/** Survolées jusqu'à leur fiche entière : en dessous de trois, l'app attend encore 150 ms. Les autres gestes prennent les huit premières. */
+const CONNUES = [8, 9, 10];
+const SURVOL_LONG = 1400;
+/** Plus que les 150 ms d'où part la demande, bien moins que les 600 où la fiche redeviendrait attendue. */
+const SURVOL_COURT = 300;
+
+/** `demandees` : les fiches demandées entre l'arrivée de la souris et le clic. Aucune : rien n'était à attendre, et rien n'est mesuré. */
+function jugerLente(r, demandees) {
+    if (r.erreur) return r;
+    return demandees
+        ? { ...r, contenu: r.fiche }
+        : { ...r, erreur: 'la série n’a pas été demandée au survol' };
 }
 
 /** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
@@ -418,6 +438,67 @@ async function etapes(page, sortie, noter, garder, suite) {
         if (tour === 1 || r.erreur) await image(geste);
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
     };
+    /** Une série survolée puis cliquée à la souris, chez un fournisseur trop lent pour que sa fiche soit entière à temps. */
+    const lente = async () => {
+        garder();
+        const geste = 'serie-lente';
+        await aller(page, ACCUEIL, '.rails-page');
+        await page.mouse.move(2, 2);
+        await aller(page, onglet('series'), CARTE);
+        const tmdb = await brancherTmdb(page, 0);
+        await fournisseur(`lent=${LENT}`);
+        const survoler = async (n, ms) => {
+            const carte = page.locator(CARTE).nth(n);
+            await carte.scrollIntoViewIfNeeded({ timeout: 10000 });
+            await pause(400);
+            const { fiches } = await fournisseur('');
+            // Le haut de l'affiche : le bas porte ses boutons.
+            const { width } = await carte.boundingBox();
+            await carte.hover({
+                position: { x: width / 2, y: 40 },
+                timeout: 10000,
+            });
+            await pause(ms);
+            return (await fournisseur('')).fiches - fiches;
+        };
+        try {
+            for (const connue of CONNUES)
+                if (!(await survoler(connue, SURVOL_LONG)))
+                    throw new Error(
+                        `${geste} : la série ${connue} n’a pas été demandée au survol, l’app n’en connaît pas trois`
+                    );
+            const n = CONNUES.at(-1) + 1;
+            const mesure = page
+                .evaluate(rouvrirDansLaPage, {
+                    geste,
+                    sur: CARTE,
+                    n,
+                    fiche: FICHE,
+                    marques: [],
+                    // Le temps que le fournisseur la dise : son titre prouve que c'est la bonne.
+                    calme: 2 * LENT,
+                    vraiClic: true,
+                })
+                .catch((x) => ({
+                    ecran: geste,
+                    erreur: String(x.message).split('\n')[0].slice(0, 200),
+                }));
+            const demandees = await survoler(n, SURVOL_COURT);
+            await page.mouse.down();
+            await page.mouse.up();
+            const r = jugerLente(await mesure, demandees);
+            const attendu = `Série de mesure ${(await fournisseur('')).serie}`;
+            const titre = await titreDe(page);
+            if (!r.erreur && !memeTitre(titre, attendu))
+                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(titre) || 'aucun titre'} », attendu « ${attendu} »`;
+            noter({ ...r, tour: 1 });
+            await image(geste);
+            if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+        } finally {
+            await fournisseur('lent=0');
+            await tmdb.debrancher();
+        }
+    };
     const jouerPuisFermer = async (bouton, seconde) => {
         garder();
         await aller(page, bouton, LECTEUR);
@@ -518,8 +599,8 @@ async function etapes(page, sortie, noter, garder, suite) {
         }
     };
 
-    // Un passage arrêté en route a pu le laisser muet, avec une bande-annonce ou des numéros : le même sert les trois.
-    await fournisseur('muet=0&annonce=0&numero=0');
+    // Un passage arrêté en route a pu le laisser muet, lent, avec une bande-annonce ou des numéros : le même sert les trois.
+    await fournisseur('muet=0&lent=0&annonce=0&numero=0');
     const seules = process.env.MESURE_MUETTES_SEULES === '1';
     if (!suite || suite === 'neuve')
         for (const tour of [1, 2]) {
@@ -527,6 +608,8 @@ async function etapes(page, sortie, noter, garder, suite) {
             for (const m of MUETTES) await muette(m, tour);
         }
     if (seules) return garder();
+    // Après les muettes : elles veulent un serveur dont l'app ne connaît pas encore le temps.
+    if (!suite || suite === 'lente') await lente();
     for (const tour of [1, 2]) {
         await temoin(tour);
         if (suite) continue;
@@ -662,6 +745,7 @@ module.exports = {
     PLACES,
     attenduDe,
     juger,
+    jugerLente,
     jugerMuette,
     memeTitre,
     numeroDansLaRangee,

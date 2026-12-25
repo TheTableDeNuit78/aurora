@@ -1,268 +1,330 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
-index 2a6d68dd..3544913a 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts
-@@ -245,13 +245,11 @@ describe('XtreamKeptSheets.answerJustAhead', () => {
- // button went down only.
- describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-     const later = () => performance.now() + 1;
--    /** The most the route waits (`XTREAM_SERIES_OPENING_WAIT_MS`). */
--    const WITHIN_MS = 150;
- 
-     it('nothing to wait for until a sheet is asked ahead; asked before the press: waits for its answer then its merge, and no more once both are here', async () => {
-         const kept = setUp({});
-         expect(
--            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', later())
-         ).toBeUndefined();
-         const key = xtreamDetailsAnswerKey('series', 'p', '7');
-         const answered = deferred<void>();
-@@ -260,7 +258,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
- 
-         let done = false;
-         void kept
--            .askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            .askedAheadWait('series', 'p', '7', later())
-             ?.then(() => (done = true));
-         answered.resolve();
-         await new Promise((tick) => setTimeout(tick, 0));
-@@ -269,7 +267,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-         await new Promise((tick) => setTimeout(tick, 0));
-         expect(done).toBe(true);
-         expect(
--            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', later())
-         ).toBeUndefined();
-     });
- 
-@@ -283,10 +281,10 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-             pending
-         );
-         expect(
--            kept.askedAheadWait('series', 'p', '7', pressedAt, WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', pressedAt)
-         ).toBeUndefined();
-         expect(
--            kept.askedAheadWait('series', 'p', '7', -Infinity, WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', -Infinity)
-         ).toBeUndefined();
-     });
- 
-@@ -299,111 +297,7 @@ describe('XtreamKeptSheets.askedAheadWait (C156 b)', () => {
-             pending
-         );
-         expect(
--            kept.askedAheadWait('series', 'p', '7', later(), WITHIN_MS)
-+            kept.askedAheadWait('series', 'p', '7', later())
-         ).toBeUndefined();
-     });
--
--    // 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3: the user's provider tells a series
--    // in 576 to 663 ms (25 Dec 2026). Clicked 400 ms after the pointer came,
--    // each one kept the grid 150 ms, then opened with its head first anyway.
--    describe('once the account has told how long its sheets take', () => {
--        beforeEach(() => jest.useFakeTimers());
--        afterEach(() => jest.useRealTimers());
--
--        const after = (ms: number, then: () => void = () => undefined) =>
--            new Promise<void>((done) =>
--                setTimeout(() => {
--                    then();
--                    done();
--                }, ms)
--            );
--        /** A sheet asked ahead: answered, then whole, after so many ms. */
--        const ask = (
--            kept: XtreamKeptSheets,
--            id: string,
--            answeredMs: number,
--            wholeMs = answeredMs,
--            playlistId = 'p'
--        ) => {
--            const key = xtreamDetailsAnswerKey('series', playlistId, id);
--            const answered = after(answeredMs, () =>
--                kept.keepAnswerAhead(key, '{}')
--            );
--            kept.askingAhead(key, answered, after(wholeMs));
--        };
--        /** Sheets asked one after the other, whole after so many ms each. */
--        const known = async (
--            kept: XtreamKeptSheets,
--            times: readonly number[],
--            playlistId = 'p'
--        ) => {
--            for (const [index, ms] of times.entries()) {
--                ask(kept, `known-${index}`, ms, ms, playlistId);
--                await jest.advanceTimersByTimeAsync(ms);
--            }
--        };
--        /** Clicked `ms` later: does the grid stay for it? */
--        const waitsAfter = async (
--            kept: XtreamKeptSheets,
--            ms: number,
--            playlistId = 'p'
--        ) => {
--            await jest.advanceTimersByTimeAsync(ms);
--            return !!kept.askedAheadWait(
--                'series',
--                playlistId,
--                '7',
--                later(),
--                WITHIN_MS
--            );
--        };
--
--        it('a sheet none of the last ones would be in time for: opens at once; one that may just be: waits', async () => {
--            const kept = setUp({});
--            await known(kept, [620, 600, 640]);
--            ask(kept, '7', 620);
--            // 449 + 150: a millisecond before the quickest of the three.
--            expect(await waitsAfter(kept, 449)).toBe(false);
--            expect(await waitsAfter(kept, 1)).toBe(true);
--        });
--
--        it.each([
--            ['two sheets known only', [620, 600], true],
--            ['one of the last came that soon', [620, 240, 640], true],
--            [
--                'the one that came that soon is twenty sheets old',
--                [240, ...Array<number>(20).fill(620)],
--                false,
--            ],
--        ])('%s', async (_what, times, waits) => {
--            const kept = setUp({});
--            await known(kept, times);
--            ask(kept, '7', 620);
--            expect(await waitsAfter(kept, 100)).toBe(waits);
--        });
--
--        it('answered, its merge alone on its way: waits; such a merge, a failure and another account tell nothing of this one', async () => {
--            const kept = setUp({});
--            await known(kept, [620, 600, 640]);
--            // Its answer kept already: its merge alone, whole after 30 ms.
--            ask(kept, 'known-0', 10, 30);
--            await jest.advanceTimersByTimeAsync(30);
--            const failed = after(20).then(() => {
--                throw new Error('provider');
--            });
--            kept.askingAhead(
--                xtreamDetailsAnswerKey('series', 'p', '8'),
--                failed,
--                failed
--            );
--            await jest.advanceTimersByTimeAsync(20);
--            await known(kept, [40, 40, 40], 'q');
--
--            ask(kept, '7', 300, 900);
--            expect(await waitsAfter(kept, 100)).toBe(false);
--            expect(await waitsAfter(kept, 200)).toBe(true);
--            ask(kept, '7', 620, 620, 'q');
--            expect(await waitsAfter(kept, 100, 'q')).toBe(true);
--        });
--    });
- });
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
-index d19681be..5ffc0391 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.ts
-@@ -19,7 +19,6 @@ import {
-     sheetsAheadView,
-     withSheetsAhead,
- } from './xtream-sheets-ahead';
--import { createSheetsAheadHabits } from './xtream-sheets-ahead-habits';
- import { createXtreamTmdbMergeKeeper } from './xtream-tmdb-kept-merges';
- 
- type VodDetailsHelpers = typeof import('./xtream-details-request');
-@@ -109,7 +108,6 @@ export class XtreamKeptSheets {
-     private readonly read = new Set<string>();
-     private readonly askedAhead = new Map<string, SheetAskedAhead>();
-     private readonly answeredAheadAt = new Map<string, number>();
--    private readonly habits = createSheetsAheadHabits();
-     private vodDetailsHelpers: VodDetailsHelpers | undefined;
- 
-     /**
-@@ -194,13 +192,6 @@ export class XtreamKeptSheets {
-             at,
-         };
-         this.askedAhead.set(key, asked);
--        // An answer kept already, only its merge is asked: no habit of the
--        // provider's.
--        if (this.answersAhead.peek(key) === undefined)
--            void whole.then(
--                () => this.habits.took(key, performance.now() - at),
--                () => undefined
--            );
-         void asked.whole.then(() => {
-             if (this.askedAhead.get(key) === asked) this.askedAhead.delete(key);
-         });
-@@ -223,27 +214,17 @@ export class XtreamKeptSheets {
-      * the sheet is asked ahead since before `pressedAt` — its card hovered or
-      * framed before the button went down —, what its opening will wait for
-      * to draw it whole (`ready`); undefined otherwise: a sheet asked only by
--     * the press has no chance to come in time, and opens as before. Neither
--     * has one still unanswered when none of the account's last ones was ever
--     * whole that soon — `within` ms from now, the most the opening waits.
-+     * the press has no chance to come in time, and opens as before.
-      */
-     askedAheadWait(
-         kind: 'series' | 'vod',
-         playlistId: string,
-         id: string,
--        pressedAt: number,
--        within: number
-+        pressedAt: number
-     ): Promise<unknown> | undefined {
-         const key = xtreamDetailsAnswerKey(kind, playlistId, id);
-         const asked = this.askedAhead.get(key);
--        if (!asked || asked.at >= pressedAt) return undefined;
--        const tooLate =
--            this.answersAhead.peek(key) === undefined &&
--            this.habits.alwaysLongerThan(
--                key,
--                performance.now() - asked.at + within
--            );
--        return tooLate ? undefined : this.ready(key);
-+        return asked && asked.at < pressedAt ? this.ready(key) : undefined;
-     }
- 
-     /**
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
-index 91c35ef3..972200c8 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts
-@@ -71,8 +71,7 @@ describe('serialOpeningWaitResolver (C156 b)', () => {
-             'series',
-             'pl-1',
-             '103',
--            PRESSED_AT,
--            XTREAM_SERIES_OPENING_WAIT_MS
-+            PRESSED_AT
-         );
-     });
- 
-diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
-index 05305488..08ac6061 100644
---- a/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
-+++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.ts
-@@ -17,9 +17,8 @@ export const XTREAM_SERIES_OPENING_WAIT_MS = 150;
-  * The route of a series' sheet resolves once the series asked ahead can be
-  * drawn whole — its answer, then its TMDB merge, what the opening waits for —
-  * or after `XTREAM_SERIES_OPENING_WAIT_MS`: the router keeps the grid on
-- * screen meanwhile. Nothing on its way, a series asked only by the press of
-- * its card (not hovered), or one that cannot come by then, as the account's
-- * last ones tell: it resolves at once.
-+ * screen meanwhile. Nothing on its way, or a series asked only by the press
-+ * of its card (not hovered): it resolves at once, as before.
+diff --git a/tools/aurora-speed/fiches-rouvertes-dans-la-page.cjs b/tools/aurora-speed/fiches-rouvertes-dans-la-page.cjs
+index b6db91e6..6c757dbb 100644
+--- a/tools/aurora-speed/fiches-rouvertes-dans-la-page.cjs
++++ b/tools/aurora-speed/fiches-rouvertes-dans-la-page.cjs
+@@ -8,18 +8,8 @@
+  * (requestAnimationFrame, puis un message : la page vient de se peindre), jamais à chaque changement du DOM, qu'un œil ne verrait pas.
+  * Rend, par marque : « valeur » (la dernière), « tard » (ms entre la 1re image de la fiche et la 1re où la valeur est la dernière, pour de bon),
+  * « fausses » (les images peintes de la fiche avec une autre valeur), « suite » ([ms, valeur] à chaque changement).
+- * vraiClic : la sonde clique à la souris (l'app ne tient une carte pour pressée que par elle) ; ici, on l'attend, et tout se compte depuis lui.
   */
- export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
-     const serialId = route.paramMap.get('serialId');
-@@ -32,8 +31,7 @@ export const serialOpeningWaitResolver: ResolveFn<boolean> = (route) => {
-         'series',
-         playlistId,
-         serialId,
--        inject(SheetPrefetchWait).lastPress(),
--        XTREAM_SERIES_OPENING_WAIT_MS
-+        inject(SheetPrefetchWait).lastPress()
-     );
-     if (!waiting) return true;
-     return Promise.race([
+-function rouvrirDansLaPage({
+-    geste,
+-    sur,
+-    n,
+-    fiche,
+-    marques,
+-    calme,
+-    delai,
+-    vraiClic,
+-}) {
++function rouvrirDansLaPage({ geste, sur, n, fiche, marques, calme, delai }) {
+     const vis = (e) => {
+         if (!e || !e.isConnected) return false;
+         const r = e.getBoundingClientRect();
+@@ -116,20 +106,6 @@ function rouvrirDansLaPage({
+                 };
+                 canal.port2.postMessage(0);
+             });
+-        if (vraiClic) {
+-            setTimeout(
+-                () => t0 || finir('aucun clic n’est venu'),
+-                delai ?? 15000
+-            );
+-            return document.addEventListener(
+-                'click',
+-                (e) => {
+-                    t0 = e.timeStamp;
+-                    image();
+-                },
+-                { capture: true, once: true }
+-            );
+-        }
+         t0 = performance.now();
+         element.click();
+         image();
+diff --git a/tools/aurora-speed/lecteur-serveur.cjs b/tools/aurora-speed/lecteur-serveur.cjs
+index e001e8d1..60d4f4d2 100644
+--- a/tools/aurora-speed/lecteur-serveur.cjs
++++ b/tools/aurora-speed/lecteur-serveur.cjs
+@@ -6,8 +6,6 @@
+ // Une série aussi (la 2, 24 déc. 2026, measure-fiches-rouvertes.cjs) : trois saisons de 300 épisodes, chacun joue le même film.
+ // Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
+ // compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
+-// Lent à la demande (la 3, 25 déc. 2026) : /mesure?lent=<ms>, et chaque demande d'une fiche attend ce temps, la même redemandée aussi ; lent=0 : plus
+-// aucune. Le vrai met environ 600 ms à dire une série, 50 un film.
+ // Une bande-annonce à la demande (la 2, 24 déc. 2026) : /mesure?annonce=1, et chaque film dit la sienne ; annonce=0 : plus aucun.
+ // Un numéro TMDB à la demande (la 6, 25 déc. 2026) : /mesure?numero=1, et chaque série dit le sien et son année, comme chez le vrai ; numero=0 : plus
+ // aucune. « serie » : la dernière dont la fiche a été demandée.
+@@ -177,7 +175,6 @@ function servir(port) {
+         inconnus: 0,
+         muet: 0,
+         tues: 0,
+-        lent: 0,
+         annonce: false,
+         numero: false,
+         serie: null,
+@@ -207,8 +204,6 @@ function servir(port) {
+                 etat.muet = Number(u.searchParams.get('muet'));
+                 demandees.clear();
+             }
+-            if (u.searchParams.has('lent'))
+-                etat.lent = Number(u.searchParams.get('lent'));
+             if (u.searchParams.has('annonce'))
+                 etat.annonce = u.searchParams.get('annonce') === '1';
+             if (u.searchParams.has('numero'))
+@@ -239,14 +234,10 @@ function servir(port) {
+             }
+             if (/^get_(vod|series)_info$/.test(action ?? '')) {
+                 etat.fiches++;
+-                let attente = etat.lent;
+                 if (etat.muet && !demandees.has(u.search)) {
+                     demandees.add(u.search);
+                     etat.tues++;
+-                    attente = etat.muet;
+-                }
+-                if (attente) {
+-                    const reponse = setTimeout(() => json(200, o), attente);
++                    const reponse = setTimeout(() => json(200, o), etat.muet);
+                     return r.on('close', () => clearTimeout(reponse));
+                 }
+             }
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+index dbe0e8d9..b7c65dd2 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+@@ -11,10 +11,6 @@
+ // chaque fiche attend 1,6 s, la suivante non. « contenu » : du clic à la fiche entière, sa pastille grise partie. Ce que le plafond tient : l'app
+ // redemande au lieu d'attendre (ask-again-while-silent.ts). En tête, parce que l'app ne connaît pas encore ce serveur : elle attend toujours le
+ // même temps (UNKNOWN_SERVER_WAIT_MS) avant de redemander. MESURE_MUETTES_SEULES=1 : elles et le témoin, sans rien jouer (une demi-minute par passage).
+-// Puis « serie-lente » (la 3, 25 déc. 2026, 5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3) : un fournisseur qui met 600 ms à dire chaque série, comme le vrai.
+-// Trois séries survolées jusqu'au bout, puis une survolée 0,3 s et cliquée à la souris. « contenu » : du clic à la tête de sa fiche. Elle ne peut pas être
+-// entière à temps, l'app le sait par les trois d'avant et n'attend plus (xtream-sheets-ahead-habits.ts) ; avant, la grille restait 150 ms pour rien.
+-//   FICHES_ROUVERTES_SUITE=lente : ce geste seul, avec le témoin.
+ // Un geste de plus (la 4, 24 déc. 2026, 5-FICHES-SAISON-OUVERTE-AVANT-F4), « serie-suivante » : la saison 1 marquée vue, la fiche se rouvre de la grille sur
+ // la 2, que personne n'a encore demandée à TMDB. « imageTard » et « resumeTard » : quand sa première ligne a son image et son résumé. Le survol les demande
+ // (5aa9e2f2b4) ; avant, il redemandait la 1, et les lignes restaient grises le temps que TMDB réponde : une seconde ici (fiches-rouvertes-tmdb.cjs).
+@@ -164,22 +160,6 @@ function jugerMuette(r, tues) {
+     return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
+ }
+ 
+-/** Ce que le vrai fournisseur met à dire une série, demandé sans l'app : 603 ms au milieu, 587 au plus vite (25 déc. 2026). */
+-const LENT = 600;
+-/** Survolées jusqu'à leur fiche entière : en dessous de trois, l'app attend encore 150 ms. Les autres gestes prennent les huit premières. */
+-const CONNUES = [8, 9, 10];
+-const SURVOL_LONG = 1400;
+-/** Plus que les 150 ms d'où part la demande, bien moins que les 600 où la fiche redeviendrait attendue. */
+-const SURVOL_COURT = 300;
+-
+-/** `demandees` : les fiches demandées entre l'arrivée de la souris et le clic. Aucune : rien n'était à attendre, et rien n'est mesuré. */
+-function jugerLente(r, demandees) {
+-    if (r.erreur) return r;
+-    return demandees
+-        ? { ...r, contenu: r.fiche }
+-        : { ...r, erreur: 'la série n’a pas été demandée au survol' };
+-}
+-
+ /** Ce que la fiche montre à la fin doit être la place laissée : sinon la mesure compare deux choses fausses. */
+ function juger(g, r) {
+     if (r.erreur) return r;
+@@ -438,67 +418,6 @@ async function etapes(page, sortie, noter, garder, suite) {
+         if (tour === 1 || r.erreur) await image(geste);
+         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+     };
+-    /** Une série survolée puis cliquée à la souris, chez un fournisseur trop lent pour que sa fiche soit entière à temps. */
+-    const lente = async () => {
+-        garder();
+-        const geste = 'serie-lente';
+-        await aller(page, ACCUEIL, '.rails-page');
+-        await page.mouse.move(2, 2);
+-        await aller(page, onglet('series'), CARTE);
+-        const tmdb = await brancherTmdb(page, 0);
+-        await fournisseur(`lent=${LENT}`);
+-        const survoler = async (n, ms) => {
+-            const carte = page.locator(CARTE).nth(n);
+-            await carte.scrollIntoViewIfNeeded({ timeout: 10000 });
+-            await pause(400);
+-            const { fiches } = await fournisseur('');
+-            // Le haut de l'affiche : le bas porte ses boutons.
+-            const { width } = await carte.boundingBox();
+-            await carte.hover({
+-                position: { x: width / 2, y: 40 },
+-                timeout: 10000,
+-            });
+-            await pause(ms);
+-            return (await fournisseur('')).fiches - fiches;
+-        };
+-        try {
+-            for (const connue of CONNUES)
+-                if (!(await survoler(connue, SURVOL_LONG)))
+-                    throw new Error(
+-                        `${geste} : la série ${connue} n’a pas été demandée au survol, l’app n’en connaît pas trois`
+-                    );
+-            const n = CONNUES.at(-1) + 1;
+-            const mesure = page
+-                .evaluate(rouvrirDansLaPage, {
+-                    geste,
+-                    sur: CARTE,
+-                    n,
+-                    fiche: FICHE,
+-                    marques: [],
+-                    // Le temps que le fournisseur la dise : son titre prouve que c'est la bonne.
+-                    calme: 2 * LENT,
+-                    vraiClic: true,
+-                })
+-                .catch((x) => ({
+-                    ecran: geste,
+-                    erreur: String(x.message).split('\n')[0].slice(0, 200),
+-                }));
+-            const demandees = await survoler(n, SURVOL_COURT);
+-            await page.mouse.down();
+-            await page.mouse.up();
+-            const r = jugerLente(await mesure, demandees);
+-            const attendu = `Série de mesure ${(await fournisseur('')).serie}`;
+-            const titre = await titreDe(page);
+-            if (!r.erreur && !memeTitre(titre, attendu))
+-                r.erreur = `une autre fiche s’est ouverte : « ${titreNet(titre) || 'aucun titre'} », attendu « ${attendu} »`;
+-            noter({ ...r, tour: 1 });
+-            await image(geste);
+-            if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
+-        } finally {
+-            await fournisseur('lent=0');
+-            await tmdb.debrancher();
+-        }
+-    };
+     const jouerPuisFermer = async (bouton, seconde) => {
+         garder();
+         await aller(page, bouton, LECTEUR);
+@@ -599,8 +518,8 @@ async function etapes(page, sortie, noter, garder, suite) {
+         }
+     };
+ 
+-    // Un passage arrêté en route a pu le laisser muet, lent, avec une bande-annonce ou des numéros : le même sert les trois.
+-    await fournisseur('muet=0&lent=0&annonce=0&numero=0');
++    // Un passage arrêté en route a pu le laisser muet, avec une bande-annonce ou des numéros : le même sert les trois.
++    await fournisseur('muet=0&annonce=0&numero=0');
+     const seules = process.env.MESURE_MUETTES_SEULES === '1';
+     if (!suite || suite === 'neuve')
+         for (const tour of [1, 2]) {
+@@ -608,8 +527,6 @@ async function etapes(page, sortie, noter, garder, suite) {
+             for (const m of MUETTES) await muette(m, tour);
+         }
+     if (seules) return garder();
+-    // Après les muettes : elles veulent un serveur dont l'app ne connaît pas encore le temps.
+-    if (!suite || suite === 'lente') await lente();
+     for (const tour of [1, 2]) {
+         await temoin(tour);
+         if (suite) continue;
+@@ -745,7 +662,6 @@ module.exports = {
+     PLACES,
+     attenduDe,
+     juger,
+-    jugerLente,
+     jugerMuette,
+     memeTitre,
+     numeroDansLaRangee,
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
+index e33a3a8d..8e72ae36 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.test.cjs
+@@ -9,7 +9,6 @@ const {
+     PLACES,
+     attenduDe,
+     juger,
+-    jugerLente,
+     jugerMuette,
+     memeTitre,
+     rangDe,
+@@ -46,14 +45,8 @@ const {
+ 
+ const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
+ 
+-/**
+- * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre).
+- * `souris` : le clic vient de la souris, 50 ms plus tard, fait à cette heure-là (null : il ne vient jamais).
+- */
+-async function ouvrir(
+-    scene,
+-    { deja = false, sansCarte = false, souris, delai = 1500 } = {}
+-) {
++/** Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre). */
++async function ouvrir(scene, { deja = false, sansCarte = false } = {}) {
+     let fiche = deja;
+     let barre = null;
+     const element = (autres = {}) => ({
+@@ -82,16 +75,7 @@ async function ouvrir(
+                 : [],
+     };
+     const page = {
+-        document: {
+-            body: null,
+-            querySelectorAll: (s) => vus[s](),
+-            addEventListener: (type, entendre) =>
+-                souris &&
+-                setTimeout(() => {
+-                    entendre({ type, timeStamp: souris() });
+-                    carte.click();
+-                }, 50),
+-        },
++        document: { body: null, querySelectorAll: (s) => vus[s]() },
+         getComputedStyle: () => ({
+             visibility: 'visible',
+             display: 'block',
+@@ -107,8 +91,7 @@ async function ouvrir(
+             fiche: '.fiche',
+             marques: MARQUES,
+             calme: 200,
+-            delai,
+-            vraiClic: souris !== undefined,
++            delai: 1500,
+         });
+     } finally {
+         for (const nom of Object.keys(page)) delete globalThis[nom];
+@@ -150,27 +133,6 @@ test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une a
+     assert.ok(barre.tard >= 80 && barre.fausses >= 2, JSON.stringify(barre));
+ });
+ 
+-test('un clic de la souris : le temps se compte depuis lui, même entendu en retard ; jamais venu, rien n’est mesuré', async () => {
+-    // Fait une demi-seconde avant que la page, occupée, ne l'entende : ces 500 ms, on les attend devant l'écran.
+-    const r = await ouvrir([[0, 41]], {
+-        souris: () => performance.now() - 500,
+-    });
+-    assert.equal(r.erreur, undefined);
+-    assert.ok(r.fiche >= 500, `fiche ${r.fiche}`);
+-    assert.match(
+-        (await ouvrir([[0, 41]], { souris: null, delai: 100 })).erreur,
+-        /aucun clic/
+-    );
+-});
+-
+-test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pas demandée au survol, rien n’est mesuré', () => {
+-    assert.equal(jugerLente({ fiche: 31, marques: {} }, 1).contenu, 31);
+-    const sans = jugerLente({ fiche: 31, marques: {} }, 0);
+-    assert.match(sans.erreur, /pas été demandée au survol/);
+-    assert.equal(sans.contenu, undefined);
+-    assert.match(jugerLente({ erreur: 'raté' }, 1).erreur, /raté/);
+-});
+-
+ test('une fiche jamais venue, déjà là, ou aucune carte : rien n’est mesuré', async () => {
+     assert.match((await ouvrir([])).erreur, /jamais venue/);
+     assert.match(
+@@ -548,7 +510,7 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
+     }
+ });
+ 
+-test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus ; lent : toutes attendent', async () => {
++test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus', async () => {
+     const serveur = await servir(0);
+     const adresse = `http://127.0.0.1:${serveur.port}`;
+     const fiche = async (id) => {
+@@ -581,10 +543,6 @@ test('une bande-annonce seulement à la demande ; muet : la première demande de
+         assert.equal(await fiche(9), false);
+         await muet(300);
+         assert.equal(await fiche(7), true, 'chaque passage repart de zéro');
+-        await fetch(`${adresse}/mesure?muet=0&lent=300`);
+-        assert.deepEqual([await fiche(7), await fiche(7)], [true, true]);
+-        await fetch(`${adresse}/mesure?lent=0`);
+-        assert.equal(await fiche(7), false);
+     } finally {
+         serveur.fermer();
+     }
