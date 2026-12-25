@@ -1,642 +1,100 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts
-index e6884d72..0ef6bd35 100644
---- a/apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-films-initials.e2e.ts
-@@ -61,7 +61,6 @@ const drawn = (initials: Locator) =>
-         return {
-             content: letters.content,
-             opacity: letters.opacity,
--            lettersVisibility: letters.visibility,
-             animationName: letters.animationName,
-             animationDelay: letters.animationDelay,
-             fontSize: box.fontSize,
-@@ -268,8 +267,9 @@ test('@electron @aurora a Films card with no poster shows its initials at once,
-             // The letters wait 300 ms, then show while the poster still loads.
-             expect((await drawn(initials)).animationDelay).toBe('0.3s');
-             await expect
--                .poll(async () => (await drawn(initials)).lettersVisibility)
--                .toBe('visible');
-+                .poll(async () => (await drawn(initials)).opacity)
-+                .toBe('1');
-+            expect((await drawn(initials)).visibility).toBe('visible');
-             await expect(image).not.toHaveClass(/is-loaded/);
-             expect(
-                 await image.evaluate(
-@@ -296,12 +296,8 @@ test('@electron @aurora a Films card with no poster shows its initials at once,
-                 )
-                 .toBe('1');
-             await expect
--                .poll(async () => {
--                    const { visibility, lettersVisibility } =
--                        await drawn(initials);
--                    return [visibility, lettersVisibility];
--                })
--                .toEqual(['hidden', 'hidden']);
-+                .poll(async () => (await drawn(initials)).visibility)
-+                .toBe('hidden');
-         });
- 
-         // The posters are painted: for each step, a film never opened yet.
-diff --git a/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
-index 9f602710..0e78a18d 100644
---- a/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
-@@ -9,12 +9,7 @@ import {
-     test,
-     waitForXtreamWorkspaceReady,
- } from './electron-test-fixtures';
--import {
--    brightestPoint,
--    frameLines,
--    hoveredCard,
--    motionsUnderTheWheel,
--} from './card-hover.helpers';
-+import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
- import {
-     holdIpcChannel,
-     launchElectronWithChannelHolds,
-@@ -543,29 +538,6 @@ test.describe("Films as the old Aurora's", () => {
-             expect(frame.side).toBeGreaterThan(100);
-             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
- 
--            // The list on the move, the mouse still over it: the cards that
--            // pass under it answer at once, not a motion to draw on the way
--            // (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8); at rest they lift as
--            // before. Down, then back to where it was.
--            const wheel = await motionsUnderTheWheel(
--                grid,
--                {
--                    parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
--                    notches: [100, 100, 100, 100, -100, -100, -100, -100],
--                },
--                () => cards.nth(1)
--            );
--            expect(wheel.went).toBeGreaterThan(200);
--            expect(wheel.onTheWay).toEqual([]);
--            expect(wheel.atRest).toEqual(
--                expect.arrayContaining([
--                    'card-thumbnail-container transform',
--                    'grid-card-overlay opacity',
--                    'grid-card-play transform',
--                ])
--            );
--            await first.hover();
--
-             // Elsewhere the round takes the theme's action colour, its arrow
-             // the ink IPTVnator sets on it: at least 3:1 (white on dark's
-             // #78adff read 2.28:1). The light preset is no longer checked: the
-diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-index 855673f9..97c2dd2e 100644
---- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
-+++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-@@ -95,50 +95,3 @@ export function hoveredCard(
-         };
-     }, parts);
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts
+index 6e1fb3fe..441c5602 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue-this-pc.ts
+@@ -56,27 +56,6 @@ export function programmeOf(
+     return programmes.get(epgChannelId?.trim() ?? '');
  }
--
+ 
 -/**
-- * The wheel over a list, the mouse where it was: what it set in motion on the
-- * cards (`parts`) that passed under it, how far the list went; then, the list
-- * at rest, what the mouse moves on `next`, the next card it is put on.
+- * Whose turn comes first at the provider: the rows showing nothing, those
+- * with a guide to their name ahead — for the others it has most often
+- * nothing to say —, then the rows that show this PC's programme, which most
+- * answers only confirm.
 - */
--export async function motionsUnderTheWheel(
--    list: Locator,
--    { parts, notches }: { parts: string; notches: readonly number[] },
--    next: () => Locator
--) {
--    const page = list.page();
--    const motions = await list.evaluateHandle((element, css) => {
--        const seen = new Set<string>();
--        element.addEventListener('transitionrun', (event) => {
--            const part = event.target as Element;
--            const { propertyName } = event as TransitionEvent;
--            if (part.matches(css)) {
--                seen.add(`${part.classList[0]} ${propertyName}`);
--            }
--        });
--        return seen;
--    }, parts);
--    const places = [await list.evaluate((element) => element.scrollTop)];
--    for (const notch of notches) {
--        await page.mouse.wheel(0, notch);
--        await page.waitForTimeout(40);
--        places.push(await list.evaluate((element) => element.scrollTop));
--    }
--    await list.evaluate(async (element) => {
--        while (element.classList.contains('is-scrolling')) {
--            await new Promise((later) => setTimeout(later, 20));
--        }
--    });
--    const onTheWay = await motions.evaluate((seen) => {
--        const all = Array.from(seen);
--        seen.clear();
--        return all;
--    });
--    await next().hover();
--    await page.waitForTimeout(300);
--    return {
--        went: Math.max(...places) - Math.min(...places),
--        onTheWay,
--        atRest: await motions.evaluate((seen) => Array.from(seen)),
--    };
--}
-diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
-index c4112cc7..f188570a 100644
---- a/apps/web/src/app/entrance-first-frame.spec.ts
-+++ b/apps/web/src/app/entrance-first-frame.spec.ts
-@@ -1,7 +1,5 @@
- import { existsSync, readdirSync, readFileSync } from 'node:fs';
--import { createRequire } from 'node:module';
- import { join, relative, resolve } from 'node:path';
--import { encapsulateStyle } from '@angular/compiler';
- 
- /*
-  * What enters after a click shows in its first frame (Hugo, 22 Dec 2026 at
-@@ -28,6 +26,7 @@ const FRAME_MS = 16;
- /** Late or slow on purpose: none of them answers a click. */
- const ON_PURPOSE: Record<string, string> = {
-     'poster-letters': 'the letters wait 300 ms for the poster they stand for',
-+    'grid-poster-letters': 'the same, on the cards',
-     'hero-second-in-a': 'the second film comes by itself, half a turn later',
-     'hero-second-in-b': 'the same, every other film',
-     'hero-second-image-in': 'its picture comes by itself, once decoded',
-@@ -399,131 +398,3 @@ describe('what blurs the page behind it', () => {
-         expect([...met].sort()).toEqual(Object.keys(MAY_BLUR).sort());
-     });
- });
--
--/*
-- * The mouse stays where it is over a list on the move: each card that passed
-- * under it lifted its poster, then put it back, over 220 ms, the wide shadow
-- * painted at every image — at the wheel, Films lost 195 ms for 1,000 px on
-- * cards already seen, 35 without the motions. The box that scrolls wears
-- * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once.
-- */
--describe('what the mouse lights on a card', () => {
--    const GRID = 'libs/portal/shared/ui/src/lib/components/grid-list/';
--    const CARD = 'libs/portal/shared/ui/src/lib/components/content-card/';
--    const ROWS = 'libs/workspace/dashboard/feature/src/lib/rails/';
--    /** Each card's sheets, in the order its component loads them. */
--    const CARDS: Record<string, readonly string[]> = {
--        'Films, Series, Direct': [
--            `${GRID}grid-list.component.scss`,
--            `${GRID}grid-list-aurora.scss`,
--            `${GRID}grid-list-tiles.scss`,
--            `${GRID}grid-list-rows.scss`,
--        ],
--        'Favourites, search': [
--            `${CARD}content-card.component.scss`,
--            `${CARD}content-card-aurora.scss`,
--        ],
--        'the home page': [
--            `${ROWS}dashboard-rail.component.scss`,
--            `${ROWS}dashboard-rail-star.scss`,
--        ],
--    };
--    /**
--     * What comes on a card by itself. Each poster that faded in had a layer of
--     * its own, and the list was laid out in layers again at both ends of the
--     * fade: Films' first way down cost a seventh more for it
--     * (5-MOLETTE-AFFICHES-SANS-FONDU-EN-ROUTE-F8).
--     */
--    const COMES: Record<string, readonly string[]> = {
--        'Films, Series, Direct': ['stream-icon', 'grid-poster-initials'],
--    };
--    /** A row of the home page slides in its card's own sheet, too. */
--    const SLIDES = 'the home page';
--    const HOVERED =
--        /(?:mat-card|\.content-card|\.rail__(?:card|viewport))[^ ]*:hover/;
--
--    const { compile } = createRequire(
--        resolve(root, 'node_modules/@angular/build/package.json')
--    )('sass') as {
--        compile(
--            path: string,
--            options: { loadPaths: string[]; quietDeps: boolean }
--        ): { css: string };
--    };
--    /** Every selector of a card and what it declares, as the app gets them. */
--    const rulesOf = (sheets: readonly string[]) =>
--        sheets
--            .flatMap((sheet) => [
--                ...encapsulateStyle(
--                    compile(join(root, sheet), {
--                        loadPaths: [root, join(root, 'node_modules')],
--                        quietDeps: true,
--                    }).css,
--                    'c0'
--                ).matchAll(/([^{}]+)\{([^{}]*)\}/g),
--            ])
--            .flatMap(([, selectors, body], at) =>
--                eachOf(selectors).map((selector) => ({ selector, body, at }))
--            );
--    /** The part a selector is for: its tag, else its class, unmodified. */
--    const partOf = (selector: string): string => {
--        const last = selector.split(' ').pop() ?? '';
--        const [, name] =
--            /^\.?([\w-]+?)(?:--[\w-]+)?(?=[.:[]|$)/.exec(last) ?? [];
--        return `${name}${/::[\w-]+$/.exec(last)?.[0] ?? ''}`;
--    };
--    /** How much a selector weighs: its classes, then its tags. */
--    const weightOf = (selector: string): number => {
--        const count = (what: RegExp) => (selector.match(what) ?? []).length;
--        return (
--            1000 * count(/\.[\w-]+|\[[^\]]+\]|(?<!:):(?!not|is|has|:)[\w-]+/g) +
--            count(/(?<=^|[\s>(])[a-z][\w-]*|::[\w-]+/g)
--        );
--    };
--
--    it.each(Object.entries(CARDS))(
--        'lights at once while its list scrolls: %s',
--        (page, sheets) => {
--            const rules = rulesOf(sheets);
--            const lit = new Set([
--                ...(COMES[page] ?? []),
--                ...rules
--                    .filter(({ selector }) => HOVERED.test(selector))
--                    .map(({ selector }) => partOf(selector)),
--            ]);
--            const moves = rules.filter(
--                ({ selector, body }) =>
--                    lit.has(partOf(selector)) &&
--                    /(?<![\w-])transition:(?!\s*none)/.test(body)
--            );
--            const stops = rules.filter(
--                ({ selector, body }) =>
--                    selector.includes('.is-scrolling') &&
--                    /(?<![\w-])transition:\s*none/.test(body)
--            );
--            // The box around the card's component; the row inside it.
--            const boxes = ['.is-scrolling '];
--            if (page === SLIDES) boxes.push('.is-scrolling[_ngcontent-c0] ');
--            const still = ({ selector, at }: (typeof rules)[number]) =>
--                boxes.every((box) =>
--                    stops.some((stop) => {
--                        const more =
--                            weightOf(stop.selector) - weightOf(selector);
--                        return (
--                            stop.selector.startsWith(box) &&
--                            partOf(stop.selector) === partOf(selector) &&
--                            (more > 0 || (more === 0 && stop.at > at))
--                        );
--                    })
--                );
--
--            expect(
--                moves
--                    .filter((move) => !still(move))
--                    .map(({ selector }) => selector)
--            ).toEqual([]);
--            // It did read them.
--            expect(moves.length).toBeGreaterThan(3);
--        }
+-export function askedFirst(
+-    ids: Iterable<number>,
+-    entries: ReadonlyArray<EpgQueueEntry>,
+-    showing: ReadonlySet<number>
+-): number[] {
+-    const named = new Set(
+-        entries
+-            .filter(({ epgChannelId }) => epgChannelId?.trim())
+-            .map(({ streamId }) => streamId)
 -    );
--});
-diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-index a2956c1c..889c9910 100644
---- a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-+++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
-@@ -10,17 +10,6 @@
- $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
- $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
- 
--// What the mouse lights on the card answers at once.
--@mixin still {
--    .thumbnail-wrapper,
--    .content-card__veil,
--    .content-card__veil::before,
--    .content-card__play,
--    .content-card__fav-zone {
--        transition: none;
--    }
+-    const turn = (id: number): number =>
+-        showing.has(id) ? 2 : named.has(id) ? 0 : 1;
+-    return [...ids].sort((a, b) => turn(a) - turn(b));
 -}
 -
- :host.content-card--aurora {
-     display: block;
- 
-@@ -214,11 +203,12 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-     }
- 
-     @media (prefers-reduced-motion: reduce) {
--        @include still;
-+        .thumbnail-wrapper,
-+        .content-card__veil,
-+        .content-card__veil::before,
-+        .content-card__play,
-+        .content-card__fav-zone {
-+            transition: none;
-+        }
-     }
- }
--
--// The list on the move under the mouse (`scrolling-boxes.ts`).
--:host-context(.is-scrolling).content-card--aurora {
--    @include still;
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
-index 5f55afec..1f3d0d0e 100644
---- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
-@@ -64,12 +64,3 @@
- .content-card__activation:focus-visible .cover-title-overlay {
-     opacity: 1;
- }
--
--// The list on the move under the mouse: the card answers at once
--// (`scrolling-boxes.ts`).
--:host-context(.is-scrolling) {
--    .content-card,
--    .content-card .thumbnail-wrapper .cover-title-overlay {
--        transition: none;
--    }
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-index d17830e5..b53cff97 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
-@@ -15,20 +15,6 @@
- $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
- $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
- 
--// What the mouse lights on a card answers at once, and a poster that comes is
--// there at once, its initials gone with it.
--@mixin still {
--    .grid-list__grid mat-card .card-thumbnail-container,
--    .grid-list__grid mat-card .stream-icon,
--    .grid-list__grid mat-card .stream-icon.is-loaded ~ .grid-poster-initials,
--    .grid-card-fav-zone,
--    .grid-card-overlay,
--    .grid-card-overlay::before,
--    .grid-card-play {
--        transition: none;
--    }
--}
--
- :host.grid-list--aurora {
-     // The old `--accent`, as the focus rings: Aurora's #7c5cff. Its
-     // selection colour is the lighter #957bff; the other themes keep theirs.
-@@ -360,17 +346,18 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-     }
- 
-     @media (prefers-reduced-motion: reduce) {
--        @include still;
-+        .grid-list__grid mat-card .card-thumbnail-container,
-+        .grid-list__grid mat-card .stream-icon,
-+        .grid-list__grid mat-card .grid-poster-initials,
-+        .grid-card-fav-zone,
-+        .grid-card-overlay,
-+        .grid-card-overlay::before,
-+        .grid-card-play {
-+            transition: none;
-+        }
-     }
- }
- 
--// The list on the move under the mouse (`scrolling-boxes.ts`). A poster that
--// comes meanwhile does not fade in: each fade had a layer of its own, and the
--// whole list was laid out in layers again at both its ends.
--:host-context(.is-scrolling).grid-list--aurora {
--    @include still;
--}
--
- // ─── The old ghost cards (`Skeleton`, communs.md § C9) ───────────────────────
- // A poster 2 by 3, a line, a short line, 8px apart, the old `.shimmer` on each
- // (`styles.css:481`): no badge, no frame. A list keeps its own loading rows.
-@@ -437,9 +424,12 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
-     }
- }
- 
--// Hidden, never see-through: an opacity that waits is a layer per card.
- @keyframes grid-poster-letters {
-     from {
--        visibility: hidden;
-+        opacity: 0;
-+    }
-+
-+    to {
-+        opacity: 1;
-     }
- }
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts
-index 068e57c9..90000f52 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts
-@@ -43,27 +43,9 @@ describe('GridListComponent poster fade', () => {
-         );
-     });
- 
--    // An opacity that waits is a layer of its own: one per card, for 300 ms, each
--    // time a card first came on screen (window 3, 24 Dec 2026: 133 ms of images
--    // lost per 1 000 px of wheel, 20 to 36 once the cards had been seen).
--    it('makes the letters wait hidden, never see-through', () => {
--        expect(styles).toMatch(
--            /\.grid-poster-initials--waiting::before \{\s*animation: grid-poster-letters 0s 300ms both;\s*\}/
--        );
--        // Only its start is said: over, the letters follow their card's again,
--        // hidden under a poster that came.
--        expect(styles).toMatch(
--            /@keyframes grid-poster-letters \{\s*from \{\s*visibility: hidden;\s*\}\s*\}/
--        );
--    });
--
--    // While the list scrolls too: `entrance-first-frame.spec.ts` holds it.
-     it('drops the fade when the system asks for less motion', () => {
-         expect(styles).toMatch(
--            /@mixin still \{[^}]*\.grid-list__grid mat-card \.stream-icon,[^}]*transition: none;/
--        );
--        expect(styles).toMatch(
--            /@media \(prefers-reduced-motion: reduce\) \{\s*@include still;\s*\}/
-+            /@media \(prefers-reduced-motion: reduce\) \{[^}]*\.grid-list__grid mat-card \.stream-icon,[^}]*transition: none;/
-         );
-     });
- });
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-index 3138153b..5d3a4ab9 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
-@@ -402,10 +402,3 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-         opacity: 0.35;
-     }
- }
--
--// The list on the move under the mouse (`scrolling-boxes.ts`).
--:host-context(.is-scrolling).grid-list--tiles
--    .grid-list__grid
--    mat-card.grid-card--tile {
--    transition: none;
--}
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-index a49d2e96..92fe9e88 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
-@@ -404,15 +404,3 @@ mat-card:hover .grid-card-fav {
-         transition: none;
-     }
- }
--
--// ─── A list on the move under the mouse ──────────────────────────────────────
--// The cards that pass under it answer at once, with no motion to paint at each
--// image of the way (`scrolling-boxes.ts`): the sheets beside do the same. Named
--// by a class, never by its tag alone: only the cards are styled again then.
--:host-context(.is-scrolling) {
--    .grid-list__grid mat-card.mat-mdc-card,
--    .grid-list__grid mat-card .cover-title-overlay,
--    .grid-card-fav {
--        transition: none;
--    }
--}
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
-index 95769286..443914a1 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
-@@ -79,23 +79,3 @@
-         display: none;
-     }
- }
--
--// ─── A page, or a row, on the move under the mouse ──────────────────────────
--// `scrolling-boxes.ts`: what passes under it answers at once, « Resume » waits
--// for the rest, as it waits for the mouse to stay. Not the card the keyboard is
--// on: a row that follows the arrows keeps its motions.
--.is-scrolling,
--:host-context(.is-scrolling) {
--    .rail__card:not(:focus-within) .rail__art,
--    .rail__card:not(:focus-within) .rail__fav-zone,
--    .rail__card:not(:focus-within) .rail__fav,
--    .rail__card--channel:not(:focus-within),
--    .rail__chev {
--        transition: none;
--    }
--
--    .rail__card:not(:focus-within) .rail__resume-pill {
--        opacity: 0;
--        transition: none;
--    }
--}
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
-index 0f2bbb7b..e3398928 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
-@@ -7,7 +7,6 @@ import {
- } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
- import { watchPhonePageScroll } from './phone-page-scroll';
--import { markScrollingBoxes, SCROLL_REST_MS } from './scrolling-boxes';
- 
- /** A box that scrolls `height` px of content in `client` px. */
- function box(parent: HTMLElement, height: number, client: number) {
-@@ -123,80 +122,3 @@ describe('watchPhonePageScroll', () => {
-         expect(scrolled()).toBe(false);
-     });
- });
--
--// 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8: the cards that pass under a mouse that
--// stays where it is move only once their list rests.
--describe('markScrollingBoxes', () => {
--    const asked = globalThis.matchMedia;
--
--    function onTheMove(hovers = true) {
--        jest.useFakeTimers();
--        globalThis.matchMedia = ((media: string) => ({
--            matches: hovers && media === '(any-hover: hover)',
--        })) as typeof globalThis.matchMedia;
--        const host = document.createElement('div');
--        document.body.append(host);
--        const injector = createEnvironmentInjector(
--            [],
--            TestBed.inject(EnvironmentInjector)
--        );
--        const zone = TestBed.inject(NgZone);
--        const run = jest.spyOn(zone, 'run');
--        const outside = jest.spyOn(zone, 'runOutsideAngular');
--        markScrollingBoxes({
--            host,
--            zone,
--            destroyRef: injector.get(DestroyRef),
--        });
--        const marked = () =>
--            Array.from(document.querySelectorAll('.is-scrolling'));
--        return { host, injector, run, outside, marked };
--    }
--
--    afterEach(() => {
--        jest.useRealTimers();
--        jest.restoreAllMocks();
--        globalThis.matchMedia = asked;
--        document.body.replaceChildren();
--    });
--
--    it('marks the box that scrolls, and it alone, until it rests', () => {
--        const { host, marked, run, outside } = onTheMove();
--        const grid = box(host, 2000, 600);
--        const column = box(host, 900, 600);
--        expect(marked()).toEqual([]);
--
--        scrollTo(grid, 40);
--        expect(marked()).toEqual([grid]);
--        // Still on its way: each `scroll` puts the rest off.
--        jest.advanceTimersByTime(SCROLL_REST_MS - 10);
--        scrollTo(grid, 90);
--        jest.advanceTimersByTime(SCROLL_REST_MS - 10);
--        expect(marked()).toEqual([grid]);
--        scrollTo(column, 20);
--        expect(marked()).toEqual([grid, column]);
--
--        // Each box rests in its own time.
--        jest.advanceTimersByTime(10);
--        expect(marked()).toEqual([column]);
--        jest.advanceTimersByTime(SCROLL_REST_MS);
--        expect(marked()).toEqual([]);
--        // And starts again.
--        scrollTo(grid, 0);
--        expect(marked()).toEqual([grid]);
--
--        expect(outside).toHaveBeenCalledTimes(1);
--        expect(run).not.toHaveBeenCalled();
--    });
--
--    it('marks nothing where nothing hovers (a phone), nor once its owner is gone', () => {
--        const phone = onTheMove(false);
--        scrollTo(box(phone.host, 2000, 600), 40);
--        expect(phone.marked()).toEqual([]);
--
--        const { host, injector, marked } = onTheMove();
--        injector.destroy();
--        scrollTo(box(host, 2000, 600), 40);
--        expect(marked()).toEqual([]);
--    });
--});
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-index 9e3a79aa..73653700 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-@@ -37,7 +37,6 @@ import { LayoutSlideDirective } from './layout-slide.directive';
- import { WorkspaceBarService } from './services/workspace-bar.service';
- import { touchPhone } from './services/helpers/touch-phone';
- import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
--import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
- import { WorkspaceShellFacade } from './services/workspace-shell.facade';
- import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
- import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-@@ -273,18 +272,14 @@ export class WorkspaceShellComponent {
-             () => this.workspaceContent()?.nativeElement ?? null,
-             inject(DestroyRef)
-         );
--        const scrolls = {
--            host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
--            zone: inject(NgZone),
--            destroyRef: inject(DestroyRef),
--        };
-         watchPhonePageScroll({
--            ...scrolls,
-+            host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
-             page: () => this.workspaceContent()?.nativeElement,
-             phone: this.phone,
-             scrolled: this.phoneScrolled,
-+            zone: inject(NgZone),
-+            destroyRef: inject(DestroyRef),
+ /**
+  * Resolve manual EPG mappings for the queued entries.
+  *
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts
+index 7ba6d32d..54930ff4 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts
+@@ -346,10 +346,7 @@ describe('EpgQueueService', () => {
+         const enqueue = (guideStreamId?: number, ...before: number[]) =>
+             service.enqueue(
+                 [
+-                    ...before.map((streamId) => ({
+-                        streamId,
+-                        epgChannelId: 'tf1',
+-                    })),
++                    ...before,
+                     { streamId: 102, epgChannelId: 'tf1.hd', guideStreamId },
+                 ],
+                 new Set([...before, 102]),
+@@ -470,21 +467,6 @@ describe('EpgQueueService', () => {
+             expect(asked().slice(5)).toEqual([6]);
          });
--        markScrollingBoxes(scrolls);
  
-         // Films' and Direct's measure of what runs above the column lands on
-         // the column in the frame it is taken (`measureLead`): it no longer
+-        // The lock of the cause (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
+-        it('asks first for the rows showing nothing, those with a guide to their name ahead', async () => {
+-            fallback.getCurrentProgramsBatch.mockResolvedValue({
+-                ch1: makeEpgItem('ch1', 'ch1 on PC'),
+-                ch2: makeEpgItem('ch2', 'ch2 on PC'),
+-            });
+-            await service.enqueue(
+-                [...entries(1, 2), { streamId: 3 }, ...entries(4)],
+-                new Set([1, 2, 3, 4]),
+-                credentials
+-            );
+-            await runQueueFor(3000);
+-            expect(asked()).toEqual([4, 3, 1, 2]);
+-        });
+-
+         it('keeps the programme of this PC when the provider fails', async () => {
+             xtreamApi.getShortEpg.mockRejectedValue(new Error('EPG failed'));
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+index 7fee6ac4..2861abaf 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts
+@@ -11,7 +11,6 @@ import {
+ } from '@iptvnator/services';
+ import { KeptEpgAnswers } from './epg-kept-answers';
+ import {
+-    askedFirst,
+     type EpgQueueEntry,
+     programmeOf,
+     programmesOnThisPc,
+@@ -362,15 +361,13 @@ export class EpgQueueService implements OnDestroy {
+             }
+         }
+ 
+-        for (const { streamId } of shown) this.awaitingProvider.add(streamId);
+-        // Each one asked before a row that waits keeps it empty 0.2 s more
+-        // (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
+-        this.queue = askedFirst(ids, normalized, this.awaitingProvider);
++        this.queue = [...ids];
+ 
+         // The provider is asked two channels at a time, 0.2 s apart; what
+         // is known of all of them is here now
+         // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
+         for (const preview of shown) {
++            this.awaitingProvider.add(preview.streamId);
+             this.epgResult$.next(preview);
+         }
+ 
