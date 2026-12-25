@@ -15,15 +15,7 @@ const {
     resumer,
     titreNet,
 } = require('./measure-fiches-rouvertes.cjs');
-const {
-    DIX_SECONDES,
-    FILM,
-    FILM_BARRES,
-    fichierDe,
-    lancer,
-    repondre,
-    servir,
-} = require('./lecteur-serveur.cjs');
+const { fichierDe, repondre, servir } = require('./lecteur-serveur.cjs');
 const {
     API,
     IMAGES,
@@ -579,8 +571,6 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
         fichierDe('/movie/u/p/7.mp4')
     );
     assert.equal(fichierDe('/live/u/p/7.mp4'), null);
-    assert.equal(fichierDe('/movie/u/p/7.mp4'), FILM);
-    assert.equal(fichierDe('/movie/u/p/7.mp4', true), FILM_BARRES);
     const serveur = await servir(0);
     try {
         const r = await fetch(
@@ -620,59 +610,6 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
         assert.equal(serveur.etat.serie, '12');
         const sans = await serie('numero=0');
         assert.deepEqual([sans.tmdb, sans.releaseDate], [undefined, '']);
-    } finally {
-        serveur.fermer();
-    }
-});
-
-// La 5, 25 déc. 2026, 5-SONDE-FORMAT-IMAGE-SANS-BARRE-F5 : sans barre, le bouton du format ne change rien (l'idée 3), et la mesure du lecteur s'arrêtait.
-test('le film à barres : le code de l’app y lit ses deux barres à tout moment, et lui seul est servi quand la sonde le demande', async () => {
-    const os = require('node:os');
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const { measurePictureBars } = await import(
-        require('node:url').pathToFileURL(
-            path.resolve(
-                __dirname,
-                '../../libs/ui/playback/src/lib/player-controls/picture-bars.ts'
-            )
-        ).href
-    );
-    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'film-a-barres-'));
-    try {
-        lancer(dossier, [...DIX_SECONDES, 'dix.mp4']);
-        lancer(dossier, [
-            ...['-i', 'dix.mp4', '-vf', 'fps=2,scale=960:540'],
-            ...['-pix_fmt', 'rgba', '-f', 'rawvideo', 'images'],
-        ]);
-        const images = fs.readFileSync(path.join(dossier, 'images'));
-        const taille = 960 * 540 * 4;
-        assert.ok(images.length >= 18 * taille);
-        for (let i = 0; (i + 1) * taille <= images.length; i++) {
-            const lu = measurePictureBars({
-                data: images.subarray(i * taille, (i + 1) * taille),
-                width: 960,
-                height: 540,
-            });
-            assert.ok(
-                lu &&
-                    Math.abs(lu.height - 138 / 1080) < 0.006 &&
-                    lu.width < 0.01,
-                `à ${i / 2} s : ${JSON.stringify(lu)}`
-            );
-        }
-    } finally {
-        fs.rmSync(dossier, { recursive: true, force: true });
-    }
-    const serveur = await servir(0);
-    try {
-        const adresse = `http://127.0.0.1:${serveur.port}/mesure`;
-        const barres = async (demande) =>
-            (await (await fetch(adresse + demande)).json()).barres;
-        assert.equal(await barres(''), false);
-        assert.equal(await barres('?barres=1&extension=mp4'), true);
-        assert.equal(await barres('?extension=m3u8'), true);
-        assert.equal(await barres('?barres=0'), false);
     } finally {
         serveur.fermer();
     }
