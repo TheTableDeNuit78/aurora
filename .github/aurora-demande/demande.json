@@ -1,29 +1,29 @@
 {
- "source": "33462429209b15b01258a001cd3771a9a82097a3",
+ "source": "fc7b4a803fe5fe8a62f37a44e2b5f3b46181afc8",
  "lots": [
   "commit",
-  "main-window-first-show.spec.ts",
+  "catalog-revision.spec.ts",
   "tout.json"
  ],
- "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
+ "base": "ee832c9f3ca316578649ca5e38fc24c3d521e8d1",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/depart-nuit-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-hors-accueil-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/depart-nuit-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-hors-accueil-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/depart-nuit-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-hors-accueil-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
@@ -33,7 +33,7 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
+   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts"
   ],
   "fausses": [],
   "formes": []

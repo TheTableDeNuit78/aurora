@@ -46,7 +46,7 @@ import {
 
 const LAST_ROUND_ENDS_MS = 17.5 * 60_000;
 export const WEB = join(workspaceRoot, 'dist/apps/web');
-export const TREES = join(workspaceRoot, 'dist/ab-gestes');
+const TREES = join(workspaceRoot, 'dist/ab-gestes');
 export const PROBE = join(workspaceRoot, 'tools/aurora-speed-ab');
 const ELECTRON = join(workspaceRoot, 'node_modules/electron/dist/electron.exe');
 
@@ -57,7 +57,7 @@ const ORDERS = ['BCD', 'DCB', 'CDB', 'BDC', 'DBC', 'CBD'].map(
     (order) => order.split('') as Tree[]
 );
 
-export interface Before {
+interface Before {
     avant: string;
     apres: string;
     backend: boolean;
@@ -168,7 +168,7 @@ export async function servePortal(
     return { origin, server };
 }
 
-export function builtFolders(backend: boolean): Record<string, string> {
+function builtFolders(backend: boolean): Record<string, string> {
     return {
         web: WEB,
         ...(backend
@@ -178,7 +178,7 @@ export function builtFolders(backend: boolean): Record<string, string> {
 }
 
 /** The page in production; the backend as every other test builds it. */
-export function buildApp(backend: boolean): void {
+function buildApp(backend: boolean): void {
     for (const target of [
         'web:build:production',
         ...(backend
@@ -193,7 +193,7 @@ export function buildApp(backend: boolean): void {
 }
 
 /** The files of before in place; gives back what puts those of after again. */
-export function goBack(before: Before): () => void {
+function goBack(before: Before): () => void {
     const after = Object.keys(before.files).map((file) => {
         const path = join(workspaceRoot, file);
         return { content: existsSync(path) ? readFileSync(path) : null, path };
@@ -214,7 +214,7 @@ export function goBack(before: Before): () => void {
 }
 
 /** Windows may still hold a file of the app that has just closed. */
-export async function move(from: string, to: string): Promise<void> {
+async function move(from: string, to: string): Promise<void> {
     for (let attempt = 1; ; attempt++) {
         try {
             renameSync(from, to);
@@ -240,7 +240,7 @@ function filesOf(folder: string): Map<string, string> {
     );
 }
 
-export function differences(one: Tree, other: Tree): number {
+function differences(one: Tree, other: Tree): number {
     const [a, b] = [one, other].map((tree) => filesOf(join(TREES, tree)));
     return [...new Set([...a.keys(), ...b.keys()])].filter(
         (file) => a.get(file) !== b.get(file)

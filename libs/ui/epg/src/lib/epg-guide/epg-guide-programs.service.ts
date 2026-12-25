@@ -70,6 +70,8 @@ export class EpgGuideProgramsService {
         this.failedCoverage
     );
     private visibleRows = new Set<string>();
+    /** The guide is closed and kept built: nothing is asked for it. */
+    private isResting = false;
     /** Last channel reference seen by the constructor effect (see below). */
     private seenChannels: readonly EpgGuideChannel[] | null = null;
     private seenRevision: unknown;
@@ -158,10 +160,23 @@ export class EpgGuideProgramsService {
         if (expired.length) this.requestCoverage(expired);
     }
 
+    rest(): void {
+        this.isResting = true;
+        this.cancelProgramRequests();
+        // The host stopped reading before the guide knew: some rows may have
+        // failed for it already.
+        this.rows.interrupt();
+    }
+
+    resume(): void {
+        this.isResting = false;
+        this.rows.refreshExpiry();
+    }
+
     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
         const range = this.range;
-        if (!range) return;
+        if (!range || this.isResting) return;
         const previousRows = this.visibleRows;
         const visible = new Set(channels.map((channel) => channel.id));
         this.visibleRows = visible;

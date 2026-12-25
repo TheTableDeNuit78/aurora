@@ -81,7 +81,11 @@ export class CatalogAhead {
     private readonly changes = signal(0);
     private readonly resting = computed(() => {
         const ready = this.home();
-        return ready ? ready() && !this.navigating() : this.settled();
+        // THROWAWAY: off, it lives with the home page alone, as before a069718e0e.
+        return ready
+            ? ready() && !this.navigating()
+            : !(globalThis as { __f8sansHors?: boolean }).__f8sansHors &&
+                  this.settled();
     });
     private readonly account = computed(() =>
         this.context.activeProvider() === 'xtreams'
@@ -174,6 +178,7 @@ export class CatalogAhead {
             }
             await this.source.readAhead?.(account, type);
         }
+        performance.mark('f8-avance');
         while (this.iconsRead < AURORA_ICON_NAMES.length) {
             await idle();
             if (!resting()) {

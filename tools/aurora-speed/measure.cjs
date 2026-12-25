@@ -37,6 +37,8 @@
 // catalog changed while another page than Home was open: Favorites opened, the catalog's number raised in the pass's copy (no provider
 // asked), 4 s, then Series — read again at the click unless the app read it ahead there. "prepare": that number, before and after.
 // MESURE_DEMARRAGE_SEUL=1 (window 1, 24 Dec 2026): the launch and nothing else, "etapes" left empty — about 10 s a pass.
+// MESURE_SERVEUR_TELEPHONE=1 (window 4, 25 Dec 2026, 5-LANCEMENT-SERVEUR-TELEPHONE-SANS-ATTENDRE-F4): this launch has the phone's server on
+// (phone-server-on.cjs). Every time read, the exe is held until it answers, 30 s at most; mute, the pass is not written: it measured nothing.
 // MESURE_CODE=1 (window 4, 27 Nov 2026, 4-R5): the "fiche" tours also list the scripts asked from the click to the address
 // ("codeAvantAdresse") and to the content ("codeAvantContenu"), read from CDP's Network domain (code-du-clic.cjs), and every
 // script asked in the 1.5 s after the click ("codeApresClic": what the listening heard, so that an empty list before the address
@@ -698,6 +700,13 @@ async function changerLeCatalogueHorsAccueil(page) {
     resultat.fin = new Date().toISOString();
     // Demandé en dernier, l'exe encore ouvert : la réponse prend une demi-seconde, qu'aucun tour ne doit porter.
     resultat.demarrage.duProgramme = fromProgram(origine, programStart());
+    if (process.env.MESURE_SERVEUR_TELEPHONE === '1') {
+        const { ADDRESS, answers } = require('./phone-server-on.cjs');
+        if (!(await answers(ADDRESS, 30_000)))
+            throw new Error(
+                'le serveur du téléphone ne répond pas : ce lancement a été mesuré sans lui'
+            );
+    }
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
     console.log('démarrage', JSON.stringify(resultat.demarrage));
     const cdp = await nav.newBrowserCDPSession();
