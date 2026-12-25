@@ -1,133 +1,45 @@
 {
- "source": "27f51aa1ea30c9861a89dfd16827adcc08e82163",
+ "source": "1e253482c0b6e6ada16072f25e614566092edb7e",
  "lots": [
   "commit",
-  "en-route.json",
-  "en-route-ecran.json"
+  "phone-page-scroll.spec.ts",
+  "tuiles-banc-ecran.json"
  ],
  "base": "36ff2930dcf85ab4dda2aaf12df5900d1594432d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-carte-tuiles.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "films-sous-la-souris.png"
+    "carte.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-sheet-back.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "en-route-voile-ecran",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-carte-accueil.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "nom": "à la molette, le voile de l’affiche qui passe sous la souris s’allume, comme avant",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 567,
-    "a": 568
-   }
-  },
-  {
-   "id": "en-route-sourde",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "nom": "les cartes sourdes en route (pointer-events: none) : le clic donné pendant que la liste ralentit est perdu",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 563,
-    "a": 567
-   }
+   "machine": 2,
+   "images": [
+    "carte.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/aurora-violet-words.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/styles/skeleton-list-option.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
    "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "en-route-voile",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "is lit by a mouse over a list at rest, never on the way: Films, Series, Direct",
-    "dit": "le voile d’une affiche s’allume encore quand la liste passe sous la souris"
-   },
-   {
-    "id": "en-route-etoile",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "is lit by a mouse over a list at rest, never on the way: Films, Series, Direct",
-    "dit": "toute la liste recalculée au début et à la fin de chaque défilement"
-   },
-   {
-    "id": "en-route-jaquette",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "is lit by a mouse over a list at rest, never on the way: Favourites, search",
-    "dit": "une jaquette de Favoris ou de la Recherche se lève encore en route"
-   },
-   {
-    "id": "en-route-accueil",
-    "specs": [
-     "apps/web/src/app/entrance-first-frame.spec.ts"
-    ],
-    "tombe": "is lit by a mouse over a list at rest, never on the way: the home page",
-    "dit": "une carte de l’Accueil s’allume encore en route"
-   }
-  ],
+  "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
    "apps/electron-backend-e2e/src/card-hover.helpers.ts",
+   "apps/electron-backend-e2e/src/f8-carte-accueil.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-carte-molette.support.ts",
+   "apps/electron-backend-e2e/src/f8-carte-tuiles.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
    "apps/web/src/app/entrance-first-frame.spec.ts",
    "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
    "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
