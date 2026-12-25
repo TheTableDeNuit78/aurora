@@ -1872,7 +1872,10 @@
             "ALL_MISSING": "Your folders cannot be found. Plug your disk back in, then press “Rescan”.",
             "FAILED": "Aurora could not read your folders.",
             "PHONE_EMPTY": "Nothing to watch here yet. On your PC, open Downloads, “My files”, and add a folder.",
-            "SEEN_SERIES": "You have watched this series"
+            "SEEN_SERIES": "You have watched this series",
+            "SAGAS": "Collections",
+            "SAGAS_SORTING": "Sorting your films by collection…",
+            "SAGAS_NONE": "None of your films is part of a collection to complete."
         },
         "OFFLINE": "Offline",
         "ON_PC": "On your PC",
