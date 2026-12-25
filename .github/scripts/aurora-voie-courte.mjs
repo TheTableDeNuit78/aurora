@@ -29,6 +29,12 @@ const VERTS = { electron: [10, 4], synchro: [4, 2], web: [12, 2] };
 const FAUSSES = { electron: [5, 12], synchro: [3, 3], web: [6, 10] };
 const TOURS = { electron: [2, 6], synchro: [1, 3], web: [3, 3] };
 
+// la durée d'un passage d'e2e ; un instable rejoué, ou un essai qui se donne plus de 19 min, a la longue (le job a 60 min, bâtir compris).
+// AURORA_VOIE_MINUTE : une minute plus courte, pour l'essai de ce fichier
+const MINUTE = Number(process.env.AURORA_VOIE_MINUTE) || 60_000;
+const MINUTES = 20;
+const MINUTES_LONG = 45;
+
 const base = (f) => f.split(/[\\/]/).pop();
 const sansCouleurs = (t) => String(t ?? '').replace(/\x1b\[[0-9;]*m/g, '');
 
@@ -48,6 +54,43 @@ export function grouper(liste, reglage) {
             groupes.push({ nom: `${SORTES[sorte]} ${k + 1}/${n}`, sorte, rangs: communs.filter((_, i) => i % n === k) });
     }
     return groupes;
+}
+
+const texteIci = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
+/**
+ * Les minutes qu'un e2e se donne : la plus longue durée écrite dans son texte ou dans un fichier « ./x » qu'il importe
+ * (« setTimeout(32 * 60_000) », « configure({ timeout: … }) », un nombre, un calcul ou une constante).
+ */
+export function minutesDe(e2e, texteDe = texteIci) {
+    const vus = new Map();
+    const voir = (f) => {
+        if (vus.has(f)) return;
+        vus.set(f, texteDe(f) ?? '');
+        for (const [, x] of vus.get(f).matchAll(/\b(?:from|import)\s+['"](\.\.?\/[^'"]+)['"]/g))
+            voir(`${path.posix.join(path.posix.dirname(f), x).replace(/\.[jt]s$/, '')}.ts`);
+    };
+    voir(e2e);
+    const tout = [...vus.values()].join('\n');
+    const calcul = '\\d[\\d_]*(?:\\s*\\*\\s*\\d[\\d_]*)*';
+    const valeur = (x) => {
+        const c = /^\d/.test(x) ? x : new RegExp(`\\bconst ${x}\\s*=\\s*(${calcul})\\s*;`).exec(tout)?.[1];
+        return c ? c.split('*').reduce((n, y) => n * Number(y.replace(/[_\s]/g, '')), 1) : 0;
+    };
+    const durees = [...tout.matchAll(new RegExp(`(?:\\bsetTimeout\\(|\\bconfigure\\(\\{[^}]*?\\btimeout:)\\s*(${calcul}|[A-Z][A-Z\\d_]*)\\s*[,)}]`, 'g'))].map((m) => valeur(m[1]));
+    return Math.max(0, ...durees) / 60_000;
+}
+const estLong = (minutes) => minutes > MINUTES - 1;
+
+/** Ce qu'une machine ne tiendrait pas : un essai de 45 min ou plus, ou deux longs ensemble ; null, tout tient. */
+export function tropLong(d, texteDe) {
+    for (const [liste, reglage] of [[d.verts, VERTS], [d.fausses, FAUSSES]])
+        for (const g of grouper(liste, reglage)) {
+            const longs = g.rangs.map((i) => ({ nom: base(liste[i].e2e), minutes: minutesDe(liste[i].e2e, texteDe) })).filter((x) => estLong(x.minutes));
+            const trop = longs.find((x) => x.minutes >= MINUTES_LONG);
+            if (trop) return `${trop.nom} se donne ${trop.minutes} min, il serait coupé à ${MINUTES_LONG} : à partager en deux essais`;
+            if (longs.length > 1) return `deux essais longs sur la même machine (${g.nom}) : ${longs.map((x) => `${x.nom}, ${x.minutes} min`).join(' ; ')} — « "machine": 2 » à l'un des deux`;
+        }
+    return null;
 }
 
 export function verifier(d) {
@@ -251,11 +294,12 @@ export function lancer(titre, programme, args, options = {}) {
     const f = path.join(TMP(), `sortie-${++rang}.txt`);
     const fd = openSync(f, 'w');
     const t0 = Date.now();
-    const r = spawnSync(programme, args, { timeout: 20 * 60_000, ...options, stdio: ['ignore', fd, fd] });
+    const r = spawnSync(programme, args, { timeout: MINUTES * MINUTE, ...options, stdio: ['ignore', fd, fd] });
     closeSync(fd);
     const texte = readFileSync(f, 'utf8');
     console.log(`::group::${titre} (code ${r.status}, ${Math.round((Date.now() - t0) / 1000)} s)\n${texte}\n::endgroup::`);
-    return { code: r.status, texte: sansCouleurs(texte) };
+    // tué à sa limite : les minutes, pour que le verdict le dise
+    return { code: r.status, coupe: r.error?.code === 'ETIMEDOUT' ? (options.timeout ?? MINUTES * MINUTE) / MINUTE : 0, texte: sansCouleurs(texte) };
 }
 /** L'essai ouvre-t-il le serveur du téléphone ? La demande le dit, ou son texte : oublié, « hosted-server-start » n'existe jamais (04:34, 23 déc.). */
 export const veutTelephone = (x) =>
@@ -272,7 +316,7 @@ function batir(sorte, telephone) {
             : lancer(c, `pnpm exec nx run ${c} --output-style=static`, [], { shell: true });
         if (r.code !== 0) {
             const l = r.texte.split('\n').filter((x) => /error TS\d+|\[ERROR\]|✘|(^|\W)(Type|Syntax|Reference)?Error:/.test(x)).slice(0, 6);
-            return `${c} ne se bâtit pas (code ${r.code}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
+            return `${c} ne se bâtit pas (${r.coupe ? `COUPÉ à ${r.coupe} min` : `code ${r.code}`}) ${l.map((x) => x.trim().slice(0, 200)).join(' | ')}`;
         }
     }
     return null;
@@ -296,6 +340,14 @@ const jeux = Array.from({ length: workers }, (_, i) => {
 });
 export default { ...base, workers, webServer: [...jeux.flat(), ...autres] };
 `;
+/** Playwright n'a rendu aucun résultat : la raison se dit, jamais « pas joué » seul (tué à 20 min, trois machines et 40 min perdues : la 4, 25 déc. 2026). */
+export function sansResultat({ code, coupe, texte }) {
+    const finis = [...texte.matchAll(/^ *(?:✓|✘|ok|x) +\d+ (.+)$/gm)].map((m) => m[1].trim());
+    const dit = coupe
+        ? `COUPÉ à ${coupe} min, ${finis.length ? `${finis.length} essai(s) fini(s) avant, le dernier : ${finis.at(-1).slice(0, 160)}` : 'aucun essai fini avant'}`
+        : `Playwright s'est arrêté sans résultat (code ${code}) : ${texte.trim().split(/\r?\n/).slice(-3).join(' | ').slice(0, 300)}`;
+    return { parFichier: new Map(), globales: [dit] };
+}
 /**
  * Joue ces e2e. `rejeu` : chaque essai tombé est rejoué une fois sur place, la machine chaude — seul un essai tombé deux fois compte ;
  * `ligne` : seulement l'essai qui commence là ; `fois` et `workers` : autant de tours, partagés entre eux.
@@ -319,13 +371,14 @@ function jouer(sorte, e2es, { rejeu = false, ligne, fois, workers, captures } = 
     if (sorte === 'web') delete env.IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS;
     if (fois) Object.assign(env, { AURORA_VOIE_WORKERS: String(workers), AURORA_E2E_MOCK_PORT_STEP: '100' });
     if (captures) Object.assign(env, { CAPTURE_DIR: path.resolve('dist/captures-demandees'), CAPTURE_TAG: captures });
-    lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env, ...(fois && { timeout: 45 * 60_000 }) });
+    const minutes = fois || e2es.some((e) => estLong(minutesDe(e))) ? MINUTES_LONG : MINUTES;
+    const fin = lancer(e2es.map(base).join(', '), process.execPath, [cli, ...args], { cwd, env, timeout: minutes * MINUTE });
     // une app restée ouverte après un essai tombé tiendrait les fichiers de la construction suivante
     if (process.env.GITHUB_ACTIONS && process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/IM', 'electron.exe'], { stdio: 'ignore' });
     try {
         return lire(JSON.parse(readFileSync(json, 'utf8')));
     } catch {
-        return null;
+        return sansResultat(fin);
     }
 }
 /** Pose un défaut : par l'index, en LF, tiré du commit (l'extraction de Windows met le .patch et les fichiers en CRLF). */

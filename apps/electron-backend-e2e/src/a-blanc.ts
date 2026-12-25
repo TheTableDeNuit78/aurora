@@ -211,7 +211,7 @@ function read(said: string): {
         const ecran = String(step['ecran']);
         played.add(ecran);
         const rounds = times.get(ecran) ?? [];
-        rounds[Number(step['tour']) - 1] = step['contenu'];
+        rounds[Number(step['tour']) - 1] = [step['contenu'], step['complet'], step['patience'] ?? 0].join('/');
         times.set(ecran, rounds);
         if (step['erreur'])
             failures.push({

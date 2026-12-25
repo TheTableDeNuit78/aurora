@@ -7,5 +7,5 @@ test('@electron the probes of the speed measures, once each (1)', async ({
     request,
 }) => {
     test.setTimeout(19 * 60_000);
-    await playDry(["gestes-5"], 1, { dataDir, request });
+    await playDry(["cadre-fixe-m1","cadre-court-m1"], 1, { dataDir, request });
 });
