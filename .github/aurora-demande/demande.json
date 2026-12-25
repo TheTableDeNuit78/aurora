@@ -1,5 +1,5 @@
 {
- "source": "da1e6f94d6df99f0d7a71cf8cbebc4f2a113ba01",
+ "source": "5d484988300edb912cf791ad1b42d9ba6a029f6e",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
@@ -9,7 +9,7 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
@@ -19,17 +19,38 @@
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-survol-6.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 6,
    "images": []
   }
  ],
