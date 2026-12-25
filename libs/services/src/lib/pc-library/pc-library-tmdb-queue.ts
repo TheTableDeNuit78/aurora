@@ -1,9 +1,14 @@
-/** The titles asked of TMDB together: a page of cards fills in a few turns. */
-const ASKED_TOGETHER = 4;
+/**
+ * Who reads a title: a sheet goes first, then the cards drawn; « Sagas »,
+ * which wants every film of the disk, behind them all.
+ */
+export type PcLibraryTmdbReader = 'card' | 'saga' | 'sheet';
 
 interface Waiting {
     /** The round it was read in last. */
     round: number;
+    /** The round a card read it in last; -1: none did. */
+    drawn: number;
     urgent: boolean;
     readonly ask: () => Promise<void>;
 }
@@ -24,16 +29,27 @@ export class PcLibraryTmdbQueue {
     private round = 0;
     private starting = false;
 
-    /** `ask` never rejects. `urgent`: a sheet, before any card. */
-    want(id: string, urgent: boolean, ask: () => Promise<void>): void {
+    /** Four titles asked together: a page of cards fills in a few turns. */
+    constructor(private readonly together = 4) {}
+
+    /** `ask` never rejects. */
+    want(
+        id: string,
+        reader: PcLibraryTmdbReader,
+        ask: () => Promise<void>
+    ): void {
         if (this.going.has(id)) return;
+        const { round } = this;
+        const urgent = reader === 'sheet';
         const waiting = this.waiting.get(id);
         if (waiting) {
-            waiting.round = this.round;
+            waiting.round = round;
+            if (reader === 'card') waiting.drawn = round;
             waiting.urgent = waiting.urgent || urgent;
             return;
         }
-        this.waiting.set(id, { round: this.round, urgent, ask });
+        const drawn = reader === 'card' ? round : -1;
+        this.waiting.set(id, { round, drawn, urgent, ask });
         if (this.starting) return;
         this.starting = true;
         // Wanted during a render: asked after it, in the order of the cards.
@@ -52,7 +68,7 @@ export class PcLibraryTmdbQueue {
     }
 
     private start(): void {
-        while (this.going.size < ASKED_TOGETHER) {
+        while (this.going.size < this.together) {
             const id = this.next();
             const next = id === null ? undefined : this.waiting.get(id);
             if (id === null || !next) return;
@@ -65,11 +81,11 @@ export class PcLibraryTmdbQueue {
         }
     }
 
-    /** A sheet's, then what was drawn last, then the first card. */
+    /** A sheet's, then what was drawn last, then the first asked. */
     private next(): string | null {
         let best: { id: string; rank: number } | null = null;
-        for (const [id, { round, urgent }] of this.waiting) {
-            const rank = urgent ? Number.POSITIVE_INFINITY : round;
+        for (const [id, { drawn, urgent }] of this.waiting) {
+            const rank = urgent ? Number.POSITIVE_INFINITY : drawn;
             if (!best || rank > best.rank) best = { id, rank };
         }
         return best?.id ?? null;

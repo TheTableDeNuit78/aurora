@@ -9,16 +9,24 @@ import {
     Router,
 } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { TmdbCardPostersService } from '@iptvnator/services';
+import {
+    CrossPortalSimilarService,
+    TmdbCardPostersService,
+} from '@iptvnator/services';
 import {
     PcLibraryService,
+    type PcLibraryTmdbPage,
     PcLibraryTmdbService,
+    type PcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type {
     PcLibraryBridge,
     PcLibraryContents,
     PcLibraryFile,
+    TmdbRecommendation,
 } from '@iptvnator/shared/interfaces';
+import type { TmdbCollection } from '@iptvnator/shared/tmdb';
+import { AURORA_HIDDEN_TITLES_STORAGE_KEY } from '@iptvnator/shared/interfaces';
 import type { Subject } from 'rxjs';
 import { PcLibraryTabComponent } from './pc-library-tab.component';
 
@@ -92,6 +100,85 @@ const DISK: PcLibraryContents = {
     folders: [FOLDER],
     reading: false,
 };
+
+/** TMDB's page of a film of the disk, of the saga when it is given one. */
+const page = (
+    tmdbId: number,
+    saga?: PcLibraryTmdbPage['saga']
+): PcLibraryTmdbPage => ({ saga, seasons: [], shown: {}, tmdbId });
+const part = (
+    tmdbId: number,
+    title: string,
+    year: number | null
+): TmdbRecommendation => ({
+    posterUrl: `https://image.test/${tmdbId}.jpg`,
+    title,
+    tmdbId,
+    year,
+});
+const STAR_WARS = { id: 10, name: 'Star Wars - Saga' };
+const ALIEN = { id: 20, name: 'Alien - Saga' };
+const MATRIX = { id: 30, name: 'Matrix - Saga' };
+const GODZILLA = { id: 40, name: 'Godzilla - Saga' };
+const SAGA_FILES: readonly PcLibraryFile[] = [
+    film('f-jedi', 'Le Retour du Jedi'),
+    film('f-star', 'La Guerre des etoiles', {
+        posterUrl: 'http://127.0.0.1:1/etoiles.jpg',
+    }),
+    // The same film, kept twice.
+    film('f-star-4k', 'La Guerre des etoiles 4K'),
+    film('f-alien', 'Alien'),
+    film('f-matrix', 'Matrix'),
+    film('f-seul', 'Zodiac'),
+];
+const SAGA_PAGES: Readonly<Record<string, PcLibraryTmdbPage>> = {
+    'f-alien': page(201, ALIEN),
+    'f-jedi': page(103, STAR_WARS),
+    'f-matrix': page(301, MATRIX),
+    'f-seul': page(400),
+    'f-star': page(101, STAR_WARS),
+    'f-star-4k': page(101, STAR_WARS),
+};
+const COLLECTIONS: readonly TmdbCollection[] = [
+    {
+        ...STAR_WARS,
+        parts: [
+            part(101, 'La Guerre des étoiles', 1977),
+            part(102, 'L’Empire contre-attaque', 1980),
+            part(103, 'Le Retour du Jedi', 1983),
+            part(104, 'La Menace fantôme', 1999),
+            part(105, 'Une suite annoncée', null),
+            part(106, 'Une suite lointaine', 2999),
+        ],
+    },
+    {
+        ...ALIEN,
+        parts: [part(201, 'Alien', 1979), part(202, 'Aliens', 1986)],
+    },
+    {
+        ...MATRIX,
+        parts: [part(301, 'Matrix', 1999), part(302, 'Matrix Reloaded', 2003)],
+    },
+    {
+        ...GODZILLA,
+        parts: [
+            part(401, 'Godzilla', 2014),
+            part(406, 'Shin Godzilla', 2016),
+            part(402, 'Godzilla II Roi des monstres', 2019),
+            part(403, 'Godzilla vs Kong', 2021),
+            part(404, 'Godzilla, épisode I : Les Origines', 2023),
+            part(405, 'Le Nouvel Empire', 2024),
+        ],
+    },
+];
+/** TMDB could not tell these: they have no page. */
+const UNKNOWN_FILES: readonly PcLibraryFile[] = [
+    film('f-nu', 'Godzilla'),
+    film('f-un', 'Godzilla 1'),
+    film('f-trois', 'Godzilla 3 Le Nouvel Empire'),
+    // Another film, by its year.
+    film('f-kong', 'Godzilla vs Kong', { year: 1962 }),
+];
 const ON_THE_PC: readonly (keyof PcLibraryBridge)[] = [
     'pcLibraryGet',
     'pcLibraryRescan',
@@ -111,8 +198,41 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
     };
     let poster: jest.Mock;
     let yearOf: jest.Mock;
+    /** TMDB's answers so far; off, it has no saga to give. */
+    const tmdbOn = signal(false);
+    const pages = signal<Readonly<Record<string, PcLibraryTmdbPage | null>>>(
+        {}
+    );
+    const collections = signal<readonly TmdbCollection[]>([]);
+    /** The titles his accounts have. */
+    let inAccounts: ReadonlySet<string>;
+    let accounts: {
+        readonly buildLink: jest.Mock;
+        isAvailable: boolean;
+        readonly matchRecommendations: jest.Mock;
+    };
 
     beforeEach(async () => {
+        localStorage.clear();
+        tmdbOn.set(false);
+        pages.set({});
+        collections.set([]);
+        inAccounts = new Set(['L’Empire contre-attaque', 'Aliens']);
+        accounts = {
+            buildLink: jest.fn(({ title }) => ['/account', title]),
+            isAvailable: true,
+            matchRecommendations: jest.fn(
+                async (films: readonly TmdbRecommendation[]) =>
+                    films
+                        .filter(({ title }) => inAccounts.has(title))
+                        .map(({ posterUrl, title, year }) => ({
+                            match: { playlistName: 'Mon IPTV' },
+                            posterUrl,
+                            title,
+                            year,
+                        }))
+            ),
+        };
         contents = signal<PcLibraryContents | null>(DISK);
         can = new Set(ON_THE_PC);
         library = {
@@ -140,8 +260,19 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                 },
                 {
                     provide: PcLibraryTmdbService,
-                    useValue: { poster, year: yearOf },
+                    useValue: {
+                        film: ({ key }: PcLibraryTmdbTitle) =>
+                            pages()[key] ?? null,
+                        isEnabled: tmdbOn,
+                        poster,
+                        saga: ({ id }: { id: number }) =>
+                            collections().find((saga) => saga.id === id),
+                        waiting: ({ key }: PcLibraryTmdbTitle) =>
+                            !(key in pages()),
+                        year: yearOf,
+                    },
                 },
+                { provide: CrossPortalSimilarService, useValue: accounts },
             ],
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
@@ -330,6 +461,220 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         window.history.replaceState({ navigationId: 9 }, document.title);
         await open();
         expect(titles()).toHaveLength(3);
+    });
+
+    describe('« Sagas »', () => {
+        const rows = () => [
+            ...root().querySelectorAll<HTMLElement>(
+                '[data-test-id="downloads-files-saga"]'
+            ),
+        ];
+        const films = (row: Element) => [
+            ...row.querySelectorAll<HTMLElement>('.similar-card'),
+        ];
+        /** Each saga's name, then its films and where each one is. */
+        const sagas = () =>
+            rows().map((row) => [
+                text(row.querySelector('h2, h3, [class*="header__title"]')),
+                ...films(row).map((card) =>
+                    [
+                        text(card.querySelector('.similar-card__title')),
+                        text(card.querySelector('.similar-card__where')),
+                    ]
+                        .filter(Boolean)
+                        .join(' | ')
+                ),
+            ]);
+        const settle = async () => {
+            for (let turn = 0; turn < 4; turn += 1) {
+                await new Promise((resolve) => setTimeout(resolve));
+                await fixture.whenStable();
+            }
+        };
+        const openSagas = async () => {
+            contents.set({ ...DISK, files: SAGA_FILES });
+            tmdbOn.set(true);
+            await open();
+            await click('files-kind-sagas');
+            await settle();
+        };
+        const answerAll = async () => {
+            pages.set(SAGA_PAGES);
+            collections.set(COLLECTIONS);
+            await settle();
+        };
+        const ALL = [
+            ['Alien', 'Alien', 'Aliens | Dans ton IPTV'],
+            [
+                'Star Wars',
+                'La Guerre des étoiles',
+                'L’Empire contre-attaque | Dans ton IPTV',
+                'Le Retour du Jedi',
+                'La Menace fantôme | Pas dans ton IPTV',
+            ],
+        ];
+
+        it('puts his films by saga, in the order they came out, with the ones he can still get', async () => {
+            await openSagas();
+            expect(pills()).toEqual(['Films 6', 'Sagas', 'Séries 0']);
+            expect(text(byTestId('files-message'))).toBe(
+                'Aurora range tes films par saga…'
+            );
+
+            // A film not told yet may be the one that seems to be missing.
+            const { 'f-seul': last, ...others } = SAGA_PAGES;
+            pages.set(others);
+            collections.set(COLLECTIONS);
+            await settle();
+            expect(sagas()).toEqual([
+                [
+                    'Star Wars',
+                    'La Guerre des étoiles',
+                    'L’Empire contre-attaque',
+                    'Le Retour du Jedi',
+                    'La Menace fantôme',
+                ],
+            ]);
+            expect(accounts.matchRecommendations).not.toHaveBeenCalled();
+            expect(text(byTestId('files-status'))).toBe(
+                'Aurora range tes films par saga…'
+            );
+
+            pages.set({ ...others, 'f-seul': last });
+            await settle();
+            // « Matrix »: one film, and nothing to add to it.
+            expect(sagas()).toEqual(ALL);
+            expect(text(byTestId('files-status'))).toBe('');
+            // Each saga apart, whole, once: a search has its limits.
+            expect(
+                accounts.matchRecommendations.mock.calls.map(
+                    ([missing, type, { limit }]) => [
+                        missing.map(({ tmdbId }: TmdbRecommendation) => tmdbId),
+                        type,
+                        limit,
+                    ]
+                )
+            ).toEqual([
+                [[202], 'movie', 1],
+                [[102, 104], 'movie', 2],
+                [[302], 'movie', 1],
+            ]);
+            // The picture beside his file, else TMDB's.
+            expect(
+                films(rows()[1]).map((card) =>
+                    card.querySelector('img')?.getAttribute('src')
+                )
+            ).toEqual([
+                'http://127.0.0.1:1/etoiles.jpg',
+                ...[102, 103, 104].map((id) => `https://image.test/${id}.jpg`),
+            ]);
+
+            // Those that a film without a page may be: he may have them.
+            const told = [
+                film('f-roi', 'Godzilla 2'),
+                film('f-shin', 'Shin Godzilla'),
+            ];
+            const late = film('f-tard', 'Zodiac');
+            inAccounts = new Set(['Godzilla', 'Godzilla vs Kong']);
+            pages.set({
+                'f-roi': page(402, GODZILLA),
+                'f-shin': page(406, GODZILLA),
+                ...Object.fromEntries(
+                    UNKNOWN_FILES.map(({ id }) => [id, null])
+                ),
+            });
+            await show({ ...DISK, files: told });
+            await settle();
+            expect(sagas()).toEqual([
+                [
+                    'Godzilla',
+                    'Godzilla | Dans ton IPTV',
+                    'Shin Godzilla',
+                    'Godzilla II Roi des monstres',
+                    'Godzilla vs Kong | Dans ton IPTV',
+                    'Godzilla, épisode I : Les Origines | Pas dans ton IPTV',
+                    'Le Nouvel Empire | Pas dans ton IPTV',
+                ],
+            ]);
+            // Not shown at any time, nor before the last film is told: a card
+            // that leaves moves the others.
+            await show({ ...DISK, files: [...told, ...UNKNOWN_FILES, late] });
+            await settle();
+            const shown = [
+                'Godzilla',
+                'Shin Godzilla',
+                'Godzilla II Roi des monstres',
+            ];
+            expect(sagas()).toEqual([[...shown, 'Godzilla vs Kong']]);
+            pages.update((some) => ({ ...some, 'f-tard': page(400) }));
+            await settle();
+            expect(sagas()).toEqual([
+                [...shown, 'Godzilla vs Kong | Dans ton IPTV'],
+            ]);
+        });
+
+        it('opens his film’s sheet, or the one of his account, and nothing for a film nobody has', async () => {
+            await openSagas();
+            await answerAll();
+            const router = TestBed.inject(Router);
+            const navigate = jest
+                .spyOn(router, 'navigate')
+                .mockResolvedValue(true);
+            const [own, offered, , absent] = films(rows()[1]);
+            own.click();
+            offered.click();
+            absent.click();
+            expect(navigate.mock.calls).toEqual([
+                [
+                    ['/workspace', 'downloads', 'files', 'f-star'],
+                    { state: { returnUrl: router.url } },
+                ],
+                [['/account', 'L’Empire contre-attaque']],
+            ]);
+            expect(absent.getAttribute('aria-disabled')).toBe('true');
+            expect(offered.title).toBe('L’Empire contre-attaque — Mon IPTV');
+        });
+
+        it('proposes no film hidden by hand, and finds a saga by its name or a film', async () => {
+            localStorage.setItem(
+                AURORA_HIDDEN_TITLES_STORAGE_KEY,
+                JSON.stringify([
+                    { name: 'FR - Aliens (1986)', type: 'vod' },
+                    { name: 'FR - La Menace fantôme (2012)', type: 'vod' },
+                ])
+            );
+            await openSagas();
+            await answerAll();
+            // Another film of that name, of another year, is not the hidden one.
+            expect(sagas()).toEqual([ALL[1]]);
+            await type('star wars');
+            expect(sagas()).toHaveLength(1);
+            await type('empire');
+            expect(sagas()).toHaveLength(1);
+            await type('dune');
+            expect(text(byTestId('files-no-match'))).toBe(
+                'Rien ne s’appelle « dune » ici.'
+            );
+        });
+
+        it('says nothing of what is missing where no account can be searched, and leaves with TMDB', async () => {
+            accounts.isAvailable = false;
+            await openSagas();
+            await answerAll();
+            expect(sagas()).toEqual([
+                ['Star Wars', 'La Guerre des étoiles', 'Le Retour du Jedi'],
+            ]);
+            expect(text(byTestId('files-status'))).toBe('');
+
+            await show({ ...DISK, files: SAGA_FILES.slice(3) });
+            expect(text(byTestId('files-message'))).toBe(
+                'Aucun de tes films ne fait partie d’une saga à compléter.'
+            );
+            tmdbOn.set(false);
+            await fixture.whenStable();
+            expect(pills()).toEqual(['Films 3', 'Séries 0']);
+            expect(titles()).toEqual(['Alien', 'Matrix', 'Zodiac']);
+        });
     });
 
     it('reads the disk again when he comes back to the window, until it is left', async () => {

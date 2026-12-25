@@ -1,60 +1,23 @@
 {
- "source": "9b2ad7fbaaa171cb44b2740795a8b74d0ee27592",
+ "source": "4aa0c4c75f85e837b4e545614e00e54b2236db6a",
  "lots": [
   "commit",
-  "dashboard-hero.component.spec.ts",
+  "xtream-selected-catalog-refresh.service.spec.ts",
   "ecran.json"
  ],
- "base": "fc85a688a542e9c2455e2e47d5a492be647b804b",
+ "base": "a53fc019504526a6f356f086030d79a159dd7a60",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
    "sorte": "electron",
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "vitrine-sans-correction",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la correction de D2 ôtée de l'app : la vitrine s'arrête au retour",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-    "de": 103,
-    "a": 105
-   }
-  },
-  {
-   "id": "vitrine-avant-voleur",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LA CAUSE : l'essai d'avant, une autre Aurora s'ouvre et prend le premier plan",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-    "de": 64,
-    "a": 67
-   }
-  },
-  {
-   "id": "vitrine-apres-voleur",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LE REMÈDE : l'essai corrigé, deux autres Aurora s'ouvrent, va jusqu'à sa sentinelle",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-    "de": 119,
-    "a": 120
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts"
   ],
   "fausses": [],
   "formes": [
@@ -63,10 +26,10 @@
  },
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 176,
+   "ligne": 97,
    "fois": 6,
    "workers": 2
   }

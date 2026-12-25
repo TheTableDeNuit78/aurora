@@ -79,10 +79,12 @@ describe('title-match.operations', () => {
                     categoryRowId: 888,
                 },
             ],
+            [{ ...matrixRow, title: 'FR - Ballerina (2025) HQ' }],
         ]);
 
-        const matches = await matchTitles(db, ['Claws']);
-        expect(matches).toHaveLength(1);
+        const matches = await matchTitles(db, ['Claws', 'Ballerina']);
+        expect(matches).toHaveLength(2);
+        expect(matches[1].catalogTitle).toBe('FR - Ballerina (2025) HQ');
         expect(matches[0].catalogTitle).toBe('FR - Claws (2017) (US)');
         expect(matches[0].catalogCategoryId).toBe(888);
         expect(matches[0].categoryId).toBe(7);

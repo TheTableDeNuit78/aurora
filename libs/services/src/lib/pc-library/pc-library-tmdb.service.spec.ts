@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TmdbCacheService } from '../tmdb/tmdb-cache.service';
+import { TmdbCollectionService } from '../tmdb/tmdb-collection.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
 import { PcLibraryFilmByLength } from './pc-library-film-by-length';
 import { pcLibraryTitleForms } from './pc-library-title-forms';
@@ -41,6 +42,7 @@ describe('PcLibraryTmdbService', () => {
     const enrichTv = jest.fn();
     const getSeason = jest.fn();
     const findByLength = jest.fn();
+    const getCollection = jest.fn();
     let service: PcLibraryTmdbService;
 
     /** Everything asked is answered, told and drawn. */
@@ -56,6 +58,7 @@ describe('PcLibraryTmdbService', () => {
         enrichTv.mockReset().mockResolvedValue(null);
         getSeason.mockReset().mockResolvedValue(null);
         findByLength.mockReset().mockResolvedValue(null);
+        getCollection.mockReset().mockResolvedValue(null);
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -69,6 +72,10 @@ describe('PcLibraryTmdbService', () => {
                     },
                 },
                 { provide: TmdbCacheService, useValue: { clears } },
+                {
+                    provide: TmdbCollectionService,
+                    useValue: { getCollection },
+                },
                 {
                     provide: PcLibraryFilmByLength,
                     useValue: { find: findByLength },
@@ -284,6 +291,42 @@ describe('PcLibraryTmdbService', () => {
         service.detail(DUNE)();
         await settle(10);
         expect(asked()[0]).toBe('Dune');
+    });
+
+    it('gives a film its saga, asked behind the cards drawn, and the saga whole', async () => {
+        const saga = { id: 726871, name: 'Dune - Saga' };
+        enrichMovie.mockImplementation(async ({ title }) => ({
+            ...DUNE_PAGE,
+            belongs_to_collection: title === 'Dune' ? saga : null,
+        }));
+        const disk = Array.from({ length: 12 }, (_, at) => film(`F${at}`));
+        [DUNE, ...disk].forEach((title) => service.film(title));
+        disk.slice(6).forEach((title) => service.poster(title));
+        await settle(10);
+        // Read by « Sagas » first, and still after the six cards.
+        expect(asked().slice(0, 6).sort()).toEqual([
+            'F10',
+            'F11',
+            'F6',
+            'F7',
+            'F8',
+            'F9',
+        ]);
+        await settle();
+        expect(service.film(DUNE)).toMatchObject({ saga, tmdbId: 438631 });
+        expect(service.film(disk[0])?.saga).toBeUndefined();
+
+        // On its way, then not to be had: a saga nobody could read.
+        expect(service.saga(saga)).toBeUndefined();
+        await settle();
+        expect(service.saga(saga)).toBeNull();
+        const whole = { ...saga, parts: [] };
+        getCollection.mockResolvedValue(whole);
+        globalThis.dispatchEvent(new Event('online'));
+        service.saga(saga);
+        await settle();
+        expect(service.saga(saga)).toBe(whole);
+        expect(getCollection.mock.calls).toEqual([[saga], [saga]]);
     });
 
     it('asks a title without an answer again only later, or once the internet is back', async () => {

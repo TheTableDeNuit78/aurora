@@ -3,7 +3,10 @@ import {
     extractYear,
     type PcLibraryFile,
 } from '@iptvnator/shared/interfaces';
-import { isGenericEpisodeTitle } from '@iptvnator/shared/tmdb';
+import {
+    isGenericEpisodeTitle,
+    type TmdbCollectionRef,
+} from '@iptvnator/shared/tmdb';
 import {
     enrichedCast,
     fullCast,
@@ -80,6 +83,8 @@ export interface PcLibraryTmdb {
 export interface PcLibraryTmdbPage {
     readonly tmdbId: number;
     readonly seasons: readonly number[];
+    /** The saga of a film that is of one. */
+    readonly saga?: TmdbCollectionRef;
     readonly shown: PcLibraryTmdb;
 }
 
@@ -126,8 +131,10 @@ export function pcLibraryTmdbPage(
     const film = details as TmdbMovieDetails;
     const series = details as TmdbTvDetails;
     const { vote_average: average, vote_count: votes } = details;
+    const saga = kind === 'film' ? film.belongs_to_collection : null;
     return {
         tmdbId: details.id,
+        ...(saga?.id ? { saga: { id: saga.id, name: saga.name } } : {}),
         seasons: (series.seasons ?? [])
             .map((season) => season.season_number)
             .filter((season): season is number => season !== undefined),

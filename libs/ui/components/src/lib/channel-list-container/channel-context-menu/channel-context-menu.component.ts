@@ -4,16 +4,19 @@ import {
     computed,
     input,
     output,
-    signal,
     viewChild,
 } from '@angular/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TranslatePipe } from '@ngx-translate/core';
+import {
+    injectMenuAtPointer,
+    type MenuPoint,
+} from '../../menu-at-pointer/menu-at-pointer';
 
 /** The pointer position a context menu opens at. */
-export type ChannelContextMenuPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
+export type ChannelContextMenuPoint = MenuPoint;
 
 /**
  * The right-click menu of a channel row, shared by every channel list (M3U
@@ -49,7 +52,6 @@ export class ChannelContextMenuComponent {
     readonly hideChannel = output<void>();
     readonly removeFromHistory = output<void>();
 
-    protected readonly position = signal({ x: '0px', y: '0px' });
     protected readonly hasLeadingRows = computed(
         () =>
             this.showMapEpg() ||
@@ -59,19 +61,13 @@ export class ChannelContextMenuComponent {
     );
 
     private readonly trigger = viewChild.required(MatMenuTrigger);
+    /** Near an edge it stays at the pointer, as a card's menu (C83 B). */
+    private readonly atPointer = injectMenuAtPointer(this.trigger);
+    protected readonly position = this.atPointer.position;
 
     /** Opens the menu at the pointer, replacing a menu that is still open. */
     open(point: ChannelContextMenuPoint): void {
-        this.position.set({
-            x: `${point.clientX}px`,
-            y: `${point.clientY}px`,
-        });
-        const trigger = this.trigger();
-        if (trigger.menuOpen) {
-            trigger.closeMenu();
-        }
-        // The anchor moves with the position signal; open after it renders.
-        queueMicrotask(() => this.trigger().openMenu());
+        this.atPointer.open(point);
     }
 
     close(): void {

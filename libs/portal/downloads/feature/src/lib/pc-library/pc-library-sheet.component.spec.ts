@@ -7,11 +7,12 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { withPlayOnArrival } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
+import { CrossPortalSimilarService, SettingsStore } from '@iptvnator/services';
 import {
     PcLibraryService,
     type PcLibraryTmdb,
     PcLibraryTmdbService,
+    type PcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type {
     PcLibraryBridge,
@@ -59,6 +60,7 @@ const TRANSLATIONS = {
     XTREAM: {
         MARK_WATCHED: 'Mark as watched',
         MARK_UNWATCHED: 'Mark as unwatched',
+        SAGA: 'Collection — {{name}}',
     },
 } as const;
 
@@ -97,6 +99,8 @@ describe('PcLibrarySheetComponent', () => {
     const contents = signal<PcLibraryContents | null>(null);
     const tmdb = signal<PcLibraryTmdb | null>(null);
     const awaited = signal(false);
+    /** The films TMDB has in the « Dune » saga, by their key here. */
+    const sagaOf = signal<Readonly<Record<string, number>>>({});
     /** What the page cannot do: a phone, for the PC's Windows. */
     const absent = new Set<keyof PcLibraryBridge>();
     const library = {
@@ -113,6 +117,7 @@ describe('PcLibrarySheetComponent', () => {
     const location = { back: jest.fn(), getState: jest.fn() };
     const router = {
         currentNavigation: jest.fn(),
+        navigate: jest.fn(),
         navigateByUrl: jest.fn(),
         url: '',
     };
@@ -123,6 +128,7 @@ describe('PcLibrarySheetComponent', () => {
         contents.set(null);
         tmdb.set(null);
         awaited.set(false);
+        sagaOf.set({});
         absent.clear();
         library.load.mockReset().mockResolvedValue(true);
         library.open
@@ -169,7 +175,42 @@ describe('PcLibrarySheetComponent', () => {
                 { provide: PcLibraryService, useValue: library },
                 {
                     provide: PcLibraryTmdbService,
-                    useValue: { detail, waiting: () => awaited() },
+                    useValue: {
+                        detail,
+                        film: ({ key }: PcLibraryTmdbTitle) => {
+                            const tmdbId = sagaOf()[key];
+                            const saga = { id: 7, name: 'Dune - Saga' };
+                            return tmdbId
+                                ? { saga, seasons: [], shown: {}, tmdbId }
+                                : null;
+                        },
+                        saga: () => ({
+                            id: 7,
+                            name: 'Dune - Saga',
+                            parts: [1, 2, 3, 4].map((tmdbId) => ({
+                                posterUrl: null,
+                                title: `Dune ${tmdbId}`,
+                                tmdbId,
+                                year: 2020,
+                            })),
+                        }),
+                        waiting: () => awaited(),
+                    },
+                },
+                {
+                    provide: CrossPortalSimilarService,
+                    useValue: {
+                        buildLink: () => ['/account', 'dune-3'],
+                        isAvailable: true,
+                        matchRecommendations: async () => [
+                            {
+                                match: { playlistName: 'IPTV' },
+                                posterUrl: null,
+                                title: 'Dune 3',
+                                year: 2020,
+                            },
+                        ],
+                    },
                 },
                 { provide: Router, useValue: router },
                 {
@@ -213,6 +254,39 @@ describe('PcLibrarySheetComponent', () => {
 
     const page = () => fixture.nativeElement as HTMLElement;
     const text = () => page().textContent ?? '';
+
+    it('ends on the film’s saga: his others, and the one his account has, each opening its sheet', async () => {
+        sagaOf.set({ one: 1, two: 2, 'two-4k': 2 });
+        router.navigate.mockReset().mockResolvedValue(true);
+        router.url = '/workspace/downloads/files/two-4k';
+        await open('two-4k', [file('one'), file('two'), file('two-4k')]);
+        const rail = page().querySelector('[data-test-id="pc-library-saga"]');
+        expect(rail?.querySelector('h3')?.textContent?.trim()).toBe(
+            'Collection — Dune'
+        );
+        // Not the open film, by any of its files; nor the one nobody has.
+        const cards = [
+            ...(rail?.querySelectorAll<HTMLElement>('.similar-card') ?? []),
+        ];
+        expect(
+            cards.map((card) =>
+                card.querySelector('.similar-card__title')?.textContent?.trim()
+            )
+        ).toEqual(['Dune 1', 'Dune 3']);
+        cards.forEach((card) => card.click());
+        expect(router.navigate.mock.calls).toEqual([
+            [
+                ['/workspace', 'downloads', 'files', 'one'],
+                { state: { returnUrl: '/workspace/downloads/files/two-4k' } },
+            ],
+            [['/account', 'dune-3']],
+        ]);
+
+        // A film of no saga: no row at all.
+        sagaOf.set({ one: 1 });
+        await settle();
+        expect(find('pc-library-saga')).toBeNull();
+    });
     const find = (testId: string) =>
         // The shared « ⋯ » marks its rows `data-test-id`, over the page.
         document.body.querySelector<HTMLButtonElement>(
