@@ -1,50 +1,42 @@
 {
- "source": "7b71ac9fa2fd18984a055a8852dcc014f99341ea",
+ "source": "da1e6f94d6df99f0d7a71cf8cbebc4f2a113ba01",
  "lots": [
   "commit",
-  "xtream-feature.routes.spec.ts",
-  "warm-player-chunk.spec.ts",
-  "app.routes.spec.ts",
-  "lancement.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-lancement-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "images": [
+    "ab-films-ouvrir-souris.png",
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-lancement-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-lancement-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-lancement-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
    "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/app.routes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
   "fausses": [],
   "formes": []
