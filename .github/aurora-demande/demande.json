@@ -1,29 +1,32 @@
 {
- "source": "a9bdba5aca926094722e7bf05eb2f331e45b35c9",
+ "source": "56b2a901e635893ee1931a870dce10f30f9c5771",
  "lots": [
   "commit",
-  "dashboard-hero-slides.utils.spec.ts",
+  "logo-loaded.directive.spec.ts",
   "ab.json"
  ],
- "base": "61e63caab8ac93c93094ab74b6c7c7bc4a5b0136",
+ "base": "576c145707b5de8fb77378f161d11b5c63e3cdd8",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-vignettes-carte-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-temoin-series-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "images": [
+    "ab-temoin-series.png",
+    "ab-panne.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-vignettes-carte-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-temoin-series-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-vignettes-carte-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-temoin-series-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
@@ -33,7 +36,7 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts"
+   "libs/ui/pipes/src/lib/logo-loaded.directive.spec.ts"
   ],
   "fausses": [],
   "formes": []

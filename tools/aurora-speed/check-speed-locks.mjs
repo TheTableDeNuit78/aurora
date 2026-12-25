@@ -28,6 +28,9 @@
 // window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
 // « dessin » (window 4, 23 Dec 2026): a sheet kept waiting for its provider is judged from its address to its first image. On the click
 // alone, the ceiling had to leave room for the answer (0 to 150 ms): a drawing almost twice as long would have passed under it (4-9).
+// « depuis »: 'programme' (window 4, 25 Dec 2026, 5-LANCEMENT-CHRONO-PART-DE-LA-PAGE-F4): a time of the launch counted from the program's
+// start, measure.cjs's « duProgramme » added to it. Counted from the page alone, it grew when the page came to open earlier (340 → 167 ms
+// after the program): a launch no slower as a whole went over its ceiling. A pass without « duProgramme »: nothing measured, the lock falls.
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,8 +66,13 @@ function stepOf(pass, { ecran, tour }) {
           );
 }
 
-/** One measure of a step, as measure.cjs wrote it; « dessin » is read from two of them. */
-function valueOf(step, mesure) {
+/** One measure of a step, as measure.cjs wrote it; « dessin », and a time counted from the program's start, are read from two of them. */
+function valueOf(step, { mesure, depuis }) {
+    if (depuis === 'programme')
+        return typeof step.duProgramme === 'number' &&
+            typeof step[mesure] === 'number'
+            ? step.duProgramme + step[mesure]
+            : null;
     if (mesure !== 'dessin') return step[mesure];
     return typeof step.adresse === 'number' && typeof step.contenu === 'number'
         ? step.contenu - step.adresse
@@ -77,10 +85,10 @@ function valueOf(step, mesure) {
  * speed-ups — the database worker started with the window (5521bd4f0), the theme before Angular (6b3c336c4) —
  * have their ceiling too (C148 a).
  */
-export function stat(passes, { ecran, tour, mesure }) {
+export function stat(passes, { ecran, tour, mesure, depuis }) {
     const steps = passes.map((p) => stepOf(p, { ecran, tour }));
     if (steps.some((e) => !e || e.erreur)) return null;
-    const v = steps.map((e) => valueOf(e, mesure));
+    const v = steps.map((e) => valueOf(e, { mesure, depuis }));
     if (v.some((x) => typeof x !== 'number')) return null;
     return { med: median(v), min: Math.min(...v), max: Math.max(...v) };
 }

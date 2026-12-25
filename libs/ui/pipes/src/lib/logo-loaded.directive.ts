@@ -38,6 +38,12 @@ export class LogoLoadedDirective implements OnInit {
 
     /** After the address is bound; a broken picture is complete too, 0 wide. */
     ngOnInit(): void {
+        if (
+            (
+                window as unknown as { __abTemoin?: string }
+            ).__abTemoin?.startsWith('L')
+        )
+            return;
         if (this.image.complete && this.image.naturalWidth > 0) {
             this.image.classList.add('is-loaded');
         }
