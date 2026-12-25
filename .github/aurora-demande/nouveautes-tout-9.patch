@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index e0bec13d..4ba5fbab 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -147,7 +147,7 @@ export function newTitlesFirstCards(
+     const built = linkedSignal<NewTitlesCount, NewTitlesCount>({
+         source: all,
+         computation: (wanted, previous) => {
+-            if (tv) return wanted;
++            if (tv) return { movies: movies().length, series: series().length };
+             // Of a hidden kind too, never more than its titles.
+             const kept = {
+                 movies: Math.min(previous?.value.movies ?? 0, movies().length),

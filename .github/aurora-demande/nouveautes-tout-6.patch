@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index e0bec13d..ec9b7d3c 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -141,7 +141,7 @@ export function newTitlesFirstCards(
+ 
+     /** All those of the kinds the chip shows. */
+     const all = computed<NewTitlesCount>(() => ({
+-        movies: kind() === 'series' ? 0 : movies().length,
++        movies: movies().length,
+         series: kind() === 'movies' ? 0 : series().length,
+     }));
+     const built = linkedSignal<NewTitlesCount, NewTitlesCount>({

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index e0bec13d..1a10763e 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -177,7 +177,7 @@ export function newTitlesFirstCards(
+     const movieCount = computed(() => built().movies);
+     const seriesCount = computed(() => built().series);
+     return {
+-        movies: computed(() => movies().slice(0, movieCount())),
++        movies: computed(() => movies().slice(0, (movieCount(), built().movies))),
+         series: computed(() => series().slice(0, seriesCount())),
+     };
+ }

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+index 2efc277c..05ab467a 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+@@ -79,7 +79,7 @@
+     }
+ 
+     @if (built.series().length > 0) {
+-        <div [hidden]="kind() === 'movies'">
++        <div>
+             <div class="new-titles__row" data-test-id="new-titles-series">
+                 <h3>{{ seriesTitle() }}</h3>
+                 <button

@@ -1,43 +1,125 @@
 {
- "source": "5e3c3a194f2f015b43d736b8a056ce202e616c2d",
+ "source": "d45724fdd205ccbbf19a1be282b074990be80787",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "xtream-new-titles-page.component.spec.ts",
+  "xtream-new-titles-load.spec.ts",
+  "fausses.cjs",
+  "ecran.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-des-l-intro-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-des-l-intro-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-des-l-intro-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
    "images": []
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "nouveautes-rebaties",
+   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [],
+   "nom": "« Tout » rebâtit les cartes des films (l’ancien défaut)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+    "de": 184,
+    "a": 185
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "nouveautes-tout-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "l’ancien défaut : « Séries » détruit la grille des films, « Tout » la rebâtit"
+   },
+   {
+    "id": "nouveautes-tout-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "« Séries » laisse les films visibles"
+   },
+   {
+    "id": "nouveautes-tout-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "« Films » laisse les séries visibles"
+   },
+   {
+    "id": "nouveautes-tout-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "les films cachés perdent leurs cartes"
+   },
+   {
+    "id": "nouveautes-tout-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "les films cachés prennent la place des séries"
+   },
+   {
+    "id": "nouveautes-tout-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "les films cachés reçoivent encore des cartes"
+   },
+   {
+    "id": "nouveautes-tout-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a chip only hides cards: those it brings back are the same",
+    "dit": "un lot de séries fait relire la grille des films"
+   },
+   {
+    "id": "nouveautes-tout-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "a Back gives the page its place, in the very render that draws it",
+    "dit": "la place du Retour compte les cartes cachées"
+   },
+   {
+    "id": "nouveautes-tout-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "all of them at once on the TV, whose grid keeps its own rows",
+    "dit": "la télé garde la sorte cachée"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts"
+  ]
  }
 }
