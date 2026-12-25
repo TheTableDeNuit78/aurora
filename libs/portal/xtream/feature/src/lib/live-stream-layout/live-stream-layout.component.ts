@@ -1315,13 +1315,11 @@ export class LiveStreamLayoutComponent
      * (`onLiveTileClick`): the provider is not asked again. A copy of one
      * very same name that took over is that version too; one of another name
      * starts as itself: its line then says it. `queue`: picked in the
-     * player, what ⏮ ⏭ go on with; the list open meanwhile stays. `listed`:
-     * the list it was picked in, over the picture; its line shows it by then.
+     * player, what ⏮ ⏭ go on with; the list open meanwhile stays.
      */
     chooseLiveVersion(
         choice: LiveVersionChoice,
-        queue?: readonly XtreamLiveChannelItem[],
-        listed?: () => readonly XtreamLiveChannelItem[]
+        queue?: readonly XtreamLiveChannelItem[]
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
         this.channelVersions.choose(row);
@@ -1340,7 +1338,7 @@ export class LiveStreamLayoutComponent
             return;
         }
         this.versionAsked = choice;
-        this.playLive(row, true, queue ?? listed?.(), !!queue);
+        this.playLive(row, true, queue, !!queue);
     }
 
     /** The player's « Version »; none under a programme replayed. */

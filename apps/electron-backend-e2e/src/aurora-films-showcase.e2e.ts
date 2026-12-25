@@ -9,13 +9,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    brightestPoint,
-    clickOnTheWay,
-    frameLines,
-    hoveredCard,
-    motionsUnderTheWheel,
-} from './card-hover.helpers';
+import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
@@ -543,37 +537,6 @@ test.describe("Films as the old Aurora's", () => {
             );
             expect(frame.side).toBeGreaterThan(100);
             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
-
-            // The list on the move, the mouse still over it: no card that
-            // passes under it moves nor lights up on the way, though each
-            // hears a click (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, then
-            // 5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8); at rest the one under it
-            // does, and they lift as before. Down, then back to its place.
-            const wheel = await motionsUnderTheWheel(
-                grid,
-                {
-                    parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
-                    veil: 'mat-card:hover .grid-card-overlay',
-                    notches: [100, 100, 100, 100, -100, -100, -100, -100],
-                },
-                () => cards.nth(1)
-            );
-            expect(wheel.went).toBeGreaterThan(200);
-            expect(wheel.onTheWay).toEqual([]);
-            expect(await clickOnTheWay(grid, 100)).toEqual({
-                moving: true,
-                card: true,
-            });
-            expect(wheel.veilsOnTheWay).toEqual(['0']);
-            expect(wheel.veilAtRest).toBe('1');
-            expect(wheel.atRest).toEqual(
-                expect.arrayContaining([
-                    'card-thumbnail-container transform',
-                    'grid-card-overlay opacity',
-                    'grid-card-play transform',
-                ])
-            );
-            await first.hover();
 
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's

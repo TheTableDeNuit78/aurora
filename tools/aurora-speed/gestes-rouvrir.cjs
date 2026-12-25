@@ -10,9 +10,7 @@ const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const FICHE = 'app-content-hero .details__title';
 const NOUVEAUTES = '[data-test-id$="-new-titles"]';
 const VITRINE = `${T('catalog-showcase-lead')} .hero__title`;
-// Sa première image : chargée, ou gardée de la dernière visite, son dessin dans son cadre (dashboard-hero-still.ts : il n'y entre que fini). Le cadre de
-// la deuxième (C261) a la même classe, sans canvas : jamais lui.
-const VITRINE_IMAGE = `${T('catalog-showcase-lead')} .hero__backdrop-image:is(img, :has(canvas))`;
+const VITRINE_IMAGE = `${T('catalog-showcase-lead')} img.hero__backdrop-image`;
 const OU_TU_EN_ES = `${T('library-list-progress')} [role="progressbar"]`;
 // Les chaînes de la fausse liste s'appellent toutes « Chaîne 00001 » : celles de son compte sont les autres.
 const DE_LA_LISTE = '[title^="Chaîne "]';

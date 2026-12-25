@@ -17,8 +17,7 @@
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
 #   - the closing exe is looked at every 0.1 s instead of every second.
-# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened):
-# between two passes in a row, the read after the first, 5 s old at most, is the read before the second (hugo-joue.sh; window 7, 25 Dec 2026).
+# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened).
 # PASS_ANCIEN=1: the old way for both (whole copy, 1 s steps) — to compare, or if a doubt comes back.
 set -u
 N=${1:?pass number}
@@ -44,15 +43,6 @@ ANCIEN=${PASS_ANCIEN:-0}
 mkdir -p "$OUT"
 [ -f "$E" ] || { echo "aucun Aurora.exe dans $3"; exit 2; }
 [ -d "$MAIN/.aurora/profil-copie" ] || { echo "pas de copie du profil ($MAIN/.aurora/profil-copie)"; exit 2; }
-# SPEED_CEILINGS=<the ceilings files the series will be judged on, a,b — or all>, given by run-speed-locks.sh: the third pass is played only when it
-# can still change what a lock says (passes-enough.mjs; window 6, 25 Dec 2026). Not given — a measure that SETS a ceiling — or at the least doubt:
-# it is played. TROIS_PASSAGES=1: always.
-if [ "$N" = 3 ] && [ -n "${SPEED_CEILINGS:-}" ] && [ -z "${TROIS_PASSAGES:-}" ]; then
-    if ASSEZ=$(node "$HERE/passes-enough.mjs" "$OUT" "$SPEED_CEILINGS" "${SANS_ANIMATIONS:-0}" 2>/dev/null) && [ -n "$ASSEZ" ]; then
-        echo "passage 3 : pas joué — $ASSEZ"
-        exit 0
-    fi
-fi
 if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
     echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
 fi
@@ -60,36 +50,17 @@ fi
 # les trucs que tu peux pour regler nos freins »): of the 61 measures of three days, 13 had one, 12 of them to the last pass, none done at the
 # second — 58 min of tables with a hole that same day. The next passes do not start (8), and the step is said. PASS_MALGRE=1: they do, for who
 # wants the other steps (run-speed-locks.sh).
-# The first pass of its twin stops it too, pass 1 included (window 7, 25 Dec 2026, 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7; Hugo at 00:33: « pour les
-# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the same gestures with or without animations, in the folder
-# beside, « …normal » and « …reduit ». In the night of the 24th they went all the same after a first pass that had failed: about 29 min of the 109
-# lost to failed measures. Only the twin of this very measure: missing-steps.cjs reads when it began, in the heavy lock.
-if [ -z "${PASS_MALGRE:-}" ]; then
-    MANQUE=""
-    OU="au passage 1"
-    if [ "$N" != 1 ] && [ -f "$OUT/passage-1.json" ]; then
-        MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
-    fi
-    case "$OUT" in
-        *normal) JUMEAU=${OUT%normal}reduit ;;
-        *reduit) JUMEAU=${OUT%reduit}normal ;;
-        *avec-animations) JUMEAU=${OUT%avec-animations}sans-animations ;;
-        *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
-        *) JUMEAU="" ;;
-    esac
-    if [ -z "$MANQUE" ] && [ -n "$JUMEAU" ] && [ -f "$JUMEAU/passage-1.json" ]; then
-        MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/passage-1.json" "$MAIN/.aurora/lourd.json" 2>/dev/null)
-        OU="au passage 1 de « ${JUMEAU##*/} »"
-    fi
+if [ "$N" != 1 ] && [ -z "${PASS_MALGRE:-}" ] && [ -f "$OUT/passage-1.json" ]; then
+    MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
     if [ -n "$MANQUE" ]; then
-        echo "passage $N : pas parti — $OU, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
+        echo "passage $N : pas parti — au passage 1, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
         exit 8
     fi
 fi
 # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
 # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
-. "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue_avant; then echo "Hugo joue : pas de mesure"; exit 5; fi
+. "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
 # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
 COPIE_DE=$MAIN/.aurora/profil-copie
@@ -170,7 +141,7 @@ else
     for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
 fi
 kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
-if joue_apres; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
+if joue; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
 # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
 GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)

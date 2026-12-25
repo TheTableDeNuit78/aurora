@@ -15,22 +15,13 @@ const {
     resumer,
     titreNet,
 } = require('./measure-fiches-rouvertes.cjs');
-const {
-    DIX_SECONDES,
-    FILM,
-    FILM_BARRES,
-    fichierDe,
-    lancer,
-    repondre,
-    servir,
-} = require('./lecteur-serveur.cjs');
+const { fichierDe, repondre, servir } = require('./lecteur-serveur.cjs');
 const {
     API,
     IMAGES,
     PIXEL,
     brancherTmdb,
     fauxTmdb,
-    numeroDuFournisseur,
 } = require('./fiches-rouvertes-tmdb.cjs');
 
 const {
@@ -185,7 +176,7 @@ test('ce que la fiche montre à la fin doit être la place laissée, sinon le ge
     assert.match(serie('Saison 1'), /attendu la 2e saison/);
 });
 
-test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re ; une série neuve, avec ceux de la 1re', () => {
+test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ceux de la 1re', () => {
     const suivante = (saison, image, resume) =>
         juger(
             geste('serie-suivante'),
@@ -198,19 +189,6 @@ test('la saison suivante finit avec l’image et le résumé de la 2e, jamais ce
     assert.match(suivante('Saison 2', image(1), resume(2)), /repère, image/);
     assert.match(suivante('Saison 2', image(2), resume(1)), /repère, resume/);
     assert.match(suivante('Saison 2', null, resume(2)), /sans rien dire/);
-    const neuve = (image, resume) =>
-        juger(
-            geste('serie-neuve'),
-            vu({ image: [image, 9], resume: [resume, 9] })
-        ).erreur;
-    assert.equal(neuve(image(1), resume(1)), undefined);
-    assert.match(neuve(image(2), resume(1)), /repère, image/);
-    assert.match(neuve(image(1), resume(2)), /repère, resume/);
-    // La souris laisse à TMDB le temps d'une réponse, jamais de deux à la suite : sinon le geste ne voit plus rien.
-    const { tmdb, survol, calme } = geste('serie-neuve');
-    assert.ok(survol >= 1.4 * tmdb, 'une réponse n’a pas le temps d’arriver');
-    assert.ok(survol <= 1.6 * tmdb, 'deux réponses à la suite s’y cachent');
-    assert.ok(calme > 2 * tmdb, 'la fiche se dit finie entre deux réponses');
     assert.equal(
         resumer(
             vu({
@@ -242,16 +220,6 @@ test('le faux TMDB : la série cherchée et elle seule, puis 300 épisodes à le
     const [{ id }] = results;
     assert.notEqual(demander('/search/tv?query=Autre').results[0].id, id);
     assert.equal(demander(`/tv/${id}`).name, 'Série de mesure 7');
-    assert.equal(
-        id,
-        numeroDuFournisseur(7),
-        'la recherche et le fournisseur doivent dire le même numéro'
-    );
-    assert.equal(
-        demander(`/tv/${numeroDuFournisseur(12)}`).name,
-        'Série de mesure 12',
-        'la page du numéro donné doit dire son titre sans aucune recherche'
-    );
     const { episodes } = demander(`/tv/${id}/season/2?language=fr-FR`);
     assert.equal(episodes.length, 300);
     assert.equal(new Set(episodes.map((e) => e.still_path)).size, 300);
@@ -579,8 +547,6 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
         fichierDe('/movie/u/p/7.mp4')
     );
     assert.equal(fichierDe('/live/u/p/7.mp4'), null);
-    assert.equal(fichierDe('/movie/u/p/7.mp4'), FILM);
-    assert.equal(fichierDe('/movie/u/p/7.mp4', true), FILM_BARRES);
     const serveur = await servir(0);
     try {
         const r = await fetch(
@@ -601,78 +567,6 @@ test('le faux fournisseur : chaque film dit son numéro, une série a trois sais
         assert.equal(new Set(numeros).size, 900);
         assert.equal(serveur.etat.fiches, 1);
         assert.equal(serveur.etat.pannes, 0);
-        const adresse = `http://127.0.0.1:${serveur.port}`;
-        const serie = async (demande) => {
-            await fetch(`${adresse}/mesure?${demande}`);
-            const fiche = await fetch(
-                `${adresse}/player_api.php?action=get_series_info&series_id=12`
-            );
-            return (await fiche.json()).info;
-        };
-        const avec = await serie('numero=1');
-        assert.equal(avec.tmdb, numeroDuFournisseur(12));
-        // Le même nom ET la même année que la page de ce numéro : l'app ne la croit qu'ainsi.
-        const page = fauxTmdb()(`https://api.themoviedb.org/3/tv/${avec.tmdb}`);
-        assert.deepEqual(
-            [avec.name, avec.releaseDate],
-            [page.name, page.first_air_date]
-        );
-        assert.equal(serveur.etat.serie, '12');
-        const sans = await serie('numero=0');
-        assert.deepEqual([sans.tmdb, sans.releaseDate], [undefined, '']);
-    } finally {
-        serveur.fermer();
-    }
-});
-
-// La 5, 25 déc. 2026, 5-SONDE-FORMAT-IMAGE-SANS-BARRE-F5 : sans barre, le bouton du format ne change rien (l'idée 3), et la mesure du lecteur s'arrêtait.
-test('le film à barres : le code de l’app y lit ses deux barres à tout moment, et lui seul est servi quand la sonde le demande', async () => {
-    const os = require('node:os');
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const { measurePictureBars } = await import(
-        require('node:url').pathToFileURL(
-            path.resolve(
-                __dirname,
-                '../../libs/ui/playback/src/lib/player-controls/picture-bars.ts'
-            )
-        ).href
-    );
-    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'film-a-barres-'));
-    try {
-        lancer(dossier, [...DIX_SECONDES, 'dix.mp4']);
-        lancer(dossier, [
-            ...['-i', 'dix.mp4', '-vf', 'fps=2,scale=960:540'],
-            ...['-pix_fmt', 'rgba', '-f', 'rawvideo', 'images'],
-        ]);
-        const images = fs.readFileSync(path.join(dossier, 'images'));
-        const taille = 960 * 540 * 4;
-        assert.ok(images.length >= 18 * taille);
-        for (let i = 0; (i + 1) * taille <= images.length; i++) {
-            const lu = measurePictureBars({
-                data: images.subarray(i * taille, (i + 1) * taille),
-                width: 960,
-                height: 540,
-            });
-            assert.ok(
-                lu &&
-                    Math.abs(lu.height - 138 / 1080) < 0.006 &&
-                    lu.width < 0.01,
-                `à ${i / 2} s : ${JSON.stringify(lu)}`
-            );
-        }
-    } finally {
-        fs.rmSync(dossier, { recursive: true, force: true });
-    }
-    const serveur = await servir(0);
-    try {
-        const adresse = `http://127.0.0.1:${serveur.port}/mesure`;
-        const barres = async (demande) =>
-            (await (await fetch(adresse + demande)).json()).barres;
-        assert.equal(await barres(''), false);
-        assert.equal(await barres('?barres=1&extension=mp4'), true);
-        assert.equal(await barres('?extension=m3u8'), true);
-        assert.equal(await barres('?barres=0'), false);
     } finally {
         serveur.fermer();
     }

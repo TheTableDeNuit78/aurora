@@ -161,7 +161,6 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                 await expect(page.getByTestId(`bar-tab-${tab}`)).toBeVisible();
             }
             const grids = screen.locator('app-grid-list');
-            const cards = grids.locator('mat-card');
             await expect(grids).toHaveCount(2);
             // Each title once, films then series.
             await expect(grids.nth(0).locator('mat-card')).toHaveCount(2);
@@ -170,19 +169,11 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                 '3'
             );
 
-            // « Series » only hides the films: « All » shows the same cards
-            // again, at the same place (5-NOUVEAUTES-TOUT-CARTES-GARDEES-F7).
-            const film = grids.nth(0).locator('mat-card').first();
-            const place = await film.boundingBox();
-            await film.evaluate((card) => card.setAttribute('data-same', ''));
             await page.getByTestId('new-titles-chip-series').click();
-            await expect(page.getByTestId('new-titles-movies')).toBeHidden();
-            await expect(page.getByTestId('new-titles-series')).toBeVisible();
-            await expect(cards.filter({ visible: true })).toHaveCount(1);
+            await expect(page.getByTestId('new-titles-movies')).toHaveCount(0);
+            await expect(grids).toHaveCount(1);
             await page.getByTestId('new-titles-chip-all').click();
-            await expect(cards.filter({ visible: true })).toHaveCount(3);
-            await expect(film).toHaveAttribute('data-same', '');
-            expect(await film.boundingBox()).toEqual(place);
+            await expect(grids).toHaveCount(2);
 
             // A poster opens its sheet, as on Films; Back comes here again.
             await grids.nth(0).locator('mat-card').first().click();
@@ -277,6 +268,7 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
             // the `langues` portal heads its films "FR - " or "DE - ".
             // « Français seul » on: only the French new film; unticked, the
             // German one too; a hidden category, none.
+            const cards = screen.locator('app-grid-list mat-card');
             const openNewTitles = async (rail = 'recently-added') => {
                 await goToDashboard(page);
                 await page

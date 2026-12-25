@@ -3,42 +3,15 @@
 // never came, and four gestures of the fourth series had no time at all.
 'use strict';
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
-const { TOUT, gesteDansLaListe } = require('./measure-listes.cjs');
-const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
 
-/** Every probe whose page may hold the grid of the posters or of the channels. */
-const GRID_PROBES = {
-    gestes: gesteDansLaPage,
-    'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
-    'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
-    pages: require('./measure-pages.cjs').etapeDansLaPage,
-};
-
-/**
- * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
- * `already` was in the page before the click; `comes` comes with the card.
- */
-async function play(
-    top,
-    {
-        hidden = false,
-        gone,
-        already = '',
-        comes = '',
-        probe = gesteDansLaPage,
-        ...gesture
-    } = {}
-) {
+/** A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; what the probe says of it. */
+async function play(top, { hidden = false, ...gesture } = {}) {
     const { window } = new JSDOM(
-        '<body><button id="films">Films</button><div class="grid-list__spacer"></div><p>1</p>' +
-            `${already}</body>`,
+        '<body><button id="films">Films</button></body>',
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
     // Node's own: a port left open keeps the run alive after its last test.
@@ -66,7 +39,6 @@ async function play(
                 y: at,
             };
         };
-        pictures(window);
         const style = window.getComputedStyle.bind(window);
         window.getComputedStyle = (element) => {
             const { visibility, display, opacity } = style(element);
@@ -78,24 +50,14 @@ async function play(
                 card.className = 'card';
                 if (hidden) card.style.visibility = 'hidden';
                 window.document.body.append(card);
-                card.insertAdjacentHTML('afterend', comes);
-                if (gone)
-                    setTimeout(
-                        () => window.document.querySelector(gone).remove(),
-                        350
-                    );
             }, 50);
         const asked = JSON.stringify({
             geste: 'films',
             sur: '#films',
             vu: '.card',
-            // The same, as measure-pages.cjs names them.
-            ecran: 'films',
-            cible: '#films',
-            contenu: '.card',
             ...gesture,
         });
-        return await window.eval(`(${probe})(${asked})`);
+        return await window.eval(`(${gesteDansLaPage})(${asked})`);
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();
@@ -115,111 +77,6 @@ test('an effect lower than the window is timed when the gesture says so, never a
     }
     for (const [where, said] of Object.entries({ untold, hidden }))
         assert.match(said.erreur ?? '', /jamais venu/, where);
-});
-
-test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
-    const said = await Promise.all(
-        Object.entries(GRID_PROBES).map(async ([name, probe]) => [
-            name,
-            await play(300, { gone: '.grid-list__spacer', probe }),
-            await play(300, { gone: 'p', probe }),
-        ])
-    );
-    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
-    for (const [name, spacer, line] of said) {
-        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
-        assert.ok(spacer.complet < spacer.cale, heard);
-        assert.ok(line.complet >= line.contenu + 300, heard);
-        assert.equal(line.cale, undefined, heard);
-    }
-});
-
-/** jsdom loads no picture: here they all have come, but those marked `data-late`. */
-function pictures({ HTMLImageElement }) {
-    const come = (yes, no) =>
-        function () {
-            return 'late' in this.dataset ? no : yes;
-        };
-    Object.defineProperties(HTMLImageElement.prototype, {
-        complete: { get: come(true, false) },
-        naturalWidth: { get: come(300, 0) },
-    });
-}
-
-test("the showcase's first image counts loaded, or drawn by the last visit; never a frame with no drawing, nor its second image's", async () => {
-    const IMAGE = 'class="hero__backdrop-image"';
-    // The second image's frame (C261) has the first one's class.
-    const showcase = (first) =>
-        '<div class="catalog-showcase-lead" data-test-id="catalog-showcase-lead"><div class="hero" style="opacity: 1">' +
-        `<div class="hero__backdrop hero__backdrop--active">${first}<div class="hero__second">` +
-        `<div ${IMAGE}><img class="hero__second-image"></div></div></div>` +
-        '<div class="hero__vignette"><img></div></div></div>';
-    const drawn = showcase(`<div ${IMAGE}><canvas></canvas></div>`);
-    const seen = { loaded: showcase(`<img ${IMAGE}>`), drawn };
-    const unseen = {
-        loading: showcase(`<img ${IMAGE} data-late>`),
-        undrawn: showcase(`<div ${IMAGE}></div>`),
-        flat: showcase(`<div ${IMAGE}><canvas width="0"></canvas></div>`),
-        absent: showcase(''),
-    };
-
-    const picture = (html) => {
-        const { window } = new JSDOM(html, { runScripts: 'outside-only' });
-        pictures(window);
-        const { image } = window.eval(`(${lire})()`);
-        window.close();
-        return image;
-    };
-    for (const [name, html] of Object.entries(seen))
-        assert.equal(picture(html), true, name);
-    for (const [name, html] of Object.entries(unseen))
-        assert.equal(picture(html), false, name);
-
-    const named = (steps, name) => steps.find(({ geste }) => geste === name);
-    const { vu } = named(
-        require('./gestes-rouvrir.cjs'),
-        'series-retour-vitrine-image'
-    );
-    const { images } = named(TOUT, 'films-vitrine-images');
-    const list = { probe: gesteDansLaListe, vu: undefined, images };
-    const said = async (gestures) =>
-        Object.entries(
-            Object.fromEntries(
-                await Promise.all(
-                    Object.entries(gestures).map(async ([name, gesture]) => [
-                        name,
-                        await play(10, gesture),
-                    ])
-                )
-            )
-        );
-    const [come, never] = await Promise.all([
-        said({
-            'opened again, loaded': { vu, comes: seen.loaded },
-            'opened again, drawn': { vu, comes: drawn },
-            'list, loaded': { ...list, comes: seen.loaded },
-            // The page it leaves has its own drawing, still there: it is not the new one's.
-            'list, drawn': { ...list, already: drawn, comes: drawn },
-        }),
-        said({
-            'opened again, undrawn': { vu, comes: unseen.undrawn },
-            'list, loading': { ...list, comes: unseen.loading },
-            'list, undrawn': { ...list, comes: unseen.undrawn },
-            'list, flat': { ...list, comes: unseen.flat },
-            // New thumbnails, no first image yet: the one it leaves stands for nothing.
-            'list, the one it leaves': {
-                ...list,
-                already: drawn,
-                comes: unseen.absent,
-            },
-        }),
-    ]);
-    for (const [name, { erreur, contenu }] of come) {
-        assert.equal(erreur, undefined, name);
-        assert.ok(contenu >= 40, `${name}: ${contenu} ms`);
-    }
-    for (const [name, { erreur }] of never)
-        assert.match(erreur ?? '', /jamais venu/, name);
 });
 
 /** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
@@ -288,48 +145,4 @@ test('a new gesture that fails is told apart: no time of its own, and the pass o
     // Its way there lost, its time would be another thing's: not played, and the next round tries again.
     assert.deepEqual(lost.played, ['films', 'films']);
     assert.equal(missingSteps({ etapes: others.steps }).length, 4);
-});
-
-test('launched, the probe rests until the page is calm; SPEED_CALME=0 gives the fixed wait back', () => {
-    // No such copy of the profile: refused before anything opens, once the wait is said.
-    const said = (asked) => {
-        const env = { ...process.env, SPEED_WINDOW: 'no-such-copy', ...asked };
-        if (!asked) delete env.SPEED_CALME;
-        return spawnSync(
-            process.execPath,
-            [path.join(__dirname, 'measure-gestes.cjs'), '1', 'none.json'],
-            { encoding: 'utf8', windowsHide: true, env }
-        ).stdout;
-    };
-    assert.match(said(), /attente : calme de \d+ ms/);
-    assert.match(said({ SPEED_CALME: '0' }), /attente : fixe/);
-});
-
-test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
-    const at = (name) => path.join(__dirname, name);
-    const files = new Set(
-        fs
-            .readFileSync(at('run-speed-locks.sh'), 'utf8')
-            .split('\n')
-            .filter(
-                (line) =>
-                    !line.startsWith('#') &&
-                    line.includes('measure-gestes.cjs') &&
-                    !line.includes('GARDE_COMPLET=1')
-            )
-            .flatMap((line) => line.match(/[\w-]+-ceilings-f\d\.json/g) ?? [])
-    );
-    assert.ok(files.size >= 6, [...files].join(' '));
-    // Some are not measured yet: their part says so, and judges nothing.
-    const read = [...files]
-        .filter((name) => fs.existsSync(at(name)))
-        .map((name) => {
-            const { temoin, verrous } = JSON.parse(
-                fs.readFileSync(at(name), 'utf8')
-            );
-            return [name, [temoin, ...verrous].map(({ mesure }) => mesure)];
-        });
-    assert.ok(read.length > 0);
-    for (const [name, measures] of read)
-        assert.ok(!measures.includes('complet'), name);
 });

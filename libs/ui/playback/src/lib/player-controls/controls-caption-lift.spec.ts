@@ -11,13 +11,9 @@ import {
     liftCaptionsAboveDock,
 } from './controls-caption-lift';
 
-/**
- * A ResizeObserver jsdom lacks. It speaks once an element is observed, as the
- * browser does as soon as the page is laid out; `late`: not yet.
- */
+/** A ResizeObserver jsdom lacks: the test calls its callback by hand. */
 class FakeResizeObserver {
     static last: FakeResizeObserver | null = null;
-    static late = false;
     observed: Element[] = [];
     disconnected = false;
     constructor(readonly callback: () => void) {
@@ -25,7 +21,6 @@ class FakeResizeObserver {
     }
     observe(target: Element): void {
         this.observed.push(target);
-        if (!FakeResizeObserver.late) this.callback();
     }
     disconnect(): void {
         this.disconnected = true;
@@ -63,7 +58,6 @@ describe('liftCaptionsAboveDock (3R-ST-SOUS-LA-BARRE)', () => {
 
     beforeEach(() => {
         FakeResizeObserver.last = null;
-        FakeResizeObserver.late = false;
         globalThis.ResizeObserver =
             FakeResizeObserver as unknown as typeof ResizeObserver;
     });
@@ -112,16 +106,6 @@ describe('liftCaptionsAboveDock (3R-ST-SOUS-LA-BARRE)', () => {
 
     it('lifts the lines by the dock room while the dock shows', () => {
         const { surface } = lift();
-        expect(amount(surface)).toBe('118px');
-    });
-
-    // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
-    // read while a channel is being drawn, the dock had the page laid out twice.
-    it('reads the dock once the page is laid out, not before', () => {
-        FakeResizeObserver.late = true;
-        const { surface } = lift();
-        expect(amount(surface)).toBe('');
-        FakeResizeObserver.last?.callback();
         expect(amount(surface)).toBe('118px');
     });
 

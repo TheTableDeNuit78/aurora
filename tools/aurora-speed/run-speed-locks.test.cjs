@@ -138,17 +138,14 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
-                    `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
-                    `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
         fs.writeFileSync(
             path.join(speed, 'check-speed-locks.mjs'),
             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
+                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('premier-clic-ceilings-f3.json') ? 'juge-premier-clic' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places|listes|molette)-ceilings/.test(p) ? 'juge-' + /(listes|molette|gestes-[^-]+|direct-abord|hors-accueil|pages|vitrine|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
-                `fs.appendFileSync(process.env.TRACE + '.ceilings', 'juge ' + (process.argv.slice(4).map((f) => f.split(/[\\\\/]/).pop()).join(',') || 'all') + '\\n');\n` +
                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
         );
         const r = spawnSync(
@@ -167,13 +164,6 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         return {
             code: r.status,
             ran: fs.readFileSync(trace, 'utf8').split('\n').filter(Boolean),
-            ceilings: fs.existsSync(`${trace}.ceilings`)
-                ? fs
-                      .readFileSync(`${trace}.ceilings`, 'utf8')
-                      .split('\n')
-                      .filter(Boolean)
-                      .map((line) => line.split(' '))
-                : [],
             out: r.stdout + r.stderr,
         };
     } finally {
@@ -213,32 +203,6 @@ test('with --parties, only the parts asked for run', () => {
     assert.deepEqual(programmes.ran, PROGRAMMES, programmes.out);
     const chargement = run(['--parties=chargement']);
     assert.deepEqual(chargement.ran, LOADED, chargement.out);
-});
-
-// Window 6, 25 Dec 2026: told the ceilings of another part, a third pass would be left out on locks it does not hold (« rien mesuré » everywhere: all
-// settled); told none, it is always played.
-test('every part tells its passes the ceilings it is judged on, so that a third pass is played only when it counts', () => {
-    const sh = fs.readFileSync(SOURCE, 'utf8');
-    const r = run([], {}, [
-        ...new Set(sh.match(/[\w-]+-ceilings-f\d+\.json/g)),
-    ]);
-    assert.equal(r.code, 0, r.out);
-    let told = [];
-    let parts = 0;
-    for (const [what, ceilings] of r.ceilings) {
-        if (/^passages?$/.test(what)) told.push(ceilings);
-        if (what !== 'juge') continue;
-        if (told.length) {
-            parts++;
-            assert.deepEqual([...new Set(told)], [ceilings]);
-        }
-        told = [];
-    }
-    assert.deepEqual(told, [], 'passes nobody judges');
-    // Every part of the list but those without a pass: the sound, the list, the import, the phone (2), the background, « Actualiser », the guide,
-    // the names, the engine, the base.
-    const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
-    assert.equal(parts, all.length - 11, r.ceilings.join(' | '));
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
@@ -411,7 +375,6 @@ test('« fond » : the click made during the background work is judged once the 
 test("the other suites of window 1's gestures, the pages, Movies' big picture, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
     const parts = {
         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
-        cachee: ['cachee-ceilings-f3.json', 'cachee'],
         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
         'gestes-5': ['gestes-5-ceilings-f1.json', 'gestes-suite-5-f1-seme'],

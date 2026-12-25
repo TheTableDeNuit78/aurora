@@ -1,63 +1,43 @@
 {
- "source": "3f05f404adf2074d51b1d803fae6a0e702e168bc",
+ "source": "b6d3df073d209408de0f35569cd604c80d46cafb",
  "lots": [
   "commit",
-  "catalog-read-ahead.spec.ts",
-  "electron-xtream-data-source.delegation.spec.ts",
-  "catalog-hero-sources.spec.ts",
-  "dashboard-catalog-ahead.spec.ts",
-  "fausses-avance.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
- "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
+ "base": "10b2811ab0948723ed4a3eb4de05652609dd2395",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-direct-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.delegation.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "avance-redonnee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
-    ],
-    "tombe": "hands its rows over once read, never those it did not read",
-    "dit": "l’ancien code : la même liste redonnée à chaque page ouverte"
-   },
-   {
-    "id": "avance-jamais-redonnee",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
-    ],
-    "tombe": "hands its rows over once read, never those it did not read",
-    "dit": "une liste que la base a changée n’est plus préparée"
-   },
-   {
-    "id": "avance-base-relue",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-    ],
-    "tombe": "opens its first visit on its titles, their five wide images loaded",
-    "dit": "l’ancien code : la base relue à chaque page ouverte"
-   },
-   {
-    "id": "avance-doute-garde",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-    ],
-    "tombe": "opens its first visit on its titles, their five wide images loaded",
-    "dit": "la base change en ce moment, et les anciens titres sont gardés"
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

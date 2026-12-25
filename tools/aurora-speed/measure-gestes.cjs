@@ -4,8 +4,6 @@
 //   - « contenu » : la 1re image où l'effet attendu est là (l'étoile pleine, le menu ouvert, la fenêtre fermée) ;
 //   - « apresImage » : cette image est peinte ;
 //   - « complet » : le dernier changement visible, une fois 800 ms sans rien de neuf ; null si ça bouge encore 6 s après.
-// Entre deux gestes, la page se repose le temps d'être calme (calme.cjs), jamais plus que l'attente fixe d'avant : 222 s → 122 s par passage, les
-// mêmes temps (112 gestes, 25 déc. 2026). « complet » ne se lit plus alors : un plafond qui le lit veut GARDE_COMPLET=1. SPEED_CALME=0 : l'attente fixe.
 // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps (un geste qui ne change rien se lirait « 0 ms »).
 // RIEN NE SORT DU PC : ni lecture, ni téléchargement, ni télé ; un favori et un « vu » ne vont que dans la copie. Une copie branchée à la
 // sauvegarde en ligne (firebase-backup.json) : refusée, code 4, rien n'est touché.
@@ -13,7 +11,6 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const calme = require('./calme.cjs');
 const T = (id) => `[data-test-id="${id}"]`;
 const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
 const interrupteur = (id) =>
@@ -287,7 +284,6 @@ function gesteDansLaPage({
     tire,
     ranger,
     sousLeBord,
-    silence = 800,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -507,12 +503,7 @@ function gesteDansLaPage({
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
                         noter(n);
-                // Une cale de la grille, vide : les rangées hors de l'écran ont pris sa place, rien ne bouge à l'œil (la 3 l'a vu, 24 déc. 2026).
-                const cale = [...m.removedNodes].some((n) =>
-                    n.classList?.contains('grid-list__spacer')
-                );
-                if (cale) r.cale = Math.round(ms());
-                else if (m.removedNodes.length && !m.addedNodes.length)
+                if (m.removedNodes.length && !m.addedNodes.length)
                     noter(m.target);
             }
         });
@@ -531,18 +522,13 @@ function gesteDansLaPage({
                 return fin(r);
             }
             const calme =
-                r.contenu !== null &&
-                t - Math.max(dernier, r.contenu) > silence;
+                r.contenu !== null && t - Math.max(dernier, r.contenu) > 800;
             if (
                 (calme && r.apresImage !== null) ||
                 t > (r.contenu === null ? 8000 : 6000 + r.contenu)
             ) {
                 guet.disconnect();
-                // Un silence plus court (calme.cjs) ne dit pas « plus rien ne bouge » : écrit à part, jamais lu par un plafond.
-                if (calme)
-                    r[silence < 800 ? 'completCourt' : 'complet'] = Math.round(
-                        Math.max(dernier, r.contenu)
-                    );
+                if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
                 if (r.contenu === null)
                     r.erreur = 'l’effet attendu n’est jamais venu (8 s)';
                 fin(r);
@@ -667,7 +653,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
             .catch(() => false))
     ) {
         await page.locator(T('rail-more')).click();
-        await calme.souffler(page, 700);
+        await pause(700);
     }
     // Un mot à chercher : tapé, puis Entrée ; vide, le champ se vide seulement.
     if (mot !== undefined) {
@@ -678,8 +664,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
             .locator(jusqua)
             .first()
             .waitFor({ state: 'visible', timeout: 20000 });
-        await calme.souffler(page, 1200);
-        return;
+        return pause(1200);
     }
     if (defiler) {
         await page.evaluate(
@@ -687,7 +672,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
                 document.querySelector(s)?.scrollIntoView({ block: 'center' }),
             va
         );
-        await calme.souffler(page, 1200);
+        await pause(1200);
     }
     await page.evaluate(
         ({ va, par }) => {
@@ -720,7 +705,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
         .locator(jusqua)
         .first()
         .waitFor({ state: 'visible', timeout: 20000 });
-    await calme.souffler(page, 1200);
+    await pause(1200);
 }
 
 async function mesurer(port, sortie, sansAnimations, profil) {
@@ -772,7 +757,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     const resultat = {
         port,
         debut: new Date().toISOString(),
-        attente: calme.dite(),
         vue: await page.evaluate(() => ({
             largeur: innerWidth,
             hauteur: innerHeight,
@@ -837,7 +821,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
                     );
                     dispatchEvent(new Event('xtream-new-titles-list'));
                 }, listeNouveautes(profil));
-                await calme.souffler(page, 700);
+                await pause(700);
                 continue;
             }
             if (e.defiler) {
@@ -848,22 +832,15 @@ async function jouer(page, suite, etapes, sortie, profil) {
                             ?.scrollIntoView({ block: 'center' }),
                     e.sur
                 );
-                await calme.souffler(page, 1200);
+                await pause(1200);
             }
             let r =
                 e.neuf && perdu
                     ? { erreur: perdu }
-                    : await calme.avecPatience(() =>
-                          page
-                              .evaluate(gesteDansLaPage, {
-                                  ...e,
-                                  ...calme.silenceDuGeste(),
-                              })
-                              .catch((x) => ({
-                                  ecran: e.geste,
-                                  erreur: court(x),
-                              }))
-                      );
+                    : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                          ecran: e.geste,
+                          erreur: court(x),
+                      }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
@@ -887,7 +864,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
                         path: sortie.replace(/\.json$/, `-${e.geste}.png`),
                     })
                     .catch(() => undefined);
-            await calme.souffler(page, 700);
+            await pause(700);
         }
 }
 
@@ -913,8 +890,6 @@ if (require.main === module) {
         );
         process.exit(2);
     } else {
-        process.env.SPEED_CALME ??= '1';
-        console.log(`attente : ${calme.dite()}`);
         const racine = require('./main-folder.cjs').mainFolder(
             path.resolve(__dirname, '../..')
         );
