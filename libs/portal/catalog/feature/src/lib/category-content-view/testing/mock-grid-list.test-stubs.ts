@@ -34,6 +34,11 @@ export class MockGridListComponent {
         // jsdom has no `scrollTo` on an element, unless a test gives it one.
         this.host.scrollTo?.({ top });
     }
+    /** Told that its page is kept under a sheet. */
+    aside = false;
+    setAside(aside: boolean): void {
+        this.aside = aside;
+    }
     /** The cards the page asked to show whole, focus back on them. */
     readonly revealedCards: HTMLElement[] = [];
     revealCard(card: HTMLElement): void {

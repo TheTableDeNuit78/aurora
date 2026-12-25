@@ -19,6 +19,8 @@ export class HeroRotationClock {
     private startedAt: number;
     private pausedAt: number | null = null;
     private pausedTotal = 0;
+    /** The fill of the title on screen has started. */
+    private filling = false;
 
     constructor(private readonly now: () => number) {
         this.startedAt = now();
@@ -30,6 +32,19 @@ export class HeroRotationClock {
         this.startedAt = time;
         this.pausedTotal = 0;
         this.pausedAt = paused ? time : null;
+        this.filling = false;
+    }
+
+    /**
+     * The fill starts. Twice for one title, its page came back from under a
+     * sheet (the browser starts its animations anew): the title's time starts
+     * with it, else the time spent on the sheet would end it at once.
+     */
+    fillStarted(paused: boolean): void {
+        if (this.filling) {
+            this.restart(paused);
+        }
+        this.filling = true;
     }
 
     setPaused(paused: boolean): void {
