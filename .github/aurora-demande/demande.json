@@ -1,29 +1,22 @@
 {
- "source": "d028649f196962575e13ee96773f7d4b3b8d5dc3",
+ "source": "64269e620f13b4b8a54859ed46d66888b96d5629",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
-  "regions.json"
+  "garde-e2e.json"
  ],
- "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
+ "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-regions-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-rouvrir.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-regions-2.png",
-    "ab-panne.png"
+    "rouvrir.png",
+    "profil.png"
    ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-regions-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
   }
  ],
  "fausses": [],

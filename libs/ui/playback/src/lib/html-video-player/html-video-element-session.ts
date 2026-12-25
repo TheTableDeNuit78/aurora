@@ -135,11 +135,21 @@ export class HtmlVideoElementSession {
         ) {
             return;
         }
+        this.sayFailure(target === video ? video.error : SOURCE_FAILURE);
+    };
+
+    /** The source's failure: the element's, or one it will never say. */
+    sayFailure(
+        error: {
+            readonly code: number;
+            readonly message?: string;
+        } | null = SOURCE_FAILURE
+    ): void {
         this.stopStallCount();
         const url = this.sourceUrl();
         this.config.emitPlaybackIssue(
             classifyNativePlaybackIssue(
-                target === video ? video.error : SOURCE_FAILURE,
+                error,
                 createPlaybackSourceMetadata({
                     url,
                     player: InlinePlaybackPlayer.Html5,
@@ -150,7 +160,7 @@ export class HtmlVideoElementSession {
                 }
             )
         );
-    };
+    }
 
     /** The film's own address: the playlist's, else what the element plays. */
     private sourceUrl(): string {

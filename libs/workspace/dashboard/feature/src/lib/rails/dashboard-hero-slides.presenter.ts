@@ -70,6 +70,14 @@ import {
 } from './dashboard-hero-slide-fields';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
+import {
+    dashboardHeroSlidesDrawn,
+    injectDashboardHeroStills,
+} from './dashboard-hero-still';
+import {
+    dashboardHeroWideCandidates,
+    dashboardHeroWideImages,
+} from './dashboard-hero-wide-images';
 import { injectDashboardTitleCountries } from './dashboard-rail-countries';
 import {
     dashboardHeroBackdropUrl,
@@ -108,12 +116,19 @@ export class DashboardHeroSlidesPresenter {
         this.translate.instant(key, params);
     private readonly languageTick = injectTranslationTick();
 
-    private readonly images = new DashboardHeroImages(
-        inject(DASHBOARD_HERO_IMAGE_DECODER)
-    );
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
+    /** And the first title's kept drawn: the next visit decodes nothing for it. */
+    private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
+        this.postersOnly() || this.slides().length < this.sources().length
+            ? null
+            : (this.slides()[0]?.backdropUrl ?? null)
+    );
+    private readonly images = new DashboardHeroImages(
+        inject(DASHBOARD_HERO_IMAGE_DECODER),
+        this.stills.keys()
+    );
     /** Films' own titles, when the hero is the old Aurora's Films showcase. */
     private readonly ownSources = inject(DASHBOARD_HERO_SOURCES, {
         optional: true,
@@ -242,7 +257,7 @@ export class DashboardHeroSlidesPresenter {
               )
     );
 
-    readonly slides = computed<DashboardHeroSlide[]>(() => {
+    readonly slides = dashboardHeroSlidesDrawn(this.stills, () => {
         this.languageTick();
         return this.shownSources().map((source) => this.toSlide(source));
     });
@@ -317,9 +332,10 @@ export class DashboardHeroSlidesPresenter {
                 const failed = this.failedImages();
                 const urls = this.sources()
                     .map((source) =>
-                        this.wideImages(
+                        dashboardHeroWideImages(
                             source.item,
-                            this.extrasFor(source.item)
+                            this.extrasFor(source.item),
+                            this.screenPixels
                         ).find((url) => !failed[url])
                     )
                     .filter((url): url is string => !!url);
@@ -396,7 +412,11 @@ export class DashboardHeroSlidesPresenter {
             {
                 backdropUrls: [
                     textless && ready[textless] ? textless : null,
-                    ...this.wideCandidates(item, extras).map(drawable),
+                    ...dashboardHeroWideCandidates(
+                        item,
+                        extras,
+                        this.screenPixels
+                    ).map(drawable),
                 ],
                 posterUrl: dashboardPosterUrl(item.poster_url),
             },
@@ -429,7 +449,7 @@ export class DashboardHeroSlidesPresenter {
             return 'ready';
         }
         const failed = this.failedImages();
-        const urls = this.wideImages(item, extras);
+        const urls = dashboardHeroWideImages(item, extras, this.screenPixels);
         // Its wide image still decoding apart, or TMDB yet to answer: it
         // keeps its place, off screen.
         if (
@@ -442,27 +462,6 @@ export class DashboardHeroSlidesPresenter {
         return urls.length > 0 && urls.every((url) => failed[url])
             ? 'broken'
             : 'none';
-    }
-
-    /** Every wide image of a title, in Hugo's order: the one with no text first. */
-    private wideImages(
-        item: PortalActivityItem,
-        extras: DashboardHeroTmdbExtras | null
-    ): string[] {
-        const textless = this.sharpBackdrop(extras?.textlessBackdropUrl);
-        const others = this.wideCandidates(item, extras);
-        return textless ? [textless, ...others] : others;
-    }
-
-    /** The wide images that may carry text, in Hugo's order: the provider's, then TMDB's. */
-    private wideCandidates(
-        item: PortalActivityItem,
-        extras: DashboardHeroTmdbExtras | null
-    ): string[] {
-        return [
-            this.sharpBackdrop(item.backdrop_url),
-            this.sharpBackdrop(extras?.backdropUrl),
-        ].filter((url): url is string => !!url);
     }
 
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {

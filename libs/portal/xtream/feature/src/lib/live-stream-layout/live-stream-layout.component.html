@@ -250,14 +250,13 @@
         @if (!phonePlayer()) {
             <ng-container *ngTemplateOutlet="liveVersions" />
         }
-        @if (guide.isOpen()) {
-            <app-epg-guide
-                class="epg-guide-host"
-                tabindex="-1"
-                [arrival]="guide.arrival()"
-                (close)="guide.close()"
-            />
-        }
+        <app-epg-guide
+            *f5Garde="guide.isOpen()"
+            class="epg-guide-host"
+            tabindex="-1"
+            [arrival]="guide.arrival()"
+            (close)="guide.close()"
+        />
         @if (supportsProviderEpg && !guide.isOpen() && !phonePlayer()) {
             <div
                 class="epg epg--inline"

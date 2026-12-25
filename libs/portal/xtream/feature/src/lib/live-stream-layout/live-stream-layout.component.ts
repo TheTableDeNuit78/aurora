@@ -137,6 +137,8 @@ import {
 } from '@iptvnator/playback/util';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { askPlaceAhead } from '../account-full/ask-place-ahead';
+import { askListAhead } from './ask-list-ahead';
+import { F5GardeDirective } from './f5-garde.directive';
 import { injectHeldAside, keepSelectionThroughAside } from './live-page-return';
 import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
 import { LiveStartSlowNotice } from './live-start-slow-notice';
@@ -221,6 +223,7 @@ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
         },
     ],
     imports: [
+        F5GardeDirective,
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
@@ -728,6 +731,12 @@ export class LiveStreamLayoutComponent
             playlist: this.xtreamStore.currentPlaylist,
             startable: signal(true),
             channels: true,
+        });
+        // The next channel's list, as the button goes down on it.
+        askListAhead({
+            playing: () =>
+                this.activePlayback()?.isLive ? this.activeLiveItemId() : null,
+            failed: (id) => this.liveStarts.failed(id),
         });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
         // direct, je clique sur un direct et que je fais bouton de souris,
