@@ -39,9 +39,10 @@ const DEPART = 'app-search-before-typing .rang';
 const VITRINE = T('dashboard-hero-title-link');
 const MASQUES = T('catalog-hidden-titles');
 const FICHE = 'app-content-hero .details__title';
-// Le grand fond de la vitrine (jamais sa 2e image, dans son cadre à elle), puis ses vignettes
+// Le grand fond de la vitrine, chargé ou gardé de la dernière visite, son dessin dans son cadre (jamais sa 2e image : son cadre à elle n'a pas de
+// canvas), puis ses vignettes
 const IMAGES_VITRINE = [
-    '.hero__backdrop--active img.hero__backdrop-image',
+    '.hero__backdrop--active .hero__backdrop-image:is(img, :has(canvas))',
     '.hero__vignette img',
 ];
 // « Non vus » vraiment choisi : sans lui, ces gestes mesureraient la liste entière
@@ -528,10 +529,24 @@ function gesteDansLaListe({
     if (grandit && !boite) return rate('rien ne défile autour de la grille');
     const avantHauteur = boite?.scrollHeight;
     // L'écran quitté a la même vitrine, encore là à la 1re image, et elle tourne : une image ne compte que si elle n'était pas dans la page avant le geste
+    // Un dessin gardé compte par son cadre, neuf à chaque visite (le canvas, lui, passe d'une page à l'autre)
     const avantImages =
-        images && new Map([...document.images].map((i) => [i, i.src]));
+        images &&
+        new Map(
+            [
+                ...document.images,
+                ...tous('canvas').map((c) => c.parentElement),
+            ].map((i) => [i, i.src])
+        );
     const neuves = (sel) =>
-        tous(sel).filter((i) => avantImages.get(i) !== i.src && vis(i));
+        tous(sel).filter(
+            (i) =>
+                !(avantImages.has(i) && avantImages.get(i) === i.src) && vis(i)
+        );
+    const arrivee = (i) =>
+        i.tagName === 'IMG'
+            ? i.complete && i.naturalWidth > 0
+            : i.querySelector('canvas').width > 0;
     const carte = (nom, cle) =>
         tous(`[${nom}]`).find((e) => e.getAttribute(nom) === cle);
     const retenue = window.__quittee;
@@ -548,10 +563,7 @@ function gesteDansLaListe({
         if (images)
             return images.every((sel) => {
                 const n = neuves(sel);
-                return (
-                    n.length > 0 &&
-                    n.every((i) => i.complete && i.naturalWidth > 0)
-                );
+                return n.length > 0 && n.every(arrivee);
             });
         if (partie) return !vis(carte(partie, retenue.cle));
         return tous(compte).length !== avantNombre;

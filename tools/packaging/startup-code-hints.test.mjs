@@ -16,7 +16,7 @@ const {
     removeHints,
 } = require('./startup-code-hints.cjs');
 const beforePack = require('./electron-before-pack.cjs');
-const { hintScreens, readStartupFunctions, restoreScreens } = beforePack;
+const { hintScreens, readLists, restoreScreens } = beforePack;
 const builder = require('../../electron-builder.json');
 
 const BASE64 =
@@ -104,11 +104,12 @@ test('the package names them, and dist/apps/web comes back as nx built it', (t) 
             ])
         );
 
-    const list = fingerprintsOf(BUILT);
-    list.add('gone');
-    const said = hintScreens(web, list);
+    // Two lists, named together; the share of each is its own.
+    const all = [...fingerprintsOf(BUILT)];
+    const launch = new Set([...all.slice(0, 5), 'gone']);
+    const said = hintScreens(web, [launch, new Set(all.slice(5))]);
     assert.deepEqual([said.files, said.functions], [1, 16]);
-    assert.equal(said.share, (list.size - 1) / list.size);
+    assert.deepEqual(said.shares, [5 / 6, 1]);
     const packed = read();
     assert.ok(packed['main-AAAAAAAA.js'].startsWith(PREFIX));
     assert.deepEqual({ ...packed, 'main-AAAAAAAA.js': BUILT }, built);
@@ -119,15 +120,24 @@ test('the package names them, and dist/apps/web comes back as nx built it', (t) 
     assert.equal(restoreScreens(path.join(web, 'none')), 0);
 });
 
-test('electron-builder calls it, with a list of the launch', () => {
+test('electron-builder calls it, with a list of the launch and one of the first time each screen opens', () => {
     assert.equal(
         require(path.resolve(import.meta.dirname, '../..', builder.beforePack)),
         beforePack
     );
-    const list = [...readStartupFunctions()];
-    assert.ok(list.length > 2_000, `${list.length} functions`);
+    const lists = readLists();
+    assert.equal(lists.length, 2);
+    for (const list of lists) {
+        assert.ok(list.size > 2_000, `${list.size} functions`);
+        assert.deepEqual(
+            [...list].filter((line) => !/^[\w-]{10}$/.test(line)),
+            []
+        );
+    }
+    // Measured apart: nothing of the launch is in the second.
+    const [launch, firstUse] = lists;
     assert.deepEqual(
-        list.filter((line) => !/^[\w-]{10}$/.test(line)),
+        [...firstUse].filter((line) => launch.has(line)),
         []
     );
 });

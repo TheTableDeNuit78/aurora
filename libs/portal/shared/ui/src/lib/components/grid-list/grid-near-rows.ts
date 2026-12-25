@@ -185,6 +185,21 @@ export function gridRowAt(tops: readonly number[], y: number): number {
     return low;
 }
 
+/** The rows on screen, even in part: all of them without a height to fill. */
+export function screenGridRows(
+    tops: readonly number[],
+    y: number,
+    viewportHeight: number
+): NearRows {
+    const rows = Math.max(0, tops.length - 1);
+    if (!rows || !Number.isFinite(viewportHeight))
+        return { start: 0, end: rows };
+    return {
+        start: gridRowAt(tops, y),
+        end: gridRowAt(tops, y + viewportHeight) + 1,
+    };
+}
+
 /**
  * The rows on screen, and a screen more on each side. By `touch`, more below
  * and less above ({@link GRID_TOUCH_AHEAD_PX}).
@@ -310,6 +325,46 @@ export function readGridRows(
             ? rows.map((row) => Number.parseFloat(row))
             : [],
     };
+}
+
+/**
+ * 5-FILMS-RETOUR-GRILLE-DEJA-CONNUE-F3 (Hugo, 25 Dec 2026: what takes more
+ * than 80 ms, as short as it can be). A page made anew drew one card and had
+ * the browser lay the whole page out for it, only to learn its columns, then
+ * lay it out again with the rows: 7 to 18 ms of every way back to Films. The
+ * layout the last page had is taken instead, and read again once the rows are
+ * drawn: a wrong one costs one more draw, as a window made wider does.
+ */
+export class LastGridLayout {
+    private last: {
+        readonly drawnFor: string;
+        readonly layout: GridRowsLayout;
+    } | null = null;
+
+    keep(host: HTMLElement, layout: GridRowsLayout): void {
+        this.last = { drawnFor: this.of(host), layout };
+    }
+
+    /** Null in another window size, cover size or look than the last one. */
+    take(host: HTMLElement): GridRowsLayout | null {
+        return this.last?.drawnFor === this.of(host) ? this.last.layout : null;
+    }
+
+    /**
+     * What the columns come from, read without laying the page out. A grid out
+     * of reach (inert) is no page: its box has its own width.
+     */
+    private of({ ownerDocument, classList, inert }: HTMLElement): string {
+        const view = ownerDocument.defaultView;
+        return [
+            view?.outerWidth,
+            view?.outerHeight,
+            view?.devicePixelRatio,
+            ownerDocument.documentElement.dataset['coverSize'],
+            inert,
+            ...LOOK_CLASSES.filter((name) => classList.contains(name)),
+        ].join('|');
+    }
 }
 
 export function sameGridRowsLayout(
