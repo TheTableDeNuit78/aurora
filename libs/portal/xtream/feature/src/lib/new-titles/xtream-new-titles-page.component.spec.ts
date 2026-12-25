@@ -16,6 +16,7 @@ import type { WorkspaceBackTarget } from '@iptvnator/portal/shared/util';
 import { provideWorkspaceSheetPrefetch } from '@iptvnator/portal/xtream/data-access';
 import {
     DatabaseService,
+    XTREAM_NEW_TITLES_LIST_EVENT,
     XTREAM_NEW_TITLES_LIST_KEY,
     XtreamNewTitlesLanguage,
     type XtreamNewTitlesList,
@@ -26,6 +27,7 @@ import { resolve } from 'node:path';
 import { Subject } from 'rxjs';
 import { XTREAM_CATALOG_SORT_STATE } from '../xtream-catalog-facade.service';
 import { NEW_TITLES_SIZES, newTitlesOnScreen } from './new-titles-first-cards';
+import { NewTitlesKept } from './new-titles-kept';
 import { XtreamNewTitlesPageComponent } from './xtream-new-titles-page.component';
 
 /** Films' grid, as the page hands it its titles. */
@@ -360,6 +362,103 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
         const noAccount = await render(null, {}, []);
         expect(noAccount.find('new-titles-empty')).not.toBeNull();
         expect(noAccount.find('new-titles-empty-movies')).toBeNull();
+    });
+
+    // The lock of 5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7: the page read its
+    // titles once clicked, and its first cards waited for the database.
+    describe('its titles, read before the click', () => {
+        const ROWS = { 3: row(3, 40), 1: row(1, 40), 21: row(21, 50) };
+        const settle = () => new Promise((done) => setTimeout(done, 0));
+
+        /** Two films and a series, new at the update of `at`. */
+        const keep = (at: number) =>
+            localStorage.setItem(
+                XTREAM_NEW_TITLES_LIST_KEY,
+                JSON.stringify({
+                    at,
+                    accounts: [
+                        { playlistId: 'acc', movies: [3, 1], series: [21] },
+                    ],
+                })
+            );
+
+        /** The app after its launch, with a list kept before or without. */
+        async function resting(listed: boolean) {
+            const { visit } = await render(null, ROWS);
+            if (listed) keep(1);
+            const rests: Array<() => void> = [];
+            TestBed.inject(NewTitlesKept).follow(
+                () => new Promise<void>((done) => rests.push(done))
+            );
+            /** The page rests: what waits for it goes. */
+            const rest = async () => {
+                rests.splice(0).forEach((done) => done());
+                await settle();
+            };
+            const update = (at: number) => {
+                keep(at);
+                globalThis.dispatchEvent(
+                    new Event(XTREAM_NEW_TITLES_LIST_EVENT)
+                );
+            };
+            const shown = (page: Awaited<ReturnType<typeof visit>>) =>
+                page
+                    .grids()
+                    .map((grid) =>
+                        grid.items().map((item) => item['xtream_id'])
+                    );
+            return { visit, rest, update, shown };
+        }
+
+        it('those of the list there is, then of each update’s, at rest: the page opens on them, the database still silent', async () => {
+            const { visit, rest, update, shown } = await resting(true);
+            for (const at of [1, 2, 3]) {
+                getContentByXtreamIds.mockClear();
+                if (at > 1) update(at);
+                await settle();
+                expect(getContentByXtreamIds).not.toHaveBeenCalled();
+                await rest();
+                expect(getContentByXtreamIds).toHaveBeenCalledTimes(2);
+            }
+
+            getContentByXtreamIds.mockReturnValue(new Promise(() => undefined));
+            expect(shown(await visit())).toEqual([[3, 1], [21]]);
+            // Asked again all the same: it has the last word.
+            expect(getContentByXtreamIds).toHaveBeenCalledTimes(4);
+        });
+
+        it('a click while they are read waits for that reading, never for a second one', async () => {
+            const { visit, rest, update, shown } = await resting(false);
+            await rest();
+            expect(getContentByXtreamIds).not.toHaveBeenCalled();
+            let answer: () => void = () => undefined;
+            const gate = new Promise<void>((done) => (answer = done));
+            const read = getContentByXtreamIds.getMockImplementation();
+            getContentByXtreamIds.mockImplementation(async (...asked) => {
+                await gate;
+                return read?.(...asked);
+            });
+            update(1);
+            await rest();
+            const page = await visit();
+            expect(shown(page)).toEqual([]);
+            answer();
+            await settle();
+            page.fixture.detectChanges();
+            expect(shown(page)).toEqual([[3, 1], [21]]);
+            expect(getContentByXtreamIds).toHaveBeenCalledTimes(2);
+        });
+
+        it('a reading ahead that failed never says « nothing new »', async () => {
+            const { visit, rest, update } = await resting(false);
+            getContentByXtreamIds.mockRejectedValue(new Error('locked'));
+            update(1);
+            await rest();
+            expect(getContentByXtreamIds).toHaveBeenCalledTimes(2);
+
+            getContentByXtreamIds.mockReturnValue(new Promise(() => undefined));
+            expect((await visit()).find('new-titles-empty')).toBeNull();
+        });
     });
 
     // 5-NOUVEAUTES-F7 — the lock of the cause: the page built every card,

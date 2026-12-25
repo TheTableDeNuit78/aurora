@@ -106,8 +106,6 @@ const MAY_BLUR: Record<string, string> = {
         'the arrows of the one row under the mouse',
     'series-playback-navigation-controls.component.scss blur(16px)':
         'the player’s two buttons',
-    'unified-favorites-families-phone.scss blur(8px)':
-        'the star of a favourite on a phone, until it is measured',
 };
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';

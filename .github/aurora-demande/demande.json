@@ -1,83 +1,48 @@
 {
- "source": "30f75c04867ea388a0096e12755e8dd9b22e9bbf",
+ "source": "accd49f5ffa4bba52f5d530c9e31232cef54e39b",
  "lots": [
   "commit",
-  "workspace-bar.service.spec.ts",
-  "barre-e2e.json"
+  "warm-player-chunk.spec.ts",
+  "a-blanc.json"
  ],
- "base": "e9807074e5347af97652c5a941ba3f2038f1a715",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-barre.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/navigation-context.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/ui-consistency.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/m3u-movie-details.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-1.e2e.ts",
    "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/detail-header-back.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-2.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/workspace-visual-consistency.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/once-drawn.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "tools/aurora-speed/gestures-f6/measure-suite-4.cjs"
-  ]
+  "formes": []
  }
 }

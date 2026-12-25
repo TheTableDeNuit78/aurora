@@ -291,6 +291,55 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         }
     });
 
+    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49:
+    // « les 3 que tu as vu corrige les »): « canal 4k » typed, the FHD chosen
+    // on the line it found: that line said the 4K while the FHD played.
+    it('shows the version chosen on a line the search found, until another word is typed', () => {
+        const fhd = {
+            xtream_id: 10,
+            category_id: '2',
+            title: 'FR - CANAL+ FHD',
+        };
+        patchState(store, { liveStreams: [...channels, fhd] });
+        // The list on the left, and what ⏮ ⏭ follow: the FHD in the place of
+        // the 4K, its neighbours kept.
+        const beside = () =>
+            ids(
+                store
+                    .liveLines()
+                    .linesOf([row(1), row(8), row(3)], { searched: true })
+            );
+        store.setCategorySearchTerm('canal+ 4k');
+        expect(shown()).toEqual([8]);
+        versions.choose(fhd);
+        expect(shown()).toEqual([10]);
+        expect(beside()).toEqual([1, 10, 3]);
+
+        // It plays: its line's category opens, which empties the store's word,
+        // never the one typed.
+        store.setSelectedItem(fhd);
+        store.setSelectedCategory(1);
+        expect(beside()).toEqual([1, 10, 3]);
+        store.setCategorySearchTerm('canal+ 4k');
+        expect(shown()).toEqual([10]);
+
+        // He watches the FHD and types the word again to go to the 4K: the
+        // line says what the search finds.
+        store.setCategorySearchTerm('canal+');
+        store.setCategorySearchTerm('canal+ 4k');
+        expect(shown()).toEqual([8]);
+        // The FHD, his choice already, chosen again.
+        versions.choose(fhd);
+        expect(shown()).toEqual([10]);
+
+        // A word typed in Films is none of Direct's.
+        store.setSelectedContentType('vod');
+        store.setCategorySearchTerm('dune');
+        store.setSelectedContentType('live');
+        store.setCategorySearchTerm('canal+ 4k');
+        expect(shown()).toEqual([10]);
+    });
+
     it('gives the menu its versions, the star of any of them, and the guide of the one that has it', () => {
         const guided = channels.map((channel) =>
             channel.xtream_id === 8

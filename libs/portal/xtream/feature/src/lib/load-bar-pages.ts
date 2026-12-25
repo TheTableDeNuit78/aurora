@@ -1,5 +1,7 @@
+import type { Injector } from '@angular/core';
 import type { Route, Routes } from '@angular/router';
 import { firstValueFrom, isObservable } from 'rxjs';
+import { NewTitlesKept } from './new-titles/new-titles-kept';
 import {
     XTREAM_PAGE_LOADERS,
     XTREAM_SHEET_LOADERS,
@@ -72,4 +74,9 @@ export async function loadBarPages(
             // The click asks again.
         }
     }
+}
+
+/** « Nouveautés » opens on titles read ahead, the pages' code once there. */
+export function keepNewTitlesReady(injector: Injector): void {
+    injector.get(NewTitlesKept).follow(nextIdle);
 }
