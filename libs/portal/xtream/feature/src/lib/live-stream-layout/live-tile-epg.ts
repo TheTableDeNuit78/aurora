@@ -338,14 +338,20 @@ export function injectLiveTileEpg(): LiveTileEpg {
         untracked(repick);
     });
 
+    // THROWAWAY: what a measure turns off.
+    const off = () =>
+        (globalThis as { __f8tuiles?: { arret?: boolean; sans?: boolean } })
+            .__f8tuiles ?? {};
     return {
-        programs: () => (enabled() ? shown() : null),
+        programs: () => (enabled() && !off().sans ? shown() : null),
         onVisible(items) {
+            if (off().sans) return;
             visible = onScreen = tileChannels(items, lenderOf);
             thisPcGuide.rested();
             load(visible);
         },
         onPassing(items) {
+            if (off().arret || off().sans) return;
             onScreen = tileChannels(items, lenderOf);
             thisPcGuide.follow();
         },
