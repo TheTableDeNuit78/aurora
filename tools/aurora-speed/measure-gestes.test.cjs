@@ -11,10 +11,23 @@ const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
 
-/** A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; what the probe says of it. */
-async function play(top, { hidden = false, ...gesture } = {}) {
+/** Every probe whose page may hold the grid of the posters or of the channels. */
+const GRID_PROBES = {
+    gestes: gesteDansLaPage,
+    'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
+    'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
+    pages: require('./measure-pages.cjs').etapeDansLaPage,
+};
+
+/**
+ * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
+ */
+async function play(
+    top,
+    { hidden = false, gone, probe = gesteDansLaPage, ...gesture } = {}
+) {
     const { window } = new JSDOM(
-        '<body><button id="films">Films</button></body>',
+        '<body><button id="films">Films</button><div class="grid-list__spacer"></div><p>1</p></body>',
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
     // Node's own: a port left open keeps the run alive after its last test.
@@ -53,14 +66,23 @@ async function play(top, { hidden = false, ...gesture } = {}) {
                 card.className = 'card';
                 if (hidden) card.style.visibility = 'hidden';
                 window.document.body.append(card);
+                if (gone)
+                    setTimeout(
+                        () => window.document.querySelector(gone).remove(),
+                        350
+                    );
             }, 50);
         const asked = JSON.stringify({
             geste: 'films',
             sur: '#films',
             vu: '.card',
+            // The same, as measure-pages.cjs names them.
+            ecran: 'films',
+            cible: '#films',
+            contenu: '.card',
             ...gesture,
         });
-        return await window.eval(`(${gesteDansLaPage})(${asked})`);
+        return await window.eval(`(${probe})(${asked})`);
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();
@@ -80,6 +102,23 @@ test('an effect lower than the window is timed when the gesture says so, never a
     }
     for (const [where, said] of Object.entries({ untold, hidden }))
         assert.match(said.erreur ?? '', /jamais venu/, where);
+});
+
+test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+    const said = await Promise.all(
+        Object.entries(GRID_PROBES).map(async ([name, probe]) => [
+            name,
+            await play(300, { gone: '.grid-list__spacer', probe }),
+            await play(300, { gone: 'p', probe }),
+        ])
+    );
+    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
+    for (const [name, spacer, line] of said) {
+        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
+        assert.ok(spacer.complet < spacer.cale, heard);
+        assert.ok(line.complet >= line.contenu + 300, heard);
+        assert.equal(line.cale, undefined, heard);
+    }
 });
 
 /** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */

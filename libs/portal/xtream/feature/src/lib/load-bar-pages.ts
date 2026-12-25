@@ -18,6 +18,7 @@ const OTHER_PAGES = [
     'workspace/settings/:section',
     'workspace/downloads',
     'workspace/global-favorites',
+    'workspace/sources',
 ];
 
 function loaderAt(config: Routes, address: string): ComponentLoader {

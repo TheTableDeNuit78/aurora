@@ -1,46 +1,50 @@
 {
- "source": "9093c84b576b61c3af3dbe03d2256e8a39dfad74",
+ "source": "7b71ac9fa2fd18984a055a8852dcc014f99341ea",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "xtream-feature.routes.spec.ts",
+  "warm-player-chunk.spec.ts",
+  "app.routes.spec.ts",
+  "lancement.json"
  ],
- "base": "8163a52fe4ad106e5d8b6015922e55275e02282e",
+ "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/styles-cout-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-lancement-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "styles-cout.png",
-    "ab-panne.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/styles-cout-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-lancement-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": [
-    "ab-panne.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/styles-cout-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-lancement-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "images": [
-    "ab-panne.png"
-   ]
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-lancement-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "apps/web/src/app/app.routes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [],
   "formes": []
