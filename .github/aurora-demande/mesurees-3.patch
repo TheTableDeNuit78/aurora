@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+index 077f4246..8bf5dc4b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+@@ -61,7 +61,6 @@ export function measureGridCards(
+         read: () => {
+             if (!on()) return;
+             titles = items();
+-            measured.renew(cards(), titles);
+             drawn = true;
+             rest.ask();
+         },

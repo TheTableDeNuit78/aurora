@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+index 9ffbdd49..3e760373 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+@@ -70,7 +70,6 @@
+             [items]="built.movies()"
+             [type]="'vod'"
+             [auroraCards]="true"
+-            [measuredCards]="true"
+             [categoryNames]="categoryNames()"
+             (itemClicked)="open($event)"
+             (itemPrefetch)="prefetch($event.item, $event.urgent)"

@@ -137,22 +137,17 @@ describe('warmPlayerChunk', () => {
     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
     // de l'application est réduit »): Films, the Settings and the Downloads
     // read their code from the disk once clicked.
-    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), and
-    // the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+    // Then the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
         const events = new Subject<unknown>();
         const scheduled: Array<() => void> = [];
         const config = [{ path: 'workspace' }];
         const loaders = [async () => class {}];
         let loaded: () => void = () => undefined;
-        let drawn: () => void = () => undefined;
         const xtream = {
             barPageLoaders: jest.fn(() => loaders),
             loadBarPages: jest.fn(
                 () => new Promise<void>((done) => (loaded = done))
-            ),
-            drawGridAhead: jest.fn(
-                (_: Injector) => new Promise<void>((done) => (drawn = done))
             ),
             keepNewTitlesReady: jest.fn(),
         };
@@ -173,14 +168,9 @@ describe('warmPlayerChunk', () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.barPageLoaders).toHaveBeenCalledWith(config);
         expect(xtream.loadBarPages).toHaveBeenCalledWith(loaders);
-        expect(xtream.drawGridAhead).not.toHaveBeenCalled();
-
-        loaded();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(xtream.drawGridAhead.mock.calls).toEqual([[injector]]);
         expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
 
-        drawn();
+        loaded();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);

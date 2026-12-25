@@ -140,10 +140,7 @@ export class MeasuredCards {
      * Those with another title in `cells` are laid out again, every one
      * without `cells`; true when one of them was skipped.
      */
-    private renew(
-        cards: readonly Element[],
-        cells?: readonly object[]
-    ): boolean {
+    renew(cards: readonly Element[], cells?: readonly object[]): boolean {
         let skipped = false;
         cards.forEach((card, at) => {
             const title = this.titles.get(card);
