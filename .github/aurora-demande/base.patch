@@ -1,74 +1,421 @@
-diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
-index e780d867..80b22560 100644
---- a/tools/aurora-speed/pass.sh
-+++ b/tools/aurora-speed/pass.sh
-@@ -6,7 +6,6 @@
- # the player's gestures play a film; Hugo's provider has one place, it stays his). Refused: exit 4, nothing opens.
- # SPEED_BEFORE_EXE: a script of this folder, given the pass's copy of the profile just before the exe opens (window 4, 22 Dec 2026: the downloads go
- # into that copy). Refused: exit 4, nothing opens.
--# SPEED_INTRO=1: the app's intro is played before every probe, as before (window 7, 25 Dec 2026; « The app's intro », below).
- # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
- # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
- # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
-@@ -147,26 +146,12 @@ PW=$(cygpath -w "$PROFIL")
- if [ -n "${SPEED_BEFORE_EXE:-}" ]; then
-     node "$HERE/$SPEED_BEFORE_EXE" "$PROFIL" || exit 4
- fi
--# The app's intro (window 7, 25 Dec 2026, 5-MESURE-INTRO-SAUTEE-F7; Hugo at 00:33: « pour les freins actuel et ceux que vous trouvez si vous avez
--# des solutions ect code les »): these probes wait for its end, then 4 s more, and time none of it: about 2.6 s a launch for nothing. The switch
--# makes navigator.webdriver true, read in one place of the app: the gate of its intro (intro-gate.ts). Never for what times the start itself
--# (measure.cjs, the first loading, Movies' big picture, the first click), nor for a probe that is not named here: they keep it.
--INTRO=""
--if [ "${SPEED_INTRO:-0}" != 1 ]; then
--    case "${SPEED_PROBE:-}" in
--        measure-gestes.cjs | measure-direct-guide.cjs | measure-listes.cjs | measure-m3u.cjs | measure-chaine.cjs | measure-lecteur.cjs | \
--            measure-programmes.cjs | measure-defile.cjs | measure-fiches-rouvertes.cjs | gestures-f4/*.cjs | gestures-f6/*.cjs)
--            INTRO=" --enable-automation"
--            echo "passage $N : sans l'intro de l'app (SPEED_INTRO=1 : la garder)"
--            ;;
--    esac
--fi
- EW=$(cygpath -w "$E")
- (
-     powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
-         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
-         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
--        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
-+        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
-     echo "code $?"
- ) > "$OUT/exe-$N.txt" 2>&1 &
- EXE=$!
-diff --git a/tools/aurora-speed/pass.test.cjs b/tools/aurora-speed/pass.test.cjs
-index 8f0307a2..6d879f25 100644
---- a/tools/aurora-speed/pass.test.cjs
-+++ b/tools/aurora-speed/pass.test.cjs
-@@ -283,29 +283,6 @@ test(
-             const nonPose = s.pass(6, { ...avantExe, STANDIN_AVANT: '4' });
-             assert.equal(nonPose.code, 4, nonPose.out);
-             assert.ok(!fs.existsSync(trace), nonPose.out);
--            // The app's intro: skipped before a probe of gestures alone, never before what times the start; SPEED_INTRO=1 keeps it
--            const gestures = { SPEED_PROBE: 'measure-gestes.cjs' };
--            const start = { SPEED_PROBE: 'measure-chargement.cjs' };
--            for (const { SPEED_PROBE } of [gestures, start])
--                write(s.speed, SPEED_PROBE, MEASURE);
--            const skipsIntro = (n, env) => {
--                const r = s.pass(n, { BUREAU_TRACE: trace, ...env });
--                assert.equal(r.code, 0, r.out);
--                const line = fs.readFileSync(trace, 'utf8').trim();
--                const skips = line.endsWith(
--                    ' --mute-audio --enable-automation'
--                );
--                assert.equal(/enable-automation/.test(line), skips, line);
--                assert.equal(/sans l'intro/.test(r.out), skips, r.out);
--                return skips;
--            };
--            assert.equal(skipsIntro(7, gestures), true);
--            assert.equal(skipsIntro(8, {}), false);
--            assert.equal(skipsIntro(9, start), false);
--            assert.equal(
--                skipsIntro(10, { ...gestures, SPEED_INTRO: '1' }),
--                false
+diff --git a/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts b/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts
+index 874ada94..d7b84f65 100644
+--- a/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts
+@@ -161,7 +161,6 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () =>
+                 await expect(page.getByTestId(`bar-tab-${tab}`)).toBeVisible();
+             }
+             const grids = screen.locator('app-grid-list');
+-            const cards = grids.locator('mat-card');
+             await expect(grids).toHaveCount(2);
+             // Each title once, films then series.
+             await expect(grids.nth(0).locator('mat-card')).toHaveCount(2);
+@@ -170,19 +169,11 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () =>
+                 '3'
+             );
+ 
+-            // « Series » only hides the films: « All » shows the same cards
+-            // again, at the same place (5-NOUVEAUTES-TOUT-CARTES-GARDEES-F7).
+-            const film = grids.nth(0).locator('mat-card').first();
+-            const place = await film.boundingBox();
+-            await film.evaluate((card) => card.setAttribute('data-same', ''));
+             await page.getByTestId('new-titles-chip-series').click();
+-            await expect(page.getByTestId('new-titles-movies')).toBeHidden();
+-            await expect(page.getByTestId('new-titles-series')).toBeVisible();
+-            await expect(cards.filter({ visible: true })).toHaveCount(1);
++            await expect(page.getByTestId('new-titles-movies')).toHaveCount(0);
++            await expect(grids).toHaveCount(1);
+             await page.getByTestId('new-titles-chip-all').click();
+-            await expect(cards.filter({ visible: true })).toHaveCount(3);
+-            await expect(film).toHaveAttribute('data-same', '');
+-            expect(await film.boundingBox()).toEqual(place);
++            await expect(grids).toHaveCount(2);
+ 
+             // A poster opens its sheet, as on Films; Back comes here again.
+             await grids.nth(0).locator('mat-card').first().click();
+@@ -277,6 +268,7 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () =>
+             // the `langues` portal heads its films "FR - " or "DE - ".
+             // « Français seul » on: only the French new film; unticked, the
+             // German one too; a hidden category, none.
++            const cards = screen.locator('app-grid-list mat-card');
+             const openNewTitles = async (rail = 'recently-added') => {
+                 await goToDashboard(page);
+                 await page
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index e0bec13d..e7c616bc 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -8,7 +8,6 @@ import {
+     type Signal,
+ } from '@angular/core';
+ import { afterTheImage } from '@iptvnator/ui/components';
+-import type { NewTitlesKind } from './new-titles-place';
+ import type { XtreamNewTitleCard } from './xtream-new-titles-load';
+ 
+ type Titles = Signal<readonly XtreamNewTitleCard[]>;
+@@ -76,24 +75,22 @@ export function newTitlesOnScreen(
+ /** Whole rows for the window, films first; what is already built stays. */
+ function onScreen(
+     kept: NewTitlesCount,
+-    wanted: NewTitlesCount,
++    all: NewTitlesCount,
+     cards: number
+ ): NewTitlesCount {
+-    const movies = Math.max(kept.movies, Math.min(wanted.movies, cards));
+-    // Films missing: they fill the window alone, no room is left. Hidden:
+-    // those kept take none.
+-    const room = cards - Math.min(movies, wanted.movies);
+-    const series = Math.max(kept.series, Math.min(wanted.series, room));
++    const movies = Math.max(kept.movies, Math.min(all.movies, cards));
++    // Films missing: they fill the window alone, no room is left.
++    const series = Math.max(kept.series, Math.min(all.series, cards - movies));
+     return { movies, series };
+ }
+ 
+ function oneLotMore(
+     { movies, series }: NewTitlesCount,
+-    wanted: NewTitlesCount
++    all: NewTitlesCount
+ ): NewTitlesCount {
+-    return movies < wanted.movies
+-        ? { movies: Math.min(wanted.movies, movies + NEW_TITLES_LOT), series }
+-        : { movies, series: Math.min(wanted.series, series + NEW_TITLES_LOT) };
++    return movies < all.movies
++        ? { movies: Math.min(all.movies, movies + NEW_TITLES_LOT), series }
++        : { movies, series: Math.min(all.series, series + NEW_TITLES_LOT) };
+ }
+ 
+ /**
+@@ -103,10 +100,9 @@ function oneLotMore(
+  * (465 to 775 ms for 100 films, 22 Dec 2026), where Films builds 50. In the
+  * end the page holds them all, as before.
+  *
+- * `movies` and `series` are whole; `kind` is the chosen chip. A kind it hides
+- * keeps the cards it has, for the page to hide them, and gets no more: brought
+- * back, they are all there. « Séries » took the films away, and « Tout » built
+- * them again, in 58 to 106 ms (5-NOUVEAUTES-TOUT-CARTES-GARDEES-F7).
++ * `movies` and `series` are those of the chosen chip, whole; none: hidden. A
++ * chip that leaves a kind on the page leaves its cards; one that brings it
++ * back starts it again from the window's.
+  *
+  * `before`, on a Back to a page left scrolled down: how many cards come
+  * before the title that was at the top. The first ones go down to there, or
+@@ -115,18 +111,16 @@ function oneLotMore(
+ export function newTitlesFirstCards(
+     movies: Titles,
+     series: Titles,
+-    kind: Signal<NewTitlesKind>,
+     before: number | null = null
+ ): NewTitlesFirstCards {
+     const host: HTMLElement = inject(ElementRef).nativeElement;
+     const document = inject(DOCUMENT);
+     const view = document.defaultView;
+-    // The TV's grid keeps a window of rows of its own (`grid-window.ts`): all
+-    // of a kind at once, and a hidden one leaves the page.
+-    const tv = document.documentElement.classList.contains('tv-shell');
+ 
+     const windowCards = (scrolled: boolean): number => {
+-        if (!view) return Infinity;
++        // The TV's grid keeps a window of rows of its own (`grid-window.ts`).
++        const tv = document.documentElement.classList.contains('tv-shell');
++        if (!view || tv) return Infinity;
+         return newTitlesOnScreen(
+             host.clientWidth,
+             view.innerHeight - host.getBoundingClientRect().top,
+@@ -139,19 +133,16 @@ export function newTitlesFirstCards(
+         );
+     };
+ 
+-    /** All those of the kinds the chip shows. */
+     const all = computed<NewTitlesCount>(() => ({
+-        movies: kind() === 'series' ? 0 : movies().length,
+-        series: kind() === 'movies' ? 0 : series().length,
++        movies: movies().length,
++        series: series().length,
+     }));
+     const built = linkedSignal<NewTitlesCount, NewTitlesCount>({
+         source: all,
+         computation: (wanted, previous) => {
+-            if (tv) return wanted;
+-            // Of a hidden kind too, never more than its titles.
+             const kept = {
+-                movies: Math.min(previous?.value.movies ?? 0, movies().length),
+-                series: Math.min(previous?.value.series ?? 0, series().length),
++                movies: Math.min(previous?.value.movies ?? 0, wanted.movies),
++                series: Math.min(previous?.value.series ?? 0, wanted.series),
+             };
+             if (wanted.movies + wanted.series === 0) return kept;
+             const drawn = previous?.value;
+@@ -167,17 +158,15 @@ export function newTitlesFirstCards(
+         const now = built();
+         const wanted = all();
+         if (!view) return;
+-        if (now.movies >= wanted.movies && now.series >= wanted.series) return;
++        if (now.movies === wanted.movies && now.series === wanted.series)
++            return;
+         onCleanup(
+             afterTheImage(view, () => built.set(oneLotMore(now, wanted)))
+         );
+     });
+ 
+-    // Each count apart: the same one, and its grid has nothing to read again.
+-    const movieCount = computed(() => built().movies);
+-    const seriesCount = computed(() => built().series);
+     return {
+-        movies: computed(() => movies().slice(0, movieCount())),
+-        series: computed(() => series().slice(0, seriesCount())),
++        movies: computed(() => movies().slice(0, built().movies)),
++        series: computed(() => series().slice(0, built().series)),
+     };
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts
+index 47148292..1bd224e9 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-place.ts
+@@ -43,11 +43,8 @@ class NewTitlesPlaceMemory {
+     left: NewTitlesPlace | null = null;
+ }
+ 
+-/** Those of the chosen chip: it only hides the other kind's. */
+ function gridsOf(page: HTMLElement): HTMLElement[] {
+-    return Array.from(
+-        page.querySelectorAll<HTMLElement>('.grid-list__grid')
+-    ).filter((grid) => !grid.closest('[hidden]'));
++    return Array.from(page.querySelectorAll<HTMLElement>('.grid-list__grid'));
+ }
+ 
+ function cardsOf(grid: HTMLElement): HTMLElement[] {
+@@ -60,7 +57,9 @@ function titleAtTheTop(
+ ): Pick<NewTitlesPlace, 'title' | 'before'> {
+     const none = { title: null, before: 0 };
+     const line = gridTopLine(page);
+-    const cards = gridsOf(page).flatMap(cardsOf);
++    const cards = Array.from(
++        page.querySelectorAll<HTMLElement>('.grid-list__grid > mat-card')
++    );
+     const box = (card: HTMLElement) => card.getBoundingClientRect();
+     if (line === null || cards.length === 0 || box(cards[0]).top >= line)
+         return none;
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+index 2efc277c..f422471a 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.html
+@@ -53,55 +53,51 @@
+     }
+ 
+     @if (built.movies().length > 0) {
+-        <div [hidden]="kind() === 'series'">
+-            <div class="new-titles__row" data-test-id="new-titles-movies">
+-                <h3>{{ moviesTitle() }}</h3>
+-                <button
+-                    type="button"
+-                    class="new-titles__all"
+-                    data-test-id="new-titles-all-movies"
+-                    (click)="browse('vod')"
+-                >
+-                    {{ keys + '.ALL_MOVIES' | translate }}
+-                    <mat-icon svgIcon="chevron_right" />
+-                </button>
+-            </div>
+-            <app-grid-list
+-                class="new-titles__grid"
+-                [items]="built.movies()"
+-                [type]="'vod'"
+-                [auroraCards]="true"
+-                [categoryNames]="categoryNames()"
+-                (itemClicked)="open($event)"
+-                (itemPrefetch)="prefetch($event.item, $event.urgent)"
+-            />
++        <div class="new-titles__row" data-test-id="new-titles-movies">
++            <h3>{{ moviesTitle() }}</h3>
++            <button
++                type="button"
++                class="new-titles__all"
++                data-test-id="new-titles-all-movies"
++                (click)="browse('vod')"
++            >
++                {{ keys + '.ALL_MOVIES' | translate }}
++                <mat-icon svgIcon="chevron_right" />
++            </button>
+         </div>
++        <app-grid-list
++            class="new-titles__grid"
++            [items]="built.movies()"
++            [type]="'vod'"
++            [auroraCards]="true"
++            [categoryNames]="categoryNames()"
++            (itemClicked)="open($event)"
++            (itemPrefetch)="prefetch($event.item, $event.urgent)"
++        />
+     }
+ 
+     @if (built.series().length > 0) {
+-        <div [hidden]="kind() === 'movies'">
+-            <div class="new-titles__row" data-test-id="new-titles-series">
+-                <h3>{{ seriesTitle() }}</h3>
+-                <button
+-                    type="button"
+-                    class="new-titles__all"
+-                    data-test-id="new-titles-all-series"
+-                    (click)="browse('series')"
+-                >
+-                    {{ keys + '.ALL_SERIES' | translate }}
+-                    <mat-icon svgIcon="chevron_right" />
+-                </button>
+-            </div>
+-            <app-grid-list
+-                class="new-titles__grid"
+-                [items]="built.series()"
+-                [type]="'series'"
+-                [auroraCards]="true"
+-                [categoryNames]="categoryNames()"
+-                (itemClicked)="open($event)"
+-                (itemPrefetch)="prefetch($event.item, $event.urgent)"
+-            />
++        <div class="new-titles__row" data-test-id="new-titles-series">
++            <h3>{{ seriesTitle() }}</h3>
++            <button
++                type="button"
++                class="new-titles__all"
++                data-test-id="new-titles-all-series"
++                (click)="browse('series')"
++            >
++                {{ keys + '.ALL_SERIES' | translate }}
++                <mat-icon svgIcon="chevron_right" />
++            </button>
+         </div>
++        <app-grid-list
++            class="new-titles__grid"
++            [items]="built.series()"
++            [type]="'series'"
++            [auroraCards]="true"
++            [categoryNames]="categoryNames()"
++            (itemClicked)="open($event)"
++            (itemPrefetch)="prefetch($event.item, $event.urgent)"
++        />
+     }
+ 
+     @if (empty()) {
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+index b578cc6a..15ac88c4 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+@@ -173,14 +173,10 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+         await new Promise((resolve) => setTimeout(resolve, 0));
+         fixture.detectChanges();
+         const element = fixture.nativeElement as HTMLElement;
+-        /** What the page shows: a chip hides the other kind's. */
+-        const shown = (selector: string) =>
+-            Array.from(element.querySelectorAll<HTMLElement>(selector)).filter(
+-                (node) => !node.closest('[hidden]')
 -            );
-             // a dir that does not exist: nothing launched
-             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
-             assert.equal(q.code, 2, q.out);
+-        const find = (id: string) => shown(`[data-test-id="${id}"]`)[0] ?? null;
++        const find = (id: string) =>
++            element.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
+         const grids = () =>
+-            shown('app-grid-list').map(
++            Array.from(element.querySelectorAll('app-grid-list')).map(
+                 (node) =>
+                     fixture.debugElement.query(
+                         (debug) => debug.nativeElement === node
+@@ -594,49 +590,22 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+             ]);
+         });
+ 
+-        /** Every card on the page, those a chip hides too. */
+-        const cardsOf = ({ fixture }: Page) =>
+-            Array.from<HTMLElement>(
+-                fixture.nativeElement.querySelectorAll('mat-card')
+-            );
+-
+-        // The lock of 5-NOUVEAUTES-TOUT-CARTES-GARDEES-F7: « Séries » took the
+-        // films away, and « Tout » built them all again.
+-        it('a chip only hides cards: those it brings back are the same, and a hidden kind gets no more', async () => {
+-            const page = await open(20, 30);
+-            const films = cardsOf(page);
+-            expect(films).toHaveLength(SHOWN);
+-            // The films hidden take no room of the series'.
++        it('a chip keeps the cards it leaves on the page, and starts those it brings back from the window’s', async () => {
++            const page = await open(20, 10);
+             page.press('series');
+-            expect(page.built()).toEqual([['series', SHOWN]]);
+-            await drawImage(page);
+-            expect(page.built()).toEqual([['series', SHOWN + 8]]);
+-            expect(cardsOf(page)).toHaveLength(SHOWN + SHOWN + 8);
+-
++            expect(page.built()).toEqual([['series', 10]]);
+             page.press('all');
+             expect(page.built()).toEqual([
+                 ['vod', SHOWN],
+-                ['series', SHOWN + 8],
++                ['series', 10],
+             ]);
+-            const again = cardsOf(page);
+-            expect(films.every((film, at) => film === again[at])).toBe(true);
+-
+-            // Films first, then the series; the films' grid reads nothing
+-            // again for a lot of theirs.
+-            await drawImage(page);
+-            const { items } = page.grids()[0];
+-            const drawn = items();
+             await drawImage(page);
+             expect(page.built()).toEqual([
+                 ['vod', 20],
+-                ['series', SHOWN + 16],
++                ['series', 10],
+             ]);
+-            expect(items()).toBe(drawn);
+-
+             page.press('movies');
+-            await drawImage(page);
+             expect(page.built()).toEqual([['vod', 20]]);
+-            expect(cardsOf(page)).toHaveLength(20 + SHOWN + 16);
+         });
+ 
+         it('waits for an idle moment, and leaves nothing behind when it goes', async () => {
+@@ -670,10 +639,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+                 ['vod', 20],
+                 ['series', 10],
+             ]);
+-            // A kind its chip hides leaves the page there.
+-            page.press('series');
+-            expect(page.built()).toEqual([['series', 10]]);
+-            expect(cardsOf(page)).toHaveLength(10);
+         });
+ 
+         /** Four posters a row, 300px a row; 160px above, 60px between. */
+@@ -686,15 +651,11 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+                 const root = grid?.closest<HTMLElement>('[ng-version]');
+                 if (!grid || !root)
+                     return { top: 0, bottom: 700, height: 700 } as DOMRect;
+-                // Hidden: no box, no room.
+-                if (grid.closest('[hidden]'))
+-                    return { top: 0, bottom: 0, height: 0 } as DOMRect;
+                 let top = 160 - root.scrollTop;
+                 for (const each of Array.from(
+                     root.querySelectorAll('.grid-list__grid')
+                 )) {
+                     if (each === grid) break;
+-                    if (each.closest('[hidden]')) continue;
+                     top += Math.ceil(each.children.length / 4) * 300 + 60;
+                 }
+                 const at = Array.from(grid.children).indexOf(this);
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+index 3e6de34c..56a55464 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.ts
+@@ -103,11 +103,10 @@ export class XtreamNewTitlesPageComponent {
+         () => this.kind(),
+         () => this.shown() !== null
+     );
+-    /** The cards built so far, the window's first; a chip only hides them. */
++    /** The cards of the chosen chip built so far: the window's first. */
+     protected readonly built = newTitlesFirstCards(
+-        this.movies,
+-        this.series,
+-        this.kind,
++        computed(() => (this.kind() === 'series' ? [] : this.movies())),
++        computed(() => (this.kind() === 'movies' ? [] : this.series())),
+         this.left.place && this.left.place.scrollTop > 0
+             ? this.left.place.before
+             : null

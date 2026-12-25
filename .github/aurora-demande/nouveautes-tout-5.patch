@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+index e0bec13d..21c136e0 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/new-titles-first-cards.ts
+@@ -82,7 +82,7 @@ function onScreen(
+     const movies = Math.max(kept.movies, Math.min(wanted.movies, cards));
+     // Films missing: they fill the window alone, no room is left. Hidden:
+     // those kept take none.
+-    const room = cards - Math.min(movies, wanted.movies);
++    const room = cards - movies;
+     const series = Math.max(kept.series, Math.min(wanted.series, room));
+     return { movies, series };
+ }

@@ -43,8 +43,11 @@ class NewTitlesPlaceMemory {
     left: NewTitlesPlace | null = null;
 }
 
+/** Those of the chosen chip: it only hides the other kind's. */
 function gridsOf(page: HTMLElement): HTMLElement[] {
-    return Array.from(page.querySelectorAll<HTMLElement>('.grid-list__grid'));
+    return Array.from(
+        page.querySelectorAll<HTMLElement>('.grid-list__grid')
+    ).filter((grid) => !grid.closest('[hidden]'));
 }
 
 function cardsOf(grid: HTMLElement): HTMLElement[] {
@@ -57,9 +60,7 @@ function titleAtTheTop(
 ): Pick<NewTitlesPlace, 'title' | 'before'> {
     const none = { title: null, before: 0 };
     const line = gridTopLine(page);
-    const cards = Array.from(
-        page.querySelectorAll<HTMLElement>('.grid-list__grid > mat-card')
-    );
+    const cards = gridsOf(page).flatMap(cardsOf);
     const box = (card: HTMLElement) => card.getBoundingClientRect();
     if (line === null || cards.length === 0 || box(cards[0]).top >= line)
         return none;
