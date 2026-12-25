@@ -29,7 +29,8 @@ const n = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').length : 0;
 fs.appendFileSync(f, 'x');
 const reponses = (process.env.STANDIN_REPONSES || 'false').split(',');
 const r = reponses[Math.min(n, reponses.length - 1)];
-console.log(JSON.stringify({ jeu: r === 'true', raison: 'stand-in' }));
+if (r === 'muet') console.error('place : encore prise');
+else console.log(JSON.stringify({ jeu: r === 'true', raison: 'stand-in' }));
 `;
 // STANDIN_GENERATION: the generation the stand-in exe leaves in the profile's base (bytes 60-63 of its SQLite header), as an exe
 // newer than the copy does when it migrates it.
@@ -343,6 +344,7 @@ test(
                 STANDIN_REPONSES: 'false,false,false,false,true',
             });
             assert.equal(p.code, 5, p.out);
+            assert.match(p.out, /^Hugo joue : pas de mesure$/m);
             assert.equal(s.lectures(), 5);
             assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-2.json')));
             assert.deepEqual(snapshot(s.profil), avant);
@@ -505,18 +507,35 @@ require('node:fs').writeFileSync(process.argv[3], JSON.stringify({ file, ms: bef
     }
 );
 
-test('a game seen after a pass throws it away (6)', { skip }, () => {
-    const s = setup();
-    try {
-        // Reads 1-2 free (before), read 3 a game (after).
-        const p = s.pass(1, { STANDIN_REPONSES: 'false,false,true' });
-        assert.equal(p.code, 6, p.out);
-        assert.equal(s.lectures(), 3);
-        assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-1.json')));
-    } finally {
-        s.done();
+test(
+    'a game seen after a pass throws it away (6), and so do four reads that say nothing, without a word against Hugo',
+    { skip },
+    () => {
+        const s = setup();
+        try {
+            // Reads 1-2 free (before), read 3 a game (after).
+            const p = s.pass(1, { STANDIN_REPONSES: 'false,false,true' });
+            assert.equal(p.code, 6, p.out);
+            assert.match(p.out, /^Hugo a joué pendant le passage 1 : jeté$/m);
+            assert.equal(s.lectures(), 3);
+            assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-1.json')));
+            fs.rmSync(s.compte);
+            const muet = s.pass(1, { STANDIN_REPONSES: 'false,false,muet' });
+            assert.equal(muet.code, 6, muet.out);
+            assert.match(
+                muet.out,
+                /^Personne ne peut dire si Hugo a joué pendant le passage 1 : jeté$/m
+            );
+            assert.match(
+                muet.out,
+                /lecture 4 : \(aucune réponse\) — code 0, place : encore prise/
+            );
+            assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-1.json')));
+        } finally {
+            s.done();
+        }
     }
-});
+);
 
 // 5-MESURE-ETAPE-MANQUANTE-ARRET-F2 (window 2, 23 Dec 2026): 12 of the 13 steps that failed in a first pass failed to the last.
 test(

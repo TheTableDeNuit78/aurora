@@ -31,6 +31,7 @@ import {
     sameGridRowsLayout,
     screenGridRows,
 } from './grid-near-rows';
+import { GridResizes, gridShape } from './grid-resizes';
 import {
     DrawnRows,
     firstCards,
@@ -129,7 +130,7 @@ export function createGridRows<T extends object>(
                 held?.clear();
                 return firstCards(Math.min(1, count));
             }
-            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
+            const { columns, gap, gridOffset, viewportHeight } = drawn;
             const place = focused();
             joined();
             const y = scrollTop() - gridOffset;
@@ -137,7 +138,7 @@ export function createGridRows<T extends object>(
                 ? screenGridRows(tops(), y, viewportHeight)
                 : nearGridRows(tops(), y, viewportHeight, touch);
             const rows = drawnGridRows(
-                held?.hold(nearest, items(), look) ?? nearest,
+                held?.hold(nearest, items(), gridShape(drawn)) ?? nearest,
                 place === null ? null : Math.floor(place / columns),
                 tops().length - 1
             );
@@ -303,6 +304,8 @@ export function createGridRows<T extends object>(
             if (destroyRef.destroyed || !near()) return;
             if (held) rest.ask();
             const before = layout();
+            // Read for this page, not taken from the last one.
+            const known = !guessed;
             const seen = guess() ?? read();
             if (!seen) return;
             if (!before) {
@@ -319,7 +322,10 @@ export function createGridRows<T extends object>(
                 scrollTop.set(host.scrollTop);
                 return;
             }
-            if (before.look === seen.look) {
+            // Only stretched, too: every title is in its row, and the
+            // browser's own scroll anchoring holds the one at the top.
+            const stays = known && gridShape(before) === gridShape(seen);
+            if (stays || before.look === seen.look) {
                 layout.set(seen);
                 scrollTop.set(host.scrollTop);
                 return;
@@ -393,23 +399,21 @@ export function createGridRows<T extends object>(
         // Every card drawn: kept for the day the near rows are asked for.
         else scrollTop.set(host.scrollTop);
     };
-    const resizeObserver =
-        !allowed || typeof ResizeObserver === 'undefined'
-            ? null
-            : new ResizeObserver(() => measure());
+    const resizes = new GridResizes(host, rest, measure, () =>
+        guessed || !near() ? null : layout()
+    );
     host.addEventListener('scroll', onScroll, { passive: true });
     host.addEventListener('focusin', onFocusIn);
     host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
         rest.stop();
         cancelPainted?.();
-        resizeObserver?.disconnect();
+        resizes.stop();
         host.removeEventListener('scroll', onScroll);
         host.removeEventListener('focusin', onFocusIn);
         host.removeEventListener('focusout', onFocusOut);
     });
 
-    let watched: HTMLElement | null = null;
     afterRenderEffect({
         read: () => {
             if (!near()) {
@@ -421,12 +425,7 @@ export function createGridRows<T extends object>(
             range();
             suspended();
             untracked(noteDrawn);
-            const grid = gridElement();
-            if (grid && grid !== watched) {
-                watched = grid;
-                resizeObserver?.observe(host);
-                resizeObserver?.observe(grid);
-            }
+            resizes.watch(gridElement());
             measure();
             const { defaultView } = page;
             if (!defaultView || !untracked(layout) || untracked(whole)) return;

@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
+import { GRID_REST_MS } from './grid-held-rows';
 import { GridListComponent } from './grid-list.component';
 import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
@@ -30,7 +31,7 @@ const LONG = 284;
 const SHORT = 266;
 
 /** `cuts`: a page cut short takes its offset with it, as a browser's does. */
-const layout = { columns: 4, hidden: false, cuts: false };
+const layout = { columns: 4, width: 600, hidden: false, cuts: false };
 /** How many cards were on the page each time a card's height was asked. */
 let laidOut: number[] = [];
 
@@ -239,6 +240,7 @@ describe('GridListComponent, the rows near the screen', () => {
 
     beforeEach(() => {
         layout.columns = 4;
+        layout.width = 600;
         layout.hidden = false;
         layout.cuts = false;
         laidOut = [];
@@ -256,7 +258,7 @@ describe('GridListComponent, the rows near the screen', () => {
             if (element.classList?.contains('grid-list__grid')) {
                 return {
                     gridTemplateColumns: Array(layout.columns)
-                        .fill(`${600 / layout.columns}px`)
+                        .fill(`${layout.width / layout.columns}px`)
                         .join(' '),
                     gridTemplateRows: rowsOf(element)
                         .map((row) => `${row.height}px`)
@@ -377,14 +379,14 @@ describe('GridListComponent, the rows near the screen', () => {
             requestIdleCallback: (run: () => void) => idle.push(run),
             cancelIdleCallback: () => undefined,
         });
-        /** A frame, then an idle moment, until none is asked for. */
-        const rest = async (each: () => void = () => undefined) => {
+        /** A frame, then an idle moment, until none is asked for or `each` is done. */
+        const rest = async (each: () => unknown = () => undefined) => {
             for (let turn = 0; turn < 40; turn++) {
                 if (!frames.length && !idle.length) return;
                 for (const run of frames.splice(0)) run(0);
                 idle.shift()?.();
                 await render();
-                each();
+                if (each() === true) return;
             }
         };
         const laidOut = () =>
@@ -392,8 +394,9 @@ describe('GridListComponent, the rows near the screen', () => {
                 (each) => !each.classList.contains('grid-card--measured')
             );
         let now = 0;
+        let pace = 1000;
         const clock = jest.spyOn(performance, 'now');
-        clock.mockImplementation(() => (now += 1000));
+        clock.mockImplementation(() => (now += pace));
         try {
             const list = movies(100, 28_000);
             await openKnown(list);
@@ -409,6 +412,30 @@ describe('GridListComponent, the rows near the screen', () => {
 
             let count = shown.length;
             expect(count).toBeLessThan(45);
+
+            // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the column beside them dragged
+            // while rows still join. Each one had every card laid out and read
+            // again, at a new width: none joins until the drag is over.
+            await rest(() => laidOut().length < cards().length);
+            const there = cards();
+            const toMeasure = laidOut();
+            expect(toMeasure.length).toBeLessThan(there.length);
+            expect(there.length).toBeLessThan(100);
+            pace = 0;
+            for (const width of [599, 598, 597]) {
+                layout.width = width;
+                FakeResizeObserver.resized();
+                await render();
+                await rest(() => true);
+            }
+            expect(cards()).toEqual(there);
+            expect(laidOut()).toEqual(toMeasure);
+            // Back at its first width, and at rest: they join again.
+            layout.width = 600;
+            FakeResizeObserver.resized();
+            pace = 1000;
+            await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+            count = cards().length;
             await rest(() => {
                 expect(cards().length - count).toBeLessThanOrEqual(4);
                 count = cards().length;
@@ -668,6 +695,39 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(host.scrollTop).toBe(0);
         expect(places()[0]).toBe(0);
         expect(cards().length % 6).toBe(0);
+    });
+
+    it('leaves the cards alone while the column beside them is dragged', async () => {
+        await open(movies(300, 33_000));
+        await readAll();
+        await scrollTo(OFFSET);
+        const before = cards();
+        laidOut = [];
+
+        for (let step = 1; step <= 20; step++) {
+            layout.width = 600 - step;
+            FakeResizeObserver.resized();
+            await render();
+        }
+
+        // The lock on the cause: at each pixel the rows kept were dropped,
+        // every card measured again and the page drawn anew.
+        expect(laidOut).toEqual([]);
+        expect(cards()).toEqual(before);
+
+        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+        await render();
+
+        // Over: they are measured once, and none is built again.
+        expect(laidOut.length).toBeGreaterThan(0);
+        expect(cards()).toEqual(before);
+        expect(host.scrollTop).toBe(OFFSET);
+        expect(total()).toBe(trueTop(300) - GAP);
+
+        // Another number of columns waits for nothing, as before.
+        layout.columns = 5;
+        FakeResizeObserver.resized();
+        expect(cards().length).toBeLessThan(75);
     });
 
     it('leaves the list where it is when they are asked for down the page', async () => {

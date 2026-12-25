@@ -1,49 +1,73 @@
 {
- "source": "679a2e7c63a1ed1c77cc6cd16371fe8782b73c99",
+ "source": "7d1cb863f219f37ccc8ee5752fb0535fbaa92c85",
  "lots": [
   "commit",
-  "cause.json",
-  "ecran.json"
+  "grille.json",
+  "colonne-e2e.json"
  ],
- "base": "b3df025d92f8a05bac2b26d5521d5c48dd783ff3",
+ "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "captures": "apres",
    "images": [
-    "accueil-avec.png",
-    "accueil-sans.png"
+    "colonne-tiree.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "accueil-sans-guide",
-   "e2e": "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
+   "id": "ecran-d-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "le guide de ce PC plus montré d’un coup : les cartes attendent deux par deux",
+   "captures": "avant",
+   "images": [
+    "colonne-tiree.png"
+   ],
+   "nom": "la grille refaite à chaque pixel, comme avant",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
-    "de": 104,
-    "a": 105
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+    "de": 569,
+    "a": 574
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "app-d-avant",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the cards alone while the column beside them is dragged",
+    "dit": ""
+   },
+   {
+    "id": "sans-attente",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "builds the rows missing while the list rests, one at a time, and skips the cards measured",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/accueil-en-cours.e2e.ts",
-   "tools/aurora-speed/measure-programmes.cjs",
-   "tools/aurora-speed/measure-programmes.test.cjs",
-   "tools/aurora-speed/programmes-dans-la-page.cjs",
-   "tools/aurora-speed/semer-programmes.cjs",
-   "tools/aurora-speed/semer-programmes.test.cjs"
+   "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-resizes.ts"
   ]
  }
 }

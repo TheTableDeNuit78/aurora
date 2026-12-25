@@ -454,6 +454,133 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 expect(await grid.evaluate((host) => host.scrollTop)).toBe(0);
             });
 
+            // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the categories column dragged,
+            // each pixel dropped the rows kept and drew the page anew (a frame
+            // of 38 to 69 ms). The cards stretch alone, and the browser holds
+            // the title at the top: jsdom has no scroll anchoring.
+            await test.step('the categories column dragged keeps every card, and the title at the top', async () => {
+                const anchor = await halfHideRow(grid, 4);
+                // At rest the rows missing join, one by one: until the last.
+                let known = -1;
+                await expect
+                    .poll(
+                        async () => {
+                            const before = known;
+                            known = await grid.locator('mat-card').count();
+                            return known === before;
+                        },
+                        { intervals: [1_000], timeout: 60_000 }
+                    )
+                    .toBe(true);
+                const before = await titleAtTop(grid, anchor.key);
+                expect(before.key).toBe(anchor.key);
+
+                // 40px, on the side where no column of cards comes or goes.
+                const by = await grid.evaluate((host) => {
+                    const list = host.querySelector(
+                        ':scope > .grid-list__grid'
+                    ) as Element;
+                    const room = getComputedStyle(list)
+                        .gridTemplateColumns.split(' ')
+                        .reduce(
+                            (sum, px) => sum + Number.parseFloat(px) - 172,
+                            0
+                        );
+                    const dropped = { cards: 0 };
+                    new MutationObserver((changes) => {
+                        for (const { removedNodes } of changes) {
+                            dropped.cards += [...removedNodes].filter(
+                                ({ nodeName }) => nodeName === 'MAT-CARD'
+                            ).length;
+                        }
+                    }).observe(list, { childList: true });
+                    Object.assign(window, { droppedCards: dropped });
+                    return room > 50 ? 40 : -40;
+                });
+                const column = page.locator('aside.context-panel--showcase');
+                const handle = column.locator(':scope > .resize-handle');
+                for (const [way, width] of [
+                    [by, 260 + by],
+                    [-by, 260],
+                ]) {
+                    const at = await box(handle);
+                    const x = Math.round(at.x + at.width / 2);
+                    const y = Math.round(
+                        Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
+                    );
+                    // Told, not judged here: the longest frame, until the
+                    // cards are read, once the column is let go.
+                    await page.evaluate(() => {
+                        const told = { last: 0, longest: 0, over: false };
+                        const each = (time: number) => {
+                            const lasted = told.last ? time - told.last : 0;
+                            told.longest = Math.max(told.longest, lasted);
+                            told.last = time;
+                            if (!told.over) requestAnimationFrame(each);
+                        };
+                        requestAnimationFrame(each);
+                        Object.assign(window, { dragFrames: told });
+                    });
+                    await page.mouse.move(x, y);
+                    await page.mouse.down();
+                    await page.mouse.move(x + way, y, { steps: 40 });
+                    await page.mouse.up();
+                    await expect
+                        .poll(() =>
+                            column.evaluate((el) =>
+                                Number.parseFloat(getComputedStyle(el).width)
+                            )
+                        )
+                        .toBe(width);
+                    // The cards are read once the drag is over (150 ms), then
+                    // drawn: well past it.
+                    await page.evaluate(
+                        () => new Promise((done) => setTimeout(done, 500))
+                    );
+                    const longest = await page.evaluate(() => {
+                        const { dragFrames } = window as unknown as {
+                            dragFrames: { longest: number; over: boolean };
+                        };
+                        dragFrames.over = true;
+                        return Math.round(dragFrames.longest);
+                    });
+                    await frames(page);
+                    await page.screenshot({
+                        path: test
+                            .info()
+                            .outputPath(
+                                way === by
+                                    ? 'colonne-tiree.png'
+                                    : 'colonne-ramenee.png'
+                            ),
+                    });
+                    const now = await titleAtTop(grid, anchor.key);
+                    const dropped = await page.evaluate(
+                        () =>
+                            (
+                                window as unknown as {
+                                    droppedCards: { cards: number };
+                                }
+                            ).droppedCards.cards
+                    );
+                    console.log(
+                        `SEEN column ${width}: ${JSON.stringify({ longest, before, now, dropped, known })}`
+                    );
+                    expect(now).toMatchObject({
+                        key: anchor.key,
+                        lineUnderHeader: true,
+                    });
+                    expect(dropped, 'cards dropped by the drag').toBe(0);
+                }
+                // Back at its first width: the title at the very place it was.
+                expect(
+                    Math.abs(
+                        (await titleAtTop(grid, anchor.key)).fromLine -
+                            before.fromLine
+                    )
+                ).toBeLessThanOrEqual(2);
+            });
+
             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in
             // Settings, the way back to Films brings the same title to the top; the
             // same size, the same spot. Deep in the list, the 12th row

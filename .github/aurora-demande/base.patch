@@ -1,586 +1,408 @@
-diff --git a/tools/aurora-speed/measure-programmes.cjs b/tools/aurora-speed/measure-programmes.cjs
-index 7a1946772..f5371d373 100644
---- a/tools/aurora-speed/measure-programmes.cjs
-+++ b/tools/aurora-speed/measure-programmes.cjs
-@@ -10,19 +10,13 @@
- // AVANT elle, « Préférer le guide importé » éteint (la 3, 25 déc. 2026, 5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3) : trois catégories, une par une, du clic au
- // programme de leurs tuiles à l'écran. Le guide de ce PC est montré tout de suite, sans attendre que le fournisseur dise qu'il n'a rien ; avant, vingt tuiles
- // l'attendaient deux par deux. « liste », « premier », « moitie », « tous » : le milieu des trois.
--// TOUT D'ABORD, l'Accueil où l'app s'ouvre (la 6, 25 déc. 2026, 5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7) : la flèche de la rangée « En direct », trois fois, sur ses
--// 24 favoris inventés (semer-programmes.cjs). Une carte n'est demandée qu'à l'écran : celles que la flèche amène n'ont jamais eu leur programme. Avant, elles
--// l'attendaient deux par deux, 200 ms entre deux départs, même quand ce PC le savait.
--//   « attente »  la plus longue, d'une carte à l'écran à son programme ; le milieu des trois clics ;
--//   « clic »     du clic à la dernière carte écrite, le glissement de la rangée compris.
- // Le témoin : les Réglages ouverts (measure-pages.cjs), que rien de tout cela ne touche.
--//   SPEED_PROVIDER_PORT=<port> [PROGRAMMES_ACCUEIL_SEUL=1] [PROGRAMMES_CATEGORIES_SEULES=1] node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
-+//   SPEED_PROVIDER_PORT=<port> [PROGRAMMES_CATEGORIES_SEULES=1] node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
- // Code 0 : mesuré ; 1 : une étape ratée, dite.
- 'use strict';
- const fs = require('node:fs');
- const {
-     choisirDansLaPage,
--    tournerDansLaPage,
-     reposDansLaPage,
-     descendreDansLaPage,
-     couvrirDansLaPage,
-@@ -57,13 +51,6 @@ const AU_MOINS = 12;
- const CATEGORIES = ['BELGIUM VL', 'FINLAND HD', 'DENMARK HD'];
- /** Moins de tuiles à l'écran avec un programme que cela : rien ne se juge. */
- const AU_MOINS_A_L_ECRAN = 6;
--/** La rangée de l'Accueil : une carte n'a son heure que quand elle a son programme (sinon, le nom de son compte). */
--const RANGEE = T('dashboard-live-favorites-rail-viewport');
--const CARTE_DE_L_ACCUEIL = T('dashboard-live-favorites-rail-card');
--const CLICS = 3;
--/** Moins de cartes neuves que cela à un clic : rien ne se juge. */
--const AU_MOINS_DE_CARTES = 3;
--const DES_CLICS = ['attente', 'clic'];
- const DES_DESCENTES = ['attente', 'arret', 'perdues'];
- const DES_CATEGORIES = ['liste', 'premier', 'moitie', 'tous'];
+diff --git a/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts b/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts
+index defe9f5b9..2bb80303e 100644
+--- a/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts
+@@ -454,133 +454,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
+                 expect(await grid.evaluate((host) => host.scrollTop)).toBe(0);
+             });
  
-@@ -141,28 +128,6 @@ function lireCategorie(lu) {
+-            // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the categories column dragged,
+-            // each pixel dropped the rows kept and drew the page anew (a frame
+-            // of 38 to 69 ms). The cards stretch alone, and the browser holds
+-            // the title at the top: jsdom has no scroll anchoring.
+-            await test.step('the categories column dragged keeps every card, and the title at the top', async () => {
+-                const anchor = await halfHideRow(grid, 4);
+-                // At rest the rows missing join, one by one: until the last.
+-                let known = -1;
+-                await expect
+-                    .poll(
+-                        async () => {
+-                            const before = known;
+-                            known = await grid.locator('mat-card').count();
+-                            return known === before;
+-                        },
+-                        { intervals: [1_000], timeout: 60_000 }
+-                    )
+-                    .toBe(true);
+-                const before = await titleAtTop(grid, anchor.key);
+-                expect(before.key).toBe(anchor.key);
+-
+-                // 40px, on the side where no column of cards comes or goes.
+-                const by = await grid.evaluate((host) => {
+-                    const list = host.querySelector(
+-                        ':scope > .grid-list__grid'
+-                    ) as Element;
+-                    const room = getComputedStyle(list)
+-                        .gridTemplateColumns.split(' ')
+-                        .reduce(
+-                            (sum, px) => sum + Number.parseFloat(px) - 172,
+-                            0
+-                        );
+-                    const dropped = { cards: 0 };
+-                    new MutationObserver((changes) => {
+-                        for (const { removedNodes } of changes) {
+-                            dropped.cards += [...removedNodes].filter(
+-                                ({ nodeName }) => nodeName === 'MAT-CARD'
+-                            ).length;
+-                        }
+-                    }).observe(list, { childList: true });
+-                    Object.assign(window, { droppedCards: dropped });
+-                    return room > 50 ? 40 : -40;
+-                });
+-                const column = page.locator('aside.context-panel--showcase');
+-                const handle = column.locator(':scope > .resize-handle');
+-                for (const [way, width] of [
+-                    [by, 260 + by],
+-                    [-by, 260],
+-                ]) {
+-                    const at = await box(handle);
+-                    const x = Math.round(at.x + at.width / 2);
+-                    const y = Math.round(
+-                        Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
+-                    );
+-                    // Told, not judged here: the longest frame, until the
+-                    // cards are read, once the column is let go.
+-                    await page.evaluate(() => {
+-                        const told = { last: 0, longest: 0, over: false };
+-                        const each = (time: number) => {
+-                            const lasted = told.last ? time - told.last : 0;
+-                            told.longest = Math.max(told.longest, lasted);
+-                            told.last = time;
+-                            if (!told.over) requestAnimationFrame(each);
+-                        };
+-                        requestAnimationFrame(each);
+-                        Object.assign(window, { dragFrames: told });
+-                    });
+-                    await page.mouse.move(x, y);
+-                    await page.mouse.down();
+-                    await page.mouse.move(x + way, y, { steps: 40 });
+-                    await page.mouse.up();
+-                    await expect
+-                        .poll(() =>
+-                            column.evaluate((el) =>
+-                                Number.parseFloat(getComputedStyle(el).width)
+-                            )
+-                        )
+-                        .toBe(width);
+-                    // The cards are read once the drag is over (150 ms), then
+-                    // drawn: well past it.
+-                    await page.evaluate(
+-                        () => new Promise((done) => setTimeout(done, 500))
+-                    );
+-                    const longest = await page.evaluate(() => {
+-                        const { dragFrames } = window as unknown as {
+-                            dragFrames: { longest: number; over: boolean };
+-                        };
+-                        dragFrames.over = true;
+-                        return Math.round(dragFrames.longest);
+-                    });
+-                    await frames(page);
+-                    await page.screenshot({
+-                        path: test
+-                            .info()
+-                            .outputPath(
+-                                way === by
+-                                    ? 'colonne-tiree.png'
+-                                    : 'colonne-ramenee.png'
+-                            ),
+-                    });
+-                    const now = await titleAtTop(grid, anchor.key);
+-                    const dropped = await page.evaluate(
+-                        () =>
+-                            (
+-                                window as unknown as {
+-                                    droppedCards: { cards: number };
+-                                }
+-                            ).droppedCards.cards
+-                    );
+-                    console.log(
+-                        `SEEN column ${width}: ${JSON.stringify({ longest, before, now, dropped, known })}`
+-                    );
+-                    expect(now).toMatchObject({
+-                        key: anchor.key,
+-                        lineUnderHeader: true,
+-                    });
+-                    expect(dropped, 'cards dropped by the drag').toBe(0);
+-                }
+-                // Back at its first width: the title at the very place it was.
+-                expect(
+-                    Math.abs(
+-                        (await titleAtTop(grid, anchor.key)).fromLine -
+-                            before.fromLine
+-                    )
+-                ).toBeLessThanOrEqual(2);
+-            });
+-
+             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in
+             // Settings, the way back to Films brings the same title to the top; the
+             // same size, the same spot. Deep in the list, the 12th row
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index e51c2b683..6650d1523 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -7,7 +7,6 @@ import {
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { TranslatePipe } from '@ngx-translate/core';
+ import { MockPipe } from 'ng-mocks';
+-import { GRID_REST_MS } from './grid-held-rows';
+ import { GridListComponent } from './grid-list.component';
+ import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+ 
+@@ -31,7 +30,7 @@ const LONG = 284;
+ const SHORT = 266;
+ 
+ /** `cuts`: a page cut short takes its offset with it, as a browser's does. */
+-const layout = { columns: 4, width: 600, hidden: false, cuts: false };
++const layout = { columns: 4, hidden: false, cuts: false };
+ /** How many cards were on the page each time a card's height was asked. */
+ let laidOut: number[] = [];
+ 
+@@ -240,7 +239,6 @@ describe('GridListComponent, the rows near the screen', () => {
+ 
+     beforeEach(() => {
+         layout.columns = 4;
+-        layout.width = 600;
+         layout.hidden = false;
+         layout.cuts = false;
+         laidOut = [];
+@@ -258,7 +256,7 @@ describe('GridListComponent, the rows near the screen', () => {
+             if (element.classList?.contains('grid-list__grid')) {
+                 return {
+                     gridTemplateColumns: Array(layout.columns)
+-                        .fill(`${layout.width / layout.columns}px`)
++                        .fill(`${600 / layout.columns}px`)
+                         .join(' '),
+                     gridTemplateRows: rowsOf(element)
+                         .map((row) => `${row.height}px`)
+@@ -379,14 +377,14 @@ describe('GridListComponent, the rows near the screen', () => {
+             requestIdleCallback: (run: () => void) => idle.push(run),
+             cancelIdleCallback: () => undefined,
+         });
+-        /** A frame, then an idle moment, until none is asked for or `each` is done. */
+-        const rest = async (each: () => unknown = () => undefined) => {
++        /** A frame, then an idle moment, until none is asked for. */
++        const rest = async (each: () => void = () => undefined) => {
+             for (let turn = 0; turn < 40; turn++) {
+                 if (!frames.length && !idle.length) return;
+                 for (const run of frames.splice(0)) run(0);
+                 idle.shift()?.();
+                 await render();
+-                if (each() === true) return;
++                each();
+             }
+         };
+         const laidOut = () =>
+@@ -394,9 +392,8 @@ describe('GridListComponent, the rows near the screen', () => {
+                 (each) => !each.classList.contains('grid-card--measured')
+             );
+         let now = 0;
+-        let pace = 1000;
+         const clock = jest.spyOn(performance, 'now');
+-        clock.mockImplementation(() => (now += pace));
++        clock.mockImplementation(() => (now += 1000));
+         try {
+             const list = movies(100, 28_000);
+             await openKnown(list);
+@@ -412,30 +409,6 @@ describe('GridListComponent, the rows near the screen', () => {
+ 
+             let count = shown.length;
+             expect(count).toBeLessThan(45);
+-
+-            // 5-FILMS-COLONNE-TIREE-A-COUP-F6: the column beside them dragged
+-            // while rows still join. Each one had every card laid out and read
+-            // again, at a new width: none joins until the drag is over.
+-            await rest(() => laidOut().length < cards().length);
+-            const there = cards();
+-            const toMeasure = laidOut();
+-            expect(toMeasure.length).toBeLessThan(there.length);
+-            expect(there.length).toBeLessThan(100);
+-            pace = 0;
+-            for (const width of [599, 598, 597]) {
+-                layout.width = width;
+-                FakeResizeObserver.resized();
+-                await render();
+-                await rest(() => true);
+-            }
+-            expect(cards()).toEqual(there);
+-            expect(laidOut()).toEqual(toMeasure);
+-            // Back at its first width, and at rest: they join again.
+-            layout.width = 600;
+-            FakeResizeObserver.resized();
+-            pace = 1000;
+-            await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+-            count = cards().length;
+             await rest(() => {
+                 expect(cards().length - count).toBeLessThanOrEqual(4);
+                 count = cards().length;
+@@ -697,39 +670,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         expect(cards().length % 6).toBe(0);
+     });
+ 
+-    it('leaves the cards alone while the column beside them is dragged', async () => {
+-        await open(movies(300, 33_000));
+-        await readAll();
+-        await scrollTo(OFFSET);
+-        const before = cards();
+-        laidOut = [];
+-
+-        for (let step = 1; step <= 20; step++) {
+-            layout.width = 600 - step;
+-            FakeResizeObserver.resized();
+-            await render();
+-        }
+-
+-        // The lock on the cause: at each pixel the rows kept were dropped,
+-        // every card measured again and the page drawn anew.
+-        expect(laidOut).toEqual([]);
+-        expect(cards()).toEqual(before);
+-
+-        await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
+-        await render();
+-
+-        // Over: they are measured once, and none is built again.
+-        expect(laidOut.length).toBeGreaterThan(0);
+-        expect(cards()).toEqual(before);
+-        expect(host.scrollTop).toBe(OFFSET);
+-        expect(total()).toBe(trueTop(300) - GAP);
+-
+-        // Another number of columns waits for nothing, as before.
+-        layout.columns = 5;
+-        FakeResizeObserver.resized();
+-        expect(cards().length).toBeLessThan(75);
+-    });
+-
+     it('leaves the list where it is when they are asked for down the page', async () => {
+         await open(movies(300, 27_000), false);
+         await scrollTo(OFFSET + 3000);
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 772d807a6..d02770c34 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -31,7 +31,6 @@ import {
+     sameGridRowsLayout,
+     screenGridRows,
+ } from './grid-near-rows';
+-import { GridResizes, gridShape } from './grid-resizes';
+ import {
+     DrawnRows,
+     firstCards,
+@@ -130,7 +129,7 @@ export function createGridRows<T extends object>(
+                 held?.clear();
+                 return firstCards(Math.min(1, count));
+             }
+-            const { columns, gap, gridOffset, viewportHeight } = drawn;
++            const { look, columns, gap, gridOffset, viewportHeight } = drawn;
+             const place = focused();
+             joined();
+             const y = scrollTop() - gridOffset;
+@@ -138,7 +137,7 @@ export function createGridRows<T extends object>(
+                 ? screenGridRows(tops(), y, viewportHeight)
+                 : nearGridRows(tops(), y, viewportHeight, touch);
+             const rows = drawnGridRows(
+-                held?.hold(nearest, items(), gridShape(drawn)) ?? nearest,
++                held?.hold(nearest, items(), look) ?? nearest,
+                 place === null ? null : Math.floor(place / columns),
+                 tops().length - 1
+             );
+@@ -304,8 +303,6 @@ export function createGridRows<T extends object>(
+             if (destroyRef.destroyed || !near()) return;
+             if (held) rest.ask();
+             const before = layout();
+-            // Read for this page, not taken from the last one.
+-            const known = !guessed;
+             const seen = guess() ?? read();
+             if (!seen) return;
+             if (!before) {
+@@ -322,10 +319,7 @@ export function createGridRows<T extends object>(
+                 scrollTop.set(host.scrollTop);
+                 return;
+             }
+-            // Only stretched, too: every title is in its row, and the
+-            // browser's own scroll anchoring holds the one at the top.
+-            const stays = known && gridShape(before) === gridShape(seen);
+-            if (stays || before.look === seen.look) {
++            if (before.look === seen.look) {
+                 layout.set(seen);
+                 scrollTop.set(host.scrollTop);
+                 return;
+@@ -399,21 +393,23 @@ export function createGridRows<T extends object>(
+         // Every card drawn: kept for the day the near rows are asked for.
+         else scrollTop.set(host.scrollTop);
      };
+-    const resizes = new GridResizes(host, rest, measure, () =>
+-        guessed || !near() ? null : layout()
+-    );
++    const resizeObserver =
++        !allowed || typeof ResizeObserver === 'undefined'
++            ? null
++            : new ResizeObserver(() => measure());
+     host.addEventListener('scroll', onScroll, { passive: true });
+     host.addEventListener('focusin', onFocusIn);
+     host.addEventListener('focusout', onFocusOut);
+     destroyRef.onDestroy(() => {
+         rest.stop();
+         cancelPainted?.();
+-        resizes.stop();
++        resizeObserver?.disconnect();
+         host.removeEventListener('scroll', onScroll);
+         host.removeEventListener('focusin', onFocusIn);
+         host.removeEventListener('focusout', onFocusOut);
+     });
+ 
++    let watched: HTMLElement | null = null;
+     afterRenderEffect({
+         read: () => {
+             if (!near()) {
+@@ -425,7 +421,12 @@ export function createGridRows<T extends object>(
+             range();
+             suspended();
+             untracked(noteDrawn);
+-            resizes.watch(gridElement());
++            const grid = gridElement();
++            if (grid && grid !== watched) {
++                watched = grid;
++                resizeObserver?.observe(host);
++                resizeObserver?.observe(grid);
++            }
+             measure();
+             const { defaultView } = page;
+             if (!defaultView || !untracked(layout) || untracked(whole)) return;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index e77e1eaa2..898c0f80f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -291,21 +291,6 @@ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
+     return grid.getBoundingClientRect().top - hostTop + host.scrollTop;
  }
  
--/** Un clic sur la flèche de l'Accueil (tournerDansLaPage). Une carte écrite avant d'arriver à l'écran n'attend pas ; une carte jamais écrite, rien ne se juge. */
--function lireClic(lu) {
--    const erreur = (texte) => ({ erreur: `la rangée de l’Accueil : ${texte}` });
--    if (lu.avant)
--        return erreur(`${lu.avant} cartes déjà là, sans leur programme`);
--    const jamais = lu.cartes.filter((c) => c.venu === null).length;
--    if (jamais)
--        return erreur(
--            `${jamais} cartes sur ${lu.cartes.length} jamais écrites`
--        );
--    if (lu.cartes.length < AU_MOINS_DE_CARTES)
--        return erreur(
--            `${lu.cartes.length} cartes neuves : il en faut ${AU_MOINS_DE_CARTES}`
--        );
--    const plusLongue = (de) => auDixieme(Math.max(...lu.cartes.map(de)));
+-/** What the grid looks like now: the width of its columns, the cards' look. */
+-export function gridLook(
+-    host: HTMLElement,
+-    { gridTemplateColumns }: CSSStyleDeclaration,
+-    cards: Parameters<typeof countColumns>[1]
+-): Pick<GridRowsLayout, 'look' | 'columns'> {
 -    return {
--        attente: plusLongue((c) => Math.max(0, c.venu - c.vue)),
--        clic: plusLongue((c) => Math.max(c.venu, c.vue)),
--        cartes: lu.cartes.length,
+-        look: [
+-            gridTemplateColumns,
+-            ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
+-        ].join('|'),
+-        columns: countColumns(gridTemplateColumns, cards),
 -    };
 -}
 -
  /**
-  * Les chaînes d'une descente que l'autre genre a déjà montrées : leur programme est en mémoire, il vient aussitôt, et rien ne se juge. Quelques-unes portent
-  * le même nom dans deux catégories : une sur cinq au plus.
-@@ -272,29 +237,6 @@ async function choisirLesCategories(page, image) {
-     return resumer(lues, DES_CATEGORIES);
- }
- 
--/** L'Accueil, la rangée « En direct » au milieu de la fenêtre et au repos, puis sa flèche de droite : trois clics, chacun sur des cartes neuves. */
--async function tournerLesFavoris(page) {
--    const rangee = page.locator(RANGEE);
--    await rangee.waitFor({ state: 'visible', timeout: 30000 });
--    await rangee.evaluate((e) => e.scrollIntoView({ block: 'center' }));
--    await pause(1500);
--    const lus = [];
--    for (let n = 1; n <= CLICS; n++)
--        lus.push(
--            lireClic(
--                await rangee
--                    .locator('.rail__chev--right')
--                    .evaluate(tournerDansLaPage, {
--                        carte: CARTE_DE_L_ACCUEIL,
--                        titre: '.rail__channel-time',
--                        calme: 1500,
--                        max: 15000,
--                    })
--            )
--        );
--    return resumer(lus, DES_CLICS);
--}
--
- async function etapes(page, sortie, noter) {
-     const { arreterLesFlux, attendreLeCalme } = require('./chaine-flux.cjs');
-     const flux = await arreterLesFlux(page);
-@@ -315,11 +257,8 @@ async function etapes(page, sortie, noter) {
-         await image(`${nom}-fin`);
-         noter({ ecran: `direct-${nom}-programme`, ...resumer(descentes) });
-     };
--    noter({ ecran: 'accueil-en-cours', ...(await tournerLesFavoris(page)) });
--    await image('accueil');
-     const periode = milieu(ecarts(await page.evaluate(reposDansLaPage)));
-     noter(await ouvrirLesReglages(page));
--    if (process.env.PROGRAMMES_ACCUEIL_SEUL === '1') return null;
-     await preferer(page, false);
-     await ouvrirDirect(page);
-     // Les programmes de la première page, avant le premier clic mesuré.
-@@ -439,16 +378,12 @@ async function mesurer(port, sortie, sansAnimations) {
- module.exports = {
-     AU_MOINS,
-     AU_MOINS_A_L_ECRAN,
--    AU_MOINS_DE_CARTES,
-     DES_CATEGORIES,
--    DES_CLICS,
-     DESCENTES,
-     dejaVues,
-     lireCategorie,
--    lireClic,
-     lireDescente,
-     resumer,
--    tournerLesFavoris,
- };
- 
- if (require.main === module) {
-diff --git a/tools/aurora-speed/measure-programmes.test.cjs b/tools/aurora-speed/measure-programmes.test.cjs
-index ff3f17fed..9517c57d9 100644
---- a/tools/aurora-speed/measure-programmes.test.cjs
-+++ b/tools/aurora-speed/measure-programmes.test.cjs
-@@ -6,17 +6,13 @@ const test = require('node:test');
- const {
-     AU_MOINS,
-     AU_MOINS_A_L_ECRAN,
--    AU_MOINS_DE_CARTES,
-     DES_CATEGORIES,
--    DES_CLICS,
-     DESCENTES,
-     dejaVues,
-     lireCategorie,
--    lireClic,
-     lireDescente,
-     resumer,
- } = require('./measure-programmes.cjs');
--const { tournerDansLaPage } = require('./programmes-dans-la-page.cjs');
- const { servir } = require('./defile-serveur.cjs');
- 
- const PERIODE = 16;
-@@ -130,111 +126,6 @@ test('le verrou lit le milieu des trois catégories', () => {
-     assert.equal(lu.attente, undefined);
- });
- 
--/** L'Accueil en faux : `a(ms)` dit le texte d'une carte à tant de ms du clic ; une image toutes les 16 ms, chaque carte à l'écran dès le clic. */
--async function tourner(t, textes) {
--    let ici = 0;
--    let depuis = null;
--    let voir = null;
--    t.mock.method(performance, 'now', () => ici);
--    globalThis.requestAnimationFrame = (image) => {
--        setImmediate(() => {
--            ici += 16;
--            image();
--        });
--    };
--    globalThis.IntersectionObserver = function (vues) {
--        voir = vues;
--        return { observe: () => null, disconnect: () => null };
--    };
--    t.after(() => {
--        delete globalThis.requestAnimationFrame;
--        delete globalThis.IntersectionObserver;
--    });
--    const cartes = textes.map((a) => ({
--        isConnected: true,
--        querySelector: () => ({
--            textContent: depuis === null ? '' : a(ici - depuis),
--        }),
--    }));
--    const fleche = {
--        parentElement: { querySelectorAll: () => cartes },
--        click() {
--            depuis = ici;
--            voir(
--                cartes.map((target) => ({
--                    target,
--                    isIntersecting: true,
--                    intersectionRatio: 1,
--                    time: ici,
--                }))
--            );
--        },
--    };
--    return tournerDansLaPage(fleche, {
--        carte: 'carte',
--        titre: 'heure',
--        calme: 500,
--        max: 5000,
--    });
--}
--
--test('la flèche de l’Accueil : un programme remplacé par celui du fournisseur n’est pas une attente ; effacé puis réécrit, si', async (t) => {
--    const { avant, cartes } = await tourner(t, [
--        (ms) => (ms < 400 ? '20:00' : '20:30'),
--        (ms) => (ms > 100 && ms < 300 ? '' : '20:00'),
--        () => '',
--    ]);
--    assert.equal(avant, 0);
--    assert.deepEqual(cartes, [
--        { vue: 0, venu: 16 },
--        { vue: 0, venu: 304 },
--        { vue: 0, venu: null },
--    ]);
--});
--
--/** La flèche de l'Accueil : une carte arrive toutes les 100 ms ; `venu(vue, i)` dit quand son programme s'écrit. */
--const clic = (n, venu, avant = 0) =>
--    lireClic({
--        avant,
--        cartes: Array.from({ length: n }, (_, i) => {
--            const vue = 100 + i * 100;
--            return { vue, venu: venu(vue, i) };
--        }),
--    });
--
--test('la flèche de l’Accueil : l’attente de la carte qui attend le plus, puis du clic à la dernière écrite', () => {
--    // Le guide du PC, d'un coup ; puis, comme avant, une carte toutes les 200 ms ; puis écrites avant d'arriver à l'écran.
--    assert.deepEqual(
--        clic(4, (vue) => vue + 16),
--        { attente: 16, clic: 416, cartes: 4 }
--    );
--    assert.deepEqual(
--        clic(4, (_, i) => 120 + i * 200),
--        { attente: 320, clic: 720, cartes: 4 }
--    );
--    assert.deepEqual(
--        clic(4, () => 90),
--        { attente: 0, clic: 400, cartes: 4 }
--    );
--});
--
--test('la flèche de l’Accueil : une carte jamais écrite, trop peu de cartes, ou déjà là sans programme, et rien ne se juge', () => {
--    const bon = clic(AU_MOINS_DE_CARTES, (vue) => vue);
--    assert.equal(bon.erreur, undefined);
--    const ratees = [
--        [clic(4, (vue, i) => (i === 3 ? null : vue)), /1 cartes sur 4 jamais/],
--        [clic(AU_MOINS_DE_CARTES - 1, (vue) => vue), /2 cartes neuves/],
--        [clic(4, (vue) => vue, 2), /2 cartes déjà là/],
--    ];
--    for (const [ratee, dite] of ratees) {
--        assert.match(ratee.erreur, dite);
--        assert.equal(
--            resumer([bon, ratee, bon], DES_CLICS).erreur,
--            ratee.erreur
--        );
--    }
--});
--
- test('des chaînes déjà montrées par l’autre genre : au-delà d’une sur cinq, rien ne se juge', () => {
-     const noms = ['VTM', 'EEN', 'CANVAS', 'KETNET', 'EUROSPORT 1'];
-     assert.equal(dejaVues(noms, new Set(['EUROSPORT 1', 'TF1'])), '');
-diff --git a/tools/aurora-speed/programmes-dans-la-page.cjs b/tools/aurora-speed/programmes-dans-la-page.cjs
-index e1dbb539d..e4ab22cce 100644
---- a/tools/aurora-speed/programmes-dans-la-page.cjs
-+++ b/tools/aurora-speed/programmes-dans-la-page.cjs
-@@ -243,78 +243,8 @@ function choisirDansLaPage(ligne, { carte, titre, nom, calme, max }) {
-     });
- }
- 
--/**
-- * La 6, 25 déc. 2026 (5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7) — la flèche d'une rangée de l'Accueil cliquée (`fleche`), et, image par image depuis ce clic, pour
-- * chaque carte qui n'avait pas encore son programme : l'heure où elle arrive à l'écran (à moitié vue), celle où elle n'est plus vide (effacé, il est à réécrire). Finie après
-- * `calme` ms sans rien de neuf, `max` au plus. Rend celles qui sont à l'écran à la fin ; `avant` : celles qui l'étaient déjà avant le clic, sans programme.
-- */
--function tournerDansLaPage(fleche, { carte, titre, calme, max }) {
--    const rangee = fleche.parentElement;
--    const texte = (e) => (e.querySelector(titre)?.textContent ?? '').trim();
--    const suivies = new Map(
--        [...rangee.querySelectorAll(carte)]
--            .filter((e) => !texte(e))
--            .map((e) => [e, { la: false, vue: null, ecrit: '', venu: null }])
--    );
--    let depart = null;
--    let dernier = 0;
--    const yeux = new IntersectionObserver(
--        (entrees) => {
--            for (const x of entrees) {
--                const s = suivies.get(x.target);
--                const la = x.isIntersecting && x.intersectionRatio >= 0.5;
--                if (la === s.la) continue;
--                s.la = la;
--                if (depart === null) continue;
--                dernier = x.time - depart;
--                if (la) s.vue ??= dernier;
--            }
--        },
--        { root: rangee, threshold: 0.5 }
--    );
--    for (const e of suivies.keys()) yeux.observe(e);
--    return new Promise((fin) => {
--        const tour = () => {
--            const ici = performance.now() - depart;
--            for (const [e, s] of suivies) {
--                const ecrit = texte(e);
--                if (ecrit === s.ecrit) continue;
--                // Remplacé par celui du fournisseur : la carte n'est pas restée vide, son attente était finie.
--                if (!s.ecrit) s.venu = ici;
--                s.ecrit = ecrit;
--                dernier = ici;
--            }
--            if (ici < max && ici - dernier < calme)
--                return void requestAnimationFrame(tour);
--            yeux.disconnect();
--            fin({
--                avant,
--                cartes: [...suivies]
--                    .filter(([e, s]) => s.la && e.isConnected)
--                    .map(([, s]) => ({
--                        vue: s.vue,
--                        venu: s.ecrit ? s.venu : null,
--                    })),
--            });
--        };
--        let avant = 0;
--        // Deux images : IntersectionObserver a dit d'abord celles qui sont déjà là.
--        requestAnimationFrame(() =>
--            requestAnimationFrame(() =>
--                setTimeout(() => {
--                    avant = [...suivies.values()].filter((s) => s.la).length;
--                    depart = performance.now();
--                    fleche.click();
--                    requestAnimationFrame(tour);
--                }, 50)
--            )
--        );
--    });
--}
--
- module.exports = {
-     choisirDansLaPage,
--    tournerDansLaPage,
-     reposDansLaPage,
-     descendreDansLaPage,
-     couvrirDansLaPage,
-diff --git a/tools/aurora-speed/semer-programmes.cjs b/tools/aurora-speed/semer-programmes.cjs
-index a0616dde8..0c0528363 100644
---- a/tools/aurora-speed/semer-programmes.cjs
-+++ b/tools/aurora-speed/semer-programmes.cjs
-@@ -3,8 +3,6 @@
- // change during a pass. The copy itself holds none: without them no channel of Direct would have a programme to show, and nothing to measure.
- // NO SOURCE ADDRESS, on purpose: at start-up the app removes a guide whose address is not in its settings, and an address in the settings would be
- // downloaded during the measure. pass.sh runs it just before the exe opens (SPEED_BEFORE_EXE); mirror-profile.cjs brings the true copy back after.
--// AND 24 FAVORITES (window 6, 25 Dec 2026, 5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7): the Home's row « En direct » is turned on them, so each must be a channel with
--// a guide number of its own, that no other gesture of the part shows (its programme would already be in memory). They replace the copy's live favorites.
- //   node semer-programmes.cjs <profile>      0 written; 1 refused, nothing written; 2 usage
- 'use strict';
- const fs = require('node:fs');
-@@ -13,11 +11,6 @@ const HOUR = 3600000;
- /** Where each programme starts, in hours from now; each lasts three. */
- const STARTS = [-4, -1, 2, 5];
- const LASTS = 3;
--/** As many as the Home's row shows (RAIL_ITEM_LIMIT, dashboard-rail.utils.ts): BELGIQUE HD and BELGIUM WL, French titles. */
--const FAVORITES = 24;
--const FAVORITES_FROM = 'BELGI';
--/** One of measure-programmes.cjs's CATEGORIES. */
--const NEVER_FROM = 'BELGIUM VL';
- 
- /** A copy made to measure or to test, never Hugo's data nor the reference copy, never one plugged on his online backup. */
- function refusal(profile) {
-@@ -28,46 +21,7 @@ function refusal(profile) {
-     return '';
- }
- 
--/** One channel per guide number that only these categories have ('' : any category), in the order of the list. */
--function chooseFavorites(db, category) {
--    const chosen = db
--        .prepare(
--            `SELECT min(x.id) AS id, x.xtream_id AS number, x.title, c.playlist_id AS playlist
--             FROM content x JOIN categories c ON c.id = x.category_id
--             WHERE x.type = 'live' AND trim(coalesce(x.epg_channel_id, '')) <> ''
--             GROUP BY lower(trim(x.epg_channel_id))
--             HAVING sum(instr(c.name, ?) = 0 OR instr(c.name, ?) > 0) = 0
--             ORDER BY 1 LIMIT ?`
--        )
--        .all(category, NEVER_FROM, FAVORITES);
--    if (chosen.length < FAVORITES)
--        throw new Error(
--            `REFUS : ${chosen.length} chaînes à mettre en favori dans « ${category} », il en faut ${FAVORITES}`
--        );
--    return chosen;
--}
--
--function sowFavorites(db, chosen, now) {
--    db.exec("DELETE FROM favorites WHERE type = 'live'");
--    const favorite = db.prepare(
--        "INSERT INTO favorites (content_id, playlist_id, xtream_id, type, title, added_at, position) VALUES (?, ?, ?, 'live', ?, ?, 0)"
--    );
--    // The Home puts the last one added first: a second between two keeps the order of the list. Written as SQLite writes them.
--    chosen.forEach(({ id, playlist, number, title }, i) =>
--        favorite.run(
--            id,
--            playlist,
--            number,
--            title,
--            new Date(now - i * 1000)
--                .toISOString()
--                .slice(0, 19)
--                .replace('T', ' ')
--        )
--    );
--}
--
--function sow(profile, now = Date.now(), category = FAVORITES_FROM) {
-+function sow(profile, now = Date.now()) {
-     const refused = refusal(profile);
-     if (refused) throw new Error(`REFUS : ${refused}`);
-     const { DatabaseSync } = require('node:sqlite');
-@@ -90,7 +44,6 @@ function sow(profile, now = Date.now(), category = FAVORITES_FROM) {
-             throw new Error(
-                 'REFUS : aucune chaîne du Direct n’a de numéro de guide'
-             );
--        const chosen = chooseFavorites(db, category);
-         const channel = db.prepare(
-             "INSERT INTO epg_channels (id, display_name, source_url, updated_at) VALUES (?, ?, '', ?)"
-         );
-@@ -112,13 +65,11 @@ function sow(profile, now = Date.now(), category = FAVORITES_FROM) {
-                 )
-             );
-         });
--        sowFavorites(db, chosen, now);
-         db.exec('COMMIT');
-         db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-         return {
-             chaines: numbers.length,
-             programmes: numbers.length * STARTS.length,
--            favoris: chosen.length,
-         };
-     } finally {
-         db.close();
-@@ -134,9 +85,9 @@ if (require.main === module) {
-         process.exit(2);
-     }
-     try {
--        const { chaines, programmes, favoris } = sow(profile);
-+        const { chaines, programmes } = sow(profile);
-         console.log(
--            `semé : ${programmes} émissions inventées sur ${chaines} numéros de guide, ${favoris} chaînes en favori`
-+            `semé : ${programmes} émissions inventées sur ${chaines} numéros de guide`
-         );
-     } catch (e) {
-         console.error(e.message);
-diff --git a/tools/aurora-speed/semer-programmes.test.cjs b/tools/aurora-speed/semer-programmes.test.cjs
-index 63681bf19..42ddf6967 100644
---- a/tools/aurora-speed/semer-programmes.test.cjs
-+++ b/tools/aurora-speed/semer-programmes.test.cjs
-@@ -1,6 +1,5 @@
- // node --test semer-programmes.test.cjs (window 2, 24 Dec 2026) — the made-up guide of the part « programmes », on a small base in the temporary folder: every
- // guide number of a live channel has a programme on air, far from both its ends, no address to download; a copy that is not a measure's is refused.
--// Window 6, 25 Dec 2026: and the Home's 24 favorites, one per guide number, that no other category shows.
- 'use strict';
- const assert = require('node:assert/strict');
- const fs = require('node:fs');
-@@ -30,51 +29,27 @@ function copyNamed(t, name) {
-         return db;
-     };
-     const db = open();
--    db.exec(`CREATE TABLE categories (id INTEGER PRIMARY KEY, playlist_id TEXT NOT NULL, name TEXT NOT NULL);
--        CREATE TABLE content (id INTEGER PRIMARY KEY, type TEXT, epg_channel_id TEXT, title TEXT NOT NULL DEFAULT 'x', xtream_id INTEGER, category_id INTEGER DEFAULT 1);
--        CREATE TABLE favorites (id INTEGER PRIMARY KEY AUTOINCREMENT, content_id INTEGER, playlist_id TEXT NOT NULL, xtream_id INTEGER NOT NULL,
--            type TEXT NOT NULL, title TEXT NOT NULL, added_at TEXT DEFAULT CURRENT_TIMESTAMP, position INTEGER DEFAULT 0, UNIQUE (playlist_id, type, xtream_id));
--        INSERT INTO categories VALUES (1, 'compte', '|EU| FRANCE HD'), (2, 'compte', '|EU| BELGIQUE HD'),
--            (3, 'compte', '|EU| BELGIUM VL');
--        INSERT INTO favorites (playlist_id, xtream_id, type, title) VALUES ('compte', 101, 'live', 'Un vrai favori'), ('compte', 7, 'movie', 'Un film');
-+    db.exec(`CREATE TABLE content (id INTEGER PRIMARY KEY, type TEXT, epg_channel_id TEXT);
-         CREATE TABLE epg_channels (id TEXT PRIMARY KEY, display_name TEXT NOT NULL, source_url TEXT NOT NULL, updated_at TEXT);
-         CREATE TABLE epg_programs (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id TEXT NOT NULL REFERENCES epg_channels(id), start TEXT NOT NULL,
-             stop TEXT NOT NULL, title TEXT NOT NULL, description TEXT, category TEXT, source_url TEXT);
-         INSERT INTO content (type, epg_channel_id) VALUES ('live', 'TF1.fr'), ('live', ' tf1.FR '), ('live', 'Arte.fr'), ('live', ''), ('live', NULL),
--            ('movie', 'Film.fr');
--        UPDATE content SET xtream_id = id;`);
--    // « BELGIQUE HD » : a channel without a number, two whose number is also in another category, then 25 numbers, the first of them on two channels.
--    const belgian = db.prepare(
--        "INSERT INTO content (type, epg_channel_id, title, xtream_id, category_id) VALUES ('live', ?, ?, ?, ?)"
--    );
--    belgian.run('', 'BE - Sans guide', 100, 2);
--    belgian.run('Een.be', 'BE - EEN UHD', 201, 2);
--    belgian.run('tf1.fr', 'BE - TF1 HD', 202, 2);
--    for (let i = 1; i <= 25; i++) {
--        belgian.run(`Be${i}.be`, `BE - Chaîne ${i}`, 100 + i, 2);
--        if (i === 1) belgian.run(' be1.BE ', 'BE - Chaîne 1 bis', 200, 2);
--    }
--    belgian.run('een.be', 'BE - EEN HD', 203, 3);
-+            ('movie', 'Film.fr');`);
-     db.close();
-     return { profile, open };
- }
- 
- test('chaque numéro de guide du Direct a une émission en ce moment, loin de ses deux bouts, et aucune adresse', (t) => {
-     const { profile, open } = copyNamed(t, 'profil-mesure-speed-f2');
--    assert.deepEqual(sow(profile, NOW), {
--        chaines: 28,
--        programmes: 112,
--        favoris: 24,
--    });
-+    assert.deepEqual(sow(profile, NOW), { chaines: 2, programmes: 8 });
-     const db = open();
-     const air = db
-         .prepare(
-             'SELECT lower(channel_id) AS id, start, stop FROM epg_programs WHERE start <= ?1 AND stop > ?1 ORDER BY 1'
-         )
-         .all(new Date(NOW).toISOString());
--    assert.equal(air.length, 28);
-     assert.deepEqual(
--        air.map((p) => p.id).filter((id) => !id.endsWith('.be')),
-+        air.map((p) => p.id),
-         ['arte.fr', 'tf1.fr']
-     );
-     for (const p of air) {
-@@ -89,58 +64,6 @@ test('chaque numéro de guide du Direct a une émission en ce moment, loin de se
-     assert.equal(addresses, 0);
- });
- 
--/** The live favorites as the Home reads them: the last one added first. */
--const liveFavorites = (db) =>
--    db
--        .prepare(
--            `SELECT f.title, f.playlist_id AS playlist, f.position, x.title AS channel, x.xtream_id = f.xtream_id AS same
--             FROM favorites f LEFT JOIN content x ON x.id = f.content_id WHERE f.type = 'live' ORDER BY f.added_at DESC`
--        )
--        .all();
--
--test('les 24 favoris de l’Accueil : une chaîne par numéro qu’aucune autre catégorie n’a, à la place de ceux de la copie ; le film reste', (t) => {
--    const { profile, open } = copyNamed(t, 'profil-mesure-speed-f2');
--    sow(profile, NOW);
--    const db = open();
--    assert.deepEqual(
--        liveFavorites(db).map((f) => ({ ...f })),
--        Array.from({ length: 24 }, (_, i) => ({
--            title: `BE - Chaîne ${i + 1}`,
--            playlist: 'compte',
--            position: 0,
--            channel: `BE - Chaîne ${i + 1}`,
--            same: 1,
--        }))
--    );
--    assert.deepEqual(
--        db
--            .prepare("SELECT title FROM favorites WHERE type <> 'live'")
--            .all()
--            .map((f) => f.title),
--        ['Un film']
--    );
--});
--
--test('les 24 favoris, de n’importe quelle catégorie (le faux portail) ; trop peu de chaînes dans la sienne : refusé, rien d’écrit', (t) => {
--    const any = copyNamed(t, 'profil-essai-accueil');
--    assert.equal(sow(any.profile, NOW, '').favoris, 24);
--    assert.equal(liveFavorites(any.open())[1].playlist, 'compte');
--    const { profile, open } = copyNamed(t, 'profil-mesure-speed-f2');
--    assert.throws(
--        () => sow(profile, NOW, 'FRANCE HD'),
--        /1 chaînes à mettre en favori dans « FRANCE HD », il en faut 24/
--    );
--    const db = open();
--    assert.deepEqual(
--        liveFavorites(db).map((f) => f.title),
--        ['Un vrai favori']
--    );
--    assert.equal(
--        db.prepare('SELECT count(*) AS n FROM epg_programs').get().n,
--        0
--    );
--});
--
- test('refusé, rien d’écrit : un guide déjà là, une copie qui n’est pas une mesure, une copie branchée à la sauvegarde', (t) => {
-     const { profile, open } = copyNamed(t, 'profil-mesure-speed-f2');
-     sow(profile, NOW);
-@@ -150,7 +73,7 @@ test('refusé, rien d’écrit : un guide déjà là, une copie qui n’est pas
-     const db = open();
-     assert.equal(
-         db.prepare('SELECT count(*) AS n FROM epg_programs').get().n,
--        112
-+        8
-     );
-     assert.throws(
-         () => sow(copyNamed(t, 'profil-copie').profile, NOW),
+  * The grid as drawn, and the height of each of its rows (the spacers' too),
+  * read once from its computed style: a hovered card is lifted, its row is
+@@ -324,7 +309,11 @@ export function readGridRows(
+     const line = gridTopLine(host);
+     return {
+         layout: {
+-            ...gridLook(host, style, cards),
++            look: [
++                style.gridTemplateColumns,
++                ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
++            ].join('|'),
++            columns: countColumns(style.gridTemplateColumns, cards),
+             gap: Number.parseFloat(style.rowGap) || 0,
+             gridOffset: gridOffsetIn(host, grid),
+             viewportHeight:

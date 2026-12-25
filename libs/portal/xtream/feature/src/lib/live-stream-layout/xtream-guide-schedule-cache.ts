@@ -103,10 +103,15 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     /**
      * What these are expected to answer, known otherwise: `last` shows it, and
      * each is asked all the same. One answered meanwhile keeps its own, even
-     * once it is old. Of the others, nothing foreseen is kept.
+     * once it is old. Of the others, nothing foreseen is kept, unless these
+     * come on top of them.
      */
-    foresee(ids: readonly string[], values: ReadonlyMap<string, T>): void {
-        const foreseen = new Map<string, T>();
+    foresee(
+        ids: readonly string[],
+        values: ReadonlyMap<string, T>,
+        onTop = false
+    ): void {
+        const foreseen = new Map<string, T>(onTop ? this.foreseen : []);
         for (const id of ids) {
             if (this.peek(id) !== undefined) continue;
             const value = values.get(id) ?? this.foreseen.get(id);

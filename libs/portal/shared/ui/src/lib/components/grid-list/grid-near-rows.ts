@@ -291,6 +291,21 @@ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
     return grid.getBoundingClientRect().top - hostTop + host.scrollTop;
 }
 
+/** What the grid looks like now: the width of its columns, the cards' look. */
+export function gridLook(
+    host: HTMLElement,
+    { gridTemplateColumns }: CSSStyleDeclaration,
+    cards: Parameters<typeof countColumns>[1]
+): Pick<GridRowsLayout, 'look' | 'columns'> {
+    return {
+        look: [
+            gridTemplateColumns,
+            ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
+        ].join('|'),
+        columns: countColumns(gridTemplateColumns, cards),
+    };
+}
+
 /**
  * The grid as drawn, and the height of each of its rows (the spacers' too),
  * read once from its computed style: a hovered card is lifted, its row is
@@ -309,11 +324,7 @@ export function readGridRows(
     const line = gridTopLine(host);
     return {
         layout: {
-            look: [
-                style.gridTemplateColumns,
-                ...LOOK_CLASSES.filter((name) => host.classList.contains(name)),
-            ].join('|'),
-            columns: countColumns(style.gridTemplateColumns, cards),
+            ...gridLook(host, style, cards),
             gap: Number.parseFloat(style.rowGap) || 0,
             gridOffset: gridOffsetIn(host, grid),
             viewportHeight:
