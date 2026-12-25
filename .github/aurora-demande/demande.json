@@ -1,26 +1,23 @@
 {
- "source": "dcbaf08cbc9ab2eb3ef9e562ccdedbc640f4e577",
+ "source": "450fd49a134f1e7a80e7b87ccded2acc1d22040e",
  "lots": [
   "commit",
-  "catalog-revision.spec.ts",
-  "preuve.json"
+  "run-speed-locks.test.cjs",
+  "check-speed-locks.test.mjs"
  ],
  "base": "76633c9e5ebfda70aa1b9d02172cf89bc6f98a18",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-hors-sonde.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/workers/catalog-revision.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "tools/aurora-speed/hors-accueil-ceilings-f4.json",
+   "tools/aurora-speed/measure.cjs"
+  ]
  }
 }
