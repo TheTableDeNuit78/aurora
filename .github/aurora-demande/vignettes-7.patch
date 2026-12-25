@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index c613199..dbd6464 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -516,7 +516,7 @@
+                         type="button"
+                         class="hero__pause"
+                         [class.hero__pause--waiting]="
+-                            thumbnails.all().length < 2
++                            !canRotate()
+                         "
+                         data-test-id="dashboard-hero-pause"
+                         [attr.aria-pressed]="userPaused()"

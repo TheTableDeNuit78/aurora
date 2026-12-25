@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+index 43bbbdd..0e66e00 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+@@ -87,7 +87,7 @@ export function dashboardHeroThumbnailRow(
+     }
+     const ahead: DashboardHeroTitleAhead[] = [];
+     for (const place of waiting) {
+-        const title = aheadOf(places[place]);
++        const title = null as ReturnType<typeof aheadOf>;
+         if (title) {
+             ahead.push({ place, ...title });
+         }

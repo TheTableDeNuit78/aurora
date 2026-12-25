@@ -1,336 +1,223 @@
 {
- "source": "a03c723934f742e8c44d1c04850a7e070f564598",
+ "source": "131a6e2f52c042b23e1df1c24137b1cd3c856bb3",
  "lots": [
   "commit",
-  "guide-lu-avant.json",
+  "vignettes.json",
   "ecrans.json"
  ],
  "base": "ee832c9f3ca316578649ca5e38fc24c3d521e8d1",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-legibility.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/epg-global-toggle.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-sheet-return.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
-   "sorte": "web",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-new-rows.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
    "sorte": "web",
    "telephone": true,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3
+   "e2e": "apps/web-e2e/src/aurora-telephone-accueil.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-mini-pc.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3
+   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
+   "sorte": "web",
+   "telephone": true,
+   "machine": 1
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.stale-short-epg.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-server-mirrors.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-vod-playback-source.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-tmdb-episode-metadata.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-visible-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-read-with-one-retry.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-vod-watch-filter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-cleared-toast.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-vignette.directive.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-empty.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg-clock.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-title.utils.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-new-titles-link.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-playing-streams-entry.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-countries.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen-badge.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-seen.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeletons.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-recently-added-reload.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-skeleton-grace.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-title-display.util.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/rails-source-text.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
   ],
   "fausses": [
    {
-    "id": "guide-lu-avant-1",
+    "id": "vignettes-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
     ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "la cause : le Guide s’ouvre vide, ce que ce PC sait n’est pas gardé"
+    "tombe": "opened again, shows its first title at once on the image the last visit drew, decoding it no more",
+    "dit": "la cause : une vignette attend de nouveau que la grande image de son titre soit décodée"
    },
    {
-    "id": "guide-lu-avant-2",
+    "id": "vignettes-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
     ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "les émissions d’un autre compte montrées"
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le bouton refait à chaque image arrivée : la vignette clignote"
    },
    {
-    "id": "guide-lu-avant-3",
+    "id": "vignettes-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
     ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "ce qui est déjà su, relu à chaque chaîne"
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le clic sur une vignette dont l’image se décode encore est perdu"
    },
    {
-    "id": "guide-lu-avant-4",
+    "id": "vignettes-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
     ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "une lecture de plus, le Guide déjà ouvert"
+    "tombe": "keeps in the thumbnails’ row the place of each title whose image is on its way",
+    "dit": "la grande image d’un fournisseur mise dans la page avant d’être décodée (#11)"
    },
    {
-    "id": "guide-lu-avant-5",
+    "id": "vignettes-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
     ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "la 2e cause : les lignes refaites au clic"
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "un autre clic n’annule plus celui qui attend : la vitrine change toute seule"
    },
    {
-    "id": "guide-lu-avant-6",
+    "id": "vignettes-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
     ],
-    "tombe": "reuses an empty schedule briefly and requests it again after expiry",
-    "dit": "la réponse du fournisseur cachée par celle de ce PC"
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le lecteur d’écran entend « 1 sur 1 », puis un autre compte à chaque image"
    },
    {
-    "id": "guide-lu-avant-7",
+    "id": "vignettes-7",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
     ],
-    "tombe": "names the channels this PC answers for only while the imported guide comes first",
-    "dit": "le guide relié à la main oublié : le mauvais programme un instant"
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "le bouton pause arrive encore après les vignettes"
    },
    {
-    "id": "guide-lu-avant-8",
+    "id": "vignettes-8",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
     ],
-    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
-    "dit": "au téléphone, une lecture pour un Guide qui n’existe pas"
-   },
-   {
-    "id": "guide-lu-avant-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
-    ],
-    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
-    "dit": "derrière le mini-lecteur, une lecture que personne ne verra"
-   },
-   {
-    "id": "guide-lu-avant-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
-    ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "les lignes figées du Guide gardé lues à la place des vraies : une autre catégorie, rien de su"
-   },
-   {
-    "id": "guide-lu-avant-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
-    ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "les versions de 21 850 chaînes regroupées à chaque chaîne ouverte (la 6)"
-   },
-   {
-    "id": "guide-lu-avant-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
-    ],
-    "tombe": "reuses an empty schedule briefly and requests it again after expiry",
-    "dit": "une réponse arrivée pendant la lecture, cachée une fois vieille (la 6)"
-   },
-   {
-    "id": "guide-lu-avant-13",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
-    ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "une autre chaîne ne relance plus la lecture (la 6)"
-   },
-   {
-    "id": "guide-lu-avant-14",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
-    ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "une autre catégorie ne relance plus la lecture (la 6)"
-   },
-   {
-    "id": "guide-lu-avant-15",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
-    ],
-    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
-    "dit": "le décalage d’heure oublié : des émissions manquent en début de journée (la 6)"
+    "tombe": "draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then",
+    "dit": "un clic sur une vignette dont l’image se décode encore ne se voit pas"
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-thumbnails.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index c613199..b32efce 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -549,7 +549,7 @@
+                 >
+                     <!-- One button from the title's image known to its
+                          slide shown: made again, it would blink. -->
+-                    @for (thumbnail of thumbnails.all(); track thumbnail.id) {
++                    @for (thumbnail of thumbnails.all(); track thumbnail) {
+                         <button
+                             type="button"
+                             class="hero__dot"

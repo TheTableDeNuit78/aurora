@@ -39,7 +39,10 @@ import {
     searchXtreamGuide,
     type XtreamGuideSearch,
 } from './xtream-guide-programme-search';
-import { xtreamGuideRows } from './xtream-guide-scope-rows';
+import {
+    sameXtreamGuideRows,
+    xtreamGuideScopeRows,
+} from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
     scheduleKey,
@@ -47,6 +50,7 @@ import {
 import {
     xtreamCategoryKey as categoryKey,
     sameXtreamChannelCopy,
+    xtreamRowsByStreamId,
     XtreamLiveChannelItem,
     XtreamLiveChannelNavigationService,
 } from './xtream-live-channel-navigation.service';
@@ -177,12 +181,9 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 : ALL,
     });
 
-    private readonly liveRows = xtreamGuideRows(
-        this.scopeId,
-        this.items,
-        this.favorites,
-        this.store
-    );
+    private readonly liveRows = computed(() => this.rowsOfScope(), {
+        equal: sameXtreamGuideRows,
+    });
     /**
      * 5-GUIDE-ROUVRIR-PLEIN-F5: once closed, those it opens on next (`close`).
      * A guide kept built reads them, and would have them all worked out again
@@ -196,6 +197,25 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         computation: (rows, previous) =>
             rows ?? previous?.value ?? new Map<string, XtreamLiveChannelItem>(),
     });
+
+    private rowsOfScope(): Map<string, XtreamLiveChannelItem> {
+        const scope = this.scopeId();
+        const items = this.items();
+        if (scope === FAVORITES) {
+            const favorites = this.favorites();
+            return xtreamRowsByStreamId(
+                items.filter((item) => favorites.get(item.xtream_id) === item)
+            );
+        }
+        // As Direct's tiles (C87 A, ideas 3 and 44). The favorites, above,
+        // stay as they are, as the Favorites screen keeps them.
+        return xtreamGuideScopeRows(
+            scope,
+            this.items(),
+            this.store.getCategoriesBySelectedType(),
+            this.store.liveLines()
+        );
+    }
 
     private readonly scopedItems = computed(() => [
         ...this.scopedRows().values(),
@@ -225,12 +245,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     isChannelVisible = (epgKey: string) =>
         this.items().some((item) => channelEpgKey(item) === epgKey);
     readonly livePlayback = computed(() => this.playback().live);
-    /** What a closed guide would open on: another, and it reads ahead again. */
-    readonly opensOn = computed(() => {
-        const { item } = this.playback();
-        const category = categoryKey(this.store.selectedCategoryId());
-        return `${category}|${item ? channelEpgKey(item) : ''}`;
-    });
     readonly closeOnPlaybackConfirmation = true;
     readonly playingItem = computed(() => {
         const item = this.playback().item;
@@ -338,19 +352,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.schedules.open();
         this.session.set(new AbortController());
         this.showDirectScope();
-    }
-
-    /** The rows it opens on worked out, and what this PC has of them read. */
-    async readAhead(): Promise<void> {
-        const { item } = this.playback();
-        if (!item || this.session() || !this.runtime.supportsEpgGuide) return;
-        this.showDirectScope();
-        await this.schedules.readAhead(
-            // Not `scopedRows`: a closed guide keeps those it had.
-            [...this.liveRows().values()],
-            item,
-            this.settings.resolvedEpgOffsetMinutes()
-        );
     }
 
     close(): void {

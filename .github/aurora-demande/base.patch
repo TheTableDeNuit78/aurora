@@ -1,1016 +1,718 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
-index 315c34532..1b1e38b93 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
-@@ -18,12 +18,6 @@ describe('XtreamFullEpgService', () => {
-     const getFullEpg = jest.fn(async () => []);
-     const getProgramsForChannel = jest.fn(async () => []);
-     const idsOnThisPc = jest.fn(async () => new Set(['synthetic.here']));
--    const getEpgMappingsBatch = jest.fn(async () => ({
--        'xtream:synthetic-portal:102': ' synthetic.mapped ',
--    }));
--    const getProgramsForChannels = jest.fn(
--        async () => new Map<string, string[]>()
--    );
-     let importedFirst = true;
-     const credentials = {
-         id: 'synthetic-portal',
-@@ -41,7 +35,7 @@ describe('XtreamFullEpgService', () => {
-         });
-         Object.defineProperty(window, 'electron', {
-             configurable: true,
--            value: { getEpgMapping, getEpgMappingsBatch },
-+            value: { getEpgMapping },
-         });
-         TestBed.configureTestingModule({
-             providers: [
-@@ -60,7 +54,6 @@ describe('XtreamFullEpgService', () => {
-                     provide: XtreamXmltvFallbackService,
-                     useValue: {
-                         getProgramsForChannel,
--                        getProgramsForChannels,
-                         idsOnThisPc,
-                         resolveCurrentEpg:
-                             XtreamXmltvFallbackService.prototype
-@@ -141,31 +134,6 @@ describe('XtreamFullEpgService', () => {
-         importedFirst = false;
-         expect(service.answeredHere(ids)).toBeNull();
-         expect(idsOnThisPc).toHaveBeenCalledTimes(1);
--
--        // Their programmes, whichever comes first: one reading of this PC, the
--        // guide tied by hand ahead of the channel's own, no provider.
--        const hours = { fromMs: 100_000, toMs: 200_000 };
--        const channels = [101, 102, 103].map((streamId) => ({
--            streamId,
--            epgChannelId: streamId === 103 ? null : 'synthetic.here',
--            playlistId: credentials.id,
--        }));
--        getProgramsForChannels.mockResolvedValueOnce(
--            new Map([
--                ['synthetic.here', ['own']],
--                ['synthetic.mapped', ['tied']],
--            ])
--        );
--        const read = await service.schedulesHere(channels, hours);
--        expect([...read]).toEqual([
--            [101, ['own']],
--            [102, ['tied']],
--        ]);
--        expect(getProgramsForChannels.mock.calls).toEqual([
--            [['synthetic.here', 'synthetic.mapped', null], hours],
--        ]);
--        expect(channels[1].epgChannelId).toBe('synthetic.here');
--        expect(getFullEpg).not.toHaveBeenCalled();
-     });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
+index 9f5001089..3ccc19c00 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts
+@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
+ import { signal } from '@angular/core';
+ import { TestBed, type ComponentFixture } from '@angular/core/testing';
+ import { provideRouter, Router } from '@angular/router';
+-import { TranslateModule, TranslateService } from '@ngx-translate/core';
++import { TranslateModule } from '@ngx-translate/core';
+ import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
+ import { DashboardHeroPhoneComponent } from './dashboard-hero-phone.component';
+ import { heroPhoneIndexAt } from './dashboard-hero-phone.utils';
+@@ -201,7 +201,6 @@ describe('DashboardHeroPhoneComponent', () => {
+             fixture.componentRef.setInput('bars', {
+                 waiting: [1, 2],
+                 order: [0],
+-                ahead: [],
+             });
+             fixture.detectChanges();
  
-     it('says when the imported guide answered without the provider, and only then', async () => {
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-index 393bc7f9a..49ee91c45 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-@@ -9,7 +9,6 @@ import {
-     EpgItem,
- } from '@iptvnator/shared/interfaces';
- import { merge } from 'rxjs';
--import { type EpgQueueEntry, resolveManualMappings } from './epg-queue-this-pc';
- import {
-     XtreamApiService,
-     XtreamCredentials,
-@@ -110,31 +109,6 @@ export class XtreamFullEpgService {
-             : null;
-     }
+@@ -320,7 +319,7 @@ describe('DashboardHeroComponent on a phone held upright', () => {
+             render(phone);
+             const [first, second, third] = slides();
+             slides.set([second]);
+-            thumbnails.set({ waiting: [0, 2], order: [1], ahead: [] });
++            thumbnails.set({ waiting: [0, 2], order: [1] });
+             fixture.detectChanges();
+             const places = () =>
+                 [...host.querySelectorAll<HTMLElement>(`${row} > *`)].map(
+@@ -357,101 +356,6 @@ describe('DashboardHeroComponent on a phone held upright', () => {
+         }
+     );
  
--    /**
--     * The programmes this PC has of these channels between two hours of the
--     * provider's clock, by stream id: one reading for them all, the provider
--     * never asked. A guide tied by hand to a channel goes first, as in
--     * {@link load}.
--     */
--    async schedulesHere(
--        channels: readonly EpgQueueEntry[],
--        window: { fromMs: number; toMs: number }
--    ): Promise<ReadonlyMap<number, EpgItem[]>> {
--        const entries = channels.map((channel) => ({ ...channel }));
--        if (this.runtime.supportsEpgMapping)
--            await resolveManualMappings(entries);
--        const read = await this.xmltv.getProgramsForChannels(
--            entries.map(({ epgChannelId }) => epgChannelId),
--            window
--        );
--        const found = new Map<number, EpgItem[]>();
--        for (const { streamId, epgChannelId } of entries) {
--            const items = read.get(epgChannelId?.trim() ?? '');
--            if (items) found.set(streamId, items);
--        }
--        return found;
--    }
--
-     async load(
-         { id, ...credentials }: XtreamCredentials & { id?: string },
-         streamId: number,
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts
-index e8c49f77e..76dc3aaf4 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts
-@@ -23,10 +23,6 @@ describe('XtreamXmltvFallbackService', () => {
-             Promise<string[]>,
-             [{ channelIds: string[]; fromMs: number; toMs: number }]
-         >;
--        getEpgProgramsForChannels: jest.Mock<
--            Promise<Record<string, EpgProgram[]>>,
--            [{ channelIds: string[]; fromMs: number; toMs: number }]
--        >;
-     };
- 
-     let bridge: Bridge;
-@@ -39,7 +35,6 @@ describe('XtreamXmltvFallbackService', () => {
-             getChannelPrograms: jest.fn(),
-             getCurrentProgramsBatch: jest.fn(),
-             getEpgProgramCoverage: jest.fn(),
--            getEpgProgramsForChannels: jest.fn(),
-         };
-         (window as { electron?: unknown }).electron = bridge;
-     });
-@@ -283,26 +278,6 @@ describe('XtreamXmltvFallbackService', () => {
-             start_timestamp: '1778155200',
-             stop_timestamp: '1778158800',
-         });
--
--        // Several channels at once: the same, in one request for them all.
--        const hours = { fromMs: 1_778_112_000_000, toMs: 1_778_198_400_000 };
--        const read = () =>
--            service.getProgramsForChannels(
--                [' rtl.de ', 'rtl.de', null, '', 'none.here'],
--                hours
--            );
--        bridge.getEpgProgramsForChannels.mockResolvedValueOnce({
--            'rtl.de': [program],
--            'none.here': [],
+-    // 5-SERIES-BOUGE-ENCORE-450MS-F8: each thumbnail came with its slide, one
+-    // after the other for half a second after a click (25 Dec 2026).
+-    it('draws on the PC each thumbnail before its slide, the same one after, and keeps a click on it until then', () => {
+-        render(false);
+-        TestBed.inject(TranslateService).setTranslation('en', {
+-            WORKSPACE: {
+-                DASHBOARD: { HERO_SLIDE_POSITION: '{{index}} / {{count}}' },
+-            },
 -        });
--        expect([...(await read())]).toEqual([['rtl.de', items]]);
--        expect(bridge.getEpgProgramsForChannels.mock.calls).toEqual([
--            [{ channelIds: ['rtl.de', 'none.here'], ...hours }],
--        ]);
--        bridge.getEpgProgramsForChannels.mockRejectedValueOnce(
--            new Error('locked')
--        );
--        expect((await read()).size).toBe(0);
-     });
- 
-     it('derives timestamps from ISO strings when startTimestamp is missing', async () => {
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts
-index c6a610b6f..c636a4a7c 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts
-@@ -25,11 +25,6 @@ type ElectronEpgBridge = {
-         fromMs: number;
-         toMs: number;
-     }) => Promise<string[]>;
--    getEpgProgramsForChannels?: (window: {
--        channelIds: string[];
--        fromMs: number;
--        toMs: number;
--    }) => Promise<Record<string, EpgProgram[]>>;
- };
- 
- /** Ids per coverage request, as the guide's own: the bridge drops those past 2,000. */
-@@ -139,7 +134,9 @@ export class XtreamXmltvFallbackService {
-         if (!this.preferences.enabled() || typeof fn !== 'function')
-             return found;
- 
--        const ids = distinctIds(epgChannelIds);
-+        const ids = Array.from(
-+            new Set(epgChannelIds.map((id) => (id ?? '').trim()))
-+        ).filter((id) => id.length > 0);
-         const fromMs = Date.now();
-         try {
-             for (
-@@ -163,41 +160,6 @@ export class XtreamXmltvFallbackService {
-         return found;
-     }
- 
--    /**
--     * The programmes this PC has of these guide ids between two hours of the
--     * provider's clock, in one request for them all (the bridge takes 100).
--     * An id without any is absent; empty when nothing can tell.
--     */
--    async getProgramsForChannels(
--        epgChannelIds: ReadonlyArray<string | null | undefined>,
--        window: { fromMs: number; toMs: number }
--    ): Promise<ReadonlyMap<string, EpgItem[]>> {
--        const found = new Map<string, EpgItem[]>();
--        const ids = distinctIds(epgChannelIds);
--        const fn = this.bridge?.getEpgProgramsForChannels;
--        if (!this.preferences.enabled() || typeof fn !== 'function')
--            return found;
--        if (!ids.length) return found;
--        const revision = this.sources.revision();
--        try {
--            const rows = await fn.call(this.bridge, {
--                channelIds: ids,
--                ...window,
--            });
--            if (revision !== this.sources.revision()) return found;
--            for (const id of ids) {
--                const programs = rows[id] ?? [];
--                const items = programs.map((p) =>
--                    mapEpgProgramToEpgItem(p, id)
--                );
--                if (items.length) found.set(id, items);
--            }
--        } catch (error) {
--            this.logger.error('Failed to read the XMLTV schedules', error);
--        }
--        return found;
--    }
+-        TestBed.inject(TranslateService).use('en');
+-        const [first, second, third] = slides();
+-        const ahead = (place: number, { id, title }: DashboardHeroSlide) => ({
+-            place,
+-            id,
+-            title,
+-            picture: `https://image.tmdb.org/t/p/original/${id}.jpg`,
+-        });
+-        slides.set([second]);
+-        thumbnails.set({
+-            waiting: [0, 2],
+-            order: [1],
+-            ahead: [ahead(0, first), ahead(2, third)],
+-        });
+-        fixture.detectChanges();
+-        const row = () => [
+-            ...host.querySelectorAll<HTMLElement>('.hero__dots > *'),
+-        ];
+-        const buttons = row();
+-        const same = () =>
+-            row().length === 3 &&
+-            row().every((button, index) => button === buttons[index]);
+-        const current = () =>
+-            buttons.findIndex((button) => button.hasAttribute('aria-current'));
+-        const awaited = () =>
+-            buttons.flatMap((button, index) =>
+-                button.classList.contains('hero__dot--wanted') ? [index] : []
+-            );
+-        const said = () =>
+-            host
+-                .querySelector('[data-test-id=dashboard-hero-announcement]')
+-                ?.textContent?.replace(/\s+/g, ' ')
+-                .trim();
 -
-     /**
-      * Resolve EPG for a single channel under the user's source-priority
-      * setting. The Xtream provider's call is supplied by the caller via
-@@ -262,12 +224,6 @@ export class XtreamXmltvFallbackService {
-     }
+-        expect(buttons.map((button) => button.tagName)).toEqual(
+-            Array.from({ length: 3 }, () => 'BUTTON')
+-        );
+-        expect(
+-            buttons.map((button) => [
+-                button.querySelector('.hero__nom')?.textContent,
+-                button.querySelector('img')?.getAttribute('src') ?? null,
+-            ])
+-        ).toEqual([
+-            ['First', 'https://image.tmdb.org/t/p/w300/a.jpg'],
+-            ['Second', null],
+-            ['Third', 'https://image.tmdb.org/t/p/w300/c.jpg'],
+-        ]);
+-        expect(current()).toBe(1);
+-        expect(said()).toBe('2 / 3 Second');
+-        expect(
+-            host.querySelector('[data-test-id=dashboard-hero-pause]')?.classList
+-        ).not.toContain('hero__pause--waiting');
+-
+-        // Its wide image not decoded yet: the title on screen stays, the
+-        // click is seen.
+-        expect(awaited()).toEqual([]);
+-        buttons[2].click();
+-        fixture.detectChanges();
+-        expect(current()).toBe(1);
+-        expect(awaited()).toEqual([2]);
+-        slides.set([second, third]);
+-        thumbnails.set({
+-            waiting: [0],
+-            order: [1, 2],
+-            ahead: [ahead(0, first)],
+-        });
+-        fixture.detectChanges();
+-        expect(current()).toBe(2);
+-        expect(said()).toBe('3 / 3 Third');
+-        expect(awaited()).toEqual([]);
+-        expect(same()).toBe(true);
+-
+-        // Another click since: the one kept is forgotten.
+-        buttons[0].click();
+-        fixture.detectChanges();
+-        expect(awaited()).toEqual([0]);
+-        buttons[1].click();
+-        fixture.detectChanges();
+-        expect(awaited()).toEqual([]);
+-        slides.set([first, second, third]);
+-        thumbnails.set(HERO_THUMBNAILS_ALL_SHOWN);
+-        fixture.detectChanges();
+-        expect(current()).toBe(1);
+-        expect(same()).toBe(true);
+-    });
+-
+     // 3R-TEL-FILMS-SAUT-IMPORT-F5: while the titles load, a phone's skeleton
+     // stands where its cards will come — their box, the next one at the
+     // edge, the row of bars — not the PC's (360 px, then ~460 at once).
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+index 43bbbdd41..37a8eb9c4 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-places.ts
+@@ -1,9 +1,7 @@
+-import { dashboardHeroSlideId } from './dashboard-hero-slide-fields';
+ import {
+     HERO_SLOT_TYPES,
+     type DashboardHeroSource,
+ } from './dashboard-hero-slides.utils';
+-import { isTmdbImage } from './dashboard-image-quality';
+ 
+ /**
+  * Films' places: its titles in their order, the first five that may be
+@@ -27,29 +25,6 @@ export function dashboardHeroFirstPlaces(
+     return places;
  }
  
--function distinctIds(ids: ReadonlyArray<string | null | undefined>): string[] {
--    return Array.from(new Set(ids.map((id) => (id ?? '').trim()))).filter(
--        (id) => id.length > 0
--    );
+-/** A title still off screen whose wide image is known: its thumbnail. */
+-export interface DashboardHeroTitleAhead {
+-    readonly place: number;
+-    readonly id: string;
+-    readonly title: string;
+-    readonly picture: string;
 -}
 -
- function mapEpgProgramToEpgItem(
-     program: EpgProgram,
-     channelId: string
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-index 8f54a6d41..128b1285b 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
-@@ -39,7 +39,10 @@ import {
-     searchXtreamGuide,
-     type XtreamGuideSearch,
- } from './xtream-guide-programme-search';
--import { xtreamGuideRows } from './xtream-guide-scope-rows';
-+import {
-+    sameXtreamGuideRows,
-+    xtreamGuideScopeRows,
-+} from './xtream-guide-scope-rows';
- import {
-     injectXtreamGuideSchedules,
-     scheduleKey,
-@@ -47,6 +50,7 @@ import {
- import {
-     xtreamCategoryKey as categoryKey,
-     sameXtreamChannelCopy,
-+    xtreamRowsByStreamId,
-     XtreamLiveChannelItem,
-     XtreamLiveChannelNavigationService,
- } from './xtream-live-channel-navigation.service';
-@@ -177,12 +181,9 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-                 : ALL,
-     });
- 
--    private readonly liveRows = xtreamGuideRows(
--        this.scopeId,
--        this.items,
--        this.favorites,
--        this.store
--    );
-+    private readonly liveRows = computed(() => this.rowsOfScope(), {
-+        equal: sameXtreamGuideRows,
-+    });
-     /**
-      * 5-GUIDE-ROUVRIR-PLEIN-F5: once closed, those it opens on next (`close`).
-      * A guide kept built reads them, and would have them all worked out again
-@@ -197,6 +198,25 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-             rows ?? previous?.value ?? new Map<string, XtreamLiveChannelItem>(),
-     });
- 
-+    private rowsOfScope(): Map<string, XtreamLiveChannelItem> {
-+        const scope = this.scopeId();
-+        const items = this.items();
-+        if (scope === FAVORITES) {
-+            const favorites = this.favorites();
-+            return xtreamRowsByStreamId(
-+                items.filter((item) => favorites.get(item.xtream_id) === item)
-+            );
-+        }
-+        // As Direct's tiles (C87 A, ideas 3 and 44). The favorites, above,
-+        // stay as they are, as the Favorites screen keeps them.
-+        return xtreamGuideScopeRows(
-+            scope,
-+            this.items(),
-+            this.store.getCategoriesBySelectedType(),
-+            this.store.liveLines()
-+        );
-+    }
-+
-     private readonly scopedItems = computed(() => [
-         ...this.scopedRows().values(),
-     ]);
-@@ -225,12 +245,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-     isChannelVisible = (epgKey: string) =>
-         this.items().some((item) => channelEpgKey(item) === epgKey);
-     readonly livePlayback = computed(() => this.playback().live);
--    /** What a closed guide would open on: another, and it reads ahead again. */
--    readonly opensOn = computed(() => {
--        const { item } = this.playback();
--        const category = categoryKey(this.store.selectedCategoryId());
--        return `${category}|${item ? channelEpgKey(item) : ''}`;
--    });
-     readonly closeOnPlaybackConfirmation = true;
-     readonly playingItem = computed(() => {
-         const item = this.playback().item;
-@@ -340,19 +354,6 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
-         this.showDirectScope();
-     }
- 
--    /** The rows it opens on worked out, and what this PC has of them read. */
--    async readAhead(): Promise<void> {
--        const { item } = this.playback();
--        if (!item || this.session() || !this.runtime.supportsEpgGuide) return;
--        this.showDirectScope();
--        await this.schedules.readAhead(
--            // Not `scopedRows`: a closed guide keeps those it had.
--            [...this.liveRows().values()],
--            item,
--            this.settings.resolvedEpgOffsetMinutes()
--        );
--    }
--
-     close(): void {
-         this.session()?.abort();
-         this.schedules.stop();
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-index 5bc4b0a3d..f95679c3b 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
-@@ -1,24 +1,9 @@
--import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
--import { TranslateModule } from '@ngx-translate/core';
--import {
--    FavoritesService,
--    XtreamApiService,
--    XtreamFullEpgService,
--    XtreamStore,
--} from '@iptvnator/portal/xtream/data-access';
--import {
--    EpgSourceSettingsService,
--    RuntimeCapabilitiesService,
--    SettingsStore,
--} from '@iptvnator/services';
--import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
--import { EMPTY, of } from 'rxjs';
--import { eachRowItsLine } from './live-lines.test-fixture';
--import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
-+import { EpgSourceSettingsService } from '@iptvnator/services';
-+import { EpgProgram } from '@iptvnator/shared/interfaces';
-+import { EMPTY } from 'rxjs';
- import { XtreamGuideScheduleCache } from './xtream-guide-schedule-cache';
- import { XtreamGuideScheduleMemory } from './xtream-guide-schedule-memory';
--import { XtreamLiveChannelNavigationService } from './xtream-live-channel-navigation.service';
- 
- function deferredSchedules() {
-     const finish: Array<(programs: EpgProgram[]) => void> = [];
-@@ -46,25 +31,6 @@ describe('XtreamGuideScheduleCache', () => {
-             expect(cache.last('1')).toEqual([]);
-             await cache.load('1', () => undefined, fetch);
-             expect(fetch).toHaveBeenCalledTimes(2);
--
--            // Foreseen, it is shown and asked all the same: never in place of
--            // a recent answer, nor of its own once it came, however old.
--            const guess = [{ title: 'Foreseen' } as EpgProgram];
--            const ids = ['1', '2', '3', '4'];
--            const last = () => ids.map((id) => cache.last(id));
--            cache.foresee(ids, new Map(ids.map((id) => [id, guess])));
--            expect(last()).toEqual([[], guess, guess, guess]);
--            expect([cache.peek('2'), cache.expiresAt('2')]).toEqual([
--                undefined,
--                0,
--            ]);
--            await cache.load('2', () => undefined, fetch);
--            expect(fetch).toHaveBeenCalledTimes(3);
--            clock.mockReturnValue(900_000);
--            expect(last()).toEqual([[], [], guess, guess]);
--            // Those still wanted stay, the others go.
--            cache.foresee(['3', '5'], new Map());
--            expect(last()).toEqual([[], [], guess, undefined]);
-         } finally {
-             clock.mockRestore();
-         }
-@@ -282,184 +248,6 @@ describe('XtreamGuideScheduleCache', () => {
-         expect(known(6, 7, 70)).toEqual([false, true, true]);
-     });
- 
--    it('opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it', async () => {
--        const rows = Array.from({ length: 60 }, (_, index) => ({
--            id: index,
--            xtream_id: 1000 + index,
--            category_id: 8,
--            title: `Synthetic Row ${1000 + index}`,
--            epg_channel_id: `guide.${1000 + index}`,
--        }));
--        const ids = rows.map(({ xtream_id }) => xtream_id);
--        const liveStreams = signal(rows);
--        const category = signal(8);
--        // Idea 44: 1031 shows the guide of its sister.
--        // As in the store, a line follows the channel open.
--        const opened = signal(1030);
--        const lines = eachRowItsLine({
--            linesOf: (list) => {
--                opened();
--                return list;
--            },
--            guideLenderOf: (row) => (row.xtream_id === 1031 ? rows[30] : null),
--        });
--        const linesOf = jest.spyOn(lines, 'linesOf');
--        const schedulesHere = jest.fn<
--            Promise<ReadonlyMap<number, EpgItem[]>>,
--            Parameters<XtreamFullEpgService['schedulesHere']>
--        >(async () => new Map());
--        const load = jest.fn(async () => []);
--        TestBed.configureTestingModule({
--            imports: [TranslateModule.forRoot()],
--            providers: [
--                XtreamEpgGuideSourceService,
--                {
--                    provide: XtreamStore,
--                    useValue: {
--                        currentPlaylist: signal({ id: 'synthetic-portal' }),
--                        selectedContentType: signal('live'),
--                        selectedCategoryId: category,
--                        getCategoriesBySelectedType: signal([
--                            {
--                                id: 8,
--                                category_id: '8',
--                                xtream_id: 80,
--                                category_name: 'Synthetic Group',
--                            },
--                        ]),
--                        liveStreams,
--                        liveLines: signal(lines),
--                    },
--                },
--                {
--                    provide: XtreamLiveChannelNavigationService,
--                    useValue: { sortMode: signal('server') },
--                },
--                {
--                    provide: EpgSourceSettingsService,
--                    useValue: {
--                        revision: signal(0),
--                        imported$: EMPTY,
--                        edited$: EMPTY,
--                    },
--                },
--                {
--                    provide: RuntimeCapabilitiesService,
--                    useValue: {
--                        supportsXtreamSqliteDataSource: true,
--                        supportsEpgGuide: true,
--                    },
--                },
--                {
--                    provide: SettingsStore,
--                    useValue: { resolvedEpgOffsetMinutes: signal(120) },
--                },
--                {
--                    provide: XtreamFullEpgService,
--                    useValue: { schedulesHere, load },
--                },
--                {
--                    provide: XtreamApiService,
--                    useValue: { cancelSession: jest.fn() },
--                },
--                {
--                    provide: FavoritesService,
--                    useValue: { getFavorites: () => of([]) },
--                },
--            ],
--        });
--        const service = TestBed.inject(XtreamEpgGuideSourceService);
--        // The provider's clock, two hours behind the one shown.
--        const behind = 7_200;
--        const now = Math.floor(Date.now() / 1000) - behind;
--        const hours = { fromMs: (now - 60) * 1000, toMs: (now + 60) * 1000 };
--        const onNow = {
--            title: 'Known here',
--            description: '',
--            start: new Date(hours.fromMs).toISOString(),
--            stop: new Date(hours.toMs).toISOString(),
--            start_timestamp: String(now - 60),
--            stop_timestamp: String(now + 60),
--        } as EpgItem;
--        const here = new Map([[1030, [onNow]]]);
--        const asked = () =>
--            schedulesHere.mock.calls.map(([channels]) =>
--                channels.map(({ streamId }) => streamId)
--            );
--        const drawn = () =>
--            ['1030', '1031'].map((id) =>
--                service.knownPrograms(id, hours)?.map(({ title }) => title)
--            );
--
--        // Never opened yet: a closed guide keeps the rows it had, none here.
--        service.setPlayback(rows[30], false);
--        schedulesHere.mockResolvedValueOnce(here);
--        await service.readAhead();
--        expect(asked()).toEqual([ids.slice(20)]);
--        const [[channels, day]] = schedulesHere.mock.calls;
--        expect(channels[11]).toEqual({
--            streamId: 1031,
--            epgChannelId: 'guide.1030',
--            playlistId: 'synthetic-portal',
--        });
--        // Today as it is shown, from midnight to midnight.
--        const [fromMs, toMs] = [0, 24].map(
--            (hour) => new Date().setHours(hour, 0, 0, 0) - behind * 1000
--        );
--        expect(day).toEqual({ fromMs, toMs });
--        // The locks on both causes: its rows are worked out already, and drawn
--        // with what is known. Each is asked all the same: none is recent.
--        const workedOut = linesOf.mock.calls.length;
--        service.open();
--        expect(service.channels()).toHaveLength(60);
--        expect(linesOf).toHaveBeenCalledTimes(workedOut);
--        expect(drawn()).toEqual([['Known here'], undefined]);
--        expect(service.programsExpireAt('1030')).toBe(0);
--        // Open, the guide reads for itself.
--        await service.readAhead();
--        expect(asked()).toHaveLength(1);
--
--        // The next channel: what is known of its rows is not read again, and
--        // its lines come from the very same list (« Tout »: 21 850 channels,
--        // whose versions were joined anew at each channel).
--        service.close();
--        const on = service.opensOn();
--        service.setPlayback(rows[31], false);
--        expect(service.opensOn()).not.toBe(on);
--        opened.set(1031);
--        await service.readAhead();
--        expect(asked()[1]).toEqual(ids.slice(21).filter((id) => id !== 1030));
--        const [first, next] = linesOf.mock.calls.slice(workedOut - 1);
--        expect(next?.[0]).toBe(first[0]);
--        service.open();
--        expect(drawn()).toEqual([['Known here'], undefined]);
--        expect(load).not.toHaveBeenCalled();
--
--        // The guide opens on another catalogue while they are read.
--        service.close();
--        let finish!: (items: typeof here) => void;
--        schedulesHere.mockReturnValueOnce(
--            new Promise((resolve) => (finish = resolve))
--        );
--        liveStreams.set([...rows]);
--        const reading = service.readAhead();
--        liveStreams.set([...rows]);
--        service.open();
--        await service.loadPrograms({
--            channels: service.channels().slice(0, 1),
--            ...hours,
--        });
--        finish(here);
--        await reading;
--        expect(drawn()).toEqual([undefined, undefined]);
--        service.close();
--
--        // Another category: it would open on that one.
--        const left = service.opensOn();
--        category.set(9);
--        expect(service.opensOn()).not.toBe(left);
--    });
--
-     it('aborts transport after the last consumer leaves and frees the slot on settlement', async () => {
-         jest.useFakeTimers();
-         const cancelTransport = jest.fn();
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-index ecb7ed17b..710d72ac8 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
-@@ -43,8 +43,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-         string,
-         { value: T; expiresAt: number }
-     >();
--    /** Expected of those not answered yet: {@link last} alone shows them. */
--    private foreseen = new Map<string, T>();
-     private readonly pending = new Map<string, PendingSchedule<T>>();
-     private readonly slots = new Set<Promise<void>>();
-     private controller = new AbortController();
-@@ -57,7 +55,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-     clear(): void {
-         this.stop();
-         this.cached.clear();
--        this.foreseen.clear();
-     }
- 
-     /**
-@@ -90,29 +87,9 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-             : undefined;
-     }
- 
--    /**
--     * The last answer, even one to ask again: `expiresAt` says so. Or what is
--     * {@link foresee}n, its own is not there yet.
--     */
-+    /** The last answer, even one to ask again: `expiresAt` says so. */
-     last(id: string): T | undefined {
--        return (
--            this.peek(id) ?? this.foreseen.get(id) ?? this.cached.get(id)?.value
--        );
--    }
--
--    /**
--     * What these are expected to answer, known otherwise: `last` shows it, and
--     * each is asked all the same. One answered meanwhile keeps its own, even
--     * once it is old. Of the others, nothing foreseen is kept.
--     */
--    foresee(ids: readonly string[], values: ReadonlyMap<string, T>): void {
--        const foreseen = new Map<string, T>();
--        for (const id of ids) {
--            if (this.peek(id) !== undefined) continue;
--            const value = values.get(id) ?? this.foreseen.get(id);
--            if (value !== undefined) foreseen.set(id, value);
--        }
--        this.foreseen = foreseen;
-+        return this.cached.get(id)?.value;
-     }
- 
-     async load(
-@@ -193,7 +170,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
-         if (this.pending.get(id) !== entry) return;
-         this.pending.delete(id);
-         if (value === undefined) return;
--        this.foreseen.delete(id);
-         this.cached.delete(id);
-         this.cached.set(id, {
-             value,
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-index c6023e475..a1c811235 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
-@@ -8,20 +8,11 @@ import {
-     createFoldedTextFilter,
-     type EpgItem,
-     type EpgProgram,
--    epgProviderClockMs,
-     searchTextForms,
- } from '@iptvnator/shared/interfaces';
--import {
--    buildGuideDayAxis,
--    type EpgGuideSearchHit,
--    type EpgGuideWindow,
--    getTodayEpgDateKey,
--} from '@iptvnator/ui/epg';
-+import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
- import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
--import {
--    sameXtreamChannelCopy,
--    type XtreamLiveChannelItem,
--} from './xtream-live-channel-navigation.service';
-+import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
- import {
-     XtreamGuideScheduleMemory,
-     type XtreamGuideOrigin,
-@@ -34,10 +25,6 @@ type ScheduleRevision = {
-     origin: XtreamGuideOrigin;
- };
- const EMPTY: XtreamGuideSchedule = { items: [], programs: [] };
--/** Read before the guide opens: more rows than a window shows, … */
--const AHEAD_ROWS = 40;
--/** … those of them above the channel that plays. */
--const AHEAD_ABOVE = 10;
- 
- /** `rows`, the channels this PC answers for ahead of those the provider is asked for. */
- function thisPcFirst<T>(
-@@ -212,72 +199,8 @@ export function injectXtreamGuideSchedules(
- 
-     const expiresAt = (item: XtreamLiveChannelItem | undefined) =>
-         item ? cache.expiresAt(scheduleKey(item)) : 0;
--    /**
--     * What is known of a row at these hours. An old answer with nothing then
--     * is not shown, unless the channel had no programme at all.
--     */
--    const known = (
--        item: XtreamLiveChannelItem,
--        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
--    ): EpgProgram[] | undefined => {
--        const last = cache.last(scheduleKey(item))?.programs;
--        const shown = last?.filter((program) =>
--            programmeOverlapsGuideWindow(program, window)
--        );
--        return shown?.length || !last?.length || expiresAt(item) > Date.now()
--            ? shown
--            : undefined;
--    };
-     return {
-         reader,
--        /**
--         * 5-GUIDE-EMISSIONS-LUES-AU-SURVOL-F5 — before the guide opens: what
--         * this PC has of today around the channel that plays, in one reading,
--         * the provider never asked. Its first opening draws that at once, where
--         * its rows stood empty until the provider had answered, two channels at
--         * a time. Each is asked all the same.
--         */
--        async readAhead(
--            rows: readonly XtreamLiveChannelItem[],
--            playing: XtreamLiveChannelItem,
--            offsetMinutes: number
--        ): Promise<void> {
--            const { playlist, origin } = revision();
--            const playlistId = playlist?.id;
--            if (!playlistId) return;
--            const place = rows.findIndex((row) =>
--                sameXtreamChannelCopy(row, playing)
--            );
--            const from = Math.max(0, place - AHEAD_ABOVE);
--            const around = rows.slice(from, from + AHEAD_ROWS);
--            const day = buildGuideDayAxis(getTodayEpgDateKey());
--            const window = {
--                fromMs: epgProviderClockMs(day.startMs, offsetMinutes),
--                toMs: epgProviderClockMs(day.endMs, offsetMinutes),
--            };
--            memory.open();
--            memory.readFrom(origin);
--            const unread = around.filter((row) => !known(row, window));
--            if (!unread.length) return;
--            const here = await injector.get(XtreamFullEpgService).schedulesHere(
--                unread.map((row) => ({
--                    streamId: row.xtream_id,
--                    epgChannelId: guideIdOf(row),
--                    playlistId,
--                })),
--                window
--            );
--            // The guide opened meanwhile on another account, another catalogue.
--            if (!memory.isFrom(origin)) return;
--            const read = new Map<string, XtreamGuideSchedule>();
--            for (const row of unread) {
--                const items = here.get(row.xtream_id);
--                if (!items) continue;
--                const programs = items.map(toSharedEpgProgram);
--                read.set(scheduleKey(row), { items, programs });
--            }
--            cache.foresee(around.map(scheduleKey), read);
--        },
-         async loadWindow(
-             window: EpgGuideWindow
-         ): Promise<Map<string, EpgProgram[]>> {
-@@ -325,7 +248,8 @@ export function injectXtreamGuideSchedules(
-         },
-         /**
-          * What was already read of a row, there at once; `rowExpiresAt` says
--         * whether it is asked again.
-+         * whether it is asked again. An old answer with nothing at these hours
-+         * is not shown, unless the channel had no programme at all.
-          */
-         knownWindow(
-             id: string,
-@@ -334,7 +258,15 @@ export function injectXtreamGuideSchedules(
-             const item = scopedRows().get(id);
-             if (!item || !session() || !memory.isFrom(revision().origin))
-                 return undefined;
--            return known(item, window);
-+            const last = cache.last(scheduleKey(item))?.programs;
-+            const shown = last?.filter((program) =>
-+                programmeOverlapsGuideWindow(program, window)
-+            );
-+            return shown?.length ||
-+                !last?.length ||
-+                expiresAt(item) > Date.now()
-+                ? shown
-+                : undefined;
-         },
-         open: () => memory.open(),
-         stop: () => cache.stop(),
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts
-index db7422aa1..a10f24b30 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts
-@@ -1,4 +1,3 @@
--import { computed, type Signal } from '@angular/core';
- import {
-     sameLiveLines,
-     sinkStreamingPlatformChannels,
-@@ -10,52 +9,28 @@ import {
-     type XtreamLiveChannelItem,
- } from './xtream-live-channel-navigation.service';
- 
--interface XtreamGuideCatalogue {
--    readonly getCategoriesBySelectedType: () => Parameters<
--        typeof sinkStreamingPlatformChannels
--    >[1];
--    readonly liveLines: () => Pick<XtreamLiveLines, 'linesOf'>;
+-/**
+- * What a title's thumbnail says before its slide. TMDB's wide images only:
+- * its thumbnail draws their small rendition, while a provider's would put
+- * the whole image on the page before it is decoded (#11).
+- */
+-export function dashboardHeroTitleAhead(
+-    source: DashboardHeroSource,
+-    picture: string | undefined,
+-    titleOf: () => string
+-): Omit<DashboardHeroTitleAhead, 'place'> | null {
+-    return picture && isTmdbImage(picture)
+-        ? { id: dashboardHeroSlideId(source), title: titleOf(), picture }
+-        : null;
 -}
 -
  /**
-- * The rows of the guide's « Toutes les chaînes » (`'all'`), of its favorites
-- * (`'favorites'`) or of one group, by stream id, in the order of Direct's
-- * tiles. C87 A: « Toutes les chaînes » follows Direct's « Tout », its sort then
-- * the platforms' channels last (C84 A), and is numbered so. Ideas 3 and 44: a
-- * channel is one row, the version Direct's line shows (`linesOf`), in « Tout »
-- * and per group (defect (n), seen in the exe on 23 Nov 2026 at 05:07: two
-- * « FRANCE 2 » rows). The favorites stay as the Favorites screen keeps them.
-+ * The rows of the guide's « Toutes les chaînes » (`'all'`) or of one group,
-+ * by stream id, in the order of Direct's tiles. C87 A: « Toutes les chaînes »
-+ * follows Direct's « Tout », its sort then the platforms' channels last
-+ * (C84 A), and is numbered so. Ideas 3 and 44: a channel is one row, the
-+ * version Direct's line shows (`lines`), in « Tout » and per group (defect
-+ * (n), seen in the exe on 23 Nov 2026 at 05:07: two « FRANCE 2 » rows).
-  */
--export function xtreamGuideRows(
--    scope: Signal<string>,
--    shown: Signal<readonly XtreamLiveChannelItem[]>,
--    favorites: Signal<ReadonlyMap<number, XtreamLiveChannelItem>>,
--    store: XtreamGuideCatalogue
--): Signal<ReadonlyMap<string, XtreamLiveChannelItem>> {
--    // One list whichever channel plays: `linesOf` joins its versions once.
--    const channels = computed(() => {
--        const id = scope();
--        return id === 'all'
--            ? sinkStreamingPlatformChannels(
--                  shown(),
--                  store.getCategoriesBySelectedType()
--              )
--            : shown().filter(
--                  (item) => xtreamCategoryKey(item.category_id) === id
--              );
--    });
--    return computed(
--        () => {
--            if (scope() !== 'favorites')
--                return xtreamRowsByStreamId(
--                    store.liveLines().linesOf(channels())
--                );
--            const kept = favorites();
--            return xtreamRowsByStreamId(
--                shown().filter((item) => kept.get(item.xtream_id) === item)
--            );
--        },
--        { equal: sameXtreamGuideRows }
-+export function xtreamGuideScopeRows(
-+    scope: string,
-+    shown: readonly XtreamLiveChannelItem[],
-+    categories: Parameters<typeof sinkStreamingPlatformChannels>[1],
-+    lines: Pick<XtreamLiveLines, 'linesOf'>
-+): Map<string, XtreamLiveChannelItem> {
-+    return xtreamRowsByStreamId(
-+        lines.linesOf(
-+            scope === 'all'
-+                ? sinkStreamingPlatformChannels(shown, categories)
-+                : shown.filter(
-+                      (item) => xtreamCategoryKey(item.category_id) === scope
-+                  )
-+        )
-     );
+  * The row of thumbnails (on a phone, of bars): a place per title from the
+  * first one shown. Drawn only as each wide image came in, the row, held to
+@@ -61,36 +36,20 @@ export interface DashboardHeroThumbnailRow {
+     readonly waiting: readonly number[];
+     /** Each shown title's place while others wait; empty once none does. */
+     readonly order: readonly number[];
+-    /** Those of the waiting titles whose thumbnail can already be drawn. */
+-    readonly ahead: readonly DashboardHeroTitleAhead[];
  }
  
-@@ -63,7 +38,7 @@ export function xtreamGuideRows(
-  * The same rows in the same order: a channel opened, whose line was the one
-  * shown already, reads no guide again.
-  */
--const sameXtreamGuideRows = (
-+export const sameXtreamGuideRows = (
-     left: ReadonlyMap<string, XtreamLiveChannelItem>,
-     right: ReadonlyMap<string, XtreamLiveChannelItem>
- ): boolean =>
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
-index 280981485..1ecfa4c13 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts
-@@ -49,8 +49,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
-     const source = {
-         playlist: signal({ id: 'synthetic-portal' }),
-         isLive: signal(true),
--        opensOn: signal('7|101'),
--        readAhead: jest.fn(async () => undefined),
-         open: jest.fn(),
-         close: jest.fn(),
-     };
-@@ -111,8 +109,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
-     header.action()?.run();
-     TestBed.flushEffects();
-     expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
--    jest.advanceTimersByTime(10_000);
--    expect(source.readAhead).not.toHaveBeenCalled();
-     source.open.mockClear();
-     source.close.mockClear();
-     header.action()?.run();
-@@ -145,8 +141,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
-         jest.spyOn(value as Renderer2, 'destroy')
-     );
-     expect(held.length).toBeGreaterThan(0);
--    // Open, it reads for itself.
--    expect(source.readAhead).not.toHaveBeenCalled();
-     const letGo = () => held.map(({ mock }) => mock.calls.length);
-     enabled.set(false);
-     TestBed.flushEffects();
-@@ -161,21 +155,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
-     jest.advanceTimersByTime(10_000);
-     expect(drawn).toHaveBeenCalledTimes(held.length);
-     expect(letGo()).toEqual(held.map(() => 0));
--    // Closed, its rows are read ahead, once for each channel or category it
--    // would open on, after that channel's first image too.
--    expect(source.readAhead).toHaveBeenCalledTimes(1);
--    source.opensOn.set('8|102');
--    TestBed.flushEffects();
--    jest.advanceTimersByTime(1_900);
--    expect(source.readAhead).toHaveBeenCalledTimes(1);
--    jest.advanceTimersByTime(200);
--    expect(source.readAhead).toHaveBeenCalledTimes(2);
--    // Direct behind the mini player: nobody opens a guide from there.
--    source.isLive.set(false);
--    source.opensOn.set('9|102');
--    TestBed.flushEffects();
--    jest.advanceTimersByTime(10_000);
--    expect(source.readAhead).toHaveBeenCalledTimes(2);
-     TestBed.resetTestingModule();
-     expect(letGo()).toEqual(held.map(() => 1));
- });
-@@ -198,8 +177,6 @@ it.each([true, false])(
-                     provide: XtreamEpgGuideSourceService,
-                     useValue: {
-                         playlist: signal({ id: 'synthetic-portal' }),
--                        isLive: signal(true),
--                        opensOn: signal(''),
-                         open: jest.fn(),
-                         close: jest.fn(),
-                     },
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
-index cb3a0366d..b6773d843 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
-@@ -38,7 +38,7 @@ import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
+ export const HERO_THUMBNAILS_ALL_SHOWN: DashboardHeroThumbnailRow = {
+     waiting: [],
+     order: [],
+-    ahead: [],
+ };
  
- const ACTION = 'xtream-epg-guide';
- /** Well after the click on a channel: its first image comes first. */
--const READY_AFTER_MS = 2000;
-+const STYLES_AFTER_MS = 2000;
+ export function dashboardHeroThumbnailRow(
+     places: readonly DashboardHeroSource[],
+-    shown: readonly DashboardHeroSource[],
+-    aheadOf: (
+-        source: DashboardHeroSource
+-    ) => Omit<DashboardHeroTitleAhead, 'place'> | null
++    shown: readonly DashboardHeroSource[]
+ ): DashboardHeroThumbnailRow {
+     const order = shown.map((source) => places.indexOf(source));
+     const waiting = places
+         .map((_, place) => place)
+         .filter((place) => !order.includes(place));
+-    if (waiting.length === 0) {
+-        return HERO_THUMBNAILS_ALL_SHOWN;
+-    }
+-    const ahead: DashboardHeroTitleAhead[] = [];
+-    for (const place of waiting) {
+-        const title = aheadOf(places[place]);
+-        if (title) {
+-            ahead.push({ place, ...title });
+-        }
+-    }
+-    return { waiting, order, ahead };
++    return waiting.length > 0 ? { waiting, order } : HERO_THUMBNAILS_ALL_SHOWN;
+ }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.ts
+index b88adc72b..fd1794e56 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slide-fields.ts
+@@ -1,7 +1,6 @@
+ import { splitSeasonSuffix } from '@iptvnator/portal/shared/util';
+ import {
+     playlistDisplayLabel,
+-    resolvePortalActivityWatchKind,
+     type PortalActivityItem,
+ } from '@iptvnator/shared/interfaces';
+ import type { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
+@@ -10,11 +9,7 @@ import {
+     dashboardHeroItemKey,
+     type DashboardHeroSource,
+ } from './dashboard-hero-slides.utils';
+-import { buildDashboardEpisodeBadge } from './dashboard-playback.utils';
+-import {
+-    dashboardTitleDisplay,
+-    dashboardTitleQualities,
+-} from './dashboard-title-display.util';
++import { dashboardTitleQualities } from './dashboard-title-display.util';
  
- @Injectable()
- export class XtreamLiveGuideService {
-@@ -121,7 +121,7 @@ export class XtreamLiveGuideService {
+ /*
+  * A hero slide's fields read from its source alone, with no state: its id,
+@@ -64,28 +59,6 @@ export function dashboardHeroSlideTitle(
+         : name;
+ }
+ 
+-/** What a title is called on the showcase: its slide and its thumbnail. */
+-export function dashboardHeroNaming(
+-    item: PortalActivityItem,
+-    position: Parameters<typeof buildDashboardEpisodeBadge>[1],
+-    countries: Parameters<typeof dashboardTitleDisplay>[1],
+-    translate: DashboardHeroTranslate
+-) {
+-    // Watch kind: a Stalker embedded-VOD show routes as a movie
+-    const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
+-    const episodeBadge = buildDashboardEpisodeBadge(item, position, translate);
+-    // A film or a series is written as the old Aurora wrote it ("FR -
+-    // Trance" → "Trance" under a framed "FR"), its closing country kept
+-    // only where it tells two of its account's titles apart (D798).
+-    const display = dashboardTitleDisplay(item.title, countries);
+-    return {
+-        watchKind,
+-        episodeBadge,
+-        display,
+-        title: dashboardHeroSlideTitle(display.name, watchKind, episodeBadge),
+-    };
+-}
+-
+ /** Whether the catalog added this title 7 days ago at most. */
+ export function dashboardHeroAddedThisWeek(
+     source: DashboardHeroSource
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+index 749967bc9..470fd23ac 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+@@ -313,8 +313,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 expect(presenter.thumbnails()).toEqual({
+                     waiting: [0, 2],
+                     order: [1],
+-                    // A provider's image has no small rendition to draw.
+-                    ahead: [],
+                 });
+ 
+                 done['https://images.example.test/wide-3.jpg']();
+@@ -322,7 +320,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 expect(presenter.thumbnails()).toEqual({
+                     waiting: [0],
+                     order: [1, 2],
+-                    ahead: [],
+                 });
+ 
+                 done['https://images.example.test/wide-1.jpg']();
+@@ -331,7 +328,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 expect(presenter.thumbnails()).toEqual({
+                     waiting: [],
+                     order: [],
+-                    ahead: [],
+                 });
              });
-         });
-         this.destroyRef.onDestroy(() => this.source.close());
--        this.makeReady();
-+        this.holdStyles();
+ 
+@@ -424,7 +420,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 expect(presenter.thumbnails()).toEqual({
+                     waiting: [1, 2, 3, 4],
+                     order: [0],
+-                    ahead: [],
+                 });
+ 
+                 // The provider's own next, then TMDB's with its text.
+@@ -481,21 +476,8 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 done[tmdb('wide-1')]();
+                 await settle();
+                 TestBed.tick();
+-                // Another title's is still on its way: nothing more yet,
+-                // but its thumbnail (5-SERIES-BOUGE-ENCORE-450MS-F8).
++                // Another title's is still on its way: nothing more yet.
+                 expect(visit.slides()).toHaveLength(1);
+-                expect(visit.thumbnails()).toEqual({
+-                    waiting: [1],
+-                    order: [0],
+-                    ahead: [
+-                        {
+-                            place: 1,
+-                            id: `added:${dashboardHeroItemKey(second)}`,
+-                            title: 'Film 2',
+-                            picture: tmdb('wide-2'),
+-                        },
+-                    ],
+-                });
+                 expect(draw).not.toHaveBeenCalled();
+ 
+                 done[tmdb('wide-2')]();
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+index fcf87a993..486c1c38b 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts
+@@ -9,7 +9,10 @@ import {
+ } from '@angular/core';
+ import { TranslateService } from '@ngx-translate/core';
+ import { injectTranslationTick } from '@iptvnator/services';
+-import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
++import {
++    resolvePortalActivityWatchKind,
++    type PortalActivityItem,
++} from '@iptvnator/shared/interfaces';
+ import {
+     DashboardDataService,
+     isHiddenDashboardTitle,
+@@ -37,7 +40,6 @@ import {
+ import {
+     dashboardHeroFirstPlaces,
+     dashboardHeroThumbnailRow,
+-    dashboardHeroTitleAhead,
+ } from './dashboard-hero-places';
+ import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
+ import {
+@@ -54,13 +56,14 @@ import {
+     DASHBOARD_HERO_SOURCES,
+     DashboardHeroShownTitles,
+ } from './dashboard-hero-sources';
++import { dashboardTitleDisplay } from './dashboard-title-display.util';
+ import {
+     DASHBOARD_HERO_TYPE_LABEL_KEYS,
+     dashboardHeroAddedThisWeek,
+     dashboardHeroFavorite,
+-    dashboardHeroNaming,
+     dashboardHeroReasonLabelKey,
+     dashboardHeroSlideId,
++    dashboardHeroSlideTitle,
+     dashboardHeroSourceLabel,
+     dashboardHeroTechnicalLine,
+     type DashboardHeroTranslate,
+@@ -80,7 +83,10 @@ import {
+     dashboardHeroBackdropUrl,
+     dashboardPosterUrl,
+ } from './dashboard-image-quality';
+-import { playbackProgressPercent } from './dashboard-playback.utils';
++import {
++    buildDashboardEpisodeBadge,
++    playbackProgressPercent,
++} from './dashboard-playback.utils';
+ 
+ const isFilmOrSeries = (item: Pick<PortalActivityItem, 'type'>) =>
+     item.type === 'movie' || item.type === 'series';
+@@ -251,25 +257,14 @@ export class DashboardHeroSlidesPresenter {
+               )
+     );
+ 
+-    readonly slides = dashboardHeroSlidesDrawn(this.stills, () =>
+-        this.shownSources().map((source) => this.toSlide(source))
+-    );
++    readonly slides = dashboardHeroSlidesDrawn(this.stills, () => {
++        this.languageTick();
++        return this.shownSources().map((source) => this.toSlide(source));
++    });
+ 
+-    /**
+-     * The thumbnails' places: a title still off screen keeps its own, its
+-     * picture and its name there as soon as its wide image is known.
+-     */
++    /** The thumbnails' places: a title still off screen keeps its own. */
+     readonly thumbnails = computed(() =>
+-        dashboardHeroThumbnailRow(
+-            this.sources(),
+-            this.shownSources(),
+-            (source) =>
+-                dashboardHeroTitleAhead(
+-                    source,
+-                    this.wideImageOf(source.item),
+-                    () => this.namingOf(source.item).title
+-                )
+-        )
++        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
+     );
+ 
+     /**
+@@ -334,8 +329,15 @@ export class DashboardHeroSlidesPresenter {
+             // apart, and that one only; a failed one hands the decode to the
+             // next (#11). Each title decoded two, and showed one of them.
+             effect(() => {
++                const failed = this.failedImages();
+                 const urls = this.sources()
+-                    .map((source) => this.wideImageOf(source.item))
++                    .map((source) =>
++                        dashboardHeroWideImages(
++                            source.item,
++                            this.extrasFor(source.item),
++                            this.screenPixels
++                        ).find((url) => !failed[url])
++                    )
+                     .filter((url): url is string => !!url);
+                 untracked(() =>
+                     urls.forEach((url) => this.images.prepare(url))
+@@ -390,15 +392,6 @@ export class DashboardHeroSlidesPresenter {
+             : null;
      }
  
-     bind(playing: Signal<boolean>): void {
-@@ -244,41 +244,29 @@ export class XtreamLiveGuideService {
-         if (document.fullscreenElement) this.close();
+-    /** Its best wide image that has not failed: the one it shows. */
+-    private wideImageOf(item: PortalActivityItem): string | undefined {
+-        return dashboardHeroWideImages(
+-            item,
+-            this.extrasFor(item),
+-            this.screenPixels
+-        ).find((url) => !this.failedImages()[url]);
+-    }
+-
+     /**
+      * Hugo's order of wide images (17 Nov 2026, point 18): the best one with
+      * no text on it, once ready; else one that may carry text, the
+@@ -471,17 +464,6 @@ export class DashboardHeroSlidesPresenter {
+             : 'none';
      }
  
--    /** What its opening needs, done while nobody waits. No guide on a phone. */
--    private makeReady(): void {
-+    /**
-+     * 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets come in while nobody
-+     * waits and stay as long as Direct does, so neither its opening nor its
-+     * closing restyles the page for them. No guide on a phone.
-+     */
-+    private holdStyles(): void {
-         const phone = phoneUpright();
-         const renderers = inject(RendererFactory2);
--        const whenQuiet = (task: () => void): (() => void) => {
-+        let held = false;
-+        effect((onCleanup) => {
-+            if (held || phone() || !this.available()) return;
-             const wait = setTimeout(
-                 () =>
-                     whenIdle(() => {
--                        if (!this.destroyRef.destroyed) task();
-+                        if (held || this.destroyRef.destroyed) return;
-+                        held = true;
-+                        this.destroyRef.onDestroy(
-+                            holdEpgGuideStyles(renderers)
-+                        );
-                     }),
--                READY_AFTER_MS
-+                STYLES_AFTER_MS
-             );
--            return () => clearTimeout(wait);
--        };
--        // 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets come in and stay as
--        // long as Direct does, so neither its opening nor its closing restyles
--        // the page for them.
--        let held = false;
--        effect((onCleanup) => {
--            if (held || phone() || !this.available()) return;
--            const hold = () => {
--                if (held) return;
--                held = true;
--                this.destroyRef.onDestroy(holdEpgGuideStyles(renderers));
--            };
--            onCleanup(whenQuiet(hold));
--        });
--        // 5-GUIDE-EMISSIONS-LUES-AU-SURVOL-F5: its rows, with what this PC
--        // knows of them; none behind the mini player. One that fails is read
--        // at the opening, as before.
--        effect((onCleanup) => {
--            this.source.opensOn();
--            if (phone() || !this.keptFor() || this.isOpen()) return;
--            const read = () => this.source.readAhead().catch(() => undefined);
--            onCleanup(whenQuiet(read));
-+            onCleanup(() => clearTimeout(wait));
-         });
+-    private namingOf(
+-        item: PortalActivityItem,
+-        position = this.data.getPlaybackPositionForItem(item)
+-    ) {
+-        // For a slide and for a thumbnail ahead of its own: both follow the
+-        // app's language.
+-        this.languageTick();
+-        const countries = this.titleCountries(item.playlist_id, item.type);
+-        return dashboardHeroNaming(item, position, countries, this.instant);
+-    }
+-
+     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {
+         const item = source.item;
+         const extras = this.extrasFor(item);
+@@ -494,16 +476,28 @@ export class DashboardHeroSlidesPresenter {
+               )
+             : this.artworkFor(item, extras);
+ 
+-        const { watchKind, episodeBadge, display, title } = this.namingOf(
++        // Watch kind: a Stalker embedded-VOD show routes as a movie
++        const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
++        const episodeBadge = buildDashboardEpisodeBadge(
+             item,
+-            position
++            position,
++            this.instant
+         );
++        // A film or a series is written as the old Aurora wrote it ("FR -
++        // Trance" → "Trance" under a framed "FR"), its closing country kept
++        // only where it tells two of its account's titles apart (D798).
++        const countries = this.titleCountries(item.playlist_id, item.type);
++        const display = dashboardTitleDisplay(item.title, countries);
+         return {
+             ...artwork,
+             id: dashboardHeroSlideId(source),
+             kind: source.kind,
+             contentType: item.type,
+-            title,
++            title: dashboardHeroSlideTitle(
++                display.name,
++                watchKind,
++                episodeBadge
++            ),
+             language: display.language,
+             newThisWeek: dashboardHeroAddedThisWeek(source),
+             technical: dashboardHeroTechnicalLine(
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+index c613199c6..74ce365c0 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -495,10 +495,7 @@
+             {{
+                 'WORKSPACE.DASHBOARD.HERO_SLIDE_POSITION'
+                     | translate
+-                        : {
+-                              index: thumbnails.position(),
+-                              count: thumbnails.count(),
+-                          }
++                        : { index: activeIndex() + 1, count: slides().length }
+             }}
+             {{ active.title }}
+         </p>
+@@ -506,7 +503,8 @@
+         <!-- A place per title from the first one shown, the pause's too,
+              unseen until there is a second title to turn to: nothing moves
+              when the others' images come in. -->
+-        @if (!phone() && thumbnails.count() > 1) {
++        @let row = presenter.thumbnails();
++        @if (!phone() && slides().length + row.waiting.length > 1) {
+             <div
+                 class="hero__controls"
+                 [class.hero__controls--still]="reducedMotion()"
+@@ -515,9 +513,7 @@
+                     <button
+                         type="button"
+                         class="hero__pause"
+-                        [class.hero__pause--waiting]="
+-                            thumbnails.all().length < 2
+-                        "
++                        [class.hero__pause--waiting]="!canRotate()"
+                         data-test-id="dashboard-hero-pause"
+                         [attr.aria-pressed]="userPaused()"
+                         [attr.aria-label]="
+@@ -547,52 +543,43 @@
+                         'WORKSPACE.DASHBOARD.HERO_THUMBNAILS_LABEL' | translate
+                     "
+                 >
+-                    <!-- One button from the title's image known to its
+-                         slide shown: made again, it would blink. -->
+-                    @for (thumbnail of thumbnails.all(); track thumbnail.id) {
++                    @for (slide of slides(); track slide.id) {
+                         <button
+                             type="button"
+                             class="hero__dot"
+                             data-test-id="dashboard-hero-dot"
+-                            [style.order]="
+-                                thumbnails.empty().length
+-                                    ? thumbnail.place
+-                                    : null
+-                            "
+-                            [class.hero__dot--active]="
+-                                $index === thumbnails.active()
+-                            "
+-                            [class.hero__dot--wanted]="
+-                                thumbnail.id === thumbnails.awaited()
+-                            "
++                            [style.order]="row.order[$index]"
++                            [class.hero__dot--active]="$index === activeIndex()"
+                             [attr.aria-current]="
+-                                $index === thumbnails.active() ? 'true' : null
++                                $index === activeIndex() ? 'true' : null
+                             "
+                             [attr.aria-label]="
+                                 'WORKSPACE.DASHBOARD.HERO_SHOW_SLIDE'
+                                     | translate
+                                         : {
+-                                              index: thumbnail.place + 1,
+-                                              count: thumbnails.count(),
+-                                              title: thumbnail.title,
++                                              index: $index + 1,
++                                              count: $count,
++                                              title: slide.title,
+                                           }
+                             "
+-                            [attr.tabindex]="
+-                                $index === thumbnails.active() ? 0 : -1
+-                            "
+-                            (click)="thumbnails.pick(thumbnail)"
+-                            (keydown)="thumbnails.onKeydown($event, $index)"
++                            [attr.tabindex]="$index === activeIndex() ? 0 : -1"
++                            (click)="show($index)"
++                            (keydown)="onDotKeydown($event, $index)"
+                         >
+                             <!-- The old showcase's thumbnail: the title's
+                                  picture, its rail, its name. -->
+                             <span
+                                 class="hero__vignette"
+-                                [class.hero__vignette--logo]="thumbnail.logo"
++                                [class.hero__vignette--logo]="
++                                    slide.contentType === 'live'
++                                "
+                             >
+-                                @if (thumbnail.picture; as picture) {
++                                @if (slide.backdropUrl; as picture) {
+                                     <img
+                                         [libHeroVignette]="picture"
+-                                        [libHeroVignetteWide]="thumbnail.wide"
++                                        [libHeroVignetteWide]="
++                                            slide.backdropSource === 'backdrop'
++                                        "
+                                         alt=""
+                                         decoding="async"
+                                         loading="lazy"
+@@ -609,11 +596,11 @@
+                                 ></span>
+                             </span>
+                             <span class="hero__nom" aria-hidden="true">{{
+-                                thumbnail.title
++                                slide.title
+                             }}</span>
+                         </button>
+                     }
+-                    @for (place of thumbnails.empty(); track place) {
++                    @for (place of row.waiting; track place) {
+                         <span
+                             class="hero__dot hero__dot--waiting"
+                             aria-hidden="true"
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+index 5b4958f10..9163d4c59 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.scss
+@@ -626,10 +626,7 @@
+         }
      }
  
+-    // Picked before its wide image is ready: the same ring at once. Its rail
+-    // stays empty, the title on screen keeps its own.
+-    &--active,
+-    &--wanted {
++    &--active {
+         color: var(--hero-heading);
+ 
+         .hero__vignette {
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+index 9ff787059..4bf184432 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+@@ -47,7 +47,6 @@ import { injectDashboardHeroSecondImage } from './dashboard-hero-second-image';
+ import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
+ import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
+ import { DashboardHeroStillDirective } from './dashboard-hero-still';
+-import { DashboardHeroThumbnails } from './dashboard-hero-thumbnails';
+ import { DashboardHeroVignetteDirective } from './dashboard-hero-vignette.directive';
+ import type { DashboardHeroSlide } from './dashboard-hero.utils';
+ 
+@@ -118,11 +117,6 @@ function heroSlideTitleKey(id: string): string {
+ export class DashboardHeroComponent {
+     readonly presenter = inject(DashboardHeroSlidesPresenter);
+     readonly slides = this.presenter.slides;
+-    /** The PC's row of thumbnails; a phone has its bars. */
+-    readonly thumbnails = new DashboardHeroThumbnails(
+-        this,
+-        this.presenter.thumbnails
+-    );
+     readonly rotationMs = HERO_ROTATION_MS;
+     /** A phone held upright: the titles as cards the finger slides. */
+     readonly phone = touchPhone();
+@@ -161,10 +155,6 @@ export class DashboardHeroComponent {
+             if (introPlaying) {
+                 return slides[0]?.id ?? null;
+             }
+-            const arrived = this.thumbnails.arrived(slides);
+-            if (arrived) {
+-                return arrived;
+-            }
+             const currentId = previous?.value ?? null;
+             if (currentId && slides.some((slide) => slide.id === currentId)) {
+                 return currentId;
+@@ -490,12 +480,14 @@ export class DashboardHeroComponent {
+         if (event.target !== event.currentTarget) {
+             return;
+         }
++        const count = this.slides().length;
+         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+-            if (this.thumbnails.all().length < 2) {
++            if (count < 2) {
+                 return;
+             }
+             event.preventDefault();
+-            this.thumbnails.turn(event.key === 'ArrowRight' ? 1 : -1);
++            const step = event.key === 'ArrowRight' ? 1 : -1;
++            this.show((this.activeIndex() + step + count) % count);
+             return;
+         }
+         if (event.key === 'Enter') {
+@@ -514,4 +506,19 @@ export class DashboardHeroComponent {
+ 
+     /** The slide's text stands over a picture: a 16:9 backdrop or a live stage. */
+     readonly isOnArt = isOnArt;
++
++    /** Roving arrows between the dots, like a tab list. */
++    onDotKeydown(event: KeyboardEvent, index: number): void {
++        const count = this.slides().length;
++        const step =
++            event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
++        if (step === 0 || count < 2) {
++            return;
++        }
++        event.preventDefault();
++        const next = (index + step + count) % count;
++        this.show(next);
++        const group = (event.currentTarget as HTMLElement).parentElement;
++        group?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
++    }
+ }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts
+index f0f1e8170..df44273f0 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-home-texts.spec.ts
+@@ -106,7 +106,7 @@ describe('the Home page, in the old one’s words', () => {
+             /class="hero__dots"[\s\S]*?'WORKSPACE\.DASHBOARD\.HERO_THUMBNAILS_LABEL'/
+         );
+         expect(hero).toMatch(
+-            /'WORKSPACE\.DASHBOARD\.HERO_SHOW_SLIDE'\s*\| translate\s*: \{\s*index: thumbnail\.place \+ 1,\s*count: thumbnails\.count\(\),\s*title: thumbnail\.title,/
++            /'WORKSPACE\.DASHBOARD\.HERO_SHOW_SLIDE'\s*\| translate\s*: \{\s*index: \$index \+ 1,\s*count: \$count,\s*title: slide\.title,/
+         );
+     });
+ });
