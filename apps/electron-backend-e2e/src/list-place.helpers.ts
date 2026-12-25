@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** A list that scrolls in a box of its own, and its titles. */
 export interface ScrolledList {
@@ -38,26 +38,40 @@ function readPlace(page: Page, list: ScrolledList) {
     }, list);
 }
 
-/** One notch of the wheel, in pixels. */
-const NOTCH = 250;
+/**
+ * One notch of the wheel over a list, then its arrival, or the list's end;
+ * lost, it is sent again. Sent until the list had moved, a second one was
+ * still on its way when the place was read: the title was opened from
+ * further down than that (500 for 250, 25 Dec 2026).
+ */
+export async function wheelOnce(list: Locator, notch: number): Promise<void> {
+    await expect(async () => {
+        const to = notch + (await list.evaluate((box) => box.scrollTop));
+        await list.page().mouse.wheel(0, notch);
+        await expect
+            .poll(
+                () =>
+                    list.evaluate((box, asked) => {
+                        const end = box.scrollHeight - box.clientHeight;
+                        return Math.abs(box.scrollTop - Math.min(asked, end));
+                    }, to),
+                { timeout: 5_000 }
+            )
+            .toBeLessThan(1);
+    }).toPass({ timeout: 20_000 });
+}
 
 /** Goes down a list by one notch of the wheel, and opens the title there. */
 export async function openTitleFurtherDown(
     page: Page,
     list: ScrolledList
 ): Promise<ListPlace> {
-    await page.locator(list.box).first().hover();
-    const top = async () => (await readPlace(page, list))?.top ?? 0;
-    // One notch, then its arrival. Sent again until the list had moved, a
-    // second one was still on its way when the place was read: the title was
-    // opened from 500, not from 250 (25 Dec 2026).
-    await expect(async () => {
-        const end = (await top()) + NOTCH;
-        await page.mouse.wheel(0, NOTCH);
-        await expect.poll(top, { timeout: 5_000 }).toBe(end);
-    }).toPass({ timeout: 20_000 });
+    const box = page.locator(list.box).filter({ visible: true }).first();
+    await box.hover();
+    await wheelOnce(box, 250);
     const place = await readPlace(page, list);
     if (!place) throw new Error(`no title in ${list.box}`);
+    expect(place.top, `${list.box}: too short to go down`).toBeGreaterThan(200);
     // Where it is on screen: a locator's click may move the list first.
     await page.mouse.click(place.x, place.y);
     return { top: place.top, title: place.title };
