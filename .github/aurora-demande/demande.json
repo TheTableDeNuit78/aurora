@@ -1,20 +1,60 @@
 {
- "source": "b534f03ebf983edc8e441d96d25a5e04c9c232ea",
+ "source": "66aba04e72a0938e453d1a55a988d500d63b4fc5",
  "lots": [
   "commit",
   "detail-failure-watch.spec.ts",
+  "xtream-actor-route.component.spec.ts",
+  "fausses-fiche.json",
   "tours-sonde.json"
  ],
- "base": "677c1f17af483994914ef8114badd66680906819",
+ "base": "ca41d04839de2036f5e0f18c0d174e5834b1f12c",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
+   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
    "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "fiche-retour-une-seule-demande",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+    ],
+    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
+    "dit": "au retour du réseau, une seule demande, comme avant : ratée, la fiche attend 15 s"
+   },
+   {
+    "id": "fiche-retour-cause-change",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+    ],
+    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
+    "dit": "la raison qui change au retour du réseau annule les demandes rapprochées"
+   },
+   {
+    "id": "fiche-retour-garde-du-pc",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+    ],
+    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
+    "dit": "les échecs de la coupure restent comptés : deux, et le PC refuse le fournisseur 30 s"
+   },
+   {
+    "id": "fiche-retour-sans-fin",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+    ],
+    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
+    "dit": "la fiche venue ou fermée, les demandes rapprochées partent quand même"
+   }
+  ],
+  "formes": [
+   "apps/web-e2e/playwright.config.ts",
+   "apps/web-e2e/servir-construite.mjs",
+   "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts"
+  ]
  },
  "tours": [
   {

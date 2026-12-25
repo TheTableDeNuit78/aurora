@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 67b5d6f..f3426ab 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -46,7 +46,7 @@ export function askUntilBack(ask: () => void): () => void {
+     };
+     const returned = () => {
+         dropSoon();
+-        soon = DETAIL_RETRY_AFTER_RETURN_MS.map((after) =>
++        soon = DETAIL_RETRY_AFTER_RETURN_MS.slice(3).map((after) =>
+             setTimeout(askAfterReturn, after)
+         );
+         ask();

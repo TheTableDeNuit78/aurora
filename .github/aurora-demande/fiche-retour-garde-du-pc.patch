@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 67b5d6f..35a0d57 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -40,8 +40,7 @@ export function askUntilBack(ask: () => void): () => void {
+         // Two failures in a row, and the PC refuses the provider on the spot
+         // for 30 s: those of a network still settling say nothing of it.
+         void window.electron
+-            ?.resetAllHostConnectivityGuards?.()
+-            .catch(() => undefined);
++            ?.resetAllHostConnectivityGuards?.name;
+         ask();
+     };
+     const returned = () => {

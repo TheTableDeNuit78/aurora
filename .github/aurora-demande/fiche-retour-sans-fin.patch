@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 67b5d6f..626e117 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -56,7 +56,6 @@ export function askUntilBack(ask: () => void): () => void {
+     return () => {
+         window.removeEventListener('online', returned);
+         clearInterval(timer);
+-        dropSoon();
+     };
+ }
+ 

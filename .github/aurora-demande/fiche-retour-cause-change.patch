@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 67b5d6f..1080e0b 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -135,7 +135,8 @@ export function watchDetailFailure(
+         return now !== null && now !== 'failed';
+     });
+     effect((onCleanup) => {
+-        if (!mayComeBack()) return;
++        const now = cause();
++        if (now === null || now === 'failed') return;
+         onCleanup(
+             askUntilBack(() => {
+                 // Quiet: no toast every 15 s — the sheet's line says why.

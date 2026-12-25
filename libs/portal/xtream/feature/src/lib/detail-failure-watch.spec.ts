@@ -7,6 +7,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { HOST_UNREACHABLE_MESSAGE } from '@iptvnator/shared/interfaces/host-unreachable';
 import {
+    DETAIL_RETRY_AFTER_RETURN_MS,
     DETAIL_RETRY_EVERY_MS,
     watchDetailFailure,
 } from './detail-failure-watch';
@@ -135,37 +136,63 @@ describe('watchDetailFailure', () => {
         expect(watch().cause()).toBe('provider');
     });
 
-    it('asks again at the network’s return and every 15 s while the sheet fails offline, the PC or the provider silent', () => {
+    it('asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent', () => {
+        const asked = retry.retry;
         const watched = watch();
         online.mockReturnValue(false);
         fail('Failed to fetch', 0);
         expect(watched.cause()).toBe('offline');
         TestBed.tick();
-        expect(retry.retry).not.toHaveBeenCalled();
-
-        window.dispatchEvent(new Event('online'));
-        expect(retry.retry).toHaveBeenCalledTimes(1);
-        // Quiet: no toast every 15 s, the line says why.
-        expect(retry.retry).toHaveBeenCalledWith({ quiet: true });
+        expect(asked).not.toHaveBeenCalled();
 
         jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
-        expect(retry.retry).toHaveBeenCalledTimes(1);
+        expect(asked).not.toHaveBeenCalled();
         jest.advanceTimersByTime(1);
-        expect(retry.retry).toHaveBeenCalledTimes(2);
+        expect(asked).toHaveBeenCalledTimes(1);
+        // Quiet: no toast every 15 s, the line says why.
+        expect(asked).toHaveBeenCalledWith({ quiet: true });
+
+        // DEFAUT-FICHE-RETOUR-RESEAU-15-S-F1: « back » said before anything
+        // answers. The cause turns, the asks go on; the PC first forgets the
+        // failures it counted, or two of them would shut it for 30 s.
+        const forget = jest.fn(() => Promise.resolve());
+        Object.assign(window, {
+            electron: { resetAllHostConnectivityGuards: forget },
+        });
+        try {
+            online.mockReturnValue(true);
+            window.dispatchEvent(new Event('online'));
+            expect(asked).toHaveBeenCalledTimes(2);
+            TestBed.tick();
+            expect(watched.cause()).toBe('pc');
+            const after: number[] = [];
+            const returned = Date.now();
+            asked.mockImplementation(() => {
+                expect(forget).toHaveBeenCalledTimes(after.length + 1);
+                after.push(Date.now() - returned);
+                return Promise.resolve();
+            });
+            jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
+            expect(after).toEqual(DETAIL_RETRY_AFTER_RETURN_MS);
+        } finally {
+            asked.mockImplementation(() => Promise.resolve());
+            Reflect.deleteProperty(window, 'electron');
+        }
 
         // Never two at once: an ask still under way is left alone.
         pending.set(true);
+        asked.mockClear();
         jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS);
         window.dispatchEvent(new Event('online'));
-        expect(retry.retry).toHaveBeenCalledTimes(2);
+        expect(asked).not.toHaveBeenCalled();
         pending.set(false);
 
-        // The detail came: no more asking.
+        // The detail came: no more asking, the return's own asks included.
         store.detailsError.set(null);
         TestBed.tick();
         jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS * 3);
         window.dispatchEvent(new Event('online'));
-        expect(retry.retry).toHaveBeenCalledTimes(2);
+        expect(asked).not.toHaveBeenCalled();
     });
 
     it('never asks again by itself for a plain failure (a 404 does not come back alone)', () => {

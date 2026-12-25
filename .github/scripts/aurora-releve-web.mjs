@@ -43,6 +43,24 @@ export function repartir(racine, temps) {
     return tranches.map((t, i) => ({ n: i + 1, nom: `${i + 1}/${TRANCHES}`, fichiers: t.fichiers.map((f) => `src/${f}`).join(' ') }));
 }
 
+/**
+ * Où un essai rouge est tombé, de la ligne qui a raté à celle de l'essai qui l'a appelée : « l. 99 < l. 122 », « support/x.ts:12 < l. 281 » ; '' si
+ * Playwright ne le dit pas (un délai dépassé sans attente en cours). Dans l'app PC, electron-test-fixtures.ts est décalé de 12 lignes par le chronomètre.
+ */
+export function lignesDe(r, fichier) {
+    const pour = (f, l) => {
+        const nom = String(f).replaceAll('\\', '/').split('/src/').at(-1);
+        return nom === fichier ? `l. ${l}` : `${nom}:${l}`;
+    };
+    for (const e of [r?.error, ...(r?.errors ?? [])].filter(Boolean)) {
+        const pile = [...String(e.stack ?? '').matchAll(/^\s+at (?:.*\()?(.+\.[cm]?[jt]s):(\d+):\d+\)?$/gm)].filter(([, f]) => !/node_modules|^node:/.test(f)).map(([, f, l]) => pour(f, l));
+        const vues = pile.length ? pile : e.location ? [pour(e.location.file, e.location.line)] : [];
+        // la première et les deux dernières : ce qui a raté, et d'où l'essai l'a appelé
+        if (vues.length) return (vues.length > 3 ? [vues[0], '…', ...vues.slice(-2)] : vues).join(' < ');
+    }
+    return '';
+}
+
 /** Un results.json de Playwright : la couleur et la durée de chaque essai (le dernier passage ; ici, il n'y en a qu'un). */
 export function lire(json) {
     const essais = {};
@@ -52,7 +70,8 @@ export function lire(json) {
             for (const t of spec.tests) {
                 const r = t.results.at(-1);
                 const couleur = { passed: 'vert', skipped: 'sauté' }[r?.status] ?? (r ? 'rouge' : 'pas joué');
-                const dit = couleur === 'rouge' ? String(r.error?.message ?? r.status).replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(0, 10).join(' | ').slice(0, 700) : '';
+                const ou = couleur === 'rouge' ? lignesDe(r, spec.file.replaceAll('\\', '/')) : '';
+                const dit = couleur === 'rouge' ? (ou ? `${ou} — ` : '') + String(r.error?.message ?? r.status).replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(0, 10).join(' | ').slice(0, 700) : '';
                 essais[`${spec.file.replaceAll('\\', '/')}:${spec.line} ${[...noms, spec.title].join(' › ')}`] = { couleur, ms: r?.duration ?? 0, delai: r?.status === 'timedOut', dit };
             }
         for (const enfant of s.suites ?? []) voir(enfant, noms);
