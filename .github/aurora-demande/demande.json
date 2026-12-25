@@ -1,124 +1,55 @@
 {
- "source": "88fac2aa16c393e711c7ee3f1dca1ef6780cf73b",
+ "source": "684ada53aa3ef86f971dcd8649a67f77a0b8b0c6",
  "lots": [
   "commit",
-  "barre2.json",
-  "barre2-ecrans.json"
+  "fausses.cjs"
  ],
- "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
+ "base": "a82fa639700dd68a7f2334b06d4cdcaa86e24edb",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/compositing.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hero-backdrop.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-retour-bande.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "retour-bande-lecture-aurora.png",
-    "retour-bande-fiche-repos.png",
-    "retour-bande-fiche-4px.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-voile.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-barre-du-haut.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "barre2-flou-refondu",
+    "id": "molette-gestes-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "changes at once, as the bar does, and is clear as the bar over the image",
-    "dit": "le flou de la barre se fond de nouveau"
+    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
+    "dit": "la fenêtre des catégories oubliée : sa molette ne se mesure plus"
    },
    {
-    "id": "barre2-voile-refondu",
+    "id": "molette-gestes-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "changes at once, as the bar does, and is clear as the bar over the image",
-    "dit": "le voile de la grande image se fond de nouveau"
+    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
+    "dit": "la suite des listes ouvre le Direct pour rien, à chaque passage"
    },
    {
-    "id": "barre2-onglets-refondus",
+    "id": "molette-gestes-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "changes at once, as the bar does, and is clear as the bar over the image",
-    "dit": "les huit onglets se fondent encore ensemble quand la page défile"
+    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
+    "dit": "une page sans rangées d’affiches est refusée"
    },
    {
-    "id": "barre2-bande-refondue",
+    "id": "molette-gestes-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "changes at once, as the bar does, and is clear as the bar over the image",
-    "dit": "la bande de « Retour » se fond encore, seule"
+    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
+    "dit": "la distance demandée est oubliée"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/compositing.e2e.ts",
-   "apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+   "tools/aurora-speed/measure-listes.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

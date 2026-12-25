@@ -1,155 +1,150 @@
-diff --git a/apps/electron-backend-e2e/src/compositing.e2e.ts b/apps/electron-backend-e2e/src/compositing.e2e.ts
-index b6db60f7..422873eb 100644
---- a/apps/electron-backend-e2e/src/compositing.e2e.ts
-+++ b/apps/electron-backend-e2e/src/compositing.e2e.ts
-@@ -137,7 +137,10 @@ test.describe('Compositing budget', () => {
-             // A sheet opens a frame before its image is known to be under
-             // the bar (`SheetUnderBarService`): the bar and the band where
-             // Back hangs (`:host(.back-band)::after`) are born blurred, then
--            // clear. Read once both are; a blur that stays never gets there.
-+            // clear over 220ms. The star is pressed sooner than that: the
-+            // probe read the band in the middle of its fade (19 Dec 2026,
-+            // « 1264x38 — ::after »). Read once both are clear; a blur that
-+            // stays never gets there.
-             const bar = page.locator('app-workspace-shell-rail');
-             await expect(bar).toHaveClass(/\bback-band--clear\b/);
-             await expect
-diff --git a/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts b/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts
-index 60b80164..ec250114 100644
---- a/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts
-+++ b/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts
-@@ -56,7 +56,7 @@ function barLook(page: Page): Promise<BarLook> {
-         });
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index bcd1279b..5f51dcd2 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -265,21 +265,6 @@ const FILMS_SEULS = [
+ const dans = (ecran, gestes) =>
+     gestes.map(({ nom, ...g }) => ({ ...g, geste: `${ecran}-${nom}` }));
+ const FILTRE = `${RESULTATS.split(' ')[0]} .type-filters mat-checkbox input`;
+-const LIGNE_CATEGORIE = '.category-management .category-item';
+-/** La molette ailleurs que dans une grille d'affiches : une distance, sans compter de cartes. */
+-const roue = (ecran, ligne, sur, glisse) =>
+-    dans(
+-        ecran,
+-        [1, -1].map((sens) => ({
+-            nom: sens > 0 ? 'molette-descente' : 'molette-remontee',
+-            ligne,
+-            sur,
+-            par: 'molette',
+-            sens,
+-            px: 5000,
+-            glisse,
+-        }))
+-    );
+ const TOUT = [
+     { va: onglet('movies'), jusqua: CARTE },
+     ...dans('films', [
+@@ -302,18 +287,6 @@ const TOUT = [
+             /^molette-(descente|remontee)$/.test(nom)
+         ).map((e) => ({ ...e, suit: false }))
+     ),
+-    // L'Accueil, les tuiles du Direct et sa fenêtre des catégories (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8) : 5 000 px,
+-    // ou jusqu'à la fin. Aucune chaîne touchée. La fenêtre en dernier : elle reste ouverte
+-    { va: T('bar-brand'), jusqua: '.rails-page img', glisse: 'mat-card' },
+-    ...roue('accueil', 22, '.rails-page', 'mat-card'),
+-    { va: onglet('live'), jusqua: '.channel-tile-name', glisse: 'mat-card' },
+-    ...roue('direct-tuiles', 74, GRILLE, 'mat-card'),
+-    {
+-        va: `${T('live-manage-categories')}:not([disabled])`,
+-        jusqua: LIGNE_CATEGORIE,
+-        glisse: LIGNE_CATEGORIE,
+-    },
+-    ...roue('direct-categories', 76, LIGNE_CATEGORIE, LIGNE_CATEGORIE),
+     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
+     { va: onglet('movies'), jusqua: CARTE },
+     ...dans('recherche', [
+@@ -777,7 +750,7 @@ function gesteDansLaListe({
+  * Avant de défiler : le guet des images part, et 30 images au repos disent le rythme normal. Rend où poser la souris, et de combien aller.
+  * Dans la page, comme le geste au-dessus.
+  */
+-function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
++function suivreImages({ geste, sur, glisse, sens, cartes, par, suit }) {
+     const element = [...document.querySelectorAll(sur)].find(
+         (e) => e.getBoundingClientRect().height > 0
+     );
+@@ -801,7 +774,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
+     );
+     const colonnes = hauts.filter((h) => Math.abs(h - hauts[0]) < 8).length;
+     const rangee = hauts[colonnes] - hauts[0];
+-    if (!px && !(rangee > 0))
++    if (!(rangee > 0))
+         return Promise.resolve({
+             ecran: geste,
+             erreur: 'moins de deux rangées de cartes',
+@@ -874,7 +847,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
+                     par === 'barre'
+                         ? y / 2
+                         : Math.min(
+-                              px ?? (cartes / colonnes) * rangee,
++                              (cartes / colonnes) * rangee,
+                               // « suit » : la liste s'allonge en route, sa fin d'à présent ne borne rien
+                               sens < 0 ? y : suit ? Infinity : reste - y
+                           );
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index e79f78ef..e82aeca4 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -317,11 +317,10 @@ if wanted listes; then
+     listes=$?
+ fi
+ # The wheel over the cards of Movies, Series and Nouveautés (window 8's 5-CARTES-FLOU-SOUS-FOND-PLEIN-F8 and 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8,
+-# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026), then over Home, Live's tiles and its categories' window
+-# (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8; no channel is played): down a list never seen, then back up the
+-# same cards, the mouse over them — the ms its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
++# window 3's 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, 25 Dec 2026): down a list never seen, then back up the same cards, the mouse over them — the ms
++# its frames lose for 1 000 px. What the animations cost is a lock of its own: a card's hover, played on each card that passes, shows nowhere else.
+ if wanted molette; then
+-    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes|accueil|direct-tuiles|direct-categories)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
++    GESTES='^films-categories-tri-(ouvrir|choisir)$|^(films|series|nouveautes)-molette-(descente|remontee)$' probe_part molette measure-listes.cjs molette-ceilings-f8.json
+     molette=$?
+ fi
+ # Direct's and the TV guide's gestures (window 5's 5-DIRECT-F5 and 5-GUIDE-F5, 22 Dec 2026): sort, fold, open the guide, search it. A
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 9f37ed96..d39fc165 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -519,7 +519,7 @@ function pageOfCards() {
+     };
  }
  
--/** The bar's look once two readings agree. */
-+/** The bar's look once its 220ms transitions have settled. */
- async function settledBarLook(page: Page): Promise<BarLook> {
-     let last = '';
-     await expect
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
-index 666888e1..29bab067 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
-@@ -61,17 +61,16 @@ describe('the band under the bar where Back hangs (3R-LECTEUR-RETOUR-COUVRE-TITR
-         expect(block(rail, '    &.is-over-content')).toMatch(blur);
-     });
- 
--    // 5-MOLETTE-ACCUEIL-F3: each fade here is drawn on every picture of the
--    // wheel; Home lost up to 132 ms more of them for 1,000 px.
--    it('changes at once, as the bar does, and is clear as the bar over the image', () => {
--        expect(band).not.toMatch(/transition/);
--        expect(block(rail, '.app-rail')).not.toMatch(/transition/);
--        // The tabs fade with the mouse on the bar only.
--        expect(block(rail, '\n.bar-tab').match(/transition: [^;]+;/g)).toEqual([
--            'transition: color 130ms;',
--        ]);
--        expect(block(rail, '    .app-rail:hover &')).toMatch(
--            /transition: color 130ms;/
-+    it('changes with the bar’s easing and length, and is clear as the bar over the image', () => {
-+        expect(band).toMatch(
-+            new RegExp(
-+                `transition:\\s*background-color 220ms ${EASE},\\s*backdrop-filter 220ms ${EASE};`
-+            )
-+        );
-+        const bar = block(rail, '.app-rail');
-+        expect(bar).toMatch(new RegExp(`--bar-ease: ${EASE};`));
-+        expect(bar).toMatch(
-+            /transition:\s*background-color 220ms var\(--bar-ease\),\s*backdrop-filter 220ms var\(--bar-ease\);/
-         );
-         // Clear as `.is-over-showcase`, written after the band (same weight:
-         // the later wins).
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-index 7d58fd20..4bbfc000 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
-@@ -9,7 +9,7 @@
- // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: the band under the bar where
- // « Retour » hangs (`--workspace-back-band`, the header's `.header-back`). A
- // page that runs under the bar (C263 a) runs under it too: it takes the bar's
--// background and blur, in the bar's states and at once as it does — clear while
-+// background and blur, in the bar's states and with its easing — clear while
- // the image is under the bar (`back-band--clear`). On the host, not in
- // `.app-rail`: its backdrop-filter makes it a backdrop root, a blur inside it
- // would not see the page. Under the bar's content (z-index -1 in the host's
-@@ -31,6 +31,9 @@
-             var(--app-rail-bg, var(--mat-sys-surface-container-low))
-         );
-         backdrop-filter: var(--app-bar-under-filter, none);
-+        transition:
-+            background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-+            backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
-         animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
-     }
- 
-@@ -79,11 +82,6 @@
-     height: 100%;
-     box-sizing: border-box;
-     padding: 26px clamp(24px, 4.2vw, 100px);
--    // Its background, blur, veil and tabs change at once, never faded, as the
--    // page scrolls under it: the fades cost Home up to 132 ms of lost pictures
--    // for 1,000 px at the wheel (5-MOLETTE-ACCUEIL-F3; its blur, its
--    // background or its tabs alone, or one layer faded by its opacity, saved
--    // too little).
-     background: var(
-         --app-bar-bg,
-         var(--app-rail-bg, var(--mat-sys-surface-container-low))
-@@ -92,6 +90,9 @@
-     color: var(--bar-text);
-     font-size: 14px;
-     line-height: 1.5;
-+    transition:
-+        background-color 220ms var(--bar-ease),
-+        backdrop-filter 220ms var(--bar-ease);
-     app-region: drag;
- 
-     // A veil under the bar, 60px past its foot, shown over the showcase only
-@@ -109,6 +110,7 @@
-             rgba(6, 6, 10, 0.62) 60%,
-             transparent
-         );
-+        transition: opacity 220ms var(--bar-ease) -16ms;
-     }
- 
-     // The home page scrolls under it: the 18px blur of the old bar (only
-@@ -249,14 +251,11 @@
-     line-height: 1.5;
-     white-space: nowrap;
-     text-decoration: none;
-+    transition:
-+        background 130ms,
-+        color 130ms;
-     app-region: no-drag;
- 
--    // Its colour fades with the mouse on the bar only: as Home scrolls, they
--    // all change at once, with the bar.
--    .app-rail:hover & {
--        transition: color 130ms;
+-test("the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px", async () => {
++test("the wheel's part: Movies, Series then Nouveautés, down a list that grows then back up, and what its frames lose for 1 000 px", async () => {
+     const {
+         TOUT,
+         garder,
+@@ -543,22 +543,11 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
+             'aller',
+             'nouveautes-molette-descente',
+             'nouveautes-molette-remontee',
+-            'aller',
+-            'accueil-molette-descente',
+-            'accueil-molette-remontee',
+-            'aller',
+-            'direct-tuiles-molette-descente',
+-            'direct-tuiles-molette-remontee',
+-            'aller',
+-            'direct-categories-molette-descente',
+-            'direct-categories-molette-remontee',
+         ]
+     );
+     assert.ok(
+-        !garder(TOUT).some(
+-            (e) => e.glisse || e.semer || /brand|live/.test(e.va)
+-        ),
+-        'the wheel, Nouveautés, Home and Live only when asked for'
++        !garder(TOUT).some((e) => e.glisse || e.semer),
++        'the wheel, and Nouveautés, only when asked for'
+     );
+     const wheel = (name) => ({
+         ...TOUT.find((e) => e.geste === name),
+@@ -593,20 +582,6 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
+     const end = ending.play(suivreImages, wheel('nouveautes-molette-descente'));
+     ending.frames(31, 10);
+     assert.equal((await end).crans, 20);
+-    // Elsewhere no card is counted: 5 000 px, or down to the end
+-    for (const [scrollHeight, crans] of [
+-        [9000, 50],
+-        [3000, 20],
+-    ]) {
+-        const rails = pageOfCards();
+-        rails.box.scrollHeight = scrollHeight;
+-        const far = rails.play(suivreImages, {
+-            ...wheel('accueil-molette-descente'),
+-            glisse: 'none',
+-        });
+-        rails.frames(31, 10);
+-        assert.equal((await far).crans, crans);
 -    }
--
-     &:hover {
-         color: var(--bar-text);
-     }
-@@ -609,8 +608,8 @@
+ });
  
-     // 3R-TEL-ENTETE-2-F5: a sheet runs under the bar, which lies on its
-     // image (`.entete.sur-image`, appareils.css:146-152): the mock-up's shade
--    // on the bar's own height, not the PC's veil 60px past it, and, while it
--    // is shown, the rounds in glass
-+    // on the bar's own height, not the PC's veil 60px past it — its shape
-+    // kept while it fades out —, and, while it is shown, the rounds in glass
-     // (`.rond.verre`, appareils.css:170; the header's read the same values).
-     :host-context(.sheet-under-bar) .app-rail::before {
-         inset: 0;
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-index d28dc4e9..5ae34f04 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
-@@ -774,6 +774,7 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
-         expect(veil).toMatch(
-             /rgba\(6, 6, 10, 0\.72\),\s*rgba\(6, 6, 10, 0\.62\) 60%,\s*transparent/
-         );
-+        expect(veil).toMatch(/transition: opacity 220ms/);
-     });
- 
-     it('drops its background and writes in white with a shadow', () => {
+ test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {

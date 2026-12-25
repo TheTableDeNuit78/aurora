@@ -266,3 +266,57 @@ test('le banc des chaînes rend une liste au temps du vrai fournisseur, jamais d
         s.fermer();
     }
 });
+
+// 5-SONDE-CHAINE-SANS-APPUI-F5 : l'app demande la liste d'une chaîne quand la souris appuie, pas une fois relâchée ; un clic sans appui
+// mesurerait plus que ce que Hugo attend, et ses plafonds tomberaient à tort.
+test('le banc des chaînes les lance comme à la main, la souris appuyée 80 ms', () => {
+    const { SUITE } = require('./measure-chaine.cjs');
+    assert.deepEqual(
+        SUITE.filter((e) => e.appui).map((e) => `${e.geste} ${e.appui}`),
+        [
+            'direct-changer 80',
+            'direct-changer-encore 80',
+            'direct-changer-programme 80',
+            'guide-cliquer-une-chaine 80',
+            'direct-chaine-precedente 80',
+        ]
+    );
+    // « Chaîne précédente », puis le retour, pas mesuré : la chaîne muette d'après reste la même.
+    const ici = SUITE.findIndex((e) => e.geste === 'direct-chaine-precedente');
+    assert.equal(SUITE[ici + 2].touche, SUITE[ici].sur);
+});
+
+test('le banc des chaînes rend une émission passée au rythme du réseau, jamais d’un coup', async () => {
+    const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'chaine-flux-'));
+    const film = path.join(dossier, 'film.ts');
+    fs.writeFileSync(film, Buffer.alloc(188 * 8000, 0x47));
+    const debut = performance.now();
+    let [premier, demi, venus] = [0, 0, 0];
+    try {
+        await new Promise((fini) => {
+            let fermer;
+            const reponse = {
+                on: (_, quoi) => (fermer = quoi),
+                write: (bout) => {
+                    const ms = performance.now() - debut;
+                    premier ||= ms;
+                    venus += bout.length;
+                    if (venus >= 512 * 1024) demi ||= ms;
+                },
+                end: () => {
+                    fermer();
+                    fini();
+                },
+            };
+            chaine.verser(reponse, film);
+        });
+        assert.equal(venus, 188 * 8000);
+        // Chez le vrai fournisseur : le premier octet à 55 ms, 512 Ko à 162.
+        assert.ok(
+            premier >= 54 && demi >= 161,
+            `premier octet ${Math.round(premier)} ms, 512 Ko ${Math.round(demi)}`
+        );
+    } finally {
+        fs.rmSync(dossier, { recursive: true, force: true });
+    }
+});
