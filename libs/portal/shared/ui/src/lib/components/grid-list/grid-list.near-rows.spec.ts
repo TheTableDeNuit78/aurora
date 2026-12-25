@@ -7,7 +7,6 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { GRID_REST_MS } from './grid-held-rows';
 import { GridListComponent } from './grid-list.component';
 import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
@@ -385,26 +384,15 @@ describe('GridListComponent, the rows near the screen', () => {
                 (each) => !each.classList.contains('grid-card--measured')
             );
         let now = 0;
-        let step = 0;
         const clock = jest.spyOn(performance, 'now');
-        clock.mockImplementation(() => (now += step));
+        clock.mockImplementation(() => (now += 1000));
         try {
             const list = movies(100, 28_000);
             await openKnown(list);
             await scrollTo(OFFSET + 3000);
             const shown = cards();
-            // None has been through a frame: all are laid out.
+            // None has been through a frame at rest: all are laid out.
             expect(laidOut()).toEqual(shown);
-            // The lock on the cause: as the wheel turned without a rest, the
-            // cards were painted wherever they were. One frame shows them,
-            // the next one skips them.
-            for (const run of frames.splice(0)) run(0);
-            expect(laidOut()).toEqual(shown);
-            for (const run of frames.splice(0)) run(0);
-            expect(laidOut()).toEqual([]);
-            // Then the list rests.
-            step = 1000;
-            await new Promise((done) => setTimeout(done, GRID_REST_MS + 50));
             // Rows are missing above the near ones, and below.
             expect(places()[0]).toBeGreaterThan(0);
             const place = places()[8];

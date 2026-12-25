@@ -167,8 +167,7 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         } as unknown as Window;
         const frame = jest.fn();
         const step = jest.fn();
-        const over = jest.fn();
-        const rest = new GridRest(view, frame, over, step);
+        const rest = new GridRest(view, frame, step);
 
         rest.ask();
         rest.ask();
@@ -199,31 +198,9 @@ describe('the rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3)', () => {
         expect(frame).toHaveBeenCalledTimes(2);
         expect(step).toHaveBeenCalledTimes(1);
 
-        // Rows drawn before the list ever moved: at rest only.
-        const calls = () => [frame.mock.calls.length, over.mock.calls.length];
-        jest.clearAllMocks();
-        const wheel = new GridRest(view, frame, over, step);
-        wheel.drew();
-        expect(frames).toHaveLength(0);
-        // As the wheel turns: one frame shows them, it is over at the next.
-        wheel.moved();
-        wheel.drew();
-        frames.pop()?.();
-        expect(calls()).toEqual([1, 0]);
-        // More of them meanwhile: two frames of their own, after those.
-        wheel.drew();
-        expect(frames).toHaveLength(1);
-        frames.pop()?.();
-        expect(calls()).toEqual([1, 1]);
-        frames.pop()?.();
-        frames.pop()?.();
-        expect(calls()).toEqual([2, 2]);
-        expect(frames).toHaveLength(0);
-        expect(step).not.toHaveBeenCalled();
-
         // No window, or a browser without it: nothing is asked.
-        new GridRest(null, frame, over, step).ask();
-        new GridRest({} as Window, frame, over, step).ask();
+        new GridRest(null, frame, step).ask();
+        new GridRest({} as Window, frame, step).ask();
         clock.mockRestore();
     });
 

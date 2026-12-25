@@ -301,7 +301,7 @@ export function createGridRows<T extends object>(
     const measure = (): void =>
         untracked(() => {
             if (destroyRef.destroyed || !near()) return;
-            if (held) rest.drew();
+            if (held) rest.ask();
             const before = layout();
             const seen = guess() ?? read();
             if (!seen) return;
@@ -338,9 +338,9 @@ export function createGridRows<T extends object>(
     const canRest = () => near() && !!layout() && !whole() && !suspended();
     const show = () =>
         measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
-    const keep = () => canRest() && measured.keep();
-    const rest = new GridRest(page.defaultView, show, keep, () => {
+    const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
         if (!canRest()) return;
+        measured.keep();
         const shown = range();
         // A row the focus already keeps changes nothing: the next one.
         while (held?.grow(tops().length - 1)) {
