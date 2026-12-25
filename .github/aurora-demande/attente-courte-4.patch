@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/calme.cjs b/tools/aurora-speed/calme.cjs
+index 28bc9db7..2444b02b 100644
+--- a/tools/aurora-speed/calme.cjs
++++ b/tools/aurora-speed/calme.cjs
+@@ -35,7 +35,7 @@ function calmeDansLaPage({ max, silence }) {
+             document.getAnimations().some((a) => {
+                 if (a.playState !== 'running') return false;
+                 const bout = a.effect?.getComputedTiming().endTime;
+-                return bout !== Infinity;
++                return true;
+             });
+         const imageAttendue = () =>
+             [...document.images].some((i) => {

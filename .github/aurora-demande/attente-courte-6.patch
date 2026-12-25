@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/calme.cjs b/tools/aurora-speed/calme.cjs
+index 28bc9db7..b8510280 100644
+--- a/tools/aurora-speed/calme.cjs
++++ b/tools/aurora-speed/calme.cjs
+@@ -68,7 +68,7 @@ function calmeDansLaPage({ max, silence }) {
+ 
+ /** Le repos entre deux gestes : la durée fixe d'avant, ou, allumé, le calme de la page (la durée fixe pour plafond). */
+ async function souffler(page, max) {
+-    if (!allume()) return pause(max);
++    
+     const debut = Date.now();
+     const r = await page
+         .evaluate(calmeDansLaPage, { max, silence: Math.min(SILENCE, max) })

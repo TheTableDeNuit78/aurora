@@ -1,0 +1,212 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 9aa596d0..2825aa29 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -4,8 +4,6 @@
+ //   - « contenu » : la 1re image où l'effet attendu est là (l'étoile pleine, le menu ouvert, la fenêtre fermée) ;
+ //   - « apresImage » : cette image est peinte ;
+ //   - « complet » : le dernier changement visible, une fois 800 ms sans rien de neuf ; null si ça bouge encore 6 s après.
+-// Entre deux gestes, la page se repose le temps d'être calme (calme.cjs), jamais plus que l'attente fixe d'avant : 222 s → 122 s par passage, les
+-// mêmes temps (112 gestes, 25 déc. 2026). « complet » ne se lit plus alors : un plafond qui le lit veut GARDE_COMPLET=1. SPEED_CALME=0 : l'attente fixe.
+ // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps (un geste qui ne change rien se lirait « 0 ms »).
+ // RIEN NE SORT DU PC : ni lecture, ni téléchargement, ni télé ; un favori et un « vu » ne vont que dans la copie. Une copie branchée à la
+ // sauvegarde en ligne (firebase-backup.json) : refusée, code 4, rien n'est touché.
+@@ -13,7 +11,6 @@
+ 'use strict';
+ const fs = require('node:fs');
+ const path = require('node:path');
+-const calme = require('./calme.cjs');
+ const T = (id) => `[data-test-id="${id}"]`;
+ const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
+ const interrupteur = (id) =>
+@@ -287,7 +284,6 @@ function gesteDansLaPage({
+     tire,
+     ranger,
+     sousLeBord,
+-    silence = 800,
+ }) {
+     const place = (e) => {
+         if (!e || !e.isConnected) return false;
+@@ -526,18 +522,13 @@ function gesteDansLaPage({
+                 return fin(r);
+             }
+             const calme =
+-                r.contenu !== null &&
+-                t - Math.max(dernier, r.contenu) > silence;
++                r.contenu !== null && t - Math.max(dernier, r.contenu) > 800;
+             if (
+                 (calme && r.apresImage !== null) ||
+                 t > (r.contenu === null ? 8000 : 6000 + r.contenu)
+             ) {
+                 guet.disconnect();
+-                // Un silence plus court (calme.cjs) ne dit pas « plus rien ne bouge » : écrit à part, jamais lu par un plafond.
+-                if (calme)
+-                    r[silence < 800 ? 'completCourt' : 'complet'] = Math.round(
+-                        Math.max(dernier, r.contenu)
+-                    );
++                if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
+                 if (r.contenu === null)
+                     r.erreur = 'l’effet attendu n’est jamais venu (8 s)';
+                 fin(r);
+@@ -662,7 +653,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
+             .catch(() => false))
+     ) {
+         await page.locator(T('rail-more')).click();
+-        await calme.souffler(page, 700);
++        await pause(700);
+     }
+     // Un mot à chercher : tapé, puis Entrée ; vide, le champ se vide seulement.
+     if (mot !== undefined) {
+@@ -673,8 +664,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
+             .locator(jusqua)
+             .first()
+             .waitFor({ state: 'visible', timeout: 20000 });
+-        await calme.souffler(page, 1200);
+-        return;
++        return pause(1200);
+     }
+     if (defiler) {
+         await page.evaluate(
+@@ -682,7 +672,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
+                 document.querySelector(s)?.scrollIntoView({ block: 'center' }),
+             va
+         );
+-        await calme.souffler(page, 1200);
++        await pause(1200);
+     }
+     await page.evaluate(
+         ({ va, par }) => {
+@@ -715,7 +705,7 @@ async function aller(page, { va, par, jusqua, mot, defiler }) {
+         .locator(jusqua)
+         .first()
+         .waitFor({ state: 'visible', timeout: 20000 });
+-    await calme.souffler(page, 1200);
++    await pause(1200);
+ }
+ 
+ async function mesurer(port, sortie, sansAnimations, profil) {
+@@ -767,7 +757,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+     const resultat = {
+         port,
+         debut: new Date().toISOString(),
+-        attente: calme.dite(),
+         vue: await page.evaluate(() => ({
+             largeur: innerWidth,
+             hauteur: innerHeight,
+@@ -832,7 +821,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                     );
+                     dispatchEvent(new Event('xtream-new-titles-list'));
+                 }, listeNouveautes(profil));
+-                await calme.souffler(page, 700);
++                await pause(700);
+                 continue;
+             }
+             if (e.defiler) {
+@@ -843,22 +832,15 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                             ?.scrollIntoView({ block: 'center' }),
+                     e.sur
+                 );
+-                await calme.souffler(page, 1200);
++                await pause(1200);
+             }
+             let r =
+                 e.neuf && perdu
+                     ? { erreur: perdu }
+-                    : await calme.avecPatience(() =>
+-                          page
+-                              .evaluate(gesteDansLaPage, {
+-                                  ...e,
+-                                  ...calme.silenceDuGeste(),
+-                              })
+-                              .catch((x) => ({
+-                                  ecran: e.geste,
+-                                  erreur: court(x),
+-                              }))
+-                      );
++                    : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
++                          ecran: e.geste,
++                          erreur: court(x),
++                      }));
+             if (r.absent && e.facultatif) {
+                 delete r.erreur;
+                 r.passe = 'absent à cette taille de fenêtre';
+@@ -882,7 +864,7 @@ async function jouer(page, suite, etapes, sortie, profil) {
+                         path: sortie.replace(/\.json$/, `-${e.geste}.png`),
+                     })
+                     .catch(() => undefined);
+-            await calme.souffler(page, 700);
++            await pause(700);
+         }
+ }
+ 
+@@ -908,8 +890,6 @@ if (require.main === module) {
+         );
+         process.exit(2);
+     } else {
+-        process.env.SPEED_CALME ??= '1';
+-        console.log(`attente : ${calme.dite()}`);
+         const racine = require('./main-folder.cjs').mainFolder(
+             path.resolve(__dirname, '../..')
+         );
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index c46d8c13..92259f9b 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -3,9 +3,6 @@
+ // never came, and four gestures of the fourth series had no time at all.
+ 'use strict';
+ const assert = require('node:assert/strict');
+-const { spawnSync } = require('node:child_process');
+-const fs = require('node:fs');
+-const path = require('node:path');
+ const test = require('node:test');
+ const { JSDOM } = require('jsdom');
+ const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
+@@ -149,47 +146,3 @@ test('a new gesture that fails is told apart: no time of its own, and the pass o
+     assert.deepEqual(lost.played, ['films', 'films']);
+     assert.equal(missingSteps({ etapes: others.steps }).length, 4);
+ });
+-
+-test('launched, the probe rests until the page is calm; SPEED_CALME=0 gives the fixed wait back', () => {
+-    // No such copy of the profile: refused before anything opens, once the wait is said.
+-    const said = (asked) => {
+-        const env = { ...process.env, SPEED_WINDOW: 'no-such-copy', ...asked };
+-        if (!asked) delete env.SPEED_CALME;
+-        return spawnSync(
+-            process.execPath,
+-            [path.join(__dirname, 'measure-gestes.cjs'), '1', 'none.json'],
+-            { encoding: 'utf8', windowsHide: true, env }
+-        ).stdout;
+-    };
+-    assert.match(said(), /attente : calme de \d+ ms/);
+-    assert.match(said({ SPEED_CALME: '0' }), /attente : fixe/);
+-});
+-
+-test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
+-    const at = (name) => path.join(__dirname, name);
+-    const files = new Set(
+-        fs
+-            .readFileSync(at('run-speed-locks.sh'), 'utf8')
+-            .split('\n')
+-            .filter(
+-                (line) =>
+-                    !line.startsWith('#') &&
+-                    line.includes('measure-gestes.cjs') &&
+-                    !line.includes('GARDE_COMPLET=1')
+-            )
+-            .flatMap((line) => line.match(/[\w-]+-ceilings-f\d\.json/g) ?? [])
+-    );
+-    assert.ok(files.size >= 6, [...files].join(' '));
+-    // Some are not measured yet: their part says so, and judges nothing.
+-    const read = [...files]
+-        .filter((name) => fs.existsSync(at(name)))
+-        .map((name) => {
+-            const { temoin, verrous } = JSON.parse(
+-                fs.readFileSync(at(name), 'utf8')
+-            );
+-            return [name, [temoin, ...verrous].map(({ mesure }) => mesure)];
+-        });
+-    assert.ok(read.length > 0);
+-    for (const [name, measures] of read)
+-        assert.ok(!measures.includes('complet'), name);
+-});

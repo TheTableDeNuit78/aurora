@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/calme.cjs b/tools/aurora-speed/calme.cjs
+index 28bc9db7..2a8e394d 100644
+--- a/tools/aurora-speed/calme.cjs
++++ b/tools/aurora-speed/calme.cjs
+@@ -53,7 +53,7 @@ function calmeDansLaPage({ max, silence }) {
+         const regarder = () => {
+             const t = performance.now();
+             // Le fil principal était pris : ce qui vient de tourner compte comme un changement.
+-            if (t - prevu > PAS || bouge() || imageAttendue()) dernier = t;
++            if (t - prevu > PAS || bouge()) dernier = t;
+             const calme = t - dernier >= silence;
+             if (calme || t - debut >= max) {
+                 guet.disconnect();
