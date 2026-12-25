@@ -12,9 +12,12 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { liveTwinKeyOf } from '../live-twin-channels.util';
 import { liveChannelKey, type LiveLineRow } from '../live-version-lines.util';
+import { sameSet } from '../seen-favorites';
 
 /** A list past this drops its oldest choices. */
 export const MAX_LIVE_VERSIONS_KEPT = 2000;
+
+const NONE: ReadonlySet<string> = new Set();
 
 function readChoices(): ReadonlyMap<string, string> {
     try {
@@ -46,7 +49,12 @@ function readChoices(): ReadonlyMap<string, string> {
 export class XtreamLiveVersionsService {
     private readonly settings = inject(SettingsStore);
     private readonly choices = signal(readChoices());
-    private readonly stars = signal<ReadonlySet<number>>(new Set());
+    /** Direct says them at each opening: the same ones remake no line. */
+    private readonly stars = signal<ReadonlySet<number>>(new Set(), {
+        equal: sameSet,
+    });
+    private readonly picks = signal(NONE);
+    private word = '';
 
     /** « Une seule ligne par chaîne », on unless he turned it off. */
     readonly oneLine = computed(
@@ -54,6 +62,11 @@ export class XtreamLiveVersionsService {
     );
     /** The name chosen (`liveTwinKey`), by channel, the oldest first. */
     readonly chosen = this.choices.asReadonly();
+    /**
+     * The channels whose version was chosen since the word searched was
+     * typed: their line shows it, though the word did not find it.
+     */
+    readonly picked = this.picks.asReadonly();
     /** The streams with a star, as Direct's screen knows them. */
     readonly starred = this.stars.asReadonly();
 
@@ -70,7 +83,11 @@ export class XtreamLiveVersionsService {
     choose(row: LiveLineRow): void {
         const channel = liveChannelKey(row);
         const name = liveTwinKeyOf(row);
-        if (!channel || !name || this.choices().get(channel) === name) return;
+        if (!channel || !name) return;
+        // His choice already, maybe, chosen again under a search.
+        if (!this.picks().has(channel))
+            this.picks.set(new Set(this.picks()).add(channel));
+        if (this.choices().get(channel) === name) return;
         const choices = new Map(this.choices());
         choices.delete(channel);
         choices.set(channel, name);
@@ -84,6 +101,18 @@ export class XtreamLiveVersionsService {
         } catch {
             // A storage that refuses keeps the choice for the session only.
         }
+    }
+
+    /**
+     * Another word is typed in Direct: its lines say what it finds, « canal
+     * 4k » the 4K of a channel he watches in FHD. No word is none typed: a
+     * category opened empties the store's, and the list keeps its own.
+     */
+    searchFor(word: string): void {
+        const typed = word.trim();
+        if (!typed || typed === this.word) return;
+        this.word = typed;
+        this.picks.set(NONE);
     }
 
     setStarred(streamIds: ReadonlySet<number>): void {

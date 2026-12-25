@@ -7,6 +7,32 @@ export interface XtreamOpenCatalog {
     updatePlaylist(updates: { updateDate: number }): void;
     reloadCategories(): Promise<void>;
     reloadCachedContent(): Promise<void>;
+    /** Its lists did not load (`withContent`): an error shows instead. */
+    isContentBlocked?(): boolean;
+    contentInitBlockReason?(): string | null;
+    /** As « Réessayer » does. */
+    retryContentInitialization?(): Promise<void>;
+    isContentInitialized?(): boolean;
+    portalStatus?(): string;
+    /** The page on screen (null: no list), and what became of each list. */
+    openScope?(): 'live' | 'vod' | 'series' | 'search' | null;
+    contentLoadStateByType?(): Record<'live' | 'vod' | 'series', string>;
+}
+
+/**
+ * Whether a store whose lists did not load asks again by itself: a load that
+ * failed, or a provider out of reach. Never for a verdict of the provider
+ * (expired, inactive, too large) nor a cancelled import.
+ */
+export function asksCatalogAgain(
+    store: Pick<
+        XtreamOpenCatalog,
+        'isContentBlocked' | 'contentInitBlockReason'
+    >
+): boolean {
+    if (!store.isContentBlocked?.()) return false;
+    const reason = store.contentInitBlockReason?.() ?? 'error';
+    return reason === 'error' || reason === 'unavailable';
 }
 
 /**

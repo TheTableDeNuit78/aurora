@@ -200,6 +200,7 @@
              is left (4b-1): the programme on air, as the guide's sheet. -->
         <div
             class="video-player"
+            [class.video-player--docking]="guide.opening()"
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
@@ -516,7 +517,13 @@
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
         "
-        (versionChosen)="chooseLiveVersion($event)"
+        (versionChosen)="
+            chooseLiveVersion(
+                $event,
+                undefined,
+                fullscreenList.filteredChannels
+            )
+        "
     />
 </ng-template>
 

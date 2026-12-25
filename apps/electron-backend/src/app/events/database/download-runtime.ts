@@ -33,7 +33,7 @@ import {
     runsDuringGame,
     tellWaitsForGame,
 } from './download-game';
-import { leavePlace, waitForPlaceToStart } from './download-place';
+import { leavePlace, waitForHisFilm } from './download-place';
 import { transferWithReconnects } from './download-reconnect';
 import { readQueueOrder, RUNNING_QUEUE_POSITION } from './download-queue-order';
 import {
@@ -441,7 +441,7 @@ async function startDownload(task: DownloadTask): Promise<void> {
             return;
         }
 
-        await waitForPlaceToStart(db, task);
+        await waitForHisFilm(db, task);
         if (await settleStop(db, task)) return;
 
         const progress = await (task.catchup

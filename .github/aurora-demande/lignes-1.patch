@@ -1,0 +1,15 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+index f9d7dc4..5f7185f 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+@@ -50,9 +50,7 @@ export class XtreamLiveVersionsService {
+     private readonly settings = inject(SettingsStore);
+     private readonly choices = signal(readChoices());
+     /** Direct says them at each opening: the same ones remake no line. */
+-    private readonly stars = signal<ReadonlySet<number>>(new Set(), {
+-        equal: sameSet,
+-    });
++    private readonly stars = signal<ReadonlySet<number>>(new Set());
+     private readonly picks = signal(NONE);
+     private word = '';
+ 

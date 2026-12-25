@@ -12,7 +12,15 @@ export class DashboardHeroImages {
     /** Decodes on their way: each image decodes once, however often asked. */
     private readonly decoding = new Set<string>();
 
-    constructor(private readonly decode: DashboardHeroImageDecoder) {}
+    /** `drawn`: the images with nothing left to decode (their still). */
+    constructor(
+        private readonly decode: DashboardHeroImageDecoder,
+        drawn: Iterable<string> = []
+    ) {
+        for (const url of drawn) {
+            this.ready.update((state) => marked(state, url));
+        }
+    }
 
     markFailed(url: string): void {
         this.failed.update((state) => marked(state, url));

@@ -11,6 +11,7 @@ import {
 } from '@iptvnator/services';
 import { KeptEpgAnswers } from './epg-kept-answers';
 import {
+    askedFirst,
     type EpgQueueEntry,
     programmeOf,
     programmesOnThisPc,
@@ -361,13 +362,15 @@ export class EpgQueueService implements OnDestroy {
             }
         }
 
-        this.queue = [...ids];
+        for (const { streamId } of shown) this.awaitingProvider.add(streamId);
+        // Each one asked before a row that waits keeps it empty 0.2 s more
+        // (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
+        this.queue = askedFirst(ids, normalized, this.awaitingProvider);
 
         // The provider is asked two channels at a time, 0.2 s apart; what
         // is known of all of them is here now
         // (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3).
         for (const preview of shown) {
-            this.awaitingProvider.add(preview.streamId);
             this.epgResult$.next(preview);
         }
 

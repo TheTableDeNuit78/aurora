@@ -14,6 +14,8 @@ import {
     windows,
 } from './check-speed-locks.mjs';
 
+import { stillOpen } from './passes-enough.mjs';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, 'fixtures');
 /**
@@ -280,6 +282,57 @@ test('a pass that saw nothing makes its lock fall', () => {
     const r = judge(normal, series('1-a/after-reduced'), home);
     assert.equal(r.fell, true);
     assert.deepEqual(r.rows[0].faults, ['rien mesuré']);
+});
+
+test('a button drawn only with the animations is judged on them alone, and only when its lock says so', () => {
+    const pass = (pause, witness = 30) => ({
+        etapes: [
+            { ecran: 'temoin', tour: 2, contenu: witness },
+            { ecran: 'pause', tour: 2, ...pause },
+        ],
+    });
+    const three = (p) => [p, p, p];
+    const absent = three(pass({ absent: true, passe: 'absent' }));
+    const lock = {
+        nom: 'pause',
+        ecran: 'pause',
+        tour: 2,
+        mesure: 'contenu',
+        normalMax: 26,
+        seulAvecAnimations: true,
+    };
+    const faults = (normal, plus = {}, reduced = absent) =>
+        judge(normal, reduced, {
+            temoin: {
+                ecran: 'temoin',
+                tour: 2,
+                mesure: 'contenu',
+                reduitMax: 53,
+            },
+            verrous: [{ ...lock, ...plus }],
+        }).rows[0].faults;
+    assert.deepEqual(faults(three(pass({ contenu: 26 }))), []);
+    assert.deepEqual(faults(three(pass({ contenu: 27 }))), ['normal 27 > 26']);
+    // Gone with the animations too: the button is lost, not spared
+    assert.deepEqual(faults(absent), ['rien mesuré']);
+    // The word is what spares the other side, and it needs its ceiling
+    assert.deepEqual(
+        faults(three(pass({ contenu: 5 })), { seulAvecAnimations: undefined }),
+        ['rien mesuré']
+    );
+    assert.deepEqual(
+        faults(three(pass({ contenu: 5 })), { normalMax: undefined }),
+        ['aucun plafond à juger']
+    );
+    // Under load, no absolute ceiling is judged, this one neither
+    assert.deepEqual(
+        faults(
+            three(pass({ contenu: 90 })),
+            {},
+            three(pass({ absent: true }, 80))
+        ),
+        []
+    );
 });
 
 test('the launch has no step: its measures are read from each pass’s demarrage', () => {
@@ -1523,4 +1576,110 @@ test("today's ceilings are the ones posed then, or lower: what fell on a frozen 
                     );
         }
     }
+});
+
+// passes-enough.mjs (window 6, 25 Dec 2026): two passes there, can a third one still change what a lock says?
+const lap = (witness, ms) => ({
+    etapes: [
+        { ecran: 'temoin', tour: 1, contenu: witness },
+        { ecran: 'geste', tour: 1, contenu: ms },
+    ],
+});
+const lockedBy = (max, reduitMax = 30) => ({
+    temoin: { ecran: 'temoin', tour: 1, mesure: 'contenu', reduitMax },
+    verrous: [{ ecran: 'geste', tour: 1, mesure: 'contenu', ...max }],
+});
+
+test('a third pass counts only when it can still tip a lock, and the normal one only when the lock reads it', () => {
+    const open = (normal, reduced, max, witness = [20, 22]) =>
+        stillOpen(
+            normal.map((ms) => lap(20, ms)),
+            reduced.map((ms, i) => lap(witness[i] ?? 21, ms)),
+            lockedBy(max)
+        );
+    const settled = { normal: false, reduced: false };
+    const reducedOnly = { normal: false, reduced: true };
+    const both = { normal: true, reduced: true };
+    const max = { coutMax: 20, reduitMax: 100 };
+    assert.deepEqual(open([90, 95], [85, 88], max), settled, 'it holds');
+    assert.deepEqual(open([118, 120], [105, 110], max), settled, 'it falls');
+    assert.deepEqual(open([90, null], [85, 88], max), settled, 'not measured');
+    assert.deepEqual(open([100, 104], [95, 103], max), reducedOnly);
+    assert.deepEqual(open([100, 112], [90, 95], max), both, 'the cost');
+    assert.deepEqual(open([100, 112, 103], [90, 95], max), settled);
+    assert.deepEqual(open([98, 104], [90, 95], { normalMax: 100 }), both);
+    assert.deepEqual(
+        open([90, 95], [85, 88], max, [28, 33]),
+        reducedOnly,
+        'the witness says whether anything absolute is judged'
+    );
+    const calme = { temoinMax: 21, reduitMax: 86 };
+    assert.deepEqual(open([90, 95], [87, 88], { ...max, calme }), reducedOnly);
+    // 95 falls on its cost, 101 and 106 on the ceiling: at 99, it holds.
+    assert.deepEqual(
+        open([108, 108], [95, 106], { coutMax: 10, reduitMax: 100 }),
+        both
+    );
+    const button = { normalMax: 100, seulAvecAnimations: true };
+    assert.deepEqual(open([90, 95], [null, null], button), settled);
+    assert.deepEqual(open([90, 105], [null, null], button), both);
+});
+
+test('a third pass left out never changes what the judge says, whatever it would have read (4000 series drawn)', () => {
+    let seed = 20261225;
+    const draw = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const between = (a, b) => a + Math.floor(draw() * (b - a + 1));
+    const maybe = (make) => (draw() < 0.6 ? make() : undefined);
+    const time = (a, b) => between(a, b) + (draw() < 0.3 ? 0.4 : 0);
+    const drawn = () => lap(time(15, 36), time(85, 120));
+    const left = { normal: 0, reduced: 0 };
+    const total = 4000;
+    for (let i = 0; i < total; i++) {
+        const ceilings = lockedBy(
+            {
+                coutMax: maybe(() => between(0, 20)),
+                reduitMax: maybe(() => between(85, 120)),
+                normalMax: maybe(() => between(85, 120)),
+                calme: maybe(() => ({
+                    temoinMax: between(15, 30),
+                    reduitMax: between(85, 120),
+                })),
+            },
+            between(20, 36)
+        );
+        const normal = [drawn(), drawn()];
+        const reduced = [drawn(), drawn()];
+        const all = {
+            normal: [...normal, lap(time(0, 60), time(0, 200))],
+            reduced: [...reduced, lap(time(0, 60), time(0, 200))],
+        };
+        // The order of the bench: the normal pass, then the one without animations, asked again with what is known then.
+        const n = stillOpen(normal, reduced, ceilings).normal
+            ? all.normal
+            : normal;
+        const r = stillOpen(n, reduced, ceilings).reduced
+            ? all.reduced
+            : reduced;
+        if (n === normal) left.normal++;
+        if (r === reduced) left.reduced++;
+        const says = (a, b) => {
+            const { fell, witness } = judge(a, b, ceilings);
+            return { fell, loaded: witness.loaded };
+        };
+        assert.deepEqual(
+            says(n, r),
+            says(all.normal, all.reduced),
+            JSON.stringify({ ceilings, all })
+        );
+    }
+    for (const side of ['normal', 'reduced'])
+        assert.ok(
+            left[side] > total / 10 && left[side] < total * 0.9,
+            `${side}: ${left[side]} left out of ${total}, the draw proves nothing`
+        );
 });

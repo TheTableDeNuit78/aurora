@@ -960,14 +960,17 @@ export interface ElectronBridgeApi
      * left out when they read nothing), and the places it knows lost a
      * moment ago (left out without any). `playing` holds the download that
      * runs too: `players`, said with one, is the players' alone — no download
-     * takes their place (idea 146). Answers the downloads the provider cut a
-     * moment ago, and when (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
+     * takes their place (idea 146). `seen`: the accounts the page saw
+     * somebody else on this evening, left out without any. Answers the
+     * downloads the provider cut a moment ago, and when
+     * (3R-PLACE-PERDUE-ARRETS-D-AVANT-F1).
      */
     hostedServerPcStops?: (
         stops: import('./aurora-playing').AuroraElsewhereStop[],
         playing?: string[],
         lost?: import('./aurora-playing').AuroraElsewhereStop[],
-        players?: string[]
+        players?: string[],
+        seen?: readonly import('./aurora-others-seen').AuroraOthersSeen[]
     ) => Promise<import('./aurora-playing').AuroraElsewhereStop[]>;
     /**
      * Idea 174: the film or episode the PC's player plays (null: none), kept

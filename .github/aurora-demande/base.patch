@@ -1,0 +1,53 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/seen-favorites.ts b/libs/portal/xtream/data-access/src/lib/seen-favorites.ts
+index 649843ed6..d3a9c8298 100644
+--- a/libs/portal/xtream/data-access/src/lib/seen-favorites.ts
++++ b/libs/portal/xtream/data-access/src/lib/seen-favorites.ts
+@@ -25,7 +25,7 @@ export interface XtreamFavoriteIds {
+     readonly gone: ReadonlySet<string>;
+ }
+ 
+-export const sameSet = <T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean =>
++const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
+     a.size === b.size && [...a].every((id) => b.has(id));
+ 
+ /** A signal's `equal`: the same favourites read again wake nothing. */
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+index f9d7dc4e5..6fdb2810b 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-live-versions.service.ts
+@@ -12,7 +12,6 @@ import {
+ } from '@iptvnator/shared/interfaces';
+ import { liveTwinKeyOf } from '../live-twin-channels.util';
+ import { liveChannelKey, type LiveLineRow } from '../live-version-lines.util';
+-import { sameSet } from '../seen-favorites';
+ 
+ /** A list past this drops its oldest choices. */
+ export const MAX_LIVE_VERSIONS_KEPT = 2000;
+@@ -49,10 +48,7 @@ function readChoices(): ReadonlyMap<string, string> {
+ export class XtreamLiveVersionsService {
+     private readonly settings = inject(SettingsStore);
+     private readonly choices = signal(readChoices());
+-    /** Direct says them at each opening: the same ones remake no line. */
+-    private readonly stars = signal<ReadonlySet<number>>(new Set(), {
+-        equal: sameSet,
+-    });
++    private readonly stars = signal<ReadonlySet<number>>(new Set());
+     private readonly picks = signal(NONE);
+     private word = '';
+ 
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+index 4f72de736..7c2807f3f 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+@@ -255,11 +255,6 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
+         store.setSelectedItem(row(1));
+         versions.setStarred(new Set([3]));
+         expect(store.selectItemsFromSelectedCategory()).toBe(before);
+-        // Direct opened again says the same stars: every line of the account
+-        // was made again (5-DIRECT-LIGNES-REFAITES-A-CHAQUE-OUVERTURE-F5).
+-        const stars = versions.starred();
+-        versions.setStarred(new Set([3]));
+-        expect(versions.starred()).toBe(stars);
+     });
+ 
+     it('shows the version chosen in another category, which a search there finds, never one it did not find', () => {

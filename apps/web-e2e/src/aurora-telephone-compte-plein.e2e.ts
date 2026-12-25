@@ -156,6 +156,23 @@ async function telephone(
     return { page, questions: () => questions };
 }
 
+/** Les comptes où le téléphone dit à son PC avoir vu quelqu'un, au dernier rapport. */
+function ditesAuPc(page: Page): () => string[] {
+    let vus: string[] = [];
+    page.on('request', (demande) => {
+        if (
+            demande.method() !== 'PUT' ||
+            !demande.url().endsWith('/v1/aurora/playing')
+        )
+            return;
+        const { seen = [] } = demande.postDataJSON() as {
+            seen?: { username: string }[];
+        };
+        vus = seen.map(({ username }) => username);
+    });
+    return () => vus;
+}
+
 /** Le téléphone joint au PC, comme par son QR. */
 async function joindreLePc(page: Page): Promise<void> {
     await page.goto(`/#c=${CODE}`);
@@ -350,6 +367,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         const pc = [flux];
         const { page, questions } = await telephone(browser, pc);
         try {
+            const vus = ditesAuPc(page);
             await joindreLePc(page);
             await lireLaFiche(page, fiche);
             // La capture d'abord : sur l'ancien code aussi (la fausse), pour
@@ -404,8 +422,12 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             );
 
             // Le PC lit un autre compte : la feuille garde « un autre appareil ».
+            // Quelqu'un est donc là : le téléphone le dit à son PC, qui
+            // demandera aussi ce soir (DEFAUT-PARENT-COUPE-SIX-MINUTES).
             pc.splice(0, pc.length, `${MOCK_SERVER}/movie/autre/autre/1.mkv`);
+            expect(vus()).toEqual([]);
             await lireLaFiche(page, fiche);
+            await expect.poll(vus).toEqual([COMPTE.username]);
             await expect(feuille(page)).toContainText(
                 'Ce compte est déjà utilisé sur un autre appareil.'
             );

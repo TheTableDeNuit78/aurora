@@ -2,9 +2,12 @@ import {
     AURORA_ELSEWHERE_LOST_GLOBAL,
     AURORA_ELSEWHERE_PLAYING_EVENT,
     AURORA_ELSEWHERE_PLAYING_GLOBAL,
+    AURORA_ELSEWHERE_SEEN_GLOBAL,
     AURORA_ELSEWHERE_STOPPED_GLOBAL,
     HOSTED_MIRROR_HEADER,
     type AuroraElsewhereStop,
+    type AuroraOthersSeen,
+    type AuroraOthersSeenAgo,
     type AuroraPlayingStop,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -17,7 +20,7 @@ import {
     PLAYING_RELAY_RETRY_MS,
     type PlayingRelayDeps,
 } from './hosted-playing-relay';
-import { streamsLetGo, streamsReading } from './streams-let-go';
+import { streamsReading } from './streams-let-go';
 
 const TV = 'http://provider.test/live/u/p/1.ts';
 const FILM = 'http://provider.test/movie/u/p/2.mp4';
@@ -29,6 +32,7 @@ function fakePage() {
     const stops: AuroraElsewhereStop[][] = [];
     const lost: string[][] = [];
     const films: (AuroraPhoneFilm | null)[] = [];
+    const seen: AuroraOthersSeen[][] = [];
     const scripts: string[] = [];
     const page = {
         executeJavaScript: jest.fn(async (code: string) => {
@@ -50,12 +54,15 @@ function fakePage() {
                 window[AURORA_ELSEWHERE_STOPPED_GLOBAL] as AuroraElsewhereStop[]
             );
             lost.push(window[AURORA_ELSEWHERE_LOST_GLOBAL] as string[]);
+            seen.push(
+                window[AURORA_ELSEWHERE_SEEN_GLOBAL] as AuroraOthersSeen[]
+            );
             films.push(
                 window[AURORA_PHONE_FILM_GLOBAL] as AuroraPhoneFilm | null
             );
         }),
     };
-    return { page, shown, stops, lost, films, scripts };
+    return { page, shown, stops, lost, films, seen, scripts };
 }
 
 function setup(answers: (() => Response | Promise<Response>)[]) {
@@ -69,7 +76,7 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
         if (!answer) throw new Error('no answer left');
         return answer();
     });
-    const { page, shown, stops, lost, films } = fakePage();
+    const { page, shown, stops, lost, films, seen } = fakePage();
     let session: ReturnType<PlayingRelayDeps['session']> = {
         apiUrl: 'http://127.0.0.1:4333/api',
         code: 'secret-code',
@@ -109,6 +116,7 @@ function setup(answers: (() => Response | Promise<Response>)[]) {
         stops,
         lost,
         films,
+        seen,
         page,
         log,
         timers,
@@ -126,11 +134,19 @@ const state =
         expiresInMs: number | null,
         stopped?: AuroraPlayingStop[],
         lost?: string[],
-        phoneFilm?: unknown
+        phoneFilm?: unknown,
+        othersSeen?: AuroraOthersSeenAgo[]
     ) =>
     () =>
         new Response(
-            JSON.stringify({ urls, expiresInMs, stopped, lost, phoneFilm }),
+            JSON.stringify({
+                urls,
+                expiresInMs,
+                stopped,
+                lost,
+                phoneFilm,
+                othersSeen,
+            }),
             { headers: { 'Content-Type': 'application/json' } }
         );
 const START = 1_000_000; // the fake clock's start
@@ -179,6 +195,19 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
             [TV, FILM],
         ]);
         expect(pc.lost).toEqual([[FILM], []]);
+    });
+
+    it('sets who the phone saw on an account, on the PC’s clock, though it plays nothing', async () => {
+        const saw = [{ username: 'u', agoMs: 5_000 }];
+        const pc = setup([
+            state([], null, undefined, undefined, undefined, saw),
+            state([TV], 45_000),
+        ]);
+        await pc.relay.refresh();
+        await pc.relay.refresh();
+        expect(pc.shown).toEqual([[], [TV]]);
+        // An older server says nobody.
+        expect(pc.seen).toEqual([[{ username: 'u', at: START - 5_000 }], []]);
     });
 
     it('sets the film it plays, alone too, until its report runs out unheard (idea 174)', async () => {
@@ -266,8 +295,9 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
     });
 
     it('forgets the phone when a failed read comes after the report expired', async () => {
+        const saw = [{ username: 'u', agoMs: 0 }];
         const pc = setup([
-            state([TV], 45_000),
+            state([TV], 45_000, undefined, undefined, undefined, saw),
             () => new Response('', { status: 503 }),
         ]);
         await pc.relay.refresh();
@@ -278,6 +308,9 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
         await pc.relay.refresh();
         expect(pc.shown).toEqual([[TV], []]);
         expect(streamsReading(ACCOUNT)).toBe(0);
+        // Whom it saw this evening does not go with what it reads.
+        const seen = [{ username: 'u', at: START }];
+        expect(pc.seen).toEqual([seen, seen]);
     });
 
     it('clears the page when the server stops, and an old read does not come back after', async () => {
@@ -348,8 +381,6 @@ describe('createPlayingRelay (T3, step 5: « le téléphone lit »)', () => {
                     { url: TV, at: START - 5_000 },
                 ],
             ]);
-            // Nor does a download that starts take them for somebody else's.
-            expect(streamsLetGo(ACCOUNT, START)).toBe(2);
         });
 
         it('an older server says none: none set', async () => {

@@ -2117,7 +2117,7 @@
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
             "GAME_RUNNING": "You are playing: it will start once your game is over.",
-            "ACCOUNT_IN_USE": "Your account is in use, or still counts what you played last (some 5 min). It starts on its own.",
+            "ACCOUNT_IN_USE": "You are watching something on your account: it starts on its own after it.",
             "ARCHIVE": "The archive did not arrive whole: connection cut, programme no longer available or disk full. Try again."
         },
         "NOTICE": {
@@ -3111,5 +3111,35 @@
             "SEEK": "Playback position",
             "SEEK_VALUE": "{{position}} of {{duration}}"
         }
+    },
+    "TITLE_LISTS": {
+        "LATER": "Watch later",
+        "ADD": "Add to a list",
+        "CHANGE_LISTS": "Change its lists",
+        "LISTED": "In your lists",
+        "BAR": "List",
+        "ADDED": "Added to “{{list}}”",
+        "CHANGE": "Change",
+        "REMOVED": "“{{list}}” deleted",
+        "UNDO": "Undo",
+        "CHOICE": "In which lists?",
+        "NEW": "New list",
+        "CREATE": "Create",
+        "DONE": "Done",
+        "TITLES_FULL": "Your lists are full: {{count}} titles at most.",
+        "LISTS_FULL": "{{count}} lists at most.",
+        "NAME": "Name of the list",
+        "RENAME": "Rename",
+        "RENAME_TITLE": "Rename the list",
+        "DELETE": "Delete the list",
+        "TAKEN": "You already have a list of that name.",
+        "NAV": "Your lists",
+        "ALL": "My favorites",
+        "MORE": "Rename or delete",
+        "REMOVE": "Remove from the list",
+        "EMPTY_TITLE": "Nothing in this list",
+        "EMPTY_HINT": "The bookmark on a Films or Series poster, or “List” on its page, adds a title to it.",
+        "EMPTY_HINT_TOUCH": "Hold a Films or Series poster, or touch “List” on its page, to add a title to it.",
+        "ELSEWHERE": "Titles of your other accounts: {{count}}. Choose “All playlists” to see them."
     }
 }

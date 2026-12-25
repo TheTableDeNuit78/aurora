@@ -1,4 +1,10 @@
-import { ElementRef, signal } from '@angular/core';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import {
+    ElementRef,
+    type Renderer2,
+    RendererFactory2,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { WorkspaceHeaderContextService } from '@iptvnator/portal/shared/util';
 import {
@@ -11,7 +17,32 @@ import { Subject } from 'rxjs';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import { XtreamLiveGuideService } from './xtream-live-guide.service';
 
+/** A phone held upright until it is set down: `phoneUpright`'s media. */
+function phoneThenPc(): { putDown(): void } {
+    let turned = () => undefined as void;
+    const media = {
+        matches: true,
+        addEventListener: (_: string, listener: () => void) =>
+            (turned = listener),
+        removeEventListener: () => undefined,
+    };
+    Object.assign(globalThis, { matchMedia: () => media });
+    return {
+        putDown: () => {
+            media.matches = false;
+            turned();
+        },
+    };
+}
+
+afterEach(() => {
+    jest.useRealTimers();
+    delete (globalThis as { matchMedia?: unknown }).matchMedia;
+});
+
 it('hides the header contribution and closes the guide when EPG is disabled', () => {
+    jest.useFakeTimers();
+    const device = phoneThenPc();
     const onTv = { channelId: '7', program: {} as EpgProgram };
     const enabled = signal(false);
     const playing = signal(false);
@@ -39,6 +70,10 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
             },
         ],
     });
+    const drawn = jest.spyOn(
+        TestBed.inject(RendererFactory2),
+        'createRenderer'
+    );
     const guide = TestBed.inject(XtreamLiveGuideService);
     const header = TestBed.inject(WorkspaceHeaderContextService);
     guide.bind(playing);
@@ -84,11 +119,35 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     expect(guide.collapsed()).toBe(true);
     guide.setCollapsed(false);
     expect(guide.collapsed()).toBe(false);
+    // The lock of the cause: its style sheets are on the page before the
+    // click. Never on a phone; on a PC once the channel had time to start.
+    drawn.mockClear();
+    jest.advanceTimersByTime(10_000);
+    expect(drawn).not.toHaveBeenCalled();
+    device.putDown();
+    TestBed.flushEffects();
+    jest.advanceTimersByTime(1_900);
+    expect(drawn).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(200);
+    const held = drawn.mock.results.map(({ value }) =>
+        jest.spyOn(value as Renderer2, 'destroy')
+    );
+    expect(held.length).toBeGreaterThan(0);
+    const letGo = () => held.map(({ mock }) => mock.calls.length);
     enabled.set(false);
     TestBed.flushEffects();
     expect(header.action()).toBeNull();
     expect(guide.isOpen()).toBe(false);
     expect(source.close).toHaveBeenCalledTimes(1);
+    // One more channel holds them no second time; the closed guide keeps
+    // them, and they go with the page.
+    enabled.set(true);
+    TestBed.flushEffects();
+    jest.advanceTimersByTime(10_000);
+    expect(drawn).toHaveBeenCalledTimes(held.length);
+    expect(letGo()).toEqual(held.map(() => 0));
+    TestBed.resetTestingModule();
+    expect(letGo()).toEqual(held.map(() => 1));
 });
 
 it.each([true, false])(
@@ -139,16 +198,24 @@ it.each([true, false])(
             trigger.focus();
             guide.open();
             overlay.focus();
+            const origins: unknown[] = [];
+            TestBed.inject(FocusMonitor)
+                .monitor(trigger)
+                .subscribe((origin) => origins.push(origin));
             playing.set(false);
             TestBed.flushEffects();
             expect(guide.isOpen()).toBe(false);
             expect(document.activeElement).toBe(overlay);
             overlay.remove();
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+            );
             dialogClosed.next();
             await Promise.resolve();
             expect(document.activeElement).toBe(
                 owned ? trigger : document.body
             );
+            expect(origins).toEqual(owned ? ['program'] : []);
         } finally {
             dialogClosed.complete();
             surface.remove();

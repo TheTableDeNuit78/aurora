@@ -1,6 +1,6 @@
 // La 5, 23 déc. 2026 — le faux fournisseur des gestes du Direct et du Guide où une chaîne JOUE (measure-chaine.cjs), dans l'exe, sur ce PC. Il reprend celui des
 // gestes du lecteur (./lecteur-serveur.cjs : le compte, les films fabriqués) et y ajoute :
-//   /live/<compte>/<n>.ts     un flux vivant : 2 Mo d'un coup, puis une fois et demie le débit du film (le même MPEG-TS pour chaque chaîne) ;
+//   /live/<compte>/<n>.ts     un flux vivant : 2 Mo au rythme du vrai, puis une fois et demie le débit du film (le même MPEG-TS pour chaque chaîne) ;
 //   /live/<compte>/<n>.m3u8   le même en HLS, une fenêtre de 6 morceaux de 4 s qui avance avec l'horloge ;
 //   /timeshift/…, /streaming/timeshift.php   une émission passée : le même flux ;
 //   get_short_epg, get_simple_data_table     un programme d'une heure par émission, de 3 jours en arrière à 2 jours en avant ; le second au
@@ -26,6 +26,11 @@ const DEBIT = 8e5;
 const GUIDES = 97;
 /** Le programme entier d’une chaîne chez le vrai, en ms : le milieu de dix chaînes, le 23 déc. 2026 à 15:32. */
 const PROGRAMME_ENTIER = 104;
+/**
+ * La liste d'une chaîne chez le vrai, en ms : le milieu de quatre chaînes déjà ouvertes chez lui (141 à 166), le 23 déc. 2026 à 15:10 ; deux autres,
+ * qu'il ouvrait à peine, ont pris 1,6 et 7,7 s. Celle d'une émission passée n'a pas été mesurée : la même.
+ */
+const LISTE = 150;
 
 /** Le programme d'une chaîne : [de, a[ en heures autour de maintenant. L'heure ronde d'avant est à l'antenne. */
 function programme(chaine, de, a, maintenant = Date.now()) {
@@ -90,9 +95,12 @@ function demande(chemin) {
     return /^\/live\/.+\/\d+(\.ts)?$/.test(chemin) ? 'flux' : null;
 }
 
-/** Le flux vivant : un élan, puis au débit ; la page partie, le fichier se ferme. */
-function verser(r) {
-    const fd = fs.openSync(FLUX, 'r');
+/**
+ * Le flux vivant : un élan au rythme d'un morceau du vrai (PALIERS), puis au débit ; la page partie, le fichier se ferme. Ce rythme est celui d'un
+ * morceau de chaîne : celui d'une émission passée n'a pas été mesuré chez lui (la demander prendrait la place du compte).
+ */
+function verser(r, film = FLUX) {
+    const fd = fs.openSync(film, 'r');
     const taille = fs.fstatSync(fd).size;
     const debut = Date.now();
     let place = 0;
@@ -104,18 +112,20 @@ function verser(r) {
     };
     const donner = () => {
         if (horloge === false) return;
+        const ms = Date.now() - debut;
         const permis = Math.min(
             taille,
-            ELAN + ((Date.now() - debut) / 1000) * DEBIT
+            octetsVenus(ms),
+            Math.floor(ELAN + (ms / 1000) * DEBIT)
         );
         while (place < permis && !r.writableNeedDrain) {
-            const bout = Buffer.alloc(Math.min(188 * 512, taille - place));
+            const bout = Buffer.alloc(Math.min(188 * 512, permis - place));
             place += fs.readSync(fd, bout, 0, bout.length, place);
             r.write(bout);
         }
         if (place >= taille) r.end();
     };
-    horloge = setInterval(donner, 40);
+    horloge = setInterval(donner, 10);
     r.on('close', finir);
     donner();
 }
@@ -225,12 +235,16 @@ function servir(port) {
         if (!/direct-\d+\.ts$/.test(u.pathname))
             etat[/^\/live\//.test(u.pathname) ? 'chaines' : 'archives']++;
         if (quoi === 'liste')
-            return r
-                .writeHead(200, {
-                    ...tete,
-                    'Content-Type': 'application/vnd.apple.mpegurl',
-                })
-                .end(listeVivante());
+            return setTimeout(
+                () =>
+                    r
+                        .writeHead(200, {
+                            ...tete,
+                            'Content-Type': 'application/vnd.apple.mpegurl',
+                        })
+                        .end(listeVivante()),
+                LISTE
+            );
         if (quoi === 'flux') {
             r.writeHead(200, { ...tete, 'Content-Type': 'video/mp2t' });
             return q.method === 'HEAD' ? r.end() : verser(r);
@@ -300,6 +314,8 @@ module.exports = {
     listeVivante,
     demande,
     servir,
+    verser,
+    verserMorceau,
 };
 
 if (require.main === module) {
