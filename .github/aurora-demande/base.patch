@@ -1,0 +1,279 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-intro.e2e.ts b/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
+index 5750fe1c..dde41b1c 100644
+--- a/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
+@@ -26,8 +26,6 @@ const temoin = (page: Page) =>
+             depart: lire('start'),
+             tempsAuDepart: lire('time-at-start'),
+             partie: lire('gone'),
+-            /** « Aurora », l'écran d'attente de index.html, ôté. */
+-            attenteOtee: lire('splash-gone'),
+             // navigator.webdriver vu par le témoin avant les scripts de la page (1 = vrai).
+             automatisation: lire('webdriver'),
+         };
+@@ -79,9 +77,6 @@ test('@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis ren
+         );
+         expect(t.vue).not.toBeNull();
+         expect(t.depart).not.toBeNull();
+-        // « Aurora » reste jusqu'au voile de l'intro : ôtée avant, l'Accueil encore vide se voyait entre les deux.
+-        expect(t.attenteOtee).not.toBeNull();
+-        expect(Number(t.attenteOtee)).toBeGreaterThanOrEqual(Number(t.vue));
+         // D764 : l'intro repart de zéro quand elle s'allume, pas de l'instant de sa chauffe (1 640 ms).
+         expect(t.tempsAuDepart).toBeLessThanOrEqual(1);
+         // Bornée par son code : police 700 ms, chauffe 700 ms, puis 1,8 s + 0,78 s ; une seconde de plus pour un PC chargé.
+diff --git a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+index 6dbfb0e5..6bce6b39 100644
+--- a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+@@ -4,9 +4,8 @@
+ // IPTVNATOR_E2E_INTRO=play, for aurora-intro.e2e.ts. The intro may come and
+ // go before the test holds the window (waitForAppReady), so this witness,
+ // installed before the page's scripts, notes in DOM storage (shared with the
+-// page's world) when it appears, when the splash goes, when its warm-up
+-// ends, the time its animations show at that instant (D764: zero) and when
+-// it leaves.
++// page's world) when it appears, when its warm-up ends, the time its
++// animations show at that instant (D764: zero) and when it leaves.
+ // It also turns the intro on: under Playwright `navigator.webdriver` is
+ // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
+ // for automation unless `aurora:intro` says 'on', as the web e2e does.
+@@ -45,8 +44,6 @@
+                 }
+                 for (const node of change.removedNodes) {
+                     if (node === root) note('gone', performance.now());
+-                    else if (node.id === 'initial-splash')
+-                        note('splash-gone', performance.now());
+                 }
+             } else if (
+                 change.target === root &&
+diff --git a/apps/electron-backend-e2e/src/window-visibility.e2e.ts b/apps/electron-backend-e2e/src/window-visibility.e2e.ts
+index 491e412b..0b86f66c 100644
+--- a/apps/electron-backend-e2e/src/window-visibility.e2e.ts
++++ b/apps/electron-backend-e2e/src/window-visibility.e2e.ts
+@@ -79,9 +79,9 @@ const minimizedState = async (app: UnautomatedElectronApp) => ({
+ });
+ 
+ /**
+- * The app creates its window with `show: false` and shows it at once on
+- * Windows, elsewhere at `ready-to-show` or `did-finish-load`, whichever
+- * comes first; a `hide()` sent earlier would be undone by that `show()`.
++ * The app creates its window with `show: false` and shows it at
++ * `ready-to-show` or `did-finish-load`, whichever comes first; a `hide()`
++ * sent earlier would be undone by that `show()`.
+  */
+ async function waitUntilShown(app: UnautomatedElectronApp): Promise<void> {
+     await expect
+diff --git a/apps/electron-backend/src/app/app.spec.ts b/apps/electron-backend/src/app/app.spec.ts
+index 3458d4ec..ce4e8e37 100644
+--- a/apps/electron-backend/src/app/app.spec.ts
++++ b/apps/electron-backend/src/app/app.spec.ts
+@@ -319,13 +319,6 @@ describe('Electron app security helpers', () => {
+     });
+ 
+     describe('startup window mode', () => {
+-        // Windows shows its window at once: its own test, below.
+-        const { platform } = process;
+-        const on = (value: NodeJS.Platform) =>
+-            Object.defineProperty(process, 'platform', { value });
+-        beforeEach(() => on('linux'));
+-        afterAll(() => on(platform));
+-
+         function createWindowViaOnReady(): MockMainWindow {
+             const mainWindow = createMockMainWindow();
+             (BrowserWindow as unknown as jest.Mock).mockReturnValue(mainWindow);
+@@ -454,28 +447,6 @@ describe('Electron app security helpers', () => {
+             expect(mainWindow.maximize).toHaveBeenCalledTimes(1);
+         });
+ 
+-        // 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4.
+-        it('shows the window as soon as it is created on Windows, maximized first, before its page is asked for', () => {
+-            on('win32');
+-            storeStartupWindowMode('maximized');
+-
+-            const mainWindow = createWindowViaOnReady();
+-
+-            expect(BrowserWindow).toHaveBeenCalledWith(
+-                expect.objectContaining({
+-                    show: false,
+-                    backgroundColor: '#1f1f23',
+-                })
+-            );
+-            expect(mainWindow.show).toHaveBeenCalledTimes(1);
+-            expect(mainWindow.maximize).toHaveBeenCalledTimes(1);
+-            expect(
+-                mainWindow.maximize.mock.invocationCallOrder[0]
+-            ).toBeLessThan(mainWindow.show.mock.invocationCallOrder[0]);
+-            expect(mainWindow.loadURL).not.toHaveBeenCalled();
+-            expect(mainWindow.loadFile).not.toHaveBeenCalled();
+-        });
+-
+         it('creates the window fullscreen when the stored mode says so', () => {
+             storeStartupWindowMode('fullscreen');
+ 
+diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
+index 06232d79..2be9e972 100644
+--- a/apps/electron-backend/src/app/app.ts
++++ b/apps/electron-backend/src/app/app.ts
+@@ -13,7 +13,7 @@ import {
+ } from './services/debug-trace';
+ import {
+     MAIN_WINDOW_BACKGROUND_COLOR,
+-    showMainWindowOnce,
++    showMainWindowWhenLoaded,
+ } from './services/main-window-first-show';
+ import { attachMainWindowPerformanceCounters } from './services/performance-counters';
+ import {
+@@ -458,12 +458,13 @@ export default class App {
+             App.mainWindow.center();
+         }
+ 
+-        // Shown at once on Windows, elsewhere once its page is there (see
+-        // main-window-first-show.ts).
++        // Shown at ready-to-show or did-finish-load, whichever comes first
++        // (see main-window-first-show.ts).
+         const mainWindow = App.mainWindow;
+-        showMainWindowOnce(mainWindow, () => {
++        showMainWindowWhenLoaded(mainWindow, () => {
+             // maximize() on a hidden window shows it (Electron docs), so it
+-            // goes with show(), never earlier.
++            // waits for the document like show() does — any earlier and a
++            // blank window flashes before the splash is there.
+             if (startupWindowMode === 'maximized') {
+                 mainWindow.maximize();
+             }
+diff --git a/apps/electron-backend/src/app/services/main-window-first-show.spec.ts b/apps/electron-backend/src/app/services/main-window-first-show.spec.ts
+index 345ebb34..2816173a 100644
+--- a/apps/electron-backend/src/app/services/main-window-first-show.spec.ts
++++ b/apps/electron-backend/src/app/services/main-window-first-show.spec.ts
+@@ -1,7 +1,7 @@
+ import { EventEmitter } from 'events';
+ import {
+     type FirstShowWindow,
+-    showMainWindowOnce,
++    showMainWindowWhenLoaded,
+ } from './main-window-first-show';
+ 
+ function createWindow(): FirstShowWindow &
+@@ -19,33 +19,11 @@ function createWindow(): FirstShowWindow &
+     return window;
+ }
+ 
+-describe('showMainWindowOnce', () => {
+-    const { platform } = process;
+-    const on = (value: NodeJS.Platform) =>
+-        Object.defineProperty(process, 'platform', { value });
+-    beforeEach(() => on('linux'));
+-    afterAll(() => on(platform));
+-
+-    // 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4: shown with its page, the
+-    // window made the launch's longest moment without a picture 54 ms longer.
+-    it('shows the window at once on Windows, and never again', () => {
+-        on('win32');
+-        const window = createWindow();
+-        const show = jest.fn();
+-        showMainWindowOnce(window, show);
+-        expect(show).toHaveBeenCalledTimes(1);
+-
+-        window.emit('ready-to-show');
+-        window.webContents.emit('did-finish-load');
+-
+-        expect(show).toHaveBeenCalledTimes(1);
+-    });
+-
++describe('showMainWindowWhenLoaded', () => {
+     it('shows the window at ready-to-show when that comes first', () => {
+         const window = createWindow();
+         const show = jest.fn();
+-        showMainWindowOnce(window, show);
+-        expect(show).not.toHaveBeenCalled();
++        showMainWindowWhenLoaded(window, show);
+ 
+         window.emit('ready-to-show');
+ 
+@@ -55,7 +33,7 @@ describe('showMainWindowOnce', () => {
+     it('shows the window at did-finish-load when ready-to-show has not fired, only once, and detaches the other listener', () => {
+         const window = createWindow();
+         const show = jest.fn();
+-        showMainWindowOnce(window, show);
++        showMainWindowWhenLoaded(window, show);
+ 
+         // The Linux race: the hidden window gets no frame for its first
+         // paint, so ready-to-show (and the splash's animation frame) would
+@@ -74,7 +52,7 @@ describe('showMainWindowOnce', () => {
+     it('does not show a window that was destroyed before it loaded', () => {
+         const window = createWindow();
+         const show = jest.fn();
+-        showMainWindowOnce(window, show);
++        showMainWindowWhenLoaded(window, show);
+ 
+         window.destroyed = true;
+         window.emit('ready-to-show');
+diff --git a/apps/electron-backend/src/app/services/main-window-first-show.ts b/apps/electron-backend/src/app/services/main-window-first-show.ts
+index 3aff7e56..b7c0ff38 100644
+--- a/apps/electron-backend/src/app/services/main-window-first-show.ts
++++ b/apps/electron-backend/src/app/services/main-window-first-show.ts
+@@ -1,13 +1,7 @@
+ /**
+  * When the hidden main window is first shown.
+  *
+- * On Windows, as soon as it exists: plain, in the splash's colour, then the
+- * splash. The launch's longest moment without a new picture went from 260 to
+- * 206 ms, and the home page came 37 ms sooner (24 launches of each, 25 Dec
+- * 2026, 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4). The splash then stays
+- * until the intro covers the page (`apps/web/src/main.ts`).
+- *
+- * Elsewhere, once its page is there. It used to be shown on
++ * The window is created with `show: false` and used to be shown on
+  * `ready-to-show` only. That event needs the window's first visually
+  * non-empty paint, and a hidden window does not always get a frame for it:
+  * on Linux under X11, when the startup scripts run before that frame, the
+@@ -17,7 +11,7 @@
+  * rendered (J1 on the CI runner: about 450 ms later to the first card, in
+  * roughly one launch out of three, see docs/architecture/performance-journeys.md).
+  *
+- * It is therefore shown there at whichever comes first: `ready-to-show`
++ * The window is therefore shown at whichever comes first: `ready-to-show`
+  * or the main frame's `did-finish-load`. At `did-finish-load` the inline
+  * splash is parsed and styled, and the window's `backgroundColor` matches
+  * it, so showing before the first paint does not flash.
+@@ -36,15 +30,11 @@ export type FirstShowWindow = OnceEmitter & {
+     readonly webContents: OnceEmitter;
+ };
+ 
+-/** Calls `show` once: at once on Windows; elsewhere at `ready-to-show` or `did-finish-load`, whichever comes first. */
+-export function showMainWindowOnce(
++/** Calls `show` once, at `ready-to-show` or `did-finish-load`, whichever comes first. */
++export function showMainWindowWhenLoaded(
+     window: FirstShowWindow,
+     show: () => void
+ ): void {
+-    if (process.platform === 'win32') {
+-        show();
+-        return;
+-    }
+     let shown = false;
+     const showOnce = (): void => {
+         if (shown) {
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index db9ba5ad..4ccfd56e 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -170,14 +170,10 @@ Promise.all([
+         // is bootstrapped, AppComponent has rendered and we can drop the
+         // splash. requestAnimationFrame ensures the swap happens after the
+         // first AppComponent paint, avoiding a flash of empty background
+-        // between splash removal and Angular's first frame. In the PC's app
+-        // the window is on screen before its page: the splash stays until the
+-        // intro covers the page, or the empty home page shows between the two.
+-        void Promise.resolve(window.electron && startupIntro).then(() =>
+-            requestAnimationFrame(() => {
+-                document.getElementById('initial-splash')?.remove();
+-            })
+-        );
++        // between splash removal and Angular's first frame.
++        requestAnimationFrame(() => {
++            document.getElementById('initial-splash')?.remove();
++        });
+     })
+     .catch((err) => {
+         // A startup error must be readable: the intro goes at once.

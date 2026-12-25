@@ -725,8 +725,10 @@ Startup window mode (`Settings.startupWindowMode`, issue #1455):
    each dimension. Otherwise the window starts centered on the primary display.
    The close handler persists `getNormalBounds()`. `maximized` calls
    `maximize()` right before the
-   first `show()`, never earlier: `maximize()` on a hidden window shows it,
-   and a blank window would flash. That first show happens at
+   first `show()`, never earlier: `maximize()` on a hidden window shows it.
+   On Windows that first show happens as soon as the window is created, in
+   the splash's colour, and the splash stays until the startup intro covers
+   the page (`apps/web/src/main.ts`). Elsewhere it happens at
    `ready-to-show` or the main frame's `did-finish-load`, whichever comes
    first (`services/main-window-first-show.ts`): a hidden window does not
    always get the frame its first paint needs (IPTVnator measured it under

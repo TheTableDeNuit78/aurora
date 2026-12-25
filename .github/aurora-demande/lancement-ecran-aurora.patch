@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index db9ba5a..add1db2 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -173,7 +173,7 @@ Promise.all([
+         // between splash removal and Angular's first frame. In the PC's app
+         // the window is on screen before its page: the splash stays until the
+         // intro covers the page, or the empty home page shows between the two.
+-        void Promise.resolve(window.electron && startupIntro).then(() =>
++        void Promise.resolve().then(() =>
+             requestAnimationFrame(() => {
+                 document.getElementById('initial-splash')?.remove();
+             })

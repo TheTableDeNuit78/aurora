@@ -1,7 +1,13 @@
 /**
  * When the hidden main window is first shown.
  *
- * The window is created with `show: false` and used to be shown on
+ * On Windows, as soon as it exists: plain, in the splash's colour, then the
+ * splash. The launch's longest moment without a new picture went from 260 to
+ * 206 ms, and the home page came 37 ms sooner (24 launches of each, 25 Dec
+ * 2026, 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4). The splash then stays
+ * until the intro covers the page (`apps/web/src/main.ts`).
+ *
+ * Elsewhere, once its page is there. It used to be shown on
  * `ready-to-show` only. That event needs the window's first visually
  * non-empty paint, and a hidden window does not always get a frame for it:
  * on Linux under X11, when the startup scripts run before that frame, the
@@ -11,7 +17,7 @@
  * rendered (J1 on the CI runner: about 450 ms later to the first card, in
  * roughly one launch out of three, see docs/architecture/performance-journeys.md).
  *
- * The window is therefore shown at whichever comes first: `ready-to-show`
+ * It is therefore shown there at whichever comes first: `ready-to-show`
  * or the main frame's `did-finish-load`. At `did-finish-load` the inline
  * splash is parsed and styled, and the window's `backgroundColor` matches
  * it, so showing before the first paint does not flash.
@@ -30,11 +36,15 @@ export type FirstShowWindow = OnceEmitter & {
     readonly webContents: OnceEmitter;
 };
 
-/** Calls `show` once, at `ready-to-show` or `did-finish-load`, whichever comes first. */
-export function showMainWindowWhenLoaded(
+/** Calls `show` once: at once on Windows; elsewhere at `ready-to-show` or `did-finish-load`, whichever comes first. */
+export function showMainWindowOnce(
     window: FirstShowWindow,
     show: () => void
 ): void {
+    if (process.platform === 'win32') {
+        show();
+        return;
+    }
     let shown = false;
     const showOnce = (): void => {
         if (shown) {
@@ -43,17 +53,10 @@ export function showMainWindowWhenLoaded(
         shown = true;
         window.removeListener('ready-to-show', showOnce);
         window.webContents.removeListener('did-finish-load', showOnce);
-        window.webContents.removeListener('did-navigate', showOnce);
         if (!window.isDestroyed()) {
             show();
         }
     };
     window.once('ready-to-show', showOnce);
     window.webContents.once('did-finish-load', showOnce);
-    if (process.env['AURORA_CARTE_TOT'] === '1') {
-        window.webContents.once('did-navigate', showOnce);
-    }
-    if (process.env['AURORA_CARTE_TOT'] === '2') {
-        showOnce();
-    }
 }

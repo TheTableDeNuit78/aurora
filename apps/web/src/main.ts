@@ -170,10 +170,14 @@ Promise.all([
         // is bootstrapped, AppComponent has rendered and we can drop the
         // splash. requestAnimationFrame ensures the swap happens after the
         // first AppComponent paint, avoiding a flash of empty background
-        // between splash removal and Angular's first frame.
-        requestAnimationFrame(() => {
-            document.getElementById('initial-splash')?.remove();
-        });
+        // between splash removal and Angular's first frame. In the PC's app
+        // the window is on screen before its page: the splash stays until the
+        // intro covers the page, or the empty home page shows between the two.
+        void Promise.resolve(window.electron && startupIntro).then(() =>
+            requestAnimationFrame(() => {
+                document.getElementById('initial-splash')?.remove();
+            })
+        );
     })
     .catch((err) => {
         // A startup error must be readable: the intro goes at once.

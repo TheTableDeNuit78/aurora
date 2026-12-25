@@ -587,7 +587,8 @@ still had one fast iteration among slow ones.
 The fix is in the app, so it applies to users and not only to the
 journey. `apps/electron-backend/src/app/services/main-window-first-show.ts`
 shows the window at `ready-to-show` or the main frame's `did-finish-load`,
-whichever comes first. The window's `backgroundColor` is the splash colour,
+whichever comes first (on Windows, as soon as it is created, since 25 Dec
+2026). The window's `backgroundColor` is the splash colour,
 so showing it before the first paint does not flash. `ready-to-show` still
 fires after the early show (on the runner 10-190 ms after load), so
 `main.sqlStatementsBeforeReadyToShow` keeps its meaning.

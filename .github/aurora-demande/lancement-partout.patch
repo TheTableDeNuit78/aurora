@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/main-window-first-show.ts b/apps/electron-backend/src/app/services/main-window-first-show.ts
+index 3aff7e5..6916522 100644
+--- a/apps/electron-backend/src/app/services/main-window-first-show.ts
++++ b/apps/electron-backend/src/app/services/main-window-first-show.ts
+@@ -41,7 +41,7 @@ export function showMainWindowOnce(
+     window: FirstShowWindow,
+     show: () => void
+ ): void {
+-    if (process.platform === 'win32') {
++    {
+         show();
+         return;
+     }
