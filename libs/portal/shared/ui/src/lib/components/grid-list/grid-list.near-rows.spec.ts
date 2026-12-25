@@ -386,30 +386,6 @@ describe('GridListComponent, the rows near the screen', () => {
             // at each frame of the wheel.
             expect(laidOut()).toEqual([]);
 
-            // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: its page kept under a sheet,
-            // the near rows alone stay, and none joins them meanwhile; all
-            // would be laid out in the image that shows the page again.
-            const { parentElement } = host;
-            fixture.componentInstance.setAside(true);
-            layout.hidden = true;
-            host.remove();
-            await rest();
-            expect(cards().length).toBeLessThan(45);
-            expect(card(place).isConnected || host.contains(card(place))).toBe(
-                true
-            );
-            FakeResizeObserver.resized();
-            await rest();
-            expect(cards().length).toBeLessThan(45);
-
-            layout.hidden = false;
-            fixture.componentInstance.setAside(false);
-            parentElement?.append(host);
-            expect(topOf(place)).toBe(top);
-            await rest();
-            expect(places()).toEqual(Array.from({ length: 100 }, (_, i) => i));
-            expect(topOf(place)).toBe(top);
-
             // Another title at that place: its card is measured again. On a
             // hidden page it has no size to remember, so it waits.
             const renamed = (at: number) => {

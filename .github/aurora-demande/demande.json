@@ -1,44 +1,35 @@
 {
- "source": "178af650889b99c758b94263caf1faea7962b0c1",
+ "source": "e6debd15242232dcf09b80d1ea26202f0123417c",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "index.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-quitter-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-series-fiche-quitter.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-quitter-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-quitter-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
+   "tools/performance/poids-demarrage.test.mjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "nom-dans-l-index",
+    "specs": [
+     "libs/services/src/lib/xtream-open-catalogs.spec.ts"
+    ],
+    "tombe": "../../../portal/xtream/data-access/src/index.ts, read at start, only re-exports whole files",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/data-access/src/index.ts",
+   "libs/portal/xtream/data-access/src/lib/services/index.ts",
+   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
+   "tools/performance/poids-demarrage.test.mjs"
+  ]
  }
 }

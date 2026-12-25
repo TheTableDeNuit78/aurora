@@ -511,11 +511,6 @@ export class GridListComponent {
         this.gridWindow.synchronize();
     }
 
-    /** 5-FICHE-QUITTEE-PAGE-GARDEE-F6: its page kept under a sheet, or back. */
-    setAside(aside: boolean): void {
-        this.gridWindow.setAside(aside);
-    }
-
     /** The card focus came back to, whole in the view (`grid-top-title.ts`). */
     revealCard(card: HTMLElement): void {
         if (revealGridCard(this.host, card)) this.gridWindow.synchronize();

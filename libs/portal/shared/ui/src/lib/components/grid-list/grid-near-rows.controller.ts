@@ -68,8 +68,6 @@ export interface GridRowsView<T> extends Omit<
     showKey(key: string): void;
     /** The cards drawn in another layout: the title at the top found again. */
     settle(): void;
-    /** Its page goes out of the document, kept (true), or comes back. */
-    setAside(aside: boolean): void;
 }
 
 /** Every page's rows: Films and Series come back as tall as they were. */
@@ -120,7 +118,6 @@ export function createGridRows<T extends object>(
             prepare: nothing,
             showKey: nothing,
             settle: nothing,
-            setAside: nothing,
         };
     }
 
@@ -358,10 +355,7 @@ export function createGridRows<T extends object>(
             }
         });
 
-    /** Out of the document, its page kept: no row joins the near ones. */
-    let aside = false;
-    const canRest = () =>
-        !aside && near() && !!layout() && !whole() && !suspended();
+    const canRest = () => near() && !!layout() && !whole() && !suspended();
     const show = () =>
         measured.show(gridCards(canRest() ? gridElement() : null), drawn.cells);
     const rest = new GridRest(host.ownerDocument.defaultView, show, () => {
@@ -374,20 +368,6 @@ export function createGridRows<T extends object>(
             if (!sameGridRows(shown, range())) return;
         }
     });
-
-    /**
-     * 5-FICHE-QUITTEE-PAGE-GARDEE-F6: a page kept aside keeps its near rows
-     * alone. Every row that had joined them, hundreds of cards, was laid out
-     * again in the very image that showed the page back (111 ms, 68 for a
-     * page made anew; 255 with a longer list, 25 Dec 2026).
-     */
-    const lighten = (): void =>
-        untracked(() => {
-            if (!aside || destroyRef.destroyed || !near() || !layout()) return;
-            held?.clear();
-            joined.update((count) => count + 1);
-            if (!sameGridRows(drawn.window, range())) draw();
-        });
 
     /** Where the list stands: its lead may have grown above it since. */
     const follow = (): void => {
@@ -495,16 +475,6 @@ export function createGridRows<T extends object>(
         },
         settle() {
             ready();
-        },
-        setAside(now) {
-            aside = now;
-            if (!held) return;
-            const view = page.defaultView;
-            if (!now) rest.ask();
-            // Never in the click that opens the sheet.
-            else if (typeof view?.requestIdleCallback === 'function')
-                view.requestIdleCallback(lighten);
-            else view?.setTimeout(lighten);
         },
     };
 }

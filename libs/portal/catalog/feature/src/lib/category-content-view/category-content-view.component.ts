@@ -253,10 +253,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     /** Back on the page: the list at its place from its first image. */
     private readonly bringListBack = createCatalogListBack();
     private hasAttemptedScrollRestore = false;
-    /** Out of the document, under one of its sheets (`routeAside`). */
-    private aside = false;
-    /** Counts the times this very page came back from under a sheet. */
-    private readonly backs = signal(0);
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
         () => this.gridList(),
@@ -320,7 +316,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
         // re-arms the shot — Stalker details render inline in THIS instance,
         // so closing one must restore just like a route round-trip does.
         effect(() => {
-            this.backs();
             if (this.selectedItem()) {
                 this.hasAttemptedScrollRestore = false;
                 return;
@@ -400,33 +395,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             });
     }
 
-    /**
-     * 5-FICHE-QUITTEE-PAGE-GARDEE-F6: the router keeps this page under the
-     * sheet just opened from it. Its place is noted already (`onItemClick`).
-     */
-    routeAside(): void {
-        this.aside = true;
-        this.gridList()?.setAside(true);
-        this.showcase.leaveFrame();
-    }
-
-    /** Shown again as it was; what a page made anew reads, it reads again. */
-    routeBack(): void {
-        this.aside = false;
-        this.gridList()?.setAside(false);
-        this.showcase.takeFrame();
-        const category = this.routeCategory();
-        if (category) {
-            this.catalog.initialize(category.id);
-            this.catalog.setSearchQuery?.(this.routeTerm());
-        }
-        this.hasAttemptedScrollRestore = false;
-        this.backs.update((count) => count + 1);
-    }
-
     ngOnDestroy(): void {
-        // Out of the document since its sheet opened: its offset reads 0.
-        if (this.aside) return;
         // Leaving the list without opening a detail (e.g. switching portal
         // tabs) still snapshots the spot; the facade validates the selection
         // before ever restoring it. A card just opened (a film's sheet
