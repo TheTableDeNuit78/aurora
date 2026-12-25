@@ -467,7 +467,7 @@ index 62b223cbe..6992d1338 100644
          if (par === 'menu') {
              const b = element.getBoundingClientRect();
 diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index 5df64ccf5..5cb5f33bf 100644
+index 0387f0476..5cb5f33bf 100644
 --- a/tools/aurora-speed/measure-gestes.test.cjs
 +++ b/tools/aurora-speed/measure-gestes.test.cjs
 @@ -20,22 +20,9 @@ const GRID_PROBES = {
@@ -574,7 +574,13 @@ index 5df64ccf5..5cb5f33bf 100644
      } finally {
          for (const { port1 } of channels) port1.close();
          window.close();
-@@ -379,33 +330,20 @@ test('a list changes by its own words, never by the showcase turning above it; i
+@@ -374,38 +325,25 @@ test('a list changes by its own words, never by the showcase turning above it; i
+         }),
+     ]);
+     assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
+-    assert.ok(card.contenu >= 290, `${card.contenu} ms`);
++    assert.ok(card.contenu >= 390, `${card.contenu} ms`);
+     assert.equal(cleared.erreur, undefined);
      assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
  });
  

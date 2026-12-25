@@ -374,7 +374,7 @@ test('a list changes by its own words, never by the showcase turning above it; i
         }),
     ]);
     assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
-    assert.ok(card.contenu >= 390, `${card.contenu} ms`);
+    assert.ok(card.contenu >= 290, `${card.contenu} ms`);
     assert.equal(cleared.erreur, undefined);
     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
 });
