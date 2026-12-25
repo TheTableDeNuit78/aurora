@@ -9,7 +9,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
-const { TOUT, gesteDansLaListe } = require('./measure-listes.cjs');
+const { TOUT, amener, gesteDansLaListe } = require('./measure-listes.cjs');
 const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
 
@@ -199,6 +199,58 @@ test("a sheet's probe rests on the similar series before the creator's is opened
         survolees: step.survole,
     });
     assert.ok(step.survole >= 3 && !done.join().includes('click'));
+});
+
+test('a category under the window: the grid scrolls and the column follows; one in the window moves nothing', async () => {
+    const bring = async (at, target = '.category-item') => {
+        const { window } = new JSDOM(
+            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
+            { runScripts: 'outside-only' }
+        );
+        window.innerHeight = 681;
+        const grid = window.document.querySelector('app-grid-list');
+        Object.defineProperties(grid, {
+            clientHeight: { value: 681 },
+            scrollHeight: { value: 9000 },
+        });
+        window.Element.prototype.getBoundingClientRect = () => ({
+            width: 234,
+            height: 32,
+            top: at - grid.scrollTop,
+        });
+        const asked = JSON.stringify([target, 'app-grid-list']);
+        const brought = await window.eval(`(${amener})(${asked})`);
+        const { scrollTop } = grid;
+        window.close();
+        return [brought, scrollTop];
+    };
+    // Its middle comes to the window's.
+    assert.deepEqual(await bring(735), [true, 735 + 16 - 340.5]);
+    assert.deepEqual(await bring(680), [false, 0]);
+    assert.deepEqual(await bring(735, '.category-group__head'), [false, 0]);
+});
+
+test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
+    const already =
+        '<app-grid-list><div data-test-id="catalog-showcase-lead"><p class="turns">Allen</p></div>' +
+        '<p class="goes">Hope</p><p>Dune</p></app-grid-list>';
+    const list = { probe: gesteDansLaListe, vu: undefined };
+    const changed = { ...list, already, change: 'app-grid-list', egal: true };
+    const { compte, vu } = TOUT.find((e) => e.geste === 'films-liste-effacer');
+    const [showcase, card, cleared] = await Promise.all([
+        play(10, { ...changed, gone: '.turns' }),
+        play(10, { ...changed, gone: '.goes' }),
+        play(900, {
+            ...list,
+            compte,
+            vu,
+            comes: '<app-grid-list><mat-card class="card"></mat-card></app-grid-list>',
+        }),
+    ]);
+    assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
+    assert.ok(card.contenu >= 390, `${card.contenu} ms`);
+    assert.equal(cleared.erreur, undefined);
+    assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
 });
 
 test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {

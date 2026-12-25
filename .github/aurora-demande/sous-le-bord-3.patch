@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 2c1c699fb..c3250f56d 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -559,7 +559,6 @@ function gesteDansLaListe({
+         tous(sel)
+             .map((e) =>
+                 e.textContent
+-                    .replace(vitrine(e), '')
+                     .replace(/\s+/g, ' ')
+                     .trim()
+             )

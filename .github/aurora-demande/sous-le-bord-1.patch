@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 2c1c699fb..7f4e89979 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -1058,7 +1058,7 @@ async function amener([sur, grille]) {
+         boite = boite.parentElement;
+     if (!boite) return false;
+     const { top, height } = la(posees[0]);
+-    boite.scrollTop += top + height / 2 - innerHeight / 2;
++    posees[0].scrollTop += top + height / 2 - innerHeight / 2;
+     return true;
+ }
+ 

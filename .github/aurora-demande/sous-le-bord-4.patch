@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 2c1c699fb..c517f912b 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -228,7 +228,7 @@ const FILMS_SEULS = [
+         par: 'ecrire',
+         valeur: '',
+         // Des cartes de nouveau là, vues ou non : la page revient en haut, et la grille y commence sous le bord d'une petite fenêtre
+-        compte: CARTE,
++        vu: CARTE,
+     },
+     {
+         nom: 'vue-en-liste',
