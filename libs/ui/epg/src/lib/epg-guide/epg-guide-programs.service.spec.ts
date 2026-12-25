@@ -447,6 +447,44 @@ describe('EpgGuideProgramsService', () => {
         expect(service.programsFor('b')).toHaveLength(1);
     });
 
+    // 5-GUIDE-ROUVRIR-PLEIN-F5: a closed guide stays built.
+    it('asks for nothing while the guide is closed, then for what was cut or forgotten', async () => {
+        let expiresAt = Infinity;
+        Object.assign(source, {
+            programBatchSize: 1,
+            programsExpireAt: () => expiresAt,
+        });
+        loadPrograms
+            .mockResolvedValueOnce(new Map([['a', [programFor('a')]]]))
+            .mockReturnValue(new Promise(() => undefined));
+        const asked = () =>
+            loadPrograms.mock.calls.map(
+                ([window]) =>
+                    (window as { channels: EpgGuideChannel[] }).channels[0].id
+            );
+        const rows = channels().slice(0, 2);
+        service.setWindow(1000, 2000);
+        service.ensureLoaded(rows);
+        await flush();
+        const cut = loadPrograms.mock.calls[1][0] as { signal: AbortSignal };
+
+        service.rest();
+        expect(cut.signal.aborted).toBe(true);
+        service.ensureLoaded(rows);
+        expect(asked()).toEqual(['a', 'b']);
+        service.resume();
+        service.ensureLoaded(rows);
+        expect(asked()).toEqual(['a', 'b', 'b']);
+
+        // Another guide imported meanwhile: the host holds nothing any more.
+        service.rest();
+        expiresAt = 0;
+        service.resume();
+        service.ensureLoaded(rows);
+        expect(asked()).toEqual(['a', 'b', 'b', 'a', 'b']);
+        expect(service.programsFor('a')).toHaveLength(1);
+    });
+
     it('drops completed per-stream rows outside the rendered range', async () => {
         Object.assign(source, {
             programBatchSize: 1,

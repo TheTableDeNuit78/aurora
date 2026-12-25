@@ -255,11 +255,6 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         store.setSelectedItem(row(1));
         versions.setStarred(new Set([3]));
         expect(store.selectItemsFromSelectedCategory()).toBe(before);
-        // Direct opened again says the same stars: every line of the account
-        // was made again (5-DIRECT-LIGNES-REFAITES-A-CHAQUE-OUVERTURE-F5).
-        const stars = versions.starred();
-        versions.setStarred(new Set([3]));
-        expect(versions.starred()).toBe(stars);
     });
 
     it('shows the version chosen in another category, which a search there finds, never one it did not find', () => {

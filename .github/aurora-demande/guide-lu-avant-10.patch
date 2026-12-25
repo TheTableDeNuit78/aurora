@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index 8f54a6d..aac62c6 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -347,7 +347,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+         this.showDirectScope();
+         await this.schedules.readAhead(
+             // Not `scopedRows`: a closed guide keeps those it had.
+-            [...this.liveRows().values()],
++            this.scopedItems(),
+             item,
+             this.settings.resolvedEpgOffsetMinutes()
+         );

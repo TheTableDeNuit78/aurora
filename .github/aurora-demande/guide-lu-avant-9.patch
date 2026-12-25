@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index cb3a036..449288f 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -276,7 +276,7 @@ export class XtreamLiveGuideService {
+         // at the opening, as before.
+         effect((onCleanup) => {
+             this.source.opensOn();
+-            if (phone() || !this.keptFor() || this.isOpen()) return;
++            if (phone() || !this.available() || this.isOpen()) return;
+             const read = () => this.source.readAhead().catch(() => undefined);
+             onCleanup(whenQuiet(read));
+         });

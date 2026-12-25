@@ -48,6 +48,9 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     const playing = signal(false);
     const source = {
         playlist: signal({ id: 'synthetic-portal' }),
+        isLive: signal(true),
+        opensOn: signal('7|101'),
+        readAhead: jest.fn(async () => undefined),
         open: jest.fn(),
         close: jest.fn(),
     };
@@ -82,6 +85,7 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     enabled.set(true);
     TestBed.flushEffects();
     expect(header.action()?.disabled?.()).toBe(true);
+    expect(guide.keptFor()).toBeNull();
     // Idea 57: its channel does not play yet, then another one does: the
     // programme waits.
     const isItsChannel = signal(true);
@@ -97,10 +101,18 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     isItsChannel.set(true);
     TestBed.flushEffects();
     expect([guide.isOpen(), guide.arrival()]).toEqual([true, onTv]);
+    // Once closed, it stays built for this account while something plays,
+    // on Direct only: nothing of it works behind the mini player.
+    expect(guide.keptFor()).toBe('synthetic-portal');
+    source.isLive.set(false);
+    expect(guide.keptFor()).toBeNull();
+    source.isLive.set(true);
     // Opened by hand after, it opens on now again.
     header.action()?.run();
     TestBed.flushEffects();
     expect([guide.isOpen(), guide.arrival()]).toEqual([false, null]);
+    jest.advanceTimersByTime(10_000);
+    expect(source.readAhead).not.toHaveBeenCalled();
     source.open.mockClear();
     source.close.mockClear();
     header.action()?.run();
@@ -133,11 +145,14 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
         jest.spyOn(value as Renderer2, 'destroy')
     );
     expect(held.length).toBeGreaterThan(0);
+    // Open, it reads for itself.
+    expect(source.readAhead).not.toHaveBeenCalled();
     const letGo = () => held.map(({ mock }) => mock.calls.length);
     enabled.set(false);
     TestBed.flushEffects();
     expect(header.action()).toBeNull();
     expect(guide.isOpen()).toBe(false);
+    expect(guide.keptFor()).toBeNull();
     expect(source.close).toHaveBeenCalledTimes(1);
     // One more channel holds them no second time; the closed guide keeps
     // them, and they go with the page.
@@ -146,6 +161,21 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     jest.advanceTimersByTime(10_000);
     expect(drawn).toHaveBeenCalledTimes(held.length);
     expect(letGo()).toEqual(held.map(() => 0));
+    // Closed, its rows are read ahead, once for each channel or category it
+    // would open on, after that channel's first image too.
+    expect(source.readAhead).toHaveBeenCalledTimes(1);
+    source.opensOn.set('8|102');
+    TestBed.flushEffects();
+    jest.advanceTimersByTime(1_900);
+    expect(source.readAhead).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(200);
+    expect(source.readAhead).toHaveBeenCalledTimes(2);
+    // Direct behind the mini player: nobody opens a guide from there.
+    source.isLive.set(false);
+    source.opensOn.set('9|102');
+    TestBed.flushEffects();
+    jest.advanceTimersByTime(10_000);
+    expect(source.readAhead).toHaveBeenCalledTimes(2);
     TestBed.resetTestingModule();
     expect(letGo()).toEqual(held.map(() => 1));
 });
@@ -168,6 +198,8 @@ it.each([true, false])(
                     provide: XtreamEpgGuideSourceService,
                     useValue: {
                         playlist: signal({ id: 'synthetic-portal' }),
+                        isLive: signal(true),
+                        opensOn: signal(''),
                         open: jest.fn(),
                         close: jest.fn(),
                     },

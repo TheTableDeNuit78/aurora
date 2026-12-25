@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index 8f54a6d..f902fda 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -343,7 +343,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+     /** The rows it opens on worked out, and what this PC has of them read. */
+     async readAhead(): Promise<void> {
+         const { item } = this.playback();
+-        if (!item || this.session() || !this.runtime.supportsEpgGuide) return;
++        if (!item || !this.runtime.supportsEpgGuide) return;
+         this.showDirectScope();
+         await this.schedules.readAhead(
+             // Not `scopedRows`: a closed guide keeps those it had.
