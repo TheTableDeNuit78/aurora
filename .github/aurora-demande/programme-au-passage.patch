@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts
+index 90b5d81..a685ebc 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts
+@@ -42,7 +42,6 @@ export function onRowAboutToOpen<T>(
+             const row = mouseRow(event);
+             if (row === under) return;
+             under = row;
+-            clearTimeout(rest);
+             if (row) rest = setTimeout(() => say(row), SHEET_PREFETCH_DWELL_MS);
+         };
+         const leave = (): void => {

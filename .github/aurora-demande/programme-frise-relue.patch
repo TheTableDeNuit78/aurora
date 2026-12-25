@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
+index d76c179..48e9c20 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
+@@ -199,7 +199,7 @@ export class TimelineWindowController {
+                 // again, it would lay the page out once more.
+                 return ribbon && channel && previous.source.channel === channel
+                     ? previous.value
+-                    : this.initialViewport(previous.value.widthPx);
++                    : this.initialViewport();
+             }),
+     });
+     private readonly range = computed(() =>

@@ -170,6 +170,8 @@ export class XtreamXmltvFallbackService {
      * `meanwhile` is given this PC's programmes while the provider, asked
      * first, has not answered yet: 1 ms here against about 100 there
      * (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5). What is returned is unchanged.
+     *
+     * `known`: this PC's programmes, when they are read already.
      */
     async resolveCurrentEpg(args: {
         epgChannelId: string | null | undefined;
@@ -177,13 +179,14 @@ export class XtreamXmltvFallbackService {
         fetchProvider: () => Promise<EpgItem[]>;
         signal?: AbortSignal;
         meanwhile?: (programs: EpgItem[]) => void;
+        known?: EpgItem[] | null;
     }): Promise<EpgItem[]> {
         args.signal?.throwIfAborted();
         const id = (args.epgChannelId ?? '').trim();
 
         if (!id) return args.fetchProvider();
         // One read of this PC, shown in the meantime or as the fallback.
-        let read: Promise<EpgItem[]> | undefined;
+        let read = args.known ? Promise.resolve(args.known) : undefined;
         const readXmltv = () => {
             args.signal?.throwIfAborted();
             return (read ??= this.getProgramsForChannel(id));

@@ -14,8 +14,6 @@
 # Nouveautés at its end). One heavy command at a time.
 # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
 # ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, vitrine, fiches, fiches-rouvertes, places, lecture, listes, molette, direct, direct-abord, hors-accueil, chaine, defile, premier-clic, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
-# Each part tells its passes the ceilings it will be judged on (SPEED_CEILINGS): the third pass is played only when it can still change what a
-# lock says (passes-enough.mjs; window 6, 25 Dec 2026). TROIS_PASSAGES=1: always, to read in a replay the time a ceiling will be set on.
 # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
 # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
 # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
@@ -56,8 +54,8 @@ failed=0
 code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
 if wanted ecrans; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=all bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
-        SPEED_CEILINGS=all SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/reduit" "$EXE" || failed=1
+        bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+        SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/normal" "$OUT/reduit" | tee "$OUT/verrous.txt"
     code=${PIPESTATUS[0]}
@@ -67,7 +65,7 @@ fi
 # twice. About 1 min 15 more.
 if wanted series; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=series-first-ceilings-f1.json MESURE_SERIES_D_ABORD=1 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/series-d-abord" "$EXE" || failed=1
+        MESURE_SERIES_D_ABORD=1 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/series-d-abord" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/series-d-abord" "$OUT/series-d-abord" "$HERE/series-first-ceilings-f1.json" |
         tee "$OUT/series-d-abord.txt"
@@ -85,7 +83,7 @@ fi
 if wanted lecteur && [ ! -f "$HERE/lecteur-ceilings-f5.json" ]; then
     echo "partie lecteur : pas encore de plafonds (lecteur-ceilings-f5.json) — rien mesuré"
 elif wanted lecteur; then
-    SPEED_CEILINGS=lecteur-ceilings-f5.json bash "$HERE/lecteur-passages.sh" "$OUT" "$EXE" || failed=1
+    bash "$HERE/lecteur-passages.sh" "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/lecteur-normal" "$OUT/lecteur-reduit" "$HERE/lecteur-ceilings-f5.json" |
         tee "$OUT/lecteur.txt"
     lecteur=${PIPESTATUS[0]}
@@ -98,8 +96,8 @@ if wanted cadre && [ ! -f "$HERE/cadre-ceilings-f6.json" ]; then
     echo "partie cadre : pas encore de plafonds (cadre-ceilings-f6.json) — rien mesuré"
 elif wanted cadre; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=cadre-ceilings-f6.json SPEED_PROBE=gestures-f6/measure-suite-4.cjs SPEED_BEFORE_EXE=gestures-f6/semer.cjs bash "$HERE/pass.sh" $n "$OUT/cadre-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=cadre-ceilings-f6.json SPEED_PROBE=gestures-f6/measure-suite-4.cjs SPEED_BEFORE_EXE=gestures-f6/semer.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/cadre-reduit" "$EXE" || failed=1
+        SPEED_PROBE=gestures-f6/measure-suite-4.cjs SPEED_BEFORE_EXE=gestures-f6/semer.cjs bash "$HERE/pass.sh" $n "$OUT/cadre-normal" "$EXE" || failed=1
+        SPEED_PROBE=gestures-f6/measure-suite-4.cjs SPEED_BEFORE_EXE=gestures-f6/semer.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/cadre-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/cadre-normal" "$OUT/cadre-reduit" "$HERE/cadre-ceilings-f6.json" |
         tee "$OUT/cadre.txt"
@@ -112,8 +110,8 @@ if wanted colonne && [ ! -f "$HERE/colonne-ceilings-f6.json" ]; then
     echo "partie colonne : pas encore de plafonds (colonne-ceilings-f6.json) — rien mesuré"
 elif wanted colonne; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=colonne-ceilings-f6.json SPEED_PROBE=gestures-f6/measure-suite-5.cjs bash "$HERE/pass.sh" $n "$OUT/colonne-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=colonne-ceilings-f6.json SPEED_PROBE=gestures-f6/measure-suite-5.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/colonne-reduit" "$EXE" || failed=1
+        SPEED_PROBE=gestures-f6/measure-suite-5.cjs bash "$HERE/pass.sh" $n "$OUT/colonne-normal" "$EXE" || failed=1
+        SPEED_PROBE=gestures-f6/measure-suite-5.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/colonne-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/colonne-normal" "$OUT/colonne-reduit" "$HERE/colonne-ceilings-f6.json" |
         tee "$OUT/colonne.txt"
@@ -137,8 +135,8 @@ if wanted m3u && [ ! -f "$HERE/m3u-ceilings-f8.json" ]; then
     echo "partie m3u : pas encore de plafonds (m3u-ceilings-f8.json) — rien mesuré"
 elif wanted m3u; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=m3u-ceilings-f8.json SPEED_BEFORE_EXE=semer-m3u.cjs SPEED_PROBE=measure-m3u.cjs bash "$HERE/pass.sh" $n "$OUT/m3u-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=m3u-ceilings-f8.json SPEED_BEFORE_EXE=semer-m3u.cjs SPEED_PROBE=measure-m3u.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/m3u-reduit" "$EXE" || failed=1
+        SPEED_BEFORE_EXE=semer-m3u.cjs SPEED_PROBE=measure-m3u.cjs bash "$HERE/pass.sh" $n "$OUT/m3u-normal" "$EXE" || failed=1
+        SPEED_BEFORE_EXE=semer-m3u.cjs SPEED_PROBE=measure-m3u.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/m3u-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/m3u-normal" "$OUT/m3u-reduit" "$HERE/m3u-ceilings-f8.json" |
         tee "$OUT/m3u.txt"
@@ -203,8 +201,8 @@ if wanted gestes && [ ! -f "$HERE/gestes-ceilings-f1.json" ]; then
     echo "partie gestes : pas encore de plafonds (gestes-ceilings-f1.json) — rien mesuré"
 elif wanted gestes; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=gestes-ceilings-f1.json SPEED_PROBE=measure-gestes.cjs bash "$HERE/pass.sh" $n "$OUT/gestes-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=gestes-ceilings-f1.json SPEED_PROBE=measure-gestes.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/gestes-reduit" "$EXE" || failed=1
+        SPEED_PROBE=measure-gestes.cjs bash "$HERE/pass.sh" $n "$OUT/gestes-normal" "$EXE" || failed=1
+        SPEED_PROBE=measure-gestes.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/gestes-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/gestes-normal" "$OUT/gestes-reduit" "$HERE/gestes-ceilings-f1.json" |
         tee "$OUT/gestes.txt"
@@ -223,8 +221,8 @@ probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variable
         return 0
     fi
     for n in 1 2 3; do
-        SPEED_CEILINGS=$3 SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=$3 SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
+        SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
+        SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/$1-normal" "$OUT/$1-reduit" "$HERE/$3" | tee "$OUT/$1.txt"
     return "${PIPESTATUS[0]}"
@@ -286,7 +284,7 @@ fi
 if wanted fiches-rouvertes && [ ! -f "$HERE/fiches-rouvertes-ceilings-f2.json" ]; then
     echo "partie fiches-rouvertes : pas encore de plafonds (fiches-rouvertes-ceilings-f2.json) — rien mesuré"
 elif wanted fiches-rouvertes; then
-    SPEED_CEILINGS=fiches-rouvertes-ceilings-f2.json bash "$HERE/fiches-rouvertes-passages.sh" "$OUT" "$EXE" || failed=1
+    bash "$HERE/fiches-rouvertes-passages.sh" "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/fiches-rouvertes" "$OUT/fiches-rouvertes" "$HERE/fiches-rouvertes-ceilings-f2.json" |
         tee "$OUT/fiches-rouvertes.txt"
     rouvertes=${PIPESTATUS[0]}
@@ -296,7 +294,7 @@ fi
 if wanted places && [ ! -f "$HERE/places-ceilings-f4.json" ]; then
     echo "partie places : pas encore de plafonds (places-ceilings-f4.json) — rien mesuré"
 elif wanted places; then
-    SPEED_CEILINGS=places-ceilings-f4.json bash "$HERE/f4-passages.sh" places "$OUT" "$EXE" || failed=1
+    bash "$HERE/f4-passages.sh" places "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/places-normal" "$OUT/places-reduit" "$HERE/places-ceilings-f4.json" |
         tee "$OUT/places.txt"
     places=${PIPESTATUS[0]}
@@ -305,7 +303,7 @@ fi
 if wanted lecture && [ ! -f "$HERE/lecture-ceilings-f4.json" ]; then
     echo "partie lecture : pas encore de plafonds (lecture-ceilings-f4.json) — rien mesuré"
 elif wanted lecture; then
-    SPEED_CEILINGS=lecture-ceilings-f4.json bash "$HERE/f4-passages.sh" lecture "$OUT" "$EXE" || failed=1
+    bash "$HERE/f4-passages.sh" lecture "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/lecture-normal" "$OUT/lecture-reduit" "$HERE/lecture-ceilings-f4.json" |
         tee "$OUT/lecture.txt"
     lecture=${PIPESTATUS[0]}
@@ -331,8 +329,8 @@ if wanted direct && [ ! -f "$HERE/direct-guide-ceilings-f5.json" ]; then
     echo "partie direct : pas encore de plafonds (direct-guide-ceilings-f5.json) — rien mesuré"
 elif wanted direct; then
     for n in 1 2 3; do
-        SPEED_CEILINGS=direct-guide-ceilings-f5.json GUIDE_IMPORTE=1 SPEED_BEFORE_EXE=guide-importe.cjs SPEED_PROBE=measure-direct-guide.cjs bash "$HERE/pass.sh" $n "$OUT/direct-normal" "$EXE" || failed=1
-        SPEED_CEILINGS=direct-guide-ceilings-f5.json GUIDE_IMPORTE=1 SPEED_BEFORE_EXE=guide-importe.cjs SPEED_PROBE=measure-direct-guide.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/direct-reduit" "$EXE" || failed=1
+        GUIDE_IMPORTE=1 SPEED_BEFORE_EXE=guide-importe.cjs SPEED_PROBE=measure-direct-guide.cjs bash "$HERE/pass.sh" $n "$OUT/direct-normal" "$EXE" || failed=1
+        GUIDE_IMPORTE=1 SPEED_BEFORE_EXE=guide-importe.cjs SPEED_PROBE=measure-direct-guide.cjs SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/direct-reduit" "$EXE" || failed=1
     done
     node "$HERE/check-speed-locks.mjs" "$OUT/direct-normal" "$OUT/direct-reduit" "$HERE/direct-guide-ceilings-f5.json" |
         tee "$OUT/direct.txt"
@@ -344,7 +342,7 @@ fi
 if wanted chaine && [ ! -f "$HERE/chaine-ceilings-f5.json" ]; then
     echo "partie chaine : pas encore de plafonds (chaine-ceilings-f5.json) — rien mesuré"
 elif wanted chaine; then
-    SPEED_CEILINGS=chaine-ceilings-f5.json bash "$HERE/chaine-passages.sh" "$OUT" "$EXE" || failed=1
+    bash "$HERE/chaine-passages.sh" "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/chaine-normal" "$OUT/chaine-reduit" "$HERE/chaine-ceilings-f5.json" |
         tee "$OUT/chaine.txt"
     chaine=${PIPESTATUS[0]}
@@ -355,7 +353,7 @@ fi
 if wanted defile && [ ! -f "$HERE/defile-ceilings-f3.json" ]; then
     echo "partie defile : pas encore de plafonds (defile-ceilings-f3.json) — rien mesuré"
 elif wanted defile; then
-    SPEED_CEILINGS=defile-ceilings-f3.json bash "$HERE/defile-passages.sh" "$OUT" "$EXE" || failed=1
+    bash "$HERE/defile-passages.sh" "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/defile-normal" "$OUT/defile-reduit" "$HERE/defile-ceilings-f3.json" |
         tee "$OUT/defile.txt"
     defile=${PIPESTATUS[0]}
@@ -373,7 +371,7 @@ fi
 if wanted programmes && [ ! -f "$HERE/programmes-ceilings-f2.json" ]; then
     echo "partie programmes : pas encore de plafonds (programmes-ceilings-f2.json) — rien mesuré"
 elif wanted programmes; then
-    SPEED_CEILINGS=programmes-ceilings-f2.json bash "$HERE/programmes-passages.sh" "$OUT" "$EXE" || failed=1
+    bash "$HERE/programmes-passages.sh" "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/programmes-normal" "$OUT/programmes-reduit" "$HERE/programmes-ceilings-f2.json" |
         tee "$OUT/programmes.txt"
     programmes=${PIPESTATUS[0]}
@@ -385,7 +383,7 @@ fi
 if wanted chargement && [ ! -f "$HERE/chargement-ceilings-f1.json" ]; then
     echo "partie chargement : pas encore de plafonds (chargement-ceilings-f1.json) — rien mesuré"
 elif wanted chargement; then
-    SPEED_CEILINGS=chargement-ceilings-f1.json bash "$HERE/chargement-passages.sh" "$OUT" "$EXE" || failed=1
+    bash "$HERE/chargement-passages.sh" "$OUT" "$EXE" || failed=1
     node "$HERE/check-speed-locks.mjs" "$OUT/chargement" "$OUT/chargement" "$HERE/chargement-ceilings-f1.json" |
         tee "$OUT/chargement.txt"
     chargement=${PIPESTATUS[0]}

@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+index 49ee91c..005073c 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+@@ -41,7 +41,6 @@ export class XtreamFullEpgService {
+         );
+         merge(changed$, edited$, imported$).subscribe(() => {
+             this.aheadTurn += 1;
+-            this.ahead = null;
+         });
+     }
+ 

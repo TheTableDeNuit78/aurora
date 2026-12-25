@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+index 49ee91c..67443e5 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+@@ -75,7 +75,7 @@ export class XtreamFullEpgService {
+         streamId: number
+     ): EpgItem[] | null {
+         const { ahead } = this;
+-        return ahead?.playlistId === playlistId && ahead?.streamId === streamId
++        return ahead?.playlistId === playlistId && ahead?.streamId
+             ? ahead.programs
+             : null;
+     }

@@ -1,5 +1,9 @@
-import { gridItemKey, NearRows, readGridRows } from './grid-near-rows';
-import { gridCards } from './grid-window';
+import {
+    gridCards,
+    gridItemKey,
+    NearRows,
+    readGridRows,
+} from './grid-near-rows';
 
 /**
  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3, on the PC: the near rows alone
