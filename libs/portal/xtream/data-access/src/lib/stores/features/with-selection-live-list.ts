@@ -1,5 +1,7 @@
 import { computed, effect, type Signal, untracked } from '@angular/core';
 import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
+import { liveGuideIdOf } from '../../live-twin-channels.util';
+import type { LiveLineRow } from '../../live-version-lines.util';
 import { channelNamesAreRead, whenIdle } from '../../streaming-platforms.util';
 import type { injectLiveLines } from './with-selection-live-lines.util';
 import type { XtreamSelectionItem } from './with-selection.models';
@@ -10,6 +12,8 @@ export interface LiveList {
     readonly itemCounts: Signal<Map<number, number>>;
     /** The whole account in the provider's order, a line per channel. */
     readonly root: Signal<XtreamSelectionItem[]>;
+    /** How many of its lines have a guide, their own or a sister's. */
+    readonly guided: Signal<number>;
 }
 
 /**
@@ -17,8 +21,10 @@ export interface LiveList {
  * count and the names a country tells apart took 10 ms of its first opening,
  * for Hugo's 21 735 channels. Both are worked out in idle moments of their
  * own, once every name of the list is read there (`readChannelNamesAhead`);
- * opened before that, Direct works them out itself, as before. `live` makes
- * its lines. Call it in an injection context.
+ * opened before that, Direct works them out itself, as before. The header's
+ * « avec programme » goes with them, and is counted once for each list: the
+ * page counted every channel again each time it opened. `live` makes its
+ * lines. Call it in an injection context.
  */
 export function injectLiveList(
     live: ReturnType<typeof injectLiveLines>,
@@ -35,7 +41,13 @@ export function injectLiveList(
     // Never `shownTitles` here: it reads which page is open, so a list made
     // ahead from Films was made as one of Films, and again for Direct.
     const root = live.shown(sources.inProviderOrder);
-    const ahead = [itemCounts, () => accountCountriesApart(root())];
+    const guided = computed(() => {
+        let count = 0;
+        for (const row of root() as unknown as readonly LiveLineRow[])
+            if (liveGuideIdOf(row) || live.lines.guideLenderOf(row)) count++;
+        return count;
+    });
+    const ahead = [itemCounts, () => accountCountriesApart(root()), guided];
     effect(() => {
         const streams = sources.streams();
         if (!channelNamesAreRead(streams)) return;
@@ -46,5 +58,5 @@ export function injectLiveList(
             });
         }
     });
-    return { itemCounts, root };
+    return { itemCounts, root, guided };
 }

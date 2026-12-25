@@ -205,8 +205,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         knownToFail(hd.xtream_id);
         knownToPlay(fhd.xtream_id);
         const { component } = open([fhd, hd, tf1]);
-        // The header counts the guide its line shows, lent by the HD.
-        expect(component.liveHeaderChannels()).toEqual([hd, hd, tf1]);
 
         component.chooseLiveVersion({ line: fhd, row: hd });
         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));

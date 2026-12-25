@@ -75,6 +75,7 @@ describe('Xtream live auto-open playback queue', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        liveGuideCount: jest.fn(() => 0),
         liveVersionRows: visibleItems,
         liveLines: () => eachRowItsLine(),
         setSelectedItem: jest.fn((item: XtreamLiveChannelItem) =>

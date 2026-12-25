@@ -104,6 +104,7 @@ describe('LiveStreamLayoutComponent', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        liveGuideCount: jest.fn(() => 0),
         liveVersionRows: (): unknown[] =>
             xtreamStore.selectItemsFromSelectedCategory(),
         liveLines: jest.fn(() => eachRowItsLine()),
