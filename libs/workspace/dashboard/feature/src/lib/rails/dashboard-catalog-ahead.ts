@@ -18,6 +18,7 @@ import {
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { contentLanguageRevision } from '@iptvnator/services';
+import { CatalogHeroAhead } from '../catalog-hero/catalog-hero-ahead';
 import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
 
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
@@ -47,6 +48,8 @@ function idle(): Promise<void> {
  * do, it reads Films', Séries' then Direct's of the account their tabs open,
  * one after the other: the database answers one read at a time. Direct's also
  * serve Films and Séries, which publish the channels before their own titles.
+ * Then their showcases (`CatalogHeroAhead`): last, so that no list waits for
+ * TMDB nor for an image.
  *
  * Born with the first home page, it outlives it
  * (5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4): the catalog is updated every
@@ -61,6 +64,7 @@ function idle(): Promise<void> {
 export class CatalogAhead {
     private readonly source = inject(XTREAM_DATA_SOURCE);
     private readonly context = inject(PlaylistContextFacade);
+    private readonly showcase = inject(CatalogHeroAhead);
     /** Whether the home page has its rows; null on any other page. */
     private readonly home = signal<Signal<boolean> | null>(null);
     private readonly navigating = signal(false);
@@ -152,12 +156,21 @@ export class CatalogAhead {
     }
 
     private async read(account: string, turn: number): Promise<void> {
+        const resting = (): boolean =>
+            turn === this.turn && untracked(this.resting);
         for (const type of ['movie', 'series', 'live'] as const) {
             await idle();
-            if (turn !== this.turn || !untracked(this.resting)) {
+            if (!resting()) {
                 return;
             }
             await this.source.readAhead?.(account, type);
+        }
+        for (const type of ['vod', 'series'] as const) {
+            await idle();
+            if (!resting()) {
+                return;
+            }
+            await this.showcase.prepare(account, type, resting);
         }
     }
 }

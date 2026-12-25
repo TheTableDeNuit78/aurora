@@ -1,0 +1,360 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts
+index 73db25d6..30514b4d 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts
+@@ -2,7 +2,6 @@ import {
+     computed,
+     EnvironmentInjector,
+     Injector,
+-    type Provider,
+     type Signal,
+     signal,
+ } from '@angular/core';
+@@ -21,16 +20,12 @@ import type {
+     XtreamSerieItem,
+     XtreamVodStream,
+ } from '@iptvnator/shared/interfaces';
+-import { PicturesKept } from '@iptvnator/ui/components';
+ import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
+-import { DASHBOARD_HERO_SCREEN_PIXELS } from '../rails/dashboard-hero-image-decoder';
+ import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
+ import {
+     dashboardHeroItemKey,
+     type DashboardHeroSource,
+ } from '../rails/dashboard-hero-slides.utils';
+-import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
+-import { CatalogHeroAhead } from './catalog-hero-ahead';
+ import {
+     CATALOG_HERO_READ,
+     CATALOG_HERO_TITLES,
+@@ -229,7 +224,7 @@ describe('CatalogHeroSources', () => {
+         return sources;
+     }
+ 
+-    function create(more: Provider[] = []): CatalogHeroSources {
++    function create(): CatalogHeroSources {
+         TestBed.configureTestingModule({
+             providers: [
+                 CatalogHeroSources,
+@@ -243,7 +238,6 @@ describe('CatalogHeroSources', () => {
+                 },
+                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+                 { provide: XtreamStore, useValue: store },
+-                ...more,
+             ],
+         });
+         return TestBed.inject(CatalogHeroSources);
+@@ -652,103 +646,6 @@ describe('CatalogHeroSources', () => {
+         expect(hidden.sources()).toEqual([]);
+     });
+ 
+-    // The lock of 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: its titles, TMDB's
+-    // answers, then its images were all asked for by the click.
+-    describe('made ready before its tab is clicked', () => {
+-        const wide = (id: number, size = 'original') =>
+-            `https://image.tmdb.org/t/p/${size}/${id}.jpg`;
+-        let extras: jest.Mock;
+-        /** The images asked for, in order; each answers at once. */
+-        let loaded: Set<string>;
+-
+-        function ahead(): CatalogHeroAhead {
+-            create([
+-                { provide: DASHBOARD_HERO_SCREEN_PIXELS, useValue: 2560 },
+-                {
+-                    provide: DashboardHeroTmdbService,
+-                    useValue: { getExtrasAhead: extras },
+-                },
+-            ]);
+-            return TestBed.inject(CatalogHeroAhead);
+-        }
+-
+-        beforeEach(() => {
+-            localStorage.clear();
+-            read.mockResolvedValue(
+-                [1, 2, 3, 4, 5, 6, 7, 8].map((id) => film(id, 'p1'))
+-            );
+-            extras = jest.fn(async ({ id }: PortalAddedItem) => ({
+-                textlessBackdropUrl: wide(Number(id), 'w1280'),
+-                backdropUrl: wide(90 + Number(id), 'w1280'),
+-            }));
+-            loaded = new Set();
+-            const make = document.createElement.bind(document);
+-            jest.spyOn(document, 'createElement').mockImplementation(
+-                (tag: string) => {
+-                    const element = make(tag);
+-                    if (element instanceof HTMLImageElement) {
+-                        Object.defineProperty(element, 'src', {
+-                            set: (url: string) => {
+-                                loaded.add(url);
+-                                queueMicrotask(() =>
+-                                    element.dispatchEvent(new Event('load'))
+-                                );
+-                            },
+-                        });
+-                    }
+-                    return element;
+-                }
+-            );
+-        });
+-
+-        afterEach(() => {
+-            jest.restoreAllMocks();
+-            localStorage.clear();
+-        });
+-
+-        it('opens its first visit on its titles, their five wide images loaded', async () => {
+-            const hero = ahead();
+-            TestBed.inject(XtreamHiddenTitlesService).hide('vod', 'Film 1');
+-            // No wide image: its place goes to the next, as on the page.
+-            extras.mockResolvedValueOnce(null);
+-            await hero.prepare('p1', 'vod', () => true);
+-
+-            const five = [3, 4, 5, 6, 7].map((id) => wide(id));
+-            expect([...loaded]).toEqual(five);
+-            const kept = TestBed.inject(PicturesKept);
+-            expect(five.every((url) => kept.of('vod').has(url))).toBe(true);
+-            expect(kept.of('series').size).toBe(0);
+-
+-            // The click: the database has not answered yet.
+-            read.mockReturnValue(new Promise(() => undefined));
+-            const page = openAgain();
+-            await settleRead();
+-            expect(page.loading()).toBe(false);
+-            expect(titles(page.sources())[0]).toBe('Film 2');
+-            const series = openAgain('series');
+-            await settleRead();
+-            expect(series.loading()).toBe(true);
+-        });
+-
+-        it('asks for nothing more once clicked, nor for an image beside a video', async () => {
+-            const hero = ahead();
+-            await hero.prepare('p1', 'vod', () => extras.mock.calls.length < 2);
+-            expect(extras).toHaveBeenCalledTimes(2);
+-            expect([...loaded]).toEqual([wide(1)]);
+-
+-            loaded.clear();
+-            const player = document.createElement('video');
+-            document.body.append(player);
+-            try {
+-                await hero.prepare('p1', 'series', () => true);
+-            } finally {
+-                player.remove();
+-            }
+-            expect(extras).toHaveBeenCalledTimes(2 + CATALOG_HERO_TITLES);
+-            expect(loaded.size).toBe(0);
+-        });
+-    });
+-
+     // Measured in the e2e (17 Nov 2026): an account just added is still being
+     // written to the database when Films first opens; the first read finds
+     // nothing, and the showcase stayed empty.
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts
+index b5bfd671..e8eb49c4 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts
+@@ -15,7 +15,6 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+ import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { announceContentLanguageChange } from '@iptvnator/services';
+ import { Subject } from 'rxjs';
+-import { CatalogHeroAhead } from '../catalog-hero/catalog-hero-ahead';
+ import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
+ import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
+ 
+@@ -45,14 +44,13 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
+     ] as const;
+     let idle: (() => void)[];
+     let readAhead: jest.Mock;
+-    let prepare: jest.Mock;
+     let navigation: Subject<unknown>;
+     let home: EnvironmentInjector;
+ 
+     /** The page has nothing to do: what waits for it runs. */
+     const rest = async (): Promise<void> => {
+         TestBed.tick();
+-        for (let turn = 0; turn < 15; turn++) {
++        for (let turn = 0; turn < 9; turn++) {
+             idle.splice(0).forEach((run) => run());
+             await Promise.resolve();
+             await Promise.resolve();
+@@ -75,7 +73,6 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
+         provider.set('xtreams');
+         playlist.set({ _id: 'mine', updateDate: 1 });
+         readAhead = jest.fn(async () => undefined);
+-        prepare = jest.fn(async () => undefined);
+         navigation = new Subject();
+         TestBed.configureTestingModule({
+             providers: [
+@@ -88,7 +85,6 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
+                 },
+                 { provide: Router, useValue: { events: navigation } },
+                 { provide: XTREAM_DATA_SOURCE, useValue: { readAhead } },
+-                { provide: CatalogHeroAhead, useValue: { prepare } },
+             ],
+         });
+         home = createEnvironmentInjector(
+@@ -159,39 +155,6 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
+         expect(readAhead).not.toHaveBeenCalled();
+     });
+ 
+-    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8.
+-    it('then makes Films’ and Séries’ showcases ready, once the three lists are read', async () => {
+-        const order: string[] = [];
+-        readAhead.mockImplementation(async (account, type) => {
+-            order.push(`list ${account} ${type}`);
+-        });
+-        prepare.mockImplementation(async (account, type) => {
+-            order.push(`showcase ${account} ${type}`);
+-        });
+-        ready.set(true);
+-        await rest();
+-        expect(order).toEqual([
+-            'list mine movie',
+-            'list mine series',
+-            'list mine live',
+-            'showcase mine vod',
+-            'showcase mine series',
+-        ]);
+-    });
+-
+-    it('stops a showcase at the click, and begins no other', async () => {
+-        const rested: boolean[] = [];
+-        prepare.mockImplementation(async (_account, _type, resting) => {
+-            rested.push(resting());
+-            click();
+-            rested.push(resting());
+-        });
+-        ready.set(true);
+-        await rest();
+-        expect(prepare).toHaveBeenCalledTimes(1);
+-        expect(rested).toEqual([true, false]);
+-    });
+-
+     it('starts again after a click that led nowhere', async () => {
+         ready.set(true);
+         TestBed.tick();
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
+index e1544a5c..20127c37 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.ts
+@@ -18,7 +18,6 @@ import {
+ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+ import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+ import { contentLanguageRevision } from '@iptvnator/services';
+-import { CatalogHeroAhead } from '../catalog-hero/catalog-hero-ahead';
+ import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
+ 
+ type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
+@@ -48,8 +47,6 @@ function idle(): Promise<void> {
+  * do, it reads Films', Séries' then Direct's of the account their tabs open,
+  * one after the other: the database answers one read at a time. Direct's also
+  * serve Films and Séries, which publish the channels before their own titles.
+- * Then their showcases (`CatalogHeroAhead`): last, so that no list waits for
+- * TMDB nor for an image.
+  *
+  * Born with the first home page, it outlives it
+  * (5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4): the catalog is updated every
+@@ -64,7 +61,6 @@ function idle(): Promise<void> {
+ export class CatalogAhead {
+     private readonly source = inject(XTREAM_DATA_SOURCE);
+     private readonly context = inject(PlaylistContextFacade);
+-    private readonly showcase = inject(CatalogHeroAhead);
+     /** Whether the home page has its rows; null on any other page. */
+     private readonly home = signal<Signal<boolean> | null>(null);
+     private readonly navigating = signal(false);
+@@ -156,22 +152,13 @@ export class CatalogAhead {
+     }
+ 
+     private async read(account: string, turn: number): Promise<void> {
+-        const resting = (): boolean =>
+-            turn === this.turn && untracked(this.resting);
+         for (const type of ['movie', 'series', 'live'] as const) {
+             await idle();
+-            if (!resting()) {
++            if (turn !== this.turn || !untracked(this.resting)) {
+                 return;
+             }
+             await this.source.readAhead?.(account, type);
+         }
+-        for (const type of ['vod', 'series'] as const) {
+-            await idle();
+-            if (!resting()) {
+-                return;
+-            }
+-            await this.showcase.prepare(account, type, resting);
+-        }
+     }
+ }
+ 
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts
+index a86f4086..3e48f1c4 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts
+@@ -262,24 +262,6 @@ describe('DashboardHeroTmdbService', () => {
+         expect([...service.answers]).toEqual([[service.keyFor(boys), extras]]);
+     });
+ 
+-    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, TMDB's
+-    // answer is « nothing » too.
+-    it('leaves « nothing » heard before the click for the click to ask again', async () => {
+-        enrichTv.mockResolvedValueOnce(null);
+-        const service = createService();
+-        const boys = { title: 'The Boys', type: 'series' } as const;
+-
+-        await expect(service.getExtrasAhead(boys)).resolves.toBeNull();
+-        await expect(service.getExtrasAhead(boys)).resolves.toBeNull();
+-        expect(enrichTv).toHaveBeenCalledTimes(1);
+-        expect(service.answers.size).toBe(0);
+-
+-        const extras = await service.getExtras(boys);
+-        expect(extras?.rating).toBe('7.4');
+-        await expect(service.getExtrasAhead(boys)).resolves.toBe(extras);
+-        expect(enrichTv).toHaveBeenCalledTimes(2);
+-    });
+-
+     describe('stalker items', () => {
+         it('queries with the year, original title and id the detail view used', async () => {
+             // Without these the search runs on the title alone, and the
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts
+index 2421462a..791f0f53 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts
+@@ -62,8 +62,6 @@ export class DashboardHeroTmdbService {
+         string,
+         DashboardHeroTmdbExtras | null
+     >();
+-    /** Asked before the click, with no answer: the click asks again. */
+-    private readonly silentAhead = new Set<string>();
+ 
+     /**
+      * What TMDB answered in this session, by `keyFor`: a showcase opened
+@@ -111,30 +109,6 @@ export class DashboardHeroTmdbService {
+         return pending;
+     }
+ 
+-    /**
+-     * The same, asked before a showcase is opened. « Nothing » is also what
+-     * comes back with the line down: it is not kept as TMDB's answer, and is
+-     * asked once only.
+-     */
+-    async getExtrasAhead(
+-        item: DashboardHeroTmdbItem
+-    ): Promise<DashboardHeroTmdbExtras | null> {
+-        const key = this.keyFor(item);
+-        if (this.memo.has(key) || !this.enrichment.isEnabled()) {
+-            return this.getExtras(item);
+-        }
+-        if (this.silentAhead.has(key)) {
+-            return null;
+-        }
+-        const extras = await this.getExtras(item);
+-        if (!extras) {
+-            this.silentAhead.add(key);
+-            this.memo.delete(key);
+-            this.answered.delete(key);
+-        }
+-        return extras;
+-    }
+-
+     private async loadExtras(
+         attempts: readonly DashboardTmdbAttempt[]
+     ): Promise<DashboardHeroTmdbExtras | null> {

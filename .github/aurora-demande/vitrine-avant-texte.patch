@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+index eed9107..2b8892f 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+@@ -92,7 +92,6 @@ export class CatalogHeroAhead {
+         extras: DashboardHeroTmdbExtras | null
+     ): string | undefined {
+         return [
+-            extras?.textlessBackdropUrl,
+             item.backdrop_url,
+             extras?.backdropUrl,
+         ]

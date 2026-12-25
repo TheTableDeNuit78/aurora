@@ -15,6 +15,7 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { announceContentLanguageChange } from '@iptvnator/services';
 import { Subject } from 'rxjs';
+import { CatalogHeroAhead } from '../catalog-hero/catalog-hero-ahead';
 import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
 import { XTREAM_CATALOG_CHANGED_EVENT } from './dashboard-recently-added-reload';
 
@@ -44,13 +45,14 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
     ] as const;
     let idle: (() => void)[];
     let readAhead: jest.Mock;
+    let prepare: jest.Mock;
     let navigation: Subject<unknown>;
     let home: EnvironmentInjector;
 
     /** The page has nothing to do: what waits for it runs. */
     const rest = async (): Promise<void> => {
         TestBed.tick();
-        for (let turn = 0; turn < 9; turn++) {
+        for (let turn = 0; turn < 15; turn++) {
             idle.splice(0).forEach((run) => run());
             await Promise.resolve();
             await Promise.resolve();
@@ -73,6 +75,7 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
         provider.set('xtreams');
         playlist.set({ _id: 'mine', updateDate: 1 });
         readAhead = jest.fn(async () => undefined);
+        prepare = jest.fn(async () => undefined);
         navigation = new Subject();
         TestBed.configureTestingModule({
             providers: [
@@ -85,6 +88,7 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
                 },
                 { provide: Router, useValue: { events: navigation } },
                 { provide: XTREAM_DATA_SOURCE, useValue: { readAhead } },
+                { provide: CatalogHeroAhead, useValue: { prepare } },
             ],
         });
         home = createEnvironmentInjector(
@@ -153,6 +157,39 @@ describe('Films, Séries and Direct read ahead from the home page', () => {
         click();
         await rest();
         expect(readAhead).not.toHaveBeenCalled();
+    });
+
+    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8.
+    it('then makes Films’ and Séries’ showcases ready, once the three lists are read', async () => {
+        const order: string[] = [];
+        readAhead.mockImplementation(async (account, type) => {
+            order.push(`list ${account} ${type}`);
+        });
+        prepare.mockImplementation(async (account, type) => {
+            order.push(`showcase ${account} ${type}`);
+        });
+        ready.set(true);
+        await rest();
+        expect(order).toEqual([
+            'list mine movie',
+            'list mine series',
+            'list mine live',
+            'showcase mine vod',
+            'showcase mine series',
+        ]);
+    });
+
+    it('stops a showcase at the click, and begins no other', async () => {
+        const rested: boolean[] = [];
+        prepare.mockImplementation(async (_account, _type, resting) => {
+            rested.push(resting());
+            click();
+            rested.push(resting());
+        });
+        ready.set(true);
+        await rest();
+        expect(prepare).toHaveBeenCalledTimes(1);
+        expect(rested).toEqual([true, false]);
     });
 
     it('starts again after a click that led nowhere', async () => {

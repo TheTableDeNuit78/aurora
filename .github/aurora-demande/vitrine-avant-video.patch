@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+index eed9107..8be4373 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+@@ -80,7 +80,7 @@ export class CatalogHeroAhead {
+             if (!url) continue;
+             places += 1;
+             // What plays needs the line more than a page not opened yet.
+-            if (resting() && !this.document.querySelector('video')) {
++            if (resting()) {
+                 await this.load(contentType, url);
+             }
+         }
