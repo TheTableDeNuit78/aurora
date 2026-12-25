@@ -1350,6 +1350,26 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on('DOWNLOADS_UPDATE_EVENT', handler);
         return () => ipcRenderer.off('DOWNLOADS_UPDATE_EVENT', handler);
     },
+    // « Mes fichiers »: the films and series of his disks (pc-library.ts).
+    pcLibraryGet: () => ipcRenderer.invoke('PC_LIBRARY_GET'),
+    pcLibraryRescan: () => ipcRenderer.invoke('PC_LIBRARY_RESCAN'),
+    pcLibraryAddFolder: () => ipcRenderer.invoke('PC_LIBRARY_ADD_FOLDER'),
+    pcLibraryRemoveFolder: (path: string) =>
+        ipcRenderer.invoke('PC_LIBRARY_REMOVE_FOLDER', path),
+    pcLibraryOpen: (id: string) => ipcRenderer.invoke('PC_LIBRARY_OPEN', id),
+    pcLibraryOpenOutside: (id: string) =>
+        ipcRenderer.invoke('PC_LIBRARY_OPEN_OUTSIDE', id),
+    pcLibraryReveal: (id: string) =>
+        ipcRenderer.invoke('PC_LIBRARY_REVEAL', id),
+    pcLibrarySavePlace: (
+        id: string,
+        place: { durationSeconds: number; positionSeconds: number }
+    ) => ipcRenderer.invoke('PC_LIBRARY_SAVE_PLACE', id, place),
+    onPcLibraryChanged: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on('PC_LIBRARY_CHANGED', handler);
+        return () => ipcRenderer.off('PC_LIBRARY_CHANGED', handler);
+    },
     // No recordings bridge: they left Aurora (C125). Without `recordingsGetList`
     // and `recordingsSchedule`, the renderer's capabilities hide their tab and
     // the guide's « Programmer » (runtime-capabilities.service.ts).

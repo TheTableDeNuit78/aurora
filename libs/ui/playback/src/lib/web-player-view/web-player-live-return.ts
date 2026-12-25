@@ -84,7 +84,7 @@ export class WebPlayerLiveReturn {
     private played = false;
     private lost = false;
     /** Lost by our own stop ({@link letGo}): the account still counts it. */
-    private ownStop = false;
+    private ownStop: 'asked' | 'silent' | null = null;
     /** The engine asked, and somebody holds the place: its failure follows. */
     private engineFull = false;
     /** The first picture since the engine opened it again; null before it. */
@@ -115,15 +115,20 @@ export class WebPlayerLiveReturn {
      * sight, its player asks ({@link engineAsks}) before it opens it again:
      * the provider still counts this stop for some five minutes, as it does
      * those of a channel he closes himself.
+     *
+     * So does a channel closed because it sent nothing any more
+     * (`silent`): a stream whose place goes to somebody else is closed by the
+     * provider, never left open and silent. That one is down, and its engine
+     * goes on trying: the screen says so from one try to the next.
      */
-    letGo(): void {
+    letGo(silent = false): void {
         if (!this.deps.isLive()) return;
         // Paused while its engine tried: nothing tries any more.
-        this.dropNotice();
+        if (!silent) this.dropNotice();
         if (this.lost) return;
         this.lost = true;
-        this.ownStop = true;
-        this.deps.places.letGo(this.deps.notedUrl());
+        this.ownStop = silent ? 'silent' : 'asked';
+        this.deps.places.letGo(this.deps.notedUrl(), Date.now(), silent);
     }
 
     /**
@@ -332,7 +337,7 @@ export class WebPlayerLiveReturn {
     private engineGoes(place: PlaceAfterCut): PlaceAfterCut {
         this.backAt = null;
         // It opens now, as a channel he chooses: nothing is down.
-        if (this.ownStop) this.dropNotice();
+        if (this.ownStop === 'asked') this.dropNotice();
         this.giveBack();
         return place;
     }
@@ -347,7 +352,7 @@ export class WebPlayerLiveReturn {
     private giveBack(): void {
         if (!this.lost) return;
         this.lost = false;
-        this.ownStop = false;
+        this.ownStop = null;
         this.deps.places.placeBack(this.deps.notedUrl());
     }
 
@@ -362,7 +367,7 @@ export class WebPlayerLiveReturn {
         if (this.deps.offline()) return 'unreachable';
         const { streamUrl, userAgent } = this.deps.stream();
         return this.deps
-            .ask({ streamUrl, userAgent, letGo: this.ownStop })
+            .ask({ streamUrl, userAgent, letGo: this.ownStop !== null })
             .catch((): PlaceAfterCut => 'unreachable');
     }
 

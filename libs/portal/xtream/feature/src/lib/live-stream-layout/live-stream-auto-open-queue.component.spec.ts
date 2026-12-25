@@ -76,7 +76,7 @@ describe('Xtream live auto-open playback queue', () => {
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
         liveVersionRows: visibleItems,
-        liveLines: () => eachRowItsLine(),
+        liveLines: jest.fn(() => eachRowItsLine()),
         setSelectedItem: jest.fn((item: XtreamLiveChannelItem) =>
             selectedItem.set(item)
         ),
@@ -203,6 +203,39 @@ describe('Xtream live auto-open playback queue', () => {
             expect(store.constructStreamUrl).toHaveBeenLastCalledWith(zulu);
         }
     );
+
+    // DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE (25 Dec 2026): from the
+    // Accueil too, the version chosen opens in the category of its line.
+    it('auto-opens the version chosen among the channels of its line', () => {
+        store.liveLines.mockReturnValue(
+            eachRowItsLine({
+                oneLine: signal(true),
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === other ? target : row) as T,
+                // It stands at the place of its line, as in the real store.
+                linesOf: <T>(rows: readonly T[]) =>
+                    rows.map((row) =>
+                        (row as unknown) === target ? (other as T) : row
+                    ),
+            })
+        );
+        selectedCategoryId.set(null);
+        window.history.replaceState(
+            { openXtreamLiveItemId: other.xtream_id },
+            ''
+        );
+        events.next(new NavigationEnd(1, '/live', '/live'));
+        fixture.detectChanges();
+
+        expect(store.constructStreamUrl).toHaveBeenLastCalledWith(other);
+        expect(store.setSelectedCategory.mock.calls).toEqual([[7]]);
+        expect(component.channelNavigation.remoteChannels()).toEqual([
+            alpha,
+            other,
+            zulu,
+        ]);
+        store.liveLines.mockImplementation(() => eachRowItsLine());
+    });
 
     /** The guide opened on a programme (idea 57), told apart from by hand. */
     function guideOpenedOn() {

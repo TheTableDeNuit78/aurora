@@ -160,50 +160,108 @@ describe('download resume validation', () => {
         );
         expect(harness.truncate).not.toHaveBeenCalled();
     });
-    it('restarts from byte zero when a resume request is answered with 200', async () => {
-        const harness = await setupResumeHarness({
-            finalSize: 4,
-            partialSize: 50,
-            response: {
-                data: Readable.from([Buffer.from('full')]),
-                headers: { 'content-length': '4', etag: '"etag-2"' },
-                status: 200,
-            },
-        });
-        const consoleWarn = jest
-            .spyOn(console, 'warn')
-            .mockImplementation(() => undefined);
+    const film = (size: number, headers = {}, status = 200) => ({
+        data: Readable.from([Buffer.alloc(size, 'f')]),
+        headers: {
+            'content-length': String(size),
+            etag: '"etag-2"',
+            ...headers,
+        },
+        status,
+    });
+    const inPart = (size: number, range: string) =>
+        film(size, { 'content-range': `bytes ${range}` }, 206);
+    // The validator not confirmed, the film is asked again without it and its
+    // bytes decide. Another file never takes its place
+    // (download-retained-partial.spec.ts), unless a clip came before the film.
+    it.each([
+        ['restarts', 'its size never known', 50, 'k', undefined, film, 4],
+        ['restarts', 'the clip begun before it', 50, 'k', 54, film, 600],
+        [
+            'restarts',
+            'the server resuming nothing',
+            300_000,
+            'f',
+            300_004,
+            film,
+            300_004,
+        ],
+        [
+            'restarts',
+            'the server calling it a part',
+            300_000,
+            'f',
+            300_004,
+            (size: number) => inPart(size, `0-${size - 1}/${size}`),
+            300_004,
+        ],
+        ['goes on', 'another server dating it', 50, 'f', 100, film, 100],
+        [
+            'goes on',
+            'another size said of its rest',
+            50,
+            'f',
+            100,
+            () => inPart(60, '50-109/110'),
+            110,
+        ],
+    ])(
+        '%s when a resume request does not confirm the validator, %s',
+        async (ends, _label, partialSize, byte, begunSize, first, size) => {
+            const answers = [
+                first(size),
+                // Longer than the window, the film is asked from an offset:
+                // the same server then answers the same.
+                partialSize > 50 ? first(size) : film(size),
+                film(size),
+            ];
+            const harness = await setupResumeHarness({
+                finalSize: size,
+                partialSize,
+                partialTail: Buffer.alloc(Math.min(partialSize, 262_144), byte),
+                responses: answers,
+            });
 
-        try {
             harness.runtime.enqueueDownload(
                 createTask({
                     filePath: '/downloads/movie.mp4',
                     resumeValidator: '"etag-1"',
-                    totalBytes: 54,
+                    totalBytes: begunSize,
                 })
             );
             await waitForStatus(harness.set, 'completed');
 
-            expect(harness.createWriteStream).toHaveBeenCalledWith(
+            const kept = ends === 'goes on' ? partialSize : 0;
+            expect(harness.createWriteStream).toHaveBeenLastCalledWith(
                 '/downloads/movie.mp4.part',
-                { flags: 'w' }
+                { flags: kept ? 'a' : 'w' }
+            );
+            expect(Buffer.concat(harness.writtenChunks)).toHaveLength(
+                size - kept
             );
             expect(harness.set).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    bytesDownloaded: 0,
-                    resumeValidator: '"etag-2"',
-                    totalBytes: 4,
-                })
+                expect.objectContaining(
+                    kept
+                        ? { status: 'completed', totalBytes: size }
+                        : {
+                              bytesDownloaded: 0,
+                              resumeValidator: '"etag-2"',
+                              totalBytes: size,
+                          }
+                )
             );
+            expect(
+                harness.requestWithValidatedRedirects.mock.calls[1][1].headers
+            ).not.toHaveProperty('If-Range');
+            // Left open, it would keep the account's place.
+            expect(answers[0].data.destroyed).toBe(true);
             expect(harness.set).not.toHaveBeenCalledWith(
                 expect.objectContaining({ status: 'failed' })
             );
             expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
-        } finally {
-            consoleWarn.mockRestore();
         }
-    });
-    it('fails the transfer when the 206 response starts at the wrong offset', async () => {
+    );
+    it('fails the transfer, the partial kept, when the 206 response starts at the wrong offset', async () => {
         const body = new PassThrough();
         body.write('rest');
         const harness = await setupResumeHarness({
@@ -211,7 +269,7 @@ describe('download resume validation', () => {
             partialSize: 50,
             response: {
                 data: body,
-                headers: { 'content-range': 'bytes 0-53/54' },
+                headers: { 'content-range': 'bytes 10-53/54' },
                 status: 206,
             },
         });
@@ -231,10 +289,12 @@ describe('download resume validation', () => {
 
             expect(harness.set).toHaveBeenCalledWith(
                 expect.objectContaining({
+                    bytesDownloaded: 50,
                     errorMessage: 'Server returned an invalid resume range',
                     status: 'failed',
                 })
             );
+            expect(harness.removePartialDownloadFile).not.toHaveBeenCalled();
             expect(body.destroyed).toBe(true);
         } finally {
             consoleError.mockRestore();

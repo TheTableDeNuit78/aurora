@@ -43,6 +43,7 @@ import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
 import { DownloadsComponent } from './downloads.component';
 import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
 import { deferred, download } from './testing/download-item.fixture';
+import { registerFilesTabCases } from './testing/downloads-files-tab.cases';
 import { registerOpeningCases } from './testing/downloads-opening.cases';
 import { registerRelocationCases } from './testing/downloads-relocation.cases';
 import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
@@ -1245,6 +1246,7 @@ describe('DownloadsComponent', () => {
     });
     registerOpeningCases(suite);
     registerRelocationCases(suite);
+    registerFilesTabCases(suite);
 
     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
         downloads.set([download(14, { status: 'downloading' }), download(15)]);
@@ -1256,9 +1258,7 @@ describe('DownloadsComponent', () => {
         const named =
             '.downloads__content[data-workspace-scroll-key="downloads-active"]';
         expect(root.querySelector(named)).not.toBeNull();
-        expect(
-            root.querySelector('[data-test-id="downloads-filters"]')
-        ).toBeTruthy();
+        expect(byTestId('downloads-filters')).toBeTruthy();
         expect(root.querySelector('app-download-queue')).toBeTruthy();
         // The old Aurora: « En cours (N) » then « Historique », no posters.
         const section = (name: string) =>
@@ -1268,10 +1268,7 @@ describe('DownloadsComponent', () => {
         // The finished file is in « Sur le disque », counted on its tab.
         expect(section('history') ?? '').not.toContain('Download 15');
         expect(root.querySelector('app-download-library')).toBeNull();
-        expect(
-            root.querySelector('[data-test-id="downloads-tab-disk"]')
-                ?.textContent
-        ).toContain('1');
+        expect(byTestId('downloads-tab-disk')?.textContent).toContain('1');
     });
 
     /*

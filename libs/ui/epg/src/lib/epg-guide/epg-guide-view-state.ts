@@ -154,6 +154,10 @@ export class EpgGuideViewState {
     readonly visibleEndPx = computed(() =>
         this.laneWidthPx() > 0 ? this.scrollLeft() + this.laneWidthPx() : 0
     );
+    /** Where it ended when it last rested (`restLeft`). */
+    readonly restEndPx = computed(() =>
+        this.laneWidthPx() > 0 ? this.restLeft() + this.laneWidthPx() : 0
+    );
     readonly rowHeightPx = computed(
         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]
     );
