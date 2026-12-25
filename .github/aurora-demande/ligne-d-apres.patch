@@ -1,8 +1,8 @@
 diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index a26c354..539122c 100644
+index c0d2b44..eb26ae3 100644
 --- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
 +++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -329,7 +329,7 @@ export function createGridRows<T extends object>(
+@@ -332,7 +332,7 @@ export function createGridRows<T extends object>(
                  : drag.note(before, tops(), scrollTop());
              layout.set(seen);
              if (title && title.place < items().length) {

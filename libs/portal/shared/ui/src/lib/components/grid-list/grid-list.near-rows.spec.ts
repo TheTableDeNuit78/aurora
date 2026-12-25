@@ -38,6 +38,8 @@ const layout = {
     shorter: 0,
     /** The line the cards scroll under: the header grows a row, narrower. */
     line: LINE,
+    /** What the header lost of its height: the grid starts that much higher. */
+    lost: 0,
     hidden: false,
     cuts: false,
     /** Scrolled by whole pixels, as a browser does. */
@@ -264,6 +266,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.width = 600;
         layout.shorter = 0;
         layout.line = LINE;
+        layout.lost = 0;
         layout.hidden = false;
         layout.cuts = false;
         layout.whole = false;
@@ -298,8 +301,10 @@ describe('GridListComponent, the rows near the screen', () => {
         ).mockImplementation(function (this: HTMLElement) {
             const grid = this.closest<HTMLElement>('.grid-list__grid');
             if (!grid || layout.hidden) return rect(0, 0);
-            let top = OFFSET - host.scrollTop;
-            if (this === grid) return rect(top, total());
+            let top = OFFSET - layout.lost - host.scrollTop;
+            if (this === grid) {
+                return { ...rect(top, total()), width: layout.width };
+            }
             for (const row of rowsOf(grid)) {
                 if (row.nodes.includes(this)) return rect(top, row.height);
                 top += row.height + GAP;
@@ -718,6 +723,36 @@ describe('GridListComponent, the rows near the screen', () => {
                 await render();
                 expect(atTop()).toBe(first);
                 expect(topOf(160)).toBe(LINE - 40);
+            }
+
+            // A column that slides: the event of the last scroll comes first,
+            // on a page laid out anew. The header has lost its row there, its
+            // line not told yet, and a column of cards came in the same frame.
+            for (const [columns, width, lost] of [
+                [5, 640, 18],
+                [4, 600, 0],
+            ]) {
+                Object.assign(layout, { columns, width, lost });
+                host.dispatchEvent(new Event('scroll'));
+                FakeResizeObserver.resized();
+                await render();
+                expect(topOf(160)).toBe(LINE - 40);
+            }
+
+            // Its lead grown above it, the grid as wide: nothing tells it but
+            // the next scroll. The title went down with it, and that is where
+            // other columns keep it; back up with it the same.
+            for (const [columns, width, lost, top] of [
+                [5, 640, -30, LINE - 10],
+                [4, 600, 0, LINE - 40],
+            ]) {
+                layout.lost = lost;
+                host.dispatchEvent(new Event('scroll'));
+                expect(topOf(160)).toBe(top);
+                Object.assign(layout, { columns, width });
+                FakeResizeObserver.resized();
+                await render();
+                expect(topOf(160)).toBe(top);
             }
 
             // Width after width, the part of a pixel lost never adds up.

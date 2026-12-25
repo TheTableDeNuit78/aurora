@@ -591,12 +591,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             [x + way + 300, y]
                         )
                     ).toEqual(['BODY', 'col-resize']);
-                    // Under the mouse, not sliding behind it: the grid went on
-                    // changing once the column was let go.
-                    expect(
-                        await columnWidth(),
-                        `${photo}: the column's width, still held`
-                    ).toBe(width);
                     await page.mouse.up();
                     await expect.poll(columnWidth).toBe(width);
                     // Read once the column is let go, the cards are drawn; the
@@ -667,22 +661,37 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 await page.mouse.down();
                 await page.mouse.move(x + 100, y, { steps: 10 });
                 await frames(page);
-                // Let go as it moves: the last move and the release in one
-                // frame. The column is there at once, it does not slide to it.
+                /** The two frames that follow, before any slide could end. */
+                const widthsAfter = (clientX: number, ...types: string[]) =>
+                    column.evaluate(
+                        async (el, mouse) => {
+                            for (const type of mouse.types) {
+                                document.dispatchEvent(
+                                    new MouseEvent(type, {
+                                        clientX: mouse.clientX,
+                                        bubbles: true,
+                                    })
+                                );
+                            }
+                            const seen: string[] = [];
+                            while (seen.length < 2) {
+                                await new Promise(requestAnimationFrame);
+                                seen.push(getComputedStyle(el).width);
+                            }
+                            return seen;
+                        },
+                        { clientX, types }
+                    );
+                // Under the mouse, not sliding behind it: the grid went on
+                // changing once the column was let go.
                 expect(
-                    await column.evaluate(async (el, clientX) => {
-                        for (const type of ['mousemove', 'mouseup']) {
-                            document.dispatchEvent(
-                                new MouseEvent(type, { clientX, bubbles: true })
-                            );
-                        }
-                        const seen: string[] = [];
-                        while (seen.length < 2) {
-                            await new Promise(requestAnimationFrame);
-                            seen.push(getComputedStyle(el).width);
-                        }
-                        return seen;
-                    }, x + 160),
+                    await widthsAfter(x + 130, 'mousemove'),
+                    'held: the column, frame after frame'
+                ).toEqual(['390px', '390px']);
+                // Let go as it moves, the last move and the release in one
+                // frame: there at once too.
+                expect(
+                    await widthsAfter(x + 160, 'mousemove', 'mouseup'),
                     'let go as it moves: the column, frame after frame'
                 ).toEqual(['420px', '420px']);
                 await page.mouse.up();
