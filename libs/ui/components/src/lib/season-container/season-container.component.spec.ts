@@ -522,22 +522,20 @@ describe('SeasonContainerComponent', () => {
             )
         );
 
-        it('leads to the episode the series goes on from, at once', async () => {
+        it('leads to the episode the series goes on from, at once, its row not built yet', () => {
             // Numbered through the series: its 15th row is episode 143.
             open({ '1': longSeason(1, 129) }, played(1015, 500));
-            await drawFirstImage();
             const button = goTo();
             expect(button?.textContent?.trim()).toBe('Go to episode 143');
-            const row = fixture.nativeElement.querySelector(
-                '[data-episode-id="1015"]'
-            ) as HTMLElement;
-            row.scrollIntoView = jest.fn();
+            const shown = jest.fn();
+            Element.prototype.scrollIntoView = function (options) {
+                shown(this.getAttribute('data-episode-id'), options);
+            };
 
             button?.click();
 
-            expect(row.scrollIntoView).toHaveBeenCalledWith({
-                block: 'center',
-            });
+            Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+            expect(shown).toHaveBeenCalledWith('1015', { block: 'center' });
         });
 
         it('goes to the next one once that one is watched, to the one playing first, and to the last once all are', () => {

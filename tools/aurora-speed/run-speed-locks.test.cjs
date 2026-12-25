@@ -965,6 +965,11 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     }
     held.add(temoin.ecran);
     assert.deepEqual([...held].sort(), [...gestures].sort());
+    // Last, never in the middle: the ceiling of « acteur-retour » was measured with no title opened from the actor's page before it.
+    assert.deepEqual(gestures.slice(-2), [
+        'acteur-titre',
+        'acteur-titre-retour',
+    ]);
     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
     const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
     assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);

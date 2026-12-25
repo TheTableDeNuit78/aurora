@@ -68,22 +68,20 @@
             "nom": "Le démarrage : du lancement de l'exe au contenu de l'Accueil",
             "ecran": "demarrage",
             "mesure": "accueilContenu",
-            "depuis": "programme",
-            "reduitMax": 940,
-            "calme": { "temoinMax": 27, "reduitMax": 820 },
+            "reduitMax": 600,
+            "calme": { "temoinMax": 27, "reduitMax": 480 },
             "commit": "une baisse d'avant le 27 nov. (C148 a) : 6b3c336c4, le thème posé avant Angular ; le verrou de sa cause : 119529f43 (early-theme.spec.ts)",
-            "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : sous la charge des autres fenêtres (témoin 30-34), 502, 530 (00:33), 527, 536 (01:05) ; au calme (témoin 23), 404 (05:30). Normal : 515-595 sous la charge (un passage à 1 088 à 00:34), 403 au calme ; tous ces temps partaient de la page. 25 déc. 2026, 07:10, exe 69fd350b19, médiane de 3 passages sans animations, du programme à l’Accueil : 920 (903–975)",
-            "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app ; le 25 déc. 2026, compté depuis le départ du programme (« depuis »), plus depuis la page : elle s'ouvre maintenant plus tôt après lui (340 → 167 ms : 77c3b4ef03, aa73f42ef9), ce qui rallongeait ce temps sans que le lancement entier soit plus long (920 ms ; 929 à 1 016 le 24 déc.) : 600 depuis la page → 940 depuis le programme, le même, plus les 340 ms du programme à la page le 24 déc. : pas desserré, le dernier temps plus un sixième aurait laissé repasser les apps lentes du 21 déc. (726 à 859 depuis la page, 1 066 à 1 199 en tout). Le palier au calme, de même : 480 → 820"
+            "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : sous la charge des autres fenêtres (témoin 30-34), 502, 530 (00:33), 527, 536 (01:05) ; au calme (témoin 23), 404 (05:30). Normal : 515-595 sous la charge (un passage à 1 088 à 00:34), 403 au calme",
+            "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app"
         },
         {
-            "nom": "Le lancement : de l'ouverture de la page au départ de l'intro, plus le temps du programme à la page",
+            "nom": "Le lancement : de l'ouverture de la page au départ de l'intro",
             "ecran": "demarrage",
             "mesure": "introPartie",
-            "depuis": "programme",
-            "reduitMax": 1132,
+            "reduitMax": 792,
             "commit": "4042c5ec29 ; le verrou de sa cause : startup-intro.spec.ts (« starts at the first frame after its scene is shown »)",
-            "mesure_du": "24 déc. 2026, 11:06, au calme, exe bd39e9139, trois variantes alternées, cinq passages de chaque (intro-1224-1106) : le départ 899 (834–1040) avant, 679 (665–722) après ; la fin 3 490 avant, 3 315 après ; tous depuis la page. 25 déc. 2026, 07:10, exe 69fd350b19, médiane de 3 passages sans animations, du programme au départ de l’intro : 1170",
-            "raison": "l'intro couvre la fenêtre : plus tôt elle part, plus tôt l'app se montre. Sa durée (2,58 s) est le choix de Hugo (C60) et ne se réduit pas : le plafond tient donc son départ ; sur sa fin, un sixième de plus aurait laissé revenir l'ancien temps. Pas de coutMax : l'intro joue aussi dans les passages sans animations (l'exe s'ouvre avant que la sonde les coupe) ; le 25 déc. 2026, compté depuis le départ du programme, comme le démarrage : 792 depuis la page → 1132 depuis le programme, le même, plus les 340 ms du programme à la page de l'app qui l'avait posé : pas desserré, un plafond plus haut laisserait revenir l'intro d'avant 4042c5ec29 (899 depuis la page). L'app du jour passe au-dessus (1170 ms) : ralentie ou non, la comparaison des deux apps le dira"
+            "mesure_du": "24 déc. 2026, 11:06, au calme, exe bd39e9139, trois variantes alternées, cinq passages de chaque (intro-1224-1106) : le départ 899 (834–1040) avant, 679 (665–722) après ; la fin 3 490 avant, 3 315 après",
+            "raison": "l'intro couvre la fenêtre : plus tôt elle part, plus tôt l'app se montre. Sa durée (2,58 s) est le choix de Hugo (C60) et ne se réduit pas : le plafond tient donc son départ ; sur sa fin, un sixième de plus aurait laissé revenir l'ancien temps. Pas de coutMax : l'intro joue aussi dans les passages sans animations (l'exe s'ouvre avant que la sonde les coupe)"
         },
         {
             "nom": "#11 Films, 1er tour : la 1re visite de Films, sans attendre la réécriture des statuts (B) et avec les catalogues publiés avant elle lus d'avance (A)",
