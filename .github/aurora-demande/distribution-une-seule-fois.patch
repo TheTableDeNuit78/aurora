@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/cast-first-people.ts b/libs/ui/components/src/lib/detail-ui/cast-first-people.ts
+index 3214320..f1141eb 100644
+--- a/libs/ui/components/src/lib/detail-ui/cast-first-people.ts
++++ b/libs/ui/components/src/lib/detail-ui/cast-first-people.ts
+@@ -41,7 +41,7 @@ export function createCastFirstPeople(
+         computation: (all, before) =>
+             !view ||
+             all.length <= FIRST_PEOPLE + FEW_PEOPLE ||
+-            (!!before?.value && sameSheet(before.source, all)),
++            !!before?.value,
+     });
+ 
+     effect((onCleanup) => {

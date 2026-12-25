@@ -1,9 +1,0 @@
-diff --git a/libs/portal/xtream/data-access/src/index.ts b/libs/portal/xtream/data-access/src/index.ts
-index 0d4a12b..8576879 100644
---- a/libs/portal/xtream/data-access/src/index.ts
-+++ b/libs/portal/xtream/data-access/src/index.ts
-@@ -20,3 +20,4 @@ export * from './lib/live-version-lines.util';
- export type { XtreamLiveLines } from './lib/stores/features/with-selection-live-lines.util';
- export * from './lib/live-section-titles.util';
- export * from './lib/merge-duplicates-saved.util';
-+export { XtreamLiveVersionsService } from './lib/services/xtream-live-versions.service';

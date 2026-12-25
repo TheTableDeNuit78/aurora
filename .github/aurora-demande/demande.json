@@ -1,8 +1,8 @@
 {
- "source": "e6debd15242232dcf09b80d1ea26202f0123417c",
+ "source": "a8d1d3bf4c4928393648e64651d32b9b022fe97f",
  "lots": [
   "commit",
-  "index.json"
+  "distribution.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
@@ -10,26 +10,59 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
-   "tools/performance/poids-demarrage.test.mjs"
+   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rail-look.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts"
   ],
   "fausses": [
    {
-    "id": "nom-dans-l-index",
+    "id": "distribution-d-un-coup",
     "specs": [
-     "libs/services/src/lib/xtream-open-catalogs.spec.ts"
+     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
     ],
-    "tombe": "../../../portal/xtream/data-access/src/index.ts, read at start, only re-exports whole files",
+    "tombe": "builds the first people, then everyone once the image is drawn, all counted at once",
+    "dit": ""
+   },
+   {
+    "id": "distribution-une-seule-fois",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
+    ],
+    "tombe": "builds another sheet's cast the same way, never the same one again",
+    "dit": ""
+   },
+   {
+    "id": "distribution-refaite-au-meme",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
+    ],
+    "tombe": "builds another sheet's cast the same way, never the same one again",
+    "dit": ""
+   },
+   {
+    "id": "distribution-rangee-vue",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
+    ],
+    "tombe": "builds everyone before the image when the window shows the row",
+    "dit": ""
+   },
+   {
+    "id": "distribution-restes",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
+    ],
+    "tombe": "leaves nothing behind when its sheet goes before the image",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/index.ts",
-   "libs/portal/xtream/data-access/src/lib/services/index.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
-   "tools/performance/poids-demarrage.test.mjs"
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.html",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts",
+   "libs/ui/components/src/lib/detail-ui/cast-first-people.ts"
   ]
  }
 }

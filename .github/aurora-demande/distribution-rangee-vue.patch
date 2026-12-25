@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/cast-first-people.ts b/libs/ui/components/src/lib/detail-ui/cast-first-people.ts
+index 3214320..bdeb2b7 100644
+--- a/libs/ui/components/src/lib/detail-ui/cast-first-people.ts
++++ b/libs/ui/components/src/lib/detail-ui/cast-first-people.ts
+@@ -51,7 +51,7 @@ export function createCastFirstPeople(
+         // The frame's own callback runs before it is drawn, with the page in
+         // place; the task after it runs once the image is drawn.
+         const frame = view.requestAnimationFrame(() => {
+-            if (host.getBoundingClientRect().top < view.innerHeight)
++            if (host.getBoundingClientRect().top < 0)
+                 whole.set(true);
+             else timer = view.setTimeout(() => whole.set(true));
+         });
