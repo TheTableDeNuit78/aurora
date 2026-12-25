@@ -1014,8 +1014,9 @@ describe('PortalChannelsListComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+        // Found by what Direct reads as the button goes down (`askListAhead`).
         const channelRow = fixture.debugElement
-            .query(By.directive(ChannelListItemComponent))
+            .query(By.css('app-channel-list-item[data-live-channel="50"]'))
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);

@@ -1,0 +1,11 @@
+diff --git a/libs/ui/epg/package.json b/libs/ui/epg/package.json
+index f0be6db5..88197f8d 100644
+--- a/libs/ui/epg/package.json
++++ b/libs/ui/epg/package.json
+@@ -2,5 +2,5 @@
+     "name": "@iptvnator/ui/epg",
+     "version": "0.0.1",
+     "private": true,
+-    "sideEffects": false
++    "sideEffects": true
+ }

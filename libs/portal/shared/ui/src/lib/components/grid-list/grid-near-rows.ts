@@ -351,19 +351,17 @@ export class LastGridLayout {
     }
 
     /**
-     * What the columns come from, read without laying the page out. A grid
-     * drawn ahead of the click (`grid-rehearsal.ts`) is no page: its box has
-     * its own width.
+     * What the columns come from, read without laying the page out. A grid out
+     * of reach (inert) is no page: its box has its own width.
      */
-    private of(host: HTMLElement): string {
-        const { ownerDocument, classList } = host;
+    private of({ ownerDocument, classList, inert }: HTMLElement): string {
         const view = ownerDocument.defaultView;
         return [
             view?.outerWidth,
             view?.outerHeight,
             view?.devicePixelRatio,
             ownerDocument.documentElement.dataset['coverSize'],
-            !!host.closest('[data-rehearsal]'),
+            inert,
             ...LOOK_CLASSES.filter((name) => classList.contains(name)),
         ].join('|');
     }

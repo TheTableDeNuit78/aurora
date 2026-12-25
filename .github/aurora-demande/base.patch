@@ -1,0 +1,604 @@
+diff --git a/apps/web/src/app/app.routes.ts b/apps/web/src/app/app.routes.ts
+index 123c7c9e..9e96526f 100644
+--- a/apps/web/src/app/app.routes.ts
++++ b/apps/web/src/app/app.routes.ts
+@@ -208,7 +208,7 @@ export const routes: Routes = [
+             {
+                 path: 'sources',
+                 loadComponent: () =>
+-                    import('@iptvnator/workspace/shell/feature/sources').then(
++                    import('@iptvnator/workspace/shell/feature').then(
+                         (c) => c.WorkspaceSourcesComponent
+                     ),
+             },
+diff --git a/libs/portal/shared/data-access/src/index.ts b/libs/portal/shared/data-access/src/index.ts
+index 8fbeffa9..8976fd35 100644
+--- a/libs/portal/shared/data-access/src/index.ts
++++ b/libs/portal/shared/data-access/src/index.ts
+@@ -7,10 +7,10 @@ export * from './lib/new-episodes';
+ 
+ export * from './lib/source-health.service';
+ export * from './lib/source-health-history.service';
+-export * from './lib/source-health-identity';
++export { sourceHealthFingerprint } from './lib/source-health-identity';
+ export * from './lib/source-status.service';
+ export * from './lib/source-status-checks';
+-export * from './lib/source-reachability';
++export { sourceStatusBucket } from './lib/source-reachability';
+ 
+ export * from './lib/source-cleanup.service';
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 79ad5554..24c3fe38 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -18,7 +18,6 @@ const OTHER_PAGES = [
+     'workspace/settings/:section',
+     'workspace/downloads',
+     'workspace/global-favorites',
+-    'workspace/sources',
+ ];
+ 
+ function loaderAt(config: Routes, address: string): ComponentLoader {
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+index addfa1eb..05f262c2 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts
+@@ -336,14 +336,12 @@ describe('createXtreamRoutes', () => {
+             const settings = page(':section');
+             const downloads = page('downloads');
+             const favorites = page('global-favorites');
+-            const accounts = page('sources');
+             const loaders = barPageLoaders([
+                 { path: '', pathMatch: 'full', redirectTo: 'workspace' },
+                 {
+                     path: 'workspace',
+                     children: [
+                         page('dashboard'),
+-                        accounts,
+                         favorites,
+                         page('downloads/:downloadId'),
+                         downloads,
+@@ -368,7 +366,6 @@ describe('createXtreamRoutes', () => {
+                 settings.loadComponent,
+                 downloads.loadComponent,
+                 favorites.loadComponent,
+-                accounts.loadComponent,
+             ]);
+             expect(loaders).not.toContain(undefined);
+         });
+diff --git a/libs/services/src/lib/xtream-open-catalogs.spec.ts b/libs/services/src/lib/xtream-open-catalogs.spec.ts
+index 4dcc79bc..012981e9 100644
+--- a/libs/services/src/lib/xtream-open-catalogs.spec.ts
++++ b/libs/services/src/lib/xtream-open-catalogs.spec.ts
+@@ -44,42 +44,11 @@ describe('the eager services barrel (R-octets-initiaux)', () => {
+         '../../../shared/interfaces/src/index.ts',
+         '../../../shared/m3u-utils/src/index.ts',
+         '../../../shared/tmdb/src/index.ts',
+-        // Read by the shell and the home page, before it can draw.
+-        '../../../playback/util/src/index.ts',
+-        '../../../portal/shared/data-access/src/index.ts',
+-        '../../../portal/shared/util/src/index.ts',
+-        '../../../portal/stalker/data-access/src/index.ts',
+-        '../../../ui/components/src/index.ts',
+-        '../../../ui/epg/src/index.ts',
+-        '../../../workspace/shell/feature/src/index.ts',
+     ])('%s, read at start, only re-exports whole files', (file) => {
+         expect(codeOf(file)).toMatch(/export \* from/);
+         expect(codeOf(file)).not.toMatch(/export\s*\{/);
+     });
+ 
+-    // The other half: without it, a whole-file barrel still keeps alive every
+-    // file it names. The home page waited for the TV guide, hls.js and the
+-    // sheets, 2.8 MB it never draws (5-ACCUEIL-CODE-DES-AUTRES-ECRANS-F5).
+-    it.each([
+-        'playback/util',
+-        'portal/shared/data-access',
+-        'portal/shared/util',
+-        'portal/stalker/data-access',
+-        'ui/components',
+-        'ui/epg',
+-    ])(
+-        '%s, read before the home page draws, does nothing by loading',
+-        (lib) => {
+-            const { sideEffects } = JSON.parse(
+-                readFileSync(
+-                    resolve(__dirname, '../../..', lib, 'package.json'),
+-                    'utf8'
+-                )
+-            ) as { sideEffects: unknown };
+-            expect(sideEffects).toBe(false);
+-        }
+-    );
+-
+     it('the update has its own entry, which leads to the service', () => {
+         const paths = JSON.parse(
+             readFileSync(
+@@ -90,16 +59,6 @@ describe('the eager services barrel (R-octets-initiaux)', () => {
+         expect(paths['@iptvnator/services/xtream-daily-refresh']).toEqual([
+             'libs/services/src/lib/xtream-daily-refresh.service.ts',
+         ]);
+-        // The accounts' page too: the shell's route opens the shell's whole
+-        // barrel at every start.
+-        expect(paths['@iptvnator/workspace/shell/feature/sources']).toEqual([
+-            'libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts',
+-        ]);
+-        expect(
+-            codeOf('../../../workspace/shell/feature/src/index.ts').trim()
+-        ).toBe(
+-            "export * from './lib/workspace-shell/workspace-shell.component';"
+-        );
+     });
+ 
+     it('on the startup side, a token and its set: no service, no reaction', () => {
+diff --git a/libs/ui/components/src/index.ts b/libs/ui/components/src/index.ts
+index 0845401d..2268d2e4 100644
+--- a/libs/ui/components/src/index.ts
++++ b/libs/ui/components/src/index.ts
+@@ -1,13 +1,19 @@
+ export * from './lib/xtream-content-selection/xtream-content-selection.component';
+ export * from './lib/channel-list-container/channel-list-container.component';
+ // The tiles of an M3U playlist read its channels as the list does.
+-export * from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
+-export * from './lib/channel-list-container/groups-view/group-channels-sort.service';
+-export * from './lib/channel-list-container/channel-logo-fallback.util';
+-export * from './lib/channel-list-container/channel-list-sort.util';
+-export * from './lib/channel-list-container/channel-name-search';
+-export * from './lib/channel-list-container/channel-list-opening';
+-export * from './lib/channel-list-container/epg-enrichment.util';
++export { AllChannelsSortService } from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
++export { GroupChannelsSortService } from './lib/channel-list-container/groups-view/group-channels-sort.service';
++export { resolveChannelLogo } from './lib/channel-list-container/channel-logo-fallback.util';
++export { sortPlaylistChannelItems } from './lib/channel-list-container/channel-list-sort.util';
++export {
++    prepareChannelNameSearch,
++    searchChannelsByName,
++} from './lib/channel-list-container/channel-name-search';
++export {
++    openChannelListOnPlaying,
++    ROWS_ABOVE_PLAYING,
++} from './lib/channel-list-container/channel-list-opening';
++export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
+ export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
+ export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
+ export * from './lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component';
+@@ -34,7 +40,7 @@ export * from './lib/resizable/resizable.directive';
+ export * from './lib/season-container/episode-skeleton.component';
+ export * from './lib/season-container/season-container.component';
+ export * from './lib/season-container/episode-view-mode';
+-export * from './lib/season-container/metadata-wait.state';
++export { createCappedMetadataWait } from './lib/season-container/metadata-wait.state';
+ export * from './lib/season-container/phone-upright';
+ export * from './lib/season-container/season-tabs.component';
+ export * from './lib/season-container/season-watch-presenter';
+@@ -49,7 +55,7 @@ export * from './lib/vod-sources/vod-sources-menu.component';
+ export * from './lib/watched-badge/watched-badge.component';
+ 
+ export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
+-export * from './lib/channel-scroll-focus/detour-scroll';
++export { keepScrollThroughDetour } from './lib/channel-scroll-focus/detour-scroll';
+ export * from './lib/scroll-position/create-scroll-position-preserver';
+ export * from './lib/menu-item-radio/menu-item-radio.directive';
+ export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';
+diff --git a/libs/ui/epg/src/index.ts b/libs/ui/epg/src/index.ts
+index cde87f2a..3f0dafc2 100644
+--- a/libs/ui/epg/src/index.ts
++++ b/libs/ui/epg/src/index.ts
+@@ -6,7 +6,7 @@ export * from './lib/epg-list-view/epg-list-view-row/epg-list-view-row.component
+ export * from './lib/epg-list-view/epg-list-view.utils';
+ export * from './lib/epg-date';
+ // The channel lists come back with the same page as the guides.
+-export * from './lib/epg-page-return';
++export { observeEpgPageReturn } from './lib/epg-page-return';
+ export * from './lib/epg-timeline/epg-timeline.component';
+ export * from './lib/epg-timeline/epg-timeline-empty-state.component';
+ export * from './lib/epg-timeline/epg-timeline-track.component';
+@@ -15,7 +15,10 @@ export * from './lib/epg-timeline/epg-timeline.utils';
+ // can reuse them too).
+ export * from './lib/epg-timeline/epg-archive.util';
+ export * from './lib/epg-programme-dialog.service';
+-export * from './lib/epg-timeline/epg-summary.util';
++export {
++    summaryProgress,
++    summaryTimeMs,
++} from './lib/epg-timeline/epg-summary.util';
+ export * from './lib/epg-source-status/epg-source-status.component';
+ export * from './lib/epg-guide/epg-guide-source';
+ export * from './lib/epg-guide/epg-guide-layout.util';
+diff --git a/libs/workspace/shell/feature/src/index.ts b/libs/workspace/shell/feature/src/index.ts
+index d9d531ea..d728f6c7 100644
+--- a/libs/workspace/shell/feature/src/index.ts
++++ b/libs/workspace/shell/feature/src/index.ts
+@@ -1,4 +1,3 @@
+-// The shell alone: its route opens this whole file at every start, so a page
+-// named here loads before the home page can draw. The accounts' page has its
+-// own path, @iptvnator/workspace/shell/feature/sources.
++export * from './lib/global-favorites/global-favorites-list.component';
+ export * from './lib/workspace-shell/workspace-shell.component';
++export * from './lib/workspace-sources/workspace-sources.component';
+diff --git a/tools/performance/measure-initial-bytes.mjs b/tools/performance/measure-initial-bytes.mjs
+index a0346f5b..d4325dc8 100644
+--- a/tools/performance/measure-initial-bytes.mjs
++++ b/tools/performance/measure-initial-bytes.mjs
+@@ -10,11 +10,6 @@
+  * The number is read from the built output, not estimated from source, so it
+  * is deterministic for a given build and can be ratcheted in CI.
+  *
+- * It also counts `renderer.homeBytes`: the same bytes plus every chunk the
+- * shell and the Home need before the Home can draw. Both are lazy routes, so a
+- * barrel that keeps another screen's code alive there (the TV guide, hls.js)
+- * leaves the first counter untouched while the Home waits for it.
+- *
+  * Usage:
+  *   node tools/performance/measure-initial-bytes.mjs [--dist dist/apps/web]
+  *       [--json] [--summary dist/performance/journey-summary.json]
+@@ -29,15 +24,8 @@ import ts from 'typescript';
+ 
+ export const DEFAULT_DIST_DIR = 'dist/apps/web';
+ export const INITIAL_BYTES_COUNTER = 'renderer.initialBytes';
+-export const HOME_BYTES_COUNTER = 'renderer.homeBytes';
+ export const LAUNCH_JOURNEY = 'launch';
+ 
+-/** Drawn by the shell and by the Home alone: they name the two lazy chunks. */
+-export const HOME_SELECTORS = [
+-    'app-workspace-shell',
+-    'lib-workspace-dashboard-rails',
+-];
+-
+ const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+ 
+@@ -151,48 +139,48 @@ export function extractStaticImports(source) {
+     return [...specifiers];
+ }
+ 
+-/** Relative specifiers of the `import("…")` calls: what loads on demand. */
+-export function extractDynamicImports(source) {
+-    const specifiers = new Set();
+-    const visit = (node) => {
+-        if (
+-            ts.isCallExpression(node) &&
+-            node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+-            node.arguments.length > 0 &&
+-            ts.isStringLiteralLike(node.arguments[0]) &&
+-            /^\.{1,2}\//.test(node.arguments[0].text)
+-        ) {
+-            specifiers.add(node.arguments[0].text);
+-        }
+-        ts.forEachChild(node, visit);
+-    };
+-    visit(
+-        ts.createSourceFile(
+-            'module.js',
+-            source,
+-            ts.ScriptTarget.Latest,
+-            false,
+-            ts.ScriptKind.JS
+-        )
+-    );
+-    return [...specifiers];
+-}
+-
+ async function sizeOf(filePath) {
+     const stats = await stat(filePath);
+     return stats.size;
+ }
+ 
+-async function followStaticImports({
+-    distDir,
+-    readSize,
+-    resources,
+-    countedUrls,
+-}) {
++/**
++ * Reads the built output and returns the per-file breakdown plus the counter
++ * value. Missing files are an error rather than zero bytes: a broken reference
++ * would otherwise look like a bundle-size win.
++ */
++export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
++    const indexPath = path.join(distDir, 'index.html');
++    if (!existsSync(indexPath)) {
++        throw new Error(
++            `No index.html under ${distDir}. Build the web app first (pnpm nx build web).`
++        );
++    }
++    const html = await readFile(indexPath, 'utf8');
++    const indexBytes = await readSize(indexPath);
++    const resources = [];
++    const missing = [];
++
++    for (const resource of extractInitialResources(html)) {
++        const absolute = path.join(distDir, resource.path);
++        if (!existsSync(absolute)) {
++            missing.push(resource.path);
++            continue;
++        }
++        resources.push({ ...resource, bytes: await readSize(absolute) });
++    }
++
++    if (missing.length > 0) {
++        throw new Error(
++            `index.html references files that are not in ${distDir}: ${missing.join(', ')}`
++        );
++    }
++
+     // Follow the static import graph of every counted script. Like the
+     // index.html references, imports count once per request URL: the browser
+     // fetches `chunk.js?v=1` and `chunk.js` as two modules. A file's own
+     // imports are read once, whichever URL loaded it.
++    const countedUrls = new Set(resources.map((resource) => resource.url));
+     const scanned = new Set();
+     const queue = resources
+         .filter((resource) => /\.m?js$/.test(resource.path))
+@@ -233,46 +221,6 @@ async function followStaticImports({
+             `Startup modules import files that are not in ${distDir}: ${unresolved.join(', ')}`
+         );
+     }
+-}
+-
+-/**
+- * Reads the built output and returns the per-file breakdown plus the counter
+- * value. Missing files are an error rather than zero bytes: a broken reference
+- * would otherwise look like a bundle-size win.
+- */
+-export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
+-    const indexPath = path.join(distDir, 'index.html');
+-    if (!existsSync(indexPath)) {
+-        throw new Error(
+-            `No index.html under ${distDir}. Build the web app first (pnpm nx build web).`
+-        );
+-    }
+-    const html = await readFile(indexPath, 'utf8');
+-    const indexBytes = await readSize(indexPath);
+-    const resources = [];
+-    const missing = [];
+-
+-    for (const resource of extractInitialResources(html)) {
+-        const absolute = path.join(distDir, resource.path);
+-        if (!existsSync(absolute)) {
+-            missing.push(resource.path);
+-            continue;
+-        }
+-        resources.push({ ...resource, bytes: await readSize(absolute) });
+-    }
+-
+-    if (missing.length > 0) {
+-        throw new Error(
+-            `index.html references files that are not in ${distDir}: ${missing.join(', ')}`
+-        );
+-    }
+-
+-    await followStaticImports({
+-        distDir,
+-        readSize,
+-        resources,
+-        countedUrls: new Set(resources.map((resource) => resource.url)),
+-    });
+ 
+     const totals = {
+         indexHtml: indexBytes,
+@@ -298,68 +246,6 @@ export async function measureInitialBytes({ distDir, readSize = sizeOf }) {
+     };
+ }
+ 
+-/**
+- * Adds to a measurement what the Home needs on top of the start: the lazy chunk
+- * that draws each of `selectors`, and every chunk those import statically. A
+- * selector no lazy chunk of the start draws, or two draw, is an error: a Home
+- * that cannot be found would otherwise look like a bundle-size win.
+- */
+-export async function measureHomeBytes({
+-    distDir,
+-    initial,
+-    selectors = HOME_SELECTORS,
+-    readSize = sizeOf,
+-}) {
+-    const read = (file) => readFile(path.join(distDir, file), 'utf8');
+-    const lazy = new Map();
+-    for (const { path: file } of initial.resources) {
+-        if (!/\.m?js$/.test(file)) continue;
+-        for (const specifier of extractDynamicImports(await read(file))) {
+-            const target = path.posix.join(path.posix.dirname(file), specifier);
+-            if (lazy.has(target) || !existsSync(path.join(distDir, target))) {
+-                continue;
+-            }
+-            lazy.set(target, await read(target));
+-        }
+-    }
+-
+-    const resources = [];
+-    const countedUrls = new Set(initial.resources.map(({ url }) => url));
+-    for (const selector of selectors) {
+-        const drawn = new RegExp(
+-            `selectors:\\s*\\[\\[\\s*["'\`]${selector}["'\`]`
+-        );
+-        const files = [...lazy.keys()].filter((file) =>
+-            drawn.test(lazy.get(file))
+-        );
+-        if (files.length !== 1) {
+-            throw new Error(
+-                `Expected one lazy chunk of the start to draw <${selector}>, found ${files.length}${files.length ? `: ${files.join(', ')}` : ''}.`
+-            );
+-        }
+-        const [file] = files;
+-        if (countedUrls.has(file)) continue;
+-        countedUrls.add(file);
+-        resources.push({
+-            path: file,
+-            url: file,
+-            kind: 'lazyRoute',
+-            bytes: await readSize(path.join(distDir, file)),
+-        });
+-    }
+-    await followStaticImports({ distDir, readSize, resources, countedUrls });
+-
+-    const homeBytes = resources.reduce(
+-        (sum, { bytes }) => sum + bytes,
+-        initial.totals.initialBytes
+-    );
+-    return {
+-        ...initial,
+-        home: { resources, homeBytes },
+-        counters: { ...initial.counters, [HOME_BYTES_COUNTER]: homeBytes },
+-    };
+-}
+-
+ /** The journey summary shape consumed by check-journey-ratchet.mjs. */
+ export function toJourneySummary(
+     measurement,
+@@ -381,13 +267,7 @@ function formatBytes(bytes) {
+ }
+ 
+ export function formatReport(measurement) {
+-    const rows = [
+-        ...measurement.resources,
+-        ...(measurement.home?.resources ?? []).map((row) => ({
+-            ...row,
+-            kind: 'home',
+-        })),
+-    ].sort((a, b) => b.bytes - a.bytes);
++    const rows = [...measurement.resources].sort((a, b) => b.bytes - a.bytes);
+     const width = Math.max(
+         ...rows.map((row) => row.url.length),
+         'index.html'.length
+@@ -407,11 +287,6 @@ export function formatReport(measurement) {
+         `static imports ${formatBytes(measurement.totals.staticImport).padStart(11)}`,
+         `${INITIAL_BYTES_COUNTER} = ${formatBytes(measurement.totals.initialBytes)} bytes (${measurement.resources.length} files + index.html)`,
+     ];
+-    if (measurement.home) {
+-        lines.push(
+-            `${HOME_BYTES_COUNTER} = ${formatBytes(measurement.home.homeBytes)} bytes (${measurement.home.resources.length} more files before the Home draws)`
+-        );
+-    }
+     return lines.join('\n');
+ }
+ 
+@@ -448,10 +323,8 @@ const isMain =
+ if (isMain) {
+     try {
+         const options = parseArgs(process.argv.slice(2));
+-        const distDir = path.resolve(options.distDir);
+-        const measurement = await measureHomeBytes({
+-            distDir,
+-            initial: await measureInitialBytes({ distDir }),
++        const measurement = await measureInitialBytes({
++            distDir: path.resolve(options.distDir),
+         });
+         measurement.distDir =
+             path.relative(process.cwd(), measurement.distDir) || '.';
+diff --git a/tools/performance/measure-initial-bytes.test.mjs b/tools/performance/measure-initial-bytes.test.mjs
+index c6e5edf7..cf39e8b8 100644
+--- a/tools/performance/measure-initial-bytes.test.mjs
++++ b/tools/performance/measure-initial-bytes.test.mjs
+@@ -8,13 +8,10 @@ import { after, before, test } from 'node:test';
+ 
+ import {
+     DEFAULT_DIST_DIR,
+-    HOME_BYTES_COUNTER,
+-    HOME_SELECTORS,
+     INITIAL_BYTES_COUNTER,
+     extractInitialResources,
+     extractStaticImports,
+     formatReport,
+-    measureHomeBytes,
+     measureInitialBytes,
+     parseArgs,
+     scanLiveTags,
+@@ -298,64 +295,6 @@ test('counts chunks that only a static import names, beyond the preload hints',
+     );
+ });
+ 
+-test('the Home counts the start, its two lazy routes and what they import, never another screen', async () => {
+-    const files = {
+-        'index.html': '<script src="main.js" type="module"></script>',
+-        'main.js':
+-            'import"./chunk-start.js";const shell=()=>import(`./chunk-shell.js`),home=()=>import("./chunk-home.js"),guide=()=>import("./chunk-guide.js");',
+-        'chunk-start.js': 'export const s=1;',
+-        'chunk-shell.js': `import"./chunk-start.js";import"./chunk-both.js";const c={selectors:[[\`${HOME_SELECTORS[0]}\`]]};`,
+-        'chunk-home.js': `import"./chunk-both.js";const c={selectors:[["${HOME_SELECTORS[1]}"]]};const later=()=>import("./chunk-guide.js");`,
+-        'chunk-both.js': 'export const b=1;',
+-        'chunk-guide.js': `const g={selectors:[["app-epg-guide"]],template:"<${HOME_SELECTORS[1]}>"};`,
+-    };
+-    const size = (file) => Buffer.byteLength(files[file]);
+-    const measure = async (name, changed = {}) => {
+-        const distDir = await workDirWith(name, { ...files, ...changed });
+-        return measureHomeBytes({
+-            distDir,
+-            initial: await measureInitialBytes({ distDir }),
+-        });
+-    };
+-
+-    const home = await measure('home');
+-    assert.deepEqual(home.home.resources.map(({ path }) => path).sort(), [
+-        'chunk-both.js',
+-        'chunk-home.js',
+-        'chunk-shell.js',
+-    ]);
+-    assert.equal(
+-        home.counters[HOME_BYTES_COUNTER],
+-        home.counters[INITIAL_BYTES_COUNTER] +
+-            size('chunk-both.js') +
+-            size('chunk-home.js') +
+-            size('chunk-shell.js')
+-    );
+-    assert.match(
+-        formatReport(home),
+-        /^renderer\.homeBytes = [\d,]+ bytes \(3 more files before the Home draws\)$/m
+-    );
+-
+-    // The fault it guards: a barrel that keeps the guide alive in the shell.
+-    const alive = await measure('home-alive', {
+-        'chunk-both.js': 'import"./chunk-guide.js";export const b=1;',
+-    });
+-    assert.equal(
+-        alive.counters[INITIAL_BYTES_COUNTER],
+-        home.counters[INITIAL_BYTES_COUNTER]
+-    );
+-    assert.ok(
+-        alive.counters[HOME_BYTES_COUNTER] >=
+-            home.counters[HOME_BYTES_COUNTER] + size('chunk-guide.js')
+-    );
+-
+-    // A Home that cannot be found is an error, never a smaller Home.
+-    await assert.rejects(
+-        measure('home-gone', { 'chunk-home.js': 'export const h=1;' }),
+-        /Expected one lazy chunk of the start to draw <lib-workspace-dashboard-rails>, found 0\./
+-    );
+-});
+-
+ test('import-like text in strings, templates and comments never counts', async () => {
+     const distDir = await workDirWith('import-lookalikes', {
+         'index.html': '<script src="main.js" type="module"></script>',
+@@ -493,20 +432,6 @@ test('parses CLI arguments and rejects unknown ones', () => {
+ 
+ test('CLI writes the journey summary and exits 0 on a complete build', async () => {
+     const distDir = await writeDist('cli');
+-    const routes = HOME_SELECTORS.map((selector, index) => [
+-        `chunk-route${index}.js`,
+-        `const c={selectors:[["${selector}"]]};`,
+-    ]);
+-    const main = 'main-EI6PCDGR.js';
+-    const imports = routes.map(([file]) => `import("./${file}");`).join('');
+-    // Same size as the fixture's main, so the start's total stays the same.
+-    await writeFile(
+-        path.join(distDir, main),
+-        `${imports}//`.padEnd(BUILT_FILES[main], 'x')
+-    );
+-    for (const [file, contents] of routes) {
+-        await writeFile(path.join(distDir, file), contents);
+-    }
+     const summaryPath = path.join(workDir, 'out', 'journey-summary.json');
+     const stdout = execFileSync(
+         process.execPath,
+@@ -520,11 +445,6 @@ test('CLI writes the journey summary and exits 0 on a complete build', async ()
+         Buffer.byteLength(BUILT_INDEX_HTML) +
+             Object.values(BUILT_FILES).reduce((sum, bytes) => sum + bytes, 0)
+     );
+-    assert.equal(
+-        summary.journeys.launch.counters[HOME_BYTES_COUNTER],
+-        summary.journeys.launch.counters[INITIAL_BYTES_COUNTER] +
+-            routes.reduce((sum, [, contents]) => sum + contents.length, 0)
+-    );
+ });
+ 
+ test('CLI exits 1 with a readable message when the build is missing', () => {

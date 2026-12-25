@@ -1,0 +1,12 @@
+diff --git a/tools/performance/measure-initial-bytes.mjs b/tools/performance/measure-initial-bytes.mjs
+index a0346f5b..d0369dbf 100644
+--- a/tools/performance/measure-initial-bytes.mjs
++++ b/tools/performance/measure-initial-bytes.mjs
+@@ -347,7 +347,6 @@ export async function measureHomeBytes({
+             bytes: await readSize(path.join(distDir, file)),
+         });
+     }
+-    await followStaticImports({ distDir, readSize, resources, countedUrls });
+ 
+     const homeBytes = resources.reduce(
+         (sum, { bytes }) => sum + bytes,
