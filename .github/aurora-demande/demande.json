@@ -1,20 +1,20 @@
 {
- "source": "4a8e51bd744fac52e95fc346a81502f68f33caf0",
+ "source": "74ee0e6fd8002b4594d59f41d585fbbec144fbe6",
  "lots": [
   "commit",
   "epg-timeline-window.controller.spec.ts",
-  "morceaux-e2e.json"
+  "deux-gestes-e2e.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-morceaux.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f5-deux-gestes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "morceaux.png"
+    "deux-gestes.png"
    ]
   }
  ],
