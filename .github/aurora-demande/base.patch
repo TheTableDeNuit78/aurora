@@ -1,0 +1,112 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts
+index 228c9c14..6a9d4843 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts
+@@ -33,17 +33,6 @@ describe('the live tiles, as the old ones', () => {
+         expect(bar).toMatch(/background: rgba\(238, 238, 242, 0\.1\);/);
+     });
+ 
+-    // 5-MOLETTE-TUILES-DU-DIRECT-F3: on its first way down,
+-    // Direct lost twice as many pictures with the dots beating.
+-    it('beats three times when the page opens, no more once its list has moved', () => {
+-        expect(rule('.channel-tile-live-dot')).toMatch(
+-            /animation: channel-tile-pulse 1\.6s ease-in-out 3;/
+-        );
+-        expect(scss).toMatch(
+-            /\n:host-context\(\.has-scrolled\)\.grid-list--tiles \.channel-tile-live-dot \{\n\s*animation: none;\n\}/
+-        );
+-    });
+-
+     // 5-DIRECT-F5: Direct draws what the window holds before its first
+     // picture; a size changed here alone would leave a hole at its bottom.
+     it('counts the first screen with the sizes of the sheets', () => {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index 2a9fb21e..643eea16 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -410,10 +410,3 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+     mat-card.grid-card--tile {
+     transition: none;
+ }
+-
+-// The dots beat when the page opens, no more once the list has moved: on its
+-// first way down it lost twice as many pictures with them (189 ms for 1,000 px,
+-// 93 without; paused on the way, still 150). They stay lit.
+-:host-context(.has-scrolled).grid-list--tiles .channel-tile-live-dot {
+-    animation: none;
+-}
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
+index a184f612..0f2bbb7b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
+@@ -150,9 +150,7 @@ describe('markScrollingBoxes', () => {
+         });
+         const marked = () =>
+             Array.from(document.querySelectorAll('.is-scrolling'));
+-        const moved = () =>
+-            Array.from(document.querySelectorAll('.has-scrolled'));
+-        return { host, injector, run, outside, marked, moved };
++        return { host, injector, run, outside, marked };
+     }
+ 
+     afterEach(() => {
+@@ -162,16 +160,14 @@ describe('markScrollingBoxes', () => {
+         document.body.replaceChildren();
+     });
+ 
+-    it('marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good', () => {
+-        const { host, marked, moved, run, outside } = onTheMove();
++    it('marks the box that scrolls, and it alone, until it rests', () => {
++        const { host, marked, run, outside } = onTheMove();
+         const grid = box(host, 2000, 600);
+         const column = box(host, 900, 600);
+         expect(marked()).toEqual([]);
+-        expect(moved()).toEqual([]);
+ 
+         scrollTo(grid, 40);
+         expect(marked()).toEqual([grid]);
+-        expect(moved()).toEqual([grid]);
+         // Still on its way: each `scroll` puts the rest off.
+         jest.advanceTimersByTime(SCROLL_REST_MS - 10);
+         scrollTo(grid, 90);
+@@ -185,7 +181,6 @@ describe('markScrollingBoxes', () => {
+         expect(marked()).toEqual([column]);
+         jest.advanceTimersByTime(SCROLL_REST_MS);
+         expect(marked()).toEqual([]);
+-        expect(moved()).toEqual([grid, column]);
+         // And starts again.
+         scrollTo(grid, 0);
+         expect(marked()).toEqual([grid]);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+index b0e165e2..8e5589af 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+@@ -2,8 +2,6 @@ import { DestroyRef, NgZone } from '@angular/core';
+ 
+ /** What a box wears while it scrolls: the cards' sheets read it. */
+ const SCROLLING = 'is-scrolling';
+-/** What it wears from its first scroll on, for good. */
+-const SCROLLED = 'has-scrolled';
+ /** At rest once no `scroll` came for this long: more than a slow image. */
+ export const SCROLL_REST_MS = 150;
+ 
+@@ -15,10 +13,6 @@ export const SCROLL_REST_MS = 150;
+  * Under the mark, no card lights up (`_hover-at-rest.scss`): the one under the
+  * mouse does once the list rests.
+  *
+- * A box that has scrolled keeps a second mark (`has-scrolled`): the red dots of
+- * Direct's tiles beat when the page opens, no more once its list has moved
+- * (5-MOLETTE-TUILES-DU-DIRECT-F3).
+- *
+  * `scroll` does not bubble: it is read on its way down (capture), passive and
+  * outside Angular; the mark goes on the box itself, its cards alone restyled.
+  * Nothing without something that hovers (a phone).
+@@ -54,7 +48,7 @@ export function markScrollingBoxes(options: {
+     const onScroll = (event: Event): void => {
+         const box = event.target;
+         if (!(box instanceof Element) || !mouse.matches) return;
+-        if (!moving.has(box)) box.classList.add(SCROLLING, SCROLLED);
++        if (!moving.has(box)) box.classList.add(SCROLLING);
+         moving.set(box, performance.now());
+         timer ??= setTimeout(rest, SCROLL_REST_MS);
+     };
