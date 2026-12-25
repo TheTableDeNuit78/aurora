@@ -201,12 +201,8 @@ export function withSelection() {
                 if (!categoryId) {
                     return sortedContent();
                 }
-                return inOrder(
-                    getVisibleContentForType(categoryType).filter(
-                        (item) => Number(item.category_id) === categoryId
-                    ),
-                    categoryType
-                );
+                const rows = getVisibleContentForType(categoryType);
+                return inOrder(live.filedIn(rows, categoryId), categoryType);
             });
             // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
             // its card shows too, and the search folds a list once: a new

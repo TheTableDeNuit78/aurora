@@ -342,11 +342,19 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     stepDay(direction: EpgDateNavigationDirection): void {
         this.view.stepDay(direction);
+        if ((globalThis as { __f5j?: number }).__f5j)
+            this.viewportController.showNewList();
         this.focus.set(null);
     }
 
     jumpNow(animate = true): void {
+        const day = this.view.dayKey();
         this.view.goToToday();
+        if (
+            (globalThis as { __f5j?: number }).__f5j &&
+            this.view.dayKey() !== day
+        )
+            this.viewportController.showNewList();
         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
     }
 
