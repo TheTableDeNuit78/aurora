@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index dbe6408c..97bec444 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -178,7 +178,7 @@ if [ "${PASS_BASSE:-0}" != 1 ] && [[ $BASSE =~ ^[1-9][0-9]*$ ]]; then CLASSE=(ni
+     "${CLASSE[@]}" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
+         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
+         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
+-        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO$VUE"
++        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
+     echo "code $?"
+ ) > "$OUT/exe-$N.txt" 2>&1 &
+ EXE=$!

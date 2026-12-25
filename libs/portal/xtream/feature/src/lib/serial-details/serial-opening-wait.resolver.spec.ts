@@ -71,7 +71,8 @@ describe('serialOpeningWaitResolver (C156 b)', () => {
             'series',
             'pl-1',
             '103',
-            PRESSED_AT
+            PRESSED_AT,
+            XTREAM_SERIES_OPENING_WAIT_MS
         );
     });
 

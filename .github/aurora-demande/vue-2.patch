@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/pass.sh b/tools/aurora-speed/pass.sh
+index dbe6408c..e39ccb0f 100644
+--- a/tools/aurora-speed/pass.sh
++++ b/tools/aurora-speed/pass.sh
+@@ -166,7 +166,7 @@ fi
+ # waited for a page that still said « visible ». With this switch a covered window counts as seen, a hidden one does not. This probe alone: the others
+ # never hide the window, and their ceilings were set without it.
+ VUE=""
+-[ "${SPEED_PROBE:-}" = measure-cachee.cjs ] && VUE=" --disable-backgrounding-occluded-windows"
++VUE=" --disable-backgrounding-occluded-windows"
+ EW=$(cygpath -w "$E")
+ # The exe at the priority of Hugo's own (window 1, 25 Dec 2026, 5-MESURES-APP-EN-PRIORITE-BASSE-F1): every command of a window goes below normal
+ # (priorite-basse.sh) and its children inherit it, the exe's main process with them — the base, the answers to the page —, on a par with the small

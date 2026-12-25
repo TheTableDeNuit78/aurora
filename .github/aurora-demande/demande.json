@@ -1,62 +1,51 @@
 {
- "source": "ccdd644f20b6837a4b02bc3ac987fbd2cd4b2050",
+ "source": "9be29250d555e65bf7cc4a9172ffc6b34fd4f3d1",
  "lots": [
   "commit",
-  "fausses-echauffement.cjs"
+  "main.entry.spec.ts",
+  "fausses-vue.cjs",
+  "croix.json"
  ],
- "base": "2b80dc327c25605ab4fd66aca2605b493a65727e",
+ "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/croix-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 1
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "apps/electron-backend/src/main.entry.spec.ts",
+   "tools/aurora-speed/pass.test.cjs"
   ],
   "fausses": [
    {
-    "id": "echauffement-1",
+    "id": "vue-1",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks",
-    "dit": "la 1re série similaire survolée aussi : le geste qui la clique la trouverait prête"
+    "tombe": "a relative exe dir is made whole before the hidden desktop gets it",
+    "dit": "la fenêtre cachée jamais comptée comme vue"
    },
    {
-    "id": "echauffement-2",
+    "id": "vue-2",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "tools/aurora-speed/pass.test.cjs"
     ],
-    "tombe": "a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks",
-    "dit": "la série du créateur survolée : son temps serait faux"
-   },
-   {
-    "id": "echauffement-3",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks",
-    "dit": "la souris repart avant que le fournisseur ait dit la série"
-   },
-   {
-    "id": "echauffement-4",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks",
-    "dit": "moins de trois séries survolées : le geste mesuré quand même, sans un mot"
-   },
-   {
-    "id": "echauffement-5",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks",
-    "dit": "l’étape clique la série au lieu de la survoler"
+    "tombe": "a relative exe dir is made whole before the hidden desktop gets it",
+    "dit": "l’option donnée à toutes les sondes"
    }
   ],
   "formes": [
-   "tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "apps/electron-backend-e2e/src/croix-jetable.e2e.ts",
+   "tools/aurora-speed/measure-cachee.cjs",
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs"
   ]
  }
 }
