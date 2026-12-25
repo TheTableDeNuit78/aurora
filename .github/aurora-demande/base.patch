@@ -1,111 +1,236 @@
-diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-index a5beb8ddf..b36497ebe 100644
---- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
-+++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-@@ -31,11 +31,7 @@ interface MotionEvent {
-     seconds: number;
+diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+index 44d06482d..a5b1c9d7e 100644
+--- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+@@ -55,140 +55,6 @@ async function fetchCatalogMovies(
+     return (await response.json()) as CatalogMovie[];
  }
  
--type MotionWindow = Window & {
--    __motionEvents?: MotionEvent[];
--    /** The name, the duration and the delay of the last watched exit. */
--    __exit?: string[];
+-// PROBE (window 3, 26 Dec 2026), never delivered: why the rail is missing.
+-const probe = {
+-    origin: 0,
+-    routedAt: 0,
+-    tmdb: [] as string[],
+-    consoleLines: [] as string[],
+-    firstLaunch: [] as string[],
 -};
-+type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
- 
- /** Records every CSS animation and transition event of the document. */
- async function recordMotion(page: Page): Promise<void> {
-@@ -103,60 +99,22 @@ async function expectMotion(
- }
- 
- /**
-- * Keeps the exit animation the open panel is given, read as Material sets
-- * its exit class: in the very task that closes it, before any image.
-- */
--async function watchExit(
--    page: Page,
--    panelClass: string,
--    exitClass: string
--): Promise<void> {
--    await page.locator(`.${panelClass}`).evaluate((panel, leaving) => {
--        const motion = window as MotionWindow;
--        motion.__exit = undefined;
--        new MutationObserver((_, watch) => {
--            if (!panel.classList.contains(leaving)) {
--                return;
--            }
--            watch.disconnect();
--            const style = getComputedStyle(panel);
--            motion.__exit = [
--                style.animationName,
--                style.animationDuration,
--                style.animationDelay,
--            ];
--        }).observe(panel, { attributes: true, attributeFilter: ['class'] });
--    }, exitClass);
+-
+-const sinceOrigin = () => Math.round(Date.now() - probe.origin);
+-
+-async function probeLaunch(page: Page): Promise<void> {
+-    probe.firstLaunch = probe.tmdb;
+-    probe.tmdb = [];
+-    probe.consoleLines = [];
+-    probe.origin = await page.evaluate(() => performance.timeOrigin);
+-    page.on('console', (message) => {
+-        if (message.type() === 'warning' || message.type() === 'error') {
+-            probe.consoleLines.push(
+-                `${sinceOrigin()} ${message.type()} ${message.text().slice(0, 180)}`
+-            );
+-        }
+-    });
 -}
 -
--/**
-- * The panel closed after `since` left at once (styles.scss): its exit, 0s
-- * long, is what Material waits for to take it away. The exit starts with the
-- * next image, and Material's own timer of 200ms takes the panel away before
-- * it when that image is late (two apps on one busy machine): nothing starts
-- * then. So the exit is read where it is asked (`watchExit`), and its end
-- * judged only when it did start. Since the closing only: a menu's panel is
-- * born in its exit state, which ends at once too, as the menu opens.
-+ * The panel closed after `since` left at once (styles.scss): Material took
-+ * it away at the end of that exit animation, 0s long, not on its own timer
-+ * of 200ms. Since the closing only: a menu's panel is born in its exit
-+ * state, which ends at once too, as the menu opens.
-  */
- async function expectLeftAtOnce(
+-async function readProbe(
+-    page: Page,
+-    when: string,
+-    catalog: readonly CatalogMovie[]
+-): Promise<string[]> {
+-    const state = await page.evaluate(
+-        async (titles) => {
+-            const frames = () =>
+-                (window as unknown as { __rendererFrameCount?: number })
+-                    .__rendererFrameCount ?? -1;
+-            const framesBefore = frames();
+-            await new Promise((done) => setTimeout(done, 1000));
+-            const drawn = frames() - framesBefore;
+-            const now = Math.round(performance.now());
+-            const resources = performance.getEntriesByType(
+-                'resource'
+-            ) as (PerformanceResourceTiming & { responseStatus?: number })[];
+-            const asked = resources
+-                .filter((entry) => entry.name.includes('themoviedb'))
+-                .map((entry) => {
+-                    const url = new URL(entry.name);
+-                    return `${Math.round(entry.startTime)}+${Math.round(entry.duration)} ${entry.responseStatus ?? '?'} ${url.pathname}${url.searchParams.get('query') ?? ''}`;
+-                });
+-            const rows = Array.from(
+-                document.querySelectorAll('[data-test-id]'),
+-                (element) => element.getAttribute('data-test-id') ?? ''
+-            ).filter((id) => /^dashboard-.*-rail(-skeleton)?$/.test(id));
+-            const matched: string[] = [];
+-            for (let start = 0; start < titles.length; start += 10) {
+-                const from = performance.now();
+-                let told: string;
+-                try {
+-                    const found = await window.electron.dbMatchTitles(
+-                        titles.slice(start, start + 10)
+-                    );
+-                    told = String(found.length);
+-                } catch (error) {
+-                    told = `FAILED ${String(error).slice(0, 160)}`;
+-                }
+-                matched.push(
+-                    `${told} in ${Math.round(performance.now() - from)}`
+-                );
+-            }
+-            const recent = await window.electron
+-                .dbGetRecentlyViewed()
+-                .then((items) =>
+-                    items.map(
+-                        (item) =>
+-                            `${(item as { title?: string }).title} (${(item as { type?: string }).type})`
+-                    )
+-                )
+-                .catch((error) => [`FAILED ${String(error).slice(0, 160)}`]);
+-            return [
+-                `frames in 1 s: ${drawn}, ${document.visibilityState}, focus ${document.hasFocus()}, ${location.href.slice(-40)}`,
+-                `now ${now}, rows: ${rows.join(', ')}; rooms kept: ${document.querySelectorAll('.rails-room').length}`,
+-                `resources ${resources.length}, TMDB seen by the page: ${asked.join(' ; ')}`,
+-                `matches: ${matched.join(' ; ')}`,
+-                `recent: ${recent.join(' ; ')}`,
+-                `kept seeds: ${localStorage.getItem('aurora:dashboard-kept-seeds')?.slice(0, 300)}`,
+-            ];
+-        },
+-        catalog.map((movie) => movie.name)
+-    );
+-    return [
+-        `WHEN ${when}, routed at ${probe.routedAt}`,
+-        ...state,
+-        `TMDB answered here: ${probe.tmdb.join(' ; ')}`,
+-        `console: ${probe.consoleLines.join(' ; ')}`,
+-    ];
+-}
+-
+-/** The form the GitHub report keeps whole (its « direMessage »). */
+-function probeError(title: string, lines: readonly string[]): Error {
+-    return new Error(
+-        [
+-            `PROBE ${title}`,
+-            '- Expected  -  1',
+-            '+ Received  +  1',
+-            ...lines.map((line) => line.replace(/\s+/g, ' ')),
+-        ].join('\n')
+-    );
+-}
+-
+-async function railOrProbe(
+-    page: Page,
+-    when: string,
+-    catalog: readonly CatalogMovie[]
+-): Promise<void> {
+-    const rail = page.locator(`[data-test-id="${RECOMMENDED}"]`);
+-    try {
+-        await expect(rail).toHaveCount(1, { timeout: 40_000 });
+-    } catch {
+-        const lines = await readProbe(page, when, catalog);
+-        const before = probe.tmdb.length;
+-        await openSettings(page);
+-        await goToDashboard(page);
+-        const from = Date.now();
+-        const back = await expect(rail)
+-            .toHaveCount(1, { timeout: 20_000 })
+-            .then(() => `there after ${Date.now() - from}`)
+-            .catch(() => 'still missing after 20 s');
+-        throw probeError(`MISSING, ${when}`, [
+-            ...lines,
+-            `left Home and came back: ${back}, asked then: ${probe.tmdb.slice(before).join(' ; ')}`,
+-            `first launch: ${probe.firstLaunch.join(' ; ')}`,
+-        ]);
+-    }
+-}
+-
+ async function routeTmdb(
      page: Page,
-     exit: string,
-     since: number
- ): Promise<void> {
--    expect(await page.evaluate(() => (window as MotionWindow).__exit)).toEqual([
--        exit,
--        '0s',
--        '0s',
--    ]);
--    const played = (await motionEvents(page))
-+    await expectMotion(page, 'animationstart', exit, { since });
-+    const ends = (await motionEvents(page))
-         .slice(since)
--        .filter(({ name }) => name === exit);
--    const started = played.some(({ type }) => type === 'animationstart');
--    expect(
--        played
--            .filter(({ type }) => type === 'animationend')
--            .map(({ seconds }) => seconds)
--    ).toEqual(started ? [0] : []);
-+        .filter(({ type, name }) => type === 'animationend' && name === exit);
-+    expect(ends).toHaveLength(1);
-+    expect(ends[0].seconds).toBe(0);
+     request: APIRequestContext,
+@@ -197,18 +63,8 @@ async function routeTmdb(
+     await page.route('https://api.themoviedb.org/**', async (route) => {
+         const url = new URL(route.request().url());
+         const path = url.pathname.replace(/^\/3/, '');
+-        const from = sinceOrigin();
+-        const told = `${path} ${url.searchParams.get('query') ?? ''} ${url.searchParams.get('language') ?? ''}`;
+-        const upstream = await request
+-            .get(`${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`)
+-            .catch((error: unknown) => {
+-                probe.tmdb.push(
+-                    `${from} FAILED ${told} ${String(error).slice(0, 160)}`
+-                );
+-                throw error;
+-            });
+-        probe.tmdb.push(
+-            `${from}+${sinceOrigin() - from} ${upstream.status()} ${told}`
++        const upstream = await request.get(
++            `${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`
+         );
+         if (!upstream.ok()) {
+             return route.fulfill({ status: 404, json: { status_code: 34 } });
+@@ -228,7 +84,6 @@ async function routeTmdb(
+         }
+         return route.fulfill({ json: body });
+     });
+-    probe.routedAt = sinceOrigin();
  }
  
- async function recordedCount(page: Page): Promise<number> {
-@@ -219,11 +177,6 @@ test.describe('Material motion without the animations module', () => {
-             // enter as the exit's end and detaches the panel at once.
-             await expectMotion(page, 'animationend', '_mat-menu-enter');
-             const beforeMenuCloses = await recordedCount(page);
--            await watchExit(
--                page,
--                'mat-mdc-menu-panel',
--                'mat-menu-panel-exit-animation'
--            );
-             await page.keyboard.press('Escape');
-             await expect(menu).toHaveCount(0);
-             await expectLeftAtOnce(page, '_mat-menu-exit', beforeMenuCloses);
-@@ -240,11 +193,6 @@ test.describe('Material motion without the animations module', () => {
-             await expectMotion(page, 'animationstart', '_mat-select-enter');
-             await expectMotion(page, 'animationend', '_mat-select-enter');
-             const beforeListCloses = await recordedCount(page);
--            await watchExit(
--                page,
--                'mat-mdc-select-panel',
--                'mat-select-panel-exit'
--            );
-             await page.keyboard.press('Escape');
-             await expect(panel).toHaveCount(0);
-             await expectLeftAtOnce(page, '_mat-select-exit', beforeListCloses);
+ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
+@@ -265,12 +120,8 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
+ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
+     dataDir,
+     request,
+-}, testInfo) => {
+-    test.setTimeout(300_000);
+-    // Rounds 2 and 3 tell the same facts when the rail is there.
+-    const witness =
+-        testInfo.repeatEachIndex === 1 || testInfo.repeatEachIndex === 2;
+-    const witnessed: string[] = [];
++}) => {
++    test.setTimeout(240_000);
+     await resetMockServers(request, ['xtream']);
+     const vodFixture = await fetchXtreamVodFixture(request, credentials);
+     const catalog = await fetchCatalogMovies(request);
+@@ -280,7 +131,6 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+     let app = await launchElectronApp(dataDir);
+     try {
+         let page = app.mainWindow;
+-        await probeLaunch(page);
+         await routeTmdb(page, request, catalog);
+         await routePlayableStreams(page);
+         await openSettings(page);
+@@ -326,10 +176,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+         await expect(
+             page.locator(`[data-test-id="${RESUME}-card"]`)
+         ).toHaveCount(2, { timeout: 20_000 });
+-        await railOrProbe(page, 'first visit', catalog);
+-        if (witness) {
+-            witnessed.push(...(await readProbe(page, 'first visit', catalog)));
+-        }
++        await expect(recommended).toHaveCount(1, { timeout: 40_000 });
+         // The cards the window shows come first, the others right after the
+         // row's first image (`dashboard-rail-first-cards.ts`), in the place
+         // `.rail__rest` keeps: counted before, the row told 9 of its 18.
+@@ -386,13 +233,11 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+         await closeElectronApp(app);
+         app = await launchElectronApp(dataDir);
+         page = app.mainWindow;
+-        await probeLaunch(page);
+         await routeTmdb(page, request, catalog);
+         await goToDashboard(page);
+-        await railOrProbe(page, 'relaunch', catalog);
+-        if (witness) {
+-            witnessed.push(...(await readProbe(page, 'relaunch', catalog)));
+-        }
++        await expect(
++            page.locator(`[data-test-id="${RECOMMENDED}"]`)
++        ).toHaveCount(1, { timeout: 40_000 });
+         await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
+         await expect(
+             page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
+@@ -412,9 +257,6 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+                 })
+             ).toHaveCount(1, { timeout: 20_000 });
+         }
+-        if (witness) {
+-            throw probeError('WITNESS, the rail is there', witnessed);
+-        }
+     } finally {
+         await closeElectronApp(app);
+     }

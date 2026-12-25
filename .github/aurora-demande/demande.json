@@ -1,72 +1,35 @@
 {
- "source": "16e2ce81ebdd0e2d6786443977234610673c58b7",
+ "source": "ad363a4e0175411b0a4af6f680f8e124eaf905d1",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
+ "base": "16e2ce81ebdd0e2d6786443977234610673c58b7",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "motion-avant-image-en-retard",
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LA CAUSE : l'essai d'avant, l'image suivante arrive après le minuteur de 200 ms de Material",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-    "de": 84,
-    "a": 99
-   }
-  },
-  {
-   "id": "motion-apres-image-en-retard",
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LE REMÈDE : l'essai corrigé, le même retard, va jusqu'à sa sentinelle",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-    "de": 265,
-    "a": 266
-   }
-  },
-  {
-   "id": "motion-sans-regle",
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la règle « 0s » ôtée de l'app : un menu et une liste fermés restent 100 ms",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-    "de": 146,
-    "a": 151
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.dialog-shell.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts"
+   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts"
   ]
  },
  "tours": [
   {
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 178,
+   "ligne": 265,
    "fois": 20,
    "workers": 2
   }

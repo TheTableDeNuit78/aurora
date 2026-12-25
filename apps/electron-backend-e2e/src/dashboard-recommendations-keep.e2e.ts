@@ -55,6 +55,140 @@ async function fetchCatalogMovies(
     return (await response.json()) as CatalogMovie[];
 }
 
+// PROBE (window 3, 26 Dec 2026), never delivered: why the rail is missing.
+const probe = {
+    origin: 0,
+    routedAt: 0,
+    tmdb: [] as string[],
+    consoleLines: [] as string[],
+    firstLaunch: [] as string[],
+};
+
+const sinceOrigin = () => Math.round(Date.now() - probe.origin);
+
+async function probeLaunch(page: Page): Promise<void> {
+    probe.firstLaunch = probe.tmdb;
+    probe.tmdb = [];
+    probe.consoleLines = [];
+    probe.origin = await page.evaluate(() => performance.timeOrigin);
+    page.on('console', (message) => {
+        if (message.type() === 'warning' || message.type() === 'error') {
+            probe.consoleLines.push(
+                `${sinceOrigin()} ${message.type()} ${message.text().slice(0, 180)}`
+            );
+        }
+    });
+}
+
+async function readProbe(
+    page: Page,
+    when: string,
+    catalog: readonly CatalogMovie[]
+): Promise<string[]> {
+    const state = await page.evaluate(
+        async (titles) => {
+            const frames = () =>
+                (window as unknown as { __rendererFrameCount?: number })
+                    .__rendererFrameCount ?? -1;
+            const framesBefore = frames();
+            await new Promise((done) => setTimeout(done, 1000));
+            const drawn = frames() - framesBefore;
+            const now = Math.round(performance.now());
+            const resources = performance.getEntriesByType(
+                'resource'
+            ) as (PerformanceResourceTiming & { responseStatus?: number })[];
+            const asked = resources
+                .filter((entry) => entry.name.includes('themoviedb'))
+                .map((entry) => {
+                    const url = new URL(entry.name);
+                    return `${Math.round(entry.startTime)}+${Math.round(entry.duration)} ${entry.responseStatus ?? '?'} ${url.pathname}${url.searchParams.get('query') ?? ''}`;
+                });
+            const rows = Array.from(
+                document.querySelectorAll('[data-test-id]'),
+                (element) => element.getAttribute('data-test-id') ?? ''
+            ).filter((id) => /^dashboard-.*-rail(-skeleton)?$/.test(id));
+            const matched: string[] = [];
+            for (let start = 0; start < titles.length; start += 10) {
+                const from = performance.now();
+                let told: string;
+                try {
+                    const found = await window.electron.dbMatchTitles(
+                        titles.slice(start, start + 10)
+                    );
+                    told = String(found.length);
+                } catch (error) {
+                    told = `FAILED ${String(error).slice(0, 160)}`;
+                }
+                matched.push(
+                    `${told} in ${Math.round(performance.now() - from)}`
+                );
+            }
+            const recent = await window.electron
+                .dbGetRecentlyViewed()
+                .then((items) =>
+                    items.map(
+                        (item) =>
+                            `${(item as { title?: string }).title} (${(item as { type?: string }).type})`
+                    )
+                )
+                .catch((error) => [`FAILED ${String(error).slice(0, 160)}`]);
+            return [
+                `frames in 1 s: ${drawn}, ${document.visibilityState}, focus ${document.hasFocus()}, ${location.href.slice(-40)}`,
+                `now ${now}, rows: ${rows.join(', ')}; rooms kept: ${document.querySelectorAll('.rails-room').length}`,
+                `resources ${resources.length}, TMDB seen by the page: ${asked.join(' ; ')}`,
+                `matches: ${matched.join(' ; ')}`,
+                `recent: ${recent.join(' ; ')}`,
+                `kept seeds: ${localStorage.getItem('aurora:dashboard-kept-seeds')?.slice(0, 300)}`,
+            ];
+        },
+        catalog.map((movie) => movie.name)
+    );
+    return [
+        `WHEN ${when}, routed at ${probe.routedAt}`,
+        ...state,
+        `TMDB answered here: ${probe.tmdb.join(' ; ')}`,
+        `console: ${probe.consoleLines.join(' ; ')}`,
+    ];
+}
+
+/** The form the GitHub report keeps whole (its « direMessage »). */
+function probeError(title: string, lines: readonly string[]): Error {
+    return new Error(
+        [
+            `PROBE ${title}`,
+            '- Expected  -  1',
+            '+ Received  +  1',
+            ...lines.map((line) => line.replace(/\s+/g, ' ')),
+        ].join('\n')
+    );
+}
+
+async function railOrProbe(
+    page: Page,
+    when: string,
+    catalog: readonly CatalogMovie[]
+): Promise<void> {
+    const rail = page.locator(`[data-test-id="${RECOMMENDED}"]`);
+    try {
+        await expect(rail).toHaveCount(1, { timeout: 40_000 });
+    } catch {
+        const lines = await readProbe(page, when, catalog);
+        const before = probe.tmdb.length;
+        await openSettings(page);
+        await goToDashboard(page);
+        const from = Date.now();
+        const back = await expect(rail)
+            .toHaveCount(1, { timeout: 20_000 })
+            .then(() => `there after ${Date.now() - from}`)
+            .catch(() => 'still missing after 20 s');
+        throw probeError(`MISSING, ${when}`, [
+            ...lines,
+            `left Home and came back: ${back}, asked then: ${probe.tmdb.slice(before).join(' ; ')}`,
+            `first launch: ${probe.firstLaunch.join(' ; ')}`,
+        ]);
+    }
+}
+
 async function routeTmdb(
     page: Page,
     request: APIRequestContext,
@@ -63,8 +197,18 @@ async function routeTmdb(
     await page.route('https://api.themoviedb.org/**', async (route) => {
         const url = new URL(route.request().url());
         const path = url.pathname.replace(/^\/3/, '');
-        const upstream = await request.get(
-            `${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`
+        const from = sinceOrigin();
+        const told = `${path} ${url.searchParams.get('query') ?? ''} ${url.searchParams.get('language') ?? ''}`;
+        const upstream = await request
+            .get(`${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`)
+            .catch((error: unknown) => {
+                probe.tmdb.push(
+                    `${from} FAILED ${told} ${String(error).slice(0, 160)}`
+                );
+                throw error;
+            });
+        probe.tmdb.push(
+            `${from}+${sinceOrigin() - from} ${upstream.status()} ${told}`
         );
         if (!upstream.ok()) {
             return route.fulfill({ status: 404, json: { status_code: 34 } });
@@ -84,6 +228,7 @@ async function routeTmdb(
         }
         return route.fulfill({ json: body });
     });
+    probe.routedAt = sinceOrigin();
 }
 
 async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
@@ -120,8 +265,12 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
 test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
     dataDir,
     request,
-}) => {
-    test.setTimeout(240_000);
+}, testInfo) => {
+    test.setTimeout(300_000);
+    // Rounds 2 and 3 tell the same facts when the rail is there.
+    const witness =
+        testInfo.repeatEachIndex === 1 || testInfo.repeatEachIndex === 2;
+    const witnessed: string[] = [];
     await resetMockServers(request, ['xtream']);
     const vodFixture = await fetchXtreamVodFixture(request, credentials);
     const catalog = await fetchCatalogMovies(request);
@@ -131,6 +280,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
     let app = await launchElectronApp(dataDir);
     try {
         let page = app.mainWindow;
+        await probeLaunch(page);
         await routeTmdb(page, request, catalog);
         await routePlayableStreams(page);
         await openSettings(page);
@@ -176,7 +326,10 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await expect(
             page.locator(`[data-test-id="${RESUME}-card"]`)
         ).toHaveCount(2, { timeout: 20_000 });
-        await expect(recommended).toHaveCount(1, { timeout: 40_000 });
+        await railOrProbe(page, 'first visit', catalog);
+        if (witness) {
+            witnessed.push(...(await readProbe(page, 'first visit', catalog)));
+        }
         // The cards the window shows come first, the others right after the
         // row's first image (`dashboard-rail-first-cards.ts`), in the place
         // `.rail__rest` keeps: counted before, the row told 9 of its 18.
@@ -233,11 +386,13 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await closeElectronApp(app);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
+        await probeLaunch(page);
         await routeTmdb(page, request, catalog);
         await goToDashboard(page);
-        await expect(
-            page.locator(`[data-test-id="${RECOMMENDED}"]`)
-        ).toHaveCount(1, { timeout: 40_000 });
+        await railOrProbe(page, 'relaunch', catalog);
+        if (witness) {
+            witnessed.push(...(await readProbe(page, 'relaunch', catalog)));
+        }
         await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
         await expect(
             page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
@@ -256,6 +411,9 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
                     ),
                 })
             ).toHaveCount(1, { timeout: 20_000 });
+        }
+        if (witness) {
+            throw probeError('WITNESS, the rail is there', witnessed);
         }
     } finally {
         await closeElectronApp(app);
