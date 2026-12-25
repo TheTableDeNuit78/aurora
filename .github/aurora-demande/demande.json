@@ -1,5 +1,5 @@
 {
- "source": "a13b85f929d05eb1b3688bab89efc417b3849aaa",
+ "source": "d7ccc478d8c0a6fefbd6b6bc8ccbf622f4ec536f",
  "lots": [
   "commit",
   "main-window-first-show.spec.ts",
@@ -9,24 +9,25 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/eclair-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "eclair-V0-1.png",
-    "eclair-VA-1.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/eclair-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": [
-    "eclair-V0-2.png",
-    "eclair-VA-2.png"
-   ]
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
