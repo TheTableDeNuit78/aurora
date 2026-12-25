@@ -269,6 +269,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     readonly knownPrograms = this.schedules.knownWindow;
     readonly readKnownPrograms = this.schedules.readKnown;
     readonly loadPrograms = this.schedules.loadWindow;
+    readonly orderPrograms = this.schedules.orderRows;
     readonly loadCoverage = this.schedules.loadCoverage;
     readonly programsExpireAt = this.schedules.rowExpiresAt;
     private play?: (

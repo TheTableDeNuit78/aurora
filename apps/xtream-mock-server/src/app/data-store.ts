@@ -16,6 +16,7 @@ import {
     buildEpgListing,
     buildLiveStream,
     generateLiveStreams,
+    generateStoppedEpgListings,
     RawEpgListing,
     RawLiveStream,
 } from './generators/live.generator.js';
@@ -309,7 +310,7 @@ function buildTimezoneFixture(
     const epgListingsByStreamId = new Map<number, RawEpgListing[]>();
     epgListingsByStreamId.set(10_000, buildTimezoneNewsEpg(10_000, pastTitle));
     epgListingsByStreamId.set(10_001, []);
-    epgListingsByStreamId.set(10_002, []);
+    epgListingsByStreamId.set(10_002, generateStoppedEpgListings(10_002));
 
     return {
         liveCategories,
