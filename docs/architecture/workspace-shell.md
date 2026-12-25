@@ -204,9 +204,11 @@ when its leading navigation (Back, drawer toggle) changes.
    changed (the header's record key covers the other inputs that move its
    controls: settings route, no playlists) and
    when the host or a target resizes (window resize, a context panel folding
-   or being dragged wider). A slide therefore starts where the target was
-   last laid out, and a target that has no recorded position or did not move
-   is left alone.
+   or being dragged wider). The directive's `ResizeObserver` reads them, once
+   the browser has laid the frame out: a render that only records observes its
+   elements anew instead of forcing a layout of its own. A slide therefore
+   starts where the target was last laid out, and a target that has no
+   recorded position or did not move is left alone.
 2. **The uncovered strip.** The frame is narrower beside the panel than
    without it, so the side it moves away from would show the body colour
    during the slide. While a slide runs the target carries

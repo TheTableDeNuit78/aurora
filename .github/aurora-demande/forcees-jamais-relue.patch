@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
+index 82d150e..8b05196 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts
+@@ -69,7 +69,7 @@ export class LayoutSlideDirective {
+                 // after its layout and before its paint, whatever its size
+                 // was: a record costs nothing there. Reading `offsetLeft`
+                 // here had the whole page laid out at the launch.
+-                if (!sliding || !sameElements(observed, next)) {
++                if (!sameElements(observed, next)) {
+                     resizeObserver.disconnect();
+                     next.forEach((element) => resizeObserver?.observe(element));
+                     observed = next;

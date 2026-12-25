@@ -37,21 +37,36 @@ describe('LayoutSlideDirective', () => {
     let left: number;
     let animations: FakeAnimation[];
     let reducedMotion: boolean;
+    /** How many times a position was read: each read may lay the page out. */
+    let reads: number;
     const originalMatchMedia = window.matchMedia;
 
     beforeEach(() => {
         left = 60;
         animations = [];
         reducedMotion = false;
+        reads = 0;
         window.matchMedia = ((query: string) => ({
             matches: reducedMotion && query.includes('reduce'),
         })) as unknown as typeof window.matchMedia;
 
+        create();
+        render();
+    });
+
+    afterEach(() => {
+        window.matchMedia = originalMatchMedia;
+    });
+
+    function create(): void {
         fixture = TestBed.createComponent(HostComponent);
         target = fixture.nativeElement.querySelector('.target');
         Object.defineProperty(target, 'offsetLeft', {
             configurable: true,
-            get: () => left,
+            get: () => {
+                reads++;
+                return left;
+            },
         });
         target.animate = ((
             keyframes: Keyframe[],
@@ -73,12 +88,7 @@ describe('LayoutSlideDirective', () => {
             animations.push(animation);
             return animation;
         }) as unknown as HTMLElement['animate'];
-        render();
-    });
-
-    afterEach(() => {
-        window.matchMedia = originalMatchMedia;
-    });
+    }
 
     function render(): void {
         fixture.detectChanges();
@@ -122,6 +132,59 @@ describe('LayoutSlideDirective', () => {
         expect(animations[0].keyframes[0]).toEqual({
             transform: 'translateX(40px)',
         });
+    });
+
+    // 5-LANCEMENT-MISES-EN-PAGE-FORCEES-F4: the shell's first render laid the
+    // whole page out to read where its header stood.
+    it('has the browser say where the targets are, and lays nothing out to record them', () => {
+        const original = globalThis.ResizeObserver;
+        const observed = new Set<Element>();
+        /** A frame: what was observed anew since the last one is reported. */
+        let frame: () => void = () => undefined;
+        globalThis.ResizeObserver = class implements ResizeObserver {
+            constructor(callback: ResizeObserverCallback) {
+                frame = () => {
+                    if (observed.size === 0) return;
+                    observed.clear();
+                    callback([], this);
+                };
+            }
+            observe(element: Element): void {
+                observed.add(element);
+            }
+            unobserve(element: Element): void {
+                observed.delete(element);
+            }
+            disconnect(): void {
+                observed.clear();
+            }
+        };
+        try {
+            create();
+            reads = 0;
+            render();
+            expect(reads).toBe(0);
+            frame();
+            expect(reads).toBe(1);
+
+            // Moved by something else than the slide: recorded the same way.
+            left = 120;
+            reads = 0;
+            fixture.componentInstance.recordKey.set(1);
+            render();
+            expect(reads).toBe(0);
+            frame();
+
+            left = 80;
+            fixture.componentInstance.slideKey.set('single-pane');
+            render();
+            expect(animations).toHaveLength(1);
+            expect(animations[0].keyframes[0]).toEqual({
+                transform: 'translateX(40px)',
+            });
+        } finally {
+            globalThis.ResizeObserver = original;
+        }
     });
 
     it('keeps a finished slide from clearing a newer one', () => {

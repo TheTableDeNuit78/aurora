@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
+index 1b0e962..f1f1790 100644
+--- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
++++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
+@@ -144,7 +144,7 @@ export class WorkspaceScrollMemoryService {
+                     });
+                 } else if (
+                     element &&
+-                    element === this.scrollerBefore &&
++                    element !== this.scrollerBefore &&
+                     !this.popstate
+                 ) {
+                     // A new visit opens at the top, as the window's own

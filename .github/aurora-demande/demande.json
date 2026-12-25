@@ -1,62 +1,110 @@
 {
- "source": "609328976aceb15d3310ddfaf47d8fda4fef3442",
+ "source": "0f7d23dd15532871b9a5e037db7451c4013c18b8",
  "lots": [
   "commit",
-  "engine-ceiling.test.mjs",
-  "run-speed-locks.test.cjs",
-  "moteur-lancement.json"
+  "forcees.json",
+  "lancement-e2e.json"
  ],
- "base": "a76ffa3d659fed93d3e3c02b62a64ba2019556df",
+ "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-demarrage.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/relecture-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/repos-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "at-rest.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/engine-ceiling.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
   ],
-  "fausses": [],
-  "formes": [
-   "tools/aurora-speed/engine-ceiling.mjs",
-   "tools/aurora-speed/engine-speed.mts",
-   "tools/aurora-speed/engine-speed.sh",
-   "tools/aurora-speed/f4-base-speed.mts",
-   "tools/aurora-speed/f4-moteur-emballage.mjs",
-   "tools/aurora-speed/f4-reglages-speed.mts",
-   "tools/aurora-speed/f4-script-speed.mts",
-   "tools/aurora-speed/launch-in-worker.cjs"
-  ],
-  "mesures": [
+  "fausses": [
    {
-    "id": "moteur-base",
-    "banc": "tools/aurora-speed/f4-base-speed.mts",
-    "cle": "base",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "vingt ouvertures d’une base déjà à jour"
+    "id": "forcees-haut-toujours",
+    "specs": [
+     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+    ],
+    "tombe": "leaves a scroller made during the navigation alone, and still brings a page that was there to its top",
+    "dit": "l’ancien code : le cadre tout neuf remis en haut, la page mise en page pour rien"
    },
    {
-    "id": "moteur-reglages",
-    "banc": "tools/aurora-speed/f4-reglages-speed.mts",
-    "cle": "reglages",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "les réglages de cinq lancements"
+    "id": "forcees-haut-jamais",
+    "specs": [
+     "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts"
+    ],
+    "tombe": "leaves a scroller made during the navigation alone, and still brings a page that was there to its top",
+    "dit": "une page ouverte dans le cadre qui était déjà là reste où l’autre l’avait laissé"
    },
    {
-    "id": "moteur-script",
-    "banc": "tools/aurora-speed/f4-script-speed.mts",
-    "cle": "script",
-    "avant": "--avant",
-    "attendu": "plus rapide",
-    "fois": 3,
-    "tours": 5,
-    "dit": "le script d’avant la page, cinq lancements"
+    "id": "forcees-lecture-au-rendu",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+    ],
+    "tombe": "has the browser say where the targets are, and lays nothing out to record them",
+    "dit": "l’ancien code : la place lue pendant le rendu, la page mise en page pour rien"
+   },
+   {
+    "id": "forcees-jamais-relue",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts"
+    ],
+    "tombe": "has the browser say where the targets are, and lays nothing out to record them",
+    "dit": "une place changée sans glissade n’est plus relue : la glissade d’après part du mauvais endroit"
    }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/ab-demarrage-avant.json",
+   "apps/electron-backend-e2e/src/ab-demarrage-juge.cjs",
+   "apps/electron-backend-e2e/src/ab-demarrage.e2e.ts",
+   "apps/electron-backend-e2e/src/relecture-jetable.e2e.ts",
+   "apps/electron-backend-e2e/src/repos-jetable.e2e.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.spec.ts",
+   "libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts",
+   "tools/aurora-speed/at-rest.cjs",
+   "tools/aurora-speed/reduire.ps1"
   ]
  }
 }
