@@ -1,35 +1,64 @@
 {
- "source": "2899247c45620df67616a5046637759b1e0ee58f",
+ "source": "d319a0abb842302431a8be7641f0c914e8339a3c",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "bouge-ecran.json"
+  "cartes.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/bouge-jetable.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "bouge-films.png",
-    "bouge-film-fiche.png",
-    "bouge-series.png",
-    "bouge-serie-fiche.png",
-    "bouge-direct.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "cartes-selecteur-partout",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "keeps the cards still there as the rows change",
+    "dit": "l’aide relit par le sélecteur"
+   },
+   {
+    "id": "cartes-selecteur-titre",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "keeps the cards still there as the rows change",
+    "dit": "le titre du haut relit par le sélecteur à chaque arrêt"
+   },
+   {
+    "id": "cartes-cale-comptee",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "GridListComponent, the rows near the screen",
+    "dit": "une cale prise pour une carte"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/bouge-jetable.e2e.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.ts"
   ]
  }
 }

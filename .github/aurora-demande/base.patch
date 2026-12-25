@@ -1,0 +1,228 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+index b05661fc..554e7d49 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts
+@@ -1,5 +1,9 @@
+-import { gridItemKey, NearRows, readGridRows } from './grid-near-rows';
+-import { gridCards } from './grid-window';
++import {
++    gridCards,
++    gridItemKey,
++    NearRows,
++    readGridRows,
++} from './grid-near-rows';
+ 
+ /**
+  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3, on the PC: the near rows alone
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 26f44e38..d2bdaf20 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -298,17 +298,7 @@ describe('GridListComponent, the rows near the screen', () => {
+ 
+     it('keeps the cards still there as the rows change', async () => {
+         await open(movies(300, 11_000));
+-        const asked = jest.spyOn(Element.prototype, 'querySelectorAll');
+         await scrollTo(OFFSET + 3000);
+-        // The page asks for it each time the wheel stops.
+-        expect(fixture.componentInstance.topTitle.anchor()).not.toBeNull();
+-        // Read by the grid's own children: a selector walks through every
+-        // card, inside too, at each step of the wheel.
+-        const bySelector = asked.mock.calls.filter(([what]) =>
+-            what.includes('mat-card')
+-        );
+-        asked.mockRestore();
+-        expect(bySelector).toEqual([]);
+         const before = cards();
+         const [last] = before.slice(-1);
+         const place = places().at(-1);
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index 2294341f..3ffa0d30 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -14,6 +14,7 @@ import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+     drawnGridRows,
++    gridCards,
+     gridItemKey,
+     gridOffsetIn,
+     gridRowAt,
+@@ -28,7 +29,6 @@ import {
+     sameGridRows,
+     sameGridRowsLayout,
+ } from './grid-near-rows';
+-import { gridCards } from './grid-window';
+ import { createGridWindow, GridWindowView } from './grid-window.controller';
+ 
+ /**
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 8598755f..92324efc 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -1,9 +1,5 @@
+ import { gridTopLine } from './grid-top-title';
+-import {
+-    countColumns,
+-    GRID_WINDOW_KILL_SWITCH_KEY,
+-    gridCards,
+-} from './grid-window';
++import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+ 
+ /**
+  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
+@@ -270,6 +266,11 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
+     );
+ }
+ 
++export function gridCards(grid: HTMLElement | null): HTMLElement[] {
++    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
++    return Array.from(cards ?? []);
++}
++
+ /** Top of the grid's first row within the scroll content. */
+ export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
+     const hostTop = host.getBoundingClientRect().top + host.clientTop;
+@@ -286,7 +287,7 @@ export function readGridRows(
+     grid: HTMLElement
+ ): { layout: GridRowsLayout; tracks: readonly number[] } | null {
+     const view = host.ownerDocument.defaultView;
+-    const cards = gridCards(grid);
++    const cards = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
+     if (!view || !(cards[0]?.offsetHeight > 0)) return null;
+     const style = view.getComputedStyle(grid);
+     const rows = style.gridTemplateRows?.trim().split(/\s+/) ?? [];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.ts
+index 5ae7cf81..c62fd6a8 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.ts
+@@ -1,4 +1,4 @@
+-import { countColumns, gridCards } from './grid-window';
++import { countColumns } from './grid-window';
+ 
+ /**
+  * How far past the scroller's edges Chromium gives a `content-visibility:
+@@ -32,12 +32,13 @@ export function layOutRowsAbove(
+     card: HTMLElement
+ ): void {
+     const view = host.ownerDocument.defaultView;
+-    const cards = gridCards(grid);
++    const list = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
++    const cards = Array.from(list);
+     const index = cards.indexOf(card);
+     if (!view || index < 0) return;
+     const columns = countColumns(
+         view.getComputedStyle(grid).gridTemplateColumns,
+-        cards
++        list
+     );
+     const rowStart = index - (index % columns);
+     const laidOut: HTMLElement[] = [];
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.ts
+index e57b9734..89efc586 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.ts
+@@ -4,7 +4,7 @@ import {
+     gridTopTitleCard,
+     scrollGridCardToLine,
+ } from './grid-top-title';
+-import { countColumns, gridCards } from './grid-window';
++import { countColumns } from './grid-window';
+ 
+ /**
+  * C123 2, its rest (4-12-RETOUR-REGLAGES-F4): the cover size changed in
+@@ -29,9 +29,13 @@ export interface GridTopTitleAnchor {
+     readonly fromLine: number;
+ }
+ 
++function cardsOf(grid: HTMLElement): NodeListOf<HTMLElement> {
++    return grid.querySelectorAll<HTMLElement>(':scope > mat-card');
++}
++
+ /** The grid's layout — its columns and its cards' width — or null without cards. */
+ export function gridLayoutOf(grid: HTMLElement): string | null {
+-    const cards = gridCards(grid);
++    const cards = cardsOf(grid);
+     if (cards.length === 0) return null;
+     const view = grid.ownerDocument.defaultView;
+     const columns = countColumns(
+@@ -76,7 +80,7 @@ export function restoreGridTopTitle(
+     const layout = gridLayoutOf(grid);
+     if (!layout) return null;
+     // No `CSS.escape` selector: a key is any provider id; one pass, no layout.
+-    const card = gridCards(grid).find(
++    const card = Array.from(cardsOf(grid)).find(
+         (candidate) => candidate.dataset['catalogFocusKey'] === anchor.key
+     );
+     if (!card) return null;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.ts
+index ac8f70b3..5868491f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.ts
+@@ -13,11 +13,13 @@
+  * nothing is kept. Films and Series scroll theirs, on a phone too.
+  */
+ 
+-import { gridCards } from './grid-window';
+-
+ /** Cards of one row share their top; a hovered card is lifted by 3px. */
+ const SAME_ROW_PX = 8;
+ 
++function cardsOf(grid: HTMLElement): NodeListOf<HTMLElement> {
++    return grid.querySelectorAll<HTMLElement>(':scope > mat-card');
++}
++
+ /** The line the cards scroll under, in viewport px; null if the host does not scroll. */
+ export function gridTopLine(host: HTMLElement): number | null {
+     const view = host.ownerDocument.defaultView;
+@@ -47,7 +49,7 @@ export function gridTopTitleCard(
+ ): HTMLElement | null {
+     const line = gridTopLine(host);
+     if (line === null) return null;
+-    const cards = gridCards(grid);
++    const cards = cardsOf(grid);
+     if (cards.length === 0) return null;
+     const top = (index: number) => cards[index].getBoundingClientRect().top;
+     if (top(0) >= line) return null;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-window.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-window.ts
+index 0d0ab7f3..1b115195 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-window.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-window.ts
+@@ -128,7 +128,7 @@ export function measureGridGeometry(
+     grid: HTMLElement
+ ): GridGeometry | null {
+     const view = host.ownerDocument.defaultView;
+-    const cards = gridCards(grid);
++    const cards = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
+     if (!view || cards.length === 0) {
+         return null;
+     }
+@@ -162,27 +162,13 @@ export function measureGridGeometry(
+     };
+ }
+ 
+-/**
+- * The cards of a grid, by its own children: a selector would also walk
+- * through everything inside each card, at each stop of the wheel (4.9 ms of
+- * every 1 000 px of Films, 25 Dec 2026).
+- */
+-export function gridCards(grid: HTMLElement | null): HTMLElement[] {
+-    const cards: HTMLElement[] = [];
+-    let node = grid?.firstElementChild;
+-    for (; node; node = node.nextElementSibling) {
+-        if (node.localName === 'mat-card') cards.push(node as HTMLElement);
+-    }
+-    return cards;
+-}
+-
+ /**
+  * The resolved `grid-template-columns` of a laid-out grid lists one length
+  * per track; otherwise count the cards sharing the first card's row.
+  */
+ export function countColumns(
+     templateColumns: string,
+-    cards: readonly HTMLElement[]
++    cards: NodeListOf<HTMLElement>
+ ): number {
+     const tracks = templateColumns.trim().split(/\s+/);
+     if (
