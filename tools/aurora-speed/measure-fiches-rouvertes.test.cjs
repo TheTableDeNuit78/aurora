@@ -6,7 +6,6 @@ const test = require('node:test');
 const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
 const {
     GESTES,
-    HABITUDES,
     PLACES,
     attenduDe,
     juger,
@@ -14,7 +13,6 @@ const {
     jugerMuette,
     memeTitre,
     rangDe,
-    relancer,
     resumer,
     titreNet,
 } = require('./measure-fiches-rouvertes.cjs');
@@ -68,7 +66,7 @@ async function ouvrir(
     const montrer = (v, fige = 0) => {
         fiche = true;
         barre = v;
-        for (const fin = performance.now() + fige; performance.now() < fin;);
+        for (const fin = performance.now() + fige; performance.now() < fin; );
     };
     const carte = element({
         click: () =>
@@ -185,63 +183,6 @@ test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pa
     ]) {
         assert.match(rate.erreur, dit);
         assert.equal(rate.contenu, undefined);
-    }
-});
-
-test('l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie', async () => {
-    const globales = ['document', 'localStorage', 'window'];
-    const avant = globales.map((nom) => [nom, globalThis[nom]]);
-    try {
-        for (const laisse of ['[["series:1",[600,610,605]]]', null]) {
-            // Des gestes plus rapides sont passés depuis.
-            const appareil = new Map([[HABITUDES, '[["series:1",[20]]]']]);
-            const page = (marque, intro) => ({
-                documentElement: { dataset: {} },
-                querySelector: (s) =>
-                    (s === '.aurora-intro' ? intro : marque) || null,
-            });
-            const vues = [];
-            let auDepart;
-            globalThis.localStorage = {
-                setItem: (cle, valeur) => appareil.set(cle, valeur),
-                removeItem: (cle) => appareil.delete(cle),
-            };
-            // L'ancienne page, entière, reste là une lecture ; puis une page vide, l'intro, l'app.
-            const pages = [
-                page(true, false),
-                page(false, false),
-                page(true, true),
-                page(true, false),
-            ];
-            globalThis.document = pages[0];
-            globalThis.window = {
-                location: {
-                    reload() {
-                        auDepart = appareil.get(HABITUDES) ?? null;
-                        throw new Error('la page est partie');
-                    },
-                },
-            };
-            await relancer(
-                {
-                    evaluate: async (f, x) => f(x),
-                    waitForFunction: async (f, x) => {
-                        for (const p of pages) {
-                            globalThis.document = p;
-                            vues.push(Boolean(f(x)));
-                            if (vues.at(-1)) return;
-                        }
-                        throw new Error('jamais prête');
-                    },
-                },
-                laisse,
-                0
-            );
-            assert.equal(auDepart, laisse);
-            assert.deepEqual(vues, [false, false, false, true]);
-        }
-    } finally {
-        for (const [nom, valeur] of avant) globalThis[nom] = valeur;
     }
 });
 

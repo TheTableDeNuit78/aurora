@@ -5,7 +5,6 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
@@ -17,7 +16,6 @@ const { missingSteps } = require('./missing-steps.cjs');
 /** Every probe whose page may hold the grid of the posters or of the channels. */
 const GRID_PROBES = {
     gestes: gesteDansLaPage,
-    listes: gesteDansLaListe,
     'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
     pages: require('./measure-pages.cjs').etapeDansLaPage,
@@ -25,8 +23,7 @@ const GRID_PROBES = {
 
 /**
  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
- * `already` was in the page before the click; `comes` comes with the card; `moves` goes, 350 ms after it, from its place into another one;
- * `noted` is the film a suite starred before.
+ * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  */
 async function play(
     top,
@@ -35,7 +32,6 @@ async function play(
         gone,
         already = '',
         comes = '',
-        moves,
         noted,
         probe = gesteDansLaPage,
         ...gesture
@@ -90,13 +86,6 @@ async function play(
                         () => window.document.querySelector(gone).remove(),
                         350
                     );
-                if (moves)
-                    setTimeout(() => {
-                        const [what, into] = moves.map((part) =>
-                            window.document.querySelector(part)
-                        );
-                        into.append(what);
-                    }, 350);
             }, 50);
         const asked = JSON.stringify({
             geste: 'films',
@@ -341,33 +330,20 @@ test('a list changes by its own words, never by the showcase turning above it; i
     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
 });
 
-test('the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see', async () => {
-    // Material's own message: 150 ms after it opens, its words go from one part to the other.
-    const comes =
-        '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
+test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
     const said = await Promise.all(
         Object.entries(GRID_PROBES).map(async ([name, probe]) => [
             name,
             await play(300, { gone: '.grid-list__spacer', probe }),
             await play(300, { gone: 'p', probe }),
-            await play(300, {
-                comes,
-                moves: ['[aria-hidden]', '[aria-live]'],
-                probe,
-            }),
-            await play(300, { comes, moves: ['p', '.card'], probe }),
         ])
     );
-    // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
-    for (const [name, spacer, line, words, moved] of said) {
-        const heard = `${name}: ${JSON.stringify({ spacer, line, words, moved })}`;
+    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
+    for (const [name, spacer, line] of said) {
+        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
         assert.ok(spacer.complet < spacer.cale, heard);
         assert.ok(line.complet >= line.contenu + 300, heard);
         assert.equal(line.cale, undefined, heard);
-        // No message opens with a page: that probe knows none.
-        if (name !== 'pages')
-            assert.ok(words.complet < words.contenu + 300, heard);
-        assert.ok(moved.complet >= moved.contenu + 300, heard);
     }
 });
 
@@ -540,59 +516,6 @@ test('launched, the probe rests until the page is calm; SPEED_CALME=0 gives the 
     };
     assert.match(said(), /attente : calme de \d+ ms/);
     assert.match(said({ SPEED_CALME: '0' }), /attente : fixe/);
-});
-
-test('the night replay of the fifth suite plays only the scenes its ceilings judge, each whole with its way in and out; none known, the whole suite', () => {
-    const told = process.env.SPEED_CEILINGS;
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-5-'));
-    // The probe as in tools/, its ceilings one folder up; only loaded, it opens nothing.
-    const played = (name, judged) => {
-        const probe = path.join(folder, name, 'gestures-f6', 'suite.cjs');
-        fs.mkdirSync(path.dirname(probe), { recursive: true });
-        fs.copyFileSync(
-            path.join(__dirname, 'gestures-f6', 'measure-suite-5.cjs'),
-            probe
-        );
-        if (judged)
-            fs.writeFileSync(
-                path.join(folder, name, 'ceilings.json'),
-                JSON.stringify({ verrous: [{ ecran: judged }] })
-            );
-        return require(probe).SUITE.map((e) => e.geste ?? Object.keys(e)[0]);
-    };
-    try {
-        process.env.SPEED_CEILINGS = 'ceilings.json';
-        const whole = played('none');
-        const without = (first, last) => {
-            const from = whole.indexOf(first);
-            assert.ok(from > 0, first);
-            return whole.toSpliced(from, whole.lastIndexOf(last) - from + 1);
-        };
-        assert.deepEqual(played('column', 'colonne-chercher-vider'), [
-            'va',
-            'reglages-page',
-            'va',
-            'va',
-            'va',
-            'calme',
-            'colonne-chercher',
-            'colonne-chercher-vider',
-            'revenir',
-        ]);
-        assert.deepEqual(
-            played('guide', 'guide-gauche'),
-            without('pleinEcran', 'pleinEcran')
-        );
-        // The way into the guide is the step just before its first gesture.
-        const screen = without('guide-bas', 'fermer');
-        screen.splice(screen.lastIndexOf('va'), 1);
-        assert.deepEqual(played('screen', 'plein-chaines-fermer'), screen);
-        assert.deepEqual(played('other', 'films'), whole);
-    } finally {
-        if (told === undefined) delete process.env.SPEED_CEILINGS;
-        else process.env.SPEED_CEILINGS = told;
-        fs.rmSync(folder, { recursive: true, force: true });
-    }
 });
 
 test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {

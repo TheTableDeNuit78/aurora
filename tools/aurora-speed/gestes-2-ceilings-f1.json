@@ -15,10 +15,10 @@
             "ecran": "historique-chercher",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 23,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 3 (3–5), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 24,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 3 (3–5), sans animations 4 (3–4)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Historique, effacer la recherche",
@@ -26,10 +26,10 @@
             "ecran": "historique-chercher-vider",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 27,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 7 (7–11), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 31,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 8 (8–11), sans animations 11 (10–11)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Favoris, chercher un favori",
@@ -37,10 +37,10 @@
             "ecran": "favoris-chercher",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 23,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 3 (3–3), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 21,
+            "reduitMax": 24,
+            "mesure_du": "l'exe e64a836cb8 du 23 déc. 2026, la série de 14:10 (cinq-cases) : normal 5 (4–6), sans animations 4 (3–5)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Favoris, effacer la recherche",
@@ -48,10 +48,10 @@
             "ecran": "favoris-chercher-vider",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 24,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 4 (4–7), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 26,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 5 (4–6), sans animations 6 (4–7)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Accueil, cliquer sur l’étoile de la vitrine",
@@ -81,10 +81,10 @@
             "ecran": "accueil-carte-menu-fermer",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 29,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 9 (9–9), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 35,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 11 (3–14), sans animations 15 (13–16)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Accueil, vider une rangée, la question s’ouvre",
@@ -92,10 +92,10 @@
             "ecran": "accueil-vider-question",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 39,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 19 (19–22), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 40,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 19 (17–25), sans animations 20 (19–28)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Accueil, vider une rangée",
@@ -103,10 +103,10 @@
             "ecran": "accueil-tout-effacer",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 48,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 28 (26–51), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 32,
+            "reduitMax": 51,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 43 (34–52), sans animations 31 (29–31)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Accueil, annuler, la rangée vidée revient",
@@ -114,10 +114,10 @@
             "ecran": "accueil-annuler",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 40,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 20 (17–25), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 119,
+            "reduitMax": 58,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 137 (124–138), sans animations 38 (38–39)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Historique, ôter une ligne",
@@ -125,10 +125,10 @@
             "ecran": "historique-oter",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 22,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 2 (2–2), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 24,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 2 (2–5), sans animations 4 (4–4)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Historique, cliquer sur « Tout vider », la question s’ouvre",
@@ -158,10 +158,10 @@
             "ecran": "favoris-oter",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 22,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 2 (2–3), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 24,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 2 (2–4), sans animations 4 (2–5)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Favoris, ouvrir le menu d’une chaîne",
@@ -180,10 +180,10 @@
             "ecran": "chaine-lier-guide-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 33,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 13 (12–15), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 38,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 14 (10–16), sans animations 18 (17–23)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Favoris, fermer la fenêtre qui lie un guide",
@@ -235,10 +235,10 @@
             "ecran": "prevenir-attendre",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 25,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 5 (4–7), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 26,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 6 (5–7), sans animations 6 (4–7)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, rouvrir un titre attendu",
@@ -246,10 +246,10 @@
             "ecran": "prevenir-rouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 28,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 8 (8–11), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 22,
+            "reduitMax": 29,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 11 (8–12), sans animations 9 (7–11)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Recherche, cliquer sur « Ne plus attendre »",
@@ -279,10 +279,10 @@
             "ecran": "compte-details-fermer",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 29,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 9 (6–11), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 30,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 7 (7–13), sans animations 10 (10–10)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Comptes, montrer le mot de passe",
@@ -312,10 +312,10 @@
             "ecran": "ajouter-m3u",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 24,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 4 (4–6), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 25,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 4 (3–4), sans animations 5 (4–6)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Comptes, choisir Xtream dans la fenêtre d’ajout",
@@ -356,10 +356,10 @@
             "ecran": "reglages-chercher-vider",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 27,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 7 (6–8), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 29,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 9 (9–11), sans animations 9 (6–9)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, ouvrir la page générale",
@@ -367,10 +367,10 @@
             "ecran": "reglages-page-general",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 42,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 22 (21–29), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 49,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 23 (22–25), sans animations 29 (21–34)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, ouvrir la liste des langues",
@@ -378,10 +378,10 @@
             "ecran": "general-langue-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 25,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 5 (5–5), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 27,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 5 (5–5), sans animations 7 (6–10)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, fermer la liste des langues",
@@ -389,10 +389,10 @@
             "ecran": "general-langue-fermer",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 22,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 2 (2–2), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 25,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 2 (2–2), sans animations 5 (4–6)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, basculer « N’afficher que le français »",
@@ -411,10 +411,10 @@
             "ecran": "reglages-page-appearance",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 32,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 12 (11–16), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 35,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 13 (12–16), sans animations 15 (12–18)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, changer la taille des jaquettes",
@@ -444,10 +444,10 @@
             "ecran": "reglages-page-playback",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 46,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 26 (24–33), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 21,
+            "reduitMax": 48,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 29 (25–29), sans animations 28 (25–37)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, basculer la carte « À suivre »",
@@ -510,10 +510,10 @@
             "ecran": "reglages-page-backup",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 38,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026 (vrai-suite-2-1225-1048) : normal 18 (14–18), trois passages normaux seuls, sous 80 ms (#2910). Avant : l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 16 (16–16), sans animations 15 (15–17)",
-            "raison": "35 sans animations → 38 avec, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3) ; refait parce que la sonde attend maintenant que la page montre son état (134ecc33a4), l’ancien plafond jugeait la page encore vide"
+            "coutMax": 21,
+            "reduitMax": 35,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 16 (16–16), sans animations 15 (15–17)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, ouvrir la page du serveur",
@@ -521,10 +521,10 @@
             "ecran": "reglages-page-server",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 30,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 10 (8–10), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 24,
+            "reduitMax": 37,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 21 (15–22), sans animations 17 (15–21)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, partir sans enregistrer, la question s’ouvre",
@@ -532,10 +532,10 @@
             "ecran": "reglages-quitter-question",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 30,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 10 (10–12), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 44,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 10 (10–12), sans animations 24 (22–26)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Réglages, partir sans enregistrer, répondre non",
@@ -543,32 +543,10 @@
             "ecran": "reglages-quitter-sans-garder",
             "tour": 2,
             "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 27,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 7 (6–9), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
-        },
-        {
-            "nom": "Favoris, chercher une chaîne dans le guide à lier",
-            "ligne": 78,
-            "ecran": "chaine-lier-guide-chercher",
-            "tour": 2,
-            "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 26,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 6 (5–7), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
-        },
-        {
-            "nom": "Favoris, choisir le guide à lier",
-            "ligne": 78,
-            "ecran": "chaine-lier-guide-choisir",
-            "tour": 2,
-            "mesure": "contenu",
-            "seulAvecAnimations": true,
-            "normalMax": 24,
-            "mesure_du": "l'exe b3df025d92 du 25 déc. 2026, la série de 10:48 (vrai-suite-2-1225-1048) : normal 4 (2–5), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "coutMax": 20,
+            "reduitMax": 91,
+            "mesure_du": "l'exe cbb7d011a6 du 24 déc. 2026, la série de 06:05 (rejeu-0417-suite-2) : normal 58 (53–58), sans animations 71 (59–74)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
 }

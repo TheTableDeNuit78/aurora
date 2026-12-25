@@ -190,36 +190,6 @@ const TEMOIN = {
 // La ligne « const SUITE » ne se change pas : les sondes de la 3, de la 6 et de la 8 la cherchent mot pour mot (la 6, 23 déc., 12:35). Ma 4e série passe donc par ici.
 if (process.env.GESTES_SUITE === '4-f1')
     SUITE_1.splice(0, SUITE_1.length, ...require('./suite-4.cjs'));
-// La 6, 25 déc. 2026 (5-COLONNE-DU-DIRECT-SANS-PLAFONDS-F6) — le rejeu de nuit (run-speed-locks.sh, « colonne ») ne joue que ce que son fichier juge : le plein
-// écran ou le Guide TV sans aucun geste jugé saute en entier, son entrée et sa sortie avec. Un geste jamais essayé dans l'app y raterait pour rien : un faux rouge.
-// La colonne et le retour aux tuiles restent toujours. Sans fichier, ou s'il ne juge aucun geste d'ici : la suite entière.
-const SCENES = [
-    [(e) => e.pleinEcran === true, (e) => e.pleinEcran === false],
-    [
-        (e) => e.va === T('xtream-epg-guide'),
-        (e) => e.fermer === 'app-epg-guide',
-    ],
-];
-/** Les gestes que juge le fichier du passage (SPEED_CEILINGS), un dossier plus haut ; aucun s'il n'y est pas. */
-function gestesJuges() {
-    const nom = process.env.SPEED_CEILINGS || 'aucun';
-    const f = path.join(__dirname, '..', nom);
-    if (!fs.existsSync(f)) return new Set();
-    const { verrous } = JSON.parse(fs.readFileSync(f, 'utf8'));
-    return new Set(verrous.map((v) => v.ecran));
-}
-function garderLesJugees(suite, juges) {
-    const juge = (e) => juges.has(e.geste);
-    if (!suite.some(juge)) return suite;
-    return SCENES.reduce((gardee, [entre, sort]) => {
-        const debut = gardee.findIndex(entre);
-        const fin = gardee.findIndex(sort) + 1;
-        return debut < 0 || gardee.slice(debut, fin).some(juge)
-            ? gardee
-            : gardee.toSpliced(debut, fin - debut);
-    }, suite);
-}
-SUITE_1.splice(0, SUITE_1.length, ...garderLesJugees(SUITE_1, gestesJuges()));
 const SUITE = [VERS_LE_TEMOIN, TEMOIN, ...SUITE_1];
 const GESTES = SUITE.filter((e) => e.geste);
 
