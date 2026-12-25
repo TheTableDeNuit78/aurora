@@ -145,7 +145,11 @@ export async function trackCatalogRevision<T>(
     operation: WorkerOperation,
     run: () => Promise<T>
 ): Promise<T> {
-    if (LEAVES_CATALOG_ALONE.has(operation)) {
+    // THROWAWAY: this read counted as a change, as before aaf948b988.
+    const counted =
+        process.env['F8_SANS_NUMERO'] === '1' &&
+        operation === 'DB_GET_CONTENT_BY_XTREAM_IDS';
+    if (LEAVES_CATALOG_ALONE.has(operation) && !counted) {
         return run();
     }
     changesUnderWay += 1;

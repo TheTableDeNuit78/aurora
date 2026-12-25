@@ -611,6 +611,64 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
         rails.frames(31, 10);
         assert.equal((await far).crans, crans);
     }
+    // Live's tiles with their programmes, then the TV guide, in their own probe: down then back up, by the same wheel
+    const guide = require('./measure-direct-guide.cjs');
+    const turns = guide.SUITE.filter((e) => e.par === 'molette');
+    assert.deepEqual(
+        turns.map((e) => [e.geste, e.sens, e.px]),
+        [
+            ['direct-tuiles-programmes-molette-descente', 1, 5000],
+            ['direct-tuiles-programmes-molette-remontee', -1, 5000],
+            ['guide-molette-descente', 1, 6000],
+            ['guide-molette-remontee', -1, 6000],
+        ]
+    );
+    const at = turns.map((e) => guide.SUITE.indexOf(e));
+    assert.equal(guide.SUITE[at[0] - 1].geste, 'direct-vue-retour');
+    assert.match(guide.SUITE[at[2] - 1].va, /xtream-epg-guide/);
+    assert.deepEqual([at[1] - at[0], at[3] - at[2]], [1, 1]);
+    const lane = pageOfCards();
+    lane.box.scrollHeight = 9000;
+    // A tile without its programme has no red dot: the wheel waits for one, before its first notch
+    const waited = [];
+    const hand = {
+        locator: (s) => ({
+            first: () => ({
+                waitFor: async () => waited.push([s, lane.box.scrollTop]),
+            }),
+        }),
+        evaluate: (f, step) => lane.play(f, step),
+        mouse: {
+            move: async () => undefined,
+            wheel: async (_, y) => (lane.box.scrollTop += y),
+        },
+    };
+    const clock = setInterval(() => lane.frames(1, 10), 1);
+    const moved = [];
+    try {
+        for (const turn of turns) {
+            const r = await guide.jouer(hand, {
+                ...turn,
+                sur: 'grid',
+                glisse: 'card',
+                px: 500,
+            });
+            moved.push([r.erreur, r.parcouru, r.perdu1000, lane.box.scrollTop]);
+        }
+    } finally {
+        clearInterval(clock);
+    }
+    assert.deepEqual(moved, [
+        [undefined, 500, 0, 500],
+        [undefined, 500, 0, 0],
+        [undefined, 500, 0, 500],
+        [undefined, 500, 0, 0],
+    ]);
+    const dot = 'app-grid-list .channel-tile-live-dot';
+    assert.deepEqual(waited, [
+        [dot, 0],
+        [dot, 500],
+    ]);
 });
 
 test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured", () => {

@@ -9,7 +9,7 @@ const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
-const { TOUT, gesteDansLaListe } = require('./measure-listes.cjs');
+const { TOUT, amener, gesteDansLaListe } = require('./measure-listes.cjs');
 const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
 
@@ -23,7 +23,7 @@ const GRID_PROBES = {
 
 /**
  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
- * `already` was in the page before the click; `comes` comes with the card.
+ * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  */
 async function play(
     top,
@@ -32,6 +32,7 @@ async function play(
         gone,
         already = '',
         comes = '',
+        noted,
         probe = gesteDansLaPage,
         ...gesture
     } = {}
@@ -46,6 +47,7 @@ async function play(
     try {
         window.innerHeight = 681;
         window.innerWidth = 1264;
+        window.__noteSonde = noted;
         window.MessageChannel = class extends MessageChannel {
             constructor() {
                 super();
@@ -102,19 +104,76 @@ async function play(
     }
 }
 
-test('an effect lower than the window is timed when the gesture says so, never a hidden one', async () => {
-    const [inside, told, untold, hidden] = await Promise.all([
-        play(300),
-        play(700, { sousLeBord: true }),
-        play(700),
-        play(700, { sousLeBord: true, hidden: true }),
-    ]);
-    for (const [where, said] of Object.entries({ inside, told })) {
+test('an effect lower than the window is timed when the gesture says so, never a hidden one; a starred film is told by its words, a search by its new list', async () => {
+    const probe = GRID_PROBES['suite-4'];
+    // What Films says of the starred card, its hint then its name; then the name Favourites give it.
+    const starred = (noted, name) =>
+        play(300, {
+            probe,
+            noted,
+            vu: undefined,
+            note: '.starred',
+            comes: `<a class="starred" aria-label="${name}">x</a>`,
+        });
+    const ALLEN = ['FR - Allen (2026)', 'FR Allen (2026), NOUVEAU, 6.2'];
+    const search = (changed) =>
+        play(300, {
+            probe,
+            vu: '.results[aria-busy="true"]',
+            ouMontre: '.result',
+            already: '<i class="result">Alien</i>',
+            ...changed,
+        });
+    const NEW_LIST = '<i class="result">Matrix</i>';
+    const come = {
+        inside: play(300),
+        told: play(700, { sousLeBord: true }),
+        'the same title': starred(ALLEN, 'FR - Allen (2026)'),
+        'no hint, its name alone': starred(['', ALLEN[1]], 'FR - Allen (2026)'),
+        'renamed by TMDB': starred(
+            [
+                "La Bataille d'Oslo (2025) · FR - Battle of Oslo (2025)",
+                "FR La Bataille d'Oslo (2025)",
+            ],
+            'FR - Battle of Oslo (2025)'
+        ),
+        'a search under way': search({
+            comes: '<p class="results" aria-busy="true">…</p>',
+        }),
+        'an answer already kept': search({ comes: NEW_LIST }),
+    };
+    const never = {
+        untold: play(700),
+        hidden: play(700, { sousLeBord: true, hidden: true }),
+        'another film': starred(ALLEN, 'FR - Yaga (2025)'),
+        'half its first word': starred(
+            ['FR - Alien (1979)', 'FR Alien (1979)'],
+            'FR - Al'
+        ),
+        'a list only emptied': search({ gone: '.result' }),
+        'a list nobody asked about': search({
+            comes: NEW_LIST,
+            ouMontre: undefined,
+        }),
+    };
+    await Promise.all([...Object.values(come), ...Object.values(never)]);
+    for (const [where, played] of Object.entries(come)) {
+        const said = await played;
         assert.equal(said.erreur, undefined, where);
         assert.ok(said.contenu >= 40, `${where}: ${said.contenu} ms`);
     }
-    for (const [where, said] of Object.entries({ untold, hidden }))
-        assert.match(said.erreur ?? '', /jamais venu/, where);
+    for (const [where, played] of Object.entries(never))
+        assert.match((await played).erreur ?? '', /jamais venu/, where);
+
+    // The seeded M3U list, sorted by name either way, shows other channels first: a gesture that changes nothing never comes.
+    const names = require('./gestures-f6/semer.cjs')
+        .chaines({ tvg: {} })
+        .map(({ name }) => name);
+    const sorted = [...names].sort((a, b) => a.localeCompare(b, 'fr'));
+    const first = (list) => list.slice(0, 6).join();
+    assert.equal(new Set(names).size, names.length);
+    for (const shown of [sorted, [...sorted].reverse()])
+        assert.notEqual(first(names), first(shown));
 });
 
 test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {
@@ -199,6 +258,76 @@ test("a sheet's probe rests on the similar series before the creator's is opened
         survolees: step.survole,
     });
     assert.ok(step.survole >= 3 && !done.join().includes('click'));
+});
+
+test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+    // How far the column rises before it stops under the bar.
+    const LIFT = 386;
+    const bring = async (at, { target = '.category-item', held } = {}) => {
+        const { window } = new JSDOM(
+            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
+            { runScripts: 'outside-only', pretendToBeVisual: true }
+        );
+        window.innerHeight = 681;
+        const grid = window.document.querySelector('app-grid-list');
+        const column = window.document.querySelector('nav');
+        Object.defineProperties(grid, {
+            clientHeight: { value: 681 },
+            scrollHeight: { value: 9000 },
+        });
+        // It follows the page a frame later, then only its own box scrolls.
+        let risen = 0;
+        const rise = () => {
+            risen = held ? 0 : Math.min(grid.scrollTop, LIFT);
+            window.requestAnimationFrame(rise);
+        };
+        rise();
+        window.Element.prototype.getBoundingClientRect = () => {
+            const top = at - risen - column.scrollTop;
+            return { width: 234, height: 32, top, bottom: top + 32 };
+        };
+        window.Element.prototype.scrollIntoView = () => {
+            column.scrollTop = Math.max(0, at + 32 - (681 + LIFT));
+        };
+        const asked = JSON.stringify([target, 'app-grid-list']);
+        const brought = await window.eval(`(${amener})(${asked})`);
+        const moved = [brought, grid.scrollTop, column.scrollTop];
+        window.close();
+        return moved;
+    };
+    // Its foot comes to the window's: further down, the app itself would put
+    // the new list under its header, in the measured time.
+    assert.deepEqual(await bring(735), [true, 86, 0]);
+    // Far down a long column: its own box first, then all of the rise.
+    assert.deepEqual(await bring(2000), [true, LIFT, 965]);
+    assert.deepEqual(await bring(680), [false, 0, 0]);
+    // Nothing brings it: the page goes back where it was.
+    assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
+    const absent = { target: '.category-group__head' };
+    assert.deepEqual(await bring(735, absent), [false, 0, 0]);
+});
+
+test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
+    const already =
+        '<app-grid-list><div data-test-id="catalog-showcase-lead"><p class="turns">Allen</p></div>' +
+        '<p class="goes">Hope</p><p>Dune</p></app-grid-list>';
+    const list = { probe: gesteDansLaListe, vu: undefined };
+    const changed = { ...list, already, change: 'app-grid-list', egal: true };
+    const { compte, vu } = TOUT.find((e) => e.geste === 'films-liste-effacer');
+    const [showcase, card, cleared] = await Promise.all([
+        play(10, { ...changed, gone: '.turns' }),
+        play(10, { ...changed, gone: '.goes' }),
+        play(900, {
+            ...list,
+            compte,
+            vu,
+            comes: '<app-grid-list><mat-card class="card"></mat-card></app-grid-list>',
+        }),
+    ]);
+    assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
+    assert.ok(card.contenu >= 390, `${card.contenu} ms`);
+    assert.equal(cleared.erreur, undefined);
+    assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
 });
 
 test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {

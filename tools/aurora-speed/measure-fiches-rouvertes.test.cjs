@@ -47,7 +47,7 @@ const {
 const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
 
 /**
- * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre).
+ * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre), et les ms où la page se fige.
  * `souris` : le clic vient de la souris, 50 ms plus tard, fait à cette heure-là (null : il ne vient jamais).
  */
 async function ouvrir(
@@ -63,14 +63,15 @@ async function ouvrir(
         getAttribute: () => null,
         ...autres,
     });
-    const montrer = (v) => {
+    const montrer = (v, fige = 0) => {
         fiche = true;
         barre = v;
+        for (const fin = performance.now() + fige; performance.now() < fin; );
     };
     const carte = element({
         click: () =>
-            scene.forEach(([t, v]) =>
-                t ? setTimeout(montrer, t, v) : montrer(v)
+            scene.forEach(([t, ...etape]) =>
+                t ? setTimeout(montrer, t, ...etape) : montrer(...etape)
             ),
     });
     const vus = {
@@ -134,6 +135,15 @@ test('l’ancienne place, puis la bonne : le retard se compte depuis la fiche, p
         barre.suite.map(([, v]) => v),
         ['12', '41']
     );
+});
+
+test('la plus longue image figée : celle de la fiche à l’écran, jamais l’attente avant elle', async () => {
+    const { figee, fiche } = await ouvrir([
+        [600, 12],
+        [700, 41, 150],
+    ]);
+    assert.ok(fiche >= 590, `fiche ${fiche}`);
+    assert.ok(figee >= 150 && figee < 450, `figée ${figee}`);
 });
 
 test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une autre', async () => {
@@ -541,6 +551,15 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
     };
     const juste = grise([0, 'hero-pending-chip'], [1590, null]);
     assert.equal(jugerMuette(juste, 1).contenu, 1620);
+    // Sa plus longue image figée, seulement toute sa saison bâtie.
+    for (const [lignes, figee] of [
+        [300, 38],
+        [299, undefined],
+    ])
+        assert.equal(
+            jugerMuette({ ...juste, figee: 38 }, 1, lignes, 300).figee,
+            figee
+        );
     for (const [r, tues, raison] of [
         [juste, 0, /déjà demandée/],
         [grise([0, null]), 1, /jamais été grise/],

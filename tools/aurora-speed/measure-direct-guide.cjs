@@ -16,6 +16,8 @@ const T = (id) => `[data-test-id="${id}"]`;
 // { va, jusqua } : y aller, pas mesuré. Sinon un geste : ses lignes d'INVENTAIRE.md, sur quoi, par quoi, et l'effet attendu —
 //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur.
+// par « molette » : de vrais crans de souris, les images comptées par la sonde des listes ; son chiffre est « perdu1000 », jamais un temps.
+// attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
 const SUITE = [
     {
         va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
@@ -56,6 +58,28 @@ const SUITE = [
         ligne: 75,
         sur: '[data-test-id="live-view-toggle"] button[aria-pressed="false"]',
         bascule: 'aria-pressed',
+    },
+    {
+        geste: 'direct-tuiles-programmes-molette-descente',
+        ligne: 74,
+        sur: 'app-grid-list',
+        attendre: 'app-grid-list .channel-tile-live-dot',
+        par: 'molette',
+        sens: 1,
+        px: 5000,
+        glisse: 'mat-card',
+        neuf: true,
+    },
+    {
+        geste: 'direct-tuiles-programmes-molette-remontee',
+        ligne: 74,
+        sur: 'app-grid-list',
+        attendre: 'app-grid-list .channel-tile-live-dot',
+        par: 'molette',
+        sens: -1,
+        px: 5000,
+        glisse: 'mat-card',
+        neuf: true,
     },
     {
         va: '.category-item:not(.category-item--selected)',
@@ -254,6 +278,26 @@ const SUITE = [
     {
         va: '[data-test-id="xtream-epg-guide"]',
         jusqua: 'app-epg-guide .epg-guide-row__block',
+        neuf: true,
+    },
+    {
+        geste: 'guide-molette-descente',
+        ligne: 85,
+        sur: 'app-epg-guide .epg-guide__viewport',
+        par: 'molette',
+        sens: 1,
+        px: 6000,
+        glisse: 'app-epg-guide-row',
+        neuf: true,
+    },
+    {
+        geste: 'guide-molette-remontee',
+        ligne: 85,
+        sur: 'app-epg-guide .epg-guide__viewport',
+        par: 'molette',
+        sens: -1,
+        px: 6000,
+        glisse: 'app-epg-guide-row',
         neuf: true,
     },
     {
@@ -505,6 +549,18 @@ function gesteDansLaPage({
         } else element.click();
         requestAnimationFrame(tour);
     });
+}
+
+/** La molette se tourne pour de vrai, depuis ici ; tout autre geste se joue dans la page. */
+async function jouer(page, e) {
+    if (e.attendre)
+        await page
+            .locator(e.attendre)
+            .first()
+            .waitFor({ state: 'visible', timeout: 20000 });
+    return e.par === 'molette'
+        ? require('./measure-listes.cjs').glisser(page, e)
+        : page.evaluate(gesteDansLaPage, e);
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -819,7 +875,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 );
                 await pause(1200);
             }
-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+            const r = await jouer(page, e).catch((x) => ({
                 ecran: e.geste,
                 erreur: String(x.message).split('\n')[0].slice(0, 200),
             }));
@@ -847,7 +903,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
 }
 
-module.exports = { SUITE, GESTES, gesteDansLaPage, listeNouveautes };
+module.exports = { SUITE, GESTES, gesteDansLaPage, jouer, listeNouveautes };
 
 if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);

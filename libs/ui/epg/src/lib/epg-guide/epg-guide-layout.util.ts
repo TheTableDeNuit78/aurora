@@ -235,35 +235,6 @@ export function guideBlocksNear(
 }
 
 /**
- * How far on each side of the visible lane's start a programme already holds
- * its words (`guideBlocksAtStart`): the browser shows a scroll one frame before
- * the page hears of it. The scrollbar dragged by 14 px moves the guide by 134.
- */
-export const EPG_GUIDE_HOLD_REACH_PX = 240;
-
-/**
- * 5-GUIDE-MOLETTE-PAS-MESUREE-F4 — the programmes at the visible lane's start,
- * by key: the only ones whose words the channel column can cover, so the only
- * ones that hold them beside it. The browser gives each held box a layer of its
- * own: held by every programme, they cost the wheel frames. None while the lane
- * is not measured (`visibleEndPx` 0): nothing is shown yet.
- */
-export function guideBlocksAtStart(
-    blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
-    visibleStartPx: number,
-    visibleEndPx: number
-): readonly string[] {
-    if (visibleEndPx <= 0) return [];
-    return blocks
-        .filter(
-            ({ leftPx, widthPx }) =>
-                leftPx < visibleStartPx + EPG_GUIDE_HOLD_REACH_PX &&
-                leftPx + widthPx > visibleStartPx - EPG_GUIDE_HOLD_REACH_PX
-        )
-        .map(({ key }) => key);
-}
-
-/**
  * The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programmes
  * drawn across the visible lane's right edge, by key. None while the lane is
  * not measured (`visibleEndPx` 0).

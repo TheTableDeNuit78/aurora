@@ -291,20 +291,6 @@ function wholeProgramme(page: Page) {
     });
 }
 
-/**
- * How many of the programmes drawn hold their words, every row counted
- * (5-GUIDE-MOLETTE-PAS-MESUREE-F4): each is a layer of its own at the wheel.
- */
-function wordsHeld(page: Page): Promise<{ held: number; drawn: number }> {
-    return page.evaluate(() => {
-        const words = [...document.querySelectorAll('.epg-guide-row__words')];
-        const held = words.filter(
-            (box) => getComputedStyle(box).position === 'sticky'
-        );
-        return { held: held.length, drawn: words.length };
-    });
-}
-
 /** The guide open on the synthetic portal's category, its programmes drawn. */
 async function openGuide(
     page: Page,
@@ -546,9 +532,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says Â« â€
                     .toBe(12);
                 const look = await lookOf(page, chosen.row, chosen.title);
                 expect(look.block.left, density).toBeLessThan(look.column);
-                const words = await wordsHeld(page);
-                expect(words.held, density).toBeGreaterThan(0);
-                expect(words.held, density).toBeLessThan(words.drawn);
                 expect(look.title.right, density).toBeLessThanOrEqual(
                     look.block.right
                 );

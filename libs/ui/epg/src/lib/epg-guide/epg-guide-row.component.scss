@@ -336,12 +336,15 @@ $faint: var(--app-faint-color, #{$text-tertiary});
 // the column and the chip cuts them. An ellipsis there, following the scroll
 // (a view timeline), cost ×10 style and ×6 layout per frame in the app.
 .epg-guide-row__words {
+    position: sticky;
+    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
     align-self: flex-start;
     display: flex;
     flex-direction: column;
     min-width: 0;
     max-width: 100%;
     margin-right: -100%;
+    container-type: scroll-state;
 
     // Compact rows centre the words (`justify-content: center`): the same
     // margin on both sides keeps them in the middle.
@@ -352,15 +355,6 @@ $faint: var(--app-faint-color, #{$text-tertiary});
         gap: 8px;
         margin-left: -100%;
     }
-}
-
-// Held only where the column can cover them (`guideBlocksAtStart`): each
-// sticky box is a layer of its own, and one per programme, in every row, cost
-// the wheel frames (5-GUIDE-MOLETTE-PAS-MESUREE-F4).
-.epg-guide-row__block.is-at-start .epg-guide-row__words {
-    position: sticky;
-    left: calc(var(--epg-guide-channel-col, 186px) + 12px);
-    container-type: scroll-state;
 }
 
 // The replay button of a past programme stands at the chip's end: the words

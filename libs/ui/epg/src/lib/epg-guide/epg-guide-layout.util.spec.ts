@@ -8,8 +8,6 @@ import {
     EPG_GUIDE_SPANS,
     EPG_GUIDE_ZOOM_DEFAULT,
     EPG_GUIDE_ZOOM_MIN,
-    EPG_GUIDE_HOLD_REACH_PX,
-    guideBlocksAtStart,
     guideBlocksCutRight,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
@@ -253,25 +251,6 @@ describe('guideBlocksCutRight', () => {
 
     it('names none while the lane is not measured', () => {
         expect(guideBlocksCutRight(row, 0)).toEqual([]);
-    });
-
-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: a layer for each programme that holds
-    // its words; only those the channel column can cover do.
-    it('names those at the visible start, a scroll of one frame ahead on both sides', () => {
-        const reach = EPG_GUIDE_HOLD_REACH_PX;
-        const day = [
-            block('gone', 0, 1000 - reach),
-            block('just gone', 1000 - reach, reach - 20),
-            block('across', 1000 - 10, 200),
-            block('comes next', 1000 + reach - 1, 300),
-            block('further', 1000 + reach, 300),
-        ];
-        expect(guideBlocksAtStart(day, 1000, 2000)).toEqual([
-            'just gone',
-            'across',
-            'comes next',
-        ]);
-        expect(guideBlocksAtStart(day, 1000, 0)).toEqual([]);
     });
 });
 
