@@ -1,36 +1,39 @@
 {
- "source": "f9759b7a525c598d7140f6fa63b4809dc2fcd3c9",
+ "source": "33462429209b15b01258a001cd3771a9a82097a3",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "guide-diag-ecran.json"
+  "main-window-first-show.spec.ts",
+  "tout.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-guide-molette-a.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "guide.png"
-   ]
+   "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-guide-molette-b.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": [
-    "guide.png"
-   ]
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/depart-nuit-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
   ],
   "fausses": [],
   "formes": []
