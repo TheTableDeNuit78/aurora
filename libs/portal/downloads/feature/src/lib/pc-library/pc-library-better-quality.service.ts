@@ -22,6 +22,7 @@ import {
     type PcLibraryBetter,
     pcLibraryCopies,
     type PcLibraryCopy,
+    pcLibraryFilmName,
     pcLibraryKeptLines,
     pcLibraryWanted,
     type PcLibraryWanted,
@@ -68,9 +69,16 @@ export class PcLibraryBetterQualityService {
     private readonly library = inject(PcLibraryService);
     private readonly tmdb = inject(PcLibraryTmdbService);
     private readonly isHidden = injectPcLibraryHiddenFilms();
-    private readonly films = computed(
-        () => pcLibraryTitles(this.library.contents()?.files ?? []).films
-    );
+    /** Named once: TMDB answers film after film, and `kept` starts again. */
+    private readonly films = computed(() => {
+        const files = this.library.contents()?.files ?? [];
+        return new Map(
+            pcLibraryTitles(files).films.map((film) => [
+                film,
+                pcLibraryFilmName(film),
+            ])
+        );
+    });
     /** Only what TMDB already told: none is asked for it. */
     private readonly kept = computed(() =>
         pcLibraryKeptLines(this.films(), (film) =>

@@ -132,11 +132,21 @@ describe('PortalDetailShellComponent', () => {
     });
 
     // DEFAUT-TEL-FICHE-LISERE-VIOLET: on a phone, a page reloaded on its sheet
-    // drew the ring around it until the first touch.
+    // drew the ring around it until the first touch, and kept it when that
+    // touch came while the sheet still waited for its data.
     it.each([
-        { opened: 'by a page load, nothing touched', touched: false },
-        { opened: 'by a key', touched: true },
-    ])('rings a sheet opened $opened: $touched', async ({ touched }) => {
+        { opened: 'by a page load, nothing touched', input: null, ring: false },
+        {
+            opened: 'by a page load, touched while it waited',
+            input: new Event('touchstart'),
+            ring: false,
+        },
+        {
+            opened: 'by a key',
+            input: new KeyboardEvent('keydown', { key: 'Enter' }),
+            ring: true,
+        },
+    ])('rings a sheet opened $opened: $ring', async ({ input, ring }) => {
         fixture.destroy();
         const matches = Element.prototype.matches;
         const spy = jest
@@ -146,10 +156,7 @@ describe('PortalDetailShellComponent', () => {
                     ? this === document.activeElement
                     : matches.call(this, selector);
             });
-        Object.defineProperty(navigator, 'userActivation', {
-            configurable: true,
-            value: { hasBeenActive: touched },
-        });
+        if (input) document.dispatchEvent(input);
         try {
             fixture = TestBed.createComponent(HostComponent);
             fixture.detectChanges();
@@ -157,10 +164,9 @@ describe('PortalDetailShellComponent', () => {
             const shell = requiredQuery('app-portal-detail-shell');
             expect(document.activeElement).toBe(shell);
             expect(shell.classList.contains('shell-host--pointer-focus')).toBe(
-                !touched
+                !ring
             );
         } finally {
-            Reflect.deleteProperty(navigator, 'userActivation');
             spy.mockRestore();
         }
     });
@@ -174,6 +180,8 @@ describe('PortalDetailShellComponent', () => {
             shell.dispatchEvent(new MouseEvent('pointerdown', { button }));
             fixture.detectChanges();
         };
+        // Tab lands on it (the page load's own focus draws no ring).
+        shell.dispatchEvent(new FocusEvent('focus'));
 
         requiredQuery('.play-btn').focus();
         pressPointer(0);

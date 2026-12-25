@@ -1,0 +1,12 @@
+diff --git a/apps/xtream-mock-server/src/app/generators/marketing.generator.ts b/apps/xtream-mock-server/src/app/generators/marketing.generator.ts
+--- a/apps/xtream-mock-server/src/app/generators/marketing.generator.ts
++++ b/apps/xtream-mock-server/src/app/generators/marketing.generator.ts
+@@ -935,7 +935,7 @@
+ ): RawEpgListing[] {
+     const now = Math.floor(Date.now() / 1000);
+     const slotSeconds = 30 * 60;
+-    const roundedNow = now - (now % (slotSeconds / 2));
++    const roundedNow = now + 3 - slotSeconds;
+     const channelId = stream.epg_channel_id;
+ 
+     return Array.from({ length: 8 }, (_, index) => {

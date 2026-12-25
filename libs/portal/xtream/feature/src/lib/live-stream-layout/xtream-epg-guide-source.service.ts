@@ -39,7 +39,10 @@ import {
     searchXtreamGuide,
     type XtreamGuideSearch,
 } from './xtream-guide-programme-search';
-import { xtreamGuideRows } from './xtream-guide-scope-rows';
+import {
+    injectXtreamGuideListed,
+    xtreamGuideRows,
+} from './xtream-guide-scope-rows';
 import {
     injectXtreamGuideSchedules,
     scheduleKey,
@@ -122,6 +125,11 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             liveChannelShownName
         )
     );
+    /**
+     * What the guide lists and searches: not the channels he hid (C704 A).
+     * `items` keeps them, for the one that plays and for his favorites.
+     */
+    private readonly listedItems = injectXtreamGuideListed(this.items);
 
     private readonly favorites = injectXtreamGuideFavorites(
         this.session,
@@ -179,6 +187,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
 
     private readonly liveRows = xtreamGuideRows(
         this.scopeId,
+        this.listedItems,
         this.items,
         this.favorites,
         this.store
@@ -425,7 +434,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
             ),
             scoped: this.scopedItems(),
             looksAtAll: this.scopeId() === ALL,
-            items: this.items(),
+            items: this.listedItems(),
             lines: this.store.liveLines(),
             reader: this.schedules.reader(signal),
             hitOf: (channel, program) => ({

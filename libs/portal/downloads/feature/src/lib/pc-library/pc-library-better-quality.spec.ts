@@ -284,14 +284,28 @@ describe('PcLibraryBetterQualityService', () => {
         const offer = async () =>
             (await service.offer(its))?.match.xtreamId ?? null;
 
-        // Kept in 4K in « Mes fichiers », that he has not opened yet.
-        disk.set([film([3840, 1600], 'Dune 2021').file]);
-        pages = { 'Dune 2021': TMDB };
+        const keptIn4K = (
+            title: string,
+            year: number,
+            page?: PcLibraryTmdb
+        ) => {
+            pages = page ? { [title]: page } : {};
+            disk.set([{ ...film([3840, 1600], title).file, year }]);
+        };
+        // In « Mes fichiers », that he has not opened yet: TMDB has not named
+        // that file, whose year may be one apart.
+        keptIn4K('Dune', 2020);
         read.set(false);
         expect(await offer()).toBeNull();
         expect(load).toHaveBeenCalledTimes(1);
-        disk.set([]);
-        // Announced in 4K, and what he has is that very file, in 576p.
+        // Named since: its number tells, whatever its name.
+        keptIn4K('Dune.p1', 2019, TMDB);
+        expect(await offer()).toBeNull();
+        // Another film of that name: announced in 4K, the copy he has is that
+        // very file, in 576p.
+        keptIn4K('Dune', 1984);
+        expect(await offer()).toBe(2);
+        keptIn4K('Dune', 2021, { title: 'Dune', tmdbId: 841 });
         expect(await offer()).toBe(2);
         expect(asked()).toEqual([2]);
         expect(load).toHaveBeenCalledTimes(1);
