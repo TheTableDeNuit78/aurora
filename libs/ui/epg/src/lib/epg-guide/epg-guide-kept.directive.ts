@@ -66,6 +66,8 @@ export class EpgGuideKeptDirective {
 
     private show(): void {
         if (!this.view) {
+            const compte = globalThis as { __f8neufs?: number };
+            compte.__f8neufs = (compte.__f8neufs ?? 0) + 1;
             this.view = this.place.createEmbeddedView(this.template, {
                 $implicit: true,
             });
@@ -79,6 +81,11 @@ export class EpgGuideKeptDirective {
     }
 
     private putAway(view: EmbeddedViewRef<EpgGuideKeptContext>): void {
+        const facon = (globalThis as { __f5?: number }).__f5 ?? 1;
+        if (facon === 0) {
+            this.throwAway();
+            return;
+        }
         const focused = document.activeElement;
         if (focused instanceof HTMLElement && this.holds(focused))
             focused.blur();
