@@ -1,9 +1,9 @@
 {
- "source": "312ea31b9a2afbb5766842c535d8f51d278b0a10",
+ "source": "446fb9a3d8b9d4e4e8b822008b0379bec8b80e3b",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs",
-  "fausses.cjs"
+  "engine-ceiling.test.mjs",
+  "fausses-moteur.cjs"
  ],
  "base": "8c08cf1a0148f1d8b62ad99bff776f3dafa3629a",
  "copie": null,
@@ -11,62 +11,60 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "tools/aurora-speed/engine-ceiling.test.mjs"
   ],
   "fausses": [
    {
-    "id": "chrono-programme-1",
+    "id": "plafonds-moteur-1",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/engine-ceiling.test.mjs"
     ],
-    "tombe": "the launch has no step",
-    "dit": "le temps du programme n’est pas ajouté"
+    "tombe": "each shipped ceiling says its measure, and the old way falls on it",
+    "dit": "les sources du guide : un plafond que l'ancien code passerait"
    },
    {
-    "id": "chrono-programme-2",
+    "id": "plafonds-moteur-2",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/engine-ceiling.test.mjs"
     ],
-    "tombe": "the launch has no step",
-    "dit": "un passage sans le temps du programme se juge sur celui de la page"
+    "tombe": "each shipped ceiling says its measure, and the old way falls on it",
+    "dit": "la liste, le disque endormi : un plafond que l'ancien code passerait"
    },
    {
-    "id": "chrono-programme-3",
+    "id": "plafonds-moteur-3",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/engine-ceiling.test.mjs"
     ],
-    "tombe": "the launch has no step",
-    "dit": "le juge ne lit plus d’où part le temps"
+    "tombe": "each shipped ceiling says its measure, and the old way falls on it",
+    "dit": "le moteur figé par le disque : un plafond que l'ancien code passerait"
    },
    {
-    "id": "chrono-programme-4",
+    "id": "plafonds-moteur-4",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/engine-ceiling.test.mjs"
     ],
-    "tombe": "every ceilings file",
-    "dit": "le départ de l’intro repart de la page"
+    "tombe": "each shipped ceiling says its measure, and the old way falls on it",
+    "dit": "les réglages ouverts : un plafond que l'ancien code passerait"
    },
    {
-    "id": "chrono-programme-5",
+    "id": "plafonds-moteur-5",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/engine-ceiling.test.mjs"
     ],
-    "tombe": "every ceilings file",
-    "dit": "un départ que le juge ne connaît pas"
+    "tombe": "each shipped ceiling says its measure, and the old way falls on it",
+    "dit": "le script d’avant la page : un plafond que l'ancien code passerait"
    },
    {
-    "id": "chrono-programme-6",
+    "id": "plafonds-moteur-6",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "tools/aurora-speed/engine-ceiling.test.mjs"
     ],
-    "tombe": "today's ceilings are the ones posed then",
-    "dit": "l’Accueil repart de la page, avec le plafond compté depuis le programme"
+    "tombe": "each shipped ceiling says its measure, and the old way falls on it",
+    "dit": "un plafond posé sous sa propre mesure"
    }
   ],
   "formes": [
-   "tools/aurora-speed/ceilings-f1.json",
-   "tools/aurora-speed/check-speed-locks.mjs",
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "tools/aurora-speed/engine-ceilings-f5.json"
   ]
  }
 }

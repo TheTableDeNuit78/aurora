@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/engine-ceilings-f5.json b/tools/aurora-speed/engine-ceilings-f5.json
+index 455f8cb99..34f51e4e2 100644
+--- a/tools/aurora-speed/engine-ceilings-f5.json
++++ b/tools/aurora-speed/engine-ceilings-f5.json
+@@ -109,7 +109,7 @@
+         {
+             "nom": "5-TELECHARGEMENTS-DISQUE-LENT-F4 la liste de 100 films téléchargés, leur disque endormi (dont les 200 ms laissées au disque)",
+             "geste": "liste-disque-endormi",
+-            "max": 237,
++            "max": 1009,
+             "mesure": 203.5,
+             "avant": 1008.8,
+             "commit": "5-TELECHARGEMENTS-DISQUE-LENT-F4 (download-file-availability.ts)",

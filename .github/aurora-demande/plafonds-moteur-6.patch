@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/engine-ceilings-f5.json b/tools/aurora-speed/engine-ceilings-f5.json
+index 455f8cb99..26d6d8b34 100644
+--- a/tools/aurora-speed/engine-ceilings-f5.json
++++ b/tools/aurora-speed/engine-ceilings-f5.json
+@@ -99,7 +99,7 @@
+         {
+             "nom": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 de quels guides ce PC garde quelque chose, demandé dix fois, 144 000 émissions",
+             "geste": "sources-du-guide",
+-            "max": 23,
++            "max": 2,
+             "mesure": 2.5,
+             "avant": 71.8,
+             "commit": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 (epg-source-urls.operations.ts)",
