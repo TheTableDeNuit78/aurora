@@ -155,7 +155,61 @@ const versLAccueil = (cle, vu) => [
     },
 ];
 
+/** Un réglage changé, pas enregistré : la carte de l'épisode suivant, dans Lecture. */
+const CHANGE = [
+    { va: T('bar-settings'), jusqua: T('settings-page-header') },
+    {
+        va: T('settings-section-playback'),
+        defiler: true,
+        jusqua: T('web-player-shared-controls-setting'),
+    },
+    {
+        va: `${T('player-up-next-card-toggle')} [role="switch"], ${T('player-up-next-card-toggle')}[role="switch"]`,
+        defiler: true,
+        jusqua: T('save-settings'),
+    },
+];
 const suites = {
+    // Partir des Réglages : sans rien changer, puis en répondant « Ne pas enregistrer » (la 8).
+    reglages: {
+        compte: 'performance',
+        etapes: [
+            { prepare: (page) => page.waitForTimeout(4000) },
+            { va: T('bar-settings'), jusqua: T('settings-page-header') },
+            {
+                geste: 'reglages-quitter',
+                ligne: 16,
+                sur: T('bar-brand'),
+                vu: ACCUEIL,
+                sousLeBord: true,
+            },
+            { prepare: (page) => page.waitForTimeout(1500) },
+            ...CHANGE,
+            {
+                geste: 'reglages-quitter-question',
+                ligne: 16,
+                sur: T('bar-brand'),
+                vu: T('unsaved-dialog-discard'),
+            },
+            {
+                geste: 'reglages-quitter-sans-garder',
+                ligne: 16,
+                sur: T('unsaved-dialog-discard'),
+                parti: 'mat-dialog-container',
+            },
+            { prepare: (page) => page.waitForTimeout(1500) },
+            ...CHANGE,
+            { va: T('bar-brand'), jusqua: T('unsaved-dialog-discard') },
+            {
+                geste: 'reglages-sans-garder-accueil',
+                ligne: 16,
+                sur: T('unsaved-dialog-discard'),
+                vu: ACCUEIL,
+                sousLeBord: true,
+            },
+            { prepare: (page) => page.waitForTimeout(1500) },
+        ],
+    },
     // Revenir à l'Accueil depuis chaque page (la 5) ; Séries depuis l'Accueil.
     accueil: {
         compte: 'performance',

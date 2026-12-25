@@ -1,5 +1,5 @@
 {
- "source": "48fc89ebdc5f0e61959841bd1220437c3b365bf6",
+ "source": "22e3b70da93295b4f5dd582fb0f0d1367ea1a1d9",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
@@ -9,28 +9,38 @@
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-reglages-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-series-ouvrir.png",
+    "ab-reglages-quitter.png",
     "ab-panne.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-reglages-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": []
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-accueil-3.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-reglages-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
    "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-reglages-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-reglages-quitter.png",
+    "ab-panne.png"
+   ]
   }
  ],
  "fausses": [],
