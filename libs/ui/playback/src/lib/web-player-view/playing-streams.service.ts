@@ -17,24 +17,21 @@ import {
 import {
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_STOPPED_MS,
+    parseAuroraElsewhereStops,
     type AuroraElsewhereStop,
 } from '@iptvnator/shared/interfaces';
 import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import { getDiagnosticHttpStatus } from '../playback-diagnostic-panel/playback-diagnostic-summary.util';
-import { DownloadsJustEndedService } from './downloads-just-ended.service';
-import { SeenThisEveningService } from './seen-this-evening.service';
 import { PlaceLosses } from './place-losses';
 import { refusedAtFirstRequest } from './refused-at-first-request';
 import {
-    pageLoadedAgain,
     readStoppedStreams,
     writeStoppedStreams,
     type StoppedStream,
 } from './stopped-streams-storage';
-import { tellPcStops } from './tell-pc-stops';
 
 /**
- * How often the streams still open are written again (C319 b): an app
+ * How often the streams still playing are written again (C319 b): an app
  * killed or crashed, with no `pagehide`, counts them as stopped at the last
  * write when it opens again — at worst 30 s of the 6 min grace lost, the
  * provider holding a stopped stream about 5 min 10 s.
@@ -60,14 +57,11 @@ export const PC_STOPS_SEND_MS = 1_000;
  * `StreamProbeService` (R4-compte-plein-faux, 30 Nov 2026). The players'
  * stops outlive the app (C319 b, `stopped-streams-storage.ts`): an Aurora
  * closed, reloaded or killed and opened again within the provider's minutes
- * still knows them for its own; the probes' stay in memory. On the PC, its
- * downloads' too (DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT).
+ * still knows them for its own; the probes' stay in memory.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayingStreamsService {
     private readonly probes = inject(StreamProbeService);
-    /** Whom this app saw on an account this evening: his others know too. */
-    readonly othersSeen = inject(SeenThisEveningService);
     private readonly playing = new Map<number, string>();
     private readonly reading = signal<readonly string[]>([]);
     private readonly withoutPlace = signal<readonly string[]>([], {
@@ -91,14 +85,12 @@ export class PlayingStreamsService {
     readonly losses = new PlaceLosses();
     /** This app's stops, the last run's included: read once, at the start. */
     private stopped: StoppedStream[] = readStoppedStreams(Date.now());
-    /** On the PC alone: his phone downloads nothing itself. */
-    private downloadEnds: DownloadsJustEndedService | null = null;
     /** One more at each stop counted (C407 D: the PC tells its server). */
     private readonly stopCount = signal(0);
     private nextId = 0;
     /** On the PC alone: gives its server its stops ({@link tellStopsNow}). */
     private sendStops: (() => Promise<void>) | null = null;
-    /** Writes the streams still open again, while there is one (C319 b). */
+    /** Writes the streams still playing again, while one plays (C319 b). */
     private rewriting: ReturnType<typeof setInterval> | null = null;
     private destroyed = false;
 
@@ -190,23 +182,12 @@ export class PlayingStreamsService {
         // 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: and the places lost, when
         // there are any — the phone's own stops from before go too, and a
         // download that starts counts none of them.
-        // DEFAUT-PARENT-COUPE-SIX-MINUTES: and whom this app saw, the same.
         const tellServer =
             typeof window === 'undefined'
                 ? undefined
                 : window.electron?.hostedServerPcStops;
         if (typeof tellServer === 'function') {
             const downloads = inject(DownloadsService);
-            // From the start: one may end before « Compte plein » is asked.
-            const ends = inject(DownloadsJustEndedService);
-            this.takeDownloadsBack(ends);
-            effect(() => {
-                if (!ends.changes()) return;
-                untracked(() => {
-                    this.save();
-                    this.keepRewriting();
-                });
-            });
             const pulling = computed(() =>
                 downloads
                     .downloads()
@@ -223,19 +204,25 @@ export class PlayingStreamsService {
                 ).slice(-AURORA_PLAYING_MAX_STOPPED);
                 const players = this.placesHeld();
                 const running = pulling();
-                const cut = await tellPcStops(tellServer, {
-                    stops,
-                    // The film playing may be the one downloading: one address.
-                    playing: [...new Set([...players, ...running])],
-                    lost: this.losses.within(
-                        AURORA_PLAYING_STOPPED_MS,
-                        Date.now()
-                    ),
-                    players: running.length ? players : undefined,
-                    seen: this.othersSeen.seenHere(),
-                });
+                const playing = [...new Set([...players, ...running])];
+                const lost = this.losses.within(
+                    AURORA_PLAYING_STOPPED_MS,
+                    Date.now()
+                );
+                // The film playing may be the one downloading: one address.
+                const cut = await (
+                    running.length
+                        ? tellServer(stops, playing, lost, players)
+                        : lost.length
+                          ? tellServer(stops, playing, lost)
+                          : playing.length
+                            ? tellServer(stops, playing)
+                            : tellServer(stops)
+                ).catch(() => undefined);
                 // Its answer: the downloads the provider cut.
-                cut.forEach(({ url, at }) => this.noteLoss(url, at));
+                parseAuroraElsewhereStops(cut).forEach(({ url, at }) =>
+                    this.noteLoss(url, at)
+                );
             };
             this.sendStops = send;
             // A place refused, lost or taken back is said too: the engine
@@ -251,7 +238,6 @@ export class PlayingStreamsService {
                 this.probes.streamsOpened();
                 heldKey();
                 pullingKey();
-                this.othersSeen.seenHere();
                 untracked(() => {
                     if (sending === null)
                         sending = setTimeout(send, PC_STOPS_SEND_MS);
@@ -273,7 +259,7 @@ export class PlayingStreamsService {
         this.playing.set(id, url);
         this.tellReading();
         this.save();
-        this.keepRewriting();
+        this.startRewriting();
         return () => {
             if (!this.playing.delete(id)) return;
             this.tellReading();
@@ -285,7 +271,7 @@ export class PlayingStreamsService {
                 this.stopped.push({ url, at: now() });
                 this.stopCount.update((count) => count + 1);
             }
-            this.keepRewriting();
+            if (!this.playing.size) this.stopRewriting();
             this.save();
         };
     }
@@ -526,67 +512,18 @@ export class PlayingStreamsService {
     }
 
     /**
-     * DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT (24 Dec 2026): a film
-     * downloaded, Aurora closed and opened again within the provider's five
-     * minutes, « Compte plein » said « un autre appareil » for his own
-     * download. Opened again, the main process knows nothing any more: the
-     * downloads of the last run are stops like the others, said to it and to
-     * his phone. The page alone loaded again, it still counts those that ended
-     * and runs the others: nothing to say twice.
-     */
-    private takeDownloadsBack(ends: DownloadsJustEndedService): void {
-        this.downloadEnds = ends;
-        const again = pageLoadedAgain();
-        if (!this.stopped.some(({ download }) => download)) return;
-        const plain = ({ url, at }: StoppedStream) => ({ url, at });
-        if (again) {
-            ends.restore(
-                this.stopped
-                    .filter(({ download }) => download === 'ended')
-                    .map(plain)
-            );
-            this.stopped = this.stopped.filter(({ download }) => !download);
-        } else {
-            this.stopped = this.stopped.map(plain);
-        }
-        this.save();
-    }
-
-    /**
-     * C319 b: the stops on disk, and each stream still open, a player's or a
-     * download's, as stopped now — what the next run must take for its own if
-     * this one ends here. Never a download that lost its place.
+     * C319 b: the stops on disk, and each stream still playing as stopped
+     * now — what the next run must take for its own if this one ends here.
      */
     private save(): void {
         const nowMs = Date.now();
         const playingAsStopped = [...this.playing]
             .filter(([id]) => this.holdsPlace(id))
             .map(([, url]) => ({ url, at: nowMs }));
-        const downloadsEnded = (
-            this.downloadEnds?.within(AURORA_PLAYING_STOPPED_MS, nowMs) ?? []
-        )
-            .filter((end) => this.losses.mayCount(end))
-            .map((end) => ({ ...end, download: 'ended' as const }));
-        const downloadsRunning = (this.downloadEnds?.runningUrls() ?? []).map(
-            (url) => ({ url, at: nowMs, download: 'running' as const })
-        );
-        writeStoppedStreams(
-            [
-                ...this.stopped,
-                ...playingAsStopped,
-                ...downloadsEnded,
-                ...downloadsRunning,
-            ],
-            nowMs
-        );
+        writeStoppedStreams([...this.stopped, ...playingAsStopped], nowMs);
     }
 
-    /** While a player reads or a download runs, and no longer. */
-    private keepRewriting(): void {
-        if (!this.playing.size && !this.downloadEnds?.runningUrls().length) {
-            this.stopRewriting();
-            return;
-        }
+    private startRewriting(): void {
         if (this.rewriting !== null || this.destroyed) return;
         this.rewriting = setInterval(() => this.save(), STILL_PLAYING_WRITE_MS);
     }

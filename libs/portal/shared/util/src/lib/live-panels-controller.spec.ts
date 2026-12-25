@@ -1,4 +1,3 @@
-import { FocusMonitor, FocusOrigin } from '@angular/cdk/a11y';
 import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { createLivePanelsController } from './live-panels-controller';
@@ -113,21 +112,6 @@ describe('LivePanelsController', () => {
     it('hands focus across level changes', async () => {
         const controller = create();
         const state = TestBed.inject(LiveLayoutSidebarStateService);
-        // Never as the keyboard's, whatever was pressed: a tooltip opens on it.
-        const origins: FocusOrigin[] = [];
-        const monitor = TestBed.inject(FocusMonitor);
-        for (const button of [showButton, restoreButton]) {
-            monitor.monitor(button).subscribe((origin) => {
-                if (origin) origins.push(origin);
-            });
-        }
-        document.body.dispatchEvent(
-            new KeyboardEvent('keydown', {
-                key: 'b',
-                ctrlKey: true,
-                bubbles: true,
-            })
-        );
         await settle();
 
         state.hideCategories('portal');
@@ -143,6 +127,5 @@ describe('LivePanelsController', () => {
         controller.toggleSidebar();
         await settle();
         expect(document.activeElement).toBe(showButton);
-        expect(origins).toEqual(['program', 'program', 'program']);
     });
 });

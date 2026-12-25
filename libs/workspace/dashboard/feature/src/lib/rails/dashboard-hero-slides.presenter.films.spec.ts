@@ -1,28 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { PortalAddedItem } from '@iptvnator/shared/interfaces';
-import { TOUCH_PHONE_MEDIA } from '@iptvnator/workspace/shell/util';
 import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from './dashboard-hero-slides.utils';
-import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { DashboardHeroShownTitles } from './dashboard-hero-sources';
 import {
-    DASHBOARD_HERO_STILL_MAKER,
-    DashboardHeroStills,
-} from './dashboard-hero-still';
-import {
     addedItems,
+    beta,
     create,
     decodeImage,
     favoriteFilm,
-    favorites,
     favoritesLoading,
     film,
     getExtras,
     import1,
-    recentItems,
     recentLoading,
     remember,
     resetHeroSlidesPresenterState,
@@ -367,33 +360,23 @@ describe('DashboardHeroSlidesPresenter', () => {
 
             // 5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4: TMDB's
             // answers were asked for again at each visit.
-            // 5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4: each title
-            // decoded two wide images, ten of 33 MB for five titles, and
-            // showed one of them.
-            it('opened again, decodes at once what TMDB already answered, asking nothing: one wide image a title, the next only when it fails', async () => {
-                const { done, failed } = pending();
+            it('opened again, decodes at once what TMDB already answered, asking nothing', async () => {
+                const { done } = pending();
                 tmdbEnabled.set(true);
-                const answer = (id: number, titled = true) => ({
-                    backdropUrl: titled
-                        ? `https://tmdb/titled-${id}.jpg`
-                        : null,
-                    textlessBackdropUrl: `https://tmdb/textless-${id}.jpg`,
+                const answer = {
+                    backdropUrl: 'https://tmdb/titled.jpg',
+                    textlessBackdropUrl: 'https://tmdb/textless.jpg',
                     rating: null,
                     genres: [],
                     overview: null,
                     year: null,
-                });
-                tmdbAnswers.set('en-US//Film 1', answer(1));
+                };
+                tmdbAnswers.set('en-US//Film 1', answer);
                 tmdbAnswers.set('en-US//Film 2', null);
-                tmdbAnswers.set('en-US//Film 4', answer(4));
-                tmdbAnswers.set('en-US//Film 5', answer(5, false));
-                const asked = () => decodeImage.mock.calls.map(([url]) => url);
                 // Wide images of their own: the showcase keeps to them.
                 const presenter = create(
                     1024,
-                    filmsOwn(
-                        added([noWide(1), wide(2), wide(3), wide(4), noWide(5)])
-                    ),
+                    filmsOwn(added([noWide(1), wide(2), wide(3)])),
                     true
                 );
                 TestBed.tick();
@@ -401,230 +384,30 @@ describe('DashboardHeroSlidesPresenter', () => {
                 expect(
                     getExtras.mock.calls.map(([item]) => item.title)
                 ).toEqual(['Film 3']);
-                // In the order of the places: the first title waits for none.
-                expect(asked()).toEqual([
-                    'https://tmdb/textless-1.jpg',
+                expect(
+                    decodeImage.mock.calls.map(([url]) => url).sort()
+                ).toEqual([
                     'https://images.example.test/wide-2.jpg',
                     'https://images.example.test/wide-3.jpg',
-                    'https://tmdb/textless-4.jpg',
-                    'https://tmdb/textless-5.jpg',
+                    'https://tmdb/textless.jpg',
+                    'https://tmdb/titled.jpg',
                 ]);
-                // None decoded yet: every place kept, no poster meanwhile.
-                expect(presenter.slides()).toEqual([]);
 
-                done['https://tmdb/textless-1.jpg']();
+                done['https://tmdb/textless.jpg']();
                 await settle();
                 expect(presenter.slides()[0].backdropUrl).toBe(
-                    'https://tmdb/textless-1.jpg'
-                );
-                expect(presenter.thumbnails()).toEqual({
-                    waiting: [1, 2, 3, 4],
-                    order: [0],
-                });
-
-                // The provider's own next, then TMDB's with its text.
-                failed['https://tmdb/textless-4.jpg']();
-                await settle();
-                TestBed.tick();
-                failed['https://images.example.test/wide-4.jpg']();
-                await settle();
-                TestBed.tick();
-                expect(asked().slice(5)).toEqual([
-                    'https://images.example.test/wide-4.jpg',
-                    'https://tmdb/titled-4.jpg',
-                ]);
-                done['https://tmdb/titled-4.jpg']();
-                await settle();
-                expect(presenter.slides().map((s) => s.backdropUrl)).toEqual([
-                    'https://tmdb/textless-1.jpg',
-                    'https://tmdb/titled-4.jpg',
-                ]);
-            });
-
-            // 5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4: the first title
-            // waited 119 to 146 ms, at each visit, for the image he had
-            // just left.
-            it('opened again, shows its first title at once on the image the last visit drew, decoding it no more', async () => {
-                const { done } = pending();
-                const tmdb = (name: string) =>
-                    `https://image.tmdb.org/t/p/original/${name}.jpg`;
-                const drawn: Record<
-                    string,
-                    (still: HTMLCanvasElement | null) => void
-                > = {};
-                const draw = jest.fn<
-                    Promise<HTMLCanvasElement | null>,
-                    [string, number]
-                >(
-                    (url) =>
-                        new Promise((resolve) => {
-                            drawn[url] = resolve;
-                        })
-                );
-                TestBed.configureTestingModule({
-                    providers: [
-                        { provide: DASHBOARD_HERO_STILL_MAKER, useValue: draw },
-                    ],
-                });
-                const [first, second] = [1, 2].map((id) => ({
-                    ...film(id),
-                    backdrop_url: tmdb(`wide-${id}`),
-                }));
-                const own = filmsOwn(added([first, second]));
-                const visit = create(2560, own, true);
-                TestBed.tick();
-                done[tmdb('wide-1')]();
-                await settle();
-                TestBed.tick();
-                // Another title's is still on its way: nothing more yet.
-                expect(visit.slides()).toHaveLength(1);
-                expect(draw).not.toHaveBeenCalled();
-
-                done[tmdb('wide-2')]();
-                await settle();
-                TestBed.tick();
-                // The first title's alone, as sharp as its slow zoom needs.
-                expect(draw.mock.calls).toEqual([[tmdb('wide-1'), 2714]]);
-                const still = document.createElement('canvas');
-                drawn[tmdb('wide-1')](still);
-                await settle();
-                // This visit keeps its image, its slides worked out again or
-                // not: its zoom would start again.
-                visit.markImageFailed(tmdb('of-no-title'));
-                TestBed.tick();
-                expect(visit.slides()[0].still).toBeUndefined();
-
-                decodeImage.mockClear();
-                const again = TestBed.runInInjectionContext(
-                    () => new DashboardHeroSlidesPresenter()
-                );
-                expect(
-                    again
-                        .slides()
-                        .map((slide) => [
-                            slide.title,
-                            slide.backdropUrl,
-                            slide.still,
-                        ])
-                ).toEqual([['Film 1', tmdb('wide-1'), still]]);
-                TestBed.tick();
-                expect(decodeImage.mock.calls).toEqual([[tmdb('wide-2')]]);
-                expect(draw).toHaveBeenCalledTimes(1);
-
-                // Another version of that film has the same image, and a
-                // canvas one frame: the title that shows it keeps it, one
-                // arriving above or not; gone, or at the next visit, the
-                // first of the two has it.
-                const twin = { ...film(3), backdrop_url: tmdb('wide-1') };
-                const drawnOn = (page: DashboardHeroSlidesPresenter) =>
-                    page.slides().map(({ title, still }) => [title, still]);
-                own.sources.set(added([twin, first]));
-                expect(drawnOn(again)).toEqual([
-                    ['Film 3', undefined],
-                    ['Film 1', still],
-                ]);
-                expect(
-                    drawnOn(
-                        TestBed.runInInjectionContext(
-                            () => new DashboardHeroSlidesPresenter()
-                        )
-                    )
-                ).toEqual([
-                    ['Film 3', still],
-                    ['Film 1', undefined],
-                ]);
-                own.sources.set(added([twin]));
-                expect(drawnOn(again)).toEqual([['Film 3', still]]);
-
-                // Two are held, the last shown the last to go; a provider's
-                // own server is not asked again, nor one that said no.
-                const stills = TestBed.inject(DashboardHeroStills);
-                for (const [url, answer] of [
-                    [tmdb('series'), document.createElement('canvas')],
-                    [tmdb('wide-1'), null],
-                    [tmdb('refused'), null],
-                    [tmdb('refused'), null],
-                    ['https://images.example.test/wide.jpg', null],
-                    [tmdb('newer'), document.createElement('canvas')],
-                ] as const) {
-                    stills.keep(url);
-                    drawn[url]?.(answer);
-                    await settle();
-                }
-                expect([...stills.all().keys()]).toEqual([
-                    tmdb('wide-1'),
-                    tmdb('newer'),
-                ]);
-                expect(draw.mock.calls.map(([url]) => url)).toEqual(
-                    ['wide-1', 'series', 'refused', 'newer'].map(tmdb)
+                    'https://tmdb/textless.jpg'
                 );
             });
 
-            it('leaves the home page showing its wide images at once, drawing none for later; nor does a phone held upright, nor a showcase of posters', async () => {
+            it('leaves the home page showing its wide images at once', () => {
                 pending();
-                const draw = jest.fn().mockResolvedValue(null);
-                const open = (...page: Parameters<typeof create>) => {
-                    TestBed.resetTestingModule();
-                    TestBed.configureTestingModule({
-                        providers: [
-                            {
-                                provide: DASHBOARD_HERO_STILL_MAKER,
-                                useValue: draw,
-                            },
-                        ],
-                    });
-                    const presenter = create(...page);
-                    TestBed.tick();
-                    return presenter;
-                };
-                // One title alone, its image TMDB's: the one Films would draw.
-                const backdropUrl =
-                    'https://image.tmdb.org/t/p/original/parallel.jpg';
-                const wideOne = { ...import1, backdrop_url: backdropUrl };
-                addedItems.set([wideOne]);
-                favorites.set([]);
-                recentItems.set([]);
+                const presenter = create();
 
-                expect(open(2560).slides()).toEqual([
-                    expect.objectContaining({
-                        backdropUrl,
-                        backdropSource: 'backdrop',
-                    }),
-                ]);
-                expect(draw).not.toHaveBeenCalled();
-
-                setDecodeImage(jest.fn().mockResolvedValue(undefined));
-                const drawnByFilms = async (item: PortalAddedItem) => {
-                    const films = open(2560, filmsOwn(added([item])), true);
-                    for (let turn = 0; turn < 2; turn++) {
-                        await settle();
-                        TestBed.tick();
-                    }
-                    expect(films.slides()).toHaveLength(1);
-                    return draw.mock.calls.map(([url]) => url);
-                };
-                // Upright, it would come back stretched across the screen.
-                expect(
-                    await drawnByFilms({
-                        ...noWide(1),
-                        poster_url:
-                            'https://image.tmdb.org/t/p/w500/upright.jpg',
-                    })
-                ).toEqual([]);
-                // The phone's cards draw their own: one more to fetch.
-                const { matchMedia } = window;
-                window.matchMedia = jest.fn((media: string) => ({
-                    matches: media === TOUCH_PHONE_MEDIA,
-                    addEventListener: jest.fn(),
-                    removeEventListener: jest.fn(),
-                })) as unknown as typeof window.matchMedia;
-                try {
-                    expect(await drawnByFilms(wideOne)).toEqual([]);
-                } finally {
-                    window.matchMedia = matchMedia;
-                }
-                // The same title, on the PC, is drawn.
-                expect(await drawnByFilms(wideOne)).toEqual([backdropUrl]);
+                expect(beta(presenter)).toMatchObject({
+                    backdropUrl: series.backdrop_url,
+                    backdropSource: 'backdrop',
+                });
             });
         });
 

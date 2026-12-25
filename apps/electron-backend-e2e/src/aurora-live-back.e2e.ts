@@ -8,11 +8,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { readVisibleSidebarCategories } from './sidebar-categories.e2e-support';
-import {
-    configureLiveFormat,
-    expectLiveFormatPlaying,
-} from './xtream-live-format.fixture';
+import { configureLiveFormat } from './xtream-live-format.fixture';
 
 // ---------------------------------------------------------------------------
 // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le direct, je
@@ -100,88 +96,8 @@ async function expectDirectGrid(page: Page): Promise<void> {
     await expect(pill(page)).toHaveCount(0);
 }
 
-/**
- * DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 Dec 2026): a channel plays at the
- * bottom of a long list, Direct is left while the mini plays it, then comes
- * back: its list stands where it was left. It came back empty by Accueil, at
- * its first channels by Films.
- *
- * DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU (24 Dec 2026): then the other
- * category, chosen while that channel plays, opened at its end. It opens at
- * its top; the channel's own, beside the channel.
- */
-async function listKeptThroughDetours(page: Page): Promise<void> {
-    await addXtreamPortal(page, {
-        name: 'Long list account',
-        username: 'longue',
-        password: 'longue',
-    });
-    await waitForXtreamWorkspaceReady(page);
-    await page.getByTestId('bar-tab-live').click();
-    await playFirstChannel(page);
-
-    const list = page.locator('#live-channels');
-    const last = list.getByTestId('channel-item').last();
-    const top = () => list.evaluate((pane) => Math.round(pane.scrollTop));
-    await list.evaluate((pane) => pane.scrollTo({ top: pane.scrollHeight }));
-    await expect(last).toBeInViewport();
-    const channel = await last.locator('.channel-name').innerText();
-    await last.click();
-    await expectLiveFormatPlaying(page, 'html5');
-    await expect(last).toBeInViewport();
-    const left = await top();
-    expect(left).toBeGreaterThan(1_000);
-
-    const mini = page.locator('[data-testid="mini-desktop"]');
-    const enlarge = () => page.locator('[data-testid="mini-expand"]').click();
-    for (const [by, away, back] of [
-        ['accueil-agrandir', 'bar-tab-home', enlarge],
-        [
-            'accueil-onglet',
-            'bar-tab-home',
-            () => page.getByTestId('bar-tab-live').click(),
-        ],
-        ['films-agrandir', 'bar-tab-movies', enlarge],
-    ] as const) {
-        await page.getByTestId(away).click();
-        await expect(mini).toBeVisible();
-        await expect(list).toHaveCount(0);
-        await back();
-        await expect(mini).toHaveCount(0);
-        await expect(list).toBeVisible();
-        await settle(page);
-        await page.screenshot({
-            path: test.info().outputPath(`liste-chaines-${by}.png`),
-        });
-        expect(await top(), by).toBe(left);
-        await expect(last, by).toBeInViewport();
-        await expect(last.locator('.channel-name'), by).toHaveText(channel);
-    }
-
-    const category = (id: string) =>
-        page.locator(
-            `app-workspace-context-panel .category-item[data-category-id="${id}"]`
-        );
-    const [own, other] = (await readVisibleSidebarCategories(page)).filter(
-        ({ id }) => /^\d+$/u.test(id)
-    );
-    await expect(category(own.id)).toHaveAttribute('aria-current', 'true');
-    await category(other.id).click();
-    await expect(category(other.id)).toHaveAttribute('aria-current', 'true');
-    await settle(page);
-    await page.screenshot({
-        path: test.info().outputPath('liste-chaines-autre-categorie.png'),
-    });
-    expect(await top(), 'another category').toBe(0);
-    await category(own.id).click();
-    await expect(category(own.id)).toHaveAttribute('aria-current', 'true');
-    await settle(page);
-    await expect(last.locator('.channel-name')).toHaveText(channel);
-    await expect(last).toBeInViewport();
-}
-
 test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () => {
-    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid; a long list of channels left and opened again: where it was left, another category at its top", async ({
+    test("a channel playing in Direct: the first « précédent » gives the grid back, the next one goes to Séries; Accueil → Comptes, then « précédent »: Accueil again; a channel that will not load: « précédent » leaves the player's error for the grid", async ({
         dataDir,
         request,
     }) => {
@@ -300,8 +216,6 @@ test.describe('Aurora: « précédent » takes one step at a time (S2-3a)', () =
             await expect(error).toBeVisible({ timeout: 60_000 });
             await page.keyboard.press(backChord);
             await expectDirectGrid(page);
-
-            await listKeptThroughDetours(page);
         } finally {
             await closeElectronApp(app);
         }

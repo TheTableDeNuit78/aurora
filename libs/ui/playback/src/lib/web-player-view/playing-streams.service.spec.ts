@@ -10,7 +10,6 @@ import {
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_STOPPED_MS,
 } from '@iptvnator/shared/interfaces';
-import { DownloadsJustEndedService } from './downloads-just-ended.service';
 import {
     notePlayingStream,
     PC_STOPS_SEND_MS,
@@ -19,12 +18,8 @@ import {
 
 // C319 b: the service keeps its stops on disk; each test starts and ends
 // with an empty store, or one would read another's stops.
-const forget = () => {
-    localStorage.clear();
-    sessionStorage.clear();
-};
-beforeEach(forget);
-afterEach(forget);
+beforeEach(() => localStorage.clear());
+afterEach(() => localStorage.clear());
 
 describe('PlayingStreamsService (compte plein)', () => {
     it('lists the streams read now, and keeps each stop for the given time', () => {
@@ -786,9 +781,8 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
     let opened: { url: string; at: number }[];
     let streamsOpened: WritableSignal<number>;
     let downloads: WritableSignal<
-        { id: number; url: string; status: string; progress?: number }[]
+        { url: string; status: string; progress?: number }[]
     >;
-    let firstList: ReturnType<typeof downloads> | null;
     const start = () => {
         TestBed.configureTestingModule({
             providers: [
@@ -803,10 +797,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
                             ),
                     },
                 },
-                {
-                    provide: DownloadsService,
-                    useValue: { downloads, firstList },
-                },
+                { provide: DownloadsService, useValue: { downloads } },
             ],
         });
         const streams = TestBed.inject(PlayingStreamsService);
@@ -824,7 +815,6 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         opened = [];
         streamsOpened = signal(0);
         downloads = signal([]);
-        firstList = null;
     });
     afterEach(() => {
         TestBed.resetTestingModule();
@@ -1022,28 +1012,6 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
             jest.advanceTimersByTime(PC_STOPS_SEND_MS);
             expect(send.mock.lastCall?.slice(1)).toEqual(said);
         }
-        // Whom this app saw on the account, for its phone: said at once, its
-        // players apart only while a download runs.
-        streams.othersSeen.note({ username: 'u' });
-        const seen = [{ username: 'u', at: Date.now() }];
-        TestBed.tick();
-        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
-        expect(send.mock.lastCall?.slice(1)).toEqual([
-            [FILM],
-            lost,
-            undefined,
-            seen,
-        ]);
-        const pulled = 'http://x/movie/u/p/5.mkv';
-        downloads.set([{ id: 5, url: pulled, status: 'downloading' }]);
-        TestBed.tick();
-        jest.advanceTimersByTime(PC_STOPS_SEND_MS);
-        expect(send.mock.lastCall?.slice(1)).toEqual([
-            [FILM, pulled],
-            lost,
-            [FILM],
-            seen,
-        ]);
     });
 
     it('gives its downloads running with what its players read, each address once — none queued, paused or done, their progress waking nothing (4-IDEE-13 téléchargements)', () => {
@@ -1053,13 +1021,13 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
 
         const pulled = 'http://x/movie/u/p/5.mkv';
         const others = [
-            { id: 6, url: 'http://x/movie/u/p/6.mkv', status: 'queued' },
-            { id: 7, url: 'http://x/movie/u/p/7.mkv', status: 'paused' },
-            { id: 8, url: 'http://x/movie/u/p/8.mkv', status: 'completed' },
-            { id: 9, url: 'http://x/movie/u/p/9.mkv', status: 'failed' },
+            { url: 'http://x/movie/u/p/6.mkv', status: 'queued' },
+            { url: 'http://x/movie/u/p/7.mkv', status: 'paused' },
+            { url: 'http://x/movie/u/p/8.mkv', status: 'completed' },
+            { url: 'http://x/movie/u/p/9.mkv', status: 'failed' },
         ];
         downloads.set([
-            { id: 5, url: pulled, status: 'downloading', progress: 1 },
+            { url: pulled, status: 'downloading', progress: 1 },
             ...others,
         ]);
         TestBed.tick();
@@ -1070,7 +1038,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
 
         // Its progress: a new list, the same addresses — nothing sent.
         downloads.set([
-            { id: 5, url: pulled, status: 'downloading', progress: 2 },
+            { url: pulled, status: 'downloading', progress: 2 },
             ...others,
         ]);
         TestBed.tick();
@@ -1088,7 +1056,7 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
         // The players stopped, the download done: the stops alone.
         stopPulled();
         stopFilm();
-        downloads.set([{ id: 5, url: pulled, status: 'completed' }, ...others]);
+        downloads.set([{ url: pulled, status: 'completed' }, ...others]);
         TestBed.tick();
         jest.advanceTimersByTime(PC_STOPS_SEND_MS);
         const at = T + 8 * PC_STOPS_SEND_MS;
@@ -1099,158 +1067,10 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
             ],
         ]);
         expect(send).toHaveBeenCalledTimes(4);
-        // Its end known since, though nothing had asked for it yet
-        // (DEFAUT-COMPTE-PLEIN-APRES-TELECHARGEMENT).
-        expect(
-            TestBed.inject(DownloadsJustEndedService).within(
-                AURORA_PLAYING_STOPPED_MS,
-                Date.now()
-            )
-        ).toEqual([{ url: pulled, at }]);
-    });
-
-    // DEFAUT-COMPTE-PLEIN-TELECHARGEMENT-PUIS-REOUVERT: a film downloaded,
-    // Aurora closed and opened again within the provider's five minutes: his
-    // own download was « un autre appareil ».
-    describe('its downloads, on disk for the next run', () => {
-        const DONE = 'http://x/movie/u/p/5.mkv';
-        const PULLED = 'http://x/movie/u/p/6.mkv';
-        const CUT = 'http://x/movie/u/p/7.mkv';
-        const kept = () =>
-            JSON.parse(localStorage.getItem('aurora-stopped-streams') ?? '[]');
-        const rows = (...statuses: string[]) =>
-            [DONE, PULLED, CUT].map((url, id) => ({
-                id,
-                url,
-                status: statuses[id],
-            }));
-        const become = (...statuses: string[]) => {
-            downloads.set(rows(...statuses));
-            TestBed.tick();
-        };
-        const endsKnown = () =>
-            TestBed.inject(DownloadsJustEndedService).within(
-                AURORA_PLAYING_STOPPED_MS,
-                Date.now()
-            );
-        /** Its page gone with no goodbye (killed), the next one starts. */
-        const next = () => {
-            TestBed.resetTestingModule();
-            downloads.set([]);
-            send.mockClear();
-            jest.advanceTimersByTime(60_000);
-            const streams = start();
-            jest.advanceTimersByTime(PC_STOPS_SEND_MS);
-            return streams;
-        };
-
-        it('keeps each end, and those still running every 30 s — none the provider cut, nothing once none runs', () => {
-            const streams = start();
-            become('downloading', 'downloading', 'downloading');
-            expect(kept()).toEqual(
-                [DONE, PULLED, CUT].map((url) => ({
-                    url,
-                    at: T,
-                    download: 'running',
-                }))
-            );
-
-            jest.advanceTimersByTime(1_000);
-            become('completed', 'downloading', 'queued');
-            const done = { url: DONE, at: T + 1_000, download: 'ended' };
-            expect(kept()).toEqual([
-                done,
-                { url: PULLED, at: T + 1_000, download: 'running' },
-            ]);
-            jest.advanceTimersByTime(60_000);
-            expect(kept()).toEqual([
-                done,
-                { url: PULLED, at: T + 60_000, download: 'running' },
-            ]);
-
-            // A film closed meanwhile: the download still runs, and is
-            // still written.
-            streams.begin(FILM)();
-            jest.advanceTimersByTime(30_000);
-            expect(kept()).toContainEqual({
-                url: PULLED,
-                at: T + 90_000,
-                download: 'running',
-            });
-
-            const setItem = jest.spyOn(Storage.prototype, 'setItem');
-            try {
-                become('completed', 'paused', 'queued');
-                const paused = { url: PULLED, at: Date.now() };
-                expect(kept()).toContainEqual({ ...paused, download: 'ended' });
-                setItem.mockClear();
-                jest.advanceTimersByTime(10 * 60_000);
-                expect(setItem).not.toHaveBeenCalled();
-            } finally {
-                setItem.mockRestore();
-            }
-        });
-
-        it('forgets those from before a place was lost there', () => {
-            const streams = start();
-            become('completed', 'downloading', 'downloading');
-            become('completed', 'paused', 'completed');
-            expect(kept()).toHaveLength(2);
-            streams.noteLoss(FILM);
-            expect(kept()).toEqual([]);
-        });
-
-        it('counts one that ended before the first fiche, never one done before the launch', () => {
-            firstList = rows('queued', 'completed', 'queued');
-            downloads.set(rows('completed', 'completed', 'queued'));
-            start();
-            const done = { url: DONE, at: T };
-            expect(endsKnown()).toEqual([done]);
-            expect(kept()).toEqual([{ ...done, download: 'ended' }]);
-        });
-
-        it('Aurora opened again: they are its stops, said to its server and to the phone', () => {
-            start();
-            become('downloading', 'downloading');
-            become('completed', 'downloading');
-            sessionStorage.clear();
-            const streams = next();
-            const stops = [DONE, PULLED].map((url) => ({ url, at: T }));
-            expect(send.mock.calls).toEqual([[stops]]);
-            expect(
-                streams.stoppedWithin(AURORA_PLAYING_STOPPED_MS, Date.now())
-            ).toEqual([DONE, PULLED]);
-            expect(endsKnown()).toEqual([]);
-            expect(kept()).toEqual(stops);
-        });
-
-        it('its page loaded again: those ended still count, not said twice; those running run', () => {
-            start();
-            become('downloading', 'downloading');
-            become('completed', 'downloading');
-            const streams = next();
-            const done = { url: DONE, at: T };
-            expect(send.mock.calls).toEqual([[[]]]);
-            expect(
-                streams.stoppedWithin(AURORA_PLAYING_STOPPED_MS, Date.now())
-            ).toEqual([]);
-            expect(endsKnown()).toEqual([done]);
-
-            become('completed', 'downloading');
-            become('completed', 'completed');
-            const pulled = { url: PULLED, at: Date.now() };
-            expect(endsKnown()).toEqual([done, pulled]);
-            // Aurora closed, then: the next run takes both.
-            expect(kept()).toEqual(
-                [done, pulled].map((end) => ({ ...end, download: 'ended' }))
-            );
-        });
     });
 
     it('sends nothing, and waits on no probe, on the phone or without the bridge', () => {
-        downloads.set([{ id: 1, url: PROBED, status: 'downloading' }]);
         for (const electron of [undefined, {}]) {
-            localStorage.clear();
             if (electron) host.electron = electron;
             else delete host.electron;
             const streamsOpenedRead = jest.fn(() => 0);
@@ -1261,21 +1081,11 @@ describe('PlayingStreamsService tells the PC’s server its stops (C407 D)', () 
                         provide: StreamProbeService,
                         useValue: { streamsOpened: streamsOpenedRead },
                     },
-                    { provide: DownloadsService, useValue: { downloads } },
                 ],
             });
-            const streams = TestBed.inject(PlayingStreamsService);
-            // As in the app: the list is followed before he opens a film.
-            TestBed.tick();
-            streams.begin(FILM)();
+            TestBed.inject(PlayingStreamsService).begin(FILM)();
             TestBed.tick();
             expect(jest.getTimerCount()).toBe(0);
-            // The downloads it lists are its PC's: not its own to keep.
-            expect(
-                JSON.parse(
-                    localStorage.getItem('aurora-stopped-streams') ?? '[]'
-                )
-            ).toEqual([{ url: FILM, at: T }]);
             expect(streamsOpenedRead).not.toHaveBeenCalled();
             TestBed.resetTestingModule();
         }

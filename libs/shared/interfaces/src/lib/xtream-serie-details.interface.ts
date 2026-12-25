@@ -49,8 +49,6 @@ export interface XtreamSerieInfo {
     youtube_trailer: string;
     episode_run_time: string;
     category_id: string;
-    /** The provider's own TMDB number of the show, when it gives one */
-    tmdb?: number | string;
     /** Populated by TMDB enrichment; absent in raw provider responses */
     tmdb_cast?: TmdbEnrichedCastMember[];
     /** Directors (movies) / creators (series) as clickable person chips */

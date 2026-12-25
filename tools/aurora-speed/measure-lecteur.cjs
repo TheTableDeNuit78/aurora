@@ -564,7 +564,7 @@ async function preparer(page, e) {
 async function mesurer(port, sortie, sansAnimations) {
     const base = `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}`;
     const serveur = async (extension = '') =>
-        (await fetch(`${base}/mesure?barres=1&extension=${extension}`)).json();
+        (await fetch(`${base}/mesure?extension=${extension}`)).json();
     await serveur();
     const nav = await connecter(port);
     const resultat = { port, debut: new Date().toISOString(), etapes: [] };

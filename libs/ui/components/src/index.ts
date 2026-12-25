@@ -1,13 +1,16 @@
 export * from './lib/xtream-content-selection/xtream-content-selection.component';
 export * from './lib/channel-list-container/channel-list-container.component';
 // The tiles of an M3U playlist read its channels as the list does.
-export * from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
-export * from './lib/channel-list-container/groups-view/group-channels-sort.service';
-export * from './lib/channel-list-container/channel-logo-fallback.util';
-export * from './lib/channel-list-container/channel-list-sort.util';
-export * from './lib/channel-list-container/channel-name-search';
-export * from './lib/channel-list-container/channel-list-opening';
-export * from './lib/channel-list-container/epg-enrichment.util';
+export { AllChannelsSortService } from './lib/channel-list-container/all-channels-view/all-channels-sort.service';
+export { GroupChannelsSortService } from './lib/channel-list-container/groups-view/group-channels-sort.service';
+export { resolveChannelLogo } from './lib/channel-list-container/channel-logo-fallback.util';
+export { sortPlaylistChannelItems } from './lib/channel-list-container/channel-list-sort.util';
+export {
+    prepareChannelNameSearch,
+    searchChannelsByName,
+} from './lib/channel-list-container/channel-name-search';
+export { openChannelListOnPlaying } from './lib/channel-list-container/channel-list-opening';
+export { calculateEpgProgress } from './lib/channel-list-container/epg-enrichment.util';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-details-dialog/channel-details-dialog.component';
 export * from './lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component';
@@ -34,7 +37,7 @@ export * from './lib/resizable/resizable.directive';
 export * from './lib/season-container/episode-skeleton.component';
 export * from './lib/season-container/season-container.component';
 export * from './lib/season-container/episode-view-mode';
-export * from './lib/season-container/metadata-wait.state';
+export { createCappedMetadataWait } from './lib/season-container/metadata-wait.state';
 export * from './lib/season-container/phone-upright';
 export * from './lib/season-container/season-tabs.component';
 export * from './lib/season-container/season-watch-presenter';
@@ -49,7 +52,6 @@ export * from './lib/vod-sources/vod-sources-menu.component';
 export * from './lib/watched-badge/watched-badge.component';
 
 export * from './lib/channel-scroll-focus/channel-scroll-focus.directive';
-export * from './lib/channel-scroll-focus/detour-scroll';
 export * from './lib/scroll-position/create-scroll-position-preserver';
 export * from './lib/menu-item-radio/menu-item-radio.directive';
 export * from './lib/mini-player-keep-clear/mini-player-keep-clear.directive';

@@ -7,8 +7,6 @@ import {
     AURORA_PLAYING_RENEW_MS,
     createRandomId,
     parseAuroraPlayingUrls,
-    sayOthersSeen,
-    type AuroraOthersSeen,
     type SourceServerRequest,
     type SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
@@ -23,8 +21,7 @@ import { listenForPc } from './aurora-phone-film';
  * the house says nothing more: the server forgets it after 45 s. Its name
  * lives in the interfaces (C407 D): the phone's read of its PC's stops
  * leaves its own out by it. Idea 174: and the film its player holds open,
- * which its PC may go on with (`listenForPc`). And who this phone saw on an
- * account this evening, reading or not (`aurora-others-seen.ts`).
+ * which its PC may go on with (`listenForPc`).
  */
 export { AURORA_PLAYING_DEVICE_KEY };
 
@@ -37,8 +34,6 @@ export interface AuroraPlayingReportDeps {
     playingNow: Signal<readonly string[]>;
     /** Of those, what holds no place (3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1). */
     withoutPlaceNow: Signal<readonly string[]>;
-    /** Who this phone saw itself (`SeenThisEveningService.seenHere`). */
-    seenHere: Signal<readonly AuroraOthersSeen[]>;
     /** The film its player holds open, read or not (idea 174). */
     filmNow: Signal<AuroraPlayingFilm | null>;
     injector: Injector;
@@ -75,7 +70,6 @@ interface Told {
     readonly urls: string[];
     readonly lost: string[];
     readonly film: AuroraPlayingFilm | null;
-    readonly seen: readonly AuroraOthersSeen[];
 }
 
 /** Starts telling; answers the stop. A server without the route stops it. */
@@ -91,10 +85,9 @@ export function startAuroraPlayingReport(
     let stopped = false;
     // One request at a time, in order: a stop never overtakes its start.
     let queue = Promise.resolve();
-    const tell = ({ urls, lost, film, seen }: Told) => {
+    const tell = ({ urls, lost, film }: Told) => {
         queue = queue.then(async () => {
             if (stopped || !deps.instanceId()) return;
-            const others = sayOthersSeen(seen, Date.now());
             try {
                 const response = await deps.request({
                     operation: 'playing-report',
@@ -102,7 +95,6 @@ export function startAuroraPlayingReport(
                         device,
                         urls,
                         ...(lost.length > 0 ? { lost } : {}),
-                        ...(others.length > 0 ? { seen: others } : {}),
                         ...(film ? { film } : {}),
                     },
                 });
@@ -120,12 +112,7 @@ export function startAuroraPlayingReport(
             );
             const without = deps.withoutPlaceNow();
             const lost = urls.filter((url) => without.includes(url));
-            const now: Told = {
-                urls,
-                lost,
-                film: deps.filmNow(),
-                seen: deps.seenHere(),
-            };
+            const now: Told = { urls, lost, film: deps.filmNow() };
             untracked(() => {
                 if (JSON.stringify(told) === JSON.stringify(now)) return;
                 told = now;

@@ -257,7 +257,7 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(store.selectItemsFromSelectedCategory()).toBe(before);
     });
 
-    it('shows the version chosen in another category, which a search there finds, never one it did not find', () => {
+    it('shows the version chosen in another category, never one a search did not find', () => {
         const fhd = {
             xtream_id: 10,
             category_id: '2',
@@ -270,24 +270,13 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(shown()).toEqual([1, 3, 6, 7, 10]);
         store.setCategorySearchTerm('canal+ 4k');
         expect(shown()).toEqual([8]);
-        // The line said the FHD: a word that finds it leaves it there.
         store.setCategorySearchTerm('canal');
-        expect(shown()).toEqual([10]);
+        expect(shown()).toEqual([9]);
         // That category has a single version of it, and shows the one chosen.
         store.setCategorySearchTerm('');
         store.setSelectedCategory(2);
         versions.choose(row(8));
         expect(shown()).toEqual([2, 8]);
-        // « 4k » typed there finds it, at its line's place.
-        const w9 = { xtream_id: 12, category_id: '2', title: 'FR - W9 4K' };
-        patchState(store, { liveStreams: [...channels, fhd, w9] });
-        store.setCategorySearchTerm('4k');
-        expect(shown()).toEqual([8, 12]);
-        // A line per version: the category's own, none lent.
-        store.setCategorySearchTerm('');
-        oneLinePerChannel.set(false);
-        expect(shown()).toEqual([2, 10, 12]);
-        oneLinePerChannel.set(true);
 
         // The name chosen is filed here too: this category's own row, unless
         // the other category's plays.
@@ -300,55 +289,6 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
             store.setSelectedItem(row(9));
             expect(shown()).toEqual([2, 9]);
         }
-    });
-
-    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49:
-    // « les 3 que tu as vu corrige les »): « canal 4k » typed, the FHD chosen
-    // on the line it found: that line said the 4K while the FHD played.
-    it('shows the version chosen on a line the search found, until another word is typed', () => {
-        const fhd = {
-            xtream_id: 10,
-            category_id: '2',
-            title: 'FR - CANAL+ FHD',
-        };
-        patchState(store, { liveStreams: [...channels, fhd] });
-        // The list on the left, and what ⏮ ⏭ follow: the FHD in the place of
-        // the 4K, its neighbours kept.
-        const beside = () =>
-            ids(
-                store
-                    .liveLines()
-                    .linesOf([row(1), row(8), row(3)], { searched: true })
-            );
-        store.setCategorySearchTerm('canal+ 4k');
-        expect(shown()).toEqual([8]);
-        versions.choose(fhd);
-        expect(shown()).toEqual([10]);
-        expect(beside()).toEqual([1, 10, 3]);
-
-        // It plays: its line's category opens, which empties the store's word,
-        // never the one typed.
-        store.setSelectedItem(fhd);
-        store.setSelectedCategory(1);
-        expect(beside()).toEqual([1, 10, 3]);
-        store.setCategorySearchTerm('canal+ 4k');
-        expect(shown()).toEqual([10]);
-
-        // He watches the FHD and types the word again to go to the 4K: the
-        // line says what the search finds.
-        store.setCategorySearchTerm('canal+');
-        store.setCategorySearchTerm('canal+ 4k');
-        expect(shown()).toEqual([8]);
-        // The FHD, his choice already, chosen again.
-        versions.choose(fhd);
-        expect(shown()).toEqual([10]);
-
-        // A word typed in Films is none of Direct's.
-        store.setSelectedContentType('vod');
-        store.setCategorySearchTerm('dune');
-        store.setSelectedContentType('live');
-        store.setCategorySearchTerm('canal+ 4k');
-        expect(shown()).toEqual([10]);
     });
 
     it('gives the menu its versions, the star of any of them, and the guide of the one that has it', () => {

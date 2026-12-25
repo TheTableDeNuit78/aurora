@@ -1,4 +1,4 @@
-import { getDebugNode, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NetworkStatusService } from '@iptvnator/services';
@@ -10,7 +10,6 @@ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.
 import {
     playlist,
     sampleChannel,
-    type StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { XtreamSeenQualityService } from './xtream-seen-quality.service';
@@ -275,29 +274,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         component.chooseLiveVersion({ line: fhd, row: hd });
         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
         expect(xtreamStore.setSelectedCategory.mock.calls).toEqual([[1]]);
-
-        // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
-        // found, the version picked in its line, not in the category.
-        xtreamStore.selectedItem.set(hd);
-        const panel = component['fullscreenChannelPanelTemplate']();
-        const view = panel?.createEmbeddedView({
-            searchTerm: signal('france'),
-        } as never);
-        view?.detectChanges();
-        const list: StubPortalChannelsListComponent = getDebugNode(
-            view?.rootNodes.find((node) => node instanceof HTMLElement)
-        )?.componentInstance;
-        const picked = () =>
-            localStorage.getItem('aurora-live-versions')?.includes('2 fhd');
-        Object.defineProperty(list, 'filteredChannels', {
-            value: () => [tf1, picked() ? fhd : hd],
-        });
-        list.versionChosen.emit({ line: hd, row: fhd });
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(fhd.xtream_id)
-        );
-        expect(zapped()).toEqual([tf1, fhd]);
-        view?.destroy();
         localStorage.removeItem('aurora-live-versions');
         xtreamStore.liveLines.mockImplementation(() => eachRowItsLine());
     });

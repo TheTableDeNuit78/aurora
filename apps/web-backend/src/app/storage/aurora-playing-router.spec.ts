@@ -1,13 +1,10 @@
 import express from 'express';
 import {
-    AURORA_OTHERS_SEEN_MS,
     AURORA_PLAYING_MAX_STOPPED,
     AURORA_PLAYING_PATH,
     AURORA_PLAYING_STOPPED_MS,
     AURORA_PLAYING_TTL_MS,
     HOSTED_MIRROR_HEADER,
-    type AuroraOthersSeen,
-    type AuroraOthersSeenAgo,
     type AuroraPlayingState,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -182,7 +179,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
             });
         }));
 
-    it('tells the places the PC lost a moment ago, and who it saw this evening, to the phone, never to the PC (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () =>
+    it('tells the places the PC lost a moment ago to the phone, never to the PC (3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1)', () =>
         withTempStorage(async (storage) => {
             const now = Date.now();
             const app = createWebBackendApp({
@@ -195,7 +192,6 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     { url: TV, at: now - 7 * 60_000 },
                     { url: FILM, at: now - 60_000 },
                 ],
-                pcSeen: () => [{ username: 'u', at: now - 60_000 }],
             });
             await withServer(app, async (url) => {
                 const id = storage.database.instanceId;
@@ -206,11 +202,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
                             { headers: headers(id) }
                         )
                     ).json()) as AuroraPlayingState;
-                const { pcLost, stopped, othersSeen } =
-                    await readFor('phone-1');
-                expect(othersSeen).toEqual([
-                    { username: 'u', agoMs: expect.any(Number) },
-                ]);
+                const { pcLost, stopped } = await readFor('phone-1');
                 expect(pcLost?.map((loss) => loss.url)).toEqual([FILM]);
                 expect(pcLost?.[0].agoMs).toBeGreaterThanOrEqual(60_000);
                 expect(pcLost?.[0].agoMs).toBeLessThan(70_000);
@@ -635,18 +627,12 @@ describe('the phone says what it plays (T3, step 5)', () => {
 
         describe('the PC’s own stops, and what a reader leaves out (C407 D, the other way)', () => {
             let pcList: { url: string; at: number }[] = [];
-            let pcSeen: AuroraOthersSeen[] = [];
             beforeEach(() => {
                 pcList = [];
-                pcSeen = [];
             });
             const withPc = (
                 run: (
-                    tell: (
-                        device: string,
-                        urls: string[],
-                        seen?: AuroraOthersSeenAgo[]
-                    ) => Promise<Response>,
+                    tell: (device: string, urls: string[]) => Promise<Response>,
                     now: (except?: string) => Promise<AuroraPlayingState>
                 ) => Promise<void>
             ) =>
@@ -657,11 +643,7 @@ describe('the phone says what it plays (T3, step 5)', () => {
                             createAuroraPlayingRouter(
                                 storage,
                                 () => clock,
-                                () => pcList,
-                                undefined,
-                                undefined,
-                                undefined,
-                                () => pcSeen
+                                () => pcList
                             )
                         )
                         .use(storageErrorHandler(() => undefined));
@@ -669,22 +651,14 @@ describe('the phone says what it plays (T3, step 5)', () => {
                         pcApp as ReturnType<typeof createWebBackendApp>,
                         async (url) => {
                             const id = storage.database.instanceId;
-                            const tell = (
-                                device: string,
-                                urls: string[],
-                                seen?: AuroraOthersSeenAgo[]
-                            ) =>
+                            const tell = (device: string, urls: string[]) =>
                                 fetch(`${url}/v1/aurora/playing`, {
                                     method: 'PUT',
                                     headers: {
                                         'content-type': 'application/json',
                                         'x-iptvnator-instance-id': id,
                                     },
-                                    body: JSON.stringify({
-                                        device,
-                                        urls,
-                                        seen,
-                                    }),
+                                    body: JSON.stringify({ device, urls }),
                                 });
                             const now = async (except?: string) =>
                                 (await (
@@ -737,39 +711,6 @@ describe('the phone says what it plays (T3, step 5)', () => {
                     });
                     // A name no device can have leaves nothing out.
                     expect(await now('a b')).toEqual(await now());
-                }));
-
-            // DEFAUT-PARENT-COUPE-SIX-MINUTES (24 Dec 2026): somebody the PC
-            // saw was unknown to his phone, whose next start could cut them.
-            it('tells who a device saw on an account this evening to the others, three hours; the PC’s own never to the PC', () =>
-                withPc(async (tell, now) => {
-                    pcSeen = [{ username: 'pc', at: clock - 60_000 }];
-                    await tell('phone', [], [{ username: 'u', agoMs: 5_000 }]);
-                    // Older than what is known: nothing to learn from it.
-                    await tell(
-                        'phone-2',
-                        [],
-                        [{ username: 'u', agoMs: 9_000 }]
-                    );
-                    // A report that says nobody takes nobody away.
-                    await tell('phone', []);
-                    expect(await now('phone-2')).toEqual({
-                        urls: [],
-                        expiresInMs: null,
-                        othersSeen: [
-                            { username: 'pc', agoMs: 60_000 },
-                            { username: 'u', agoMs: 5_000 },
-                        ],
-                    });
-                    expect((await now('pc')).othersSeen).toEqual([
-                        { username: 'u', agoMs: 5_000 },
-                    ]);
-                    clock += AURORA_OTHERS_SEEN_MS - 5_001;
-                    expect((await now('phone')).othersSeen).toEqual([
-                        { username: 'u', agoMs: AURORA_OTHERS_SEEN_MS - 1 },
-                    ]);
-                    clock += 1;
-                    expect((await now('phone')).othersSeen).toBeUndefined();
                 }));
 
             it('forgets a PC stop six minutes after it, by the same clock', () =>

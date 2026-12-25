@@ -1,7 +1,6 @@
 import { runInNewContext } from 'node:vm';
 import { HOSTED_MIRROR_HEADER } from '@iptvnator/shared/interfaces';
 import { createHostedPcFilm, takePhoneFilm } from './hosted-pc-film';
-import { createHostedPcStops } from './hosted-pc-stops';
 
 jest.mock('electron', () => ({ ipcMain: { handle: jest.fn() } }));
 jest.mock('./database-worker-client', () => ({}));
@@ -154,44 +153,5 @@ describe('the film the PC plays, for its phone to go on with (idea 174)', () => 
         const noServer = { ...off.deps, session: () => undefined };
         expect(await takePhoneFilm(noServer, 'tel')).toBeNull();
         expect(off.fetch).not.toHaveBeenCalled();
-    });
-});
-
-describe('the PC page’s stops, for its server (C407 D, the other way)', () => {
-    it('an old server that exits after the new one is ready leaves the new one told', () => {
-        const FILM = 'http://provider.test/movie/u/p/2.mp4';
-        const stops = createHostedPcStops();
-        const oldServer = { postMessage: jest.fn() };
-        const newServer = { postMessage: jest.fn() };
-        stops.attach(oldServer);
-        stops.attach(newServer);
-        // The old one's exit comes late: it must not take the new one's place.
-        stops.detach(oldServer);
-        stops.set([{ url: FILM, at: 1 }]);
-        expect(newServer.postMessage.mock.calls).toEqual([
-            [{ pcStops: [{ url: FILM, at: 1 }] }],
-        ]);
-        expect(oldServer.postMessage).not.toHaveBeenCalled();
-    });
-
-    it('what the PC reads, said before its server, goes to it once ready (4-IDEE-13 2/2)', () => {
-        const TV = 'http://provider.test/live/u/p/1.ts';
-        const stops = createHostedPcStops();
-        const server = { postMessage: jest.fn() };
-        stops.set([], [TV]);
-        stops.attach(server);
-        // It stops reading: the message as it was before.
-        stops.set([{ url: TV, at: 5 }]);
-        expect(server.postMessage.mock.calls).toEqual([
-            [{ pcStops: [], pcPlaying: [TV] }],
-            [{ pcStops: [{ url: TV, at: 5 }] }],
-        ]);
-        // Whom it saw on an account, though nothing else is said.
-        const pcSeen = [{ username: 'u', at: 5 }];
-        const next = { postMessage: jest.fn() };
-        stops.detach(server);
-        stops.set([], [], [], undefined, pcSeen);
-        stops.attach(next);
-        expect(next.postMessage).toHaveBeenCalledWith({ pcStops: [], pcSeen });
     });
 });

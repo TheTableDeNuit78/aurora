@@ -41,7 +41,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
-import { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import {
@@ -180,13 +179,11 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         askPlace: () => this.askPlace(),
         paused: () => this.getVideoSession().pausedByHand(),
         onHeld: () => this.connectionLetGo.emit(),
-        onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
         this.engineConfig,
-        inject(HlsWorkerHandover),
-        inject(HlsListAhead)
+        inject(HlsWorkerHandover)
     );
     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
