@@ -103,6 +103,15 @@ Worker operations use the shared table contract in
 `libs/shared/database/src/lib/schema.ts`, imported by worker code through
 `@iptvnator/shared/database/schema`.
 
+The main process sets that schema up as it opens the base (`initDatabase`), and
+only when the base does not say it is whole: `schema-whole.ts` keeps a hash of
+what the base holds, of the schema's generation and of SQLite's version in
+`application_id`. A step of the setup that fails and lets the app run on calls
+`noteSchemaStepFailed()`, so the next start tries again. Work on the rows that
+every start needs goes beside the setup (`tidyHeardFrench`), never inside it; a
+data migration to run once leaves its mark in `app_state`, which raises
+`SCHEMA_GENERATION` and so runs the setup.
+
 ## Worker Architecture
 
 ### Request flow
@@ -151,12 +160,34 @@ needs the base waiting. The long reads no click asked for run in a second
 worker of the same bundle, gone once it answers
 (`services/database-worker-of-its-own.ts`): the two checks of the base
 (`DB_CHECK_OPERATIONS`), the choices of the titles to listen to and of the
-files to read, and the catalog the PC puts on its server for the phone
-(`DB_LONG_READ_OPERATIONS`). That catalog (`DB_PHONE_CATALOG`) comes back as
-text, in pieces whose memory is handed over: no row is copied, or rebuilt, in
-the main process. That second worker prepares no search and starts no deletion,
-and what it writes that the long-lived worker keeps in memory is read again
-there (`DB_RELOAD_HEARD_FRENCH`).
+files to read, the sites the logos and posters come from
+(`services/moved-pictures.ts`), the catalog the PC puts on its server for the
+phone, the titles whose French names are asked of TMDB, and the titles heard
+read back from Firebase (`DB_LONG_READ_OPERATIONS`).
+That catalog (`DB_PHONE_CATALOG`) comes back as text, in pieces whose memory is
+handed over: no row is copied, or rebuilt, in the main process.
+`DB_READ_BACK_HEARD` writes up to 100,000 rows: by short IMMEDIATE transactions
+with a pause between two, so the other connections never wait long for their
+turn. That second worker prepares no search and starts no deletion, and what it
+writes that the long-lived worker keeps in memory is read again there
+(`DB_RELOAD_HEARD_FRENCH`).
+
+« Actualiser » and the daily update of an Xtream catalog run in a worker of
+their own too (`DB_SYNC_XTREAM_CATALOG_APART`,
+`services/xtream-catalog-sync-apart.ts`): reading the provider's list, then
+every title kept, and comparing them is one go no click can cut (665 ms for
+106,522 films, 21 Dec 2026). That worker commits 1,000 rows at a time, with a
+pause between two. The long-lived one is told when it begins and when it ends
+(`DB_BEGIN_CATALOG_SYNC_APART`, `DB_END_CATALOG_SYNC_APART`), for it keeps the
+revision the lists read ahead are judged on (`workers/catalog-revision.ts`):
+none in between, a new one at the end, even after a failure. A first import
+stays in the long-lived worker (`DB_SYNC_XTREAM_CATALOG`): its single
+transaction would keep a star or a position from being saved.
+
+Two connections then write at the same time. SQLite makes a transaction that
+begins wait for its turn (`busy_timeout`), but refuses at once one that has read
+and then writes. So every transaction of a database worker begins IMMEDIATE
+(`takeWriteLockFirst`, `workers/database.worker-connection.ts`).
 
 ### Packaged worker bootstrap
 
@@ -206,7 +237,8 @@ Each enabled request gets a fresh event-loop-delay histogram and records:
 
 Histogram arming waits until the histogram has a sample; flushing waits for its
 sample count to advance after work ends. Both waits use condition-based timer
-polling. Arming permits the two poll turns that `monitorEventLoopDelay()` needs
+polling, and read the histogram once the timers of the turn have all run.
+Arming permits the two poll turns that `monitorEventLoopDelay()` needs
 before its first sample, then applies the 50 ms elapsed deadline; it always
 stops by the 50-poll ceiling. Flushing has no poll floor and stops after 50 ms
 or 50 polls. The waits have separate caps, and timer scheduling may overshoot
@@ -232,6 +264,8 @@ Initial M3U import profiling requires exact operation-specific phase pairs:
 - `DB_GET_APP_PLAYLIST`: `sqlite.read`, then `deserialize.playlist`. The first
   covers the awaited single-row SQLite select; the second covers
   `parseAppPlaylist`, including JSON parsing and persisted-field hydration.
+  Asked `asStored`, the worker decodes nothing: the second phase is still
+  told, with 0 items.
 
 Missing, partial, reordered, or cross-operation phase sequences fail closed.
 Markers carry item counts only and do not scan or copy the payload to compute
@@ -591,8 +625,23 @@ boundary if a handler becomes heavy enough to block the main process.
 2. `DB_GET_CONTENT`
 3. `DB_SAVE_CONTENT`
 4. `DB_GET_CONTENT_BY_XTREAM_ID`
-5. `DB_SEARCH_CONTENT`
-6. `DB_GET_GLOBAL_RECENTLY_ADDED`
+5. `DB_GET_CONTENT_BY_XTREAM_IDS`: several titles of one kind in one request,
+   each the row the previous one gives (« Nouveautés », the update's message)
+6. `DB_SEARCH_CONTENT`
+7. `DB_GET_GLOBAL_RECENTLY_ADDED`
+8. `DB_SEARCH_PROGRAMMES`
+
+`DB_SEARCH_PROGRAMMES` (idea 57, « À la télé » in the search page) reads the
+guide's titles by their word index (`epg_programs_fts`), from the first
+programme not over yet, then the account's channels each one is on. It never
+asks the provider. The guide of an account asks it too, before it reads the
+channels one by one, and names those it shows (`ahead`).
+
+`DB_GET_CONTENT` answers a whole list as one text when the page asks for
+`'columns'` (`xtream-content-columns.util.ts`): the rows are written by columns
+in the worker and built again in the page, so nothing copies thousands of
+objects on the way. Without that word it answers the rows, as before. A field
+added to `selectContentFields` is added to `XTREAM_CONTENT_COLUMNS` too.
 
 `DB_SEARCH_CONTENT` searches one account (the search page and the bar). The
 search across every account, `DB_GLOBAL_SEARCH`, left the app with its M3U
@@ -612,6 +661,11 @@ payload arm and its result union (R3, Hugo's C215 a, Nov 2026); what stays:
 3. `excludeHidden` filters hidden Xtream categories.
 4. EPG-program text is not part of this contract; EPG search remains a separate
    feature because it uses different persistence and freshness rules.
+5. `nearly`, which only the search page passes: when nothing holds the term as
+   typed, the titles nearest to it (`nearTitleRounds`, a typo or a few), each
+   row marked `nearMatch` (`content-search-near.ts`). They come after both
+   phases above, outside them. A caller that reads a result as « this title is
+   there » (`xtream-waited-arrivals.ts`) never asks for them.
 
 ### Playlist metadata
 
@@ -646,6 +700,11 @@ columns only and deliberately skips the large `payload` column, which can
 contain full parsed M3U channel lists. Full playlist reads must continue using
 `DB_GET_APP_PLAYLIST` for one playlist or `DB_GET_APP_PLAYLISTS` for legacy
 full-data workflows.
+
+`PlaylistsService.getPlaylistById` asks `DB_GET_APP_PLAYLIST` for the row
+`asStored` and decodes it in the page with the same `parseAppPlaylist`: the
+channels cross both process borders as one text. Decoded in the worker, a list
+of 10,000 channels was copied object by object twice (150 ms instead of 24).
 
 `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS` is a dashboard-oriented M3U fast path.
 It resolves a playlist's favorite IDs to matching channel payloads inside the

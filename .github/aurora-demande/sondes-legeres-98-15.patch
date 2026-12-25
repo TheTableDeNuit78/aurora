@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-pages.cjs b/tools/aurora-speed/measure-pages.cjs
+index f0934291a..7354703e1 100644
+--- a/tools/aurora-speed/measure-pages.cjs
++++ b/tools/aurora-speed/measure-pages.cjs
+@@ -152,7 +152,7 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+         const tour = () => {
+             const t = ms();
+             for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
++                if (e) {
+                     // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                     dernier = quand + ms() - t;
+                     r.changements++;

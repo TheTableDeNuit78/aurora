@@ -20,9 +20,61 @@ HUGO_JOUE_GARDE=${HUGO_JOUE_GARDE:-$MAIN/.aurora/mode-jeu.json}
 # 2.9 s; the two reads after each pass, ~20 s later, still guard the pass. Set but empty: one read per call (the tests; an older mode-jeu
 # that does not know the flag gives one line anyway).
 HUGO_JOUE_ARGS=${HUGO_JOUE_ARGS---lectures 2}
+# Between two passes, the short commands that wait go first (window 2, 23 Dec 2026, 5-MESURE-LAISSE-PASSER-LES-COURTES-F2; Hugo at 14:22:
+# « et pour les trucs qui nous freine aucune solution ? »): a measure kept the machine from its first pass to its last (21 min), and 88 short
+# commands had waited 626 min for 45 min of work. It was in pass.sh alone; the measures with a script of their own never paused (one held 21
+# short commands for 11 min, the same day at 15:50): it is here, where every measure asks before it opens its app and after it closed it
+# (5-PAUSE-DANS-TOUTES-LES-MESURES-F2). `respirer` gives the hand back when no short command runs any more (at most 3 min of new departures),
+# and says a line only when some went by: the games are then read again. Never while he plays, nor outside a measure that holds the lock.
+# PASS_SANS_PAUSE=1: never.
 joue() {
+    joue_lu && return 0
+    respirer_ici || return 1
+    joue_lu
+}
+# Between two passes, the games are read once, not twice in a row (window 7, 25 Dec 2026, 5-MESURE-JEU-LU-UNE-FOIS-F7; Hugo at 00:33: « pour les
+# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the read that judges pass N and the one that lets pass N+1
+# open came one after the other, the app closed, about 3 s each.
+#   - `joue_apres`, after a pass: `joue`; free, it leaves the time of that read in a note of this window;
+#   - `joue_avant`, before a pass: a note of 5 s at most is that read, and serves once. No note, an older one, or a game that mode-jeu saw
+#     meanwhile (its guard): `joue`.
+# pass.sh alone asks them: `joue` never writes the note, or a bench shorter than 5 s would skip its own read of after. A game started in those
+# 5 s is seen by the read after the pass, which throws the pass away, as before.
+HUGO_JOUE_LIBRE=$MAIN/.aurora/joue-libre-${SPEED_WINDOW:-main}
+joue_apres() {
+    rm -f "$HUGO_JOUE_LIBRE"
+    joue && return 0
+    date +%s 2>/dev/null > "$HUGO_JOUE_LIBRE"
+    return 1
+}
+joue_avant() {
+    local lu="" age=-1
+    read -r lu 2>/dev/null < "$HUGO_JOUE_LIBRE"
+    rm -f "$HUGO_JOUE_LIBRE"
+    case "$lu" in
+        '' | *[!0-9]*) ;;
+        *) age=$(($(date +%s) - lu)) ;;
+    esac
+    [ "$age" -ge 0 ] && [ "$age" -le "${HUGO_JOUE_LIBRE_S:-5}" ] && ! jeu_garde && return 1
+    joue
+}
+# A game that mode-jeu saw less than 60 s ago.
+jeu_garde() {
+    node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null
+}
+# Succeeds only when a pause took place.
+respirer_ici() {
+    local moi="" dit
+    [ -z "${PASS_SANS_PAUSE:-}" ] && [ -n "${AURORA_FENETRE:-}" ] && [ -f "$MAIN/.claude/hooks/verrou-lourd.cjs" ] || return 1
+    read -r moi 2>/dev/null < "/proc/$$/winpid"
+    [ -n "$moi" ] || return 1
+    dit=$(node "$MAIN/.claude/hooks/verrou-lourd.cjs" respirer "$AURORA_FENETRE" "$moi") || echo "pause entre deux passages : pas faite, la mesure continue" >&2
+    [ -n "$dit" ] || return 1
+    echo "$dit" >&2
+}
+joue_lu() {
     local r i sortie libres=0 lignes=""
-    if node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null; then
+    if jeu_garde; then
         echo "joue : un jeu gardé il y a moins de 60 s ($(head -c 300 "$HUGO_JOUE_GARDE" 2>/dev/null))" >&2
         return 0
     fi

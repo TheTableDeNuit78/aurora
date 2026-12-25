@@ -44,6 +44,8 @@
         <button
             type="button"
             class="copy-row__action copy-row__action--play"
+            appSheetPrefetch
+            (sheetPrefetch)="ahead?.askAhead(source().id)"
             (click)="onPlay($event)"
         >
             {{ 'PORTALS.MULTI_SOURCE.PLAY_HERE' | translate }}

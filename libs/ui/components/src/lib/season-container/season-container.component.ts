@@ -48,8 +48,10 @@ import {
     type SeasonAutoSelectState,
     createSeasonAutoSelectState,
     findSeasonOfEpisode,
+    seasonsOrNone,
 } from './season-auto-select.state';
 import { repeatsSeriesDescription } from './season-description.util';
+import { createFarEpisode, showEpisodeRow } from './season-far-episode';
 import { phoneUpright } from './phone-upright';
 import { SeasonDownloadPresenter } from './season-download-presenter';
 import { createSeasonFadeState } from './season-fade.state';
@@ -58,6 +60,7 @@ import {
     SeasonTabsComponent,
     usesSeasonMenu,
 } from './season-tabs.component';
+import { createSeasonFirstRows } from './season-first-rows';
 import { SeasonWatchPresenter } from './season-watch-presenter';
 import {
     type SeasonContainerPlaybackToggleRequest,
@@ -103,7 +106,7 @@ export class SeasonContainerComponent implements OnInit {
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
     readonly watchPresenter = inject(SeasonWatchPresenter);
 
-    readonly seasons = input.required<Record<string, XtreamSerieEpisode[]>>();
+    readonly seasons = input.required({ transform: seasonsOrNone });
     readonly seriesId = input.required<number>();
     readonly playlistId = input.required<string>();
     readonly seriesTitle = input<string>('');
@@ -125,6 +128,8 @@ export class SeasonContainerComponent implements OnInit {
     readonly playbackPositions = input<Map<number, PlaybackPositionData>>(
         new Map()
     );
+    /** False while those positions are the ones known before storage answered. */
+    readonly positionsRead = input(true);
     readonly downloadAdapter = input<SeasonEpisodeDownloadAdapter | null>(null);
     readonly downloadsEnabled = input(true);
     // 3R-LECTEURS-P18F-2-3: `openingEpisodeId` and `activeEpisodeId` (an
@@ -223,10 +228,11 @@ export class SeasonContainerComponent implements OnInit {
      * season → most recently updated in-progress episode's season → earliest
      * season with unwatched episodes → latest season, with unhydrated
      * lazy-VOD seasons pinning the fallback to the first season); user tab
-     * clicks write to it and stick until the auto-select
-     * key changes. Ongoing position saves do not reset the selection — only
-     * the empty→loaded transition of the positions map does, and even that
-     * is ignored once this session toggled watched state itself (the flip is
+     * clicks write to it and stick until the series or its season set
+     * changes. Ongoing position saves do not reset the selection — only
+     * the empty→loaded transition of the positions map does, and storage's
+     * answer after the rows known before it (`positionsRead`); even those
+     * are ignored once this session toggled watched state itself (the flip is
      * then an echo of the local action, not an initial load).
      */
     readonly selectedSeason = signal<string | undefined>(undefined);
@@ -248,6 +254,9 @@ export class SeasonContainerComponent implements OnInit {
         const selected = this.selectedSeason();
         return selected ? (this.seasons()[selected] ?? []) : [];
     });
+
+    /** 3.35: where the series goes on, far down the season shown; else null. */
+    readonly farEpisode = createFarEpisode(this);
 
     /** The season's episodes carry distinct stills (episode-meta-state.util.ts). */
     readonly distinctStills = computed(() =>
@@ -308,6 +317,9 @@ export class SeasonContainerComponent implements OnInit {
         this.metaState() === 'bare' || this.phone() ? 'list' : this.viewMode()
     );
 
+    /** The rows to build now: those the window can show, then the others. */
+    readonly firstRows = createSeasonFirstRows(this);
+
     /**
      * The highlighted "now playing / continue" episode of the season: the
      * one playing in the app, else the most recently watched episode that
@@ -352,6 +364,8 @@ export class SeasonContainerComponent implements OnInit {
             selectedEpisodes: this.selectedSeasonEpisodes,
             selectedSeason: this.selectedSeason,
             foundEpisodes: this.episodeSearch.matches,
+            seasons: this.seasons,
+            hasUnloadedSeasons: this.hasUnloadedSeasons,
         });
 
         this.watchPresenter.connect({
@@ -377,20 +391,7 @@ export class SeasonContainerComponent implements OnInit {
 
         // Auto-select rules and the effects driving them live in
         // season-auto-select.state.ts / season-auto-select.util.ts.
-        this.autoSelect = createSeasonAutoSelectState({
-            selectedSeason: this.selectedSeason,
-            seasons: this.seasons,
-            sortedSeasonKeys: this.sortedSeasonKeys,
-            playingSeasonKey: this.playingSeasonKey,
-            playbackPositions: this.playbackPositions,
-            positionOf: (episode) => this.getEpisodePosition(episode),
-            hasUnloadedSeasons: this.hasUnloadedSeasons,
-            unloadedSeasonKeys: this.unloadedSeasonKeys,
-            episodeCounts: this.episodeCounts,
-            watchedCounts: this.watchedCounts,
-            emitSeasonSelected: (seasonKey) =>
-                this.seasonSelected.emit(seasonKey),
-        });
+        this.autoSelect = createSeasonAutoSelectState(this);
 
         // 4.4 point 9: the list fades in when the series changes season.
         createSeasonFadeState(this);
@@ -415,10 +416,7 @@ export class SeasonContainerComponent implements OnInit {
 
     showSeasonEmptyState(): boolean {
         const selected = this.selectedSeason();
-        return (
-            Boolean(selected) &&
-            (this.seasons()[selected as string]?.length ?? 0) === 0
-        );
+        return Boolean(selected) && !this.selectedSeasonEpisodes().length;
     }
 
     selectSeason(seasonKey: string) {
@@ -431,13 +429,17 @@ export class SeasonContainerComponent implements OnInit {
             return;
         }
         this.selectedSeason.set(playingSeason);
+        this.firstRows.reach(this.playingEpisodeId());
         // Wait a tick so the episode list re-renders for the new season.
-        setTimeout(() => {
-            const target = this.host.nativeElement.querySelector(
-                `[data-episode-id="${this.playingEpisodeId()}"]`
-            );
-            target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        });
+        setTimeout(() =>
+            showEpisodeRow(this.host, this.playingEpisodeId(), 'smooth')
+        );
+    }
+
+    /** 3.35: at once — a glide over a hundred rows would only be a wait. */
+    scrollToEpisode(episodeId: number): void {
+        this.firstRows.reach(episodeId);
+        showEpisodeRow(this.host, episodeId);
     }
 
     selectEpisode(episode: XtreamSerieEpisode) {

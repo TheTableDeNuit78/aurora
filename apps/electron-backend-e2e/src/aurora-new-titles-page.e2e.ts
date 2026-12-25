@@ -4,7 +4,6 @@ import {
     closeElectronApp,
     expect,
     goToDashboard,
-    launchElectronApp,
     openSettings,
     openSettingsSection,
     openWorkspaceSection,
@@ -14,7 +13,16 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
+import {
+    delayIpcChannel,
+    holdIpcChannel,
+    launchElectronWithChannelHolds,
+} from './ipc-channel-hold';
+import { watchPaintedText } from './painted-text.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
+
+/** What the page asks the database. */
+const TITLES_QUESTION = 'DB_GET_CONTENT_BY_XTREAM_IDS';
 
 /** Settings → General → « Français seul », saved. */
 async function setFrenchContentOnly(page: Page, on: boolean): Promise<void> {
@@ -62,7 +70,9 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
     }) => {
         test.setTimeout(240_000);
         await resetMockServers(request, ['xtream']);
-        const app = await launchElectronApp(dataDir);
+        const app = await launchElectronWithChannelHolds(dataDir, [
+            TITLES_QUESTION,
+        ]);
         const page = app.mainWindow;
         try {
             await addXtreamPortal(page, {
@@ -93,6 +103,9 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
             const movieIds = films.ids.slice(0, 2);
             const seriesIds = shows.ids.slice(0, 1);
 
+            // Its titles are asked before the click, and in its first
+            // picture (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+            const ahead = await holdIpcChannel(app, TITLES_QUESTION);
             // As the runtime keeps it after an update; then his saved order.
             await page.evaluate(
                 ({ playlistId, movies, series }) => {
@@ -122,8 +135,21 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                 )
             ).toBeVisible();
 
+            await ahead.waitUntilHeld();
+            await ahead.release();
+            // Their answers, from the database beside the app.
+            await page.waitForTimeout(1_000);
+            await delayIpcChannel(app, TITLES_QUESTION, 2_000);
+            const chips = {
+                items: '[data-test-id="new-titles-page"]',
+                named: 'New titles',
+                text: '[data-test-id="new-titles-chip-all"] b',
+            };
+            const first = await watchPaintedText(page, chips);
             await newTitlesLink.click();
             await expect(page).toHaveURL(/\/workspace\/new-titles$/);
+            await expect.poll(first).toEqual(['3']);
+            await delayIpcChannel(app, TITLES_QUESTION, 0);
             const screen = page.getByTestId('new-titles-page');
             await expect(screen.locator('h1')).toHaveText('New titles');
             await expect(page.getByTestId('new-titles-subtitle')).toContainText(
@@ -135,6 +161,7 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                 await expect(page.getByTestId(`bar-tab-${tab}`)).toBeVisible();
             }
             const grids = screen.locator('app-grid-list');
+            const cards = grids.locator('mat-card');
             await expect(grids).toHaveCount(2);
             // Each title once, films then series.
             await expect(grids.nth(0).locator('mat-card')).toHaveCount(2);
@@ -143,11 +170,34 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                 '3'
             );
 
+            // « Series » only hides the films: « All » shows the same cards
+            // again, at the same place (5-NOUVEAUTES-TOUT-CARTES-GARDEES-F7).
+            const film = grids.nth(0).locator('mat-card').first();
+            const place = await film.boundingBox();
+            await film.evaluate((card) => card.setAttribute('data-same', ''));
             await page.getByTestId('new-titles-chip-series').click();
-            await expect(page.getByTestId('new-titles-movies')).toHaveCount(0);
-            await expect(grids).toHaveCount(1);
+            await expect(page.getByTestId('new-titles-movies')).toBeHidden();
+            await expect(page.getByTestId('new-titles-series')).toBeVisible();
+            await expect(cards.filter({ visible: true })).toHaveCount(1);
             await page.getByTestId('new-titles-chip-all').click();
-            await expect(grids).toHaveCount(2);
+            await expect(cards.filter({ visible: true })).toHaveCount(3);
+            await expect(film).toHaveAttribute('data-same', '');
+            expect(await film.boundingBox()).toEqual(place);
+
+            // As narrow as a phone too, the page its sheet bounds keeps its
+            // height: closed up, no poster would be on the screen
+            // (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
+            const wide = await page.evaluate(() => ({
+                width: innerWidth,
+                height: innerHeight,
+            }));
+            await page.setViewportSize({ width: 390, height: 844 });
+            await expect(film).toBeInViewport();
+            await page.screenshot({
+                path: test.info().outputPath('nouveautes-telephone.png'),
+            });
+            await page.setViewportSize(wide);
+            await expect.poll(() => film.boundingBox()).toEqual(place);
 
             // A poster opens its sheet, as on Films; Back comes here again.
             await grids.nth(0).locator('mat-card').first().click();
@@ -156,9 +206,20 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
                     `/xtreams/${films.playlistId}/vod/[^/]+/(${movieIds.join('|')})$`
                 )
             );
+            // Its titles are in the first picture: it came empty, and waited
+            // for the database (5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4). Two
+            // seconds away here: a test's small one answers before the first
+            // picture is painted.
+            await delayIpcChannel(app, TITLES_QUESTION, 2_000);
+            const counted = await watchPaintedText(page, chips);
             await page.goBack();
             await expect(page).toHaveURL(/\/workspace\/new-titles$/);
             await expect(grids).toHaveCount(2);
+            await page.screenshot({
+                path: test.info().outputPath('nouveautes-revenue.png'),
+            });
+            await expect.poll(counted).toEqual(['3']);
+            await delayIpcChannel(app, TITLES_QUESTION, 0);
 
             // One « Retour », the header's (both showed in the exe at 21:48),
             // back to where we came from.
@@ -231,7 +292,6 @@ test.describe('Aurora « Nouveautés »: the last update’s new titles', () => 
             // the `langues` portal heads its films "FR - " or "DE - ".
             // « Français seul » on: only the French new film; unticked, the
             // German one too; a hidden category, none.
-            const cards = screen.locator('app-grid-list mat-card');
             const openNewTitles = async (rail = 'recently-added') => {
                 await goToDashboard(page);
                 await page

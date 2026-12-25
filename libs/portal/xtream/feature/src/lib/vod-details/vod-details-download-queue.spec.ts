@@ -46,7 +46,8 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
 
     function setup(
         startDownload: jest.Mock,
-        rows = signal<readonly { status: string }[]>([])
+        rows = signal<readonly { status: string }[]>([]),
+        playable: XtreamVodDetails | null = null
     ) {
         const open = jest.fn();
         TestBed.configureTestingModule({
@@ -83,7 +84,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                     provide: VodDetailsSelectionService,
                     useValue: {
                         selectedVodId: signal(7),
-                        playableVodItem: signal(null),
+                        playableVodItem: signal(playable),
                         providerOnly: signal(false),
                     },
                 },
@@ -98,6 +99,7 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
                 MOVIE_QUEUE_FAILED:
                     'Le film n’a pas pu être ajouté aux téléchargements.',
                 ACTION_FAILED: 'Échec de l’action',
+                THROUGHPUT: { UNIT: { GB: 'Go' } },
             },
         });
         translate.use('fr');
@@ -155,6 +157,18 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
             'Échec de l’action',
         ]);
         expect(service.isAdding()).toBe(false);
+    });
+
+    it('says what the copy to download weighs, when its provider scanned it (idea 133)', () => {
+        const scanned = { bitrate: 3594, duration: '02:43:26' };
+        expect(
+            setup(jest.fn(), undefined, {
+                ...film,
+                info: { ...film.info, ...scanned },
+            } as XtreamVodDetails).service.sizeText()
+        ).toBe('4,1\u00a0Go');
+        TestBed.resetTestingModule();
+        expect(setup(jest.fn(), undefined, film).service.sizeText()).toBeNull();
     });
 
     it('names a film waiting its turn « Dans la file », not one downloading', () => {

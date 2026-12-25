@@ -1,5 +1,6 @@
 @use '../../styles/content-grid' as grid;
 @use '../grid-list/grid-card-language' as language;
+@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 .content-card {
     @include grid.content-card;
@@ -41,6 +42,18 @@
         .content-card__language {
             @include language.frame;
         }
+
+        // A channel's logo, whole on the card's own ground, as on Home
+        // (`.rail__art--live`): filling the 2/3 poster cut « W9 » to « W ».
+        &.thumbnail-wrapper--channel {
+            background: var(--app-widget-bg, #1e2330);
+
+            .poster {
+                box-sizing: border-box;
+                padding: 26% 18%;
+                object-fit: contain;
+            }
+        }
     }
 
     .card-info {
@@ -48,7 +61,16 @@
     }
 }
 
-.content-card:hover .cover-title-overlay,
+.content-card#{at-rest.hover('.content-card')} .cover-title-overlay,
 .content-card__activation:focus-visible .cover-title-overlay {
     opacity: 1;
+}
+
+// The list on the move under the mouse: the card answers at once
+// (`scrolling-boxes.ts`).
+:host-context(.is-scrolling) {
+    .content-card,
+    .content-card .thumbnail-wrapper .cover-title-overlay {
+        transition: none;
+    }
 }

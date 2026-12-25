@@ -23,6 +23,10 @@ describe('XtreamXmltvFallbackService', () => {
             Promise<string[]>,
             [{ channelIds: string[]; fromMs: number; toMs: number }]
         >;
+        getEpgProgramsForChannels: jest.Mock<
+            Promise<Record<string, EpgProgram[]>>,
+            [{ channelIds: string[]; fromMs: number; toMs: number }]
+        >;
     };
 
     let bridge: Bridge;
@@ -35,6 +39,7 @@ describe('XtreamXmltvFallbackService', () => {
             getChannelPrograms: jest.fn(),
             getCurrentProgramsBatch: jest.fn(),
             getEpgProgramCoverage: jest.fn(),
+            getEpgProgramsForChannels: jest.fn(),
         };
         (window as { electron?: unknown }).electron = bridge;
     });
@@ -147,6 +152,96 @@ describe('XtreamXmltvFallbackService', () => {
         }
     );
 
+    describe('while the provider answers', () => {
+        const here = {
+            channel: 'sample.guide',
+            start: '2026-05-07T08:00:00Z',
+            stop: '2026-05-07T09:00:00Z',
+            title: 'On This PC',
+            desc: null,
+            category: null,
+        };
+        const theirs = [{ title: 'From The Provider' }] as never;
+        const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+        function resolve(signal?: AbortSignal) {
+            let answer!: (items: never) => void;
+            const order: string[] = [];
+            const meanwhile = jest.fn();
+            const service = makeService();
+            const read = bridge.getChannelPrograms.getMockImplementation();
+            bridge.getChannelPrograms.mockImplementation((id) => {
+                order.push('this PC');
+                return read ? read(id) : Promise.resolve([here]);
+            });
+            const result = service.resolveCurrentEpg({
+                epgChannelId: 'sample.guide',
+                preferUploaded: false,
+                signal,
+                meanwhile,
+                fetchProvider: () => {
+                    order.push('provider');
+                    return new Promise((done) => (answer = done));
+                },
+            });
+            return { answer, meanwhile, order, result };
+        }
+
+        it('gives this PC’s programmes, read once and after the provider was asked', async () => {
+            const { answer, meanwhile, order, result } = resolve();
+            await settled();
+            expect(meanwhile).toHaveBeenCalledTimes(1);
+            expect(meanwhile.mock.calls[0][0]).toEqual([
+                expect.objectContaining({ title: 'On This PC' }),
+            ]);
+
+            answer([] as never);
+            // Nothing there: the same read is the answer, not a second one.
+            expect(await result).toBe(meanwhile.mock.calls[0][0]);
+            expect(order).toEqual(['provider', 'this PC']);
+        });
+
+        it('gives nothing once the provider answered, or the reader left', async () => {
+            let found!: (programs: EpgProgram[]) => void;
+            bridge.getChannelPrograms.mockImplementation(
+                () => new Promise((done) => (found = done))
+            );
+            const { answer, meanwhile, result } = resolve();
+            answer(theirs);
+            expect(await result).toBe(theirs);
+            found([here]);
+            await settled();
+            expect(meanwhile).not.toHaveBeenCalled();
+
+            const reader = new AbortController();
+            const left = resolve(reader.signal);
+            reader.abort();
+            found([here]);
+            await settled();
+            expect(left.meanwhile).not.toHaveBeenCalled();
+        });
+
+        it('leaves a failed read to the fallback', async () => {
+            const locked = Promise.reject(new Error('locked'));
+            const then = jest.spyOn(locked, 'then');
+            const read = jest
+                .spyOn(
+                    XtreamXmltvFallbackService.prototype,
+                    'getProgramsForChannel'
+                )
+                .mockReturnValue(locked);
+            const { answer, meanwhile, result } = resolve();
+            await settled();
+            // Heard where it is read: no error left for nobody.
+            await expect(then.mock.results[0].value).resolves.toBeUndefined();
+            answer(theirs);
+            expect(await result).toBe(theirs);
+            expect(meanwhile).not.toHaveBeenCalled();
+            expect(read).toHaveBeenCalledTimes(1);
+            read.mockRestore();
+        });
+    });
+
     it('returns [] when window.electron bridge is unavailable', async () => {
         delete (window as { electron?: unknown }).electron;
         const service = makeService();
@@ -188,6 +283,26 @@ describe('XtreamXmltvFallbackService', () => {
             start_timestamp: '1778155200',
             stop_timestamp: '1778158800',
         });
+
+        // Several channels at once: the same, in one request for them all.
+        const hours = { fromMs: 1_778_112_000_000, toMs: 1_778_198_400_000 };
+        const read = () =>
+            service.getProgramsForChannels(
+                [' rtl.de ', 'rtl.de', null, '', 'none.here'],
+                hours
+            );
+        bridge.getEpgProgramsForChannels.mockResolvedValueOnce({
+            'rtl.de': [program],
+            'none.here': [],
+        });
+        expect([...(await read())]).toEqual([['rtl.de', items]]);
+        expect(bridge.getEpgProgramsForChannels.mock.calls).toEqual([
+            [{ channelIds: ['rtl.de', 'none.here'], ...hours }],
+        ]);
+        bridge.getEpgProgramsForChannels.mockRejectedValueOnce(
+            new Error('locked')
+        );
+        expect((await read()).size).toBe(0);
     });
 
     it('derives timestamps from ISO strings when startTimestamp is missing', async () => {

@@ -66,6 +66,10 @@ describe('C200 account search groups — the pure parts', () => {
         expect(titleMatchesTerm('À l’homme qui rit', 'qui lhomme')).toBe(true);
         expect(titleMatchesTerm('Spider-Man', 'spiderman')).toBe(true);
         expect(titleMatchesTerm('Homme de fer', 'lhomme')).toBe(false);
+        // A pasted title, its signs written another way (3.47).
+        expect(
+            titleMatchesTerm('Mission : Impossible', 'Mission: Impossible')
+        ).toBe(true);
     });
 
     it('keeps only this account’s finished films and loose episodes', () => {
@@ -138,6 +142,15 @@ describe('C200 account search groups — the pure parts', () => {
                 episodes: 2,
             },
         ]);
+        // Its poster kept on this PC, from any of its files (idea 138).
+        const kept = items.map((item) =>
+            item.id === 11
+                ? { ...item, keptImages: { 'http://x/bb.jpg': 'file:///bb' } }
+                : item
+        );
+        expect(
+            matchingDownloadedSeries(kept, 'p1', 'breaking')[0].posterUrl
+        ).toBe('file:///bb');
         // An episode's own name finds its series too.
         expect(
             matchingDownloadedSeries(items, 'p1', 'secrets').map((s) => s.title)

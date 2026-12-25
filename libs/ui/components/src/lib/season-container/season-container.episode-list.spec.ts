@@ -5,6 +5,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconRegistry } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -17,7 +18,11 @@ import {
     XtreamSerieEpisode,
 } from '@iptvnator/shared/interfaces';
 import { DownloadsService, type DownloadItem } from '@iptvnator/services';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PHONE_UPRIGHT_MEDIA } from './phone-upright';
 import { SeasonContainerComponent } from './season-container.component';
+import { EPISODE_ROW_STEP, SHEET_HEAD_HEIGHT } from './season-first-rows';
 
 // The episode list of the selected season: the "now playing / continue"
 // highlight, the header counter, the episode menu, the season description
@@ -414,8 +419,15 @@ describe('SeasonContainerComponent episode list', () => {
         component.episodeRestartRequested.subscribe((episode) =>
             restarted.push(episode)
         );
+        // The menu is built at the click: a season built one per episode.
+        const icons = jest.spyOn(
+            TestBed.inject(MatIconRegistry),
+            'getNamedSvgIcon'
+        );
         setRequiredInputs({ '1': [createEpisode()] });
         fixture.detectChanges();
+        expect(icons).toHaveBeenCalledWith('more_horiz', '');
+        expect(icons).not.toHaveBeenCalledWith('info_outline', '');
 
         (
             fixture.nativeElement.querySelector(
@@ -423,6 +435,7 @@ describe('SeasonContainerComponent episode list', () => {
             ) as HTMLButtonElement
         ).click();
         fixture.detectChanges();
+        expect(icons).toHaveBeenCalledWith('info_outline', '');
         (
             document.querySelector(
                 '[data-testid="episode-play-from-beginning"]'
@@ -523,5 +536,286 @@ describe('SeasonContainerComponent episode list', () => {
             (image) => image.getAttribute('src')
         );
         expect(sources).toEqual(['still-1.jpg', 'series-poster.jpg']);
+    });
+
+    // The lock of the cause: a series' sheet built every row of its season,
+    // each with three tooltips and a menu, before its first image.
+    describe('the rows it builds first (5-FICHES-EPISODES-SOUS-L-ECRAN-F4)', () => {
+        const season = (length: number, first = 1) =>
+            Array.from({ length }, (_, index) =>
+                createEpisode({
+                    id: String(first + index),
+                    episode_num: index + 1,
+                })
+            );
+        /** jsdom's window: 768 px, the sheet's head and four rows. */
+        const SHOWN = 4;
+        const matchMedia = window.matchMedia;
+        let frames: FrameRequestCallback[];
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+            frames = [];
+            jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+                (callback) => frames.push(callback)
+            );
+        });
+
+        afterEach(() => {
+            fixture.destroy();
+            jest.restoreAllMocks();
+            jest.useRealTimers();
+            window.matchMedia = matchMedia;
+        });
+
+        const host = () => fixture.nativeElement as HTMLElement;
+        const rows = () =>
+            Array.from(host().querySelectorAll<HTMLElement>('.episode-item'));
+        const waitingRows = () =>
+            host().querySelectorAll('[data-testid="episode-skeleton"]');
+        const room = () =>
+            host().querySelector<HTMLElement>('.episodes-room')?.style.height;
+
+        /** The place of the rows still to build starts `top` px down the window. */
+        function roomAt(top: number): void {
+            jest.spyOn(
+                Element.prototype,
+                'getBoundingClientRect'
+            ).mockReturnValue({
+                top,
+                bottom: top,
+                left: 0,
+                right: 0,
+                width: 0,
+                height: 0,
+            } as DOMRect);
+        }
+        function open(episodes = season(24)): void {
+            setRequiredInputs({ '1': episodes });
+            fixture.detectChanges();
+        }
+        function wait(waiting: boolean): void {
+            fixture.componentRef.setInput('isLoading', waiting);
+        }
+        /** The frame's callbacks, which run before the image is drawn. */
+        function runFrame(): void {
+            frames.splice(0).forEach((frame) => frame(0));
+            fixture.detectChanges();
+        }
+        function drawFirstImage(): void {
+            runFrame();
+            jest.runOnlyPendingTimers();
+            fixture.detectChanges();
+        }
+
+        it('builds those the window shows, the room of the others kept, and the others twelve an image once the first is drawn', () => {
+            roomAt(window.innerHeight);
+            open();
+            const first = rows();
+            expect(first).toHaveLength(SHOWN);
+            expect(room()).toBe('2020px');
+
+            runFrame();
+            expect(rows()).toHaveLength(SHOWN);
+
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 12);
+            expect(room()).toBe('808px');
+
+            drawFirstImage();
+            const all = rows();
+            expect(all.map((row) => row.dataset['episodeId'])).toEqual(
+                season(24).map(({ id }) => id)
+            );
+            // The first ones are the same elements: nothing is drawn twice.
+            expect(first.every((row, index) => row === all[index])).toBe(true);
+            expect(room()).toBeUndefined();
+        });
+
+        it('builds within the image under way those whose place the window shows, then the others', () => {
+            // Two rows and a bit of a third.
+            roomAt(window.innerHeight - 2 * EPISODE_ROW_STEP - 1);
+            open();
+            expect(rows()).toHaveLength(SHOWN);
+
+            // Not left to a render that would come after the image.
+            frames.splice(0).forEach((frame) => frame(0));
+            expect(rows()).toHaveLength(SHOWN + 3);
+            expect(room()).toBe('1717px');
+
+            roomAt(window.innerHeight);
+            fixture.detectChanges();
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 3 + 12);
+        });
+
+        it('builds a season two rows longer than the window at once', () => {
+            open(season(SHOWN + 2));
+            expect(rows()).toHaveLength(SHOWN + 2);
+            expect(room()).toBeUndefined();
+        });
+
+        it('builds the waiting rows the window shows, never the others, then the rows as at an opening', () => {
+            roomAt(window.innerHeight);
+            wait(true);
+            open();
+            expect(waitingRows()).toHaveLength(SHOWN);
+            expect(room()).toBe('2020px');
+            drawFirstImage();
+            drawFirstImage();
+            expect(waitingRows()).toHaveLength(SHOWN);
+
+            wait(false);
+            fixture.detectChanges();
+            expect(waitingRows()).toHaveLength(0);
+            expect(rows()).toHaveLength(SHOWN);
+            expect(room()).toBe('2020px');
+            runFrame();
+            expect(rows()).toHaveLength(SHOWN);
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 12);
+        });
+
+        it('builds every waiting row within the first image where the window shows the place of one', () => {
+            roomAt(window.innerHeight - 1);
+            wait(true);
+            open();
+            expect(waitingRows()).toHaveLength(SHOWN);
+            runFrame();
+            expect(waitingRows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
+        });
+
+        it.each(['scroll', 'resize'])(
+            'builds every waiting row at a %s, and the rows that replace them as at an opening',
+            (move) => {
+                roomAt(window.innerHeight);
+                wait(true);
+                open();
+                drawFirstImage();
+
+                // The sheet's own scroll does not bubble.
+                (move === 'scroll' ? host() : window).dispatchEvent(
+                    new Event(move)
+                );
+                expect(waitingRows()).toHaveLength(24);
+                expect(room()).toBeUndefined();
+
+                wait(false);
+                fixture.detectChanges();
+                expect(rows()).toHaveLength(SHOWN);
+                expect(room()).toBe('2020px');
+            }
+        );
+
+        it('starts a season chosen later with as many rows as the one before it had', () => {
+            roomAt(window.innerHeight);
+            setRequiredInputs({
+                '1': season(24),
+                '2': season(60, 201),
+                '3': season(SHOWN, 301),
+            });
+            fixture.detectChanges();
+            drawFirstImage();
+            drawFirstImage();
+            const before = rows();
+            expect(before).toHaveLength(24);
+
+            component.selectSeason('2');
+            fixture.detectChanges();
+            // The same elements, with the other season's episodes.
+            const after = rows();
+            expect(after).toHaveLength(24);
+            expect(after.every((row, at) => row === before[at])).toBe(true);
+            expect(after[0].dataset['episodeId']).toBe('201');
+            expect(room()).toBe('3636px');
+            drawFirstImage();
+            expect(rows()).toHaveLength(24 + 12);
+
+            component.selectSeason('3');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(SHOWN);
+            component.selectSeason('2');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(SHOWN);
+        });
+
+        it('builds the grid whole', () => {
+            localStorage.setItem('iptvnator_episode_view_mode', 'grid');
+            open();
+            expect(rows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
+
+            // Back to the list, those already there stay.
+            component.setViewMode('list');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(24);
+        });
+
+        it('builds the list whole on a phone held upright, whose rows have another height', () => {
+            fixture.destroy();
+            window.matchMedia = ((media: string) => ({
+                matches: media === PHONE_UPRIGHT_MEDIA,
+                media,
+                addEventListener: jest.fn(),
+                removeEventListener: jest.fn(),
+            })) as unknown as typeof window.matchMedia;
+            fixture = TestBed.createComponent(SeasonContainerComponent);
+            open();
+            expect(rows()).toHaveLength(24);
+            expect(room()).toBeUndefined();
+        });
+
+        it('leaves nothing behind when its sheet goes before the first image', () => {
+            roomAt(window.innerHeight);
+            const cancelled = jest.spyOn(window, 'cancelAnimationFrame');
+            open();
+            expect(frames).toHaveLength(1);
+            fixture.destroy();
+            expect(cancelled).toHaveBeenCalledWith(1);
+
+            frames = [];
+            fixture = TestBed.createComponent(SeasonContainerComponent);
+            open();
+            const timer = jest.spyOn(window, 'setTimeout');
+            const stop = jest.spyOn(window, 'clearTimeout');
+            frames.splice(0).forEach((frame) => frame(0));
+            expect(timer).toHaveBeenCalledTimes(1);
+            fixture.destroy();
+            expect(stop).toHaveBeenCalledWith(timer.mock.results[0].value);
+
+            const removed = jest.spyOn(window, 'removeEventListener');
+            fixture = TestBed.createComponent(SeasonContainerComponent);
+            wait(true);
+            open();
+            fixture.destroy();
+            expect(removed.mock.calls.map(([move]) => move)).toEqual(
+                expect.arrayContaining(['scroll', 'resize'])
+            );
+        });
+
+        it('knows the heights the sheets give the head and a row', () => {
+            const sheet = (path: string) =>
+                readFileSync(
+                    resolve(process.cwd(), 'libs/ui/components/src/lib', path),
+                    'utf8'
+                );
+            expect(sheet('content-hero/content-hero.component.scss')).toContain(
+                `height: calc(${SHEET_HEAD_HEIGHT}px + `
+            );
+
+            const items = sheet('season-container/episode-item.component.scss');
+            const row = items.slice(
+                items.indexOf(':host(.episode-list-item) {')
+            );
+            expect(row).toMatch(
+                /^[^}]*padding: 8px 18px 8px var\(--ep-row-start\);\s*border-bottom: 1px solid/
+            );
+            const still =
+                /\.episode-item__thumb \{[^}]*?\bheight: (\d+)px/.exec(
+                    row
+                )?.[1];
+            expect(Number(still) + 2 * 8 + 1).toBe(EPISODE_ROW_STEP);
+        });
     });
 });

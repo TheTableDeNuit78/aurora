@@ -39,9 +39,11 @@ import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
+import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     StubEpgTimelineComponent,
+    StubGridListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
@@ -80,35 +82,6 @@ class StubPortalChannelsListComponent {
 })
 class StubChannelListHiddenStateComponent {
     readonly restore = output<void>();
-}
-
-@Component({
-    selector: 'app-grid-list',
-    standalone: true,
-    changeDetection: ChangeDetectionStrategy.Eager,
-    template: '',
-})
-class StubGridListComponent {
-    readonly items = input<unknown[]>([]);
-    readonly isLoading = input(false);
-    readonly searchTerm = input('');
-    readonly variant = input('poster');
-    readonly type = input<string>();
-    readonly auroraTiles = input(false);
-    readonly listRows = input(false);
-    readonly countryScope = input<readonly object[] | null>(null);
-    readonly countryLanguage = input('en');
-    readonly favoriteIds = input<ReadonlySet<string> | null>(null);
-    readonly favoriteToggled = output<unknown>();
-    readonly startingIds = input<ReadonlySet<string> | null>(null);
-    readonly tilePrograms = input<ReadonlyMap<
-        string,
-        { program: { title: string } }
-    > | null>(null);
-    /** Direct's category names, for the 4K badge (Hugo, 27 Nov 2026). */
-    readonly categoryNames = input<ReadonlyMap<string, string> | null>(null);
-    readonly visibleItemsChange = output<Record<string, unknown>[]>();
-    readonly itemClicked = output<unknown>();
 }
 
 describe('LiveStreamLayoutComponent sidebar levels', () => {
@@ -150,6 +123,9 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
+        liveVersionRows: (): unknown[] =>
+            xtreamStore.selectItemsFromSelectedCategory(),
+        liveLines: jest.fn(() => eachRowItsLine()),
     };
     // The shell's list search (C70 A): the field's term and its keystrokes.
     const listSearch = { query: signal(''), input: jest.fn() };
@@ -196,6 +172,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
+                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -314,6 +291,14 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
             '.sidebar [data-test-id="catalog-list-search"]'
         );
         expect(field?.value).toBe('bein');
+        // The list follows the field, never the address (none here).
+        const list = fixture.debugElement.query(
+            By.directive(StubPortalChannelsListComponent)
+        ).componentInstance as StubPortalChannelsListComponent;
+        expect(list.searchTermInput()).toBe('bein');
+        listSearch.query.set('');
+        fixture.detectChanges();
+        expect(list.searchTermInput()).toBe('');
         if (field) {
             field.value = 'canal';
             field.dispatchEvent(new Event('input'));
@@ -839,15 +824,36 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     });
 
     it('hands focus to the floating restore handle at player-only and back to show-categories on expand', async () => {
+        // The shortcut, as the page hears it, then the level it asks for. The
+        // panels still slide when focus lands: a tooltip opened then stayed
+        // over the picture, where its button had been (24 Dec 2026).
+        const tooltip = () => document.querySelector('.mat-mdc-tooltip-panel');
+        const pressCtrlB = () =>
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'b',
+                    ctrlKey: true,
+                    bubbles: true,
+                })
+            );
         playChannel();
         service.hideCategories('portal');
         fixture.detectChanges();
         (document.activeElement as HTMLElement | null)?.blur();
 
+        pressCtrlB();
         service.collapse('portal');
         fixture.detectChanges();
         await new Promise<void>((resolve) => queueMicrotask(() => resolve()));
-        expect(document.activeElement).toBe(query('.sidebar-restore'));
+        const restore = query('.sidebar-restore');
+        expect(document.activeElement).toBe(restore);
+        expect(tooltip()).toBeNull();
+
+        // Reached with the keyboard, the same button still says what it does.
+        restore?.blur();
+        pressCtrlB();
+        restore?.focus();
+        expect(tooltip()).not.toBeNull();
 
         // The handle is removed with the expand, so focus is lost again.
         service.expand('portal');
@@ -856,6 +862,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(document.activeElement).toBe(
             query('[data-test-id="live-show-categories"]')
         );
+        expect(tooltip()).toBeNull();
     });
 
     it('hands focus to show-categories when the first category selection folds the rail on the live root', async () => {

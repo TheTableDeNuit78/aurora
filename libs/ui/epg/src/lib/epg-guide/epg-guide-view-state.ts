@@ -3,11 +3,13 @@ import {
     createFoldedTextFilter,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
+import { onWallClock } from '@iptvnator/shared/epg';
 import {
     EpgDateNavigationDirection,
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
     buildGuideDayAxis,
@@ -31,6 +33,7 @@ import { EpgGuideChannel } from './epg-guide-source';
 
 /** How often the guide re-reads the clock; drives "on now" and the now-line. */
 const CLOCK_TICK_MS = 60_000;
+const minuteOf = (ms: number) => Math.floor(ms / CLOCK_TICK_MS);
 
 /**
  * 5-GUIDE-CHERCHER-REPLIE-TOUT-F6 — the field's channel filter, through
@@ -144,12 +147,11 @@ export class EpgGuideViewState {
         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]
     );
 
-    private readonly clock = window.setInterval(
-        () => this.nowMs.set(Date.now()),
-        CLOCK_TICK_MS
+    private readonly stopClock = onWallClock(CLOCK_TICK_MS, () =>
+        this.nowMs.set(Date.now())
     );
 
-    constructor(rememberCoverageFilter = true) {
+    constructor(private readonly rememberCoverageFilter = true) {
         this.onlyWithEpg = signal(
             rememberCoverageFilter && this.preferences.onlyWithEpg
         );
@@ -193,14 +195,53 @@ export class EpgGuideViewState {
             : visible;
     }
 
+    /** C65 A (2): whether that row is there without the field's words. */
+    showsWithoutWords(
+        channels: readonly EpgGuideChannel[],
+        isCovered: (channelId: string) => boolean,
+        isIt: (channel: EpgGuideChannel) => boolean
+    ): boolean {
+        return (
+            this.filter().trim() !== '' &&
+            this.filterRows(channels, isCovered, false, '').some(isIt)
+        );
+    }
+
     stepDay(direction: EpgDateNavigationDirection): void {
         this.dayKey.set(shiftEpgDateKey(this.dayKey(), direction));
     }
 
-    /** Select today and re-read the clock; the caller does the scrolling. */
-    goToToday(): void {
+    /**
+     * Select today and re-read the clock; the caller does the scrolling. Says
+     * whether another day was shown.
+     */
+    goToToday(): boolean {
+        const before = this.dayKey();
         this.dayKey.set(getTodayEpgDateKey());
-        this.nowMs.set(Date.now());
+        const now = Date.now();
+        // The same minute shows the same hours, and would draw each row again.
+        if (minuteOf(now) !== minuteOf(this.nowMs())) this.nowMs.set(now);
+        return this.dayKey() !== before;
+    }
+
+    /** What a new guide opens on: today, every channel. */
+    openAnew(): void {
+        this.goToToday();
+        this.filter.set('');
+        if (!this.rememberCoverageFilter) this.onlyWithEpg.set(false);
+    }
+
+    /** Idea 57: select a programme's day; says where it starts on the lane. */
+    goToProgramme(program: EpgProgram, offsetMinutes: number): number | null {
+        const { start, startTimestamp } = program;
+        this.dayKey.set(
+            getProgramDateKey(start, startTimestamp, offsetMinutes)
+        );
+        return guideNowLeftPx(
+            this.axis(),
+            getProgramTimeMs(start, startTimestamp, offsetMinutes),
+            this.zoom()
+        );
     }
 
     /**
@@ -222,6 +263,6 @@ export class EpgGuideViewState {
     }
 
     destroy(): void {
-        window.clearInterval(this.clock);
+        this.stopClock();
     }
 }

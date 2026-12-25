@@ -1,4 +1,5 @@
 import { TmdbApiClient, TmdbApiError } from './tmdb-api-client';
+import { getPlatforms, getPlatformTitles } from './tmdb-people-and-platforms';
 
 // C161 c (Hugo, 28 Nov 2026 at 01:30: « 161 C »): a title the French-names
 // pass matched before its poster was kept is asked once by its TMDB number,
@@ -55,11 +56,37 @@ describe('TmdbApiClient — the film alone (C161 c)', () => {
         ).rejects.toMatchObject({ name: TmdbApiError.name, status: 404 });
     });
 
+    // Idea 65: what a platform has in France, the most popular first.
+    it('asks the platforms of a country, then a page of what one of them has', async () => {
+        const api = new TmdbApiClient();
+        await getPlatforms(api, 'tv', 'FR', 'fr-FR', 'key');
+        await getPlatformTitles(
+            api,
+            'movie',
+            { providers: [8, 1796], region: 'FR', page: 3 },
+            'fr-FR',
+            'key'
+        );
+        expect(asked.map((url) => url.pathname)).toEqual([
+            '/3/watch/providers/tv',
+            '/3/discover/movie',
+        ]);
+        expect(asked[0].searchParams.get('watch_region')).toBe('FR');
+        expect(Object.fromEntries(asked[1].searchParams)).toEqual({
+            language: 'fr-FR',
+            sort_by: 'popularity.desc',
+            watch_region: 'FR',
+            with_watch_providers: '8|1796',
+            page: '3',
+            api_key: 'key',
+        });
+    });
+
     it("leaves the sheet's full details as they were", async () => {
         await new TmdbApiClient().getMovieDetails(12, 'fr-FR', 'key');
         expect(asked[0].pathname).toBe('/3/movie/12');
         expect(asked[0].searchParams.get('append_to_response')).toBe(
-            'credits,videos,recommendations,release_dates,images'
+            'credits,videos,recommendations,release_dates,images,translations'
         );
     });
 });

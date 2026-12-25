@@ -1,6 +1,8 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import {
+    PHONE_CALM,
     RuntimeCapabilitiesService,
     TmdbAiringService,
     TmdbEnrichmentService,
@@ -113,6 +115,7 @@ function setUp(
     };
     const airing = { getAiring: jest.fn(async () => null) };
     let current: typeof playlist | null = playlist;
+    const calm = signal(false);
     const store = {
         currentPlaylist: () => current,
         vodCategories: () => [],
@@ -130,6 +133,7 @@ function setUp(
             { provide: TmdbAiringService, useValue: airing },
             { provide: XtreamApiService, useValue: api },
             { provide: XtreamStore, useValue: store },
+            { provide: PHONE_CALM, useValue: calm },
             {
                 provide: Store,
                 useValue: { selectSignal: () => () => options.playlists ?? [] },
@@ -158,6 +162,7 @@ function setUp(
         tmdb,
         airing,
         matches,
+        calm,
         leave: () => (current = null),
     };
 }
@@ -267,8 +272,8 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         expect(kept.vodHelpers()).toBeDefined();
     });
 
-    it("H26 4-R9: reads a hovered film's stored position at every hover, its sheet whole or not; a series' hover reads none", async () => {
-        const { prefetch, dataSource } = setUp();
+    it("H26 4-R9: reads a hovered film's stored position at every hover, its sheet whole or not; a series' hover reads its episodes'", async () => {
+        const { prefetch, dataSource, store } = setUp();
         const ahead = TestBed.inject(XtreamPositionsAhead);
         const row = {
             contentXtreamId: 42,
@@ -295,9 +300,44 @@ describe('XtreamSheetPrefetch (C145 d2)', () => {
         expect(dataSource.getPlaybackPosition).toHaveBeenCalledTimes(2);
         expect(ahead.peek('p', 42)).toBeNull();
 
+        expect(ahead.peekSeries('p', 7)).toBeUndefined();
+        store.seriesRowsAhead.mockResolvedValueOnce([row]);
         prefetch.prefetch({ kind: 'series', id: 7 }, false);
         await settle();
         expect(dataSource.getPlaybackPosition).toHaveBeenCalledTimes(2);
+        expect(ahead.peekSeries('p', 7)).toEqual([row]);
+        prefetch.prefetch({ kind: 'series', id: 7 }, true);
+        await settle();
+        expect(ahead.peekSeries('p', 7)).toEqual([]);
+        // Once a hover, the season its sheet opens on included.
+        expect(store.seriesRowsAhead.mock.calls).toEqual([
+            ['p', 7],
+            ['p', 7],
+        ]);
+    });
+
+    it('asks nobody ahead for a phone hot or short of battery, pressed or not: only what is read on the spot', async () => {
+        const { prefetch, api, tmdb, dataSource, calm } = setUp();
+        calm.set(true);
+        for (const urgent of [false, true]) {
+            prefetch.prefetch({ kind: 'vod', id: 42 }, urgent);
+            prefetch.prefetch({ kind: 'series', id: 7 }, urgent);
+        }
+        await settle();
+        expect(api.getVodInfo).not.toHaveBeenCalled();
+        expect(api.getSeriesInfo).not.toHaveBeenCalled();
+        expect(tmdb.enrichMovie).not.toHaveBeenCalled();
+        expect(tmdb.enrichTv).not.toHaveBeenCalled();
+        // Where the film was left, read on the spot each time.
+        const { getPlaybackPosition } = dataSource;
+        expect(getPlaybackPosition).toHaveBeenCalledTimes(2);
+        expect(getPlaybackPosition).toHaveBeenNthCalledWith(1, 'p', 42, 'vod');
+        expect(getPlaybackPosition).toHaveBeenNthCalledWith(2, 'p', 42, 'vod');
+
+        calm.set(false);
+        prefetch.prefetch({ kind: 'vod', id: 42 }, true);
+        await settle();
+        expect(api.getVodInfo).toHaveBeenCalledTimes(1);
     });
 
     it('H26 4-R9: a failed read keeps the row read before and stops nothing', async () => {

@@ -109,12 +109,59 @@ export class TmdbMetadataClient {
                 }
             }
 
-            const searchedId = await this.searchId(mediaType, query);
-            if (searchedId === null) return null;
-            if (mediaType === 'tv') query.onShowMatched?.(searchedId);
-            return await this.getDetails(mediaType, searchedId);
+            const own = this.providerShow(mediaType, query);
+            let sure = false;
+            const searched = this.searched(mediaType, query, () => sure);
+            // Its failure counts only once the sheet waits for it, below.
+            searched.catch(() => undefined);
+            const show = await own;
+            sure = show !== null;
+            return show ?? (await searched);
         } catch {
             this.report(`TMDB ${mediaType} enrichment failed.`);
+            return null;
+        }
+    }
+
+    /** The title search, then its page: neither once the show is `sure`. */
+    private async searched(
+        mediaType: TmdbMediaType,
+        query: TmdbEnrichmentQuery,
+        sure: () => boolean
+    ): Promise<TmdbDetails | null> {
+        const searchedId = await this.searchId(mediaType, query);
+        if (searchedId === null || sure()) return null;
+        if (mediaType === 'tv') query.onShowMatched?.(searchedId);
+        return this.getDetails(mediaType, searchedId);
+    }
+
+    /**
+     * 5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6: the show whose
+     * number the provider's sheet gives, its page (and its season) asked
+     * beside the search instead of after it. Shown only when that page bears
+     * the very name and year asked; else `null`, and the search alone says.
+     */
+    private async providerShow(
+        mediaType: TmdbMediaType,
+        query: TmdbEnrichmentQuery
+    ): Promise<TmdbDetails | null> {
+        if (mediaType !== 'tv' || !query.providerShowId) return null;
+        const { isShowAsked, parseProviderTmdbId } = await loadTmdbMatcher();
+        const id = parseProviderTmdbId(query.providerShowId);
+        if (id === null) return null;
+        try {
+            if (await this.idResolver.isKnownBadProviderId('tv', id))
+                return null;
+            query.onShowMatched?.(id);
+            const page = await this.getDetails('tv', id);
+            return page && isShowAsked(page, query) ? page : null;
+        } catch (error) {
+            // A dead number is not asked again; any other failure is the
+            // moment's, and the search says it if it fails too.
+            if (isTmdbNotFound(error))
+                await this.idResolver
+                    .rememberBadProviderId('tv', id)
+                    .catch(() => undefined);
             return null;
         }
     }
@@ -293,7 +340,8 @@ export class TmdbMetadataClient {
             const fallback = await this.fetchDetails(
                 mediaType,
                 tmdbId,
-                fallbackLanguage
+                fallbackLanguage,
+                true
             );
             return fillDetailsFromFallback(details, fallback);
         } catch {
@@ -306,7 +354,8 @@ export class TmdbMetadataClient {
     private fetchDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        language: string
+        language: string,
+        original = false
     ): Promise<TmdbDetails | null> {
         const key = `${mediaType}|${tmdbId}|${language}`;
         const known = this.pagesAsked.get(key);
@@ -314,7 +363,8 @@ export class TmdbMetadataClient {
         const asked = this.readOrAskDetails(
             mediaType,
             tmdbId,
-            language
+            language,
+            original
         ).finally(() => this.pagesAsked.delete(key));
         this.pagesAsked.set(key, asked);
         return asked;
@@ -323,7 +373,8 @@ export class TmdbMetadataClient {
     private async readOrAskDetails(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        language: string
+        language: string,
+        original: boolean
     ): Promise<TmdbDetails | null> {
         const { buildDetailsLookupKey } = await loadTmdbMatcher();
         const lookupKey = buildDetailsLookupKey(tmdbId);
@@ -374,6 +425,7 @@ export class TmdbMetadataClient {
         }
         this.classificationRetryAfter.delete(retryKey);
 
+        const page: [] | [original: true] = original ? [true] : [];
         let details: TmdbDetails;
         try {
             details =
@@ -381,12 +433,14 @@ export class TmdbMetadataClient {
                     ? await this.api.getMovieDetails(
                           tmdbId,
                           language,
-                          this.runtime.apiKey()
+                          this.runtime.apiKey(),
+                          ...page
                       )
                     : await this.api.getTvDetails(
                           tmdbId,
                           language,
-                          this.runtime.apiKey()
+                          this.runtime.apiKey(),
+                          ...page
                       );
         } catch (error) {
             // A failed optional capability upgrade must not cost the fresh

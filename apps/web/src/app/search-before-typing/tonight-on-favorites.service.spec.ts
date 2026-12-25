@@ -190,6 +190,44 @@ describe('TonightOnFavoritesService', () => {
         expect(loadEpgItems).toHaveBeenCalledTimes(3);
     });
 
+    // 5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3 (24 Dec 2026): opened again five
+    // minutes later, the page was empty until every guide was read again.
+    it('knows at once what it last read of the evening, that evening only', async () => {
+        const [onde, rivage] = [xtream('Onde', 1), m3u('Rivage', 'rivage')];
+        loadEpgItems.mockResolvedValue([epgItem('Le Bal', at(23, 15))]);
+        getProgramsForChannels.mockResolvedValue({
+            rivage: [epgItem('Trois Lunes', at(21, 5))],
+        });
+        expect(service.known([onde, rivage], at(19, 5))).toEqual([]);
+        const read = await service.load([onde, rivage], at(19, 5));
+
+        // Another favourite, not read yet, is not there.
+        const favourites = [xtream('Autre', 2), onde, rivage];
+        expect(service.known(favourites, at(19, 15))).toEqual(read);
+        expect(read.map(({ programmes }) => programmes[0].title)).toEqual([
+            'Le Bal',
+            'Trois Lunes',
+        ]);
+
+        // A guide that fails now keeps what it said; one that answers wins.
+        loadEpgItems.mockRejectedValue(new Error('portal down'));
+        getProgramsForChannels.mockRejectedValue(new Error('no database'));
+        expect(await service.load([onde, rivage], at(19, 15))).toEqual(read);
+        loadEpgItems.mockResolvedValue([]);
+        getProgramsForChannels.mockResolvedValue({});
+        const emptied = await service.load([onde, rivage], at(19, 25));
+        expect(emptied.map(({ programmes }) => programmes)).toEqual([[], []]);
+        expect(service.known([onde, rivage], at(19, 26))).toEqual(emptied);
+
+        // Another offset, another evening: nothing is known.
+        offset = 60;
+        expect(service.known([onde], at(19, 26))).toEqual([]);
+        offset = 0;
+        await service.load([onde], at(19, 40));
+        expect(service.known([onde], at(19, 40))).toHaveLength(1);
+        expect(service.known([onde], at(19, 5, 21))).toEqual([]);
+    });
+
     it('asks nothing without a favourite channel', async () => {
         expect(await service.load([], at(19, 5))).toEqual([]);
         expect(loadEpgItems).not.toHaveBeenCalled();

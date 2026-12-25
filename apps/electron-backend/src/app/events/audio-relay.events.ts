@@ -13,6 +13,7 @@ import {
 } from '../services/audio-relay/audio-relay.server';
 import { resolveBundledFfmpeg } from '../services/audio-relay/audio-relay-binary';
 import { reachSource } from '../services/audio-relay/audio-relay-reach';
+import { RelaySources } from '../services/audio-relay/audio-relay-source';
 import { HostedAudioRelay } from '../services/audio-relay/hosted-audio-relay';
 import { runStreamProbe } from './stream-probe';
 import { UnsafeUrlError, validateRemoteUrl } from './url-safety';
@@ -32,6 +33,13 @@ export const audioRelay = new AudioRelayServer({
     filmSubtitles: true,
     // 3R-SAUT-BLOQUE-RELAIS-F4: a provider that refuses is told at once.
     reach: (url) => reachSource(url),
+    // 5-LECTEUR-GESTES-F5: a jump inside what is converted restarts nothing.
+    keepConverted: true,
+    // 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: cut on a shared account, the
+    // player asks for the place; ffmpeg alone would take it from a parent.
+    endsWhenCut: true,
+    // 5-REPRISE-RELAYEE-TROIS-DEMANDES-F3: a film's table is read once.
+    sources: new RelaySources(),
 });
 
 function text(value: unknown): string | null {
@@ -141,8 +149,13 @@ export async function openAudioRelay(
         (inspection.video ?? 'h264') === 'h264';
     const pictureToGive = convertVideo || rewrapVideo;
     if (verdict === 'no-audio' || verdict === 'unsupported-video') {
-        if (!pictureToGive || (verdict === 'no-audio' && !inspection.video))
+        if (!pictureToGive || (verdict === 'no-audio' && !inspection.video)) {
+            // Opened again, it is asked of its provider: listed from what was
+            // kept, one that lets nobody in since then went unseen, and the
+            // player said « cut » for « your provider is not answering ».
+            relay.forget(source);
             return { ok: false, reason: verdict };
+        }
     }
     // Its subtitle tracks; null when unread: the first request lists them.
     const subtitles = listedSubtitleTracks(inspection);
@@ -164,6 +177,9 @@ export async function openAudioRelay(
             ? { durationSeconds: duration }
             : {}),
         ...choiceOfSounds(inspection.audioTracks),
+        ...(inspection.audioCodecs?.length
+            ? { audioCodecs: [...inspection.audioCodecs] }
+            : {}),
         ...subtitles,
     };
 }

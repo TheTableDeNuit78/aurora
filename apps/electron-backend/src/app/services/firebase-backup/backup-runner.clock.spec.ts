@@ -87,10 +87,9 @@ describe('FirebaseBackupRunner and the clock (3R-FIREBASE-HORLOGE)', () => {
                     .sort((a, b) => a.seq - b.seq)
                     .slice(0, limit),
             readItem: () => ({ seconds: 60, duration: 6000 }),
-            clearMark: (mark) => {
-                const here = marks.get(mark.key);
-                if (here === undefined || here.seq !== mark.seq) return false;
-                return marks.delete(mark.key);
+            clearMarks: (sent) => {
+                for (const { key, seq } of sent)
+                    if (marks.get(key)?.seq === seq) marks.delete(key);
             },
             localAccountIds: () => [ACCOUNT_ID],
             apply,
@@ -167,7 +166,22 @@ describe('FirebaseBackupRunner and the clock (3R-FIREBASE-HORLOGE)', () => {
     });
 
     it("at start: Firebase's time written at this PC's place and read; the restore applies with the gap", async () => {
-        const made = engine();
+        const readBackHeard = jest.fn(async () => ({
+            result: { ...NOTHING, read: 0 },
+            marked: 0,
+            changed: false,
+        }));
+        const made = engine({
+            createClient: () => ({
+                read,
+                readBytes: async (current) => ({
+                    bytes: Buffer.from('null'),
+                    session: current,
+                }),
+                update,
+            }),
+            readBackHeard,
+        });
         await made.start();
         await settle();
 
@@ -187,6 +201,12 @@ describe('FirebaseBackupRunner and the clock (3R-FIREBASE-HORLOGE)', () => {
         ]);
         expect(apply).toHaveBeenCalledTimes(1);
         expect(apply.mock.calls[0][1]).toBe(5_000);
+        // The titles heard, read back apart: with it too.
+        expect(readBackHeard).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            5_000
+        );
         expect(logs).toEqual([]);
     });
 

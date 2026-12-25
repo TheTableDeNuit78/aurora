@@ -159,6 +159,61 @@ describe('EpgGuideViewState', () => {
         expect(state.dayKey()).toBe(getTodayEpgDateKey());
     });
 
+    // 5-GUIDE-ROUVRIR-PLEIN-F5: a guide kept built opens as a new one would.
+    it('opens anew on today and every channel, and shows the same minute as it was', () => {
+        jest.useFakeTimers({ now: new Date(2026, 8, 6, 12, 0, 10) });
+        const perStream = TestBed.runInInjectionContext(
+            () => new EpgGuideViewState(false)
+        );
+        try {
+            state = create();
+            const opened = state.nowMs();
+            for (const view of [state, perStream]) {
+                view.stepDay('next');
+                view.filter.set('tf1');
+                view.onlyWithEpg.set(true);
+                jest.setSystemTime(opened + 40_000);
+                view.openAnew();
+                expect(view.isToday()).toBe(true);
+                expect(view.filter()).toBe('');
+                expect(view.nowMs()).toBe(opened);
+            }
+            expect([state.onlyWithEpg(), perStream.onlyWithEpg()]).toEqual([
+                true,
+                false,
+            ]);
+            jest.setSystemTime(opened + 50_000);
+            state.goToToday();
+            expect(state.nowMs()).toBe(opened + 50_000);
+        } finally {
+            perStream.destroy();
+            jest.useRealTimers();
+        }
+    });
+
+    // Idea 57: the guide opened on a programme found on « À la télé ».
+    it('goes to a programme’s day and says where it starts, at the guide’s offset', () => {
+        state = create();
+        state.stepDay('next');
+        const tomorrow = state.dayKey();
+        const midnight = state.axis().startMs;
+        const program: EpgProgram = {
+            start: new Date(midnight - 30 * MINUTE_MS).toISOString(),
+            stop: new Date(midnight + 30 * MINUTE_MS).toISOString(),
+            channel: 'a',
+            title: 'Koh-Lanta',
+            desc: null,
+            category: null,
+        };
+        state.goToToday();
+
+        // Half past eleven tonight, one hour later: tomorrow, at 0:30.
+        expect(state.goToProgramme(program, 60)).toBeCloseTo(120, 5);
+        expect(state.dayKey()).toBe(tomorrow);
+        expect(state.goToProgramme(program, 0)).toBeGreaterThan(5000);
+        expect(state.dayKey()).toBe(getTodayEpgDateKey());
+    });
+
     it('hides the now-line once it scrolls behind the channel column', () => {
         state = create();
         const nowX = state.nowLeftPx();

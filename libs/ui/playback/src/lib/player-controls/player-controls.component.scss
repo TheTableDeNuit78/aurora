@@ -29,6 +29,8 @@
     // the white separators read 15.4:1 on it and 3.2:1 on the violet fill,
     // which reads 4.8:1 on it.
     --pc-timeline-track: #24242e;
+    // Idea 131: what is on the disk already, between the track and the fill.
+    --pc-timeline-arrived: #5a5a6e;
     --pc-timeline-separator: #ffffff;
     --pc-hover: rgba(255, 255, 255, 0.15);
     // The old menus' glass, dense enough for small secondary text at 4.5:1
@@ -79,6 +81,18 @@
     width: 22px;
     height: 22px;
     color: #ffffff;
+}
+
+// Idea 180: the time a sliding finger aims at, in large, and how far it is
+// beside it. In no query: whatever the screen, only a finger slides. Darker
+// than the other feedbacks: upright, the white round of Play may be under it.
+.player-controls__feedback--aim {
+    background: rgba(0, 0, 0, 0.8);
+    font-size: 2rem;
+
+    small {
+        font-size: 1rem;
+    }
 }
 
 @keyframes player-controls-feedback {
@@ -303,6 +317,13 @@
     opacity: 1;
     pointer-events: auto;
     transform: translateY(0);
+}
+
+// 5-GUIDE-OUVRIR-COMMANDES-CACHEES-F5: the programme guide makes the player
+// small; the dock nobody sees takes its small size after the guide's image.
+:host-context(.video-player--docking)
+    .player-controls__bar:not(.player-controls__bar--visible) {
+    content-visibility: hidden;
 }
 
 // The wide settings panel sits beside the video: the dock and the top chrome

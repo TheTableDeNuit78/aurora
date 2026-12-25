@@ -13,6 +13,7 @@ import {
     OnDestroy,
     OnInit,
     signal,
+    viewChild,
     ViewEncapsulation,
     ChangeDetectionStrategy,
 } from '@angular/core';
@@ -24,6 +25,7 @@ import {
     MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
     type MatSlideToggleDefaultOptions,
 } from '@angular/material/slide-toggle';
+import { onceDrawn } from '@iptvnator/workspace/shell/util';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
@@ -56,6 +58,7 @@ import {
 } from './settings-form.facade';
 import { SettingsAppearanceSectionComponent } from './settings-appearance-section.component';
 import { SettingsGeneralSectionComponent } from './settings-general-section.component';
+import { SettingsLastStatus } from './settings-last-status.service';
 import { SettingsSection } from './settings.models';
 import { SettingsNavigationFacade } from './settings-navigation.facade';
 import { buildSettingsOverview } from './settings-overview';
@@ -67,6 +70,7 @@ import {
     SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
     SETTINGS_STARTUP_WINDOW_MODE_OPTIONS,
 } from './settings-options';
+import { SettingsPhoneAppSectionComponent } from './settings-phone-app-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 import { SettingsServerSectionComponent } from './settings-server-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
@@ -127,6 +131,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsTrialPanelComponent,
         SettingsOverviewCardsComponent,
         SettingsPageHeadComponent,
+        SettingsPhoneAppSectionComponent,
         SettingsPlaybackSectionComponent,
         SettingsSearchResultsComponent,
         SettingsServerSectionComponent,
@@ -214,12 +219,20 @@ export class SettingsComponent
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
+    readonly supportsWaitDuringGames = this.runtime.supportsWaitDuringGames;
 
     /** Settings form object */
     readonly settingsForm = this.form.form;
 
     /** Set once the form is hydrated, so form-dependent rows can render. */
     private readonly formReady = signal(false);
+    private readonly phoneApp = viewChild(SettingsPhoneAppSectionComponent);
+    /** « L'app » draws its rows once the app has answered. */
+    private readonly rowsReady = computed(
+        () =>
+            this.formReady() &&
+            (this.activeSection() !== 'phone-app' || !!this.phoneApp()?.state())
+    );
 
     /** Staged leaf values that differ from the saved settings */
     readonly changeCount = computed(() => this.form.changedPaths().length);
@@ -296,6 +309,7 @@ export class SettingsComponent
     );
 
     constructor() {
+        inject(SettingsLastStatus).askAhead();
         // Section pages share one scroll container (`main.workspace-content`);
         // without this, opening a long section, scrolling, and switching to a
         // short one strands the viewport past the new page's content. Instant
@@ -310,7 +324,7 @@ export class SettingsComponent
 
         this.search.bindReveal({
             activeSection: this.activeSection,
-            ready: this.formReady.asReadonly(),
+            ready: this.rowsReady,
         });
 
         // The navigation marks pages with staged edits.
@@ -424,6 +438,10 @@ export class SettingsComponent
         }
 
         if (choice === 'discard') {
+            // The question off the screen first: the page that comes is built
+            // in one go, and the click seemed unheard all that time
+            // (5-REGLAGES-QUESTION-PARTIE-D-ABORD-F8).
+            await new Promise<void>((drawn) => onceDrawn(window, drawn));
             this.discardChanges();
             return true;
         }

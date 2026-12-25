@@ -56,33 +56,123 @@ function page(withHeader = true) {
 }
 
 describe('the line the cards scroll under: the header’s real bottom (4-12)', () => {
-    beforeEach(() => (FakeObserver.last = null));
+    beforeEach(() => {
+        FakeObserver.last = null;
+        jest.useFakeTimers();
+    });
+    afterEach(() => jest.useRealTimers());
 
-    it('writes the header’s border-box height on its scroller, as it changes', () => {
+    /** The frame is drawn: what waited for it runs. */
+    const drawn = () => jest.runOnlyPendingTimers();
+
+    it('writes the header’s border-box height on its scroller once drawn, as it changes', () => {
         const { scroller, lead, header } = page();
-        watchCatalogHeaderLine(lead, Observer);
+        watchCatalogHeaderLine(lead, 'vod', Observer);
 
         const observer = FakeObserver.last as FakeObserver;
         expect(observer.observed).toEqual([
             { target: header, options: { box: 'border-box' } },
         ]);
         observer.resize(97.5);
+        // Not in the frame that opens the page: it would be restyled twice.
+        expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).not.toBe(
+            '97.5px'
+        );
+        drawn();
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
             '97.5px'
         );
-        // The toolbar back on one row: the line follows.
+        // The toolbar back on one row: the line follows, the last height read.
+        observer.resize(80);
         observer.resize(68);
+        drawn();
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
             '68px'
         );
     });
 
+    // 5-FILMS-SERIES-IMAGE-PLUS-TARD-QU-EN-NOVEMBRE-F5
+    it('gives the next page that line before its first layout, with nothing left to write', () => {
+        const first = page();
+        watchCatalogHeaderLine(first.lead, 'vod', Observer);
+        (FakeObserver.last as FakeObserver).resize(91.25);
+        drawn();
+
+        const next = page();
+        const written = jest.spyOn(next.scroller.style, 'setProperty');
+        watchCatalogHeaderLine(next.lead, 'vod', Observer);
+        expect(written.mock.calls).toEqual([[CATALOG_HEADER_BLOCK, '91.25px']]);
+        (FakeObserver.last as FakeObserver).resize(91.25);
+        drawn();
+        expect(written).toHaveBeenCalledTimes(1);
+
+        // A page drawn ahead of the click is as wide as its box, its header as
+        // tall: never the line of the next one.
+        const ahead = page();
+        const box = document.createElement('div');
+        box.dataset['rehearsal'] = '';
+        box.append(ahead.scroller);
+        FakeObserver.last = null;
+        expect(() =>
+            watchCatalogHeaderLine(ahead.lead, 'vod', Observer)()
+        ).not.toThrow();
+        expect(FakeObserver.last).toBeNull();
+    });
+
+    // 5-FILMS-RETOUR-EN-TETE-D-UNE-AUTRE-PAGE-F3
+    it('starts Films and Series each with its own header, whichever was read last', () => {
+        const open = (type: 'vod' | 'series', height: number) => {
+            const { scroller, lead } = page();
+            const written = jest.spyOn(scroller.style, 'setProperty');
+            const stop = watchCatalogHeaderLine(lead, type, Observer);
+            const start = scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK);
+            (FakeObserver.last as FakeObserver).resize(height);
+            drawn();
+            const writes = written.mock.calls.length;
+            stop();
+            return { start, writes };
+        };
+        open('vod', 91.25);
+        open('series', 68);
+
+        expect(open('vod', 91.25)).toEqual({ start: '91.25px', writes: 1 });
+        expect(open('series', 68)).toEqual({ start: '68px', writes: 1 });
+    });
+
+    it('waits for the browser’s idle moment, half a second at most', () => {
+        const idle: (() => void)[] = [];
+        const scope = globalThis as Record<string, unknown>;
+        const request = jest.fn((run: () => void) => idle.push(run));
+        const cancelled = jest.fn();
+        scope['requestIdleCallback'] = request;
+        scope['cancelIdleCallback'] = cancelled;
+        try {
+            const { scroller, lead } = page();
+            const stop = watchCatalogHeaderLine(lead, 'vod', Observer);
+            (FakeObserver.last as FakeObserver).resize(83.5);
+            expect(request).toHaveBeenCalledWith(expect.any(Function), {
+                timeout: 500,
+            });
+            idle[0]();
+            expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
+                '83.5px'
+            );
+            (FakeObserver.last as FakeObserver).resize(84.5);
+            stop();
+            expect(cancelled).toHaveBeenLastCalledWith(2);
+        } finally {
+            delete scope['requestIdleCallback'];
+            delete scope['cancelIdleCallback'];
+        }
+    });
+
     it('reads its offset height where the browser gives no box size', () => {
         const { scroller, lead, header } = page();
         Object.defineProperty(header, 'offsetHeight', { value: 84 });
-        watchCatalogHeaderLine(lead, Observer);
+        watchCatalogHeaderLine(lead, 'vod', Observer);
 
         (FakeObserver.last as FakeObserver).resize();
+        drawn();
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe(
             '84px'
         );
@@ -107,8 +197,9 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
         readCatalogHeaderLine(host);
         expect(line()).toBe('97.5px');
         readCatalogHeaderLine(host);
-        watchCatalogHeaderLine(lead, Observer);
+        watchCatalogHeaderLine(lead, 'vod', Observer);
         (FakeObserver.last as FakeObserver).resize(97.5);
+        drawn();
         expect(written).toHaveBeenCalledTimes(1);
 
         header.remove();
@@ -117,23 +208,29 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
 
     it('stops watching when the page leaves, and takes its line back', () => {
         const { scroller, lead } = page();
-        const stop = watchCatalogHeaderLine(lead, Observer);
+        const stop = watchCatalogHeaderLine(lead, 'vod', Observer);
         const observer = FakeObserver.last as FakeObserver;
         observer.resize(97.5);
+        drawn();
+        // Another height on its way as the page leaves: never written.
+        observer.resize(68);
 
         stop();
+        drawn();
         expect(observer.disconnected).toBe(true);
         expect(scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)).toBe('');
     });
 
     it('watches nothing without a header, or without ResizeObserver', () => {
         const { lead } = page(false);
-        expect(() => watchCatalogHeaderLine(lead, Observer)()).not.toThrow();
+        expect(() =>
+            watchCatalogHeaderLine(lead, 'vod', Observer)()
+        ).not.toThrow();
         expect(FakeObserver.last).toBeNull();
 
         const other = page();
         expect(() =>
-            watchCatalogHeaderLine(other.lead, undefined)()
+            watchCatalogHeaderLine(other.lead, 'vod', undefined)()
         ).not.toThrow();
         expect(
             other.scroller.style.getPropertyValue(CATALOG_HEADER_BLOCK)

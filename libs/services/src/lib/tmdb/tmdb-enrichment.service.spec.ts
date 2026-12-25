@@ -4,6 +4,7 @@ import { TmdbCacheService } from './tmdb-cache.service';
 import { TmdbCollectionService } from './tmdb-collection.service';
 import { TmdbEnrichmentService } from './tmdb-enrichment.service';
 import { TmdbIdResolverService } from './tmdb-id-resolver.service';
+import { TmdbPeopleService } from './tmdb-people.service';
 import { TmdbPersonService } from './tmdb-person.service';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbSeasonService } from './tmdb-season.service';
@@ -37,6 +38,8 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
 
     let getMovieDetails: jest.Mock;
     let getTvDetails: jest.Mock;
+    let searchPerson: jest.Mock;
+    let enabled: boolean;
     let resolveBySearch: jest.Mock;
     let isKnownBadProviderId: jest.Mock;
     let rememberBadProviderId: jest.Mock;
@@ -56,7 +59,7 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 {
                     provide: TmdbRuntimeService,
                     useValue: {
-                        isEnabled: () => true,
+                        isEnabled: () => enabled,
                         apiKey: () => 'key',
                         language: () => 'en-US',
                         appLanguage: () => 'en',
@@ -64,7 +67,22 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                 },
                 {
                     provide: TmdbApiService,
-                    useValue: { getMovieDetails, getTvDetails },
+                    useValue: {
+                        getMovieDetails,
+                        getTvDetails,
+                        // The people's entry asks TMDB a path (idea 116).
+                        request: async (
+                            _path: string,
+                            asked: { query: string; language: string },
+                            key: string
+                        ) => ({
+                            results: await searchPerson(
+                                asked.query,
+                                asked.language,
+                                key
+                            ),
+                        }),
+                    },
                 },
                 {
                     provide: TmdbCacheService,
@@ -83,6 +101,10 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
                     },
                 },
                 { provide: TmdbPersonService, useValue: person },
+                {
+                    provide: TmdbPeopleService,
+                    useFactory: () => new TmdbPeopleService(),
+                },
                 { provide: TmdbCollectionService, useValue: saga },
                 { provide: TmdbSeasonService, useFactory: seasonFactory },
                 { provide: TmdbTrendingService, useValue: {} },
@@ -97,6 +119,8 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
     beforeEach(() => {
         getMovieDetails = jest.fn().mockResolvedValue(matrix);
         getTvDetails = jest.fn();
+        searchPerson = jest.fn();
+        enabled = true;
         resolveBySearch = jest.fn().mockResolvedValue(null);
         isKnownBadProviderId = jest.fn().mockResolvedValue(false);
         rememberBadProviderId = jest.fn().mockResolvedValue(undefined);
@@ -114,6 +138,32 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
         expect(factory).toHaveBeenCalledTimes(1);
         expect(season.getSeason).toHaveBeenCalledWith(100, 1);
         expect(season.getSeason).toHaveBeenCalledWith(100, 2);
+    });
+
+    // Idea 116: « tu tapes « Jason Statham » : sa photo sort en haut ».
+    it('asks a name typed once, again after a failure or twenty others, and never without TMDB', async () => {
+        const statham = { id: 976, name: 'Jason Statham' };
+        searchPerson
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue([statham]);
+        const service = createService();
+
+        expect(await service.findPeople('Jason Statham')).toEqual([]);
+        expect(await service.findPeople('Jason Statham')).toEqual([statham]);
+        expect(await service.findPeople(' jason statham ')).toEqual([statham]);
+        const asked = ['Jason Statham', 'en-US', 'key'];
+        expect(searchPerson.mock.calls).toEqual([asked, asked]);
+
+        for (let other = 0; other < 20; other++) {
+            await service.findPeople(`somebody ${other}`);
+        }
+        await service.findPeople('Jason Statham');
+        expect(searchPerson).toHaveBeenCalledTimes(23);
+
+        enabled = false;
+        expect(await service.findPeople('Jason Statham')).toEqual([]);
+        expect(await service.findPeople('Omar Sy')).toEqual([]);
+        expect(searchPerson).toHaveBeenCalledTimes(23);
     });
 
     it('uses a valid provider id without searching at all', async () => {
@@ -309,6 +359,106 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
             told: [],
             shown: 70523,
         });
+    });
+
+    // 5-FICHE-SERIE-TMDB-CHERCHE-APRES-LE-FOURNISSEUR-F6: a show never
+    // opened waited for the search, then for its page.
+    it('shows the page of the number its provider gives a show without waiting for the search, only under the very name and year', async () => {
+        const turns = async (count: number, until = () => false) => {
+            for (let turn = 0; turn < count && !until(); turn += 1)
+                await new Promise((resolve) => setTimeout(resolve));
+        };
+        const alpha = {
+            id: 70523,
+            name: 'Synthetic Series Alpha',
+            first_air_date: '2017-12-01',
+        };
+        /** One sheet: what is shown and asked before the search answers, then after. */
+        const open = async (
+            page: object | Error,
+            query: object = {},
+            searched: number | null | Error = 1399
+        ) => {
+            const asked: number[] = [];
+            const told: number[] = [];
+            let answer: () => void = () => undefined;
+            const answered = new Promise<void>((resolve) => {
+                answer = resolve;
+            });
+            getTvDetails.mockImplementation(async (tmdbId: number) => {
+                asked.push(tmdbId);
+                if (tmdbId === 1399) return { id: 1399, name: 'Searched' };
+                if (page instanceof Error) throw page;
+                return page;
+            });
+            resolveBySearch.mockReset().mockImplementation(async () => {
+                await answered;
+                if (searched instanceof Error) throw searched;
+                return searched;
+            });
+            let shown: number | null | undefined;
+            const sheet = createService()
+                .enrichTv({
+                    title: 'FR - Synthetic Series Alpha',
+                    year: 2017,
+                    providerShowId: '70523',
+                    onShowMatched: (tmdbId: number) => {
+                        told.push(tmdbId);
+                    },
+                    ...query,
+                })
+                .then((details) => {
+                    shown = details?.id ?? null;
+                });
+            await turns(200, () => resolveBySearch.mock.calls.length > 0);
+            await turns(5);
+            const before = shown;
+            answer();
+            await sheet;
+            await turns(5);
+            return { before, shown, asked, told };
+        };
+
+        const sure = {
+            before: 70523,
+            shown: 70523,
+            asked: [70523],
+            told: [70523],
+        };
+        expect(await open(alpha)).toEqual(sure);
+        // The search down, or finding nothing: its page is still the show's.
+        expect(await open(alpha, {}, new Error('offline'))).toEqual(sure);
+        expect(await open(alpha, {}, null)).toEqual(sure);
+        // The year its name carries is one too.
+        const tagged = { title: 'Synthetic Series Alpha (2017)', year: null };
+        expect(await open(alpha, tagged)).toEqual(sure);
+
+        const doubt = {
+            before: undefined,
+            shown: 1399,
+            asked: [70523, 1399],
+            told: [70523, 1399],
+        };
+        // A remake bears the same name, another show the same year.
+        for (const date of ['2016-12-01', '1978-09-17', '', undefined]) {
+            const page = { ...alpha, first_air_date: date };
+            expect(await open(page)).toEqual(doubt);
+        }
+        expect(await open({ ...alpha, name: 'Beta' })).toEqual(doubt);
+        expect(await open(alpha, { year: null })).toEqual(doubt);
+        expect(await open(new Error('offline'))).toEqual(doubt);
+        expect(rememberBadProviderId).not.toHaveBeenCalled();
+
+        // A dead number is remembered, and one known dead not asked.
+        const dead = new TmdbApiError(404, 'Not Found');
+        expect(await open(dead)).toEqual(doubt);
+        expect(rememberBadProviderId.mock.calls).toEqual([['tv', 70523]]);
+        const unasked = { ...doubt, asked: [1399], told: [1399] };
+        isKnownBadProviderId.mockResolvedValue(true);
+        expect(await open(alpha)).toEqual(unasked);
+        isKnownBadProviderId.mockResolvedValue(false);
+        for (const providerShowId of ['', '0', 'N/A', null, undefined])
+            expect(await open(alpha, { providerShowId })).toEqual(unasked);
     });
 
     it('asks a season ahead through the one season client', async () => {

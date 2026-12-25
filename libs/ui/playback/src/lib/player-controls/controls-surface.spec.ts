@@ -31,6 +31,10 @@ describe('ControlsSurface', () => {
     let ended: boolean;
     let menuOpen: boolean;
     let controlsVisible: boolean;
+    let canJump: boolean;
+    let fullscreen: boolean;
+    let jump: jest.Mock;
+    let slide: Record<'start' | 'move' | 'end' | 'cancel', jest.Mock>;
     let surface: ControlsSurface;
     let element: HTMLElement;
 
@@ -44,6 +48,15 @@ describe('ControlsSurface', () => {
         ended = false;
         menuOpen = false;
         controlsVisible = true;
+        canJump = true;
+        fullscreen = false;
+        jump = jest.fn();
+        slide = {
+            start: jest.fn(() => true),
+            move: jest.fn(),
+            end: jest.fn(),
+            cancel: jest.fn(),
+        };
         element = document.createElement('div');
         document.body.appendChild(element);
         surface = new ControlsSurface({
@@ -56,6 +69,12 @@ describe('ControlsSurface', () => {
             isMenuOpen: () => menuOpen,
             controlsVisible: () => controlsVisible,
             hideControls,
+            touches: {
+                canJump: () => canJump,
+                jump,
+                isFullscreen: () => fullscreen,
+                slide,
+            },
         });
     });
 
@@ -259,7 +278,252 @@ describe('ControlsSurface', () => {
             surface.attachSurface(element);
             element.dispatchEvent(pointerTypedEvent('pointerenter', 'touch'));
             element.dispatchEvent(pointerTypedEvent('pointermove', 'touch'));
+            // Chromium's own, once the finger is up: typed as a mouse.
+            element.dispatchEvent(pointerTypedEvent('pointerdown', 'touch'));
+            element.dispatchEvent(pointerTypedEvent('pointerenter', 'mouse'));
             expect(reveal).not.toHaveBeenCalled();
+        });
+
+        // Idea 173 (Hugo, 22 Dec 2026: « le double tap, soit à gauche, soit à
+        // droite de l'écran, à avance ou au recul du 10 secondes, mais
+        // n'enlève plus le mode plein écran »).
+        describe('two touches on the picture', () => {
+            /** A finger's touch, at `x` of a picture 300 px wide. */
+            const touch = (x: number, detail = 1, target = element) => {
+                for (const type of ['pointerdown', 'click']) {
+                    const event = new MouseEvent(type, {
+                        bubbles: true,
+                        clientX: 100 + x,
+                        detail,
+                    });
+                    Object.defineProperty(event, 'pointerType', {
+                        value: 'touch',
+                    });
+                    target.dispatchEvent(event);
+                }
+                // `dblclick` is a plain MouseEvent, right after the 2nd click.
+                if (detail === 2) {
+                    target.dispatchEvent(
+                        new MouseEvent('dblclick', { bubbles: true, detail })
+                    );
+                }
+            };
+
+            beforeEach(() => {
+                jest.useFakeTimers();
+                controlsVisible = false;
+                element.getBoundingClientRect = () =>
+                    ({ left: 100, width: 300 }) as DOMRect;
+                surface.attachSurface(element);
+            });
+
+            it.each([
+                ['right', 201, 1],
+                ['left', 99, -1],
+            ])(
+                'on the %s: 10 s, then 10 s more each further one, the controls away',
+                (_side, x, way) => {
+                    touch(x);
+                    jest.advanceTimersByTime(299);
+                    touch(x, 2);
+                    jest.advanceTimersByTime(700);
+                    touch(x, 3);
+                    expect(jump.mock.calls).toEqual([
+                        [10 * way, 10 * way],
+                        [10 * way, 20 * way],
+                    ]);
+
+                    // « +20s » gone, the next touch is a first one.
+                    jest.advanceTimersByTime(701);
+                    expect(reveal).not.toHaveBeenCalled();
+                    touch(x);
+                    expect(jump).toHaveBeenCalledTimes(2);
+                    jest.advanceTimersByTime(300);
+                    expect(reveal).toHaveBeenCalledTimes(1);
+                    expect(toggleFullscreen).not.toHaveBeenCalled();
+                    expect(togglePlay).not.toHaveBeenCalled();
+                }
+            );
+
+            it('one on a side shows the controls once no second one can follow; hiding them never waits', () => {
+                touch(250);
+                jest.advanceTimersByTime(299);
+                expect(reveal).not.toHaveBeenCalled();
+                jest.advanceTimersByTime(1);
+                expect(reveal).toHaveBeenCalledTimes(1);
+
+                jest.advanceTimersByTime(1000);
+                controlsVisible = true;
+                touch(250);
+                expect(hideControls).toHaveBeenCalledTimes(1);
+                expect(jump).not.toHaveBeenCalled();
+            });
+
+            it('one on each side, or one after a button, a menu or another place, is a first one', () => {
+                const button = document.createElement('button');
+                element.appendChild(button);
+                touch(20);
+                touch(250);
+                touch(250, 1, button);
+                touch(250);
+                menuOpen = true;
+                touch(250);
+                menuOpen = false;
+                touch(250);
+                document.body.dispatchEvent(
+                    pointerTypedEvent('pointerdown', 'touch')
+                );
+                touch(250);
+                expect(jump).not.toHaveBeenCalled();
+            });
+
+            it('in the middle, and anywhere on a live channel: no wait, fullscreen at the second, never out of it', () => {
+                for (const x of [150, 250]) {
+                    canJump = x === 150;
+                    fullscreen = false;
+                    toggleFullscreen.mockClear();
+                    reveal.mockClear();
+
+                    touch(x);
+                    expect(reveal).toHaveBeenCalledTimes(1);
+                    touch(x, 2);
+                    expect(toggleFullscreen).toHaveBeenCalledTimes(1);
+
+                    fullscreen = true;
+                    touch(x, 3);
+                    touch(x, 4);
+                    jest.advanceTimersByTime(1000);
+                    touch(x);
+                    touch(x, 2);
+                    expect(toggleFullscreen).toHaveBeenCalledTimes(1);
+                    jest.advanceTimersByTime(1000);
+                }
+                expect(jump).not.toHaveBeenCalled();
+            });
+
+            it('a touch that waits shows nothing once its player is gone', () => {
+                touch(250);
+                surface.dispose();
+                jest.advanceTimersByTime(1000);
+                expect(reveal).not.toHaveBeenCalled();
+            });
+        });
+
+        // Idea 180 (« tu glisses le doigt vers la droite ou la gauche,
+        // n'importe où sur l'image […] et le film y va quand tu lâches »).
+        describe('one finger that slides on the picture', () => {
+            /** At `x`, `y` of a picture 300 px wide. */
+            const finger = (
+                type: string,
+                x: number,
+                y = 50,
+                { id = 1, by = 'touch', on = element } = {}
+            ) => {
+                const event = new MouseEvent(type, {
+                    bubbles: true,
+                    clientX: 100 + x,
+                    clientY: y,
+                });
+                Object.defineProperties(event, {
+                    pointerType: { value: by },
+                    pointerId: { value: id },
+                    isPrimary: { value: id === 1 },
+                });
+                on.dispatchEvent(event);
+            };
+            const across = (options = {}) => {
+                finger('pointerdown', 60, 50, options);
+                finger('pointermove', 120, 50, options);
+                finger('pointerup', 120, 50, options);
+            };
+
+            beforeEach(() => {
+                jest.useFakeTimers();
+                controlsVisible = false;
+                element.getBoundingClientRect = () =>
+                    ({ left: 100, width: 300 }) as DOMRect;
+                surface.attachSurface(element);
+            });
+
+            it('tells how far over the width it is, then where it lifts; under 16 px it still touches', () => {
+                finger('pointerdown', 60);
+                finger('pointermove', 75);
+                expect(slide.start).not.toHaveBeenCalled();
+
+                finger('pointermove', 90);
+                finger('pointermove', 210, 200);
+                finger('pointermove', 30);
+                expect(slide.end).not.toHaveBeenCalled();
+                finger('pointerup', 30);
+                finger('pointermove', 200);
+
+                expect(slide.start).toHaveBeenCalledTimes(1);
+                expect(slide.move.mock.calls).toEqual([[0.1], [0.5], [-0.1]]);
+                expect(slide.end).toHaveBeenCalledTimes(1);
+                expect(slide.cancel).not.toHaveBeenCalled();
+            });
+
+            it('up or down, from a button, under an open menu, or with a mouse, nothing slides', () => {
+                finger('pointerdown', 60);
+                finger('pointermove', 80, 90);
+                finger('pointermove', 200, 90);
+                finger('pointerup', 200, 90);
+
+                const button = document.createElement('button');
+                element.appendChild(button);
+                across({ on: button });
+                menuOpen = true;
+                across();
+                menuOpen = false;
+                across({ by: 'mouse' });
+                expect(slide.start).not.toHaveBeenCalled();
+
+                // Nothing to do here: not asked again at each pixel.
+                slide.start.mockReturnValue(false);
+                finger('pointerdown', 60);
+                finger('pointermove', 120);
+                finger('pointermove', 180);
+                finger('pointerup', 180);
+                expect(slide.start).toHaveBeenCalledTimes(1);
+                for (const call of [slide.move, slide.end, slide.cancel]) {
+                    expect(call).not.toHaveBeenCalled();
+                }
+            });
+
+            it('a second finger, the phone that takes it, or its player gone: dropped, nothing at the end', () => {
+                for (const stop of [
+                    () => finger('pointerdown', 250, 50, { id: 2 }),
+                    () => finger('pointercancel', 120),
+                    () => surface.dispose(),
+                ]) {
+                    slide.cancel.mockClear();
+                    finger('pointerdown', 60);
+                    finger('pointermove', 120);
+                    stop();
+                    finger('pointermove', 200);
+                    finger('pointerup', 200);
+                    expect(slide.cancel).toHaveBeenCalledTimes(1);
+                }
+                expect(slide.move).toHaveBeenCalledTimes(3);
+                expect(slide.end).not.toHaveBeenCalled();
+            });
+
+            it('is no touch: the ones around it stay single, and lifting it shows nothing, however long it slid', () => {
+                finger('click', 250);
+                across();
+                finger('click', 250);
+                expect(jump).not.toHaveBeenCalled();
+                jest.advanceTimersByTime(1000);
+                expect(reveal).toHaveBeenCalledTimes(1);
+
+                finger('pointerdown', 60);
+                finger('pointermove', 120);
+                jest.advanceTimersByTime(3000);
+                finger('pointerup', 120);
+                // Chromium's own, as the page changes under the finger.
+                finger('pointerenter', 120, 50, { by: 'mouse' });
+                expect(reveal).toHaveBeenCalledTimes(1);
+            });
         });
 
         it('reveals on a tap while hidden and never toggles play', () => {

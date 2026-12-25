@@ -1,9 +1,15 @@
 import { Conf } from 'electron-conf/main';
-import { getElectronConfigDirectory } from '@iptvnator/shared/database';
+import { getElectronConfigDirectory } from '@iptvnator/shared/database/path-utils';
 import type { StartupWindowMode } from '@iptvnator/shared/interfaces';
 import type { NativeThemeMode } from './native-title-bar';
 
 export const WINDOW_BOUNDS = 'WINDOW_BOUNDS';
+
+/**
+ * Idea 2: the width the user gave the mini out of the app, its height
+ * following (`mini-float-window.ts`); absent means the mock-up's.
+ */
+export const MINI_FLOAT_KEPT_WIDTH = 'MINI_FLOAT_KEPT_WIDTH';
 
 /**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
@@ -15,6 +21,9 @@ export const STARTUP_WINDOW_MODE = 'STARTUP_WINDOW_MODE';
 
 /** Desktop portal request cooldown; absent means enabled. */
 export const PORTAL_CONNECTIVITY_GUARD = 'PORTAL_CONNECTIVITY_GUARD';
+
+/** Idea 148: downloads and updates wait while he plays; absent means on. */
+export const WAIT_DURING_GAMES = 'WAIT_DURING_GAMES';
 
 /**
  * "Show French content only"; absent means on (Hugo, 17 Nov 2026: « coché
@@ -67,7 +76,11 @@ export const HOSTED_MIRROR_DEVICE = 'HOSTED_MIRROR_DEVICE';
 /** C277 b1: what the PC and its server last agreed on for « Retirer de ton accueil ». */
 export const HOSTED_MIRROR_HOME_HIDDEN = 'HOSTED_MIRROR_HOME_HIDDEN';
 
+/** Idea 55: the picture sites that moved, each with its new one (`moved-pictures.ts`). */
+export const MOVED_PICTURE_SITES = 'MOVED_PICTURE_SITES';
+
 export type StoreType = {
+    [MOVED_PICTURE_SITES]: import('./moved-pictures').MovedSites;
     [HOSTED_SERVER_LAN_ADDRESS]: string;
     [HOSTED_SERVER_PREVIOUS_LAN_ADDRESS]: string;
     [HOSTED_MIRROR_LINKS]: Record<string, { remoteId: string; digest: string }>;
@@ -76,8 +89,10 @@ export type StoreType = {
     [HOSTED_MIRROR_HOME_HIDDEN]: import('./hosted-mirror-home-hidden').HomeHiddenMirrorMemory;
     [HOSTED_SERVER_ENABLED]: boolean;
     [WINDOW_BOUNDS]: Electron.Rectangle;
+    [MINI_FLOAT_KEPT_WIDTH]: number;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
+    [WAIT_DURING_GAMES]: boolean;
     [FRENCH_CONTENT_ONLY]: boolean;
     [NATIVE_THEME_MODE]: NativeThemeMode;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];

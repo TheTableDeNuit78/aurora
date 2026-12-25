@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 89892c305..0ea9f5bd6 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -678,7 +678,7 @@ function gesteDansLaListe({
+             for (const [e, quand] of bouges.splice(0))
+                 if (vis(e)) {
+                     // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
++                    dernier = quand;
+                     r.changements++;
+                 }
+             if (retrouve) {

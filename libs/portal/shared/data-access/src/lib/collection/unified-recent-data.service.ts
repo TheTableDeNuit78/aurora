@@ -456,6 +456,7 @@ export class UnifiedRecentDataService {
                 posterUrl:
                     row.type !== 'live' ? (row.poster_url ?? null) : null,
                 xtreamId: row.xtream_id,
+                epgChannelId: row.epg_channel_id ?? undefined,
                 categoryId: row.category_id,
                 tvgId: row.type === 'live' ? String(row.xtream_id) : undefined,
                 tvArchive: row.tv_archive ?? null,
@@ -500,6 +501,7 @@ export class UnifiedRecentDataService {
                 posterUrl:
                     row.type !== 'live' ? (row.poster_url ?? null) : null,
                 xtreamId: row.xtream_id,
+                epgChannelId: row.epg_channel_id ?? undefined,
                 categoryId: row.category_id,
                 tvgId: row.type === 'live' ? String(row.xtream_id) : undefined,
                 tvArchive: row.tv_archive ?? null,
@@ -564,6 +566,7 @@ export class UnifiedRecentDataService {
             posterUrl:
                 contentType !== 'live' ? (item.poster_url ?? null) : null,
             xtreamId: item.xtream_id,
+            epgChannelId: item.epg_channel_id ?? undefined,
             categoryId: item.category_id,
             tvgId: contentType === 'live' ? String(item.xtream_id) : undefined,
             tvArchive: item.tv_archive ?? null,

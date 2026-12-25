@@ -21,6 +21,11 @@ export interface SeasonEpisodeDownloadAdapter {
         episode: XtreamSerieEpisode,
         fallbackSeasonKey: string | undefined
     ): EpisodeDownloadCandidate | null;
+    /**
+     * Idea 130: a downloaded episode in the sheet's own player; `false` for a
+     * format it does not read. Absent: the system's player opens the file.
+     */
+    playHere?(episode: XtreamSerieEpisode, filePath: string): Promise<boolean>;
 }
 
 export interface SeasonDownloadResult {

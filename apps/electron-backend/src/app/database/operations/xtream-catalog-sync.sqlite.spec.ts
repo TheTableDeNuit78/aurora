@@ -36,8 +36,16 @@ describe('Xtream catalog update by difference against initialized SQLite', () =>
             'a watched film that leaves keeps its history in the journal, and gets it back with the film',
         ],
         [
+            'replaced',
+            'a title put back under another number takes his favorite, position and history with it; never a guess (idea 126)',
+        ],
+        [
             'deleted',
             'an account deleted while its update runs leaves nothing, and only the foreign key stops the update',
+        ],
+        [
+            'apart',
+            'an update beside the clicks leaves the base open between short commits, and never runs a first import',
         ],
         [
             'prepares',

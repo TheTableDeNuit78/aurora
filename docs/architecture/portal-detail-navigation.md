@@ -23,6 +23,15 @@ do not reach global player shortcuts. Descendant controls retain their native
 keys and Tab order. Entering watch still scrolls to the top; Back and saved
 catalog scroll positions retain the existing navigation contract below.
 
+On a PC, a series' sheet that opens with its episodes builds the rows its
+window can show, keeps the place of the others so the shell already scrolls
+over the whole season, and builds them after the first image, a few an image
+(`season-container/season-first-rows.ts`). While TMDB has not answered yet, it
+builds the waiting rows of that window alone, the others only once the reader
+scrolls or the window changes; the rows that replace them come the same way.
+A season chosen later starts with as many rows as the one before it had. The
+grid and a phone held upright come all at once.
+
 Xtream Movies catalog snapshots include the watch-status filter alongside
 category, query, sort and minimum rating. Changing the status resets the render
 window and scroll; a detail round trip restores only the matching snapshot,

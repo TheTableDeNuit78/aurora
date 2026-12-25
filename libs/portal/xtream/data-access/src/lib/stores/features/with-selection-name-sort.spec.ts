@@ -283,6 +283,31 @@ describe('withSelection — the grid sorts again at the tick only (C338 a)', () 
         });
     }
 
+    // 5-FILMS-RETOUR-TRI-GARDE-F1: the list kept for the return is not
+    // kept against the names learnt, or a sort chosen, on the other screen.
+    it('comes back from Séries in the order of the names and the sort of now', () => {
+        store.setContentSortMode('name-asc');
+        const before = store.selectItemsFromSelectedCategory();
+        store.setSelectedContentType('series');
+        expect(store.selectItemsFromSelectedCategory()).toEqual([]);
+        store.setSelectedContentType('vod');
+        expect(store.selectItemsFromSelectedCategory()).toBe(before);
+
+        store.setSelectedContentType('series');
+        names.set(new Map([['|FR| Battle of Oslo', "La Bataille d'Oslo"]]));
+        TestBed.inject(TmdbCardNamesTick).bump();
+        store.setSelectedContentType('vod');
+        const learnt = ['|FR| Kill Bill', '|FR| Battle of Oslo', '|FR| Lucy'];
+        expect(titles(store.selectItemsFromSelectedCategory())).toEqual(learnt);
+
+        store.setSelectedContentType('series');
+        store.setContentSortMode('name-desc');
+        store.setSelectedContentType('vod');
+        expect(titles(store.selectItemsFromSelectedCategory())).toEqual(
+            [...learnt].reverse()
+        );
+    });
+
     it('counts elsewhere a film found by its card’s name, from the tick on', () => {
         store.setSelectedCategory(99);
         store.setCategorySearchTerm('bataille');

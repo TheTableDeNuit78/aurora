@@ -260,10 +260,13 @@ test.describe('Electron Catalog Sorting', () => {
                 .toBeLessThan(2);
             await clearCatalogSearch(app.mainWindow, 'list');
 
+            await setPageNeverIdle(app.mainWindow, true);
             await expectDetailRoundTripRestoresScroll(
                 app.mainWindow,
                 /\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/
             );
+            await expectBarUpDrawsFewCards(app.mainWindow);
+            await expectCardsJoinAtRest(app.mainWindow);
 
             await openWorkspaceSection(app.mainWindow, 'Series');
             await clickCategoryByNameExact(
@@ -510,22 +513,34 @@ function catalogCardCount(page: Page): Promise<number> {
 }
 
 /**
+ * How tall the list is. Xtream's Films and Series keep in the page only the
+ * rows near the screen (5-FICHE-QUITTEE-LISTE-REVIENT-F3): their cards do not
+ * count the titles loaded, their height does.
+ */
+function catalogListHeight(page: Page): Promise<number> {
+    return catalogGrid(page).evaluate(
+        (element: HTMLElement) => element.scrollHeight
+    );
+}
+
+/**
  * Scrolls the catalog grid to its bottom and expects the infinite-scroll
- * window to append more cards. Returns the grown card count.
+ * window to append more titles: the list grows by a row at least, more than
+ * the wheel at its foot. Returns its grown height.
  */
 async function expectCatalogGrowsOnScroll(page: Page): Promise<number> {
     const grid = catalogGrid(page);
 
     await expect(grid).toBeVisible({ timeout: 20000 });
-    const countBefore = await catalogCardCount(page);
+    const heightBefore = await catalogListHeight(page);
     await grid.evaluate((element: HTMLElement) => {
         element.scrollTo({ top: element.scrollHeight });
     });
     await expect
-        .poll(() => catalogCardCount(page), { timeout: 20000 })
-        .toBeGreaterThan(countBefore);
+        .poll(() => catalogListHeight(page), { timeout: 20000 })
+        .toBeGreaterThan(heightBefore + 100);
 
-    return catalogCardCount(page);
+    return catalogListHeight(page);
 }
 
 /** The category's item total, as the catalog header's subtitle states it. */
@@ -544,7 +559,7 @@ async function catalogTotalItems(page: Page): Promise<number> {
  * mock's 40 items) can already be complete after its first scroll: then every
  * item must be rendered and there is nothing left to append. `expectedTotal`,
  * the size the portal itself reports, keeps the app's own subtitle honest (it
- * drops to the loaded count when an append stalls). Returns the card count.
+ * drops to the loaded count when an append stalls). Returns the list's height.
  */
 async function scrollCatalogToEnd(
     page: Page,
@@ -565,7 +580,7 @@ async function scrollCatalogToEnd(
     await grid.evaluate((element: HTMLElement) => {
         element.scrollTo({ top: element.scrollHeight });
     });
-    return countBefore;
+    return catalogListHeight(page);
 }
 
 /**
@@ -578,7 +593,7 @@ async function expectDetailRoundTripRestoresScroll(
     detailPathname?: RegExp,
     expectedTotal?: number
 ): Promise<void> {
-    const grownCount = await scrollCatalogToEnd(page, expectedTotal);
+    const grownHeight = await scrollCatalogToEnd(page, expectedTotal);
     await expect.poll(() => getCatalogGridScrollTop(page)).toBeGreaterThan(100);
 
     // The last card is already in view at the bottom — clicking it does not
@@ -593,12 +608,165 @@ async function expectDetailRoundTripRestoresScroll(
 
     await expectCatalogGridReady(page);
     await expectCatalogPageQuery(page, null);
+    // As many titles as before: with a page of them less, the list would be
+    // a third shorter. Rows not drawn again yet count for a guess.
     await expect
-        .poll(() => catalogCardCount(page), { timeout: 20000 })
-        .toBeGreaterThanOrEqual(grownCount);
+        .poll(() => catalogListHeight(page), { timeout: 20000 })
+        .toBeGreaterThanOrEqual(grownHeight * 0.9);
     await expect
         .poll(() => getCatalogGridScrollTop(page), { timeout: 20000 })
         .toBeGreaterThan(100);
+}
+
+/** What the grid shows, as the browser laid it out. */
+function readCatalogRows(page: Page) {
+    return catalogGrid(page).evaluate((host: HTMLElement) => {
+        const grid = host.querySelector('.grid-list__grid') as HTMLElement;
+        const all = Array.from(grid.children) as HTMLElement[];
+        const cards = all.filter((node) => node.matches('mat-card'));
+        const gap = Number.parseFloat(getComputedStyle(grid).rowGap);
+        const middle = all.find((node) => node.style.gridRow);
+        const focused = document.activeElement as HTMLElement;
+        // Each row's top is the bottom of the one above, a gap lower.
+        const tops = Array.from(new Set(all.map((node) => node.offsetTop)));
+        tops.sort((a, b) => a - b);
+        const holes = tops.slice(1).filter((top, at) => {
+            const row = all.filter((node) => node.offsetTop === tops[at]);
+            const ends = row.map((node) => node.offsetTop + node.offsetHeight);
+            return Math.abs(top - Math.max(...ends) - gap) > 1;
+        });
+        return {
+            height: host.scrollHeight,
+            cards: cards.length,
+            columns: cards.filter((card) => card.offsetTop === tops[0]).length,
+            holes: holes.length,
+            spacers: all.length - cards.length,
+            keepsFocus: cards.includes(focused),
+            parted:
+                !!middle &&
+                cards[0].offsetTop < middle.offsetTop &&
+                middle.offsetTop < focused.offsetTop,
+        };
+    });
+}
+
+/** A page never idle builds no row at rest: the near ones can be looked at. */
+function setPageNeverIdle(page: Page, never: boolean): Promise<void> {
+    return page.evaluate((busy) => {
+        const view = window as unknown as Record<string, unknown>;
+        if (busy) view['idleKept'] = window.requestIdleCallback;
+        view['requestIdleCallback'] = busy ? undefined : view['idleKept'];
+    }, never);
+}
+
+/**
+ * Back from a sheet, the focus on its card far down the list, the bar dragged
+ * to the top: that card's row and one on each side stay with the screen's, a
+ * spacer between the two (5-FICHE-QUITTEE-LISTE-REVIENT-F3). Only a browser
+ * says where a grid puts it.
+ */
+async function expectBarUpDrawsFewCards(page: Page): Promise<void> {
+    await catalogGrid(page).evaluate((host: HTMLElement) => {
+        host.scrollTop = 0;
+    });
+    await expect
+        .poll(async () => {
+            const { keepsFocus, parted, holes } = await readCatalogRows(page);
+            return { keepsFocus, parted, holes };
+        })
+        .toEqual({ keepsFocus: true, parted: true, holes: 0 });
+    const kept = await readCatalogRows(page);
+
+    // The focus gone, its rows too, and the list is as tall.
+    await page.evaluate(() =>
+        (document.activeElement as HTMLElement | null)?.blur()
+    );
+    await expect
+        .poll(async () => (await readCatalogRows(page)).cards)
+        .toBeLessThan(kept.cards);
+    const alone = await readCatalogRows(page);
+    expect(kept.cards - alone.cards).toBeLessThanOrEqual(3 * kept.columns);
+    expect(Math.abs(kept.height - alone.height)).toBeLessThanOrEqual(1);
+}
+
+/**
+ * The list left at rest halfway down: every card joins it, above and below,
+ * so that the wheel builds none, and what the screen shows does not move.
+ * Off the screen they are skipped again, as tall as they were laid out: only
+ * a browser remembers a card's size.
+ */
+async function expectCardsJoinAtRest(page: Page): Promise<void> {
+    const grid = catalogGrid(page);
+    const topOfShown = () =>
+        grid.evaluate(
+            (host: HTMLElement) =>
+                host.querySelector('#shown-card')?.getBoundingClientRect().top
+        );
+    await grid.evaluate((host: HTMLElement) => {
+        host.scrollTop = host.scrollHeight / 2;
+    });
+    await expect
+        .poll(() =>
+            grid.evaluate((host: HTMLElement) => {
+                const { top, bottom } = host.getBoundingClientRect();
+                const cards = Array.from(host.querySelectorAll('mat-card'));
+                const shown = cards.find((card) => {
+                    const box = card.getBoundingClientRect();
+                    return box.top > top && box.top < bottom;
+                });
+                if (shown) shown.id = 'shown-card';
+                return !!shown;
+            })
+        )
+        .toBe(true);
+    const before = await topOfShown();
+    expect((await readCatalogRows(page)).spacers).toBeGreaterThan(0);
+
+    // Idle again, it is asked for once other rows are due: two, lower down.
+    const moveBy = (px: number) =>
+        grid.evaluate((host: HTMLElement, by) => {
+            host.scrollTop += by;
+        }, px);
+    await setPageNeverIdle(page, false);
+    await moveBy(600);
+    await expect
+        .poll(
+            async () => {
+                const { spacers, holes } = await readCatalogRows(page);
+                return { spacers, holes };
+            },
+            { timeout: 20000 }
+        )
+        .toEqual({ spacers: 0, holes: 0 });
+    await expect
+        .poll(() =>
+            grid.evaluate((host: HTMLElement) => {
+                const cards = Array.from(host.querySelectorAll('mat-card'));
+                return cards.filter(
+                    (card) =>
+                        getComputedStyle(card).contentVisibility !== 'auto'
+                ).length;
+            })
+        )
+        .toBe(0);
+    const [skipped, laidOut] = await grid.evaluate((host: HTMLElement) => {
+        const cards = Array.from(
+            host.querySelectorAll<HTMLElement>('mat-card')
+        );
+        const layOut = (value: string) => {
+            for (const card of cards) card.style.contentVisibility = value;
+            return host.scrollHeight;
+        };
+        const before = host.scrollHeight;
+        const whole = layOut('visible');
+        layOut('');
+        return [before, whole];
+    });
+    expect(Math.abs(skipped - laidOut)).toBeLessThanOrEqual(1);
+    await moveBy(-600);
+    expect(Math.abs(Number(await topOfShown()) - Number(before))).toBeLessThan(
+        2
+    );
 }
 
 /**

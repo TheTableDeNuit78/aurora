@@ -153,13 +153,15 @@ export function matchQueryTitles(
 
 /**
  * Titles per `DB_MATCH_TITLES` request. The DB worker answers one request
- * at a time and runs a ranked FTS query per title, a second or more for a
- * common word on a large catalog; a whole rail's batch in one request held
- * every other read (the dashboard's playback positions among them) behind
- * it for up to a minute and a half. Small requests, sent one after
- * another, let those reads in between.
+ * at a time and runs an FTS query per title, longer for a common word on a
+ * large catalog; a whole rail's batch in one request held every other read
+ * (the dashboard's playback positions among them) behind it for up to a
+ * minute and a half. Small requests, sent one after another, let those
+ * reads in between. Ten: each request also prepares its query and the
+ * French rule, and ten titles now hold the worker no longer than five did
+ * (5-TITRES-TMDB-UN-PAR-UN-F1).
  */
-export const TITLE_MATCH_REQUEST_SIZE = 5;
+export const TITLE_MATCH_REQUEST_SIZE = 10;
 
 /** Distinct titles matched per call: the worker's MAX_TITLES_PER_REQUEST. */
 export const TITLE_MATCH_TITLE_LIMIT = 200;

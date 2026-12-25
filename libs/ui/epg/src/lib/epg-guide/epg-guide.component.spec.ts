@@ -1,3 +1,4 @@
+import type { ListRange } from '@angular/cdk/collections';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { registerLocaleData } from '@angular/common';
@@ -10,13 +11,24 @@ import { By } from '@angular/platform-browser';
 import { SettingsStore } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { Observable, of, Subject } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import type {
     EpgItemDialogAction,
     EpgItemDialogData,
 } from '../epg-item-description/epg-item-description.component';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import { EpgGuideComponent } from './epg-guide.component';
+import {
+    channel,
+    keydown,
+    nowProgram,
+    pastTheImage,
+    rowsDrawn,
+    rowsDrawnBy,
+    settle,
+    tomorrowNoon,
+    untranslated,
+} from './epg-guide.component.spec-fixtures';
 import { EpgGuideSheetService } from './epg-guide-sheet.service';
 import {
     EPG_GUIDE_DENSITY_KEY,
@@ -31,41 +43,6 @@ import {
     EpgGuideSearchHit,
     EpgGuideSource,
 } from './epg-guide-source';
-
-function channel(
-    id: string,
-    epgKey: string | null = id,
-    number = 1
-): EpgGuideChannel {
-    return { id, number, name: `Channel ${id}`, logoUrl: null, epgKey };
-}
-
-function nowProgram(channelId: string): EpgProgram {
-    const start = new Date(Date.now() - 10 * 60_000);
-    const stop = new Date(Date.now() + 20 * 60_000);
-    return {
-        start: start.toISOString(),
-        stop: stop.toISOString(),
-        channel: channelId,
-        title: `${channelId} now`,
-        desc: null,
-        category: null,
-    };
-}
-
-function keydown(key: string, target?: EventTarget): KeyboardEvent {
-    const event = new KeyboardEvent('keydown', { key, cancelable: true });
-    if (target) {
-        Object.defineProperty(event, 'target', { value: target });
-    }
-    return event;
-}
-
-async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-}
 
 describe('EpgGuideComponent', () => {
     let fixture: ComponentFixture<EpgGuideComponent>;
@@ -138,19 +115,7 @@ describe('EpgGuideComponent', () => {
                 },
                 {
                     provide: TranslateService,
-                    useValue: {
-                        currentLang: 'en',
-                        defaultLang: 'en',
-                        // Plain subjects: `TranslatePipe` reads `event.lang`
-                        // off every emission, so a replayed `null` would throw
-                        // inside its subscriber on the first render.
-                        onLangChange: new Subject(),
-                        onTranslationChange: new Subject(),
-                        onDefaultLangChange: new Subject(),
-                        instant: (key: string) => key,
-                        get: (key: string) => of(key),
-                        stream: (key: string) => of(key),
-                    },
+                    useValue: untranslated(),
                 },
             ],
         });
@@ -598,6 +563,167 @@ describe('EpgGuideComponent', () => {
             expect(component.searchResults()).toEqual([hit]);
         }
     );
+
+    // Idea 57: a programme to come, clicked on « À la télé ».
+    it('opens on the programme it is asked for: its day, its hour, its sheet', async () => {
+        const controller = EpgGuideViewportController.prototype;
+        const follow = jest.spyOn(controller, 'follow');
+        const scroll = jest.spyOn(controller, 'scrollToNow');
+        const reveal = jest.spyOn(controller, 'revealFocus');
+        try {
+            scroll.mockImplementation(() => undefined);
+            reveal.mockImplementation(() => undefined);
+            const opened = TestBed.createComponent(EpgGuideComponent);
+            const guide = opened.componentInstance;
+            guide.view.stepDay('next');
+            const { dayKey, startMs } = guide.view.axis();
+            guide.view.goToToday();
+            const program = {
+                ...nowProgram('c'),
+                start: new Date(startMs + 10 * 3_600_000).toISOString(),
+                stop: new Date(startMs + 11 * 3_600_000).toISOString(),
+            };
+            opened.componentRef.setInput('arrival', {
+                channelId: 'c',
+                program,
+            });
+            await settle(opened);
+            const arrive = follow.mock.calls[0][1];
+            arrive();
+            expect(guide.view.dayKey()).toBe(dayKey);
+            expect(scroll).toHaveBeenLastCalledWith(10 * guide.zoom(), false);
+            expect(dialogOpen).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    start: program.start,
+                    channelName: 'Channel c',
+                }),
+                expect.any(AbortSignal)
+            );
+            expect(guide.focus()).toEqual({ row: 2, block: null });
+
+            // Opened by hand: now, and no sheet.
+            dialogOpen.mockClear();
+            opened.componentRef.setInput('arrival', null);
+            arrive();
+            expect(guide.view.isToday()).toBe(true);
+            expect(scroll).toHaveBeenLastCalledWith(
+                guide.view.nowLeftPx(),
+                false
+            );
+            expect(dialogOpen).not.toHaveBeenCalled();
+            opened.destroy();
+        } finally {
+            for (const spy of [follow, scroll, reveal]) spy.mockRestore();
+        }
+    });
+
+    // 5-DIRECT-F5: opened at the top, then scrolled to the playing channel (or
+    // to the programme asked for), the guide drew itself twice, and eighteen
+    // rows nobody sees each time; another list too.
+    it('draws a list once, where it is about to be: the rows on screen, then the ones near them after the image', async () => {
+        const height = jest
+            .spyOn(Element.prototype, 'clientHeight', 'get')
+            .mockImplementation(function (this: Element) {
+                return this.matches('cdk-virtual-scroll-viewport') ? 510 : 0;
+            });
+        try {
+            channels.set(
+                Array.from({ length: 100 }, (_unused, index) =>
+                    channel(`c${index}`, `c${index}`, index + 1)
+                )
+            );
+            activeChannelId.set('c60');
+            const opened = TestBed.createComponent(EpgGuideComponent);
+            const guide = opened.componentInstance;
+            expect(guide.rowHeightPx()).toBe(51);
+            opened.detectChanges();
+            const drawn: ListRange[] = [];
+            guide
+                .viewport()
+                ?.renderedRangeStream.subscribe((range) => drawn.push(range));
+            await pastTheImage(opened);
+            // Ten rows of 51 px in 510, from three above the playing one.
+            expect(drawn).toEqual([
+                { start: 57, end: 67 },
+                { start: 45, end: 73 },
+            ]);
+
+            // A hit whose channel the words hide, in one render.
+            const tenFrom = (first: number) =>
+                Array.from({ length: 10 }, (_unused, index) => first + index);
+            const loadPrograms = jest.spyOn(
+                TestBed.inject(EPG_GUIDE_SOURCE),
+                'loadPrograms'
+            );
+            const asked = () =>
+                loadPrograms.mock.calls.flatMap(([window]) => window.channels);
+            guide.setFilter('no such channel');
+            await pastTheImage(opened);
+            expect(rowsDrawn(opened)).toEqual([]);
+            loadPrograms.mockClear();
+            guide.openSearchResult({
+                channelId: 'c90',
+                program: nowProgram('c90'),
+            });
+            expect(dialogOpen).toHaveBeenCalledTimes(1);
+            opened.detectChanges();
+            expect(rowsDrawn(opened)).toEqual(tenFrom(89));
+            expect(guide.focus()).toEqual({ row: 90, block: null });
+            // Its neighbours' programmes, not those of the top of the list.
+            expect(asked().length).toBeGreaterThan(0);
+            expect(asked().filter(({ number }) => number < 79)).toEqual([]);
+
+            // 5-GUIDE-JOUR-LIGNES-CACHEES-F5: another day, now, the same day.
+            const now = () => guide.jumpNow();
+            await pastTheImage(opened);
+            now();
+            expect(
+                await rowsDrawnBy(opened, () => guide.stepDay('next'))
+            ).toEqual([10, 28]);
+            expect(await rowsDrawnBy(opened, now)).toEqual([10, 28]);
+            expect(await rowsDrawnBy(opened, now)).toEqual([28, 28]);
+
+            // Eleven channels keep these words: the last ten are on screen.
+            guide.setFilter('channel c1');
+            opened.detectChanges();
+            expect(rowsDrawn(opened)).toEqual(tenFrom(2));
+            opened.destroy();
+
+            // Idea 57: its row and its day at once, nothing asked for today.
+            loadPrograms.mockClear();
+            const arrived = TestBed.createComponent(EpgGuideComponent);
+            arrived.componentRef.setInput('arrival', {
+                channelId: 'c80',
+                program: tomorrowNoon('c80'),
+            });
+            arrived.detectChanges();
+            const viewport = arrived.componentInstance.viewport();
+            const element = viewport?.elementRef.nativeElement as HTMLElement;
+            // jsdom has no scrollTo.
+            element.scrollTo = ((to: ScrollToOptions) => {
+                element.scrollTop = to.top ?? element.scrollTop;
+                element.scrollLeft = to.left ?? element.scrollLeft;
+            }) as HTMLElement['scrollTo'];
+            const opens: ListRange[] = [];
+            viewport?.renderedRangeStream.subscribe((range) =>
+                opens.push(range)
+            );
+            await pastTheImage(arrived);
+            expect(opens).toEqual([
+                { start: 78, end: 88 },
+                { start: 66, end: 94 },
+            ]);
+            expect(element.scrollTop).toBe(78 * 51);
+            expect(
+                loadPrograms.mock.calls.filter(
+                    ([{ fromMs }]) => fromMs < Date.now()
+                )
+            ).toEqual([]);
+            arrived.destroy();
+        } finally {
+            height.mockRestore();
+        }
+    });
 
     it('places the new list once when the scope changes, not the offset of the old one', () => {
         // Found on 19 Nov 2026 at 20:36: from « News » to « All channels »,
@@ -1097,9 +1223,9 @@ describe('EpgGuideComponent', () => {
             Date.parse(program.start) + 60 * 60_000
         );
 
+        // The host is asked at each letter: no pause is waited for.
         component.onSearchQueryChange('now');
-        // The controller debounces for 300ms before it asks the host.
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await new Promise((resolve) => setTimeout(resolve));
         await settle(fixture);
 
         const shifted = new Date(Date.parse(program.start) + 60 * 60_000);

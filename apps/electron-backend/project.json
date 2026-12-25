@@ -40,7 +40,13 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
+                "externalDependencies": [
+                    "better-sqlite3",
+                    "electron-conf/main",
+                    "ffmpeg-static",
+                    "koffi"
+                ]
             },
             "configurations": {
                 "production": {
@@ -102,7 +108,13 @@
                     }
                 ],
                 "tsConfig": "apps/electron-backend/tsconfig.app.json",
-                "webpackConfig": "apps/electron-backend/webpack.config.cjs"
+                "webpackConfig": "apps/electron-backend/webpack.config.cjs",
+                "externalDependencies": [
+                    "better-sqlite3",
+                    "electron-conf/main",
+                    "ffmpeg-static",
+                    "koffi"
+                ]
             }
         },
         "serve": {

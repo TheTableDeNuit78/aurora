@@ -1,11 +1,23 @@
 import { getWorkerSqlite } from './database.worker-connection';
 import {
+    beginCatalogChangeApart,
+    catalogRevision,
+    endCatalogChangeApart,
+    noteCatalogChange,
+    trackCatalogRevision,
+} from './catalog-revision';
+import {
     isDatabaseCheckOperation,
     runDatabaseCheckOperation,
 } from './database-check.worker-ops';
+import {
+    XTREAM_CONTENT_AS_COLUMNS,
+    xtreamContentToColumns,
+} from '@iptvnator/shared/interfaces';
 import type {
     ElectronBridgeFavoriteReorderUpdate,
     HeardFrenchEntry,
+    ProgrammeSearchRequest,
     SoundTracksOfTitle,
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
@@ -16,12 +28,15 @@ import {
     getWorkerDatabase,
 } from './database.worker-connection';
 import { parentPort, workerData } from 'worker_threads';
+import { readBackHeard } from '../services/firebase-backup/backup-heard-apart';
+import type { HeardReadBackRequest } from '../services/firebase-backup/backup-heard-apart';
 import {
     heardFrenchTitles,
     reloadHeardFrenchOnNextRead,
     setFrenchContentOnlyFilter,
 } from '../database/content-language-filter';
 import type {
+    AccountTakeoverChoice,
     ContentMetadataPatch,
     VodSourcePin,
     XtreamBackupFavoriteItem,
@@ -59,6 +74,7 @@ import {
     getContent,
     countContentByType,
     getContentByXtreamId,
+    getContentByXtreamIds,
     getGlobalRecentlyAdded,
     hasContent,
     saveContent,
@@ -73,6 +89,8 @@ import {
     type PhoneCatalogText,
 } from '../database/operations/phone-catalog-text';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
+import { pictureSitesOfAccounts } from '../database/operations/picture-sites.operations';
+import { searchProgrammes } from '../database/operations/programme-search.operations';
 import { titlesToldApartByCountryInPlaylist } from '../database/operations/title-countries.operations';
 import {
     replaceAllPlaybackPositions,
@@ -93,6 +111,7 @@ import {
     getAppPlaylistFavoriteChannels,
     getAppPlaylistMetas,
     getAppPlaylists,
+    getStoredAppPlaylist,
     getAppState,
     getPlaylist,
     setAppState,
@@ -130,6 +149,10 @@ import {
     removeRecentItem,
     removeRecentItemsBatch,
 } from '../database/operations/recently-viewed.operations';
+import {
+    applyAccountTakeover,
+    previewAccountTakeover,
+} from '../database/operations/account-takeover.operations';
 import { matchTitles } from '../database/operations/title-match.operations';
 import {
     findTitleSources,
@@ -174,7 +197,11 @@ import {
     getXtreamDetailAnswers,
     keepXtreamDetailAnswer,
 } from '../database/operations/xtream-detail-answers.operations';
-import { syncXtreamCatalogAnswers } from '../database/operations/xtream-catalog-answers';
+import {
+    besideTheClicks,
+    canSyncCatalogApart,
+    syncXtreamCatalogAnswers,
+} from '../database/operations/xtream-catalog-answers';
 import {
     deleteXtreamContent,
     restoreXtreamUserData,
@@ -500,7 +527,8 @@ async function executeRequest(
             message.operation
         )
     ) {
-        // C144 a: the searches' French names, read once before any search needs them.
+        // C144 a: the searches' French names, read once, at rest: no
+        // request waits for them but a search.
         readFrenchNamesOnce(db);
         // 3B-SUPPR-COMPTE-BLOQUE: the « Imported Playlist » rows IPTVnator's
         // position save made, hidden before any list is read, then deleted.
@@ -588,24 +616,37 @@ async function executeRequest(
             return countContentByType(db, payload.playlistId);
         }
 
+        case 'DB_GET_CATALOG_REVISION':
+            return catalogRevision();
+
         case 'DB_TITLES_TOLD_APART_BY_COUNTRY': {
             const payload = message.payload as { playlistId: string };
             return titlesToldApartByCountryInPlaylist(db, payload.playlistId);
         }
 
+        case 'DB_SEARCH_PROGRAMMES':
+            return searchProgrammes(
+                db,
+                message.payload as ProgrammeSearchRequest
+            );
+
         case 'DB_GET_CONTENT': {
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
+                form?: typeof XTREAM_CONTENT_AS_COLUMNS;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
-            return getContent(
+            const rows = await getContent(
                 db,
                 payload.playlistId,
                 payload.type,
                 capturePhase
             );
+            return payload.form === XTREAM_CONTENT_AS_COLUMNS
+                ? xtreamContentToColumns(rows)
+                : rows;
         }
 
         case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
@@ -697,7 +738,25 @@ async function executeRequest(
             );
         }
 
-        case 'DB_SYNC_XTREAM_CATALOG': {
+        // Around an update another worker writes (`xtream-catalog-sync-apart.ts`).
+        case 'DB_BEGIN_CATALOG_SYNC_APART': {
+            const { playlistId, type, mark } = message.payload as {
+                playlistId: string;
+                type: 'live' | 'movie' | 'series';
+                mark: string;
+            };
+            const apart = await canSyncCatalogApart(db, playlistId, type);
+            if (apart) beginCatalogChangeApart(mark);
+            return apart;
+        }
+
+        case 'DB_END_CATALOG_SYNC_APART':
+            endCatalogChangeApart((message.payload as { mark: string }).mark);
+            return true;
+
+        case 'DB_SYNC_XTREAM_CATALOG':
+        case 'DB_SYNC_XTREAM_CATALOG_APART': {
+            const apart = message.operation === 'DB_SYNC_XTREAM_CATALOG_APART';
             const payload = message.payload as {
                 playlistId: string;
                 type: 'live' | 'movie' | 'series';
@@ -730,8 +789,13 @@ async function executeRequest(
                         payload.type,
                         payload.categories,
                         payload.streams,
-                        controller.control,
-                        payload.acceptShrunk === true
+                        apart
+                            ? besideTheClicks(controller.control)
+                            : controller.control,
+                        {
+                            acceptShrunk: payload.acceptShrunk === true,
+                            apart,
+                        }
                     );
                     controller.emitCompleted({
                         phase: DB_OPERATION_PHASES.SAVING_CONTENT,
@@ -778,6 +842,20 @@ async function executeRequest(
             );
         }
 
+        case 'DB_GET_CONTENT_BY_XTREAM_IDS': {
+            const payload = message.payload as {
+                xtreamIds: number[];
+                playlistId: string;
+                contentType: 'live' | 'movie' | 'series';
+            };
+            return getContentByXtreamIds(
+                db,
+                payload.xtreamIds,
+                payload.playlistId,
+                payload.contentType
+            );
+        }
+
         case 'DB_SET_CONTENT_METADATA_IF_MISSING': {
             const payload = message.payload as {
                 contentId: number;
@@ -796,6 +874,7 @@ async function executeRequest(
                 searchTerm: string;
                 types: string[];
                 excludeHidden?: boolean;
+                nearly?: boolean;
             };
             const capturePhase =
                 createWorkerPerformancePhaseAdapter(performanceCapture);
@@ -805,7 +884,8 @@ async function executeRequest(
                 payload.searchTerm,
                 payload.types,
                 payload.excludeHidden,
-                capturePhase
+                capturePhase,
+                payload.nearly
             );
         }
 
@@ -888,7 +968,10 @@ async function executeRequest(
             return placeholderPlaylists.visible(await getAppPlaylistMetas(db));
 
         case 'DB_GET_APP_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
+            const payload = message.payload as {
+                playlistId: string;
+                asStored?: boolean;
+            };
             const capturePhase: AppPlaylistGetPhaseCapture | undefined =
                 performanceCapture
                     ? {
@@ -908,7 +991,9 @@ async function executeRequest(
                               ),
                       }
                     : undefined;
-            return getAppPlaylist(db, payload.playlistId, capturePhase);
+            return payload.asStored
+                ? getStoredAppPlaylist(db, payload.playlistId, capturePhase)
+                : getAppPlaylist(db, payload.playlistId, capturePhase);
         }
 
         case 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS': {
@@ -1018,6 +1103,10 @@ async function executeRequest(
             );
         }
 
+        // Idea 55, asked to a worker of its own (`moved-pictures.instance.ts`).
+        case 'DB_PICTURE_SITES':
+            return pictureSitesOfAccounts(db);
+
         // The phone's catalog, asked to a worker of its own
         // (`hosted-catalog-push.ts`): every row, each marked `fr`, as text.
         case 'DB_PHONE_CATALOG': {
@@ -1032,6 +1121,13 @@ async function executeRequest(
         case 'DB_RELOAD_HEARD_FRENCH':
             reloadHeardFrenchOnNextRead();
             return true;
+
+        // In a worker of its own (5-RELECTURE-TITRES-ECOUTES-F3).
+        case 'DB_READ_BACK_HEARD':
+            return readBackHeard(
+                getWorkerSqlite(),
+                message.payload as HeardReadBackRequest
+            );
 
         // The main process's fill of the series list backdrops (C158 a).
         case 'DB_SERIES_BACKDROP_FILL_ACCOUNTS':
@@ -1216,6 +1312,24 @@ async function executeRequest(
                 request: FindTitleSourcesRequest;
             };
             return findTitleSources(db, payload.request);
+        }
+
+        // Idea 159: the new account's whole catalog is read, by slices; the
+        // clicks asked meanwhile are answered in between.
+        case 'DB_PREVIEW_ACCOUNT_TAKEOVER':
+        case 'DB_APPLY_ACCOUNT_TAKEOVER': {
+            const { from, to, choices } = message.payload as {
+                from: string;
+                to: string;
+                choices?: AccountTakeoverChoice[];
+            };
+            const { control } = createOperationController({
+                operation: message.operation,
+                requestId: message.requestId,
+            });
+            return message.operation === 'DB_PREVIEW_ACCOUNT_TAKEOVER'
+                ? previewAccountTakeover(db, from, to, control)
+                : applyAccountTakeover(db, from, to, choices ?? [], control);
         }
 
         case 'DB_GET_VOD_SOURCE_PIN': {
@@ -1500,6 +1614,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1591,6 +1706,7 @@ async function executeRequest(
                     episodeNumber?: number;
                     positionSeconds: number;
                     durationSeconds?: number;
+                    audioCodec?: string | null;
                     playlistType?:
                         | 'xtream'
                         | 'stalker'
@@ -1634,6 +1750,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
 
     if (message.type === 'french-content-only') {
         setFrenchContentOnlyFilter(message.active === true);
+        noteCatalogChange();
         return;
     }
 
@@ -1655,6 +1772,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     if (isDatabaseCheckOperation(message.operation)) {
         // 4-24 c: answered before executeRequest, which opens the worker's
         // own connection — the base is checked, maybe swapped, unopened.
+        noteCatalogChange();
         try {
             postMessage({
                 type: 'response',
@@ -1692,10 +1810,12 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    executeRequest(
-                        message,
-                        preRegisteredOperation?.state,
-                        performanceCapture
+                    trackCatalogRevision(message.operation, () =>
+                        executeRequest(
+                            message,
+                            preRegisteredOperation?.state,
+                            performanceCapture
+                        )
                     )
             );
         } finally {

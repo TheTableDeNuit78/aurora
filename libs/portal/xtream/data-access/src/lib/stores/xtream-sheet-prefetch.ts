@@ -1,5 +1,9 @@
 import { inject, Injectable } from '@angular/core';
-import { TmdbAiringService, TmdbEnrichmentService } from '@iptvnator/services';
+import {
+    PHONE_CALM,
+    TmdbAiringService,
+    TmdbEnrichmentService,
+} from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     getXtreamVodInfo,
@@ -93,6 +97,7 @@ export class XtreamSheetPrefetch {
     private readonly kept = inject(XtreamKeptSheets);
     private readonly positionsAhead = inject(XtreamPositionsAhead);
     private readonly categoriesAhead = inject(XtreamCategoryRowsAhead);
+    private readonly phoneCalm = inject(PHONE_CALM);
     private readonly logger = createLogger('XtreamSheetPrefetch');
     private readonly queue = createSheetPrefetchQueue();
     private readonly withStore = createSheetAheadStores(
@@ -183,6 +188,14 @@ export class XtreamSheetPrefetch {
         // outside the queue — a sheet whole already still wants it.
         this.categoriesAhead.readAhead(source.playlistId, target.kind);
         const id = String(target.id);
+        // The phone hot or short of battery (the mobile app, 3.22): only what
+        // is read on the spot. Pressed or not: a finger that scrolls presses
+        // a card too. The sheet asks for itself as it opens.
+        if (this.phoneCalm()) {
+            if (target.kind === 'vod')
+                this.readPositionAhead(source.playlistId, id);
+            return;
+        }
         const key = xtreamDetailsAnswerKey(target.kind, source.playlistId, id);
         const run =
             target.kind === 'vod'
@@ -360,11 +373,12 @@ export class XtreamSheetPrefetch {
             lineAsked = true;
             this.askAiring(key, source, id);
         };
+        const rows = this.positionsAhead.readSeries(this.store, source, id);
         await this.ask<XtreamSerieDetails>(
             key,
             source,
             () => this.api.getSeriesInfo(source.credentials, id),
-            (answer) => this.seriesPass(key, source, id, answer, askLine)
+            (answer) => this.seriesPass(key, source, id, answer, rows, askLine)
         );
         if (!lineAsked) this.askAiring(key, source, id);
     }
@@ -435,12 +449,13 @@ export class XtreamSheetPrefetch {
         source: SheetAheadSource,
         id: string,
         answer: XtreamSerieDetails,
+        rows: ReturnType<XtreamPositionsAhead['readSeries']>,
         askLine: () => void
     ): Promise<TmdbPass> {
         // Both local, and once the provider answered: it never waits for them.
         const [helpers, positions] = await Promise.all([
             import('./xtream-tmdb-enrichment'),
-            this.store.seriesRowsAhead(source.playlistId, Number(id)),
+            rows,
         ]);
         const { item, sheet } = this.seriesSheet(source.playlistId, id, answer);
         const drawn = sheet.drawSeries(item);

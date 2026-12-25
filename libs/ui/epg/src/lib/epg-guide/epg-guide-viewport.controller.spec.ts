@@ -1,6 +1,7 @@
 import { ListRange } from '@angular/cdk/collections';
 import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { DestroyRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { config, Subject } from 'rxjs';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import { EPG_GUIDE_ROW_BUFFER } from './epg-guide-layout.util';
@@ -62,7 +63,10 @@ interface Harness {
     ensureLoaded: jest.Mock;
     setScrollLeft: jest.Mock;
     setLaneWidth: jest.Mock;
+    drawNearRows: jest.Mock;
     scrollToIndex: jest.Mock;
+    setRenderedRange: jest.Mock;
+    spacer: HTMLElement;
     checkViewportSize: jest.Mock;
     scrollTo: jest.Mock;
 }
@@ -88,19 +92,27 @@ function harness(rowCount = 100): Harness {
     Object.defineProperty(element, 'clientHeight', { value: 400 });
     Object.defineProperty(element, 'scrollLeft', { value: 0, writable: true });
     element.scrollTo = scrollTo as unknown as HTMLElement['scrollTo'];
+    const spacer = document.createElement('div');
+    spacer.className = 'cdk-virtual-scroll-spacer';
+    element.append(spacer);
     const scrollToIndex = jest.fn();
+    const setRenderedRange = jest.fn();
     const checkViewportSize = jest.fn();
     const viewport = {
         elementRef: { nativeElement: element },
         renderedRangeStream: renderedRange$.asObservable(),
         elementScrolled: () => scrolled$.asObservable(),
         measureScrollOffset: jest.fn(() => 0),
+        getViewportSize: () => element.clientHeight,
         scrollToIndex,
+        setRenderedRange,
+        setRenderedContentOffset: jest.fn(),
         checkViewportSize,
     } as unknown as CdkVirtualScrollViewport;
     const ensureLoaded = jest.fn();
     const setScrollLeft = jest.fn();
     const setLaneWidth = jest.fn();
+    const drawNearRows = jest.fn();
     const rows = channels(rowCount);
     const guide = document.createElement('div');
     const host: EpgGuideViewportHost = {
@@ -111,9 +123,12 @@ function harness(rowCount = 100): Harness {
         channelColumnPx: () => CHANNEL_COLUMN_PX,
         blocksFor: () => [block(0, 100), block(2000, 300)],
         activeRow: () => 40,
+        arrivalRow: () => -1,
+        openingLeftPx: () => null,
         ensureLoaded,
         setScrollLeft,
         setLaneWidth,
+        drawNearRows,
         afterRender: (callback) => callback(),
     };
     return {
@@ -128,7 +143,10 @@ function harness(rowCount = 100): Harness {
         ensureLoaded,
         setScrollLeft,
         setLaneWidth,
+        drawNearRows,
         scrollToIndex,
+        setRenderedRange,
+        spacer,
         checkViewportSize,
         scrollTo,
     };
@@ -299,14 +317,22 @@ describe('EpgGuideViewportController', () => {
         }
     });
 
-    it('requests the first screenful before the viewport reports a range', () => {
-        const { controller, ensureLoaded } = harness();
+    it('requests the screenful it opens on before the viewport reports a range', () => {
+        const { controller, ensureLoaded, host } = harness();
         controller.loadRenderedRange();
-        // 30 initial rows, extended by the buffer, clamped to the row count.
-        expect(ensureLoaded.mock.calls[0][0]).toHaveLength(
+        // 30 rows from the playing one (40, three above it), with the buffer
+        // on both sides; those about to be on screen first.
+        const asked = ensureLoaded.mock.calls[0][0];
+        expect(asked).toHaveLength(30 + 2 * EPG_GUIDE_ROW_BUFFER);
+        expect(asked[0].id).toBe('c37');
+
+        // Nothing plays: the top of the list, clamped.
+        host.activeRow = () => -1;
+        controller.loadRenderedRange();
+        expect(ensureLoaded.mock.calls[1][0]).toHaveLength(
             30 + EPG_GUIDE_ROW_BUFFER
         );
-        expect(ensureLoaded.mock.calls[0][0][0].id).toBe('c0');
+        expect(ensureLoaded.mock.calls[1][0][0].id).toBe('c0');
     });
 
     it('buffers the rendered range on both sides and clamps at the ends', () => {
@@ -387,6 +413,8 @@ describe('EpgGuideViewportController', () => {
             behavior: 'smooth',
         });
         expect(test.scrollToIndex).not.toHaveBeenCalled();
+        // A smooth scroll reports its own way there.
+        expect(test.setScrollLeft).not.toHaveBeenCalled();
 
         test.scrollTo.mockClear();
         test.controller.scrollToNow(null, false);
@@ -396,29 +424,58 @@ describe('EpgGuideViewportController', () => {
     it('scrolls only the lane to now when no channel is playing', () => {
         const test = harness();
         test.host.activeRow = () => -1;
+        test.scrollTo.mockImplementation(({ left }: { left: number }) => {
+            test.element.scrollLeft = left;
+        });
         test.controller.scrollToNow(900, false);
         expect(test.scrollTo).toHaveBeenCalledWith({
             left: 900 - 800 / 3,
             behavior: 'auto',
         });
+        // Said at once: the scroll event comes an image later, and the rows
+        // draw only what is near the lane.
+        expect(test.setScrollLeft.mock.calls).toEqual([[900 - 800 / 3]]);
     });
 
-    it('waits for the first rendered rows before the initial jump, once', () => {
+    it('waits for the first rendered rows before the initial jump, once, and has them drawn where it lands', () => {
         const test = harness();
-        const callback = jest.fn();
-        test.controller.whenRowsRendered(
-            test.viewport,
-            test.destroyRef,
-            callback
+        test.host.openingLeftPx = () => 900;
+        const renders: Array<() => void> = [];
+        const render = () => renders.splice(0).forEach((done) => done());
+        test.host.afterRender = (callback) => renders.push(callback);
+        const callback = jest.fn(() => test.controller.scrollToNow(900, false));
+        TestBed.runInInjectionContext(() =>
+            test.controller.follow(test.destroyRef, callback)
         );
+        TestBed.tick();
+        const left = 900 - 800 / 3;
+        expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
+
+        // The rows too: row 40, three above it. Not before the CDK's first
+        // render, which empties the height its spacer is given.
+        expect(test.element.scrollTop).toBe(0);
+        render();
+        expect(test.spacer.style.height).toBe('6000px');
+        expect(test.element.scrollTop).toBe(37 * 60);
+        // Its event says nothing of the lane, still at midnight.
+        test.scrolled$.next(new Event('scroll'));
+        expect(test.setScrollLeft.mock.calls).toEqual([[left]]);
 
         // The CDK reports an empty range before it has measured itself.
         test.renderedRange$.next({ start: 0, end: 0 });
+        render();
         expect(callback).not.toHaveBeenCalled();
 
-        test.renderedRange$.next({ start: 0, end: 12 });
-        test.renderedRange$.next({ start: 4, end: 16 });
+        test.renderedRange$.next({ start: 37, end: 44 });
+        test.renderedRange$.next({ start: 38, end: 45 });
+        render();
         expect(callback).toHaveBeenCalledTimes(1);
+        test.element.scrollLeft = 640;
+        test.scrolled$.next(new Event('scroll'));
+        expect(test.setScrollLeft).toHaveBeenLastCalledWith(640);
+        // The rows around come after the image (epg-guide.component.spec.ts).
+        expect(test.drawNearRows.mock.calls).toEqual([[false]]);
+        test.destroy();
     });
 
     it('closes cleanly when the viewport completes without ever rendering rows', async () => {
@@ -584,10 +641,26 @@ describe('EpgGuideViewportController after a scope switch', () => {
         test.host.afterRender = (callback) => renders.push(callback);
         test.element.scrollLeft = 1234;
 
+        test.controller.watch(test.viewport, test.destroyRef);
         test.controller.placeNewList();
         expect(test.scrollTo).not.toHaveBeenCalled();
+        // Drawn there at once, and only what is on screen (400px).
+        expect(test.spacer.style.height).toBe('6000px');
+        expect(test.element.scrollTop).toBe(2220);
+        expect(test.setRenderedRange.mock.calls).toEqual([
+            [{ start: 37, end: 44 }],
+        ]);
+        // On its way there the CDK draws nothing for a while: those rows'
+        // programmes are asked for once, when they are there.
+        test.renderedRange$.next({ start: 0, end: 0 });
+        test.renderedRange$.next({ start: 37, end: 44 });
+        expect(test.ensureLoaded).not.toHaveBeenCalled();
 
         renders.forEach((render) => render());
+        expect(test.ensureLoaded).toHaveBeenCalledTimes(1);
+        expect(test.ensureLoaded.mock.calls[0][0]).toHaveLength(
+            7 + 2 * EPG_GUIDE_ROW_BUFFER
+        );
         // Row 40, three rows of margin, 60px rows, as on opening.
         expect(test.scrollTo).toHaveBeenCalledWith({
             left: 1234,

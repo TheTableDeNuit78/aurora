@@ -1,4 +1,5 @@
 import { ErrorDetails, ErrorTypes } from 'hls.js';
+import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
 import {
     MockHls,
     TEST_CHANNEL,
@@ -47,8 +48,20 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         return { ...rendered, hls: hlsInstances[0], issues };
     }
 
+    /** It played, then somebody paused it: jsdom's element does neither. */
+    function setPaused(video: HTMLVideoElement, paused: boolean): void {
+        video.dispatchEvent(new Event('playing'));
+        Object.defineProperty(video, 'paused', {
+            configurable: true,
+            get: () => paused,
+        });
+        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
+    }
+
     it('reloads a playing live channel whose segment answered 404, without the failure panel', () => {
-        const { hls, issues } = playLive();
+        const { component, hls, issues } = playLive();
+        const reconnecting = jest.fn();
+        component.playbackReconnecting.subscribe(reconnecting);
         hls.emit(MockHls.Events.FRAG_BUFFERED);
         hls.loadSource.mockClear();
 
@@ -58,10 +71,265 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             fatal: true,
             response: { code: 404, text: '' },
         });
+        expect(reconnecting).toHaveBeenCalledTimes(1);
         jest.runOnlyPendingTimers();
 
         expect(issues).toEqual([]);
         expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
+    });
+
+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
+    it('asks for the place of a cut channel, and shows the failure when it is taken', async () => {
+        const ask = jest.fn().mockResolvedValue('full');
+        const { fixture, component, issues } = playLive();
+        fixture.componentRef.setInput('askPlace', ask);
+        component.playChannel(TEST_CHANNEL);
+        const hls = hlsInstances[1];
+        hls.emit(MockHls.Events.FRAG_BUFFERED);
+        hls.loadSource.mockClear();
+
+        hls.emit(MockHls.Events.ERROR, {
+            type: ErrorTypes.NETWORK_ERROR,
+            details: ErrorDetails.FRAG_LOAD_TIMEOUT,
+            fatal: true,
+        });
+        expect(issues).toEqual([]);
+        await jest.advanceTimersByTimeAsync(0);
+
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(issues).toEqual([
+            expect.objectContaining({ code: 'network-error' }),
+        ]);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(hls.loadSource).not.toHaveBeenCalled();
+    });
+
+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+    describe('a channel in pause', () => {
+        function playedLive(isLive = true) {
+            const { fixture, component, issues } = playLive();
+            const ask = jest.fn().mockResolvedValue('free');
+            const letGo = jest.fn();
+            const reconnecting = jest.fn();
+            component.connectionLetGo.subscribe(letGo);
+            component.playbackReconnecting.subscribe(reconnecting);
+            fixture.componentRef.setInput('askPlace', ask);
+            fixture.componentRef.setInput('isLive', isLive);
+            component.playChannel(TEST_CHANNEL);
+            const hls = hlsInstances[1];
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            const video = component.videoPlayer.nativeElement;
+            const play = jest.mocked(video.play);
+            setPaused(video, false);
+            hls.loadSource.mockClear();
+            play.mockClear();
+            const cut = () =>
+                hls.emit(MockHls.Events.ERROR, {
+                    type: ErrorTypes.NETWORK_ERROR,
+                    details: ErrorDetails.LEVEL_LOAD_TIMEOUT,
+                    fatal: true,
+                });
+            return {
+                component,
+                issues,
+                ask,
+                letGo,
+                reconnecting,
+                hls,
+                video,
+                play,
+                cut,
+            };
+        }
+
+        it('cut, waits for « Lecture » in silence, its place given up; then it asks and comes back', async () => {
+            const { ask, letGo, reconnecting, video, play, cut, hls, issues } =
+                playedLive();
+            setPaused(video, true);
+            cut();
+            cut();
+            await jest.advanceTimersByTimeAsync(3_600_000);
+            expect(play).not.toHaveBeenCalled();
+            expect(hls.loadSource).not.toHaveBeenCalled();
+            expect(ask).not.toHaveBeenCalled();
+            // No other address either, nor « La chaîne est coupée ».
+            expect(reconnecting).not.toHaveBeenCalled();
+            expect(letGo).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
+
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(reconnecting).toHaveBeenCalledTimes(1);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(play).toHaveBeenCalledTimes(1);
+
+            // Heard once: his next pause and « Lecture » open nothing more.
+            setPaused(video, true);
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+
+            // Cut in another pause: the same again.
+            setPaused(video, true);
+            cut();
+            expect(letGo).toHaveBeenCalledTimes(2);
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(hls.loadSource).toHaveBeenCalledTimes(2);
+        });
+
+        it('paused while a try waits, asks nothing until « Lecture », then tries at once', async () => {
+            const { ask, letGo, video, cut, hls } = playedLive();
+            cut();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            cut();
+            setPaused(video, true);
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(letGo).toHaveBeenCalledTimes(1);
+
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(ask).toHaveBeenCalledTimes(2);
+            expect(hls.loadSource).toHaveBeenCalledTimes(2);
+        });
+
+        it('paused during the question, opens nothing on its answer, and asks again', async () => {
+            const { ask, video, play, cut, hls } = playedLive();
+            let answer: (place: string) => void = () => undefined;
+            ask.mockImplementationOnce(
+                () => new Promise((resolve) => (answer = resolve))
+            );
+            cut();
+            await jest.advanceTimersByTimeAsync(0);
+            setPaused(video, true);
+            answer('free');
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(hls.loadSource).not.toHaveBeenCalled();
+            expect(play).not.toHaveBeenCalled();
+
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(ask).toHaveBeenCalledTimes(2);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+        });
+
+        it('is forgotten once another channel plays', async () => {
+            const { component, issues, reconnecting, video, cut, hls } =
+                playedLive();
+            setPaused(video, true);
+            cut();
+            component.playChannel({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/live/other.m3u8',
+            });
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(hls.loadSource).not.toHaveBeenCalled();
+            expect(reconnecting).not.toHaveBeenCalled();
+            expect(issues).toEqual([]);
+        });
+
+        // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690).
+        it('left in pause, it loads for three minutes, then gives its place up; « Lecture » asks for it and opens it at once', async () => {
+            const { ask, letGo, reconnecting, video, play, hls, issues } =
+                playedLive();
+            expect(LONG_PAUSE_MS).toBe(180_000);
+            // Each pause counts from its own start.
+            setPaused(video, true);
+            await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+            setPaused(video, false);
+            setPaused(video, true);
+            await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+            expect(hls.stopLoad).not.toHaveBeenCalled();
+            expect(letGo).not.toHaveBeenCalled();
+
+            await jest.advanceTimersByTimeAsync(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+            expect(letGo).toHaveBeenCalledTimes(1);
+            await jest.advanceTimersByTimeAsync(3_600_000);
+            expect(ask).not.toHaveBeenCalled();
+            expect(hls.loadSource).not.toHaveBeenCalled();
+
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
+            expect(play).toHaveBeenCalledTimes(1);
+            // Nothing was cut: no other address, no word.
+            expect(reconnecting).not.toHaveBeenCalled();
+            expect(issues).toEqual([]);
+        });
+
+        it('left in pause, its place taken since shows the failure, and a silent account is asked again', async () => {
+            const { ask, video, hls, issues } = playedLive();
+            const leaveInPause = async () => {
+                setPaused(video, true);
+                await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS);
+                setPaused(video, false);
+                await jest.advanceTimersByTimeAsync(0);
+            };
+            ask.mockResolvedValueOnce('unreachable');
+            await leaveInPause();
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(ask).toHaveBeenCalledTimes(2);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
+
+            ask.mockResolvedValueOnce('full');
+            await leaveInPause();
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([
+                expect.objectContaining({ code: 'network-error' }),
+            ]);
+        });
+
+        it('left in pause, a film goes on loading; a channel paused again during the question, or left, opens nothing', async () => {
+            const film = playedLive(false);
+            setPaused(film.video, true);
+            await jest.advanceTimersByTimeAsync(3_600_000);
+            expect(film.hls.stopLoad).not.toHaveBeenCalled();
+            expect(film.letGo).not.toHaveBeenCalled();
+            film.component.ngOnDestroy();
+
+            hlsInstances.length = 0;
+            const { component, ask, video, hls } = playedLive();
+            let answer: (place: string) => void = () => undefined;
+            ask.mockImplementationOnce(
+                () => new Promise((resolve) => (answer = resolve))
+            );
+            setPaused(video, true);
+            await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS);
+            setPaused(video, false);
+            setPaused(video, true);
+            answer('free');
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(hls.loadSource).not.toHaveBeenCalled();
+
+            component.playChannel({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/live/other.m3u8',
+            });
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(hls.loadSource).not.toHaveBeenCalled();
+            expect(ask).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves a film as it was: loaded again, never played', async () => {
+            const { letGo, video, play, cut, hls } = playedLive(false);
+            setPaused(video, true);
+            cut();
+            await jest.advanceTimersByTimeAsync(0);
+            expect(hls.startLoad).toHaveBeenCalledTimes(1);
+            expect(play).not.toHaveBeenCalled();
+            expect(letGo).not.toHaveBeenCalled();
+        });
     });
 
     it('recovers a fatal decode error mid-stream (capture 3, 23:39)', () => {
@@ -94,7 +362,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
     });
 
     it('drops a pending reload when another channel starts', () => {
-        const { component, hls } = playLive();
+        const { component, hls, issues } = playLive();
         hls.emit(MockHls.Events.FRAG_BUFFERED);
         hls.emit(MockHls.Events.ERROR, {
             type: ErrorTypes.NETWORK_ERROR,
@@ -111,5 +379,49 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         jest.runOnlyPendingTimers();
 
         expect(hls.loadSource).not.toHaveBeenCalled();
+
+        // The replaced engine's late failure is not the new channel's.
+        hls.emit(MockHls.Events.ERROR, {
+            type: ErrorTypes.NETWORK_ERROR,
+            details: ErrorDetails.MANIFEST_LOAD_ERROR,
+            fatal: true,
+            response: { code: 404, text: '' },
+        });
+        expect(issues).toEqual([]);
+    });
+
+    it('names a codec the browser cannot play, never for a replaced engine', () => {
+        const mediaSource = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'MediaSource'
+        );
+        Object.defineProperty(globalThis, 'MediaSource', {
+            configurable: true,
+            value: { isTypeSupported: () => false },
+        });
+        try {
+            const { component, hls, issues } = playLive();
+            const manifest = {
+                levels: [{ audioCodec: 'ac-3', videoCodec: 'avc1.64001f' }],
+            };
+
+            hls.emit(MockHls.Events.MANIFEST_PARSED, manifest);
+            expect(issues).toEqual([
+                expect.objectContaining({ code: 'unsupported-codec' }),
+            ]);
+
+            component.playChannel({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/live/other.m3u8',
+            });
+            hls.emit(MockHls.Events.MANIFEST_PARSED, manifest);
+            expect(issues).toHaveLength(1);
+        } finally {
+            if (mediaSource) {
+                Object.defineProperty(globalThis, 'MediaSource', mediaSource);
+            } else {
+                Reflect.deleteProperty(globalThis, 'MediaSource');
+            }
+        }
     });
 });

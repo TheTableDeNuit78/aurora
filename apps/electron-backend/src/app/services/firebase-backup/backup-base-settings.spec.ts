@@ -16,7 +16,7 @@ jest.mock('@iptvnator/shared/database', () => ({
     refreshTakenBackHeardFrench: (...args: unknown[]) => mockTakenBack(...args),
     addBackupMarks: jest.fn(),
     applyBackupItems: (...args: unknown[]) => mockApply(...args),
-    clearBackupMark: jest.fn(),
+    clearBackupMarks: jest.fn(),
     readBackupItem: jest.fn(),
     readBackupKeys: (...args: unknown[]) => mockReadKeys(...args),
     readBackupMarks: jest.fn(),

@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { noteSchemaStepFailed } from './schema-whole';
 
 /**
  * The playlists table's columns in creation order. `payload` (an M3U
@@ -107,6 +108,7 @@ export function ensurePlaylistsPayloadLast(sqliteDb: Database.Database): void {
     const canonical = PLAYLISTS_COLUMNS.map(([name]) => name);
     const missing = canonical.filter((name) => !names.includes(name));
     if (missing.length > 0) {
+        noteSchemaStepFailed();
         console.warn(
             `[DB] playlists rebuild skipped, columns missing: ${missing.join(', ')}`
         );
@@ -164,6 +166,7 @@ export function ensurePlaylistsPayloadLast(sqliteDb: Database.Database): void {
             '[DB] Rebuilt playlists table with payload as its last column'
         );
     } catch (error) {
+        noteSchemaStepFailed();
         console.warn('[DB] playlists payload-last rebuild failed:', error);
     } finally {
         sqliteDb.pragma('foreign_keys = ON');

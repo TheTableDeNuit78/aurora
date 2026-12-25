@@ -11,7 +11,7 @@ import {
     applyBackupItems,
     BACKUP_KINDS,
     backupKindsNotDue,
-    clearBackupMark,
+    clearBackupMarks,
     noteBackupReadBack,
     readBackupItem,
     readBackupKeys,
@@ -19,6 +19,11 @@ import {
     readMirroredAppSettings,
     refreshTakenBackHeardFrench,
 } from '@iptvnator/shared/database';
+import { readBackHeard } from './backup-heard-apart';
+import type {
+    HeardReadBackReply,
+    HeardReadBackRequest,
+} from './backup-heard-apart';
 import type { BackupBase } from './backup-service';
 import { backupItemsToResend } from './backup-verify';
 import type { BackupRemotePlaces } from './backup-verify';
@@ -147,17 +152,26 @@ function tellApplied(
     }
 }
 
+/**
+ * Where the titles heard are read back (5-RELECTURE-TITRES-ECOUTES-F3): the
+ * app asks a database worker of its own (`firebase-backup.events.ts`).
+ */
+export type BackupHeardReader = (
+    request: HeardReadBackRequest
+) => Promise<HeardReadBackReply>;
+
 /** The base on a better-sqlite3 connection. */
 export function backupBaseOf(
     sqlite: Database.Database,
     onSettingsRestored?: BackupSettingsRestored,
     onHeardRestored?: BackupHeardRestored,
-    onApplied?: BackupApplied
+    onApplied?: BackupApplied,
+    readHeard: BackupHeardReader = (request) => readBackHeard(sqlite, request)
 ): BackupBase {
     return {
         readMarks: (limit) => readBackupMarks(sqlite, limit),
         readItem: (mark) => readBackupItem(sqlite, mark),
-        clearMark: (mark) => clearBackupMark(sqlite, mark),
+        clearMarks: (marks) => clearBackupMarks(sqlite, marks),
         localAccountIds: () =>
             (sqlite.prepare(ACCOUNT_IDS_SQL).all() as { id: unknown }[])
                 .map((row) => row.id)
@@ -176,6 +190,15 @@ export function backupBaseOf(
                 localClockOffsetMs
             ),
         verify: (places, skipped) => verifyOn(sqlite, places, skipped),
+        readBackHeard: async (json, ties, localClockOffsetMs) => {
+            const reply = await readHeard({ json, ties, localClockOffsetMs });
+            if (reply.changed) {
+                const kinds = new Set(['heard']);
+                tellHeard(kinds, onHeardRestored);
+                tellApplied(kinds, onApplied);
+            }
+            return reply;
+        },
         readBackSkip: (now) => backupKindsNotDue(sqlite, now),
     };
 }
@@ -188,7 +211,8 @@ export function backupBaseOfDrizzle(
     db: unknown,
     onSettingsRestored?: BackupSettingsRestored,
     onHeardRestored?: BackupHeardRestored,
-    onApplied?: BackupApplied
+    onApplied?: BackupApplied,
+    readHeard?: BackupHeardReader
 ): BackupBase {
     const client = (db as { $client?: unknown } | null)?.$client;
     if (
@@ -201,6 +225,7 @@ export function backupBaseOfDrizzle(
         client as Database.Database,
         onSettingsRestored,
         onHeardRestored,
-        onApplied
+        onApplied,
+        readHeard
     );
 }

@@ -14,7 +14,12 @@
             spellcheck="false"
             autocomplete="off"
             data-test-id="episode-search"
-            [placeholder]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
+            [placeholder]="
+                (phone()
+                    ? 'PORTALS.DETAIL.EPISODE_SEARCH_PHONE'
+                    : 'PORTALS.DETAIL.EPISODE_SEARCH'
+                ) | translate
+            "
             [attr.aria-label]="'PORTALS.DETAIL.EPISODE_SEARCH' | translate"
             [value]="episodeSearch.query()"
             (input)="episodeSearch.search($any($event.target).value)"
@@ -58,6 +63,24 @@
                 (seasonSelected)="selectSeason($event)"
                 (backToPlayingRequested)="scrollToPlayingEpisode()"
             />
+        }
+        <!-- 3.35: a long season opens on its first episode; the one the
+             series goes on from is one tap away. Its place is kept while the
+             rows are still skeletons: nothing moves when they come. -->
+        @if (found ? null : farEpisode(); as far) {
+            <button
+                section-header-lead
+                type="button"
+                class="episodes-header__far"
+                data-testid="go-to-episode"
+                [style.visibility]="metaState() === 'loading' ? 'hidden' : null"
+                (click)="scrollToEpisode(far.id)"
+            >
+                {{
+                    'PORTALS.GO_TO_EPISODE' | translate: { number: far.number }
+                }}
+                <mat-icon aria-hidden="true" svgIcon="expand_more" />
+            </button>
         }
         @if (!found && episodeCount && onDiskCount) {
             <span
@@ -150,7 +173,8 @@
         } @else if (!found && metaState() === 'loading') {
             <app-episode-skeleton
                 [layout]="effectiveViewMode()"
-                [count]="selectedSeasonEpisodes().length"
+                [count]="firstRows.built().length"
+                [room]="firstRows.room()"
             />
         } @else if (!found && showSeriesEmptyState()) {
             <div class="empty-state-panel" role="status">
@@ -190,7 +214,7 @@
                 @for (
                     episode of found
                         ? episodeSearch.episodes()
-                        : selectedSeasonEpisodes();
+                        : firstRows.built();
                     track $index
                 ) {
                     <app-episode-item
@@ -217,6 +241,14 @@
                         (watchedToggled)="toggleWatched(episode)"
                         (infoRequested)="openEpisodeInfo($event, episode)"
                     />
+                }
+                <!-- The place of the rows built right after the first image. -->
+                @if (found ? null : firstRows.room(); as room) {
+                    <div
+                        class="episodes-room"
+                        aria-hidden="true"
+                        [style.height.px]="room"
+                    ></div>
                 }
             </div>
         }

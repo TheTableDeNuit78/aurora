@@ -8,6 +8,8 @@ import {
     type SharedControlsFixture,
 } from './html-video-player.component.shared-controls.spec-fixtures';
 
+import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+
 /**
  * H26-5-1b — Hugo, 26 nov. 2026 à 23:48 : « quand je regarde un direct j'ai
  * souvent : Impossible de charger le flux alors que ma co va tres bien ».
@@ -51,6 +53,16 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         return { ...rendered, engine: mpegTsInstances[0], issues };
     }
 
+    /** It played, then somebody paused it: jsdom's element does neither. */
+    function setPaused(video: HTMLVideoElement, paused: boolean): void {
+        video.dispatchEvent(new Event('playing'));
+        Object.defineProperty(video, 'paused', {
+            configurable: true,
+            get: () => paused,
+        });
+        video.dispatchEvent(new Event(paused ? 'pause' : 'play'));
+    }
+
     it('starts a new engine on the same channel when the provider cuts a playing stream, without the panel', () => {
         const { engine, issues } = playLive();
         engine.emit('media_info');
@@ -91,6 +103,214 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         expect(mpegTsInstances).toHaveLength(1);
     });
 
+    // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
+    it.each([
+        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
+        ['closed', ['loading_complete']],
+    ] as const)(
+        'asks for the place of a channel the provider %s, and shows the failure when it is taken',
+        async (_how, [event, ...args]) => {
+            const ask = jest.fn().mockResolvedValue('full');
+            const { fixture, component, issues } = playLive();
+            fixture.componentRef.setInput('askPlace', ask);
+            component.playChannel(LIVE_TS);
+            const engine = mpegTsInstances[1];
+            engine.emit('media_info');
+            engine.emit(event, ...args);
+            expect(issues).toEqual([]);
+
+            await jest.advanceTimersByTimeAsync(0);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([
+                expect.objectContaining({ code: 'network-error' }),
+            ]);
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(mpegTsInstances).toHaveLength(2);
+
+            // His start asks again, and the channel comes back.
+            ask.mockResolvedValue('free');
+            component.playChannel(LIVE_TS);
+            mpegTsInstances[2].emit('media_info');
+            mpegTsInstances[2].emit(event, ...args);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(mpegTsInstances).toHaveLength(4);
+            expect(issues).toHaveLength(1);
+        }
+    );
+
+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
+    it.each([
+        ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
+        ['closed', ['loading_complete']],
+    ] as const)(
+        'a channel %s in pause waits for « Lecture », its place given up',
+        async (_how, [event, ...args]) => {
+            const { component, engine, issues } = playLive();
+            const letGo = jest.fn();
+            const reconnecting = jest.fn();
+            component.connectionLetGo.subscribe(letGo);
+            component.playbackReconnecting.subscribe(reconnecting);
+            const video = component.videoPlayer.nativeElement;
+            engine.emit('media_info');
+            setPaused(video, true);
+            jest.mocked(video.play).mockClear();
+
+            engine.emit(event, ...args);
+            await jest.advanceTimersByTimeAsync(3_600_000);
+            expect(mpegTsInstances).toHaveLength(1);
+            expect(engine.destroy).not.toHaveBeenCalled();
+            // Its connection is gone already: what it shows stays as it is.
+            expect(engine.unload).not.toHaveBeenCalled();
+            expect(video.play).not.toHaveBeenCalled();
+            expect(reconnecting).not.toHaveBeenCalled();
+            expect(letGo).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
+
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(mpegTsInstances).toHaveLength(2);
+            expect(video.play).toHaveBeenCalledTimes(1);
+
+            // Cut in another pause, then left for another channel.
+            mpegTsInstances[1].emit('media_info');
+            setPaused(video, true);
+            mpegTsInstances[1].emit(event, ...args);
+            component.playChannel(LIVE_TS);
+            setPaused(video, false);
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(mpegTsInstances).toHaveLength(3);
+            expect(issues).toEqual([]);
+        }
+    );
+
+    // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690).
+    it('left in pause for three minutes, a channel closes its connection; « Lecture » asks for its place and opens it again', async () => {
+        const { fixture, component, issues } = playLive();
+        const ask = jest.fn().mockResolvedValue('free');
+        const letGo = jest.fn();
+        fixture.componentRef.setInput('askPlace', ask);
+        component.connectionLetGo.subscribe(letGo);
+        component.playChannel(LIVE_TS);
+        const video = component.videoPlayer.nativeElement;
+        const engine = mpegTsInstances[1];
+        engine.emit('media_info');
+        setPaused(video, true);
+        await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+        expect(engine.unload).not.toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(3_600_000);
+        expect(engine.unload).toHaveBeenCalledTimes(1);
+        expect(engine.destroy).not.toHaveBeenCalled();
+        expect(letGo).toHaveBeenCalledTimes(1);
+        expect(ask).not.toHaveBeenCalled();
+        expect(mpegTsInstances).toHaveLength(2);
+
+        setPaused(video, false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(mpegTsInstances).toHaveLength(3);
+        expect(issues).toEqual([]);
+    });
+
+    it('a channel paused while a try waits, or during its question, waits too', async () => {
+        const { fixture, component, issues } = playLive();
+        let answer: (place: string) => void = () => undefined;
+        const ask = jest.fn(
+            () => new Promise<string>((resolve) => (answer = resolve))
+        );
+        fixture.componentRef.setInput('askPlace', ask);
+        component.playChannel(LIVE_TS);
+        const video = component.videoPlayer.nativeElement;
+        mpegTsInstances[1].emit('media_info');
+        setPaused(video, false);
+
+        mpegTsInstances[1].emit('loading_complete');
+        setPaused(video, true);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(ask).not.toHaveBeenCalled();
+
+        setPaused(video, false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(ask).toHaveBeenCalledTimes(1);
+        setPaused(video, true);
+        answer('free');
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(mpegTsInstances).toHaveLength(2);
+
+        setPaused(video, false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(ask).toHaveBeenCalledTimes(2);
+        answer('free');
+        await jest.advanceTimersByTimeAsync(0);
+        expect(mpegTsInstances).toHaveLength(3);
+        expect(issues).toEqual([]);
+    });
+
+    it('a picture broken in pause keeps its place, unless its stream closes too', async () => {
+        const { fixture, component, issues } = playLive();
+        const ask = jest.fn().mockResolvedValue('free');
+        const letGo = jest.fn();
+        fixture.componentRef.setInput('askPlace', ask);
+        component.connectionLetGo.subscribe(letGo);
+        component.playChannel(LIVE_TS);
+        const video = component.videoPlayer.nativeElement;
+        const breaks = (engine: (typeof mpegTsInstances)[number]) =>
+            engine.emit('error', 'MediaError', 'MediaMSEError', {});
+
+        mpegTsInstances[1].emit('media_info');
+        setPaused(video, true);
+        breaks(mpegTsInstances[1]);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(mpegTsInstances).toHaveLength(2);
+        expect(letGo).not.toHaveBeenCalled();
+        setPaused(video, false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(mpegTsInstances).toHaveLength(3);
+        expect(ask).not.toHaveBeenCalled();
+
+        mpegTsInstances[2].emit('media_info');
+        setPaused(video, true);
+        breaks(mpegTsInstances[2]);
+        mpegTsInstances[2].emit('loading_complete');
+        breaks(mpegTsInstances[2]);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(letGo).toHaveBeenCalledTimes(1);
+        setPaused(video, false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(mpegTsInstances).toHaveLength(4);
+        expect(issues).toEqual([]);
+    });
+
+    it('a channel at its end is not one he paused: it comes back by itself', () => {
+        const { component, engine } = playLive();
+        const video = component.videoPlayer.nativeElement;
+        engine.emit('media_info');
+        setPaused(video, true);
+        Object.defineProperty(video, 'ended', {
+            configurable: true,
+            value: true,
+        });
+
+        engine.emit('loading_complete');
+        jest.runOnlyPendingTimers();
+        expect(mpegTsInstances).toHaveLength(2);
+    });
+
+    it('shows the failure of a channel the provider closes again and again', () => {
+        const { issues } = playLive();
+        for (let closed = 0; closed < 31; closed++) {
+            expect(issues).toEqual([]);
+            mpegTsInstances[closed].emit('media_info');
+            mpegTsInstances[closed].emit('loading_complete');
+            jest.advanceTimersByTime(8_000);
+        }
+        expect(mpegTsInstances).toHaveLength(31);
+        expect(issues).toEqual([
+            expect.objectContaining({ code: 'network-error' }),
+        ]);
+    });
+
     /** The element's own error, once mpegts.js ended its media source. */
     function failElement(video: HTMLVideoElement): void {
         Object.defineProperty(video, 'error', {
@@ -108,6 +328,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
 
         engine.emit('loading_complete');
         failElement(component.videoPlayer.nativeElement);
+        jest.advanceTimersByTime(60_000);
 
         expect(issues).toEqual([
             expect.objectContaining({
@@ -116,6 +337,52 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             }),
         ]);
         expect(mpegTsInstances).toHaveLength(1);
+    });
+
+    // 5-TS-DEMANDE-DES-LE-DEPART-F5: asked for at once, an empty answer can
+    // end before the element's media source is open. mpegts.js has nothing to
+    // end there, and the element would wait for ever, without its error.
+    it('says an empty answer the element never fails on, once, and nothing else', () => {
+        const { fixture, component, engine, issues } = playLive();
+        const next = (channel: number) => {
+            component.playChannel({
+                ...LIVE_TS,
+                url: `https://example.test/live/${channel}.ts`,
+            });
+            return mpegTsInstances[mpegTsInstances.length - 1];
+        };
+
+        engine.emit('loading_complete');
+        jest.advanceTimersByTime(49);
+        expect(issues).toEqual([]);
+        jest.advanceTimersByTime(60_000);
+        expect(issues).toEqual([
+            expect.objectContaining({
+                nativeErrorCode: 4,
+                sourceAnsweredEmpty: true,
+            }),
+        ]);
+
+        // Left before it is said: nothing of it is told of the next one.
+        next(2).emit('loading_complete');
+        next(3);
+        jest.advanceTimersByTime(60_000);
+
+        // Two archives read to their end: the second holds a picture whose
+        // details mpegts.js never knew in full.
+        fixture.componentRef.setInput('isLive', false);
+        const archive = next(4);
+        archive.emit('media_info');
+        archive.emit('loading_complete');
+        jest.advanceTimersByTime(60_000);
+        Object.defineProperty(
+            component.videoPlayer.nativeElement,
+            'readyState',
+            { configurable: true, value: 4 }
+        );
+        next(5).emit('loading_complete');
+        jest.advanceTimersByTime(60_000);
+        expect(issues).toHaveLength(1);
     });
 
     it('says no such thing of a picture that came, a stream not over, nor the next channel', () => {

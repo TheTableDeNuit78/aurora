@@ -20,9 +20,11 @@ import {
     DetailTitleSuffixTemplateDirective,
     MetaChipComponent,
     PortalDetailShellComponent,
+    SheetPrefetchDirective,
     SimilarRailComponent,
     DETAIL_SIMILAR_SOURCE,
     mergeSimilarRailItems,
+    type TrailerDialogData,
     TrailerDialogService,
     VOD_DISK_ACTION,
     VodDiskActionsService,
@@ -57,6 +59,7 @@ import { createVodLocalDownloadState } from './vod-download-state.util';
 import { createVodFavoritePulse } from './vod-favorite-pulse';
 import { createVodSimilarInPortals } from './vod-similar-in-portals.state';
 import { vodTmdbMatch } from './vod-tmdb-match.util';
+import type { HearPlayerTime } from '../playback-history/player-time-update';
 
 /**
  * Unified VOD details component for both Xtream and Stalker portals.
@@ -96,6 +99,7 @@ import { vodTmdbMatch } from './vod-tmdb-match.util';
         DetailTitleSuffixTemplateDirective,
         MetaChipComponent,
         PortalDetailShellComponent,
+        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
@@ -169,11 +173,8 @@ export class VodDetailsComponent {
     /** Emitted when download is requested (parent handles URL construction) */
     readonly downloadRequested = output<VodDetailsItem>();
 
-    /** Emitted when inline playback position changes */
-    readonly inlineTimeUpdated = output<{
-        currentTime: number;
-        duration: number;
-    }>();
+    /** The host's: each second of the film played here. */
+    readonly hearInlineTime = input<HearPlayerTime | null>(null);
 
     /** Emitted when the inline player should be closed */
     readonly inlinePlaybackClosed = output<void>();
@@ -308,14 +309,24 @@ export class VodDetailsComponent {
         }
     }
 
+    /**
+     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
+     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
+     */
+    prepareTrailer(): void {
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.prepare(trailer);
+    }
+
     openTrailer(): void {
+        const trailer = this.trailer();
+        if (trailer) this.trailerDialog.open(trailer);
+    }
+
+    private trailer(): TrailerDialogData | null {
         const embedUrl = this.trailerEmbedUrl();
-        if (embedUrl) {
-            this.trailerDialog.open({
-                embedUrl,
-                title: this.normalizedMeta().title ?? '',
-            });
-        }
+        if (!embedUrl) return null;
+        return { embedUrl, title: this.normalizedMeta().title ?? '' };
     }
 
     readonly scrollToCast = scrollToCastCrewRow;
@@ -431,10 +442,6 @@ export class VodDetailsComponent {
     /** Resume the paused download of this VOD */
     resumePausedDownload(): Promise<void> {
         return this.localDownload.resumePausedDownload();
-    }
-
-    onInlineTimeUpdate(event: { currentTime: number; duration: number }): void {
-        this.inlineTimeUpdated.emit(event);
     }
 
     closeInlinePlayback(): void {

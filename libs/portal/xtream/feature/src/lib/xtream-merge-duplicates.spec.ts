@@ -1,8 +1,6 @@
 import { signal } from '@angular/core';
-import {
-    createXtreamMergeDuplicates,
-    MERGE_DUPLICATES_STORAGE_PREFIX,
-} from './xtream-merge-duplicates';
+import { MERGE_DUPLICATES_STORAGE_PREFIX } from '@iptvnator/portal/xtream/data-access';
+import { createXtreamMergeDuplicates } from './xtream-merge-duplicates';
 
 function fakeStore() {
     const selectedContentType = signal('vod');

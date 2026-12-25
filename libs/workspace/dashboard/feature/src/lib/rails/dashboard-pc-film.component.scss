@@ -1,0 +1,76 @@
+@use 'dashboard-rail-geometry' as geometry;
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+// No box of its own: with nothing on the PC the page keeps its rows' gap, and
+// the card is one of the page's rows (`.rails-page`, a column).
+:host {
+    display: contents;
+}
+
+.dashboard-pc-film {
+    // Over the showcase's isolated stacking context, as the rows.
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--app-widget-bg);
+    color: var(--app-heading-color);
+
+    > mat-icon {
+        width: 24px;
+        height: 24px;
+        margin: 10px;
+        font-size: 24px;
+    }
+}
+
+.dashboard-pc-film__image {
+    display: block;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+
+.dashboard-pc-film__copy {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+
+    span {
+        color: var(--app-body-color);
+        font-size: 0.78rem;
+        line-height: 1.3;
+    }
+
+    strong {
+        display: -webkit-box;
+        overflow: hidden;
+        font-size: 0.9rem;
+        font-weight: 600;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+}
+
+.dashboard-pc-film__continue {
+    @include controls.accent-button;
+
+    min-height: 48px;
+    white-space: nowrap;
+}
+
+// A phone held upright: the very top of the page, above the showcase, whose
+// cards stand under the bar there. The very query that gives the showcase
+// that shape: any other one, a narrow window's too, runs up under the bar
+// and would cover the card.
+@media #{geometry.$phone-media} {
+    .dashboard-pc-film {
+        order: -1;
+    }
+}

@@ -1,3 +1,5 @@
+@use '../../../../../../../../ui/styles/touch-zone';
+
 :host {
     display: block;
     min-width: 0;
@@ -7,7 +9,7 @@
 // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: the band under the bar where
 // « Retour » hangs (`--workspace-back-band`, the header's `.header-back`). A
 // page that runs under the bar (C263 a) runs under it too: it takes the bar's
-// background and blur, in the bar's states and with its easing — clear while
+// background and blur, in the bar's states and at once as it does — clear while
 // the image is under the bar (`back-band--clear`). On the host, not in
 // `.app-rail`: its backdrop-filter makes it a backdrop root, a blur inside it
 // would not see the page. Under the bar's content (z-index -1 in the host's
@@ -29,9 +31,6 @@
             var(--app-rail-bg, var(--mat-sys-surface-container-low))
         );
         backdrop-filter: var(--app-bar-under-filter, none);
-        transition:
-            background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
-            backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
         animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
     }
 
@@ -80,6 +79,11 @@
     height: 100%;
     box-sizing: border-box;
     padding: 26px clamp(24px, 4.2vw, 100px);
+    // Its background, blur, veil and tabs change at once, never faded, as the
+    // page scrolls under it: the fades cost Home up to 132 ms of lost pictures
+    // for 1,000 px at the wheel (5-MOLETTE-ACCUEIL-F3; its blur, its
+    // background or its tabs alone, or one layer faded by its opacity, saved
+    // too little).
     background: var(
         --app-bar-bg,
         var(--app-rail-bg, var(--mat-sys-surface-container-low))
@@ -88,9 +92,6 @@
     color: var(--bar-text);
     font-size: 14px;
     line-height: 1.5;
-    transition:
-        background-color 220ms var(--bar-ease),
-        backdrop-filter 220ms var(--bar-ease);
     app-region: drag;
 
     // A veil under the bar, 60px past its foot, shown over the showcase only
@@ -108,7 +109,6 @@
             rgba(6, 6, 10, 0.62) 60%,
             transparent
         );
-        transition: opacity 220ms var(--bar-ease) -16ms;
     }
 
     // The home page scrolls under it: the 18px blur of the old bar (only
@@ -249,10 +249,13 @@
     line-height: 1.5;
     white-space: nowrap;
     text-decoration: none;
-    transition:
-        background 130ms,
-        color 130ms;
     app-region: no-drag;
+
+    // Its colour fades with the mouse on the bar only: as Home scrolls, they
+    // all change at once, with the bar.
+    .app-rail:hover & {
+        transition: color 130ms;
+    }
 
     &:hover {
         color: var(--bar-text);
@@ -320,6 +323,18 @@
     top: -3px;
     right: -3px;
     margin-left: 0;
+}
+
+// Idea 166: the Firebase backup stopped, on the Settings button.
+.bar-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--app-danger-text, #ff5d67);
+    pointer-events: none;
 }
 
 // The round buttons: "More" and Settings (the header draws its own, the
@@ -572,10 +587,14 @@
         padding: 0 16px;
     }
 
+    // 48px under the finger, as the rounds.
     .bar-brand {
         display: inline-flex;
+        position: relative;
         margin-right: auto;
         font-size: 23px;
+
+        @include touch-zone.zone;
     }
 
     // A child page: Back takes the left end.
@@ -590,8 +609,8 @@
 
     // 3R-TEL-ENTETE-2-F5: a sheet runs under the bar, which lies on its
     // image (`.entete.sur-image`, appareils.css:146-152): the mock-up's shade
-    // on the bar's own height, not the PC's veil 60px past it — its shape
-    // kept while it fades out —, and, while it is shown, the rounds in glass
+    // on the bar's own height, not the PC's veil 60px past it, and, while it
+    // is shown, the rounds in glass
     // (`.rond.verre`, appareils.css:170; the header's read the same values).
     :host-context(.sheet-under-bar) .app-rail::before {
         inset: 0;
@@ -608,8 +627,10 @@
         --bar-round-filter: blur(8px);
     }
 
-    // The mock-up's rounds: 40px, the surface and its line, 20px icons.
+    // The mock-up's rounds: 40px, the surface and its line, 20px icons; 48px
+    // under the finger, the bar's 8px gaps shared.
     .app-rail .bar-round {
+        @include touch-zone.zone;
         width: 40px;
         height: 40px;
         border: 1px solid var(--bar-round-line, #2a2a36);

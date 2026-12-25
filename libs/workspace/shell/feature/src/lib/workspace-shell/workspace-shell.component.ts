@@ -10,6 +10,7 @@ import {
     ElementRef,
     HostListener,
     inject,
+    Injector,
     NgZone,
     signal,
     untracked,
@@ -25,6 +26,7 @@ import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
 } from '../playlist-drop-overlay';
+import { keptCatalogColumnWidth } from './components/workspace-shell-context-sidebar/catalog-column';
 import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
 import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
 import { WorkspaceShellImportOverlayComponent } from './components/workspace-shell-import-overlay/workspace-shell-import-overlay.component';
@@ -36,10 +38,15 @@ import { LayoutSlideDirective } from './layout-slide.directive';
 import { WorkspaceBarService } from './services/workspace-bar.service';
 import { touchPhone } from './services/helpers/touch-phone';
 import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
+import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-import { warmPlayerChunk } from './warm-player-chunk';
+import {
+    warmBarPages,
+    warmPlayerChunk,
+    warmPlayerSound,
+} from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
@@ -169,8 +176,15 @@ export class WorkspaceShellComponent {
     readonly catalogLeadHeight = computed(
         () => `${this.catalogLayout.leadHeight()}px`
     );
-    /** The column's width, which the page's header and cards keep clear. */
-    readonly catalogColumnWidth = signal<string | null>(null);
+    /**
+     * The column's width, which the page's header and cards keep clear. The
+     * kept one from the start: the first catalogue page's measure then finds
+     * nothing to change. Written there, it restyled the whole app at that
+     * page's first picture, or just after it (566 elements, 25 Dec 2026).
+     */
+    readonly catalogColumnWidth = signal<string | null>(
+        `${keptCatalogColumnWidth()}px`
+    );
     private readonly sheetLayout = inject(SheetUnderBarService);
     /**
      * C263 a (Hugo, 1 Dec 2026 at 03:31, the band around « Retour »): a
@@ -215,9 +229,6 @@ export class WorkspaceShellComponent {
         viewChild<WorkspaceShellHeaderShortcutTarget>('workspaceHeader');
     private readonly workspaceContent =
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
-    /** The element carrying `--catalog-lead-height` (lent to the page). */
-    private readonly workspaceShellRoot =
-        viewChild<ElementRef<HTMLElement>>('workspaceShellRoot');
 
     constructor() {
         // The web players are not on the first route: load them once it has
@@ -227,6 +238,7 @@ export class WorkspaceShellComponent {
         // The sheets' « ★ » the same way: the first sheet's first layout no
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));
+        warmPlayerSound(router, inject(DOCUMENT));
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
         // router puts the new page in at once, but this shell's own layout —
@@ -265,6 +277,7 @@ export class WorkspaceShellComponent {
         if (showcase) {
             warmPlayerChunk(router, showcase);
         }
+        warmBarPages(router, inject(Injector));
 
         // The pages scroll in this shell's scroller, which stays from one page
         // to the next: a Back to a page that asks for it puts it where it was
@@ -273,24 +286,29 @@ export class WorkspaceShellComponent {
             () => this.workspaceContent()?.nativeElement ?? null,
             inject(DestroyRef)
         );
-        watchPhonePageScroll({
+        const scrolls = {
             host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            zone: inject(NgZone),
+            destroyRef: inject(DestroyRef),
+        };
+        watchPhonePageScroll({
+            ...scrolls,
             page: () => this.workspaceContent()?.nativeElement,
             phone: this.phone,
             scrolled: this.phoneScrolled,
-            zone: inject(NgZone),
-            destroyRef: inject(DestroyRef),
         });
+        markScrollingBoxes(scrolls);
 
         // Films' and Direct's measure of what runs above the column lands on
-        // this element in the frame it is taken (`measureLead`): the column
-        // no longer waits for the next detection under a showcase already
-        // drawn (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4).
+        // the column in the frame it is taken (`measureLead`): it no longer
+        // waits for the next detection under a showcase already drawn
+        // (3R-FILMS-CATEGORIES-SUR-VITRINE-AU-DEMARRAGE-F4).
         effect((onCleanup) => {
-            const root = this.workspaceShellRoot()?.nativeElement;
-            if (root) {
+            const column = this.contextSidebar()?.nativeElement as
+                HTMLElement | undefined;
+            if (column) {
                 onCleanup(
-                    untracked(() => this.catalogLayout.attachShell(root))
+                    untracked(() => this.catalogLayout.attachColumn(column))
                 );
             }
         });
@@ -306,14 +324,20 @@ export class WorkspaceShellComponent {
             })
         );
 
-        // The column's width is the user's (its resize handle): measured.
+        // The column's width is the user's (its resize handle): measured, and
+        // kept once the page is left. Only the catalogue pages read it, but
+        // from the shell's root, where each change restyles the whole app:
+        // taken away and put back, it did so on every way in (5-DIRECT-F5).
+        // Not under an outage banner, which puts the column beside the page.
         effect((onCleanup) => {
             const column = this.catalogShowcase()
                 ? (this.contextSidebar()?.nativeElement as
                       HTMLElement | undefined)
                 : undefined;
             if (!column || typeof ResizeObserver === 'undefined') {
-                untracked(() => this.catalogColumnWidth.set(null));
+                if (this.outageBannerShown()) {
+                    untracked(() => this.catalogColumnWidth.set(null));
+                }
                 return;
             }
             const observer = new ResizeObserver(() =>

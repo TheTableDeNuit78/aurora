@@ -1,13 +1,21 @@
-import { signal } from '@angular/core';
+import { afterEveryRender, Injector, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
-import { TmdbEnrichmentService, TvCastService } from '@iptvnator/services';
+import {
+    type DownloadItem,
+    DownloadsService,
+    type DownloadStartInput,
+    TmdbEnrichmentService,
+    TvCastService,
+} from '@iptvnator/services';
 import {
     CastCrewRowComponent,
     ContentHeroComponent,
     SERIES_MENU_ACTION,
     type DetailActionButtonComponent,
 } from '@iptvnator/ui/components';
+import { PLAYER_DOWNLOAD } from '@iptvnator/ui/playback';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     PlaybackPositionData,
@@ -21,7 +29,10 @@ import { SerialDetailsSeasonsService } from './serial-details-seasons.service';
 import { SerialDetailsTvCastService } from './serial-details-tv-cast.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { OpenedSheetsService } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    XtreamPositionsAhead,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     configureSerialDetailsTestBed,
     createSerialDetailsStubs,
@@ -98,11 +109,22 @@ describe('SerialDetailsComponent', () => {
             store.toggleFavorite.mockResolvedValueOnce(false);
             fixture.componentInstance.toggleFavorite();
             await fixture.whenStable();
-            expect(store.toggleFavorite.mock.calls[0].slice(0, 3)).toEqual([
+            // DEFAUT-ETOILE-ANNEE: with its name in the list, a series'
+            // `info.name`.
+            const identity = { tmdbId: 901, listTitle: 'Series One' };
+            expect(store.toggleFavorite.mock.calls[0]).toEqual([
                 '103',
                 'xtream-1',
                 'series',
+                undefined,
+                identity,
             ]);
+            expect(checkFavoriteStatus).toHaveBeenLastCalledWith(
+                103,
+                'xtream-1',
+                'series',
+                identity
+            );
             expect(heard).not.toHaveBeenCalled();
 
             fixture.destroy();
@@ -607,6 +629,28 @@ describe('SerialDetailsComponent', () => {
         player.playbackStarted.emit(playback);
         fixture.detectChanges();
         expect(container().startingEpisodeId()).toBeNull();
+
+        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
+        // its episode, and is not checked for it.
+        const hears = jest.spyOn(
+            fixture.debugElement.injector.get(SerialDetailsPlaybackService),
+            'handleInlineTimeUpdate'
+        );
+        const plays = async (currentTime: number) => {
+            player.hearTime()?.({ currentTime, duration: 1_500 });
+            await new Promise((resolve) => setTimeout(resolve, 30));
+        };
+        await plays(8);
+        let checks = 0;
+        afterEveryRender(() => checks++, {
+            injector: TestBed.inject(Injector),
+        });
+        // The counter asks for a first check itself.
+        await plays(9);
+        checks = 0;
+        await plays(10);
+        expect(hears).toHaveBeenCalledTimes(3);
+        expect(checks).toBe(0);
     });
 
     it('resumes quick start from the stored episode position', async () => {
@@ -651,10 +695,67 @@ describe('SerialDetailsComponent', () => {
         );
     });
 
+    // 5-FICHE-SERIE-PROGRESSION-DES-LA-1RE-IMAGE-F4: it opened as never
+    // watched, on « Lire S01E01 », then changed once storage answered.
+    it.each(['the catalog', 'its card’s hover'])(
+        'opens a series begun on its « Reprendre » and its rows at once, from what %s knows, and storage keeps the last word',
+        async (source) => {
+            const row = (id: number, season: number) =>
+                ({
+                    contentXtreamId: id,
+                    contentType: 'episode',
+                    seriesXtreamId: 103,
+                    seasonNumber: season,
+                    episodeNumber: 1,
+                    positionSeconds: 42,
+                    durationSeconds: 120,
+                    playlistId: 'xtream-1',
+                    updatedAt: `2026-05-1${season}T12:00:00.000Z`,
+                }) as PlaybackPositionData;
+            if (source === 'the catalog')
+                stubs.seriesRowsKnown.mockReturnValue([row(1001, 1)]);
+            else
+                TestBed.inject(XtreamPositionsAhead).keepSeries(
+                    'xtream-1',
+                    103,
+                    [row(1001, 1)]
+                );
+            let answer!: (rows: PlaybackPositionData[]) => void;
+            getSeriesPlaybackPositions.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+            const container = () =>
+                fixture.debugElement.query(
+                    By.directive(StubSeasonContainerComponent)
+                ).componentInstance as StubSeasonContainerComponent;
+            const shown = () => [
+                quickStartTooltip(fixture)?.slice(0, 6),
+                [...(container().playbackPositions() as Map<number, unknown>)]
+                    .length,
+                container().positionsRead(),
+            ];
+
+            fixture.detectChanges();
+            expect(
+                fixture.nativeElement.querySelector(
+                    '[data-testid="series-quick-start"]'
+                )?.textContent
+            ).toContain('PORTALS.DETAIL.RESUME_EPISODE_CODE');
+            expect(shown()).toEqual(['S01E01', 1, false]);
+
+            // The player writes to storage alone: an episode later there.
+            answer([row(1001, 1), row(2001, 2)]);
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(shown()).toEqual(['S02E01', 2, true]);
+        }
+    );
+
     it('plays an episode from the beginning despite a stored position', async () => {
         getSeriesPlaybackPositions.mockResolvedValue([
             {
-                contentXtreamId: 1001,
+                // Its number before the series was put back (idea 126).
+                contentXtreamId: 901,
                 contentType: 'episode',
                 seriesXtreamId: 103,
                 seasonNumber: 1,
@@ -1064,7 +1165,7 @@ describe('SerialDetailsComponent', () => {
         );
     });
 
-    it('passes inline episode metadata and autoplays only inside the current season', async () => {
+    it('passes inline episode metadata and autoplays to the end of the series, from a season to the next', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -1116,7 +1217,7 @@ describe('SerialDetailsComponent', () => {
         );
         expect(inlinePlayer.seriesNavigation()).toEqual({
             canPrevious: true,
-            canNext: false,
+            canNext: true,
             autoplayEnabled: true,
         });
         expect(inlinePlayer.playbackSessionKey()).not.toBe(firstEpisodeKey);
@@ -1124,17 +1225,95 @@ describe('SerialDetailsComponent', () => {
         inlinePlayer.playbackEnded.emit();
         fixture.detectChanges();
 
+        // Idea 27: the season is over, the next one starts by itself.
         expect(inlinePlayer.playback()).toEqual(
             expect.objectContaining({
-                streamUrl: 'http://xtream.example/series/1002.mp4',
+                streamUrl: 'http://xtream.example/series/2001.mp4',
+                contentInfo: expect.objectContaining({
+                    contentXtreamId: 2001,
+                    seasonNumber: 2,
+                    episodeNumber: 1,
+                }),
             })
         );
-        expect(constructEpisodeStreamUrl).not.toHaveBeenCalledWith(
-            expect.objectContaining({ id: '2001' })
-        );
+        expect(inlinePlayer.seriesNavigation()).toEqual({
+            canPrevious: true,
+            canNext: false,
+            autoplayEnabled: true,
+        });
     });
 
-    it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
+    // Idea 146: the episode that plays, never the one its season's list is on.
+    it('gives its player « Télécharger » for the episode that plays, and none for a provider-only page', async () => {
+        const rows = signal<DownloadItem[]>([]);
+        const loaded = signal(false);
+        const startDownload = jest.fn(async (asked: DownloadStartInput) => {
+            rows.set([{ ...asked, id: 7, status: 'queued' }]);
+            return { success: true };
+        });
+        Object.assign(TestBed.inject(DownloadsService), {
+            downloads: rows,
+            getProgressPercent: () => 40,
+            hasAuthoritativeDownloadList: signal(true),
+            hasLoadedDownloads: loaded,
+            isAvailable: signal(true),
+            isResuming: () => false,
+            loadDownloads: jest.fn(async () => undefined),
+            startDownload,
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const keep = fixture.debugElement.injector.get(PLAYER_DOWNLOAD);
+        const episodes = (fixture.componentInstance.selectedItem()?.episodes ??
+            {}) as Record<string, XtreamSerieEpisode[]>;
+        loaded.set(true);
+        expect(keep.state()).toBeNull();
+        loaded.set(false);
+        fixture.componentInstance.playEpisode(episodes['1'][1]);
+        // What is on the disk is not read yet.
+        expect(keep.state()).toBeNull();
+        loaded.set(true);
+        expect(keep.state()).toBe('none');
+
+        keep.press();
+        expect(keep.state()).toBe('waiting');
+        keep.press();
+        await new Promise((done) => setTimeout(done));
+        expect(startDownload.mock.calls).toEqual([
+            [expect.objectContaining({ xtreamId: 1002, episodeNumber: 2 })],
+        ]);
+        expect(
+            jest.mocked(TestBed.inject(MatSnackBar).open).mock.calls.at(-1)?.[0]
+        ).toBe('DOWNLOADS.MOVIE_QUEUED');
+        expect(keep.state()).toBe('waiting');
+
+        const now = (change: Partial<DownloadItem>) => {
+            rows.update(([row]) => [{ ...row, ...change }]);
+            return [keep.state(), keep.percent()];
+        };
+        expect(now({ status: 'downloading', totalBytes: 9 })).toEqual([
+            'coming',
+            40,
+        ]);
+        expect(now({ status: 'completed' })[0]).toBe('done');
+        expect(now({ fileAvailability: 'missing' })[0]).toBe('none');
+        expect(now({ fileAvailability: 'available' })[0]).toBe('done');
+
+        // The next one is not there.
+        fixture.componentInstance.playEpisode(episodes['2'][0]);
+        expect(keep.state()).toBe('none');
+
+        window.history.replaceState(
+            { detailPresentation: 'provider-only' },
+            '',
+            window.location.href
+        );
+        routeParams.next({ categoryId: '3', serialId: '103' });
+        expect(fixture.componentInstance.providerOnly()).toBe(true);
+        expect(keep.state()).toBeNull();
+    });
+
+    it('owns the parent identity from the route, ignores replacement playback payloads, and asks for its series again once the store is emptied under it', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
         const item = fixture.componentInstance.selectedItem();
@@ -1168,6 +1347,18 @@ describe('SerialDetailsComponent', () => {
             },
         });
         expect(fixture.componentInstance.playbackSessionKey()).toBe(expected);
+
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(1);
+        selectedItem.set(null);
+        stubs.selectionResets.set(1);
+        currentPlaylist.set({ ...currentPlaylist() });
+        fixture.detectChanges();
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(2);
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenLastCalledWith({
+            serialId: '103',
+            categoryId: 3,
+        });
+        expect(playing()).not.toBeNull();
 
         selectedItem.set({ ...item, series_id: 999 });
         routeParams.next({ categoryId: '3', serialId: '104' });

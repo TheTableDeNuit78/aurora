@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
+import { encapsulateStyle } from '@angular/compiler';
 
 /*
  * What enters after a click shows in its first frame (Hugo, 22 Dec 2026 at
@@ -26,7 +28,6 @@ const FRAME_MS = 16;
 /** Late or slow on purpose: none of them answers a click. */
 const ON_PURPOSE: Record<string, string> = {
     'poster-letters': 'the letters wait 300 ms for the poster they stand for',
-    'grid-poster-letters': 'the same, on the cards',
     'hero-second-in-a': 'the second film comes by itself, half a turn later',
     'hero-second-in-b': 'the same, every other film',
     'hero-second-image-in': 'its picture comes by itself, once decoded',
@@ -54,9 +55,58 @@ const LATER: Record<string, string> = {
         'the rows come one after the other, the first at once',
     'workspace-dashboard-rails.component.scss 184ms':
         'the same, from the sixth row on',
-    'catalog-card-menu.component.ts 0s': 'the menu leaves, at once',
+    'styles.scss 0s': 'a closed menu or list leaves, at once',
     'styles.scss opacity 1s step-end':
         'a closed dialog’s veil holds until the next one’s is there',
+};
+/** What may move without end: it is gone once the thing is there, or over. */
+const WITHOUT_END: Record<string, string> = {
+    'initial-splash-spin': 'the page is not there yet',
+    'startup-pass': 'the app starts',
+    'startup-turn': 'the same',
+    'aurora-loading-turn': 'an account is read',
+    'aurora-loading-beat': 'the same',
+    'workspace-loading-overlay-pass': 'the same, from the add dialog',
+    'workspace-loading-overlay-beat': 'the same',
+    'welcome-spin': 'the account typed is checked',
+    'skeleton-shimmer': 'a list is on its way',
+    'context-skeleton-shimmer': 'the categories are',
+    'context-item-count-shimmer': 'their counts are',
+    'grid-ghost-shimmer': 'the next cards are',
+    'downloads-shimmer': 'the downloads are',
+    'rail-now-placeholder-shimmer': 'what is on now is',
+    'epg-timeline-shimmer': 'the guide is',
+    'epg-list-shimmer': 'the same',
+    'catalog-toolbar-spin': 'a catalogue is read again',
+    'header-work-ring-turn': 'the same, said in the bar',
+    'vod-source-spin': 'a film’s other sources are looked for',
+    'speed-test-spin': 'the speed is measured',
+    'download-ring-spin': 'a film is being downloaded',
+    'player-download-turn': 'the same, in the player’s bar',
+    'throughput-monte': 'the same, its speed',
+    'play-btn-launch': 'another player starts',
+};
+/**
+ * What may blur the page behind it: its file, its blur. Each stands once on the
+ * screen, or stays still. Never a card's own tag: there is one per card.
+ */
+const MAY_BLUR: Record<string, string> = {
+    'styles.scss blur(6px)': 'the veil behind a sheet, the page still under it',
+    'styles.scss var(--app-dialog-backdrop-filter, blur(6px))':
+        'the same, behind a dialog',
+    'account-full-sheet.component.scss blur(5px)': 'the same, a full account',
+    'workspace-shell-rail.component.scss var(--app-bar-under-filter, none)':
+        'the bar, over what scrolls under it (Hugo, 23 Dec 2026: it stays)',
+    'workspace-shell-rail.component.scss var(--bar-round-filter, none)':
+        'its rounds, over a sheet’s image on a phone',
+    'workspace-shell-header.component.scss var(--bar-round-filter, none)':
+        'the same',
+    '_detail-view-actions.scss blur(8px)': 'the rounds of the open sheet',
+    'dashboard-hero.component.scss blur(8px)': 'the showcase’s buttons',
+    'dashboard-rail.component.scss blur(12px)':
+        'the arrows of the one row under the mouse',
+    'series-playback-navigation-controls.component.scss blur(16px)':
+        'the player’s two buttons',
 };
 /** The opening film plays by itself: no click before it. */
 const NOT_AN_ANSWER = 'apps/web/src/app/intro/startup-intro.ts';
@@ -287,4 +337,225 @@ describe('what enters after a click', () => {
         expect(fades).toBeGreaterThan(50);
         expect([...met].sort()).toEqual(Object.keys(LATER).sort());
     });
+});
+
+/*
+ * Nothing draws while nothing happens (the phone app, 3.20): one small dot
+ * that beats without end keeps the whole screen drawing, and a phone from
+ * slowing its own down. « Live », an account's dot, an empty page's star beat
+ * a few times, then stay as they are.
+ */
+describe('what moves without end', () => {
+    it('is only what loads, starts or comes in, and goes with it', () => {
+        const others: string[] = [];
+        const met = new Set<string>();
+        for (const [file, text] of app) {
+            for (const [, value] of text.matchAll(/\banimation:\s*([^;]+);/g)) {
+                for (const one of eachOf(value)) {
+                    const words = one.split(' ');
+                    if (!words.includes('infinite')) continue;
+                    const name = words.find((word) => word in WITHOUT_END);
+                    if (name) met.add(name);
+                    else others.push(`${file}: ${one}`);
+                }
+            }
+            for (const [found] of text.matchAll(
+                /\banimation-iteration-count:[^;]*\binfinite\b|\biterations:\s*Infinity\b/g
+            )) {
+                others.push(`${file}: ${found}`);
+            }
+        }
+
+        expect(others).toEqual([]);
+        // It did read them, and no exception outlives its animation.
+        expect([...met].sort()).toEqual(Object.keys(WITHOUT_END).sort());
+    });
+});
+
+/*
+ * A blur is made again at each image that moves under it. A card's « 4K »,
+ * « VF » or watched tag had one, under a ground that hides it: a full grid
+ * made dozens of them again at each image of a scroll.
+ */
+describe('what blurs the page behind it', () => {
+    it('stands once on the screen, never on each card', () => {
+        const others: string[] = [];
+        const met = new Set<string>();
+        for (const [file, text] of app) {
+            for (const [, value] of text.matchAll(
+                /(?<![\w-])(?:-webkit-)?backdrop-filter:\s*([^;]+);/g
+            )) {
+                if (/^none\b/.test(value)) continue;
+                const blur = `${file.split('/').pop()} ${value.replace(/\s+/g, ' ')}`;
+                if (blur in MAY_BLUR) met.add(blur);
+                else others.push(`${file}: ${value}`);
+            }
+            // Set by the code: none today.
+            if (/\bbackdropFilter\b/.test(text)) others.push(file);
+        }
+
+        expect(others).toEqual([]);
+        // It did read them, and no exception outlives its blur.
+        expect([...met].sort()).toEqual(Object.keys(MAY_BLUR).sort());
+    });
+});
+
+/*
+ * The mouse stays where it is over a list on the move: each card that passed
+ * under it lifted its poster, then put it back, over 220 ms, the wide shadow
+ * painted at every image — at the wheel, Films lost 195 ms for 1,000 px on
+ * cards already seen, 35 without the motions. The box that scrolls wears
+ * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once;
+ * then none lights up on the way at all (`_hover-at-rest.scss`): 118 ms lost
+ * for 1,000 px as it was, 37 without the motions, 14 without the light.
+ */
+describe('what the mouse lights on a card', () => {
+    const GRID = 'libs/portal/shared/ui/src/lib/components/grid-list/';
+    const CARD = 'libs/portal/shared/ui/src/lib/components/content-card/';
+    const ROWS = 'libs/workspace/dashboard/feature/src/lib/rails/';
+    /** Each card's sheets, in the order its component loads them. */
+    const CARDS: Record<string, readonly string[]> = {
+        'Films, Series, Direct': [
+            `${GRID}grid-list.component.scss`,
+            `${GRID}grid-list-aurora.scss`,
+            `${GRID}grid-list-tiles.scss`,
+            `${GRID}grid-list-rows.scss`,
+        ],
+        'Favourites, search': [
+            `${CARD}content-card.component.scss`,
+            `${CARD}content-card-aurora.scss`,
+        ],
+        'the home page': [
+            `${ROWS}dashboard-rail.component.scss`,
+            `${ROWS}dashboard-rail-star.scss`,
+        ],
+    };
+    /**
+     * What comes on a card by itself. Each poster that faded in had a layer of
+     * its own, and the list was laid out in layers again at both ends of the
+     * fade: Films' first way down cost a seventh more for it
+     * (5-MOLETTE-AFFICHES-SANS-FONDU-EN-ROUTE-F8).
+     */
+    const COMES: Record<string, readonly string[]> = {
+        'Films, Series, Direct': ['stream-icon', 'grid-poster-initials'],
+    };
+    /** A row of the home page slides in its card's own sheet, too. */
+    const SLIDES = 'the home page';
+    const HOVERED =
+        /(?:mat-card|\.content-card|\.rail__(?:card|viewport))[^ ]*:hover/;
+
+    const { compile } = createRequire(
+        resolve(root, 'node_modules/@angular/build/package.json')
+    )('sass') as {
+        compile(
+            path: string,
+            options: { loadPaths: string[]; quietDeps: boolean }
+        ): { css: string };
+    };
+    /** The list at rest: the hovered part named, never `*` (its whole list
+     * would be styled again at each start and each stop). It weighs nothing. */
+    const AT_REST = /:not\(:where\(\.is-scrolling \.[\w-]+\)\)/g;
+    /** Every selector of a card and what it declares, as the app gets them. */
+    const rulesOf = (sheets: readonly string[]) =>
+        sheets
+            .flatMap((sheet) => [
+                ...encapsulateStyle(
+                    compile(join(root, sheet), {
+                        loadPaths: [root, join(root, 'node_modules')],
+                        quietDeps: true,
+                    }).css,
+                    'c0'
+                ).matchAll(/([^{}]+)\{([^{}]*)\}/g),
+            ])
+            .flatMap(([, selectors, body], at) =>
+                eachOf(selectors).map((whole) => ({
+                    whole,
+                    selector: whole.replace(AT_REST, ''),
+                    body,
+                    at,
+                }))
+            );
+    /** The part a selector is for: its tag, else its class, unmodified. */
+    const partOf = (selector: string): string => {
+        const last = selector.split(' ').pop() ?? '';
+        const [, name] =
+            /^\.?([\w-]+?)(?:--[\w-]+)?(?=[.:[]|$)/.exec(last) ?? [];
+        return `${name}${/::[\w-]+$/.exec(last)?.[0] ?? ''}`;
+    };
+    /** How much a selector weighs: its classes, then its tags. */
+    const weightOf = (selector: string): number => {
+        const count = (what: RegExp) => (selector.match(what) ?? []).length;
+        return (
+            1000 * count(/\.[\w-]+|\[[^\]]+\]|(?<!:):(?!not|is|has|:)[\w-]+/g) +
+            count(/(?<=^|[\s>(])[a-z][\w-]*|::[\w-]+/g)
+        );
+    };
+
+    it.each(Object.entries(CARDS))(
+        'lights at once while its list scrolls: %s',
+        (page, sheets) => {
+            const rules = rulesOf(sheets);
+            const lit = new Set([
+                ...(COMES[page] ?? []),
+                ...rules
+                    .filter(({ selector }) => HOVERED.test(selector))
+                    .map(({ selector }) => partOf(selector)),
+            ]);
+            const moves = rules.filter(
+                ({ selector, body }) =>
+                    lit.has(partOf(selector)) &&
+                    /(?<![\w-])transition:(?!\s*none)/.test(body)
+            );
+            const stops = rules.filter(
+                ({ selector, body }) =>
+                    selector.includes('.is-scrolling') &&
+                    /(?<![\w-])transition:\s*none/.test(body)
+            );
+            // The box around the card's component; the row inside it.
+            const boxes = ['.is-scrolling '];
+            if (page === SLIDES) boxes.push('.is-scrolling[_ngcontent-c0] ');
+            const still = ({ selector, at }: (typeof rules)[number]) =>
+                boxes.every((box) =>
+                    stops.some((stop) => {
+                        const more =
+                            weightOf(stop.selector) - weightOf(selector);
+                        return (
+                            stop.selector.startsWith(box) &&
+                            partOf(stop.selector) === partOf(selector) &&
+                            (more > 0 || (more === 0 && stop.at > at))
+                        );
+                    })
+                );
+
+            expect(
+                moves
+                    .filter((move) => !still(move))
+                    .map(({ selector }) => selector)
+            ).toEqual([]);
+            // It did read them.
+            expect(moves.length).toBeGreaterThan(3);
+        }
+    );
+
+    // The lock of the cause (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8).
+    it.each(Object.entries(CARDS))(
+        'is lit by a mouse over a list at rest, never on the way: %s',
+        (_page, sheets) => {
+            /** In the same sheets, beside the cards. */
+            const BESIDE =
+                /\.rail__(?:see-all|clear-all)|-scrollbar-|\.grid-list__tail/;
+            const hovered = rulesOf(sheets).filter(
+                ({ selector }) =>
+                    selector.includes(':hover') && !BESIDE.test(selector)
+            );
+
+            expect(
+                hovered
+                    .map(({ whole }) => whole.replace(AT_REST, '@rest'))
+                    .filter((told) => !told.includes(':hover@rest'))
+            ).toEqual([]);
+            // It did read them.
+            expect(hovered.length).toBeGreaterThan(3);
+        }
+    );
 });

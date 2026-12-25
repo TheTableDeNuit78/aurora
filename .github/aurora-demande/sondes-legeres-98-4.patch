@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 89892c305..00451c0a2 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -655,7 +655,7 @@ function gesteDansLaListe({
+                 return;
+             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) { dernier = ms(); r.changements++; }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {

@@ -10,6 +10,8 @@
 // `:not(.grid-list--channel-rows)`: never the list view (`tiles()` says so
 // already), and one class heavier than the Favourites' own columns for the
 // tiles (`unified-favorites-families.component.scss:57-65`, 0,4,1): 0,5,0.
+@use '../../../../../../../ui/styles/touch-zone';
+
 @media (hover: none) and (pointer: coarse) and (max-width: 699px) {
     :host.grid-list--tiles:not(.grid-list--channel-rows) {
         // 1. One column whatever the size pill, no gap between two rows.
@@ -113,6 +115,12 @@
             font-weight: 600;
         }
 
+        // The row's edge, 21px above the version's middle, cuts its 48px:
+        // the rest is taken below, over the programme, which is no button.
+        .channel-version::after {
+            bottom: -17px;
+        }
+
         .channel-tile-now {
             gap: 6px;
             min-height: 0;
@@ -124,6 +132,11 @@
             &:empty {
                 display: none;
             }
+        }
+
+        // The line's own 6px gap sets it apart.
+        .channel-tile-seen {
+            margin-inline-end: 0;
         }
 
         .channel-tile-live-dot {
@@ -187,13 +200,9 @@
                 line-height: 14px;
             }
 
-            // 30px drawn, 44px under the finger; 6px short on the left, so
-            // it never covers the catch-up beside it.
-            &::after {
-                content: '';
-                position: absolute;
-                inset: -7px -7px -7px -6px;
-            }
+            // 30px drawn, 48px under the finger; on the left, never over the
+            // catch-up 6px beside it: the row's end gives the rest.
+            @include touch-zone.sides(-10px -14px -10px -6px);
 
             &.is-on {
                 border-color: rgba(245, 185, 65, 0.5);

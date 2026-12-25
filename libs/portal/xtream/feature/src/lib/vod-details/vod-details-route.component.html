@@ -12,21 +12,22 @@
         @let primary = hero.primaryAction();
         <app-detail-action-button
             [label]="
-                awaitingDetail()
-                    ? ('XTREAM.PLAY_OPENING' | translate)
-                    : primary.label
+                opening() ? ('XTREAM.PLAY_OPENING' | translate) : primary.label
             "
-            [meta]="awaitingDetail() ? null : primary.meta"
-            [tooltip]="awaitingDetail() ? null : primary.tooltip"
+            [meta]="opening() ? null : primary.meta"
+            [tooltip]="opening() ? null : primary.tooltip"
             [icon]="primary.icon"
             [state]="primary.state"
             [disabled]="
-                awaitingDetail() ||
+                opening() ||
                 startBlocked() ||
                 (!previewing && !playableItem && !isDownloaded()) ||
                 (previewFailed && !isDownloaded())
             "
             testId="vod-primary-action"
+            appSheetPrefetch
+            [sheetPrefetchOff]="isDownloaded()"
+            (sheetPrefetch)="multiSource.askPinnedAhead()"
             (pressed)="
                 previewing && !previewFailed
                     ? playWhenDetailArrives()
@@ -39,6 +40,8 @@
                 icon="smart_display"
                 [label]="'PORTALS.DETAIL.TRAILER' | translate"
                 testId="vod-trailer"
+                appSheetPrefetch
+                (sheetPrefetch)="$event.urgent || prepareTrailer()"
                 (pressed)="openTrailer()"
             />
         }
@@ -65,7 +68,11 @@
              Lire · Télécharger · ☆ · ⋯, IPTVnator's « watched » kept before
              ⋯. -->
         @let actionItem = selectedItem();
-        @if (isElectron() && !providerOnly() && (playableItem || previewing)) {
+        @if (
+            (isElectron() || toPc.available()) &&
+            !providerOnly() &&
+            (playableItem || previewing)
+        ) {
             @if (isDownloaded()) {
                 <app-detail-icon-button
                     [label]="'DOWNLOADS.DOWNLOADED_REVEAL' | translate"
@@ -86,7 +93,29 @@
                     icon="play_arrow"
                     [disabled]="previewing || startBlocked()"
                     testId="vod-play-provider"
+                    appSheetPrefetch
+                    (sheetPrefetch)="multiSource.askPinnedAhead()"
                     (pressed)="playFromProviderSource(playableItem)"
+                />
+            } @else if (toPc.isUnderWay()) {
+                <!-- On the phone (idea 143), its PC's download: a round with
+                         its name, as the row's others; the chip beside the
+                         year says how far it is. Paused, it says « Vers le
+                         PC » again: « Reprendre » is already the big button's
+                         word for a film half watched. -->
+                @let pausedOnPc = toPc.row()?.status === 'paused';
+                <app-detail-action-button
+                    variant="secondary"
+                    [icon]="pausedOnPc ? 'download' : 'pause'"
+                    [label]="
+                        (pausedOnPc
+                            ? 'DOWNLOADS.TO_PC_SHORT'
+                            : 'DOWNLOADS.PAUSE'
+                        ) | translate
+                    "
+                    [disabled]="toPc.isAsking()"
+                    testId="vod-download-progress"
+                    (pressed)="toPc.press()"
                 />
             } @else if (isDownloading()) {
                 <!-- Covers downloading, queued and paused: the ring holds
@@ -148,7 +177,7 @@
                         }
                     </span>
                 </app-detail-icon-button>
-            } @else {
+            } @else if (!onPc()) {
                 <!-- The old `.btn`: the icon and « Télécharger », then
                          « Ajout… », greyed, while the film is being queued
                          (4.3, MovieDetailPage.tsx:531-540). -->
@@ -158,8 +187,15 @@
                     [label]="
                         (isAddingDownload()
                             ? 'DOWNLOADS.MOVIE_ADDING'
-                            : 'DOWNLOADS.DOWNLOAD'
-                        ) | translate
+                            : downloadSize() && !toPc.available()
+                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+                              : toPc.startKey()
+                        ) | translate: { size: downloadSize() }
+                    "
+                    [tooltip]="
+                        toPc.available()
+                            ? ('DOWNLOADS.TO_PC' | translate)
+                            : null
                     "
                     [disabled]="previewing || isAddingDownload()"
                     testId="vod-download-start"
@@ -187,6 +223,23 @@
             [pressedState]="isFavorite()"
             testId="vod-favorite-toggle"
             (pressed)="toggleFavorite()"
+        />
+        <!-- Idea 122: his own lists, « À voir plus tard » among them. -->
+        <app-detail-action-button
+            variant="secondary"
+            [label]="'TITLE_LISTS.BAR' | translate"
+            [ariaLabel]="
+                (titleLists.listed()
+                    ? 'TITLE_LISTS.CHANGE_LISTS'
+                    : 'TITLE_LISTS.ADD'
+                ) | translate
+            "
+            [icon]="titleLists.listed() ? 'bookmark' : 'bookmark_border'"
+            tone="favorite"
+            [active]="titleLists.listed()"
+            [pressedState]="titleLists.listed()"
+            testId="vod-lists"
+            (pressed)="titleLists.press()"
         />
         <app-detail-action-button
             variant="secondary"
@@ -245,7 +298,7 @@
             }
         </p>
     }
-    @if (selectedVodInfo()?.rating_kinopoisk; as kinopoisk) {
+    @if (hero.kinopoiskRating(); as kinopoisk) {
         <div class="details__meta-item">
             <span class="label">{{
                 'XTREAM.KINOPOISK_RATING' | translate
@@ -301,7 +354,7 @@
                 (sourcePinRequested)="pinSource($event)"
                 (sourceCheckRequested)="checkSource($event)"
                 (playbackFailed)="onPlaybackFailed()"
-                (timeUpdate)="handleInlineTimeUpdate($event)"
+                [hearTime]="handleInlineTimeUpdate"
                 (playbackEnded)="handleInlinePlaybackEnded()"
                 (closed)="closeInlinePlayer()"
                 (streamUrlCopied)="showCopyNotification()"
@@ -460,6 +513,10 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [movieId]="selectedVodId()"
+                [playlistId]="accountId()"
+            />
         </ng-template>
 
         <!-- « Réalisation : … » / « Avec : … » under the summary, as on the
@@ -592,6 +649,10 @@
                     {{ 'DOWNLOADS.OFFLINE' | translate }}
                 </app-meta-chip>
             }
+            <app-pc-film-chip
+                [movieId]="selectedVodId()"
+                [playlistId]="accountId()"
+            />
         </ng-template>
 
         <!-- The old `p.detailManquant.muted.small` (MovieDetailPage.tsx

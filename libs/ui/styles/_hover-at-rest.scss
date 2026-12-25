@@ -1,0 +1,15 @@
+// The mouse over a card of a list at rest. A list on the move slides its cards
+// under a mouse that stays where it is: each one lit up, then went out again,
+// painted twice for nothing (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8). The box that
+// scrolls wears `is-scrolling` (`scrolling-boxes.ts`): nothing lights up there,
+// then the card under the mouse does, once the list rests.
+//
+//   .card#{at-rest.hover('.card')} .poster { … }
+//
+// `$card`: the class of the hovered part itself. Never `*`: the whole list
+// would be styled again each time it starts and stops. `:where` weighs nothing,
+// so a rule keeps the weight of its `:hover`. And never `pointer-events: none`
+// instead: a click given while the list slows down would miss its card.
+@function hover($card) {
+    @return ':hover:not(:where(.is-scrolling #{$card}))';
+}

@@ -14,3 +14,18 @@ export const AURORA_PROFILE_NAME = 'nouvelle-aurora';
 export function auroraUserDataPath(appData: string): string {
     return join(appData, AURORA_PROFILE_NAME);
 }
+
+/**
+ * The `userData` this launch will use, known before the database library is
+ * loaded. An E2E run on an IPTVnator v0.19 profile ends up in another folder
+ * (`aurora-profile.ts`): no instance ever runs in the one given here.
+ */
+export function launchUserDataPath(
+    appData: string,
+    env: NodeJS.ProcessEnv = process.env
+): string {
+    const e2eDataDir = env['IPTVNATOR_E2E_DATA_DIR']?.trim();
+    return e2eDataDir
+        ? join(e2eDataDir, 'user-data')
+        : auroraUserDataPath(appData);
+}

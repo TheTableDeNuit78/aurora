@@ -5,18 +5,12 @@
 @let categoryPage = drawerOpen && catalogShowcase() && phone();
 
 <div
-    #workspaceShellRoot
     class="workspace-shell"
     [class.content-under-bar]="contentUnderBar()"
     [class.catalog-showcase]="catalogShowcase()"
     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
     [class.sheet-under-bar]="sheetUnderBar()"
-    [style.--catalog-lead-height]="
-        catalogShowcase() ? catalogLeadHeight() : null
-    "
-    [style.--catalog-column-width]="
-        catalogShowcase() ? catalogColumnWidth() : null
-    "
+    [style.--catalog-column-width]="catalogColumnWidth()"
     appPlaylistDropZone
     #dropZone="playlistDropZone"
 >
@@ -53,6 +47,7 @@
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
         [activeTab]="bar.activeTab()"
+        [openingTab]="bar.openingTab()"
         [moreLinks]="bar.moreLinks()"
         [downloadsCount]="facade.activeDownloadsCount()"
         [isSettingsRoute]="facade.isSettingsRoute()"
@@ -80,6 +75,7 @@
             [phoneSearchScreen]="bar.phoneSearchScreen()"
             [showContextDrawerToggle]="facade.hasContextPanelContent()"
             [isContextDrawerOpen]="drawerOpen"
+            [workRing]="facade.workRing()"
             (backRequested)="bar.runPhoneParentBack() || facade.goBack()"
             (contextDrawerToggleRequested)="contextDrawer.toggle()"
             (searchChanged)="facade.onSearchInput($event)"
@@ -87,6 +83,7 @@
             (searchPageRequested)="facade.onSearchEnter('')"
             (headerShortcutRequested)="facade.runHeaderShortcut()"
             (headerSidebarToggleRequested)="facade.toggleLiveSidebar()"
+            (workRingOpened)="facade.openLoadingScreen()"
         />
     </app-workspace-shell-rail>
 
@@ -125,6 +122,9 @@
                 [attr.inert]="facade.showContextPanel() ? null : ''"
                 [class.drawer-open]="drawerOpen"
                 [class.category-page]="catalogShowcase() && phone()"
+                [style.--catalog-lead-height]="
+                    catalogShowcase() ? catalogLeadHeight() : null
+                "
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"
                 [attr.role]="drawerOpen ? 'dialog' : null"
@@ -182,6 +182,7 @@
             [attr.inert]="drawerOpen && !categoryPage ? '' : null"
             [tabs]="bar.tabs()"
             [activeTab]="bar.activeTab()"
+            [openingTab]="bar.openingTab()"
             (tabSelected)="contextDrawer.close(); bar.open($event)"
         />
     }

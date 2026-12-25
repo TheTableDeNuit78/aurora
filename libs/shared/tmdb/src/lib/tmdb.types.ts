@@ -23,6 +23,15 @@ export interface TmdbSearchResult {
     poster_path?: string | null;
 }
 
+/** A person found by their name (idea 116), with what they are known for. */
+export interface TmdbPersonSearchResult {
+    id: number;
+    name: string;
+    profile_path?: string | null;
+    popularity?: number;
+    known_for?: TmdbSearchResult[];
+}
+
 /** One dashboard-ready trending title (movie or series) */
 export interface TmdbTrendingEntry {
     tmdbId: number;
@@ -44,6 +53,13 @@ export interface TmdbTrendingEntry {
 
 export interface TmdbSearchResponse {
     results?: TmdbSearchResult[];
+    total_pages?: number;
+}
+
+/** A platform TMDB offers in one country (`/watch/providers/…`). */
+export interface TmdbPlatformRow {
+    readonly provider_id: number;
+    readonly provider_name: string;
 }
 
 export interface TmdbCastMember {
@@ -121,6 +137,18 @@ interface TmdbDetailsBase {
      * than two. Absent on payloads cached before it existed.
      */
     textless_backdrop_path_2?: string | null;
+    /**
+     * Ours, never TMDB's: the page brought the trailers of the app's language
+     * and of the original one, and there were none (`withShownVideos`).
+     * Absent on payloads cached before it existed: those are asked again.
+     */
+    aurora_no_trailer?: true;
+    /**
+     * Ours, never TMDB's: it has no overview in the app's language, and
+     * `overview` is the title's own language's. A text of the provider's then
+     * goes first (`shownOverview`).
+     */
+    aurora_original_overview?: true;
     credits?: TmdbCredits;
     videos?: { results?: TmdbVideo[] };
     recommendations?: { results?: TmdbSearchResult[] };
@@ -226,6 +254,8 @@ export interface TmdbEpisode {
     season_number?: number;
     name?: string;
     overview?: string;
+    /** As on a title: `overview` is the show's own language's. */
+    aurora_original_overview?: true;
     still_path?: string | null;
     air_date?: string;
     vote_average?: number;
@@ -308,8 +338,15 @@ export interface TmdbEnrichmentQuery {
     /**
      * 5-FICHES-F4: told a show's number before its page is asked, so what
      * needs only that number is asked beside the page: the one its card
-     * already has, then the one the search (or the user) matched — most often
-     * the same. Never a provider's own number, which may be another title's.
+     * already has, `providerShowId`, then the one the search (or the user)
+     * matched — most often the same. Never `tmdbId`.
      */
     onShowMatched?: (tmdbId: number) => void;
+    /**
+     * A show's number as its provider's sheet gives it, which may be another
+     * title's: its page is asked beside the search, and shown without it only
+     * when it bears the very name and year asked. Never trusted like
+     * `tmdbId`.
+     */
+    providerShowId?: number | string | null;
 }

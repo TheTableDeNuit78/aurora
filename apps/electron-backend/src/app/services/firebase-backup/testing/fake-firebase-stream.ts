@@ -24,6 +24,9 @@ import type { AddressInfo } from 'node:net';
 import type { FirebaseProjectConfig } from '../firebase-rest-client';
 import type { FakeFirebase } from './fake-firebase';
 
+/** What a PC that listens holds open: one stream per useful branch. */
+export const LISTENED_STREAMS = 9;
+
 export interface FakeFirebaseStream {
     /** The relay's addresses (database, sign-in, tokens). */
     readonly config: FirebaseProjectConfig;
