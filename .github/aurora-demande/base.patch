@@ -1,0 +1,115 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
+index d0294dbd..908a810a 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html
+@@ -34,11 +34,13 @@
+                 "
+                 [attr.inert]="!showcase() && isContextPanelInert() ? '' : null"
+                 appResizable
+-                [minWidth]="showcase() ? catalogColumn.min : 240"
+-                [maxWidth]="oldColumnWidth() ? catalogColumn.max : 560"
+-                [defaultWidth]="oldColumnWidth() ? catalogColumn.width : 300"
++                [minWidth]="showcase() ? 180 : 240"
++                [maxWidth]="oldColumnWidth() ? 640 : 560"
++                [defaultWidth]="oldColumnWidth() ? 260 : 300"
+                 [storageKey]="
+-                    oldColumnWidth() ? catalogColumn.key : 'sidebar-width'
++                    oldColumnWidth()
++                        ? 'catalog-categories-width'
++                        : 'sidebar-width'
+                 "
+                 [resetOnDoubleClick]="true"
+                 [handleTitle]="'WORKSPACE.CATEGORIES_RESIZE_HINT' | translate"
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.ts
+index e44e8a59..6761b289 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.ts
+@@ -28,7 +28,6 @@ import {
+     WorkspaceShellContextPanel,
+ } from '@iptvnator/workspace/shell/util';
+ import { WorkspaceContextPanelComponent } from '../../../workspace-context-panel/workspace-context-panel.component';
+-import { CATALOG_COLUMN } from './catalog-column';
+ import { drawerLayoutFollowedLate } from './drawer-layout';
+ 
+ const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set(['live', 'itv']);
+@@ -93,7 +92,6 @@ export class WorkspaceShellContextSidebarComponent {
+      * its own so the shared one of the other columns does not move.
+      */
+     readonly showcase = input(false);
+-    protected readonly catalogColumn = CATALOG_COLUMN;
+ 
+     readonly isLiveCategoryRoute = computed(() => {
+         const section = this.section();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index c571d86a..61f8adff 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -927,10 +927,6 @@ describe('WorkspaceShellComponent', () => {
+         const lead = (element: HTMLElement): string =>
+             element.style.getPropertyValue('--catalog-lead-height');
+         const layout = TestBed.inject(CatalogShowcaseLayoutService);
+-        // Never resized: the pages' own fallback, there before any page.
+-        expect(shell().style.getPropertyValue('--catalog-column-width')).toBe(
+-            '260px'
+-        );
+ 
+         layout.active.set(true);
+         facade.showContextPanel.set(true);
+@@ -979,7 +975,6 @@ describe('WorkspaceShellComponent', () => {
+                 measures.clear();
+             }
+         } as unknown as typeof ResizeObserver;
+-        localStorage.setItem('catalog-categories-width', '900');
+         try {
+             const facade = new MockWorkspaceShellFacade();
+             const fixture = await renderShell(facade);
+@@ -993,11 +988,6 @@ describe('WorkspaceShellComponent', () => {
+                     .style.getPropertyValue('--catalog-column-width');
+             Object.defineProperty(column, 'offsetWidth', { value: 312 });
+ 
+-            // The kept width, within the column's limits, before any page:
+-            // its first measure restyled the whole app for the same value
+-            // (5-CATALOGUE-1ER-CLIC-APP-RESTYLEE-F7).
+-            expect(width()).toBe('640px');
+-
+             layout.active.set(true);
+             fixture.detectChanges();
+             measures.get(column)?.();
+@@ -1018,7 +1008,6 @@ describe('WorkspaceShellComponent', () => {
+             fixture.detectChanges();
+             expect(width()).toBe('');
+         } finally {
+-            localStorage.removeItem('catalog-categories-width');
+             networkOnline.set(true);
+             globalThis.ResizeObserver = original;
+         }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 4969b2d5..b29d6c63 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -26,7 +26,6 @@ import {
+     PlaylistDropOverlayComponent,
+     PlaylistDropZoneDirective,
+ } from '../playlist-drop-overlay';
+-import { keptCatalogColumnWidth } from './components/workspace-shell-context-sidebar/catalog-column';
+ import { WorkspaceShellContextSidebarComponent } from './components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component';
+ import { WorkspaceShellHeaderComponent } from './components/workspace-shell-header/workspace-shell-header.component';
+ import { WorkspaceShellImportOverlayComponent } from './components/workspace-shell-import-overlay/workspace-shell-import-overlay.component';
+@@ -176,15 +175,8 @@ export class WorkspaceShellComponent {
+     readonly catalogLeadHeight = computed(
+         () => `${this.catalogLayout.leadHeight()}px`
+     );
+-    /**
+-     * The column's width, which the page's header and cards keep clear. The
+-     * kept one from the start: the first catalogue page's measure then finds
+-     * nothing to change. Written there, it restyled the whole app at that
+-     * page's first picture, or just after it (566 elements, 25 Dec 2026).
+-     */
+-    readonly catalogColumnWidth = signal<string | null>(
+-        `${keptCatalogColumnWidth()}px`
+-    );
++    /** The column's width, which the page's header and cards keep clear. */
++    readonly catalogColumnWidth = signal<string | null>(null);
+     private readonly sheetLayout = inject(SheetUnderBarService);
+     /**
+      * C263 a (Hugo, 1 Dec 2026 at 03:31, the band around « Retour »): a

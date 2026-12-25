@@ -1,44 +1,98 @@
 {
- "source": "979fa25abc8943902a39ff490b7db3d9353b3880",
+ "source": "4a7736f788f79b9dcc50d09d7271045ef0834c65",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "lot.json",
+  "fausses.cjs"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-ouvrir-souris.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/page-rescue-detail.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-page-rescue/workspace-page-rescue.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-bottom-bar/workspace-shell-bottom-bar.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/drawer-layout.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-header/workspace-shell-header.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-import-overlay/workspace-shell-import-overlay.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-offline-banner/workspace-shell-offline-banner.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/rail-more-keys.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.sheet-image.phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/layout-slide.directive.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/aurora-loading-screen.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-bar-tabs.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-route-utils.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.phone-title.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-route-state.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.cover.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-symbol-font.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "colonne-1",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "keeps the column's measured width from one catalogue page to the next, not under an outage",
+    "dit": "la cause : la coquille repart de rien, la 1re mesure restyle tout"
+   },
+   {
+    "id": "colonne-2",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "keeps the column's measured width from one catalogue page to the next, not under an outage",
+    "dit": "la largeur gardée n’est pas bornée"
+   },
+   {
+    "id": "colonne-3",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+    ],
+    "tombe": "moves Films' column in the frame of the page's measure, before any detection",
+    "dit": "jamais élargie, elle part d’une autre largeur que les pages"
+   },
+   {
+    "id": "colonne-4",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la colonne reprend la largeur commune aux autres"
+   }
+  ],
+  "formes": [
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/catalog-column.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+  ]
  }
 }

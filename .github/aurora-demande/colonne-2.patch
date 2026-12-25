@@ -1,0 +1,11 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/catalog-column.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/catalog-column.ts
+index 97110f10..3c752fdc 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/catalog-column.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/catalog-column.ts
+@@ -14,5 +14,5 @@ export const CATALOG_COLUMN = {
+ export function keptCatalogColumnWidth(): number {
+     const { key, min, max, width } = CATALOG_COLUMN;
+     const kept = parseInt(localStorage.getItem(key) ?? '', 10);
+-    return Number.isNaN(kept) ? width : Math.max(min, Math.min(max, kept));
++    return Number.isNaN(kept) ? width : min + max > 0 ? kept : 0;
+ }
