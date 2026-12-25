@@ -1,31 +1,47 @@
 {
- "source": "d73f732aa54c1d03bacfb763315b18a6511fd333",
+ "source": "00368dee5ad6a4fb18b94ce1b622331ccbf265f0",
  "lots": [
   "commit",
-  "catalog-read-ahead.spec.ts",
-  "tri-clic-ecran.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tri-clic.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-cinq-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "ab-recherche-resultat-retour.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-cinq-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-cinq-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "ab-recherche-resultat-retour.png",
+    "ab-panne.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/f6-tri-clic.e2e.ts",
-   "apps/xtream-mock-server/src/app/generators/performance.generator.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts"
-  ]
+  "formes": []
  }
 }

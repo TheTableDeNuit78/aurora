@@ -22,9 +22,6 @@ export function workOutRowsAhead(
     rows: readonly object[]
 ): void {
     if (rows.length === 0) return;
-    const f6 = (globalThis as { __f6tri?: { liste(name: string): void } })
-        .__f6tri;
-    f6?.liste(type);
     if (type === 'live') {
         readChannelNamesAhead(rows);
         return;
@@ -45,7 +42,6 @@ export function workOutRowsAhead(
             }
         }
         if (!countriesMade(timeLeft)) whenIdle(slice);
-        else f6?.liste(`${type} fini`);
     };
     whenIdle(slice);
 }
