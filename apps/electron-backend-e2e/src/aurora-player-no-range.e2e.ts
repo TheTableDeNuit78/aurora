@@ -9,6 +9,7 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
+    type LaunchedElectronApp,
     launchElectronApp,
     resetMockServers,
     test,
@@ -199,11 +200,205 @@ async function openBlackHarbor(
     return playlistId;
 }
 
+/** THROWAWAY (window 8, 26 Dec 2026): what the page does while a click waits. */
+interface Regard {
+    readonly depart: number;
+    readonly images: number[];
+    readonly tours: number[];
+    readonly places: string[];
+    readonly longues: string[];
+}
+
+const regarder = (page: Page) =>
+    page.evaluate(() => {
+        const regard = {
+            depart: performance.now(),
+            images: [] as number[],
+            tours: [] as number[],
+            places: [] as string[],
+            longues: [] as string[],
+        };
+        Object.assign(globalThis, { __f8regard: regard });
+        const image = (t: number) => {
+            regard.images.push(t);
+            const { x, y, width } =
+                document
+                    .querySelector('[data-testid="vod-primary-action"]')
+                    ?.getBoundingClientRect() ?? new DOMRect();
+            const place = `${x.toFixed(1)},${y.toFixed(1)},${width.toFixed(1)}`;
+            if (regard.places.at(-1) !== place) regard.places.push(place);
+            requestAnimationFrame(image);
+        };
+        requestAnimationFrame(image);
+        setInterval(() => regard.tours.push(performance.now()), 50);
+        new PerformanceObserver((vues) => {
+            for (const { duration, startTime } of vues.getEntries())
+                regard.longues.push(
+                    `${duration.toFixed(0)} à ${(startTime - regard.depart).toFixed(0)}`
+                );
+        }).observe({ entryTypes: ['longtask'] });
+    });
+
+const ouRien = <T>(promesse: Promise<T>, quoi: string) =>
+    Promise.race([
+        promesse.catch((erreur: unknown) => `${quoi} : ${String(erreur)}`),
+        new Promise<string>((ok) =>
+            setTimeout(() => ok(`${quoi} : aucune réponse en 5 s`), 5_000)
+        ),
+    ]);
+
+async function dire({ electronApp, mainWindow }: LaunchedElectronApp) {
+    const page = await ouRien(
+        mainWindow.evaluate(() => {
+            const { __f8regard: r } = globalThis as unknown as {
+                __f8regard: Regard;
+            };
+            const fin = performance.now();
+            const trous = (l: number[]) =>
+                [r.depart, ...l, fin]
+                    .slice(1)
+                    .map((t, n) => [
+                        t - [r.depart, ...l][n],
+                        [r.depart, ...l][n],
+                    ])
+                    .sort((a, b) => b[0] - a[0])
+                    .slice(0, 4)
+                    .map(
+                        ([ms, a]) =>
+                            `${ms.toFixed(0)} ms à ${(a - r.depart).toFixed(0)}`
+                    );
+            return {
+                duree: fin - r.depart,
+                images: r.images.length,
+                'images, plus longs trous': trous(r.images),
+                tours: r.tours.length,
+                'fil, plus longs trous': trous(r.tours),
+                longues: r.longues.slice(-12),
+                places: [r.places.length, ...r.places.slice(-12)],
+                'sous le clic': [
+                    ...document.querySelectorAll(
+                        '[data-testid="vod-primary-action"]'
+                    ),
+                ].map((bouton) => {
+                    const { height, width, x, y } =
+                        bouton.getBoundingClientRect();
+                    const dessus = document.elementsFromPoint(
+                        x + width / 2,
+                        y + height / 2
+                    );
+                    return [
+                        [x, y, width, height].map((n) => Math.round(n)).join(),
+                        bouton.textContent?.trim().slice(0, 40),
+                        ...dessus
+                            .slice(0, 4)
+                            .map(
+                                (e) =>
+                                    `${e.tagName}.${String(e.className).slice(0, 60)}`
+                            ),
+                    ];
+                }),
+                bouge: document
+                    .getAnimations()
+                    .map((a) => {
+                        const { effect } = a;
+                        const cible =
+                            effect instanceof KeyframeEffect
+                                ? `${effect.target?.tagName}.${effect.target?.className} ${effect.pseudoElement ?? ''}`
+                                : '';
+                        return `${a.constructor.name} ${a.playState} ${String(a.currentTime)} ${cible}`;
+                    })
+                    .slice(0, 15),
+                etat: [
+                    document.visibilityState,
+                    document.hasFocus(),
+                    document.fullscreenElement?.tagName ?? 'pas en plein écran',
+                    innerWidth,
+                    innerHeight,
+                ],
+                videos: [...document.querySelectorAll('video')].map(
+                    (v) =>
+                        `${v.paused} ${v.readyState} ${v.currentTime.toFixed(1)}`
+                ),
+            };
+        }),
+        'la page'
+    );
+    const programme = await ouRien(
+        electronApp.evaluate(({ app, BrowserWindow }) => ({
+            fenetres: BrowserWindow.getAllWindows().map((w) => ({
+                bornes: w.getBounds(),
+                devant: w.isFocused(),
+                plein: w.isFullScreen(),
+                reduite: w.isMinimized(),
+                visible: w.isVisible(),
+            })),
+            processeur: app
+                .getAppMetrics()
+                .map(
+                    ({ cpu, name, type }) =>
+                        `${name ?? type} ${cpu.percentCPUUsage.toFixed(0)} %`
+                ),
+        })),
+        'le programme'
+    );
+    const lignes = (de: string, quoi: unknown) =>
+        typeof quoi === 'object' && quoi !== null
+            ? Object.entries(quoi).map(
+                  ([cle, dit]) => `${de}, ${cle} : ${JSON.stringify(dit)}`
+              )
+            : [`${de} : ${String(quoi)}`];
+    return [...lignes('page', page), ...lignes('programme', programme)].join(
+        '\n'
+    );
+}
+
 /** « Continue » pressed on its sheet. */
-async function resumeBlackHarbor(page: Page): Promise<void> {
+async function resumeBlackHarbor(
+    app: LaunchedElectronApp,
+    lequel: string
+): Promise<void> {
+    const page = app.mainWindow;
     const primary = page.locator('[data-testid="vod-primary-action"]');
     await expect(primary).toContainText('Continue', { timeout: 20_000 });
-    await startAndConfirmPlayback(page, () => primary.click(), 1);
+    await startAndConfirmPlayback(
+        page,
+        async () => {
+            await regarder(page);
+            await app.electronApp.evaluate(({ app: programme }) =>
+                programme.getAppMetrics()
+            );
+            const debut = Date.now();
+            const lent = setTimeout(
+                () =>
+                    void dire(app).then((dit) =>
+                        console.log(`RELEVÉ ${lequel}, à 8 s : ${dit}`)
+                    ),
+                8_000
+            );
+            try {
+                await primary.click();
+                console.log(`RELEVÉ ${lequel} : ${Date.now() - debut} ms`);
+            } catch (erreur) {
+                throw new Error(
+                    // The shape the verdict keeps whole (aurora-voie-courte.mjs, direMessage).
+                    [
+                        `RELEVÉ ${lequel}, le clic tombe`,
+                        '- Expected  - 1',
+                        '+ Received  + 1',
+                        await dire(app),
+                        String(erreur).replace(/Call log:/i, 'journal'),
+                    ].join('\n'),
+                    { cause: erreur }
+                );
+            } finally {
+                clearTimeout(lent);
+                await page.screenshot({
+                    path: test.info().outputPath('releve.png'),
+                });
+            }
+        },
+        1
+    );
 }
 
 test.describe('Aurora: a film its server serves without Range', () => {
@@ -226,7 +421,7 @@ test.describe('Aurora: a film its server serves without Range', () => {
         const page = app.mainWindow;
         try {
             const playlistId = await openBlackHarbor(page, () => url);
-            await resumeBlackHarbor(page);
+            await resumeBlackHarbor(app, 'le 1er clic');
             // Chromium cannot reach 1:00: the film starts at its beginning.
             expect(await currentTime(page)).toBeLessThan(RESUME_SECONDS - 5);
             await expect
@@ -306,7 +501,7 @@ test.describe('Aurora: a film its server serves without Range', () => {
 
             // The same film, from a server that serves it in pieces.
             url = pieces.url;
-            await resumeBlackHarbor(page);
+            await resumeBlackHarbor(app, 'le 2e clic');
             expect(await currentTime(page)).toBeGreaterThanOrEqual(
                 RESUME_SECONDS
             );
