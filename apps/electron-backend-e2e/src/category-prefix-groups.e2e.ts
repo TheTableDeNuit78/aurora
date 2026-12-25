@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 import {
     addXtreamPortal,
+    bringCategoryIntoWindow,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -162,30 +163,53 @@ function groupHead(page: Page, prefix: string): Locator {
 }
 
 /**
- * On Films the column starts below the showcase and rises with the grid's
- * scroll until it stays under the bar (T7a): its last lines are below the
- * window until then, as Hugo sees it — the grid is scrolled first, as he
- * does.
+ * The page then the column turned with the wheel, up or down to their ends;
+ * once there: how far the column's last category is under the window, and how
+ * much further than the column's rise the page goes, in px.
  */
-async function raiseColumnUnderBar(page: Page): Promise<void> {
-    const card = page.locator('app-grid-list mat-card').first();
-    await card.waitFor({ timeout: 30_000 });
-    const box = await card.boundingBox();
-    if (box) {
-        await page.mouse.move(box.x + box.width / 2, box.y + 10);
-    }
-    const last = groupHead(page, 'VOD');
+async function turnPageThenColumn(page: Page, notch: number) {
+    const read = () =>
+        page.evaluate(async (down) => {
+            // The column's rise is an animation: a scroll shows in the next frame.
+            await new Promise((shown) =>
+                requestAnimationFrame(() => requestAnimationFrame(shown))
+            );
+            const of = (selector: string) =>
+                document.querySelector<HTMLElement>(selector)!;
+            const grid = of('app-grid-list');
+            const list = of('app-workspace-context-category-view');
+            const range = grid.scrollHeight - grid.clientHeight;
+            const isAtEnd = (box: HTMLElement) =>
+                down
+                    ? box.scrollHeight - box.clientHeight - box.scrollTop <= 1
+                    : box.scrollTop <= 1;
+            const bar = parseFloat(
+                getComputedStyle(grid).getPropertyValue('--workspace-bar-band')
+            );
+            const lead = of('[data-test-id="catalog-showcase-lead"]');
+            const lines = list.querySelectorAll('.category-item');
+            const last = lines[lines.length - 1];
+            return {
+                ended: isAtEnd(grid) && isAtEnd(list),
+                under: last.getBoundingClientRect().bottom - innerHeight,
+                spare: Math.round(range - (lead.offsetHeight - bar)),
+                middle: innerHeight / 2,
+                page: innerWidth * 0.75,
+                column: list.getBoundingClientRect().left + 40,
+                foot: innerHeight - 20,
+            };
+        }, notch > 0);
     await expect
-        .poll(
-            async () => {
-                await page.mouse.wheel(0, 400);
-                const head = await last.boundingBox();
-                const height = await page.evaluate(() => innerHeight);
-                return head ? head.y + head.height <= height : false;
-            },
-            { timeout: 15_000 }
-        )
+        .poll(async () => {
+            const { page: right, middle, column: left, foot } = await read();
+            await page.mouse.move(right, middle);
+            await page.mouse.wheel(0, notch);
+            await page.mouse.move(left, foot);
+            await page.mouse.wheel(0, notch);
+            return (await read()).ended;
+        })
         .toBe(true);
+    return read();
 }
 
 test.describe("Electron Xtream: the old column's prefix groups", () => {
@@ -219,7 +243,7 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             await expect(policier).toHaveAttribute('title', 'FR - Policier');
 
             // Folded, its categories leave; unfolded, they come back.
-            await raiseColumnUnderBar(page);
+            await bringCategoryIntoWindow(page, groupHead(page, 'VOD'));
             await fr.click();
             await expect(fr).toHaveAttribute('aria-expanded', 'false');
             await expect(policier).toHaveCount(0);
@@ -230,8 +254,34 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             const fiction = column(page).locator('.category-item', {
                 hasText: 'Science-fiction',
             });
+            await bringCategoryIntoWindow(page, fiction);
             await fiction.click();
             await expect(fiction).toHaveAttribute('aria-current', 'true');
+
+            // Its two films do not fill the page, and the column rises with
+            // the page alone: its last categories stayed under the window's
+            // foot, out of reach. The page goes as far as the column, no more.
+            await expect(page.locator('app-grid-list mat-card')).toHaveCount(2);
+            await turnPageThenColumn(page, -2_000);
+            const turned = await turnPageThenColumn(page, 2_000);
+            await page.screenshot({
+                path: test.info().outputPath('petite-categorie-en-bas.png'),
+            });
+            expect(turned.under).toBeLessThan(1);
+            expect(Math.abs(turned.spare)).toBeLessThanOrEqual(1);
+
+            // No network: the column stands whole beside the page, which has
+            // nothing to add for it.
+            const added = () =>
+                page
+                    .getByTestId('catalog-showcase-lead')
+                    .evaluate(
+                        (lead) => getComputedStyle(lead, '::after').height
+                    );
+            await page.context().setOffline(true);
+            await expect.poll(added).toBe('0px');
+            await page.context().setOffline(false);
+            await expect.poll(added).not.toBe('0px');
 
             // Nothing masked: « Categories », unlit.
             const categories = page.getByTestId('catalog-manage-categories');

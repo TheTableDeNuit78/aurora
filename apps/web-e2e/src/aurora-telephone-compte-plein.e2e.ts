@@ -983,6 +983,32 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                     .poll(() => lePc.places.at(-1)?.positionSeconds ?? 0)
                     .toBeGreaterThanOrEqual(12);
                 await expect(feuille(page)).toHaveCount(0);
+
+                // Tout l'écran ; le geste Retour le réduit, puis celui de la
+                // fiche le ferme d'abord, et la fiche reste.
+                const lecteur = page.locator(
+                    'app-portal-inline-player section.player-shell'
+                );
+                await expect
+                    .poll(async () => {
+                        const b = await lecteur.boundingBox();
+                        return b && [b.x, b.y, b.width, b.height].join(' ');
+                    })
+                    .toBe('0 0 390 844');
+                await image('mes-fichiers-lecteur.png');
+                await page.goBack();
+                await expect(
+                    page.locator('[data-testid="mini-player"]')
+                ).toBeVisible();
+                await image('mes-fichiers-petit-lecteur.png');
+                await page
+                    .locator('[data-test-id="workspace-header-back"]')
+                    .tap();
+                await expect(page.locator('app-web-player-view')).toHaveCount(
+                    0
+                );
+                await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
+                await expect(lire).toContainText('Reprendre');
             });
             expect(auFournisseur).toEqual([]);
         } finally {

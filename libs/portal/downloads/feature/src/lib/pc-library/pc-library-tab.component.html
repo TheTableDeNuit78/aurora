@@ -96,10 +96,9 @@
                     [class.is-missing]="folder.missing"
                 >
                     <mat-icon aria-hidden="true" svgIcon="folder_open" />
-                    <span class="pc-library__path">{{
-                        folder.path
-                    }}</span>&ngsp;
+                    <span class="pc-library__path">{{ folder.path }}</span>
                     @if (folder.missing) {
+                        &ngsp;
                         <span class="pc-library__missing">{{
                             'DOWNLOADS.PC_FILES.FOLDER_MISSING' | translate
                         }}</span>

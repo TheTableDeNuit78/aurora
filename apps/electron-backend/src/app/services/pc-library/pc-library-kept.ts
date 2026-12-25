@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { PcLibraryPlace } from '@iptvnator/shared/interfaces';
 import { KeptJson } from './kept-json';
 import type { KeptPlaces } from './pc-library';
+import type { KeptLengths } from './pc-library-lengths';
 import type { DiskReading, FileOnDisk } from './pc-library-scan';
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -35,6 +36,7 @@ const isFile = (value: unknown): value is FileOnDisk => {
 export function keptPcLibrary(folder: () => string): {
     readonly folders: KeptJson<readonly string[]>;
     readonly lastReading: KeptJson<DiskReading>;
+    readonly lengths: KeptJson<KeptLengths>;
     readonly places: KeptJson<KeptPlaces>;
 } {
     const file = (name: string) => () => join(folder(), name);
@@ -48,6 +50,15 @@ export function keptPcLibrary(folder: () => string): {
                 files: listOf(files).filter(isFile),
                 missingRoots: listOf(missingRoots).filter(isText),
             };
+        }),
+        lengths: new KeptJson(file('pc-library-lengths.json'), (value) => {
+            const lengths: Record<string, number> = {};
+            for (const [id, seconds] of Object.entries(fieldsOf(value))) {
+                if (typeof seconds === 'number' && seconds > 0) {
+                    lengths[id] = seconds;
+                }
+            }
+            return lengths;
         }),
         places: new KeptJson(file('pc-library-places.json'), (value) => {
             const places: Record<string, PcLibraryPlace> = {};

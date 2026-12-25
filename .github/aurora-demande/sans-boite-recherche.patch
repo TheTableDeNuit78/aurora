@@ -1,0 +1,18 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+index 6f25c4f..e07d88b 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss
+@@ -295,13 +295,6 @@
+     .category-content-layout--showcase:not(:has(> app-grid-list)) {
+         position: relative;
+ 
+-        > .catalog-showcase-lead::after {
+-            content: '';
+-            position: absolute;
+-            width: 1px;
+-            height: calc(100% - var(--workspace-under-bar, 100%));
+-            visibility: hidden;
+-        }
+     }
+ 
+     // Without the grid (a filter's state), the page scrolls under the same

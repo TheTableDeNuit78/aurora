@@ -9,7 +9,9 @@
         [backdropUrl]="tmdb()?.backdropUrl"
         [progress]="filmProgress()?.percent || null"
         [backLabel]="'DOWNLOADS.PC_FILE_SHEET.BACK' | translate"
+        [playbackActive]="!!player.playback()"
         (backClicked)="goBack()"
+        (closePlayerRequested)="player.close()"
     >
         <ng-template appDetailTags>
             <app-meta-chip class="offline-detail__available">

@@ -24,6 +24,7 @@ import { injectByteSizeText } from '@iptvnator/services';
 import {
     PcLibraryService,
     PcLibraryTmdbService,
+    pcLibraryTmdbTitle,
     type PcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type { PcLibraryFile } from '@iptvnator/shared/interfaces';
@@ -54,6 +55,7 @@ import {
     pcLibraryEpisodeRow,
     type PcLibraryEpisodeRow,
     pcLibraryFileMenu,
+    pcLibraryLength,
     pcLibraryPrimaryAction,
     pcLibraryProgress,
 } from './pc-library-sheet.presentation';
@@ -118,7 +120,7 @@ export class PcLibrarySheetComponent {
         );
         return [...films, ...series].find((title) => title.key === key) ?? null;
     });
-    /** A phone is never told that the reading ended: it does not wait for it. */
+    /** A page nobody tells that the reading ended does not wait for it. */
     readonly loading = computed(
         () =>
             !this.title() &&
@@ -133,15 +135,11 @@ export class PcLibrarySheetComponent {
             const title = this.title();
             return (
                 title && {
-                    key: title.key,
-                    kind: title.kind,
+                    ...pcLibraryTmdbTitle(title),
                     seasons:
                         title.kind === 'series'
                             ? title.seasons.map(({ number }) => number)
                             : undefined,
-                    title: title.title,
-                    tmdbId: title.tmdbId,
-                    year: title.year,
                 }
             );
         },
@@ -184,9 +182,10 @@ export class PcLibrarySheetComponent {
         const film = this.film();
         return film ? [{ items: this.menuOf(film) }] : [];
     });
-    /** TMDB's, else the file's own, known once it has been opened. */
+    /** TMDB's, else the file's own. */
     readonly durationLabel = computed(() => {
-        const seconds = this.film()?.place?.durationSeconds ?? 0;
+        const film = this.film();
+        const seconds = film ? pcLibraryLength(film) : 0;
         return offlineDurationLabel(
             this.tmdb()?.durationMinutes ??
                 (seconds >= 60 ? seconds / 60 : undefined)
@@ -288,10 +287,10 @@ export class PcLibrarySheetComponent {
      * nothing. A length nobody knows is 1 s, so that its place is whole.
      */
     async toggleWatched(file: PcLibraryFile): Promise<void> {
-        const known = file.place?.durationSeconds ?? 0;
         const minutes =
             file.kind === 'film' ? this.tmdb()?.durationMinutes : undefined;
-        const durationSeconds = known > 1 ? known : (minutes ?? 0) * 60 || 1;
+        const durationSeconds =
+            pcLibraryLength(file) || (minutes ?? 0) * 60 || 1;
         await this.library.savePlace(file.id, {
             durationSeconds,
             positionSeconds: pcLibraryProgress(file).watched
