@@ -59,7 +59,7 @@ export class HlsListAhead {
 
     /** The button is down on the channel at `url`. */
     ask(url: string): void {
-        if (!this.playing || this.asked?.url === url || (globalThis as { __f5c?: number }).__f5c === 0) return;
+        if (!this.playing || this.asked?.url === url) return;
         this.drop();
         const { config } = this.playing;
         const loader = new config.loader(config);

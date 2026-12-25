@@ -79,9 +79,9 @@ export class HtmlVideoHls {
 
     /** Another source, or none: the engine goes and no reload waits. */
     stop(): void {
-        this.ahead.stopped(this);
         this.recovery?.dispose();
         this.recovery = null;
+        this.ahead.stopped(this);
         const hls = this.player;
         this.player = null;
         if (hls) this.handover.leave(hls);
