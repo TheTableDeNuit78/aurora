@@ -771,14 +771,29 @@ async function mesurer(port, sortie, sansAnimations, profil) {
 }
 
 /**
- * La série, deux fois ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
+ * Combien de tours joue un passage : deux, ou SPEED_ROUNDS, de 2 à 6 (la 7, 25 déc. 2026, 5-MESURE-TOURS-DE-PLUS-F7 ; Hugo à 00:33 : « pour les
+ * freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »). Une préparation coûte presque un tour : un lancement de quatre
+ * tours donne autant de temps à chaud que trois lancements de deux. Un nombre qui n'en est pas un ne se devine pas : refus.
+ */
+function toursDemandes(dit = process.env.SPEED_ROUNDS) {
+    const tours = Number(dit || 2);
+    if (!Number.isInteger(tours) || tours < 2 || tours > 6)
+        throw new Error(
+            `SPEED_ROUNDS : un nombre entier de 2 à 6, pas « ${dit} »`
+        );
+    return tours;
+}
+
+/**
+ * La série, deux fois ou plus (toursDemandes) ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
  * sans « erreur » ni temps — le passage des autres reste bon (pass.sh), et son plafond dit « rien mesuré ». Une de ses étapes ratée, il ne se joue
  * pas : son temps serait celui d'autre chose.
  */
 async function jouer(page, suite, etapes, sortie, profil) {
     const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
     let perdu = null;
-    for (const tour of [1, 2])
+    const tours = toursDemandes();
+    for (let tour = 1; tour <= tours; tour++)
         for (const e of suite) {
             if (e.neuf && perdu && !e.geste) continue;
             if (e.va) {

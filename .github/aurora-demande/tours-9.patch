@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 19db4253..b587193d 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -227,7 +227,7 @@ probe_part() { # <part> <its probe> <its ceilings>, and the probe's own variable
+     [ -n "$rounds" ] && launches=1
+     for n in $launches; do
+         SPEED_ROUNDS=$rounds SPEED_PROBE=$2 bash "$HERE/pass.sh" $n "$OUT/$1-normal" "$EXE" || failed=1
+-        SPEED_ROUNDS=$rounds SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
++        SPEED_PROBE=$2 SANS_ANIMATIONS=1 bash "$HERE/pass.sh" $n "$OUT/$1-reduit" "$EXE" || failed=1
+     done
+     node "$HERE/check-speed-locks.mjs" "$OUT/$1-normal" "$OUT/$1-reduit" "$HERE/$3" | tee "$OUT/$1.txt"
+     return "${PIPESTATUS[0]}"

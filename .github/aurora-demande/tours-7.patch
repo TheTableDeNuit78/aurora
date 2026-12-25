@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/check-speed-locks.mjs b/tools/aurora-speed/check-speed-locks.mjs
+index d870ba00..b3bf7bc7 100644
+--- a/tools/aurora-speed/check-speed-locks.mjs
++++ b/tools/aurora-speed/check-speed-locks.mjs
+@@ -412,7 +412,7 @@ function main(argv) {
+         );
+         return 1;
+     }
+-    return loaded || unjudged || few ? 3 : 0;
++    return loaded || unjudged ? 3 : 0;
+ }
+ 
+ if (
