@@ -158,10 +158,21 @@
             "ecran": "createur-ouvrir",
             "tour": 1,
             "mesure": "contenu",
-            "coutMax": 24,
-            "reduitMax": 198,
-            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 174 (174–176), sans animations 170 (168–171)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "coutMax": 22,
+            "reduitMax": 41,
+            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 23 (19–25), sans animations 21 (18–21)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée",
+            "ligne": 53,
+            "ecran": "createur-ouvrir",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 59,
+            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 36 (34–37), sans animations 39 (37–45)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Fiche d’une série, revenir d’une autre série de qui l’a créée",
@@ -170,9 +181,31 @@
             "tour": 2,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 101,
-            "mesure_du": "exe a0763ea68f, 2026-12-24 03:35 : normal 66 (56–80), sans animations 81 (60–95)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+            "reduitMax": 62,
+            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 33 (30–38), sans animations 42 (41–46)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Fiche d’un acteur, ouvrir un de ses films",
+            "ligne": 50,
+            "ecran": "acteur-titre",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 55,
+            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 35 (35–39), sans animations 35 (28–39)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Fiche d’un acteur, y revenir depuis un de ses films",
+            "ligne": 54,
+            "ecran": "acteur-titre-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 23,
+            "reduitMax": 52,
+            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 35 (30–36), sans animations 32 (29–36)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ],
     "sansPlafond": [
@@ -185,22 +218,6 @@
             "nom": "Fiche d’un film, effacer la recherche dans ses versions",
             "ecran": "versions-chercher-vider",
             "raison": "la fiche mesurée a moins de huit versions : ce champ n’y est pas (vod-sources-menu.component.ts)"
-        },
-        {
-            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée",
-            "ecran": "createur-ouvrir",
-            "tour": 2,
-            "raison": "peut-être plus lente qu’avant : 79 ms (67–98) puis 104 (76–120), six passages qui se croisent, 24 déc. 2026 ; à remesurer avant tout plafond (5-FICHE-CREATEUR-2E-OUVERTURE-PLUS-LENTE-F4)"
-        },
-        {
-            "nom": "Fiche d’un acteur, ouvrir un de ses films",
-            "ecran": "acteur-titre",
-            "raison": "dans la suite depuis le 25 déc. 2026 seulement ; son plafond vient de sa première mesure au PC, fiches-33 (5-ACTEUR-REVENU-DES-LA-1RE-IMAGE-F4)"
-        },
-        {
-            "nom": "Fiche d’un acteur, y revenir depuis un de ses films",
-            "ecran": "acteur-titre-retour",
-            "raison": "dans la suite depuis le 25 déc. 2026 seulement ; son plafond vient de sa première mesure au PC, fiches-33 (5-ACTEUR-REVENU-DES-LA-1RE-IMAGE-F4)"
         }
     ]
 }

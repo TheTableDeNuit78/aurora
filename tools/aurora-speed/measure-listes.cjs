@@ -227,7 +227,8 @@ const FILMS_SEULS = [
         sur: T('catalog-list-search'),
         par: 'ecrire',
         valeur: '',
-        vu: CARTE,
+        // Des cartes de nouveau là, vues ou non : la page revient en haut, et la grille y commence sous le bord d'une petite fenêtre
+        compte: CARTE,
     },
     {
         nom: 'vue-en-liste',
@@ -550,9 +551,18 @@ function gesteDansLaListe({
         if (element.value === valeur)
             return Promise.resolve({ ecran: geste, pareil: true });
     }
+    // La vitrine est dans la grille et tourne toute seule : son texte n'est pas la liste (« Tout », 3 212 ms le 25 déc. : son tour, rien d'autre)
+    const vitrine = (e) =>
+        e.querySelector('[data-test-id="catalog-showcase-lead"]')
+            ?.textContent ?? '';
     const texte = (sel) =>
         tous(sel)
-            .map((e) => e.textContent.replace(/\s+/g, ' ').trim())
+            .map((e) =>
+                e.textContent
+                    .replace(vitrine(e), '')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+            )
             .join('|');
     const avantTexte = change && texte(change);
     const avantAttribut = bascule && element.getAttribute(bascule);
@@ -635,6 +645,13 @@ function gesteDansLaListe({
         const ms = () => performance.now() - t0;
         const noter = (n) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
+            // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+            if (
+                e &&
+                e.closest('mat-snack-bar-container') &&
+                !e.matches('mat-snack-bar-container')
+            )
+                return;
             if (e && vis(e)) {
                 dernier = ms();
                 r.changements++;
@@ -1025,6 +1042,42 @@ function descendre([sur, px]) {
             return void (e.scrollTop += px);
 }
 
+/**
+ * Ce qu'un geste va toucher, sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la page descend jusqu'à lui. Rend si elle l'a fait. Dans la page.
+ * La colonne des catégories n'est pas dans la boîte qui défile, elle la suit par une animation (workspace-shell.component.scss) : scrollIntoView
+ * n'y déplaçait rien (25 déc. 2026, 08:17). Sa propre boîte défile d'abord (une longue colonne), puis celle de la grille, du strict nécessaire :
+ * passé l'en-tête, l'app remettrait la liste neuve en place dans le temps mesuré (catalog-new-list-scroll.ts).
+ */
+async function amener([sur, grille]) {
+    const la = (e) => e.getBoundingClientRect();
+    const posees = [...document.querySelectorAll(sur)].filter(
+        (e) => la(e).width > 0 && la(e).height > 0
+    );
+    if (!posees.length || posees.some((e) => la(e).top < innerHeight))
+        return false;
+    let boite = document.querySelector(grille);
+    while (
+        boite &&
+        !(
+            boite.scrollHeight > boite.clientHeight + 4 &&
+            /auto|scroll/.test(getComputedStyle(boite).overflowY)
+        )
+    )
+        boite = boite.parentElement;
+    if (!boite) return false;
+    const [vise] = posees;
+    const avant = boite.scrollTop;
+    vise.scrollIntoView({ block: 'nearest' });
+    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight);
+    // La colonne suit la page à l'image d'après
+    await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r))
+    );
+    if (la(vise).bottom <= innerHeight + 1) return true;
+    boite.scrollTop = avant;
+    return false;
+}
+
 /** Le menu d'une carte qu'on voit, au clic droit, et sa clé retenue pour le geste d'après. Dans la page. */
 function ouvrirMenu([sur, cle]) {
     for (const c of document.querySelectorAll(sur)) {
@@ -1251,19 +1304,13 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     .catch(() => undefined);
                 await pause(500);
             }
-            // Sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la 1re catégorie vient au milieu, hors du temps mesuré
-            if (e.deplie) {
-                await page
-                    .locator(e.sur)
-                    .first()
-                    .evaluate(
-                        (b) => b.scrollIntoView({ block: 'center' }),
-                        null,
-                        { timeout: 5000 }
-                    )
-                    .catch(() => undefined);
-                await pause(500);
-            }
+            // Sous le bord de la fenêtre : la page descend jusqu'à ce que le geste touche, hors du temps mesuré
+            const amene =
+                !e.glisse &&
+                (await page
+                    .evaluate(amener, [e.sur, GRILLE])
+                    .catch(() => false));
+            if (amene) await pause(700);
             const r = await (
                 e.glisse ? glisser(page, e) : page.evaluate(gesteDansLaListe, e)
             ).catch((x) => ({
@@ -1275,6 +1322,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 r.passe = 'absent de ce compte ou à cette taille de fenêtre';
             }
             Object.assign(r, { tour, ligne: e.ligne });
+            if (amene) r.amene = true;
             resultat.etapes.push(r);
             console.log(JSON.stringify(r));
             if (tour === 1)
@@ -1310,9 +1358,11 @@ module.exports = {
     remonter,
     choisir,
     descendre,
+    amener,
     ouvrirMenu,
     suivreImages,
     direImages,
+    glisser,
 };
 
 if (require.main === module) {
