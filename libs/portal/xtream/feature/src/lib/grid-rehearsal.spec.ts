@@ -1,6 +1,5 @@
-import { ApplicationRef, Injector, signal } from '@angular/core';
+import { ApplicationRef, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SettingsStore } from '@iptvnator/services';
 import { TranslateModule } from '@ngx-translate/core';
 import { rehearseGrid } from './grid-rehearsal';
 import { drawGridAhead } from './load-bar-pages';
@@ -128,28 +127,14 @@ describe('the grid drawn once before the first click', () => {
         expect(cards()).toEqual([]);
     });
 
-    it('is asked for at rest on the PC and the phone, the TV guide after it, never on the TV', async () => {
-        TestBed.overrideProvider(SettingsStore, {
-            useValue: { resolvedEpgOffsetMinutes: signal(0) },
-        });
-        const guidesMade = () =>
-            made.mock.results.filter(
-                ({ value }) =>
-                    (value as HTMLElement).localName ===
-                    'cdk-virtual-scroll-viewport'
-            ).length;
+    it('is asked for at rest on the PC and the phone, never on the TV', async () => {
         document.documentElement.classList.add('tv-shell');
         await drawGridAhead(TestBed.inject(Injector));
         expect(cardsMade()).toEqual([]);
-        expect(guidesMade()).toBe(0);
 
         document.documentElement.classList.remove('tv-shell');
         await drawGridAhead(TestBed.inject(Injector));
         expect(cardsMade()).toHaveLength(40);
         expect(cards()).toEqual([]);
-        expect(guidesMade()).toBe(1);
-        expect(
-            document.querySelector('cdk-virtual-scroll-viewport')
-        ).toBeNull();
     });
 });

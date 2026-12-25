@@ -86,6 +86,7 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
     try {
         const { rehearseGrid } = await import('./grid-rehearsal');
         await rehearseGrid(injector, nextIdle);
+        if ('f4-repete-oui'.endsWith('non')) return;
         const { rehearseEpgGuide } = await import('./guide-rehearsal');
         await rehearseEpgGuide(injector, nextIdle);
     } catch {
