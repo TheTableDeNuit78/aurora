@@ -1,0 +1,246 @@
+import {
+    qualityFromDimensions,
+    type StatedVodFacts,
+} from '@iptvnator/portal/shared/data-access';
+import { withCategoryUltraHd } from '@iptvnator/portal/shared/ui';
+import type { PcLibraryFilm } from '@iptvnator/portal/shared/util';
+import {
+    compatibleTitleMatches,
+    groupTitleMatchesByKey,
+} from '@iptvnator/services';
+import type { PcLibraryTmdb } from '@iptvnator/services/pc-library';
+import {
+    type CatalogTitleMatch,
+    isForeignLanguageItem,
+    isLabelledHeardFrench,
+    normalizeTitleKeys,
+    type PcLibraryVideoSize,
+    titleQualityTags,
+} from '@iptvnator/shared/interfaces';
+
+/** Under it, the eye sees no difference: 576 → 720 is one, 1040 → 1080 none. */
+const BETTER_FROM = 1.2;
+/** From here on a file is 4K: his provider has nothing above. */
+const ULTRA_HD_LINES = 1800;
+/** What a film may be when nothing says more: 4K is always announced. */
+const USUAL_LINES = 1080;
+/** His provider is asked for that many copies of a film, one after another. */
+const ASKED_AT_MOST = 4;
+
+const ANNOUNCED: Readonly<Record<string, readonly [number, string]>> = {
+    '4K': [2160, '4K'],
+    FHD: [1080, '1080p'],
+    HD: [720, '720p'],
+};
+
+/** A file whose better copy is looked for: the film it is, what it shows. */
+export interface PcLibraryWanted {
+    readonly titles: readonly string[];
+    readonly year: number | null;
+    readonly tmdbId: number | null;
+    readonly lines: number;
+    /** What the file itself is named. */
+    readonly file: string;
+}
+
+/** A film of his provider with the file's title. */
+export interface PcLibraryCopy {
+    readonly match: CatalogTitleMatch;
+    /** The years agree; else only its TMDB number can tell it is the film. */
+    readonly sure: boolean;
+    /** Its lines, as its name or its category announces them. */
+    readonly announced: number | null;
+    readonly quality: string | null;
+}
+
+/** The copy to offer. */
+export interface PcLibraryBetter {
+    readonly match: CatalogTitleMatch;
+    readonly quality: string;
+    /** Said of the picture itself; else its name or its category says it. */
+    readonly stated: boolean;
+}
+
+/** Black bars cut away count: 1920 × 800 is a picture of 1080 lines. */
+function linesOf(width: number, height: number): number {
+    return Math.max(height, Math.round((width * 9) / 16));
+}
+
+/** « 1080p », « 4K », « 720×304 ». */
+export function pcLibraryQuality({
+    height,
+    width,
+}: PcLibraryVideoSize): string {
+    const quality = qualityFromDimensions(width, height);
+    return quality === '2160p' ? '4K' : (quality ?? `${width}×${height}`);
+}
+
+type FilmPage = Pick<
+    PcLibraryTmdb,
+    'originalTitle' | 'title' | 'tmdbId' | 'year'
+>;
+
+function fileNameOf({ title, year }: PcLibraryFilm): string {
+    return `${title.toLowerCase()} ${year ?? ''}`;
+}
+
+/** Null: its picture was not read yet, or nothing can be better. */
+export function pcLibraryWanted(
+    film: PcLibraryFilm,
+    tmdb: FilmPage | null
+): PcLibraryWanted | null {
+    const size = film.file.videoSize;
+    const lines = size ? linesOf(size.width, size.height) : ULTRA_HD_LINES;
+    if (!size || lines >= ULTRA_HD_LINES) return null;
+    const titles = new Map<string, string>();
+    for (const title of [tmdb?.title, tmdb?.originalTitle, film.title]) {
+        const key = normalizeTitleKeys(title).exact;
+        if (title && key && !titles.has(key)) titles.set(key, title);
+    }
+    return {
+        titles: [...titles.values()],
+        year: tmdb?.year ?? film.year ?? null,
+        tmdbId: tmdb?.tmdbId ?? film.tmdbId ?? null,
+        lines,
+        file: fileNameOf(film),
+    };
+}
+
+/**
+ * The best picture he keeps of each film: by its TMDB number, else by the name
+ * of its file, as two films may have one name.
+ */
+export function pcLibraryKeptLines(
+    films: readonly PcLibraryFilm[],
+    pageOf: (film: PcLibraryFilm) => FilmPage | null
+): ReadonlyMap<number | string, number> {
+    const kept = new Map<number | string, number>();
+    for (const film of films) {
+        const size = film.file.videoSize;
+        if (!size) continue;
+        const key = pageOf(film)?.tmdbId ?? film.tmdbId ?? fileNameOf(film);
+        const lines = linesOf(size.width, size.height);
+        kept.set(key, Math.max(lines, kept.get(key) ?? 0));
+    }
+    return kept;
+}
+
+/** A film kept twice is looked for above his best file of it. */
+export function pcLibraryWantedAbove(
+    wanted: PcLibraryWanted,
+    kept: ReadonlyMap<number | string, number>
+): PcLibraryWanted | null {
+    const lines = Math.max(
+        wanted.lines,
+        kept.get(wanted.file) ?? 0,
+        kept.get(wanted.tmdbId ?? wanted.file) ?? 0
+    );
+    return lines >= ULTRA_HD_LINES ? null : { ...wanted, lines };
+}
+
+function isBetter(lines: number, than: number): boolean {
+    return lines >= than * BETTER_FROM;
+}
+
+/** What it may turn out to be: a name in « HD » hides many a 1080p film. */
+function atBest({ announced }: PcLibraryCopy): number {
+    return Math.max(announced ?? 0, USUAL_LINES);
+}
+
+/**
+ * The copies that may be better, the most promising first. A film in another
+ * language, or only subtitled, does not replace his, whatever its picture.
+ */
+export function pcLibraryCopies(
+    wanted: PcLibraryWanted,
+    matches: readonly CatalogTitleMatch[]
+): PcLibraryCopy[] {
+    const heard = matches.filter(
+        ({ catalogCategoryName, catalogTitle, type }) =>
+            type === 'movie' &&
+            (isLabelledHeardFrench(catalogTitle) ||
+                !isForeignLanguageItem(catalogCategoryName, catalogTitle))
+    );
+    const copies = new Map<string, PcLibraryCopy>();
+    for (const { row, year } of compatibleTitleMatches(
+        { titles: wanted.titles, type: 'movie', year: wanted.year },
+        groupTitleMatchesByKey(heard)
+    )) {
+        const sure = wanted.year !== null && year !== null;
+        const tags = withCategoryUltraHd(
+            titleQualityTags(row.catalogTitle),
+            row.catalogCategoryName ?? null
+        );
+        if (tags.includes('VOSTFR') || (!sure && wanted.tmdbId === null)) {
+            continue;
+        }
+        const tag = tags.find((name) => name in ANNOUNCED);
+        const [announced, quality] = tag ? ANNOUNCED[tag] : [null, null];
+        const copy = { announced, match: row, quality, sure };
+        const key = `${row.playlistId}:${row.xtreamId}`;
+        if (!copies.has(key) && isBetter(atBest(copy), wanted.lines)) {
+            copies.set(key, copy);
+        }
+    }
+    return [...copies.values()].sort(
+        (a, b) =>
+            atBest(b) - atBest(a) ||
+            Number(b.sure) - Number(a.sure) ||
+            (b.announced ?? 0) - (a.announced ?? 0)
+    );
+}
+
+function isSameFilm(
+    { tmdbId }: PcLibraryWanted,
+    { sure }: PcLibraryCopy,
+    facts: StatedVodFacts | null
+): boolean {
+    return tmdbId && facts?.tmdbId ? tmdbId === facts.tmdbId : sure;
+}
+
+/**
+ * The best of them, his provider asked about one after the other until the
+ * next could not be better still. What it says of the picture wins over a
+ * name: « 4K » is often written on a film that is not.
+ */
+export async function bestPcLibraryCopy(
+    wanted: PcLibraryWanted,
+    copies: readonly PcLibraryCopy[],
+    ask: (match: CatalogTitleMatch) => Promise<StatedVodFacts | null>
+): Promise<PcLibraryBetter | null> {
+    let best: PcLibraryBetter | null = null;
+    let lines = wanted.lines;
+    for (const copy of copies.slice(0, ASKED_AT_MOST)) {
+        if (!isBetter(atBest(copy), lines)) break;
+        const facts = await ask(copy.match);
+        if (!isSameFilm(wanted, copy, facts)) continue;
+        const width = facts?.width ?? 0;
+        const height = facts?.height ?? 0;
+        const stated = width > 0 && height > 0;
+        const its = stated ? linesOf(width, height) : (copy.announced ?? 0);
+        const quality = stated
+            ? pcLibraryQuality({ height, width })
+            : copy.quality;
+        if (!quality || !isBetter(its, lines)) continue;
+        best = { match: copy.match, quality, stated };
+        lines = its;
+    }
+    return best;
+}
+
+/** For a card: what the names alone announce, his provider never asked. */
+export function announcedPcLibraryQuality(
+    wanted: PcLibraryWanted,
+    copies: readonly PcLibraryCopy[]
+): string | null {
+    let best: PcLibraryCopy | null = null;
+    for (const copy of copies) {
+        if (
+            copy.sure &&
+            isBetter(copy.announced ?? 0, best?.announced ?? wanted.lines)
+        ) {
+            best = copy;
+        }
+    }
+    return best?.quality ?? null;
+}
