@@ -157,7 +157,7 @@
                             } @else {
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
-                                    [libAuroraIcon]="getPlaceholderIcon()"
+                                    [innerHTML]="placeholderIcon()"
                                 ></span>
                             }
                             @if (starting) {
@@ -285,10 +285,10 @@
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [libAuroraIcon]="
+                                    [innerHTML]="
                                         channelIsFavorite
-                                            ? 'star'
-                                            : 'star_border'
+                                            ? starIcon
+                                            : starBorderIcon
                                     "
                                 ></span>
                             </span>
@@ -530,8 +530,8 @@
                             <span
                                 class="mat-icon notranslate mat-icon-no-color"
                                 aria-hidden="true"
-                                [libAuroraIcon]="
-                                    tileIsFavorite ? 'star' : 'star_border'
+                                [innerHTML]="
+                                    tileIsFavorite ? starIcon : starBorderIcon
                                 "
                             ></span>
                         </span>
@@ -563,7 +563,7 @@
                             } @else {
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
-                                    [libAuroraIcon]="getPlaceholderIcon()"
+                                    [innerHTML]="placeholderIcon()"
                                 ></span>
                             }
                         </span>
@@ -623,8 +623,10 @@
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [libAuroraIcon]="
-                                        rowIsFavorite ? 'star' : 'star_border'
+                                    [innerHTML]="
+                                        rowIsFavorite
+                                            ? starIcon
+                                            : starBorderIcon
                                     "
                                 ></span>
                             </span>
@@ -808,7 +810,7 @@
                                 ><span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    libAuroraIcon="chevron_right"
+                                    [innerHTML]="chevronIcon"
                                 ></span></span
                         ></span>
                         <!-- The star, bottom left of the poster (C68 A): on the
@@ -845,10 +847,10 @@
                                     <span
                                         class="mat-icon notranslate mat-icon-no-color"
                                         aria-hidden="true"
-                                        [libAuroraIcon]="
+                                        [innerHTML]="
                                             cardIsFavorite
-                                                ? 'star'
-                                                : 'star_border'
+                                                ? starIcon
+                                                : starBorderIcon
                                         "
                                     ></span>
                                 </span>
@@ -882,10 +884,10 @@
                                         <span
                                             class="mat-icon notranslate mat-icon-no-color"
                                             aria-hidden="true"
-                                            [libAuroraIcon]="
+                                            [innerHTML]="
                                                 cardIsListed
-                                                    ? 'bookmark'
-                                                    : 'bookmark_border'
+                                                    ? bookmarkIcon
+                                                    : bookmarkBorderIcon
                                             "
                                         ></span>
                                     </span>
@@ -959,7 +961,7 @@
                             <span
                                 class="mat-icon notranslate mat-icon-no-color"
                                 aria-hidden="true"
-                                libAuroraIcon="star"
+                                [innerHTML]="starIcon"
                             ></span
                             >{{ rating }}
                         </div>

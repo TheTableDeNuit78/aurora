@@ -50,7 +50,6 @@ describe('VodDetailsRouteComponent', () => {
     const vodCategories = signal<Partial<XtreamCategory>[]>([]);
     const vodStreamsPlaylistId = signal<string | null>(null);
     const vodCategoriesPlaylistId = signal<string | null>(null);
-    const selectionResets = signal(0);
     const fetchVodDetailsWithMetadata = jest.fn();
     const cancelDetailsRequest = jest.fn();
     const checkFavoriteStatus = jest.fn();
@@ -100,7 +99,6 @@ describe('VodDetailsRouteComponent', () => {
         vodCategories.set([]);
         vodStreamsPlaylistId.set(null);
         vodCategoriesPlaylistId.set(null);
-        selectionResets.set(0);
         fetchVodDetailsWithMetadata.mockClear();
         cancelDetailsRequest.mockClear();
         checkFavoriteStatus.mockClear();
@@ -157,7 +155,6 @@ describe('VodDetailsRouteComponent', () => {
                         vodCategories,
                         vodStreamsPlaylistId,
                         vodCategoriesPlaylistId,
-                        selectionResets,
                         fetchVodDetailsWithMetadata,
                         cancelDetailsRequest,
                         checkFavoriteStatus,
@@ -272,33 +269,6 @@ describe('VodDetailsRouteComponent', () => {
         expect([...opened.openedIds('source-a', 'movie')]).toEqual(['650020']);
         expect(opened.openedIds('source-b', 'movie').size).toBe(0);
         expect(opened.openedIds('source-a', 'series').size).toBe(0);
-    });
-
-    it('asks for its film again each time the store is emptied under it, what plays left alone', () => {
-        currentPlaylist.set({ id: 'source-a' });
-        fixture.detectChanges();
-        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(1);
-        const close = jest.spyOn(
-            fixture.componentInstance['playback'],
-            'closeInlinePlayer'
-        );
-
-        for (const resets of [1, 2]) {
-            selectionResets.set(resets);
-            currentPlaylist.set({ id: 'source-a' });
-            fixture.detectChanges();
-            expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(
-                1 + resets
-            );
-        }
-        expect(fetchVodDetailsWithMetadata).toHaveBeenLastCalledWith(
-            expect.objectContaining({ vodId: '650020' })
-        );
-        // The account's row read again is no reset: nothing more is asked.
-        currentPlaylist.set({ id: 'source-a' });
-        fixture.detectChanges();
-        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(3);
-        expect(close).not.toHaveBeenCalled();
     });
 
     it('keeps the fallback visible and exposes actions when catalog playback fields are usable', () => {

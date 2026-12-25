@@ -1,0 +1,92 @@
+[
+ {
+  "nom": "molette-sans-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^(films|nouveautes)$",
+   "CARTES_MIN": "60"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "films",
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "molette-mesurees-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "mesurees",
+   "ECRANS": "^(films|nouveautes)$",
+   "CARTES_MIN": "60"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "films",
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "molette-fixees-1",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "fixees",
+   "ECRANS": "^(films|nouveautes)$",
+   "CARTES_MIN": "60"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "films",
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "molette-fixees-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "fixees",
+   "ECRANS": "^(films|nouveautes)$",
+   "CARTES_MIN": "60"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "films",
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "molette-mesurees-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "mesurees",
+   "ECRANS": "^(films|nouveautes)$",
+   "CARTES_MIN": "60"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "films",
+   "nouveautes"
+  ]
+ },
+ {
+  "nom": "molette-sans-2",
+  "sonde": "sonde.cjs",
+  "env": {
+   "FACON": "sans",
+   "ECRANS": "^(films|nouveautes)$",
+   "CARTES_MIN": "60"
+  },
+  "avant": null,
+  "limite": 4,
+  "gestes": [
+   "films",
+   "nouveautes"
+  ]
+ }
+]

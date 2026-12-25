@@ -198,7 +198,6 @@ export async function configureVodDetailsRouteTestBed(
                     detailsErrorCode: stubs.detailsErrorCode,
                     isFavorite: stubs.isFavorite,
                     currentPlaylist: stubs.currentPlaylist,
-                    selectionResets: signal(0),
                     vodStreams: stubs.vodStreams,
                     vodCategories: stubs.vodCategories,
                     fetchVodDetailsWithMetadata:

@@ -273,7 +273,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         vodCategories,
                         vodStreamsPlaylistId,
                         vodCategoriesPlaylistId,
-                        selectionResets: signal(0),
                         fetchVodDetailsWithMetadata: jest.fn(),
                         cancelDetailsRequest: jest.fn(),
                         checkFavoriteStatus: jest.fn(),

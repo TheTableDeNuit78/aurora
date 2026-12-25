@@ -61,27 +61,6 @@ export async function pastTheImage(
     await settle(fixture);
 }
 
-export function rowsDrawn(fixture: ComponentFixture<unknown>): number[] {
-    return Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll(
-            'app-epg-guide-row'
-        ),
-        (row) => Number(row.getAttribute('aria-rowindex'))
-    );
-}
-
-/** How many rows a change draws at once, then once its image is there. */
-export async function rowsDrawnBy(
-    fixture: ComponentFixture<unknown>,
-    change: () => void
-): Promise<[number, number]> {
-    change();
-    fixture.detectChanges();
-    const first = rowsDrawn(fixture).length;
-    await pastTheImage(fixture);
-    return [first, rowsDrawn(fixture).length];
-}
-
 /** Every word is its own key. */
 export function untranslated() {
     return {

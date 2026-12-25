@@ -342,12 +342,11 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     stepDay(direction: EpgDateNavigationDirection): void {
         this.view.stepDay(direction);
-        this.viewportController.showNewList();
         this.focus.set(null);
     }
 
     jumpNow(animate = true): void {
-        this.viewportController.showNewListIf(this.view.goToToday());
+        this.view.goToToday();
         this.viewportController.scrollToNow(this.view.nowLeftPx(), animate);
     }
 
@@ -412,7 +411,8 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         const { length } = this.rows();
         this.view.filter.set(value);
         // A letter more that hides no channel: the rows stay.
-        this.viewportController.showNewListIf(this.rows().length !== length);
+        if (this.rows().length !== length)
+            this.viewportController.showNewList();
     }
 
     onSearchQueryChange(query: string): void {
