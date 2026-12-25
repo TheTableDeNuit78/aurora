@@ -46,7 +46,7 @@ export function injectListedChannels(
 /**
  * Keeps the list by the channel that plays: asked to show it, chosen
  * elsewhere, or changed from the mini while the page is aside. Another
- * category opens at its top, or beside that channel.
+ * category opens at its top, or beside that channel; a search, at its top.
  *
  * Must run in an injection context.
  */
@@ -55,6 +55,7 @@ export function placeListByChannel(list: {
     readonly pane: Signal<ChannelScrollFocusDirective | undefined>;
     readonly channels: Signal<readonly XtreamChannelListItem[]>;
     readonly category: Signal<unknown>;
+    readonly term: Signal<string>;
     readonly revealRequest: Signal<{
         readonly channelId: number;
         readonly sequence: number;
@@ -174,26 +175,35 @@ export function placeListByChannel(list: {
     // (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU, 24 Dec 2026). They open as a
     // list just born does. At the top first, before they are drawn: the rows
     // of the middle never are, nor their programmes asked for.
+    // What a search finds came the same way, its first channels hidden above
+    // (DEFAUT-RECHERCHE-CHAINES-AU-MILIEU, 25 Dec 2026): it opens at its top,
+    // at each letter; the word gone, beside the channel that plays.
     let listedIn: {
         category: unknown;
+        term: string;
         viewport: CdkVirtualScrollViewport;
     } | null = null;
     effect(() => {
         const category = list.category();
+        const term = list.term().trim();
         const viewport = list.viewport();
         if (!viewport) return;
         const before = listedIn;
-        listedIn = { category, viewport };
+        listedIn = { category, term, viewport };
         // Just born, it opens beside the channel above.
-        if (before?.viewport !== viewport || before.category === category)
-            return;
+        if (before?.viewport !== viewport) return;
+        const searched = before.term !== term;
+        if (before.category === category && !searched) return;
         untracked(() => {
             const channels = list.channels();
             const rowHeight = list.rowHeight();
             const playing = selectedChannelId();
-            const index = channels.findIndex(
-                (item) => Number(item.xtream_id) === playing
-            );
+            const index =
+                searched && term
+                    ? 0
+                    : channels.findIndex(
+                          (item) => Number(item.xtream_id) === playing
+                      );
             const first = Math.max(0, index - ROWS_ABOVE_PLAYING);
             const detour = list.pane()?.detour;
             if (detour && detour.asideTop() !== null) {

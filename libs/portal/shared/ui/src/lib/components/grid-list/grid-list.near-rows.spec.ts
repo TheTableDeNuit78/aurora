@@ -767,6 +767,25 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(laidOut).toEqual([]);
         expect(cards()).toEqual(fewer);
 
+        // Let go there, 160 is the second of its row. Taken again and four a
+        // row once more, it is still the one held: 159, the first, ends the
+        // row above in four, and the list would be left a row too high.
+        active.set(false);
+        await render();
+        expect(atTop()).toBe(159);
+        expect(topOf(160)).toBe(LINE - 40);
+        active.set(true);
+        await render();
+        layout.columns = 4;
+        await pixel(579.5, 5.125);
+        expect(atTop()).toBe(160);
+        expect(topOf(160)).toBe(LINE - 40);
+        layout.columns = 3;
+        await pixel(578, 5.5);
+        await render();
+        expect(topOf(160)).toBe(LINE - 40);
+        laidOut = [];
+
         // Scrolled by a hand meanwhile: the title it leaves there is held.
         await scrollTo(host.scrollTop + 700);
         const left = atTop();

@@ -615,22 +615,26 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     console.log(
                         `SEEN column ${width}: ${JSON.stringify({ ...told, before, now, known })}`
                     );
-                    expect((await columns()) < drawn).toBe(way === 160);
-                    expect(now).toMatchObject({
+                    const which = `${photo}, ${width}px`;
+                    expect((await columns()) < drawn, which).toBe(way === 160);
+                    expect(now, which).toMatchObject({
                         inTopRow: true,
                         lineUnderHeader: true,
                     });
                     expect(told.onScreen).toBeGreaterThan(0);
-                    expect(told.gone, 'cards on screen built again').toBe(0);
+                    expect(
+                        told.gone,
+                        `${which}: cards on screen built again`
+                    ).toBe(0);
                     expect(
                         told.moved,
-                        'px the title went while dragged'
+                        `${which}: px the title went while dragged`
                     ).toBeLessThanOrEqual(2);
                     // On the screen: at 160px the header grows a row, and the
                     // line goes down with it.
                     expect(
                         Math.abs(now.top - before.top),
-                        'px the title is from its place'
+                        `${which}: px the title is from its place`
                     ).toBeLessThanOrEqual(2);
                     await allThere();
                 }

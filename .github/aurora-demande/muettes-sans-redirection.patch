@@ -1,0 +1,15 @@
+diff --git a/apps/xtream-mock-server/src/app/silent-live.ts b/apps/xtream-mock-server/src/app/silent-live.ts
+index 2379e3c..4ca6a73 100644
+--- a/apps/xtream-mock-server/src/app/silent-live.ts
++++ b/apps/xtream-mock-server/src/app/silent-live.ts
+@@ -85,7 +85,9 @@ export function answerSilentLive(
+     } else if (step === 'playlist') {
+         hold(response, id, 'playlist', false);
+     } else {
+-        response.redirect(`/silent-live/${id}/index.m3u8`);
++        response
++            .type('application/vnd.apple.mpegurl')
++            .send(silentPlaylist(Date.now()));
+     }
+     return true;
+ }

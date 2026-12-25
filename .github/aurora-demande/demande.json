@@ -1,62 +1,48 @@
 {
- "source": "c8e20f6dfd4e62360a25bef67d07425f0587fc50",
+ "source": "f8fec09e2f9a2112654668f4ea03aeb405701d45",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "serveur.json",
+  "garde.json"
  ],
- "base": "4de38eb6d1d5f5718ef6d9fb226290b0d8b4d4eb",
+ "base": "a8f765827cc1e331a052659066971ea7b41a3bd2",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-colonne-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "ab-colonne-bas-160.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-colonne-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-colonne-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil0-colonne-profil-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-colonne-profil-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "ab-panne.png"
+    "direct-chaine-muette.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "muettes-fermee",
+    "specs": [
+     "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
+    ],
+    "tombe": "leaves the muettes channels silent, each at its own step, and says what was asked",
+    "dit": ""
+   },
+   {
+    "id": "muettes-sans-redirection",
+    "specs": [
+     "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
+    ],
+    "tombe": "leaves the muettes channels silent, each at its own step, and says what was asked",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts"
+  ]
  }
 }

@@ -37,6 +37,10 @@ function waitFor<T>(
     );
 }
 
+function keepLastOf(kept: Map<string, unknown>, count: number): void {
+    for (const id of [...kept.keys()].slice(0, -count)) kept.delete(id);
+}
+
 /** The guide can scan an entire portal without retaining every schedule. */
 export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     private readonly cached = new Map<
@@ -75,8 +79,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
 
     /** Forgets all but the last `count` read. */
     keepLast(count: number): void {
-        for (const id of [...this.cached.keys()].slice(0, -count))
-            this.cached.delete(id);
+        keepLastOf(this.cached, count);
+        keepLastOf(this.foreseen, count);
     }
 
     expiresAt(id: string): number {
@@ -104,7 +108,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
      * What these are expected to answer, known otherwise: `last` shows it, and
      * each is asked all the same. One answered meanwhile keeps its own, even
      * once it is old. Of the others, nothing foreseen is kept, unless these
-     * come on top of them.
+     * come on top of them: the last ones then, the guide scrolls through all.
      */
     foresee(
         ids: readonly string[],
@@ -115,8 +119,11 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         for (const id of ids) {
             if (this.peek(id) !== undefined) continue;
             const value = values.get(id) ?? this.foreseen.get(id);
-            if (value !== undefined) foreseen.set(id, value);
+            if (value === undefined) continue;
+            foreseen.delete(id);
+            foreseen.set(id, value);
         }
+        keepLastOf(foreseen, CACHED_STREAMS);
         this.foreseen = foreseen;
     }
 

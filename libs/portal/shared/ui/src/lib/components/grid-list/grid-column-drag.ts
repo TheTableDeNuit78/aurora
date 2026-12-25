@@ -63,7 +63,16 @@ export class GridColumnDrag {
         scrollTop: number
     ): void {
         this.on = true;
-        this.title = gridTitleAtTop(layout, tops, scrollTop);
+        const top = gridTitleAtTop(layout, tops, scrollTop);
+        const rowOf = (place: number) => Math.floor(place / layout.columns);
+        // Let go in other columns, the title held may be the second of its
+        // row. Still in the row at the top, it stays the one held: with the
+        // first instead, the columns back would leave the list a row too high.
+        const kept = this.title?.place ?? -1;
+        this.title =
+            top && rowOf(kept) === rowOf(top.place)
+                ? { ...top, place: kept }
+                : top;
         this.line = layout.line;
         this.put();
     }
