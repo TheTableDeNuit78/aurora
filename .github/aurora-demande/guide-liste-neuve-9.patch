@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index 52ff1a4..7cd2b12 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -240,7 +240,7 @@ export function injectXtreamGuideSchedules(
+         const playlistId = playlist?.id;
+         if (!playlistId) return;
+         memory.readFrom(origin);
+-        const unread = rows.filter((row) => !known(row, window));
++        const unread = rows;
+         if (!unread.length) return;
+         const here = await injector.get(XtreamFullEpgService).schedulesHere(
+             unread.map((row) => ({

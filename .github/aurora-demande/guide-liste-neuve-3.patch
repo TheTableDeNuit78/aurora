@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 7df86d5..822436b 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -258,7 +258,7 @@ export class EpgGuideProgramsService {
+         } catch {
+             return;
+         }
+-        if (this.range !== range) return;
++        
+         const rows = channels.filter(({ id }) => this.visibleRows.has(id));
+         // Their answer is on its way: it replaces this, and is not asked twice.
+         const awaited = rows

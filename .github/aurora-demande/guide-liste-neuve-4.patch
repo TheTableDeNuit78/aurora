@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 7df86d5..7f12208 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -265,7 +265,7 @@ export class EpgGuideProgramsService {
+             .map(({ id }) => id)
+             .filter((id) => this.statusFor(id) === 'loading');
+         this.showKnown(rows, range, Date.now());
+-        if (awaited.length) this.rows.reading(awaited);
++        void awaited;
+     }
+ 
+     private loadChunk(

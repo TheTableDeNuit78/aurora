@@ -190,6 +190,36 @@ const TEMOIN = {
 // La ligne « const SUITE » ne se change pas : les sondes de la 3, de la 6 et de la 8 la cherchent mot pour mot (la 6, 23 déc., 12:35). Ma 4e série passe donc par ici.
 if (process.env.GESTES_SUITE === '4-f1')
     SUITE_1.splice(0, SUITE_1.length, ...require('./suite-4.cjs'));
+// La 6, 25 déc. 2026 (5-COLONNE-DU-DIRECT-SANS-PLAFONDS-F6) — le rejeu de nuit (run-speed-locks.sh, « colonne ») ne joue que ce que son fichier juge : le plein
+// écran ou le Guide TV sans aucun geste jugé saute en entier, son entrée et sa sortie avec. Un geste jamais essayé dans l'app y raterait pour rien : un faux rouge.
+// La colonne et le retour aux tuiles restent toujours. Sans fichier, ou s'il ne juge aucun geste d'ici : la suite entière.
+const SCENES = [
+    [(e) => e.pleinEcran === true, (e) => e.pleinEcran === false],
+    [
+        (e) => e.va === T('xtream-epg-guide'),
+        (e) => e.fermer === 'app-epg-guide',
+    ],
+];
+/** Les gestes que juge le fichier du passage (SPEED_CEILINGS), un dossier plus haut ; aucun s'il n'y est pas. */
+function gestesJuges() {
+    const nom = process.env.SPEED_CEILINGS || 'aucun';
+    const f = path.join(__dirname, '..', nom);
+    if (!fs.existsSync(f)) return new Set();
+    const { verrous } = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return new Set(verrous.map((v) => v.ecran));
+}
+function garderLesJugees(suite, juges) {
+    const juge = (e) => juges.has(e.geste);
+    if (!suite.some(juge)) return suite;
+    return SCENES.reduce((gardee, [entre, sort]) => {
+        const debut = gardee.findIndex(entre);
+        const fin = gardee.findIndex(sort) + 1;
+        return debut < 0 || gardee.slice(debut, fin).some(juge)
+            ? gardee
+            : gardee.toSpliced(debut, fin - debut);
+    }, suite);
+}
+SUITE_1.splice(0, SUITE_1.length, ...garderLesJugees(SUITE_1, gestesJuges()));
 const SUITE = [VERS_LE_TEMOIN, TEMOIN, ...SUITE_1];
 const GESTES = SUITE.filter((e) => e.geste);
 
@@ -377,7 +407,6 @@ function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
-        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
@@ -389,9 +418,10 @@ function gesteDansLaPage({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
-            if (e && r.contenu !== null) bouges.push([e, ms()]);
+            if (e && vis(e)) {
+                dernier = ms();
+                r.changements++;
+            }
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -405,15 +435,8 @@ function gesteDansLaPage({
         });
         const tour = () => {
             const t = ms();
-            for (const [e, quand] of bouges.splice(0))
-                if (vis(e)) {
-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
-                    dernier = quand + ms() - t;
-                    r.changements++;
-                }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
-                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -442,20 +465,18 @@ function gesteDansLaPage({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
-        const suivre = () =>
-            guet.observe(document.body, {
-                subtree: true,
-                childList: true,
-                characterData: true,
-                attributes: true,
-                attributeFilter: [
-                    'aria-pressed',
-                    'aria-checked',
-                    'aria-expanded',
-                    'aria-selected',
-                ],
-            });
+        guet.observe(document.body, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: [
+                'aria-pressed',
+                'aria-checked',
+                'aria-expanded',
+                'aria-selected',
+            ],
+        });
         t0 = performance.now();
         if (touche)
             element.dispatchEvent(

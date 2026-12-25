@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 7df86d5..380856b 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -198,7 +198,6 @@ export class EpgGuideProgramsService {
+         this.showKnown(channels.filter(isDue), range, now);
+         const pending = channels.filter(isDue);
+         const isNewList = this.isNewList;
+-        this.isNewList = false;
+         if (!pending.length) return;
+         this.rows.reading(pending.map(({ id }) => id));
+         if (isNewList) void this.readKnown(pending, range);

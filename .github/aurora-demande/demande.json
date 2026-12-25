@@ -1,183 +1,208 @@
 {
- "source": "6a3ac0f4d5a483c938de0e26fe739487042a1c1e",
+ "source": "415c59fe3325239e2c4846b953d17b85e2074942",
  "lots": [
   "commit",
-  "measure-gestes.test.cjs",
-  "fausses-98.cjs"
+  "guide-liste-neuve.json",
+  "ecrans.json"
  ],
- "base": "2ad8a667a8fdba8c1a027f6d5637250c334814f3",
+ "base": "a07e6c1ec6b3449a92dc424abd569aa8c9c79afb",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/channel-entry-identity.util.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "sondes-legeres-98-1",
+    "id": "guide-liste-neuve-1",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-gestes demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "la cause : les lignes que ce PC connaît attendent le fournisseur"
    },
    {
-    "id": "sondes-legeres-98-2",
+    "id": "guide-liste-neuve-2",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-chaine demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "une lecture de plus à chaque cran de molette"
    },
    {
-    "id": "sondes-legeres-98-3",
+    "id": "guide-liste-neuve-3",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-direct-guide demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "les émissions d’un autre jour montrées"
    },
    {
-    "id": "sondes-legeres-98-4",
+    "id": "guide-liste-neuve-4",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-listes demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "chaque ligne demandée deux fois"
    },
    {
-    "id": "sondes-legeres-98-5",
+    "id": "guide-liste-neuve-5",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-m3u demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "la réponse du fournisseur remplacée par celle de ce PC"
    },
    {
-    "id": "sondes-legeres-98-6",
+    "id": "guide-liste-neuve-6",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-pages demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "la cause, côté Xtream : rien n’est lu pour une liste neuve"
    },
    {
-    "id": "sondes-legeres-98-7",
+    "id": "guide-liste-neuve-7",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "gestures-f6/measure-suite-4 demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "ce que ce PC sait, lu puis perdu"
    },
    {
-    "id": "sondes-legeres-98-8",
+    "id": "guide-liste-neuve-8",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "gestures-f6/measure-suite-5 demande de nouveau la place de chaque élément à son arrivée"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "les émissions d’un autre compte montrées"
    },
    {
-    "id": "sondes-legeres-98-9",
+    "id": "guide-liste-neuve-9",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "gestures-f4/gestes-fiche/measure-fiches demande de nouveau la place de chaque élément à son arrivée"
-   },
-   {
-    "id": "sondes-legeres-98-10",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-gestes écoute la page avant sa réponse"
-   },
-   {
-    "id": "sondes-legeres-98-11",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "measure-listes écoute la page avant sa réponse"
-   },
-   {
-    "id": "sondes-legeres-98-12",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "gestures-f4/gestes-fiche/measure-fiches écoute la page avant sa réponse"
-   },
-   {
-    "id": "sondes-legeres-98-13",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "un changement tardif oublié"
-   },
-   {
-    "id": "sondes-legeres-98-14",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "la mise en page d’un changement tardif oubliée"
-   },
-   {
-    "id": "sondes-legeres-98-15",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "un changement hors de l’écran compté"
-   },
-   {
-    "id": "sondes-legeres-98-16",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "le texte déplacé du petit mot compte dans les listes"
-   },
-   {
-    "id": "sondes-legeres-98-17",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "il compte dans les gestes"
-   },
-   {
-    "id": "sondes-legeres-98-18",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "dans les listes, plus rien ne compte, même hors du petit mot"
-   },
-   {
-    "id": "sondes-legeres-98-19",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "la cale rendue par la grille compte dans les listes"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "ce qui est déjà su, relu"
    }
   ],
   "formes": [
-   "tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs",
-   "tools/aurora-speed/gestures-f6/measure-suite-4.cjs",
-   "tools/aurora-speed/gestures-f6/measure-suite-5.cjs",
-   "tools/aurora-speed/measure-chaine.cjs",
-   "tools/aurora-speed/measure-direct-guide.cjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/measure-listes.cjs",
-   "tools/aurora-speed/measure-m3u.cjs",
-   "tools/aurora-speed/measure-pages.cjs"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts"
   ]
  }
 }
