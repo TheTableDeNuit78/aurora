@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+index 93c7d47..cf4a17e 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+@@ -44,7 +44,7 @@ export function injectLiveList(
+     const guided = computed(() => {
+         let count = 0;
+         for (const row of root() as unknown as readonly LiveLineRow[])
+-            if (liveGuideIdOf(row) || live.lines.guideLenderOf(row)) count++;
++            if (liveGuideIdOf(row)) count++;
+         return count;
+     });
+     const ahead = [itemCounts, () => accountCountriesApart(root()), guided];

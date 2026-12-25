@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+index 93c7d47..9f50a39 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+@@ -41,7 +41,7 @@ export function injectLiveList(
+     // Never `shownTitles` here: it reads which page is open, so a list made
+     // ahead from Films was made as one of Films, and again for Direct.
+     const root = live.shown(sources.inProviderOrder);
+-    const guided = computed(() => {
++    const guided = ((read: () => number) => read as Signal<number>)(() => {
+         let count = 0;
+         for (const row of root() as unknown as readonly LiveLineRow[])
+             if (liveGuideIdOf(row) || live.lines.guideLenderOf(row)) count++;

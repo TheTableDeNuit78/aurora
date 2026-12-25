@@ -1,0 +1,281 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+index 93c7d476..f1a335d9 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-list.ts
+@@ -1,7 +1,5 @@
+ import { computed, effect, type Signal, untracked } from '@angular/core';
+ import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
+-import { liveGuideIdOf } from '../../live-twin-channels.util';
+-import type { LiveLineRow } from '../../live-version-lines.util';
+ import { channelNamesAreRead, whenIdle } from '../../streaming-platforms.util';
+ import type { injectLiveLines } from './with-selection-live-lines.util';
+ import type { XtreamSelectionItem } from './with-selection.models';
+@@ -12,8 +10,6 @@ export interface LiveList {
+     readonly itemCounts: Signal<Map<number, number>>;
+     /** The whole account in the provider's order, a line per channel. */
+     readonly root: Signal<XtreamSelectionItem[]>;
+-    /** How many of its lines have a guide, their own or a sister's. */
+-    readonly guided: Signal<number>;
+ }
+ 
+ /**
+@@ -21,10 +17,8 @@ export interface LiveList {
+  * count and the names a country tells apart took 10 ms of its first opening,
+  * for Hugo's 21 735 channels. Both are worked out in idle moments of their
+  * own, once every name of the list is read there (`readChannelNamesAhead`);
+- * opened before that, Direct works them out itself, as before. The header's
+- * « avec programme » goes with them, and is counted once for each list: the
+- * page counted every channel again each time it opened. `live` makes its
+- * lines. Call it in an injection context.
++ * opened before that, Direct works them out itself, as before. `live` makes
++ * its lines. Call it in an injection context.
+  */
+ export function injectLiveList(
+     live: ReturnType<typeof injectLiveLines>,
+@@ -41,13 +35,7 @@ export function injectLiveList(
+     // Never `shownTitles` here: it reads which page is open, so a list made
+     // ahead from Films was made as one of Films, and again for Direct.
+     const root = live.shown(sources.inProviderOrder);
+-    const guided = computed(() => {
+-        let count = 0;
+-        for (const row of root() as unknown as readonly LiveLineRow[])
+-            if (liveGuideIdOf(row) || live.lines.guideLenderOf(row)) count++;
+-        return count;
+-    });
+-    const ahead = [itemCounts, () => accountCountriesApart(root()), guided];
++    const ahead = [itemCounts, () => accountCountriesApart(root())];
+     effect(() => {
+         const streams = sources.streams();
+         if (!channelNamesAreRead(streams)) return;
+@@ -58,5 +46,5 @@ export function injectLiveList(
+             });
+         }
+     });
+-    return { itemCounts, root, guided };
++    return { itemCounts, root };
+ }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+index 928b0c9c..7c2807f3 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts
+@@ -125,29 +125,19 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)',
+         };
+         let idleQueue: Idle[];
+         let reads: number;
+-        /**
+-         * A category read again is its count made again; a guide's id, the
+-         * header's « avec programme ». Only « CANAL+ 4K » (8) has one: its
+-         * line, or the line of its HD (9), which it lends it to.
+-         */
++        /** A category read again is its count made again. */
+         const watched = () =>
+             channels.map((row) => {
+-                const read = (value: string | null) => ({
++                const read = (key: 'title' | 'category_id') => ({
+                     enumerable: true,
+                     get: () => {
+                         reads += 1;
+-                        return value;
++                        return row[key];
+                     },
+                 });
+                 return Object.defineProperties(
+                     { ...row },
+-                    {
+-                        title: read(row.title),
+-                        category_id: read(row.category_id),
+-                        epg_channel_id: read(
+-                            row.xtream_id === 8 ? 'Canal.fr' : null
+-                        ),
+-                    }
++                    { title: read('title'), category_id: read('category_id') }
+                 );
+             });
+         const runIdle = () => {
+@@ -162,7 +152,6 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)',
+                 root: ids(root),
+                 counts: [...store.getCategoryItemCounts()],
+                 apart: [...accountCountriesApart(root)],
+-                guided: store.liveGuideCount(),
+             };
+         };
+ 
+@@ -179,23 +168,15 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)',
+             patchState(store, { liveStreams: watched() });
+             const cold = open();
+             expect(reads).toBeGreaterThan(0);
+-            expect(cold.guided).toBe(1);
+-            // Direct left for Films, then opened again: nothing is counted anew
+-            // (5-DIRECT-EN-TETE-RECOMPTE-F5).
+-            store.setSelectedContentType('vod');
+-            reads = 0;
+-            expect(open()).toEqual(cold);
+-            expect(reads).toBe(0);
+ 
+             store.setSelectedContentType('vod');
+             patchState(store, { liveStreams: watched() });
+             readChannelNamesAhead(store.liveStreams());
+             TestBed.tick();
+             runIdle();
+-            // The names are read: the counts, the countries and the guides
+-            // come next.
++            // The names are read: the counts and the countries come next.
+             TestBed.tick();
+-            expect(idleQueue).toHaveLength(3);
++            expect(idleQueue).toHaveLength(2);
+             runIdle();
+             reads = 0;
+             expect(open()).toEqual(cold);
+@@ -207,7 +188,7 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)',
+             readChannelNamesAhead(store.liveStreams());
+             runIdle();
+             TestBed.tick();
+-            expect(idleQueue).toHaveLength(3);
++            expect(idleQueue).toHaveLength(2);
+             patchState(store, { liveStreams: watched() });
+             reads = 0;
+             runIdle();
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+index 8742c41f..e95a0fb9 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts
+@@ -342,9 +342,6 @@ export function withSelection() {
+                         : []
+                 ),
+ 
+-                /** Its channels with a guide: the header's « avec programme ». */
+-                liveGuideCount: liveList.guided,
+-
+                 /** Direct's lines, a channel each, and their menus (idea 44). */
+                 liveLines: computed(() => live.lines),
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
+index 255849da..816d56ae 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-versions.ts
+@@ -52,6 +52,17 @@ export function injectLiveChannelVersions(
+             favorites.toggle(
+                 store.liveLines().starredOf(asLine(item)) as unknown as GridRow
+             ),
++        /**
++         * The channels the header counts « avec le guide »: a line without
++         * one shows its sister's.
++         */
++        guided: <T extends object>(rows: readonly T[]): readonly T[] => {
++            const lines = store.liveLines();
++            if (!lines.oneLine()) return rows;
++            return rows.map(
++                (row) => (lines.guideLenderOf(asLine(row)) as T | null) ?? row
++            );
++        },
+         choose: (row: LiveLineRow) => versions.choose(row),
+         /**
+          * The version the player's « Version » picked on `line`. Its list has
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
+index c5b6d060..e0eed2eb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts
+@@ -75,7 +75,6 @@ describe('Xtream live auto-open playback queue', () => {
+         setLiveSortMode: jest.fn(),
+         // C63 A: the whole account, for the header.
+         liveRootContent: jest.fn((): unknown[] => []),
+-        liveGuideCount: jest.fn(() => 0),
+         liveVersionRows: visibleItems,
+         liveLines: () => eachRowItsLine(),
+         setSelectedItem: jest.fn((item: XtreamLiveChannelItem) =>
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+index ea3516d1..3f687826 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+@@ -119,7 +119,6 @@ export function setupLiveStreamLayoutNativeFixture() {
+         setLiveSortMode: jest.fn(),
+         // C63 A: the whole account, for the header.
+         liveRootContent: jest.fn((): unknown[] => []),
+-        liveGuideCount: jest.fn(() => 0),
+         liveVersionRows: (): unknown[] =>
+             xtreamStore.selectItemsFromSelectedCategory(),
+         liveLines: jest.fn(() => eachRowItsLine()),
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 4b0dd314..201d59c9 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -321,8 +321,7 @@
+                             "
+                         >
+                             <app-live-page-header
+-                                [channels]="liveRootChannels()"
+-                                [guideCount]="liveGuideCount()"
++                                [channels]="liveHeaderChannels()"
+                                 [favorites]="liveFavoriteCount()"
+                             />
+                         </div>
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts
+index 29472148..38dbbcce 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts
+@@ -104,7 +104,6 @@ describe('LiveStreamLayoutComponent', () => {
+         setLiveSortMode: jest.fn(),
+         // C63 A: the whole account, for the header.
+         liveRootContent: jest.fn((): unknown[] => []),
+-        liveGuideCount: jest.fn(() => 0),
+         liveVersionRows: (): unknown[] =>
+             xtreamStore.selectItemsFromSelectedCategory(),
+         liveLines: jest.fn(() => eachRowItsLine()),
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 20ebaa7c..866fe466 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -506,8 +506,9 @@ export class LiveStreamLayoutComponent
+         () =>
+             this.xtreamStore.liveRootContent() as readonly LivePageHeaderChannel[]
+     );
+-    /** Those with a guide, counted once for each list by the store. */
+-    readonly liveGuideCount = this.xtreamStore.liveGuideCount;
++    readonly liveHeaderChannels = computed(() =>
++        this.channelVersions.guided(this.liveRootChannels())
++    );
+     /** Each channel's category, for the tiles' « 4K » (27 Nov 2026). */
+     readonly liveCategoryNames = createXtreamLiveCategoryNames(
+         this.xtreamStore
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+index cc7999eb..7f4debda 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts
+@@ -205,6 +205,8 @@ describe('Direct plays the version that plays, for a channel that just failed',
+         knownToFail(hd.xtream_id);
+         knownToPlay(fhd.xtream_id);
+         const { component } = open([fhd, hd, tf1]);
++        // The header counts the guide its line shows, lent by the HD.
++        expect(component.liveHeaderChannels()).toEqual([hd, hd, tf1]);
+ 
+         component.chooseLiveVersion({ line: fhd, row: hd });
+         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+index 4fd4a7a1..414a6989 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts
+@@ -123,7 +123,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+         setLiveSortMode: jest.fn(),
+         // C63 A: the whole account, for the header.
+         liveRootContent: jest.fn((): unknown[] => []),
+-        liveGuideCount: jest.fn(() => 0),
+         liveVersionRows: (): unknown[] =>
+             xtreamStore.selectItemsFromSelectedCategory(),
+         liveLines: jest.fn(() => eachRowItsLine()),
+@@ -531,7 +530,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+     // the header over the whole account, the bar, the grid of its tiles.
+     it('keeps the header, the bar and the tiles in a category until a channel plays', () => {
+         xtreamStore.liveRootContent.mockReturnValue([{}, {}, {}]);
+-        xtreamStore.liveGuideCount.mockReturnValue(2);
+         xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([{}]);
+         fixture.detectChanges();
+ 
+@@ -540,8 +538,6 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
+             By.css('app-live-page-header')
+         );
+         expect(header.componentInstance.channels()).toHaveLength(3);
+-        // The store counts them, not the page (5-DIRECT-EN-TETE-RECOMPTE-F5).
+-        expect(header.componentInstance.guideCount()).toBe(2);
+         const bar = fixture.debugElement.query(
+             By.css('app-live-showcase-toolbar')
+         );
