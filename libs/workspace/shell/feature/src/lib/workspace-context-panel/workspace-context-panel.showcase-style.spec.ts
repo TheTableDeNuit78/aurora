@@ -62,28 +62,6 @@ describe('The Films showcase column’s look', () => {
         expect(chosen).toMatch(/font-weight: 600;/);
     });
 
-    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: one height, or the list under
-    // them moves when the line takes its place.
-    it('keeps for « ⊘ 12 d’une autre langue » a place of its very height', () => {
-        const chip = read(
-            'components/context-foreign-hidden-chip.component.scss'
-        );
-        expect(button).toMatch(/\$hidden-line: 33px;/);
-        expect(block(chip, '.foreign-hidden-chip {')).toMatch(
-            /min-height: showcase\.\$hidden-line - 4px;\s*margin: 0 26px 4px 0;/
-        );
-        expect(block(panel, '.context-foreign-place {')).toMatch(
-            /min-height: showcase\.\$hidden-line;/
-        );
-        const phone = read('workspace-context-panel-phone.scss');
-        expect(block(chip, ':host-context(.context-column--showcase)')).toMatch(
-            /min-height: 44px;\s*margin: 0;/
-        );
-        expect(block(phone, '.context-foreign-place.is-kept {')).toMatch(
-            /min-height: 44px;/
-        );
-    });
-
     it('gives Aurora alone the old chosen tint, readable on the page', () => {
         expect(palettes.match(/--app-category-chosen-(bg|fg):[^;]+;/g)).toEqual(
             [

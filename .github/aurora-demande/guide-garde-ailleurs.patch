@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index b6773d8..ab4ea8a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -77,7 +77,7 @@ export class XtreamLiveGuideService {
+      * behind the mini player, where each page opened would have it work again.
+      */
+     readonly keptFor = computed(() =>
+-        this.available() && this.source.isLive()
++        this.available()
+             ? (this.playlistId() ?? null)
+             : null
+     );

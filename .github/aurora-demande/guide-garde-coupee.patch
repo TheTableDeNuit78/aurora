@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 0289623..98339c0 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -165,7 +165,6 @@ export class EpgGuideProgramsService {
+         this.cancelProgramRequests();
+         // The host stopped reading before the guide knew: some rows may have
+         // failed for it already.
+-        this.rows.interrupt();
+     }
+ 
+     resume(): void {
