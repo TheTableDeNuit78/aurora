@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+index 33d86d3..2319492 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -219,7 +219,7 @@ export function injectFirstImageDrawn(): Signal<boolean> {
+         // it, once it is.
+         afterNextRender(() => {
+             frame = view.requestAnimationFrame(() => {
+-                timer = view.setTimeout(() => drawn.set(true));
++                drawn.set(true);
+             });
+         });
+         inject(DestroyRef).onDestroy(() => {

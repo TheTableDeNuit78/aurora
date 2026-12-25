@@ -4,7 +4,6 @@ import {
     HLS_LIVE_FIRST_PIECE,
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
-import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
 import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import { PausedCut } from '../web-video-support/paused-cut';
@@ -27,13 +26,11 @@ export class HtmlVideoHls {
 
     /**
      * What both live engines ask of the player is the same; `handover` hands
-     * the worker that cuts a channel up to the next channel, `ahead` a
-     * channel's list asked as the button went down on it.
+     * the worker that cuts a channel up to the next channel.
      */
     constructor(
         private readonly config: HtmlVideoMpegTsConfig,
-        private readonly handover: HlsWorkerHandover,
-        private readonly ahead: HlsListAhead
+        private readonly handover: HlsWorkerHandover
     ) {}
 
     /**
@@ -43,15 +40,8 @@ export class HtmlVideoHls {
     start(url: string, beforeLoad: (hls: Hls) => void): void {
         const isLive = this.config.isLive();
         const hls = this.handover.start(
-            isLive
-                ? {
-                      ...HLS_LIVE_HELD,
-                      ...HLS_LIVE_FIRST_PIECE,
-                      pLoader: this.ahead.loader(),
-                  }
-                : {}
+            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
         );
-        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
         this.player = hls;
         this.recovery = new HlsFatalRecovery(hls, {
             url,
@@ -81,7 +71,6 @@ export class HtmlVideoHls {
     stop(): void {
         this.recovery?.dispose();
         this.recovery = null;
-        this.ahead.stopped(this);
         const hls = this.player;
         this.player = null;
         if (hls) this.handover.leave(hls);

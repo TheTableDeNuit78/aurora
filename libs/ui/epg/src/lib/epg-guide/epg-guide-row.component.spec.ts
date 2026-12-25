@@ -129,8 +129,6 @@ describe('EpgGuideRowComponent', () => {
         const channel = fixture.nativeElement.querySelector(
             '.epg-guide-row__channel'
         ) as HTMLElement;
-        // What Direct reads as the button goes down (`askListAhead`).
-        expect(channel.dataset['liveChannel']).toBe(CHANNEL.id);
         const click = (detail: number) =>
             channel.dispatchEvent(
                 new MouseEvent('click', { detail, bubbles: true })
