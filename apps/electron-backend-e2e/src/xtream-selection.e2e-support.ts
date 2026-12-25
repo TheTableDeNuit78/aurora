@@ -47,7 +47,6 @@ export async function leaveMoviesUnfinished(page: Page, playlistId: string) {
 /** Observe real main-process API requests without recording credentials. */
 export async function recordCatalogRequests() {
     const actions: string[] = [];
-    const answered: string[] = [];
     const userAgents = new Map<string, string>();
     const responses = new Map<string, unknown>();
     let heldAction: string | null = null;
@@ -82,20 +81,12 @@ export async function recordCatalogRequests() {
                 response.end(JSON.stringify(responses.get(action)));
                 return;
             }
-            const began = Date.now();
             const upstream = await fetch(url);
             response.writeHead(upstream.status, {
                 'Content-Type': 'application/json',
             });
-            const body = await upstream.text();
-            answered.push(
-                `${action} ${upstream.status} ${body.length} o ${Date.now() - began} ms`
-            );
-            response.end(body);
-        } catch (error) {
-            answered.push(
-                `RATÉ ${request.url?.replace(/^.*action=/, '')} ${String((error as Error).cause ?? error).slice(0, 160)}`
-            );
+            response.end(await upstream.text());
+        } catch {
             response.writeHead(502).end();
         }
     });
@@ -107,7 +98,6 @@ export async function recordCatalogRequests() {
         throw new Error('No local mock port');
     return {
         actions,
-        answered,
         userAgents,
         respond(action: string, body: unknown) {
             responses.set(action, body);
