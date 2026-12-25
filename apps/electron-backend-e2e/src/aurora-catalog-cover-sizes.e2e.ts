@@ -508,6 +508,10 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             ).gridTemplateColumns.split(' ').length
                     );
                 const drawn = await columns();
+                const columnWidth = () =>
+                    column.evaluate((el) =>
+                        Number.parseFloat(getComputedStyle(el).width)
+                    );
                 // Then 160px, where a column of cards goes, and comes back.
                 for (const [way, width, photo] of [
                     [by, 260 + by, 'colonne-tiree'],
@@ -588,13 +592,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                         )
                     ).toEqual(['BODY', 'col-resize']);
                     await page.mouse.up();
-                    await expect
-                        .poll(() =>
-                            column.evaluate((el) =>
-                                Number.parseFloat(getComputedStyle(el).width)
-                            )
-                        )
-                        .toBe(width);
+                    await expect.poll(columnWidth).toBe(width);
                     // Read once the column is let go, the cards are drawn; the
                     // rows far from the screen come back at rest.
                     await page.evaluate(
@@ -661,19 +659,46 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 );
                 await page.mouse.move(x, y);
                 await page.mouse.down();
-                await page.mouse.move(x + 160, y, { steps: 10 });
+                await page.mouse.move(x + 100, y, { steps: 10 });
                 await frames(page);
+                /** The two frames that follow, before any slide could end. */
+                const widthsAfter = (clientX: number, ...types: string[]) =>
+                    column.evaluate(
+                        async (el, mouse) => {
+                            for (const type of mouse.types) {
+                                document.dispatchEvent(
+                                    new MouseEvent(type, {
+                                        clientX: mouse.clientX,
+                                        bubbles: true,
+                                    })
+                                );
+                            }
+                            const seen: string[] = [];
+                            while (seen.length < 2) {
+                                await new Promise(requestAnimationFrame);
+                                seen.push(getComputedStyle(el).width);
+                            }
+                            return seen;
+                        },
+                        { clientX, types }
+                    );
+                // Under the mouse, not sliding behind it: the grid went on
+                // changing once the column was let go.
+                expect(
+                    await widthsAfter(x + 130, 'mousemove'),
+                    'held: the column, frame after frame'
+                ).toEqual(['390px', '390px']);
+                // Let go as it moves, the last move and the release in one
+                // frame: there at once too.
+                expect(
+                    await widthsAfter(x + 160, 'mousemove', 'mouseup'),
+                    'let go as it moves: the column, frame after frame'
+                ).toEqual(['420px', '420px']);
                 await page.mouse.up();
                 await expect.poll(columns).toBeLessThan(drawn);
                 await allThere();
                 await page.mouse.dblclick(x + 160, y);
-                await expect
-                    .poll(() =>
-                        column.evaluate((el) =>
-                            Number.parseFloat(getComputedStyle(el).width)
-                        )
-                    )
-                    .toBe(260);
+                await expect.poll(columnWidth).toBe(260);
                 await expect.poll(columns).toBe(drawn);
                 await frames(page);
                 await page.screenshot({
@@ -685,6 +710,13 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                         message: 'the double-click on the handle',
                     })
                     .toMatchObject({ inTopRow: true, lineUnderHeader: true });
+                // The header lost a row on the way: the title did not follow.
+                expect(
+                    Math.abs(
+                        (await titleAtTop(grid, anchor.key)).top - before.top
+                    ),
+                    'the double-click: px the title is from its place'
+                ).toBeLessThanOrEqual(2);
             });
 
             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in

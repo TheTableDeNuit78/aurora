@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslateModule } from '@ngx-translate/core';
 import { ChannelContextMenuComponent } from './channel-context-menu.component';
 
@@ -53,6 +54,7 @@ describe('ChannelContextMenuComponent', () => {
     afterEach(() => {
         fixture?.componentInstance.close();
         fixture?.detectChanges();
+        jest.restoreAllMocks();
     });
 
     it('opens at the pointer with the rows in one order and Remove as a danger row after a divider', async () => {
@@ -95,6 +97,11 @@ describe('ChannelContextMenuComponent', () => {
             'delete WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
         ]);
         expect(panel()?.querySelector('mat-divider')).toBeNull();
+
+        // « Masquer cette chaîne » alone over it is enough (C704 A).
+        fixture.componentRef.setInput('showHide', true);
+        fixture.detectChanges();
+        expect(panel()?.querySelector('mat-divider')).not.toBeNull();
     });
 
     it('offers the playlist row for a playlist saved without a name', async () => {
@@ -118,6 +125,37 @@ describe('ChannelContextMenuComponent', () => {
         expect(anchor.style.left).toBe('300px');
         expect(anchor.style.top).toBe('400px');
         expect(panel()).not.toBeNull();
+    });
+
+    // C83 B: each edge, and the margins, are held by the card's menu
+    // (`catalog-card-menu.component.spec.ts`), on the same code.
+    it('stays at the pointer in the corner of the window, slid up and left just enough', async () => {
+        const [x, y] = [window.innerWidth - 30, window.innerHeight - 20];
+        const native = Element.prototype.getBoundingClientRect;
+        // Where Material puts it there: before and above the pointer.
+        jest.spyOn(
+            Element.prototype,
+            'getBoundingClientRect'
+        ).mockImplementation(function (this: Element) {
+            return this.classList.contains('cdk-overlay-pane')
+                ? new DOMRect(x - 230, y - 64, 230, 64)
+                : native.call(this);
+        });
+        const placedAgain = jest.spyOn(
+            MatMenuTrigger.prototype,
+            'updatePosition'
+        );
+        render({ showHide: true });
+        await openAt(x, y);
+
+        const anchor = fixture.nativeElement.querySelector(
+            '.channel-context-menu-anchor'
+        ) as HTMLElement;
+        expect([anchor.style.left, anchor.style.top]).toEqual([
+            `${window.innerWidth - 20}px`,
+            `${window.innerHeight - 4}px`,
+        ]);
+        expect(placedAgain).toHaveBeenCalledTimes(1);
     });
 
     it('reports each row to the host', async () => {

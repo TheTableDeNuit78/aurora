@@ -1872,7 +1872,10 @@
             "ALL_MISSING": "Tes dossiers sont introuvables. Rebranche ton disque, puis touche « Rescanner ».",
             "FAILED": "Aurora n’a pas pu lire tes dossiers.",
             "PHONE_EMPTY": "Rien à regarder ici pour l’instant. Sur ton PC, ouvre Téléchargements, « Mes fichiers », et ajoute un dossier.",
-            "SEEN_SERIES": "Tu as vu cette série"
+            "SEEN_SERIES": "Tu as vu cette série",
+            "SAGAS": "Sagas",
+            "SAGAS_SORTING": "Aurora range tes films par saga…",
+            "SAGAS_NONE": "Aucun de tes films ne fait partie d’une saga à compléter."
         },
         "OFFLINE": "Hors ligne",
         "ON_PC": "Sur ton PC",

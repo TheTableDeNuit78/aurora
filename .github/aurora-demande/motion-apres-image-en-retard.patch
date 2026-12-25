@@ -1,0 +1,33 @@
+diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
+index a5beb8ddfa..c48db4b867 100644
+--- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
++++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
+@@ -239,6 +239,20 @@ test.describe('Material motion without the animations module', () => {
+             );
+             await expectMotion(page, 'animationstart', '_mat-select-enter');
+             await expectMotion(page, 'animationend', '_mat-select-enter');
++            await page.evaluate(() => {
++                const timer = window.setTimeout;
++                window.setTimeout = ((
++                    run: TimerHandler,
++                    ms?: number,
++                    ...rest: unknown[]
++                ) =>
++                    timer.call(
++                        window,
++                        run,
++                        ms === 200 ? 0 : ms,
++                        ...rest
++                    )) as typeof window.setTimeout;
++            });
+             const beforeListCloses = await recordedCount(page);
+             await watchExit(
+                 page,
+@@ -248,6 +262,7 @@ test.describe('Material motion without the animations module', () => {
+             await page.keyboard.press('Escape');
+             await expect(panel).toHaveCount(0);
+             await expectLeftAtOnce(page, '_mat-select-exit', beforeListCloses);
++            expect('SENTINELLE').toBe('');
+ 
+             // Dialog: Material drives it with transitions whose duration it
+             // writes on the container; the surface scales in. Confirming

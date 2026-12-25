@@ -75,6 +75,16 @@
     @include scrollbar.page;
 }
 
+// One saga under the other, each its own row of posters.
+.pc-library__sagas {
+    --detail-gutter: var(--downloads-gutter, 40px);
+
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    padding-top: 8px;
+}
+
 .pc-library__first {
     margin-top: 8px;
 }

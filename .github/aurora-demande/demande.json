@@ -1,627 +1,74 @@
 {
- "source": "308e14bc31708d4776e99a581ce1ae4605c686d7",
+ "source": "16e2ce81ebdd0e2d6786443977234610673c58b7",
  "lots": [
   "commit",
-  "fausses-lot.cjs",
-  "lies.json"
+  "jest.json",
+  "ecran.json"
  ],
- "base": "7ddd4c527546454adc3b7e5d1692a1105df9157a",
+ "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "motion-avant-image-en-retard",
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "LA CAUSE : l'essai d'avant, l'image suivante arrive après le minuteur de 200 ms de Material",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+    "de": 84,
+    "a": 99
+   }
+  },
+  {
+   "id": "motion-apres-image-en-retard",
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "LE REMÈDE : l'essai corrigé, le même retard, va jusqu'à sa sentinelle",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+    "de": 265,
+    "a": 266
+   }
+  },
+  {
+   "id": "motion-sans-regle",
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la règle « 0s » ôtée de l'app : un menu et une liste fermés restent 100 ms",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+    "de": 146,
+    "a": 151
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/app.config.spec.ts",
-   "apps/web/src/app/app.routes.spec.ts",
-   "apps/web/src/app/early-theme.spec.ts",
-   "apps/web/src/app/escape-past-tooltips.spec.ts",
-   "apps/web/src/app/firebase-applied-refresh.spec.ts",
-   "apps/web/src/app/firebase-restore-reload.spec.ts",
-   "apps/web/src/app/forget-muted-titles.spec.ts",
-   "apps/web/src/app/global-collection-ahead.spec.ts",
-   "apps/web/src/app/global-collection-route.component.spec.ts",
-   "apps/web/src/app/hosted-tmdb.spec.ts",
-   "apps/web/src/app/mini-player-route-reuse.spec.ts",
-   "apps/web/src/app/phone-download-pause.spec.ts",
-   "apps/web/src/app/removed-intro-skip.spec.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing-phone.spec.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing.component.spec.ts",
-   "apps/web/src/app/search-before-typing/search-before-typing.model.spec.ts",
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.service.spec.ts",
-   "apps/web/src/app/services/activity-disable-transition.spec.ts",
-   "apps/web/src/app/services/activity-sync-preservation.spec.ts",
-   "apps/web/src/app/services/activity-sync-runtime.spec.ts",
-   "apps/web/src/app/services/favorites-opt-out.spec.ts",
-   "apps/web/src/app/services/favorites-reconnect.spec.ts",
-   "apps/web/src/app/services/favorites-runtime-client.spec.ts",
-   "apps/web/src/app/services/favorites-sync-runtime.spec.ts",
-   "apps/web/src/app/services/favorites-xtream-receiver.spec.ts",
-   "apps/web/src/app/services/history-adapters.spec.ts",
-   "apps/web/src/app/services/history-runtime-owner.spec.ts",
-   "apps/web/src/app/services/history-sync-runtime.spec.ts",
-   "apps/web/src/app/services/playback-cut-report.spec.ts",
-   "apps/web/src/app/services/portal-playback-positions.service.spec.ts",
-   "apps/web/src/app/services/pwa-xtream-cancellation.spec.ts",
-   "apps/web/src/app/services/source-proxy.spec.ts",
-   "apps/web/src/app/services/workspace-shell-actions.service.spec.ts",
-   "apps/web/src/app/settings/backup-file-import.spec.ts",
-   "apps/web/src/app/settings/french-only-switch-phone.spec.ts",
-   "apps/web/src/app/settings/settings-activity-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-backup-download-folder.spec.ts",
-   "apps/web/src/app/settings/settings-backup.facade.spec.ts",
-   "apps/web/src/app/settings/settings-change-tracking.spec.ts",
-   "apps/web/src/app/settings/settings-epg.facade.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-conflicts.spec.ts",
-   "apps/web/src/app/settings/settings-favorites-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch-phone.spec.ts",
-   "apps/web/src/app/settings/settings-french-switch.spec.ts",
-   "apps/web/src/app/settings/settings-general-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
-   "apps/web/src/app/settings/settings-history-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-phone-code.component.spec.ts",
-   "apps/web/src/app/settings/settings-overview-cards.component.spec.ts",
-   "apps/web/src/app/settings/settings-page-head-phone.spec.ts",
-   "apps/web/src/app/settings/settings-page-head.component.spec.ts",
-   "apps/web/src/app/settings/settings-playlist-reset.facade.spec.ts",
-   "apps/web/src/app/settings/settings-search-hint.spec.ts",
-   "apps/web/src/app/settings/settings-search-registry.spec.ts",
-   "apps/web/src/app/settings/settings-search-results.component.spec.ts",
-   "apps/web/src/app/settings/settings-search.facade.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.code.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.component.spec.ts",
-   "apps/web/src/app/settings/settings-server-section.phone.spec.ts",
-   "apps/web/src/app/settings/settings-sync-blocks.spec.ts",
-   "apps/web/src/app/settings/settings.component.form.spec.ts",
-   "apps/web/src/app/settings/settings.component.search.spec.ts",
-   "apps/web/src/app/settings/settings.component.spec.ts",
-   "apps/web/src/app/settings/settings.component.storage-failure.spec.ts",
-   "apps/web/src/app/sound-tracks-reading-runtime.spec.ts",
-   "apps/web/src/app/xtream-daily-update-6h.spec.ts",
-   "apps/web/src/app/xtream-daily-update-in-use.spec.ts",
-   "apps/web/src/app/xtream-daily-update-runtime.spec.ts",
-   "apps/web/src/app/xtream-daily-update.spec.ts",
-   "apps/web/src/app/xtream-first-import-runtime.spec.ts",
-   "apps/web/src/app/xtream-new-titles-flow.spec.ts",
-   "apps/web/src/app/xtream-update-period.spec.ts",
-   "apps/web/src/app/xtream-waited-arrivals.spec.ts",
-   "apps/web/src/pin-base-href.spec.ts",
-   "apps/web/src/player-loading-rollback.spec.ts",
-   "apps/web/src/qr-pairing.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/live-tiles/m3u-live-tiles.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/fullscreen-channel-list/m3u-fullscreen-channel-list.component.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-catchup-timeline.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-guide-gating.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-movie-gate.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-recent-history.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-sidebar.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.fullscreen-panel.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-memory.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/history-archive-notification.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.drm.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.epg-offset.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-collection-hearts.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-identity.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-order.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-favorites-source-capability.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/catalog-hidden-toast/catalog-hidden-toast.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/global-favorites-list/global-favorites-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-clear-action.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-detail-loading.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-screen.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.favorites-all.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.page-search.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.reload-feedback.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions-prefetch.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-suggestions.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-history-actions.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-selection.epg.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab-sheet.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.channels-for-list.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.fullscreen-panel.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.open-in-playlist.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-feature.routes.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout-sheet.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.epg-races.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.favorites-ack.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.panel-search.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.playback-session-key.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-search/stalker-search.screen.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-workspace-back.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-visible-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-sheet-prefetch.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.detail-failure.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full-check.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/account-place-gate.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/place-after-cut.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/account-full/playback-download-pause.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/category-management-dialog/category-management-dialog.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-creator.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-seasons.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.player-title.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.season-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-episode-tv-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-opening-wait.resolver.spec.ts",
-   "libs/portal/xtream/feature/src/lib/sheet-category-names.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/sheet-row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-build-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-category-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.presenter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-hero.subtitles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-menu.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-playback.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-auto-failover.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-caption.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.fallback-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.waiting-name.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-selection.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-watched.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-media-facts.util.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-current-row.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin-writes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-pin.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-races.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host-session.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-host.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-collection-detail.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-content-gate.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-detail-navigation.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-failed-title-check.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-grid-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-hidden-titles.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-merge-duplicates.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.spec.ts",
-   "libs/services/src/lib/xtream-open-catalogs.spec.ts",
-   "libs/shared/epg/src/timeline.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/all-channels-view/all-channels-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-list-container.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/favorites-view/favorites-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/groups-view/groups-view.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/recent-view/recent-view.component.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-hidden-titles.util.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-history-removal.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-portal-live-epg.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-provider-status.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-episodes.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-series-identity.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-upcoming.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-sources.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-catalog-ahead.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-offline-rail.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-portal-live-epg.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-provider-notice.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-french-hidden-notice.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-live-categories-popover/workspace-live-categories-popover.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/aurora-loading-screen/aurora-loading-screen.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/drawer-layout.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-shell-context-sidebar.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-import-overlay/workspace-shell-import-overlay.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/touch-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search-sync.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.settings.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-enter.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.stalker-status.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.touch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.whole-account.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.cover.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell.facade.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-symbol-font.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-facts.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster-phone.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/account-poster.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/pc-catalogue-counts.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-health.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/server-speed.service.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-tmdb-mention.spec.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "masquer-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "hides the channel of a row",
-    "dit": "menu colonne : lignes de la chaîne d’avant"
-   },
-   {
-    "id": "masquer-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts"
-    ],
-    "tombe": "hides the channel of a",
-    "dit": "un faux titre se masque"
-   },
-   {
-    "id": "masquer-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "hides the channel of a row",
-    "dit": "colonne : le menu sans « Masquer » hors du PC"
-   },
-   {
-    "id": "masquer-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts"
-    ],
-    "tombe": "hides the channel of a tile",
-    "dit": "tuile : rien de demandé"
-   },
-   {
-    "id": "masquer-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts"
-    ],
-    "tombe": "hides the channel of a tile",
-    "dit": "tuile : le menu du système par-dessus"
-   },
-   {
-    "id": "masquer-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "hides the channel of a",
-    "dit": "« Annuler » ne rend rien"
-   },
-   {
-    "id": "masquer-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts"
-    ],
-    "tombe": "hides the channel of a tile",
-    "dit": "tuile : le clic droit perdu"
-   },
-   {
-    "id": "masquer-8",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
-    ],
-    "tombe": "lists and searches no channel he hid",
-    "dit": "Guide : les masquées listées"
-   },
-   {
-    "id": "masquer-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
-    ],
-    "tombe": "lists and searches no channel he hid",
-    "dit": "Guide : les masquées cherchées"
-   },
-   {
-    "id": "masquer-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
-    ],
-    "tombe": "lists and searches no channel he hid",
-    "dit": "Guide : la favorite masquée perdue"
-   },
-   {
-    "id": "masquer-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
-    ],
-    "tombe": "skips a channel he hid",
-    "dit": "⏮ ⏭ : une masquée jouée"
-   },
-   {
-    "id": "masquer-12",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
-    ],
-    "tombe": "skips a channel he hid",
-    "dit": "⏮ ⏭ : la place de la masquée qui joue perdue"
-   },
-   {
-    "id": "masquer-13",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
-    ],
-    "tombe": "skips a channel he hid",
-    "dit": "« montrer la chaîne » d’une masquée"
-   },
-   {
-    "id": "masquer-14",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts"
-    ],
-    "tombe": "skips a channel he hid",
-    "dit": "Historique : les masquées dans la file"
-   },
-   {
-    "id": "masquer-15",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "opens on no channel hidden by hand",
-    "dit": "« À la télé » : les masquées restent"
-   },
-   {
-    "id": "masquer-16",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "opens on no channel hidden by hand",
-    "dit": "« À la télé » : parties sans la case cochée"
-   },
-   {
-    "id": "masquer-17",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts"
-    ],
-    "tombe": "leaves the hidden channel that plays its versions",
-    "dit": "masquée qui joue : ses versions perdues"
-   },
-   {
-    "id": "masquer-18",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts"
-    ],
-    "tombe": "hides a channel from Direct with all its versions",
-    "dit": "un autre pays part avec elle"
-   },
-   {
-    "id": "masquer-19",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
-    ],
-    "tombe": "keeps the same channels",
-    "dit": "un film masqué refiltre Direct"
-   },
-   {
-    "id": "masquer-20",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts"
-    ],
-    "tombe": "hides a channel from Direct with all its versions",
-    "dit": "le compte d’une catégorie garde les masquées"
-   },
-   {
-    "id": "masquer-21",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts"
-    ],
-    "tombe": "hides a channel from Direct with all its versions",
-    "dit": "l’en-tête garde les masquées"
-   },
-   {
-    "id": "masquer-22",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts"
-    ],
-    "tombe": "hides a channel with all its versions, listed",
-    "dit": "Réglages : le nom d’une seule version"
-   },
-   {
-    "id": "masquer-23",
-    "specs": [
-     "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts"
-    ],
-    "tombe": "lists the hidden titles",
-    "dit": "Réglages : une chaîne dite « Séries »"
-   },
-   {
-    "id": "masquer-24",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts"
-    ],
-    "tombe": "reports each row to the host",
-    "dit": "le menu ne dit rien au clic"
-   },
-   {
-    "id": "masquer-25",
-    "specs": [
-     "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "pas de trait avant « Retirer de l’historique »"
-   },
-   {
-    "id": "masquer-26",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts"
-    ],
-    "tombe": "hides the card’s title",
-    "dit": "le toast d’un film : « Annuler » mort"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web/src/app/settings/settings-hidden-titles.component.spec.ts",
-   "apps/web/src/app/settings/settings-hidden-titles.component.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.ts",
-   "libs/portal/shared/ui/src/index.ts",
-   "libs/portal/shared/ui/src/lib/components/catalog-hidden-toast/catalog-hidden-toast.component.scss",
-   "libs/portal/shared/ui/src/lib/components/catalog-hidden-toast/catalog-hidden-toast.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/catalog-hidden-toast/catalog-hidden-toast.component.ts",
-   "libs/portal/shared/ui/src/lib/components/catalog-hidden-toast/hidden-title-toast.ts",
-   "libs/portal/xtream/data-access/src/index.ts",
-   "libs/portal/xtream/data-access/src/lib/hidden-channels.util.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-hidden-titles.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-lines.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-order.util.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-hiding.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channels-skipped.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/shown-recommendations.util.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-hidden-titles.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.html",
-   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.spec.ts",
-   "libs/ui/components/src/lib/channel-list-container/channel-context-menu/channel-context-menu.component.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search-entries-general.ts",
-   "libs/workspace/shell/util/src/lib/settings-search/settings-search.service.spec.ts"
+   "apps/electron-backend-e2e/src/material-motion.e2e.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 178,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
 }

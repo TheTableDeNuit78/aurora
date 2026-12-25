@@ -1,4 +1,5 @@
 import { m3uChannels } from './m3u-channels.helpers';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -47,7 +48,13 @@ interface MediaCounters {
 }
 
 test.use({
-    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
+    launchOptions: {
+        args: [
+            '--autoplay-policy=no-user-gesture-required',
+            // 150 by default, a minute of 20 Mb/s: here, twenty `segment`.
+            '--mse-video-buffer-size-limit-mb=6',
+        ],
+    },
     serviceWorkers: 'block',
 });
 
@@ -55,6 +62,26 @@ test.skip(
     ({ browserName }) => browserName !== 'chromium',
     'media assertions target Chromium'
 );
+
+/** As long as `segment`, five times heavier: the fourth no longer fits. */
+function heavySegment() {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const ffmpeg = require('ffmpeg-static') as string;
+    return execFileSync(
+        ffmpeg,
+        [
+            ...['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i'],
+            `testsrc2=size=640x360:rate=25:duration=${SEGMENT_SECONDS},noise=alls=100:allf=t`,
+            ...['-f', 'lavfi', '-i'],
+            `sine=frequency=440:sample_rate=48000:duration=${SEGMENT_SECONDS}`,
+            ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '50'],
+            ...['-pix_fmt', 'yuv420p', '-sc_threshold', '0'],
+            ...['-b:v', '2.2M', '-minrate', '2.2M', '-maxrate', '2.2M'],
+            ...['-bufsize', '2.2M', '-c:a', 'aac', '-f', 'mpegts', 'pipe:1'],
+        ],
+        { maxBuffer: 50e6 }
+    );
+}
 
 /**
  * A live channel: a window of three segments that slides every six seconds,
@@ -74,6 +101,7 @@ async function routeLiveChannel(page: Page) {
         bySession: false,
         sessions: 0,
         frozen: 0,
+        piece: segment as Buffer,
     };
     const startedAt = Date.now();
     await page.route(`${origin}/**`, async (route) => {
@@ -84,7 +112,10 @@ async function routeLiveChannel(page: Page) {
         if (!pathname.endsWith('.m3u8')) {
             // Left open without a byte: neither a refusal nor a cut.
             if (session > 0 && session <= state.frozen) return undefined;
-            return route.fulfill({ contentType: 'video/mp2t', body: segment });
+            return route.fulfill({
+                contentType: 'video/mp2t',
+                body: state.piece,
+            });
         }
         if (state.refuse > 0) {
             state.refuse--;
@@ -186,7 +217,9 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
 test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
     page,
 }, testInfo) => {
-    test.setTimeout(480_000);
+    // 548 s on GitHub with the app's build (25 Dec 2026), too near the 480 this
+    // had: a slow machine was enough. Each wait below keeps its own limit.
+    test.setTimeout(720_000);
     const state = await routeLiveChannel(page);
     const video = await startChannel(page);
     const listUrl = page.url();
@@ -340,7 +373,7 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
 
         // Its engine's thirty tries last over 3 min: only for the pictures.
         if (process.env['CAPTURE_DIR']) {
-            test.setTimeout(600_000);
+            test.setTimeout(1_080_000);
             const stop = page.locator(
                 '[data-test-id="player-reconnecting-stop"]'
             );
@@ -488,6 +521,76 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
         expect((await counters(page)).failurePanelSeen).toBe(false);
         await expect(page.locator(banner)).toHaveCount(0);
         state.bySession = false;
+    });
+
+    // DEFAUT-CHAINE-LOURDE-PAUSE-IMAGE-FIGEE. jest holds its rules; here, a
+    // memory really full, and Chromium, whose sound goes on three seconds over
+    // the last picture before it says that it waits.
+    await test.step('heavy, left in pause until the list dropped what follows all it can hold, it goes to the broadcast without its picture ever stopping', async () => {
+        state.piece = heavySegment();
+        await page.goto(listUrl);
+        const openedAt = Date.now();
+        await m3uChannels(page).first().click();
+        await expect
+            .poll(() => currentTime(video), { timeout: 30_000 })
+            .toBeGreaterThan(1);
+        await video.evaluate((v: HTMLVideoElement) => v.pause());
+        // Its first list starts at 0, and slides a piece at a time; the player
+        // reads it again every six seconds.
+        const dropped = async () =>
+            (Date.now() - openedAt) / 1000 -
+            SEGMENT_SECONDS -
+            (await video.evaluate((v: HTMLVideoElement) => v.buffered.end(0)));
+        await expect
+            .poll(dropped, {
+                message: 'its memory is full, the list goes on without it',
+                timeout: 90_000,
+            })
+            .toBeGreaterThan(SEGMENT_SECONDS + 1);
+
+        const seen = await video.evaluate(
+            (v: HTMLVideoElement) =>
+                new Promise<{ still: number; jump: number }>((resolve) => {
+                    const pictures = () =>
+                        v.getVideoPlaybackQuality().totalVideoFrames;
+                    const from = performance.now();
+                    let [count, place, movedAt] = [
+                        pictures(),
+                        v.currentTime,
+                        from,
+                    ];
+                    let [still, jump, end] = [0, 0, from + 60_000];
+                    const look = setInterval(() => {
+                        const now = performance.now();
+                        if (v.currentTime - place > 2) {
+                            jump = v.currentTime - place;
+                            end = now + 4_000;
+                        }
+                        place = v.currentTime;
+                        still = Math.max(still, now - movedAt);
+                        if (pictures() !== count) movedAt = now;
+                        count = pictures();
+                        if (now < end) return;
+                        clearInterval(look);
+                        resolve({ still, jump });
+                    }, 50);
+                    void v.play();
+                })
+        );
+        await page.screenshot({
+            animations: 'disabled',
+            path: testInfo.outputPath('hls-live-heavy-pause.png'),
+        });
+        const told = JSON.stringify(seen);
+        expect(seen.jump, `it goes to the broadcast: ${told}`).toBeGreaterThan(
+            2
+        );
+        // 3150 ms before (GitHub, 25 Dec 2026).
+        expect(seen.still, `its picture never stops: ${told}`).toBeLessThan(
+            1_500
+        );
+        expect((await counters(page)).failurePanelSeen).toBe(false);
+        state.piece = segment;
     });
 
     await test.step('refused before it ever played, it still shows the failure panel', async () => {

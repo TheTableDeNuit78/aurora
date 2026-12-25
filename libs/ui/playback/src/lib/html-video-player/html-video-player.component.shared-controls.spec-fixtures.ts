@@ -102,6 +102,7 @@ export class MockHls {
     media: HTMLMediaElement | null = null;
     hasEnoughToStart = false;
     liveSyncPosition: number | null = null;
+    latestLevelDetails: { fragmentStart: number } | null = null;
     targetLatency: number | null = null;
 
     constructor(readonly config: unknown = {}) {

@@ -73,6 +73,24 @@ async function launchElectronAppVrai(`;
     return texte.replace(tete, () => neuf);
 }
 
+/** Rien n'a joué, et c'est voulu : tous les essais de ces fichiers sont sautés (leur variable n'est pas là), sans un rouge ni un « pas joué ». */
+export const toutSaute = (c, code) => code === 0 && c.sautes > 0 && !c.verts && !c.rouges && !c.pasJoues;
+
+/**
+ * Le tour à blanc : les deux premiers fichiers qui jouent vraiment. Les fichiers toujours sautés pèsent 0 et vont souvent à la même machine : deux d'entre
+ * eux en tête, et la tranche 7 du run 51852897915 est tombée avant sa mesure. Une vraie panne passe telle quelle.
+ */
+export async function chauffer(fichiers, jouerDeux) {
+    for (let i = 0; i < fichiers.length; i += 2) {
+        try {
+            return await jouerDeux(fichiers.slice(i, i + 2), i / 2 + 1);
+        } catch (e) {
+            if (!e.toutSaute) throw e;
+        }
+    }
+    throw new Error('a blanc : tous les essais de la tranche sont sautés');
+}
+
 /** Les essais qui n'ont pas la même couleur à tous les tours de tous les bras, ou rouges. */
 export function changeants(tours) {
     const bras = [...new Set(tours.map((t) => t.bras))];
@@ -136,7 +154,7 @@ async function tour(tmp, bras, graine, fichiers, titre) {
     console.log(`::group::${titre} (code ${code}, ${mur} s)\n${texte.slice(-200_000)}\n::endgroup::`);
     const detail = existsSync(json) ? lire(JSON.parse(readFileSync(json, 'utf8'))) : {};
     const c = compter(detail);
-    if (!c.verts) throw new Error(`${titre} : aucun essai vert (code ${code}) — ${texte.split('\n').filter((l) => /error/i.test(l)).slice(0, 4).join(' | ').slice(0, 900)}`);
+    if (!c.verts) throw Object.assign(new Error(`${titre} : aucun essai vert (code ${code}) — ${texte.split('\n').filter((l) => /error/i.test(l)).slice(0, 4).join(' | ').slice(0, 900)}`), { toutSaute: toutSaute(c, code) });
     const ms = existsSync(lancements) ? readFileSync(lancements, 'utf8').split('\n').filter(Boolean).map(Number) : [];
     return {
         bras, mur, ...c, detail,
@@ -155,7 +173,7 @@ async function jouer(tranche) {
     const outils = path.join(DOSSIER, 'src/electron-test-fixtures.ts');
     writeFileSync(outils, chronometrer(readFileSync(outils, 'utf8').replaceAll('\r\n', '\n')));
     // un tour à blanc, jeté : le disque et les serveurs froids ne se comptent pas au 1er bras
-    await tour(tmp, 'deux', 1, fichiers.slice(0, 2), 'a blanc');
+    await chauffer(fichiers, (deux, n) => tour(tmp, 'deux', 1, deux, `a blanc ${n}`));
     const tours = [];
     for (const [i, ordre] of plan.entries()) for (const bras of ordre) tours.push({ tour: i + 1, ...(await tour(tmp, bras, i + 1, fichiers, `tour ${i + 1} ${bras}`)) });
     const releve = { n: tranche.n, sorte: tranche.sorte, fichiers: fichiers.length, coeurs: cpus().length, tours: tours.map(({ detail, ...t }) => t), change: changeants(tours) };

@@ -10,7 +10,10 @@ import {
     showFirstPieceAsItComes,
 } from '../web-video-support/hls-live-first-piece';
 import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
-import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+import {
+    HLS_LIVE_HELD,
+    jumpWhatTheListDropped,
+} from '../web-video-support/hls-live-held';
 import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
@@ -51,6 +54,7 @@ export class HtmlVideoHls {
     private recovery: HlsFatalRecovery | null = null;
     private longPause: LongPause | null = null;
     private silence: SilentStream | null = null;
+    private stopJumping: (() => void) | null = null;
 
     /**
      * What both live engines ask of the player is the same; `handover` hands
@@ -104,7 +108,10 @@ export class HtmlVideoHls {
             this.handleError(url, data);
         });
         hls.attachMedia(this.config.video());
-        if (isLive) showFirstPieceAsItComes(hls, this.config.video());
+        if (isLive) {
+            showFirstPieceAsItComes(hls, this.config.video());
+            this.stopJumping = jumpWhatTheListDropped(hls, this.config.video());
+        }
         beforeLoad(hls);
         hls.loadSource(url);
         this.config.play();
@@ -114,6 +121,8 @@ export class HtmlVideoHls {
     stop(): void {
         this.silence?.stop();
         this.silence = null;
+        this.stopJumping?.();
+        this.stopJumping = null;
         this.longPause?.stop();
         this.longPause = null;
         this.recovery?.dispose();
