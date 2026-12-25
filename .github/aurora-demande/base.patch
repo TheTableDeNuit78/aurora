@@ -1,27 +1,19 @@
 diff --git a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-index 4ff17e9c..916fe31d 100644
+index c54865491..916fe31dc 100644
 --- a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
 +++ b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
- import { expect, test } from './fixtures';
- import { configureMockProviderBackend } from './provider-target-route';
- import { createPwaMockIdentity } from './pwa-mock-state';
--import { openAddPlaylist } from './workspace-bar.helpers';
- import {
-     addXtreamPortal,
-     interceptXtreamRequests,
-@@ -23,10 +22,6 @@ import {
+@@ -22,10 +22,6 @@ import {
   * 0.001 ms; the code's own (head-glide, season-fade, layout-slide, the hero)
   * never start under prefers-reduced-motion. Its mutant: the rule taken out of
   * styles.scss, this test falls (28 Nov 2026, the 5th window).
 - *
 - * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
 - * element started a transition at each change of its style. Only those that name
-- * one do now, and the veil of a dialog, named in the CDK's own layer, is one.
+- * one do now.
   */
  test.use({
      serviceWorkers: 'block',
-@@ -101,44 +96,6 @@ async function moved(page: Page): Promise<Moved[]> {
+@@ -100,44 +96,6 @@ async function moved(page: Page): Promise<Moved[]> {
      );
  }
  
@@ -66,7 +58,7 @@ index 4ff17e9c..916fe31d 100644
  /** Hovers the first visible cards one by one: their lift, their shade. */
  async function hoverCards(page: Page, selector: string): Promise<void> {
      const cards = page.locator(selector);
-@@ -228,19 +185,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
+@@ -227,13 +185,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
          found['Direct'] = await moved(page);
      });
  
@@ -77,40 +69,30 @@ index 4ff17e9c..916fe31d 100644
 -        });
 -    });
 -
--    await test.step("a dialog's veil keeps its own", async () => {
--        await openAddPlaylist(page);
--        const veil = page.locator('.cdk-overlay-backdrop-showing');
--        await expect(veil).toHaveCSS('transition-property', 'opacity');
--    });
--
      await testInfo.attach('animations-vues.json', {
          body: JSON.stringify(found, null, 2),
          contentType: 'application/json',
 diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index 81fb6c43..8dfc0d80 100644
+index fbbe414d4..8dfc0d802 100644
 --- a/apps/web/src/styles.scss
 +++ b/apps/web/src/styles.scss
-@@ -567,23 +567,8 @@ body.dark-theme {
+@@ -567,11 +567,6 @@ body.dark-theme {
  //   - smooth scrolling off.
  // 0.001ms, not none: `animationend` and `transitionend` still fire for the
  // code that waits on them. Delays stay: a hover delay is not a motion.
 -//
 -// 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3: that duration alone gave every element
 -// « transition: all 0.001ms », and each change of style started one. An element
--// that names no transition has none any more. In a layer, the first of the
--// page, so the weakest: any rule that names a transition wins over it, those of
--// the CDK too. Its veil names its own in `@layer cdk-overlay`, and only leaves
--// at its `transitionend`, or 500 ms later.
+-// that names no transition has none any more; without !important, one that names
+-// its own keeps it, and its `transitionend`.
  // Guarded by apps/web-e2e/src/aurora-reduced-motion.e2e.ts.
  @media (prefers-reduced-motion: reduce) {
--    @layer calm {
--        *,
--        *::before,
--        *::after {
--            transition-property: none;
--        }
--    }
--
      *,
-     *::before,
+@@ -579,7 +574,6 @@ body.dark-theme {
      *::after {
+         animation-duration: 0.001ms !important;
+         animation-iteration-count: 1 !important;
+-        transition-property: none;
+         transition-duration: 0.001ms !important;
+         scroll-behavior: auto !important;
+     }

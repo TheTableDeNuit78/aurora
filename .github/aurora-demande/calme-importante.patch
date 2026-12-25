@@ -1,13 +1,13 @@
 diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index 81fb6c4..090a34e 100644
+index fbbe414..2180fa6 100644
 --- a/apps/web/src/styles.scss
 +++ b/apps/web/src/styles.scss
-@@ -580,7 +580,7 @@ body.dark-theme {
-         *,
-         *::before,
-         *::after {
--            transition-property: none;
-+            transition-property: none !important;
-         }
+@@ -579,7 +579,7 @@ body.dark-theme {
+     *::after {
+         animation-duration: 0.001ms !important;
+         animation-iteration-count: 1 !important;
+-        transition-property: none;
++        transition-property: none !important;
+         transition-duration: 0.001ms !important;
+         scroll-behavior: auto !important;
      }
- 

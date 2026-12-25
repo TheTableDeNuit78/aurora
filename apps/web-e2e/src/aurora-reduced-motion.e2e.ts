@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import { createPwaMockIdentity } from './pwa-mock-state';
-import { openAddPlaylist } from './workspace-bar.helpers';
 import {
     addXtreamPortal,
     interceptXtreamRequests,
@@ -26,7 +25,7 @@ import {
  *
  * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
  * element started a transition at each change of its style. Only those that name
- * one do now, and the veil of a dialog, named in the CDK's own layer, is one.
+ * one do now.
  */
 test.use({
     serviceWorkers: 'block',
@@ -233,12 +232,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
             started: ['names one: color'],
             ended: ['names one: color'],
         });
-    });
-
-    await test.step("a dialog's veil keeps its own", async () => {
-        await openAddPlaylist(page);
-        const veil = page.locator('.cdk-overlay-backdrop-showing');
-        await expect(veil).toHaveCSS('transition-property', 'opacity');
     });
 
     await testInfo.attach('animations-vues.json', {

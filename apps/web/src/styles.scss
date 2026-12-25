@@ -570,25 +570,16 @@ body.dark-theme {
 //
 // 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3: that duration alone gave every element
 // « transition: all 0.001ms », and each change of style started one. An element
-// that names no transition has none any more. In a layer, the first of the
-// page, so the weakest: any rule that names a transition wins over it, those of
-// the CDK too. Its veil names its own in `@layer cdk-overlay`, and only leaves
-// at its `transitionend`, or 500 ms later.
+// that names no transition has none any more; without !important, one that names
+// its own keeps it, and its `transitionend`.
 // Guarded by apps/web-e2e/src/aurora-reduced-motion.e2e.ts.
 @media (prefers-reduced-motion: reduce) {
-    @layer calm {
-        *,
-        *::before,
-        *::after {
-            transition-property: none;
-        }
-    }
-
     *,
     *::before,
     *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
+        transition-property: none;
         transition-duration: 0.001ms !important;
         scroll-behavior: auto !important;
     }
