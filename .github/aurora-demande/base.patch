@@ -1,0 +1,410 @@
+diff --git a/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts b/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts
+index 0bd02afd..fcffe2e5 100644
+--- a/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts
++++ b/apps/web-e2e/src/aurora-barre-du-haut.e2e.ts
+@@ -202,33 +202,6 @@ test('@barre la barre du haut : ses écrans, « ⋯ » à la souris et au clavie
+         ).toHaveCount(0);
+     });
+ 
+-    await test.step('un écran s’allume dès l’appui de la souris ; glissé ailleurs, rien ne s’ouvre', async () => {
+-        // 5-ONGLET-ALLUME-DES-L-APPUI-F3 : la page part au clic, sans attendre
+-        // que l'onglet s'allume. L'écran ouvert, lui, reste Films.
+-        const films = page.getByTestId('bar-tab-movies');
+-        const series = page.getByTestId('bar-tab-series');
+-        await series.hover();
+-        await page.mouse.down();
+-        await expect(series).toHaveClass(/is-active/);
+-        await expect(films).not.toHaveClass(/is-active/);
+-        await expect(films).toHaveAttribute('aria-current', 'page');
+-
+-        // Le lien part avec la souris : le navigateur annule l'appui.
+-        await page.mouse.move(800, 500, { steps: 5 });
+-        await expect(films).toHaveClass(/is-active/);
+-        await expect(series).not.toHaveClass(/is-active/);
+-        await page.mouse.up();
+-        await expect(page).toHaveURL(ADRESSES['Films']);
+-
+-        // Enfoncé le temps d'un vrai clic, relâché sur place : il s'ouvre.
+-        await series.click({ delay: 80 });
+-        await expect(page).toHaveURL(ADRESSES['Séries']);
+-        await expect(series).toHaveAttribute('aria-current', 'page');
+-        await films.click({ delay: 80 });
+-        await expect(page).toHaveURL(ADRESSES['Films']);
+-        await expect(films).toHaveAttribute('aria-current', 'page');
+-    });
+-
+     await test.step('Ctrl+K n’ouvre plus rien', async () => {
+         // La palette de commandes est partie de l'app avec sa touche (Hugo,
+         // 14 déc. 2026 à 13:28, C546 : « De commande, on peut le supprimer
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+index 71e620ae..e829eff6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.html
+@@ -106,7 +106,6 @@
+                     [attr.aria-current]="isActive ? 'page' : null"
+                     [attr.aria-disabled]="tab.disabled ? 'true' : null"
+                     [attr.href]="hrefOf(tab)"
+-                    (pointerdown)="onTabPress(tab, $event)"
+                     (click)="onTabClick(tab, $event)"
+                 >
+                     <mat-icon aria-hidden="true" [svgIcon]="tab.icon" />
+@@ -218,7 +217,6 @@
+         [attr.aria-current]="isActive ? 'page' : null"
+         [attr.aria-disabled]="tab.disabled ? 'true' : null"
+         [attr.href]="hrefOf(tab)"
+-        (pointerdown)="onTabPress(tab, $event)"
+         (click)="onTabClick(tab, $event)"
+     >
+         @if (isLit) {
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
+index 412fe0d0..7cbd0a03 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.ts
+@@ -48,17 +48,6 @@ export const STAR_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
+     'history',
+ ];
+ 
+-/** A click that opens here: Ctrl, Shift… keep the browser's own meaning. */
+-function isPlainLeftButton(event: MouseEvent): boolean {
+-    return (
+-        event.button === 0 &&
+-        !event.ctrlKey &&
+-        !event.metaKey &&
+-        !event.shiftKey &&
+-        !event.altKey
+-    );
+-}
+-
+ /**
+  * The single top bar of the old Aurora (Hugo, 17 Nov 2026 at 13:46 and
+  * 14:09: "you remove IPTVnator's things at the top […] you put my old
+@@ -212,8 +201,6 @@ export class WorkspaceShellRailComponent {
+     );
+ 
+     readonly tabSelected = output<WorkspaceBarTabKey>();
+-    /** The mouse goes down on a tab, its click on the way. */
+-    readonly tabPressed = output<WorkspaceBarTabKey>();
+ 
+     private readonly router = inject(Router);
+     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+@@ -347,7 +334,13 @@ export class WorkspaceShellRailComponent {
+             event.preventDefault();
+             return;
+         }
+-        if (!isPlainLeftButton(event)) {
++        if (
++            event.button !== 0 ||
++            event.ctrlKey ||
++            event.metaKey ||
++            event.shiftKey ||
++            event.altKey
++        ) {
+             return;
+         }
+         event.preventDefault();
+@@ -355,17 +348,6 @@ export class WorkspaceShellRailComponent {
+         this.tabSelected.emit(tab.key);
+     }
+ 
+-    /** The mouse only: a finger going down may be the start of a scroll. */
+-    onTabPress(tab: WorkspaceBarTab, event: PointerEvent): void {
+-        if (
+-            tab.disabled !== true &&
+-            event.pointerType === 'mouse' &&
+-            isPlainLeftButton(event)
+-        ) {
+-            this.tabPressed.emit(tab.key);
+-        }
+-    }
+-
+     /**
+      * Closes "More" from one of its entries (a screen, a page). The focus
+      * then sat in a hidden panel and fell on the body (seen in the exe by the
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts
+index 5a1c7074..c2e078ef 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.focus.spec.ts
+@@ -242,39 +242,6 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
+         expect(keptForTheBrowser).toBe(true);
+     });
+ 
+-    // 5-ONGLET-ALLUME-DES-L-APPUI-F3
+-    it('says which screen the mouse goes down on, the plain left button alone', () => {
+-        const pressed = jest.fn();
+-        fixture.componentInstance.tabPressed.subscribe(pressed);
+-        const home = el.querySelector('[data-rail-key="home"]') as HTMLElement;
+-        const press = (
+-            target: HTMLElement,
+-            init: MouseEventInit = {},
+-            pointerType = 'mouse'
+-        ) =>
+-            target.dispatchEvent(
+-                Object.assign(
+-                    new MouseEvent('pointerdown', { bubbles: true, ...init }),
+-                    { pointerType }
+-                )
+-            );
+-
+-        press(home, { button: 2 });
+-        press(home, { ctrlKey: true });
+-        press(home, {}, 'touch');
+-        expect(pressed).not.toHaveBeenCalled();
+-
+-        press(home);
+-        press(overflowLink());
+-        expect(pressed.mock.calls).toEqual([['home'], ['downloads']]);
+-        expect(tabSelected).not.toHaveBeenCalled();
+-
+-        fixture.componentRef.setInput('tabs', [{ ...TABS[0], disabled: true }]);
+-        fixture.detectChanges();
+-        press(el.querySelector('[data-rail-key="home"]') as HTMLElement);
+-        expect(pressed).toHaveBeenCalledTimes(2);
+-    });
+-
+     it('4. never steals a focus already given outside the bar', () => {
+         const input = document.createElement('input');
+         document.body.appendChild(input);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
+index 32578f28..ac31b1ec 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.spec.ts
+@@ -361,59 +361,6 @@ describe('WorkspaceBarService', () => {
+             request.mockRestore();
+         });
+ 
+-        // 5-ONGLET-ALLUME-DES-L-APPUI-F3: lit at the click, the tab made
+-        // its page wait for a frame.
+-        it('as the mouse goes down: drawn by the click, its page leaves at once', async () => {
+-            service.press('movies');
+-            expect(service.openingTab()).toBe('movies');
+-            jest.advanceTimersByTime(80);
+-            expect(navigate).not.toHaveBeenCalled();
+-
+-            window.dispatchEvent(new Event('pointerup'));
+-            service.open('movies');
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            // The button up puts nothing out, and opens nothing twice.
+-            jest.advanceTimersByTime(500);
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            expect(service.openingTab()).toBe('movies');
+-
+-            url.set('/workspace/xtreams/p1/vod');
+-            await end(0);
+-            expect(service.openingTab()).toBeNull();
+-        });
+-
+-        it('waits for the pressed tab’s own frame when the click comes first', () => {
+-            const frames: FrameRequestCallback[] = [];
+-            const request = jest
+-                .spyOn(window, 'requestAnimationFrame')
+-                .mockImplementation((run) => frames.push(run));
+-            service.press('movies');
+-            service.open('movies');
+-            expect(frames).toHaveLength(1);
+-            expect(navigate).not.toHaveBeenCalled();
+-            frames[0](0);
+-            jest.advanceTimersByTime(1);
+-            expect(navigate).toHaveBeenCalledTimes(1);
+-            request.mockRestore();
+-        });
+-
+-        it.each(['pointerup', 'pointercancel'])(
+-            'gives the light back when no click follows the press (%s)',
+-            (letGo) => {
+-                service.press('movies');
+-                jest.advanceTimersByTime(80);
+-                window.dispatchEvent(new Event(letGo));
+-                jest.advanceTimersByTime(1);
+-                expect(service.openingTab()).toBeNull();
+-                expect(navigate).not.toHaveBeenCalled();
+-            }
+-        );
+-
+-        it('lights nothing as the mouse goes down on the tab already open', () => {
+-            service.press('home');
+-            expect(service.openingTab()).toBeNull();
+-        });
+-
+         it('gives the light back when the page never comes', async () => {
+             open('movies');
+             await end(0, false);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+index 34d1522c..5d64f1aa 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -59,16 +59,6 @@ function isSettingsOverview(url: string): boolean {
+     );
+ }
+ 
+-/** A tab lit before its page is there. */
+-interface TabLight {
+-    readonly key: WorkspaceBarTabKey;
+-    /** Its frame is on the screen. */
+-    drawn: boolean;
+-    /** Opens its page; null until the click. */
+-    open: (() => void) | null;
+-    readonly callOff: () => void;
+-}
+-
+ /** Account sections a bar tab already opens; the others go under "More". */
+ const SECTIONS_IN_BAR: ReadonlySet<PortalRailSection> = new Set([
+     'vod',
+@@ -117,7 +107,7 @@ export class WorkspaceBarService {
+     });
+ 
+     constructor() {
+-        inject(DestroyRef).onDestroy(() => this.light?.callOff());
++        inject(DestroyRef).onDestroy(() => this.callOffOpening?.());
+         // The next start draws this bar before the settings are read (C588 B,
+         // `app-startup-status`); it leaves out what only « ⋯ » lists.
+         effect(() =>
+@@ -150,7 +140,7 @@ export class WorkspaceBarService {
+      * the bar's own rules follow `activeTab`, the page really open.
+      */
+     readonly openingTab = signal<WorkspaceBarTabKey | null>(null);
+-    private light: TabLight | null = null;
++    private callOffOpening: (() => void) | null = null;
+ 
+     /**
+      * The "Back" pill under the bar: a page's own Back always; the generic
+@@ -322,85 +312,34 @@ export class WorkspaceBarService {
+         );
+     }
+ 
+-    /**
+-     * The mouse goes down on a tab: lit then, some 80 ms before its click, it
+-     * is on the screen when the click comes and the page leaves at once
+-     * (5-ONGLET-ALLUME-DES-L-APPUI-F3). Let go elsewhere, or dragged, the
+-     * light goes back to the page on show: the button comes up, then the
+-     * click, in one task; the task after it knows whether one came.
+-     */
+-    press(key: WorkspaceBarTabKey): void {
+-        if (this.activeTab() === key) {
+-            return;
+-        }
+-        const light = this.lightTab(key);
+-        const ends = new AbortController();
+-        const letGo = () => {
+-            ends.abort();
+-            window.setTimeout(() => {
+-                if (this.light === light && !light.open) {
+-                    this.putOut();
+-                }
+-            });
+-        };
+-        for (const end of ['pointerup', 'pointercancel']) {
+-            window.addEventListener(end, letGo, { signal: ends.signal });
+-        }
+-    }
+-
+     /**
+      * Lights the tab, lets that be drawn, then opens its page. The tab of the
+-     * screen already open goes at once: nothing to light; so does one lit as
+-     * the mouse went down on it, once drawn. The last click wins over one
+-     * whose page has not started yet; a page that never comes (a refused
+-     * leave, a failure) gives the light back to the one on show.
++     * screen already open goes at once: nothing to light. The last click wins
++     * over one whose page has not started yet; a page that never comes (a
++     * refused leave, a failure) gives the light back to the one on show.
+      */
+     private lightThenGo(
+         key: WorkspaceBarTabKey,
+         go: () => Promise<boolean>
+     ): void {
++        this.callOffOpening?.();
++        this.callOffOpening = null;
+         if (this.activeTab() === key) {
+-            this.putOut();
++            this.openingTab.set(null);
+             void go();
+             return;
+         }
+-        const pressed = this.light;
+-        const light =
+-            pressed?.key === key && !pressed.open
+-                ? pressed
+-                : this.lightTab(key);
+-        light.open = () =>
++        this.openingTab.set(key);
++        const callOff = onceDrawn(window, () => {
+             void go().finally(() => {
+                 // Another tab clicked meanwhile has the light.
+-                if (this.light === light) {
+-                    this.putOut();
++                if (this.callOffOpening === callOff) {
++                    this.callOffOpening = null;
++                    this.openingTab.set(null);
+                 }
+             });
+-        if (light.drawn) {
+-            light.open();
+-        }
+-    }
+-
+-    private lightTab(key: WorkspaceBarTabKey): TabLight {
+-        this.light?.callOff();
+-        const light: TabLight = {
+-            key,
+-            drawn: false,
+-            open: null,
+-            callOff: onceDrawn(window, () => {
+-                light.drawn = true;
+-                light.open?.();
+-            }),
+-        };
+-        this.light = light;
+-        this.openingTab.set(key);
+-        return light;
+-    }
+-
+-    private putOut(): void {
+-        this.light?.callOff();
+-        this.light = null;
+-        this.openingTab.set(null);
++        });
++        this.callOffOpening = callOff;
+     }
+ 
+     /**
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+index 58a86d22..530271a9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html
+@@ -53,7 +53,6 @@
+         [isSettingsRoute]="facade.isSettingsRoute()"
+         [hasPageBack]="bar.pageBack() !== null"
+         [pageTitled]="bar.phoneTitle() !== null || bar.phoneSearchScreen()"
+-        (tabPressed)="bar.press($event)"
+         (tabSelected)="bar.open($event)"
+     >
+         <app-workspace-shell-header
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 3effd3a1..61f8adff 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -69,7 +69,6 @@ class MockWorkspaceShellRailComponent {
+     readonly isSettingsRoute = input(false);
+     readonly hasPageBack = input(false);
+     readonly pageTitled = input(false);
+-    readonly tabPressed = output<string>();
+     readonly tabSelected = output<string>();
+ 
+     closeMore = jest.fn();
+@@ -199,7 +198,6 @@ class MockWorkspaceBarService {
+     readonly phoneAction = signal<unknown>(null);
+     readonly phoneSearchScreen = signal(false);
+     runPhoneParentBack = jest.fn((): boolean => false);
+-    press = jest.fn();
+     open = jest.fn();
+ }
+ 
+@@ -355,9 +353,6 @@ describe('WorkspaceShellComponent', () => {
+         const header = child(fixture, MockWorkspaceShellHeaderComponent);
+         const rail = child(fixture, MockWorkspaceShellRailComponent);
+         expect(header.phoneTitle()).toBeNull();
+-        // The mouse down on a tab, then its click, reach the bar's service.
+-        rail.tabPressed.emit('movies');
+-        expect(bar.press).toHaveBeenCalledWith('movies');
+         // The tab just clicked reaches the bar before its page is open.
+         bar.openingTab.set('movies');
+         fixture.detectChanges();

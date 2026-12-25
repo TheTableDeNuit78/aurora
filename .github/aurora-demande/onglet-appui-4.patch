@@ -1,0 +1,15 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+index 34d1522..3cacc75 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-bar.service.ts
+@@ -376,9 +376,7 @@ export class WorkspaceBarService {
+                     this.putOut();
+                 }
+             });
+-        if (light.drawn) {
+-            light.open();
+-        }
++        light.open();
+     }
+ 
+     private lightTab(key: WorkspaceBarTabKey): TabLight {
