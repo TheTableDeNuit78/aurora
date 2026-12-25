@@ -1,5 +1,5 @@
 import { gridRowAt, GridRowsLayout } from './grid-near-rows';
-import { gridTopLine, gridTopTitleCard } from './grid-top-title';
+import { gridTopLine, gridTopTitleCard, inSameGridRow } from './grid-top-title';
 import { countColumns, gridCards } from './grid-window';
 
 /**
@@ -42,12 +42,13 @@ export function gridTitleAtTop(
  * wraps grows a row meanwhile, and tells it at rest (`catalog-header-line.ts`).
  */
 export class GridColumnDrag {
+    /** From the first pixel to the measure that follows the last. */
+    on = false;
     title: GridTitleAtTop | null = null;
     /** The line it was noted from, from the list's top. */
     line = 0;
     /** Where the list was put for it: anywhere else, a hand scrolled. */
     private putAt = 0;
-    private dragged = false;
 
     constructor(
         private readonly host: HTMLElement,
@@ -56,42 +57,38 @@ export class GridColumnDrag {
         private readonly cells: () => readonly { readonly at: number }[]
     ) {}
 
-    /** From the first pixel to the measure that follows the last. */
-    get on(): boolean {
-        return this.dragged;
-    }
-
-    /**
-     * The browser's own scroll anchoring is off meanwhile. Asked what is under
-     * the mouse between two frames, it lays the page out and scrolls to hold a
-     * card, before the grid hears of its new size: taken for a hand, the first
-     * title of the row was held instead, and the columns back left the list a
-     * row too high (a slow machine, 25 Dec 2026).
-     */
-    set on(on: boolean) {
-        if (on === this.dragged) return;
-        this.dragged = on;
-        this.host.style.overflowAnchor = on ? 'none' : '';
-    }
-
     take(
         layout: GridRowsLayout,
         tops: readonly number[],
         scrollTop: number
     ): void {
         this.on = true;
+        this.note(layout, tops, scrollTop);
+        this.line = layout.line;
+        this.put();
+    }
+
+    /**
+     * The title at the top, noted before any change of columns: dragged or
+     * not. A double-click on the handle and a window resized are no drag, and
+     * the last width of one may come once it is let go. In other columns the
+     * title held may be the second of its row. Still in the row at the top, it
+     * stays the one held: with the first instead, the columns back would leave
+     * the list a row too high.
+     */
+    note(
+        layout: GridRowsLayout,
+        tops: readonly number[],
+        scrollTop: number
+    ): GridTitleAtTop | null {
         const top = gridTitleAtTop(layout, tops, scrollTop);
         const rowOf = (place: number) => Math.floor(place / layout.columns);
-        // Let go in other columns, the title held may be the second of its
-        // row. Still in the row at the top, it stays the one held: with the
-        // first instead, the columns back would leave the list a row too high.
         const kept = this.title?.place ?? -1;
         this.title =
             top && rowOf(kept) === rowOf(top.place)
                 ? { ...top, place: kept }
                 : top;
-        this.line = layout.line;
-        this.put();
+        return this.title;
     }
 
     /** The list stands where the title held wants it. */
@@ -107,11 +104,11 @@ export class GridColumnDrag {
     holds(columns: number): boolean {
         const { host, title } = this;
         const cards = gridCards(this.grid());
-        const boxAt = (at: number) => cards[at]?.getBoundingClientRect();
-        if (!(boxAt(0)?.height > 0) || this.columns(cards) !== columns) {
+        const first = cards[0]?.getBoundingClientRect();
+        if (!(first?.height > 0) || this.columns(cards) !== columns) {
             return false;
         }
-        const box = boxAt(this.cells().findIndex((c) => c.at === title?.place));
+        const box = this.held(cards)?.getBoundingClientRect();
         if (title && box) {
             const hidden = Math.min(title.above, box.height - 1);
             const off = box.top + hidden - this.hostTop() - this.line;
@@ -122,10 +119,12 @@ export class GridColumnDrag {
     }
 
     /**
-     * Scrolled by a hand meanwhile: the title now there is the one held. Read
-     * on the page: the heights known are those of before the drag. Near its
-     * end, a page less tall takes the list up with it: no hand did, the title
-     * held stays.
+     * Scrolled meanwhile, and not by the grid: the title now there is the one
+     * held. Read on the page: the heights known are those of before the drag.
+     * Near its end, a page less tall takes the list up with it: no hand did,
+     * the title held stays. So does one still in the row at the top, as in
+     * `take`, from where it now is: a few px were enough to hold the first of
+     * its row, and the columns back left the list a row too high.
      */
     scrolled(): void {
         const { host } = this;
@@ -136,8 +135,11 @@ export class GridColumnDrag {
         // The end is told in whole pixels: one of them is no move.
         if (Math.abs(host.scrollTop - this.putAt) <= 1) return;
         this.put();
-        const card = gridTopTitleCard(host, grid);
-        const cell = card && this.cells()[gridCards(grid).indexOf(card)];
+        const cards = gridCards(grid);
+        const top = gridTopTitleCard(host, grid);
+        const held = this.held(cards);
+        const card = top && held && inSameGridRow(held, top) ? held : top;
+        const cell = card && this.cells()[cards.indexOf(card)];
         const line = gridTopLine(host) ?? 0;
         this.line = line - this.hostTop();
         this.title = cell
@@ -146,6 +148,12 @@ export class GridColumnDrag {
                   above: line - card.getBoundingClientRect().top,
               }
             : null;
+    }
+
+    /** The card of the title held, when it is on the page. */
+    private held(cards: readonly HTMLElement[]): HTMLElement | undefined {
+        const place = this.title?.place;
+        return cards[this.cells().findIndex((cell) => cell.at === place)];
     }
 
     private hostTop(): number {

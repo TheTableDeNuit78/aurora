@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+index 402c9fd..dfa5a56 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+@@ -138,7 +138,7 @@ export class GridColumnDrag {
+         const cards = gridCards(grid);
+         const top = gridTopTitleCard(host, grid);
+         const held = this.held(cards);
+-        const card = top && held && inSameGridRow(held, top) ? held : top;
++        const card = top && held && inSameGridRow(held, top) ? top : top;
+         const cell = card && this.cells()[cards.indexOf(card)];
+         const line = gridTopLine(host) ?? 0;
+         this.line = line - this.hostTop();

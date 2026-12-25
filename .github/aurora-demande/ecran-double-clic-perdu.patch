@@ -1,0 +1,22 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index f23496f..ba18206 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -11,7 +11,7 @@ import {
+     untracked,
+ } from '@angular/core';
+ import { ColumnDrag } from '@iptvnator/ui/components';
+-import { GridColumnDrag } from './grid-column-drag';
++import { GridColumnDrag, gridTitleAtTop } from './grid-column-drag';
+ import { oncePainted } from './grid-first-screen';
+ import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
+ import {
+@@ -326,7 +326,7 @@ export function createGridRows<T extends object>(
+             }
+             const title = wasDragged
+                 ? drag.title
+-                : drag.note(before, tops(), scrollTop());
++                : gridTitleAtTop(before, tops(), scrollTop());
+             layout.set(seen);
+             if (title && title.place < items().length) {
+                 bring(

@@ -523,6 +523,16 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     await page.mouse.move(x, y);
                     await page.mouse.down();
                     await frames(page);
+                    // A few px down and back, in the same row, and not by the
+                    // grid: the title it holds is the same. With the first of
+                    // the row instead, the columns back left the list a row
+                    // too high.
+                    for (const px of [6, -6]) {
+                        await grid.evaluate((host, more) => {
+                            host.scrollTop += more;
+                        }, px);
+                        await frames(page);
+                    }
                     // Until it is let go, and the cards read: how far the title
                     // at the top went, and, told only, the longest frame.
                     await grid.evaluate((host, key) => {
@@ -564,29 +574,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                         requestAnimationFrame(each);
                         Object.assign(window, { columnDragged: told });
                     }, anchor.key);
-                    await page.mouse.move(x + way * 0.9, y, { steps: 36 });
-                    await frames(page);
-                    // The last pixels as a slow machine gets them, two moves
-                    // between two frames: asked what is under the second, the
-                    // browser lays the page out before the grid hears of its
-                    // new size. Its own scroll, taken for a hand, left the
-                    // list a row too high once the columns were back.
-                    const alone = await grid.evaluate(
-                        (host, [left, top]) => {
-                            const from = host.scrollTop;
-                            document.dispatchEvent(
-                                new MouseEvent('mousemove', {
-                                    clientX: left,
-                                    clientY: top,
-                                })
-                            );
-                            document.elementFromPoint(left, top);
-                            return host.scrollTop - from;
-                        },
-                        [x + way, y]
-                    );
-                    await frames(page);
-                    await page.mouse.move(x + way, y);
+                    await page.mouse.move(x + way, y, { steps: 40 });
                     await frames(page);
                     // The cursor of the drag over the page, not on every element.
                     expect(
@@ -635,7 +623,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     });
                     const now = await titleAtTop(grid, anchor.key);
                     console.log(
-                        `SEEN column ${width}: ${JSON.stringify({ ...told, alone, before, now, known })}`
+                        `SEEN column ${width}: ${JSON.stringify({ ...told, before, now, known })}`
                     );
                     const which = `${photo}, ${width}px`;
                     expect((await columns()) < drawn, which).toBe(way === 160);
@@ -663,6 +651,38 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                 await expect(page.locator('body')).not.toHaveClass(
                     /resizing-active/
                 );
+
+                // Widened again, then the double-click that gives the column
+                // its width back: no drag, every width between them at once.
+                const at = await box(handle);
+                const x = Math.round(at.x + at.width / 2);
+                const y = Math.round(
+                    Math.max(at.y + 10, Math.min(at.y + at.height / 2, 880))
+                );
+                await page.mouse.move(x, y);
+                await page.mouse.down();
+                await page.mouse.move(x + 160, y, { steps: 10 });
+                await frames(page);
+                await page.mouse.up();
+                await expect.poll(columns).toBeLessThan(drawn);
+                await allThere();
+                await page.mouse.dblclick(x + 160, y);
+                await expect
+                    .poll(() =>
+                        column.evaluate((el) =>
+                            Number.parseFloat(getComputedStyle(el).width)
+                        )
+                    )
+                    .toBe(260);
+                await expect.poll(columns).toBe(drawn);
+                await frames(page);
+                await page.screenshot({
+                    path: test.info().outputPath('colonne-double-clic.png'),
+                });
+                expect(
+                    await titleAtTop(grid, anchor.key),
+                    'the double-click on the handle'
+                ).toMatchObject({ inTopRow: true, lineUnderHeader: true });
             });
 
             // 4-12-RETOUR-REGLAGES-F4 (C123 2, its rest): the size changed in

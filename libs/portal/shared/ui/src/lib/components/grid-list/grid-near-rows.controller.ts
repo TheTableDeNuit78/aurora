@@ -11,7 +11,7 @@ import {
     untracked,
 } from '@angular/core';
 import { ColumnDrag } from '@iptvnator/ui/components';
-import { GridColumnDrag, gridTitleAtTop } from './grid-column-drag';
+import { GridColumnDrag } from './grid-column-drag';
 import { oncePainted } from './grid-first-screen';
 import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
@@ -326,7 +326,7 @@ export function createGridRows<T extends object>(
             }
             const title = wasDragged
                 ? drag.title
-                : gridTitleAtTop(before, tops(), scrollTop());
+                : drag.note(before, tops(), scrollTop());
             layout.set(seen);
             if (title && title.place < items().length) {
                 bring(
