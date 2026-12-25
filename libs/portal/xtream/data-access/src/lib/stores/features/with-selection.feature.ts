@@ -352,6 +352,13 @@ export function withSelection() {
                 liveVersionRows: keptContent,
 
                 /**
+                 * The same before the word typed over the list, the very
+                 * array when there is none: the list over the picture has a
+                 * word of its own.
+                 */
+                liveRowsBeforeSearch: searchedContent,
+
+                /**
                  * Whether the filtered list extends beyond the current render
                  * window.
                  */

@@ -334,7 +334,11 @@ describe('PcLibrarySheetComponent', () => {
         awaited.set(true);
         await open('alien', [
             file('alien', { title: 'Alien' }),
-            file('dune', { posterUrl: 'http://pc/dune.jpg', tmdbId: 438631 }),
+            file('dune', {
+                posterUrl: 'http://pc/dune.jpg',
+                tmdbId: 438631,
+                year: 2020,
+            }),
         ]);
         const waits = () =>
             page().querySelector('[data-test-id="hero-pending-description"]');
@@ -353,6 +357,7 @@ describe('PcLibrarySheetComponent', () => {
         // Its button is there before TMDB is.
         expect(waits()).not.toBeNull();
         expect(said('pc-library-play')).toBe('Play');
+        expect(text()).toContain('2020');
 
         tmdb.set({
             cast: [{ name: 'Timothée Chalamet', role: 'Paul' }],
@@ -362,6 +367,7 @@ describe('PcLibrarySheetComponent', () => {
             posterUrl: 'https://tmdb/dune.jpg',
             rating: 7.8,
             title: 'Dune : Première partie',
+            year: 2021,
         });
         awaited.set(false);
         await settle();
@@ -371,6 +377,7 @@ describe('PcLibrarySheetComponent', () => {
             'Dune : Première partie'
         );
         for (const part of [
+            '2021',
             '2 h 35',
             '7.8',
             'Paul part pour Arrakis.',
@@ -379,6 +386,8 @@ describe('PcLibrarySheetComponent', () => {
         ]) {
             expect(text()).toContain(part);
         }
+        // The year of the film, not the one its file's name got wrong.
+        expect(text()).not.toContain('2020');
         expect(
             page().querySelector('img[src$="/dune.jpg"]')?.getAttribute('src')
         ).toBe('http://pc/dune.jpg');
@@ -389,6 +398,7 @@ describe('PcLibrarySheetComponent', () => {
                 place: place(700, 9_300),
                 posterUrl: 'http://pc/dune.jpg',
                 tmdbId: 438631,
+                year: 2020,
             }),
         ]);
         await settle();

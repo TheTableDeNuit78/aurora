@@ -74,6 +74,11 @@ export class PcLibraryTmdbService {
         return this.page(title, false)?.shown.posterUrl ?? null;
     }
 
+    /** For a card too: the file's own year while TMDB says none. */
+    year(title: PcLibraryTmdbTitle): number | undefined {
+        return this.page(title, false)?.shown.year ?? title.year;
+    }
+
     /**
      * Whether the title's page has had no answer yet: its sheet keeps the
      * place of what is coming.
