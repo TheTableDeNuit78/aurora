@@ -15,6 +15,10 @@
 // Results grid styling
 .results-grid {
     @include grid.content-grid;
+    // Its height kept while its last titles are drawn (`drawnResults`): the
+    // rows there stay as tall as they are, the padding counted once.
+    align-content: start;
+    box-sizing: border-box;
     padding-bottom: 1rem;
 }
 

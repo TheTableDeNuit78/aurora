@@ -1,8 +1,14 @@
 import { computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import {
+    ActivatedRoute,
+    NavigationStart,
+    Router,
+    convertToParamMap,
+} from '@angular/router';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { announceContentLanguageChange } from '@iptvnator/services';
+import { injectDrawnResults } from './search-drawn-results';
 import { SearchResultsComponent } from './search-results.component';
 import {
     HIDDEN_TITLES_STORAGE_KEY,
@@ -18,9 +24,15 @@ import {
     RecentSearchesService,
 } from '@iptvnator/portal/shared/util';
 
+/** What waits for the picture to be painted. */
+const mockPainted: (() => void)[] = [];
 jest.mock('@iptvnator/portal/shared/ui', () => ({
     ContentCardComponent: class {},
     SearchLayoutComponent: class {},
+    oncePainted: (_view: Window, task: () => void) => {
+        mockPainted.push(task);
+        return () => undefined;
+    },
 }));
 
 const DEFAULT_SEARCH_FILTERS: SearchFilters = {
@@ -280,6 +292,66 @@ describe('SearchResultsComponent in-portal result window', () => {
         store.searchResults.set(items.slice(0, 90));
         expect(component.visibleInPortalResults()).toHaveLength(60);
         expect(component.hasMoreSearchResults()).toBe(true);
+    });
+
+    // 5-RECHERCHE-RETOUR-L-ECRAN-D-ABORD-F6: a Back drew its sixty titles
+    // before its first picture, eighteen of them on screen.
+    it('comes back on the titles of the screen left, the others once painted', () => {
+        const events = new Subject<unknown>();
+        let trigger = 'imperative';
+        TestBed.overrideProvider(Router, {
+            useValue: { events, currentNavigation: () => ({ trigger }) },
+        });
+        const box = (top: number, bottom: number) =>
+            ({ top, bottom }) as DOMRect;
+        const page = document.createElement('div');
+        page.innerHTML = `<div data-search-titles>${'<i></i>'.repeat(60)}</div>`;
+        jest.spyOn(page, 'getBoundingClientRect').mockReturnValue(box(0, 800));
+        // Six a row, a row every 300 px.
+        page.querySelectorAll('i').forEach((title, index) => {
+            const top = Math.floor(index / 6) * 300;
+            jest.spyOn(title, 'getBoundingClientRect').mockReturnValue(
+                box(top, top + 284)
+            );
+        });
+        Object.defineProperty(page.firstElementChild, 'offsetHeight', {
+            value: 3016,
+        });
+        const open = (whole = false) => {
+            const results = TestBed.runInInjectionContext(() =>
+                injectDrawnResults(
+                    () => question(),
+                    () => page,
+                    () => whole
+                )
+            );
+            // As the page: its question is a field written further down.
+            const question = () => 'ive';
+            TestBed.tick();
+            return results;
+        };
+
+        const typed = open();
+        expect([typed.shown(), typed.height()]).toEqual([60, null]);
+        expect(mockPainted).toHaveLength(0);
+
+        events.next(new NavigationStart(1, '/sheet', 'imperative'));
+        trigger = 'popstate';
+        const back = open();
+        expect([back.shown(), back.height()]).toEqual([18, 3016]);
+        // The window itself is whole: nothing more is asked for.
+        expect(back.count()).toBe(60);
+        mockPainted.splice(0).forEach((task) => task());
+        expect([back.shown(), back.height()]).toEqual([60, null]);
+
+        // The phone's groups come back whole.
+        expect(open(true).shown()).toBe(60);
+
+        // « À la télé » gone down to before that picture: every title first.
+        const hurried = open();
+        expect(hurried.shown()).toBe(18);
+        hurried.count.set(90);
+        expect(hurried.shown()).toBe(90);
     });
 
     it('windows the results without Direct’s section titles (idea 7)', () => {

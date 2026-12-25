@@ -1,67 +1,130 @@
 {
- "source": "255c07d4929e67dc4bfc34ab2f8fb302f9fbae29",
+ "source": "9781d7c522ea47ad2b7cbfece008a82542746870",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "retour-ecran.json",
+  "filtre-remis.json"
  ],
- "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
+ "base": "d591653ac180e84d726443cff7a291542f4c2324",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-listes-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-vus-tous.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-recherche-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "ab-recherche-resultat-retour.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-recherche-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-listes-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "ab-films-vus-tous.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-profil-recherche-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": [
-    "ab-recherche-resultat-retour.png",
-    "ab-panne.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "retour-ecran-tout",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "comes back on the titles of the screen left, the others once painted",
+    "dit": ""
+   },
+   {
+    "id": "retour-ecran-telephone",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "comes back on the titles of the screen left, the others once painted",
+    "dit": ""
+   },
+   {
+    "id": "retour-ecran-tele",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "comes back on the titles of the screen left, the others once painted",
+    "dit": ""
+   },
+   {
+    "id": "retour-ecran-reste",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "comes back on the titles of the screen left, the others once painted",
+    "dit": ""
+   },
+   {
+    "id": "retour-ecran-hauteur",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts"
+    ],
+    "tombe": "comes back on the titles of the screen left, the others once painted",
+    "dit": ""
+   },
+   {
+    "id": "retour-ecran-trop-tot",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+    ],
+    "tombe": "opens on a Back with the titles it takes down to where it was left, and no more",
+    "dit": ""
+   },
+   {
+    "id": "filtre-remis-jamais",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+    ],
+    "tombe": "shows at once what the same question found, asked again all the same",
+    "dit": ""
+   },
+   {
+    "id": "filtre-remis-autre-mot",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+    ],
+    "tombe": "shows at once what the same question found, asked again all the same",
+    "dit": ""
+   },
+   {
+    "id": "filtre-remis-langue",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+    ],
+    "tombe": "shows at once what the same question found, asked again all the same",
+    "dit": ""
+   },
+   {
+    "id": "filtre-remis-en-vol",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+    ],
+    "tombe": "shows at once what the same question found, asked again all the same",
+    "dit": ""
+   },
+   {
+    "id": "filtre-remis-erreur",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+    ],
+    "tombe": "shows at once what the same question found, asked again all the same",
+    "dit": ""
+   },
+   {
+    "id": "filtre-remis-remise",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts"
+    ],
+    "tombe": "shows at once what the same question found, asked again all the same",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/shared/ui/src/index.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.html",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts"
+  ]
  }
 }

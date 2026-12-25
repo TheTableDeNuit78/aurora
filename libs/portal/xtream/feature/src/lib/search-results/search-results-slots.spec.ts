@@ -955,6 +955,12 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
             ];
             const titles = Array.from({ length: 400 }, (_, n) => `Film ${n}`);
             const cards = (count: number) => `${count} cards for « ${TERM} »`;
+            /** Its first picture painted, the page has a quiet moment. */
+            const painted = (page: HTMLElement) => {
+                jest.advanceTimersByTime(50);
+                fixture.detectChanges();
+                return shown(page);
+            };
             const leaveAt = (top: number) => {
                 scrollTop = top;
                 routerEvents.next(new NavigationStart(2, '/sheet'));
@@ -976,13 +982,17 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                 leaveAt(2000);
                 trigger = 'popstate';
                 const back = reopen();
-                expect(shown(back)).toBe(cards(120));
+                // The rows of the screen first, the others right behind.
+                expect(shown(back)).toBe(cards(100));
+                expect(painted(back)).toBe(cards(120));
                 // The same search, read again behind it, changes nothing.
                 expect(answer(back, titles)).toBe(cards(120));
 
                 // Left at its top, then a new visit: the first 60.
                 leaveAt(0);
-                expect(shown(reopen())).toBe(cards(60));
+                const top = reopen();
+                expect(shown(top)).toBe(cards(30));
+                expect(painted(top)).toBe(cards(60));
                 fixture.componentInstance.onResultsNearEnd();
                 leaveAt(2000);
                 trigger = 'imperative';

@@ -100,6 +100,7 @@
                 type="button"
                 class="player-controls__button"
                 data-test-id="player-controls-previous-channel"
+                [attr.data-live-channel]="topChrome.previousChannelId()"
                 (click)="topChrome.goBackToPreviousChannel()"
                 [attr.aria-label]="
                     'EMBEDDED_MPV.PLAYER.PREVIOUS_CHANNEL' | translate: { name }

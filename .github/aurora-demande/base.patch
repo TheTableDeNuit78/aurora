@@ -1,0 +1,513 @@
+diff --git a/libs/portal/shared/ui/src/index.ts b/libs/portal/shared/ui/src/index.ts
+index 33369d4c..dfdf8353 100644
+--- a/libs/portal/shared/ui/src/index.ts
++++ b/libs/portal/shared/ui/src/index.ts
+@@ -2,7 +2,6 @@ export * from './lib/directives/infinite-scroll.directive';
+ export * from './lib/components/content-card/content-card.component';
+ export * from './lib/cover-titles/cover-titles.service';
+ export * from './lib/components/global-favorites-list/global-favorites-list.component';
+-export { oncePainted } from './lib/components/grid-list/grid-first-screen';
+ export * from './lib/components/grid-list/grid-list.component';
+ export { layOutRowsAbove } from './lib/components/grid-list/grid-rows-above';
+ export { gridTopLine } from './lib/components/grid-list/grid-top-title';
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+index e0d29f2f..7dbae582 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts
+@@ -229,67 +229,6 @@ describe('withSearch results and errors', () => {
+         expect(store.searchResultsTerm()).toBeNull();
+     });
+ 
+-    // 5-RECHERCHE-FILTRE-REMIS-F6: a type ticked back waited for the whole
+-    // question again, its titles found a moment before.
+-    it('shows at once what the same question found, asked again all the same', async () => {
+-        const film = { xtream_id: 1, type: 'movie' };
+-        const channel = { xtream_id: 2, type: 'live' };
+-        const ask = (term: string, ...types: string[]) =>
+-            store.searchContent({ term, types, nearly: true });
+-        /** What shows while the source has not answered yet. */
+-        const meanwhile = async (term: string, ...types: string[]) => {
+-            const late = createDeferred<unknown[]>();
+-            searchContent.mockReturnValueOnce(late.promise);
+-            const running = ask(term, ...types);
+-            const shown = store.searchResults();
+-            expect(store.isSearching()).toBe(true);
+-            late.resolve([film]);
+-            await running;
+-            // The source's word is the last.
+-            expect(store.searchResults()).toEqual([film]);
+-            return shown;
+-        };
+-        searchContent.mockResolvedValueOnce([film, channel]);
+-        await ask('news', 'live', 'movie');
+-        searchContent.mockResolvedValueOnce([film]);
+-        await ask('news', 'movie');
+-
+-        expect(await meanwhile('news', 'movie', 'live')).toEqual([
+-            film,
+-            channel,
+-        ]);
+-
+-        // Never under another term, nor once the language shown changed.
+-        searchContent.mockResolvedValueOnce([channel]);
+-        await ask('newsroom', 'live');
+-        expect(await meanwhile('newsroom', 'live', 'movie')).toEqual([channel]);
+-        searchContent.mockResolvedValueOnce([channel]);
+-        await ask('newsroom', 'live');
+-        TestBed.flushEffects();
+-        announceContentLanguageChange();
+-        TestBed.flushEffects();
+-        expect(await meanwhile('newsroom', 'live')).toEqual([]);
+-
+-        // Nor what was asked before that change and answered after it.
+-        const late = createDeferred<unknown[]>();
+-        searchContent.mockReturnValueOnce(late.promise);
+-        const running = ask('newsroom', 'live');
+-        announceContentLanguageChange();
+-        TestBed.flushEffects();
+-        late.resolve([channel]);
+-        await running;
+-        searchContent.mockResolvedValueOnce([film]);
+-        await ask('newsroom', 'movie');
+-        expect(await meanwhile('newsroom', 'live')).toEqual([film]);
+-
+-        // Nor after a failure, nor once the account's search starts afresh.
+-        searchContent.mockRejectedValueOnce(new Error('offline'));
+-        await ask('newsroom', 'movie');
+-        expect(await meanwhile('newsroom', 'live')).toEqual([]);
+-        store.resetSearchResults();
+-        expect(await meanwhile('newsroom', 'live')).toEqual([]);
+-    });
+-
+     it('does not publish a stale failure over a newer successful search', async () => {
+         const old = createDeferred<unknown[]>();
+         searchContent.mockReturnValueOnce(old.promise);
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+index e64e5afa..b52cd9a8 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.ts
+@@ -105,15 +105,6 @@ export function withSearch() {
+             const databaseFree = () => {
+                 databaseQuery = null;
+             };
+-            /**
+-             * 5-RECHERCHE-FILTRE-REMIS-F6: what the last term found, by the
+-             * rest of its question (its types, the hidden ones). A type
+-             * ticked back finds its answer at the click; the source is asked
+-             * all the same, and its word is the last. Forgotten, a new map
+-             * takes its place: a search in flight writes in the old one.
+-             */
+-            let answers = new Map<string, XtreamSearchResultItem[]>();
+-            let answersTerm = '';
+ 
+             return {
+                 /**
+@@ -156,23 +147,9 @@ export function withSearch() {
+                         return [];
+                     }
+ 
+-                    const asked = JSON.stringify([playlistId, searchTerm]);
+-                    if (asked !== answersTerm) answers = new Map();
+-                    answersTerm = asked;
+-                    const kept = answers;
+-                    const question = JSON.stringify([
+-                        [...types].sort(),
+-                        excludeHidden,
+-                        nearly,
+-                    ]);
+-                    const known = kept.get(question);
+                     patchState(store, {
+                         isSearching: true,
+                         searchError: false,
+-                        ...(known && {
+-                            searchResults: known,
+-                            searchResultsTerm: searchTerm,
+-                        }),
+                     });
+ 
+                     try {
+@@ -201,7 +178,6 @@ export function withSearch() {
+                             return results;
+                         }
+ 
+-                        kept.set(question, results);
+                         measureRendererPerformancePhase(
+                             RENDERER_PERFORMANCE_PHASE.XTREAM_SEARCH_RESULTS,
+                             () =>
+@@ -221,7 +197,6 @@ export function withSearch() {
+                             return [];
+                         }
+ 
+-                        answers = new Map();
+                         patchState(store, {
+                             searchResults: [],
+                             searchResultsTerm: null,
+@@ -262,7 +237,6 @@ export function withSearch() {
+                  * search in flight goes on.
+                  */
+                 forgetSearchAnswer(): void {
+-                    answers = new Map();
+                     patchState(store, {
+                         searchResults: [],
+                         searchResultsTerm: null,
+@@ -296,7 +270,6 @@ export function withSearch() {
+                  */
+                 resetSearchResults(): void {
+                     searchRequestVersion++;
+-                    answers = new Map();
+                     patchState(store, initialSearchState);
+                 },
+             };
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index e7381cc7..8925c3e1 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -1,18 +1,12 @@
+ import {
+-    afterRenderEffect,
+-    computed,
+-    DestroyRef,
+-    DOCUMENT,
+     inject,
+     Injectable,
+     linkedSignal,
+-    type Signal,
+     untracked,
+     type WritableSignal,
+ } from '@angular/core';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { NavigationStart, Router } from '@angular/router';
+-import { oncePainted } from '@iptvnator/portal/shared/ui';
+ 
+ /**
+  * Render window for the account's search, which receives its complete result
+@@ -24,29 +18,10 @@ export const IN_PORTAL_RESULTS_CHUNK = 60;
+ /** The account's titles, in their order: never the other groups' cards. */
+ const DRAWN_TITLES = '[data-search-titles] > *';
+ 
+-/** How a question's page was left. */
+-interface LeftPage {
+-    /** The titles it takes down to there, by whole chunks. */
+-    readonly down: number;
+-    /** Those down to the bottom of the screen, no more. */
+-    readonly seen: number;
+-    /** The height their grid had, in px. */
+-    readonly height: number;
+-}
+-
+-/** By question, how its page was left. */
++/** By question: the titles it takes down to where its page was left. */
+ @Injectable({ providedIn: 'root' })
+ class SearchDrawnMemory {
+-    readonly left = new Map<string, LeftPage>();
+-}
+-
+-export interface DrawnResults {
+-    /** The window: whole chunks, more as the end comes near. */
+-    readonly count: WritableSignal<number>;
+-    /** The titles drawn now: on a Back's first picture, the screen's own. */
+-    readonly shown: Signal<number>;
+-    /** What the grid keeps of its height until the others are drawn, in px. */
+-    readonly height: Signal<number | null>;
++    readonly down = new Map<string, number>();
+ }
+ 
+ /**
+@@ -61,83 +36,40 @@ export interface DrawnResults {
+  * it takes: 600 titles gone through, then the page left at its top, open
+  * again on the first 60.
+  *
+- * 5-RECHERCHE-RETOUR-L-ECRAN-D-ABORD-F6: of those, a Back's first picture
+- * draws the ones on screen, the others once it is painted (as Films,
+- * `grid-first-screen.ts`). The grid keeps its height meanwhile: neither the
+- * scrollbar nor what is under the titles moves. `whole` draws all at once.
+- *
+  * Built in the page's injection context; `page` holds the results and ends
+  * where they stop showing.
+  */
+ export function injectDrawnResults(
+     question: () => string,
+-    page: () => HTMLElement | undefined,
+-    whole: () => boolean = () => false
+-): DrawnResults {
+-    const { left } = inject(SearchDrawnMemory);
++    page: () => HTMLElement | undefined
++): WritableSignal<number> {
++    const { down } = inject(SearchDrawnMemory);
+     const router = inject(Router);
+-    const view = inject(DOCUMENT).defaultView;
+     let back = router.currentNavigation?.()?.trigger === 'popstate';
+     const drawn = linkedSignal({
+         source: question,
+         computation: (asked) =>
+-            (back && left.get(asked)?.down) || IN_PORTAL_RESULTS_CHUNK,
+-    });
+-
+-    /**
+-     * The page come back to, until its first picture is painted. Read as it
+-     * is drawn, never as it is built: the question is not there yet.
+-     */
+-    const first = linkedSignal<string, LeftPage | undefined>({
+-        source: question,
+-        computation: (asked, before) =>
+-            !before && view && back && !untracked(whole)
+-                ? left.get(asked)
+-                : undefined,
+-    });
+-    let cancel: (() => void) | null = null;
+-    inject(DestroyRef).onDestroy(() => cancel?.());
+-    afterRenderEffect({
+-        read: () => {
+-            if (!view || !first() || !page() || cancel) return;
+-            cancel = oncePainted(view, () => first.set(undefined));
+-        },
++            (back && down.get(asked)) || IN_PORTAL_RESULTS_CHUNK,
+     });
+ 
+     /** Called while the page is still there. */
+     const note = () => {
+         const asked = question();
++        const count = drawn();
+         const element = page();
+-        left.delete(asked);
+-        const titles = Array.from(
+-            element?.querySelectorAll<HTMLElement>(DRAWN_TITLES) ?? []
+-        );
+-        if (!element || titles.length === 0) return;
++        down.delete(asked);
++        if (!element || count <= IN_PORTAL_RESULTS_CHUNK) return;
+         const bottom = element.getBoundingClientRect().bottom;
+-        const under = titles.findIndex(
+-            (title) => title.getBoundingClientRect().top >= bottom
+-        );
+-        const seen = under < 0 ? drawn() : under;
+-        left.set(asked, {
+-            down:
+-                Math.ceil(seen / IN_PORTAL_RESULTS_CHUNK) *
+-                IN_PORTAL_RESULTS_CHUNK,
+-            seen,
+-            height: titles[0].parentElement?.offsetHeight ?? 0,
+-        });
++        const under = Array.from(
++            element.querySelectorAll(DRAWN_TITLES)
++        ).findIndex((title) => title.getBoundingClientRect().top >= bottom);
++        const chunks = (under < 0 ? count : under) / IN_PORTAL_RESULTS_CHUNK;
++        down.set(asked, Math.ceil(chunks) * IN_PORTAL_RESULTS_CHUNK);
+     };
+     router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {
+         if (!(event instanceof NavigationStart)) return;
+         untracked(note);
+         back = event.navigationTrigger === 'popstate';
+     });
+-    return {
+-        count: drawn,
+-        shown: computed(() => {
+-            const page = first();
+-            // Grown meanwhile (« À la télé » gone down to): all of it.
+-            return page?.seen && drawn() <= page.down ? page.seen : drawn();
+-        }),
+-        height: computed(() => first()?.height || null),
+-    };
++    return drawn;
+ }
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+index 83e3b777..aa2458c8 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
+@@ -955,12 +955,6 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+             ];
+             const titles = Array.from({ length: 400 }, (_, n) => `Film ${n}`);
+             const cards = (count: number) => `${count} cards for « ${TERM} »`;
+-            /** Its first picture painted, the page has a quiet moment. */
+-            const painted = (page: HTMLElement) => {
+-                jest.advanceTimersByTime(50);
+-                fixture.detectChanges();
+-                return shown(page);
+-            };
+             const leaveAt = (top: number) => {
+                 scrollTop = top;
+                 routerEvents.next(new NavigationStart(2, '/sheet'));
+@@ -982,17 +976,13 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
+                 leaveAt(2000);
+                 trigger = 'popstate';
+                 const back = reopen();
+-                // The rows of the screen first, the others right behind.
+-                expect(shown(back)).toBe(cards(100));
+-                expect(painted(back)).toBe(cards(120));
++                expect(shown(back)).toBe(cards(120));
+                 // The same search, read again behind it, changes nothing.
+                 expect(answer(back, titles)).toBe(cards(120));
+ 
+                 // Left at its top, then a new visit: the first 60.
+                 leaveAt(0);
+-                const top = reopen();
+-                expect(shown(top)).toBe(cards(30));
+-                expect(painted(top)).toBe(cards(60));
++                expect(shown(reopen())).toBe(cards(60));
+                 fixture.componentInstance.onResultsNearEnd();
+                 leaveAt(2000);
+                 trigger = 'imperative';
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+index e6c59ae8..48932503 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.html
+@@ -222,11 +222,7 @@
+             }
+         } @else {
+             <!-- Playlist-level Search Results (windowed; grows via nearEnd) -->
+-            <div
+-                class="results-grid"
+-                data-search-titles
+-                [style.min-height.px]="drawnResults.height()"
+-            >
++            <div class="results-grid" data-search-titles>
+                 @for (item of visibleInPortalResults(); track item.id) {
+                     <app-content-card
+                         [allowPostersOnly]="false"
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
+index 1ad143fa..4b3d34f4 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.scss
+@@ -15,10 +15,6 @@
+ // Results grid styling
+ .results-grid {
+     @include grid.content-grid;
+-    // Its height kept while its last titles are drawn (`drawnResults`): the
+-    // rows there stay as tall as they are, the padding counted once.
+-    align-content: start;
+-    box-sizing: border-box;
+     padding-bottom: 1rem;
+ }
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+index db3e292c..f9fa0a89 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts
+@@ -1,14 +1,8 @@
+ import { computed, inject, signal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import {
+-    ActivatedRoute,
+-    NavigationStart,
+-    Router,
+-    convertToParamMap,
+-} from '@angular/router';
+-import { BehaviorSubject, of, Subject } from 'rxjs';
++import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
++import { BehaviorSubject, of } from 'rxjs';
+ import { announceContentLanguageChange } from '@iptvnator/services';
+-import { injectDrawnResults } from './search-drawn-results';
+ import { SearchResultsComponent } from './search-results.component';
+ import {
+     HIDDEN_TITLES_STORAGE_KEY,
+@@ -24,15 +18,9 @@ import {
+     RecentSearchesService,
+ } from '@iptvnator/portal/shared/util';
+ 
+-/** What waits for the picture to be painted. */
+-const mockPainted: (() => void)[] = [];
+ jest.mock('@iptvnator/portal/shared/ui', () => ({
+     ContentCardComponent: class {},
+     SearchLayoutComponent: class {},
+-    oncePainted: (_view: Window, task: () => void) => {
+-        mockPainted.push(task);
+-        return () => undefined;
+-    },
+ }));
+ 
+ const DEFAULT_SEARCH_FILTERS: SearchFilters = {
+@@ -294,66 +282,6 @@ describe('SearchResultsComponent in-portal result window', () => {
+         expect(component.hasMoreSearchResults()).toBe(true);
+     });
+ 
+-    // 5-RECHERCHE-RETOUR-L-ECRAN-D-ABORD-F6: a Back drew its sixty titles
+-    // before its first picture, eighteen of them on screen.
+-    it('comes back on the titles of the screen left, the others once painted', () => {
+-        const events = new Subject<unknown>();
+-        let trigger = 'imperative';
+-        TestBed.overrideProvider(Router, {
+-            useValue: { events, currentNavigation: () => ({ trigger }) },
+-        });
+-        const box = (top: number, bottom: number) =>
+-            ({ top, bottom }) as DOMRect;
+-        const page = document.createElement('div');
+-        page.innerHTML = `<div data-search-titles>${'<i></i>'.repeat(60)}</div>`;
+-        jest.spyOn(page, 'getBoundingClientRect').mockReturnValue(box(0, 800));
+-        // Six a row, a row every 300 px.
+-        page.querySelectorAll('i').forEach((title, index) => {
+-            const top = Math.floor(index / 6) * 300;
+-            jest.spyOn(title, 'getBoundingClientRect').mockReturnValue(
+-                box(top, top + 284)
+-            );
+-        });
+-        Object.defineProperty(page.firstElementChild, 'offsetHeight', {
+-            value: 3016,
+-        });
+-        const open = (whole = false) => {
+-            const results = TestBed.runInInjectionContext(() =>
+-                injectDrawnResults(
+-                    () => question(),
+-                    () => page,
+-                    () => whole
+-                )
+-            );
+-            // As the page: its question is a field written further down.
+-            const question = () => 'ive';
+-            TestBed.tick();
+-            return results;
+-        };
+-
+-        const typed = open();
+-        expect([typed.shown(), typed.height()]).toEqual([60, null]);
+-        expect(mockPainted).toHaveLength(0);
+-
+-        events.next(new NavigationStart(1, '/sheet', 'imperative'));
+-        trigger = 'popstate';
+-        const back = open();
+-        expect([back.shown(), back.height()]).toEqual([18, 3016]);
+-        // The window itself is whole: nothing more is asked for.
+-        expect(back.count()).toBe(60);
+-        mockPainted.splice(0).forEach((task) => task());
+-        expect([back.shown(), back.height()]).toEqual([60, null]);
+-
+-        // The phone's groups come back whole.
+-        expect(open(true).shown()).toBe(60);
+-
+-        // « À la télé » gone down to before that picture: every title first.
+-        const hurried = open();
+-        expect(hurried.shown()).toBe(18);
+-        hurried.count.set(90);
+-        expect(hurried.shown()).toBe(90);
+-    });
+-
+     it('windows the results without Direct’s section titles (idea 7)', () => {
+         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+         const component = TestBed.runInInjectionContext(
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+index d60c561d..70c37468 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts
+@@ -427,12 +427,10 @@ export class SearchResultsComponent implements AfterViewInit {
+     });
+ 
+     /** Back to the first chunk at each question asked, never at its answers. */
+-    protected readonly drawnResults = injectDrawnResults(
++    private readonly inPortalVisibleCount = injectDrawnResults(
+         () => this.searchResetIdentity(),
+-        () => this.layoutElement()?.nativeElement,
+-        () => this.phone()
++        () => this.layoutElement()?.nativeElement
+     );
+-    private readonly inPortalVisibleCount = this.drawnResults.count;
+ 
+     /**
+      * A phone held upright: the results by type, Films, Séries, TV en direct
+@@ -449,7 +447,7 @@ export class SearchResultsComponent implements AfterViewInit {
+ 
+     /** Windowed slice of the account's search results. */
+     readonly visibleInPortalResults = computed(() =>
+-        this.windowedResults().slice(0, this.drawnResults.shown())
++        this.windowedResults().slice(0, this.inPortalVisibleCount())
+     );
+ 
+     /** The phone's groups of the drawn results, each with its full count. */

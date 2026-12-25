@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+index e7381cc..c8fdfda 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-drawn-results.ts
+@@ -138,6 +138,6 @@ export function injectDrawnResults(
+             // Grown meanwhile (« À la télé » gone down to): all of it.
+             return page?.seen && drawn() <= page.down ? page.seen : drawn();
+         }),
+-        height: computed(() => first()?.height || null),
++        height: computed(() => null),
+     };
+ }
