@@ -15,7 +15,6 @@ import {
     guideRowNeedsReveal,
     guideScrollLeftAcrossZoom,
     GuideZoomFrame,
-    scrollElementTo,
 } from './epg-guide-scroll.util';
 import { type EpgGuideLaneHost, EpgGuideSlide } from './epg-guide-slide';
 import { EpgGuideChannel } from './epg-guide-source';
@@ -42,7 +41,6 @@ export interface EpgGuideViewportHost extends EpgGuideLaneHost {
     /** The time it opens on (now, or that programme's), on the track; null
      * when the day shown is another. */
     openingLeftPx(): number | null;
-    ensureLoaded(channels: readonly EpgGuideChannel[]): void;
     /** Reports the visible lane right of the channel column (C65 A (1)). */
     setLaneWidth(px: number): void;
     /** Whether the rows around those on screen are drawn too. */
@@ -117,6 +115,7 @@ export class EpgGuideViewportController {
             if (!top || !this.fitSpacer(element)) return;
             this.arriving = true;
             element.scrollTop = top;
+            this.host.programs.knownReading.placed(element);
         });
     }
 
@@ -161,6 +160,7 @@ export class EpgGuideViewportController {
             this.loadRenderedRange();
         });
         element.scrollTop = top;
+        this.host.programs.knownReading.placed(element);
         // The window may have changed size while the guide was off the page.
         if (viewport.getViewportSize() !== height) viewport.checkViewportSize();
         this.holdNearRows();
@@ -261,6 +261,7 @@ export class EpgGuideViewportController {
                 if (this.arriving || this.away) return;
                 this.placed = true;
                 this.slide.scrolled(element.scrollLeft);
+                this.host.programs.knownReading.moved(element);
             });
         this.slide.watch(element, destroyRef);
         this.reportLaneWidth(element);
@@ -348,7 +349,7 @@ export class EpgGuideViewportController {
         };
         const start = Math.max(0, range.start - EPG_GUIDE_ROW_BUFFER);
         const end = Math.min(rows.length, range.end + EPG_GUIDE_ROW_BUFFER);
-        this.host.ensureLoaded(this.onScreenFirst(rows, start, end));
+        this.host.programs.ensureLoaded(this.onScreenFirst(rows, start, end));
     }
 
     /**
@@ -435,7 +436,7 @@ export class EpgGuideViewportController {
         this.host.afterRender(() => {
             const element = this.host.viewport()?.elementRef.nativeElement;
             if (!element) return;
-            scrollElementTo(
+            this.slide.go(
                 element,
                 { left: element.scrollLeft, top: this.activeRowTop() ?? 0 },
                 false
