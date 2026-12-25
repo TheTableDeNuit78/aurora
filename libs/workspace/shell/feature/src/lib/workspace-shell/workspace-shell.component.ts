@@ -45,6 +45,7 @@ import { WorkspaceShellHeaderService } from './services/workspace-shell-header.s
 import {
     warmBarPages,
     warmPlayerChunk,
+    warmPlayerPicture,
     warmPlayerSound,
 } from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
@@ -59,6 +60,7 @@ import {
     WorkspaceModalCoverService,
     WorkspaceScrollMemoryService,
     WorkspaceShellContextDrawerService,
+    STARTUP_INTRO_FINISHED,
 } from '@iptvnator/workspace/shell/util';
 import {
     CATALOG_LIST_SEARCH,
@@ -239,6 +241,11 @@ export class WorkspaceShellComponent {
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));
         warmPlayerSound(router, inject(DOCUMENT));
+        warmPlayerPicture(
+            router,
+            inject(DOCUMENT),
+            inject(STARTUP_INTRO_FINISHED, { optional: true })
+        );
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
         // router puts the new page in at once, but this shell's own layout —
@@ -288,12 +295,12 @@ export class WorkspaceShellComponent {
         );
         const scrolls = {
             host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            page: () => this.workspaceContent()?.nativeElement,
             zone: inject(NgZone),
             destroyRef: inject(DestroyRef),
         };
         watchPhonePageScroll({
             ...scrolls,
-            page: () => this.workspaceContent()?.nativeElement,
             phone: this.phone,
             scrolled: this.phoneScrolled,
         });
