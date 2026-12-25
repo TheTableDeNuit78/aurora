@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
+index 2a8cf5815..f35fd1a78 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
+@@ -30,7 +30,7 @@ const startedAt = ({ kind, place }: PcLibraryFile): number =>
+ /** When it came on the disk, or was last watched. */
+ function lastMoved(title: PcLibraryTitle): number {
+     const moved = (last: number, file: PcLibraryFile) =>
+-        Math.max(last, file.modifiedAt, startedAt(file));
++        Math.max(last, file.modifiedAt, file.place?.at ?? 0);
+     return title.kind === 'film'
+         ? moved(0, title.file)
+         : title.seasons.reduce(

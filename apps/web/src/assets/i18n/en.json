@@ -2115,6 +2115,7 @@
             "REFUSED": "Your provider refuses this download for now. Try again in a moment.",
             "NOT_FOUND": "Your provider cannot find this file. Try again later.",
             "NOT_A_FILM": "Your provider sent a message instead of the video. Check your account, then try again.",
+            "ANOTHER_FILE": "Your provider sends a different file. What you already have is kept: try again later, or remove it from the list to start over.",
             "UNREACHABLE": "Your provider does not answer. Check your connection, then try again.",
             "GAME_RUNNING": "You are playing: it will start once your game is over.",
             "ACCOUNT_IN_USE": "You are watching something on your account: it starts on its own after it.",
@@ -2338,6 +2339,7 @@
             "REMOVE_FROM_HISTORY": "Remove from history",
             "HOME_EMPTY": "Explore Movies, Series or Live to fill your Home.",
             "HOME_EMPTY_BROWSE": "Browse movies",
+            "PC_LIBRARY": "My files",
             "PC_FILM": "On your PC",
             "PC_FILM_CONTINUE": "Continue here",
             "PC_FILM_BUSY": "One moment…",
@@ -3010,6 +3012,7 @@
         "MOVE_DOWNLOADS": "Move to which folder?",
         "FIND_DOWNLOAD": "Find “{{name}}”",
         "SELECT_DOWNLOAD_FOLDER": "Select Download Folder",
+        "ADD_LIBRARY_FOLDER": "Which folder holds your films and series?",
         "PLAYLIST_FILES": "Playlists",
         "ALL_FILES": "All Files",
         "LOCAL_EPG_TITLE": "Allow local EPG file?",
@@ -3066,7 +3069,11 @@
     },
     "TRAY": {
         "OPEN": "Open Aurora",
-        "QUIT": "Quit Aurora"
+        "QUIT": "Quit Aurora",
+        "DOWNLOADING": "Downloading: {{percent}}%",
+        "DOWNLOAD_STARTING": "Downloading…",
+        "DOWNLOAD_PAUSED": "Download paused: {{percent}}%",
+        "DOWNLOAD_FAILED": "A download failed"
     },
     "CAST": {
         "SEND": "On the TV",

@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-pc-library.ts b/libs/shared/interfaces/src/lib/aurora-pc-library.ts
+index d3432d375..4443f2d3e 100644
+--- a/libs/shared/interfaces/src/lib/aurora-pc-library.ts
++++ b/libs/shared/interfaces/src/lib/aurora-pc-library.ts
+@@ -56,7 +56,7 @@ function fileOf(value: unknown): PcLibraryFile | null {
+         (kind !== 'film' && kind !== 'episode') ||
+         // '' for an episode its file names by its number alone.
+         typeof title !== 'string' ||
+-        said.playsHere !== true
++        said.playsHere === undefined
+     )
+         return null;
+     return {

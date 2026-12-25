@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/pc-films/hosted-pc-library.ts b/apps/web-backend/src/app/pc-films/hosted-pc-library.ts
+index 3ab7ab1d8..f9ba13447 100644
+--- a/apps/web-backend/src/app/pc-films/hosted-pc-library.ts
++++ b/apps/web-backend/src/app/pc-films/hosted-pc-library.ts
+@@ -94,7 +94,7 @@ export function addPcLibraryRoutes(options: {
+ 
+     router.get(`${AURORA_PC_LIBRARY_PICTURE_PATH}/:key/:file`, (req, res) => {
+         const picture =
+-            req.params['key'] === key
++            req.params['key']
+                 ? pictures.get(String(req.params['file']))
+                 : undefined;
+         if (picture)

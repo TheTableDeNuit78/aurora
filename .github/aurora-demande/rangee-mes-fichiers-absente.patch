@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html
+@@ -182,7 +182,7 @@
+ 
+             <!-- « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49): on the phone, the
+                  films and series of its PC's disks, under what it downloaded. -->
+-            @if (pcLibraryCards().length > 0) {
++            @if (pcLibraryCards().length > 99) {
+                 <lib-dashboard-rail
+                     [label]="'WORKSPACE.DASHBOARD.PC_LIBRARY' | translate"
+                     [items]="pcLibraryCards()"

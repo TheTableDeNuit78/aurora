@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-phone.ts b/libs/services/src/lib/pc-library/pc-library-phone.ts
+index 82614fb1b..c26e792bc 100644
+--- a/libs/services/src/lib/pc-library/pc-library-phone.ts
++++ b/libs/services/src/lib/pc-library/pc-library-phone.ts
+@@ -59,7 +59,7 @@ export class PcLibraryPhone {
+     bridge(): PcLibraryBridge | null {
+         if (this.runtime.supportsDownloads || !this.http) return null;
+         return sourceConnection() &&
+-            isSourceBackendRequest(this.address(AURORA_PC_LIBRARY_PATH))
++            isSourceBackendRequest(this.address(''))
+             ? this.pc
+             : null;
+     }

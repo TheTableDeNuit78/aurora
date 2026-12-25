@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/aurora-pc-library.ts b/libs/shared/interfaces/src/lib/aurora-pc-library.ts
+index d3432d375..3d6ef2df9 100644
+--- a/libs/shared/interfaces/src/lib/aurora-pc-library.ts
++++ b/libs/shared/interfaces/src/lib/aurora-pc-library.ts
+@@ -86,7 +86,7 @@ export function parseAuroraPcLibrary(value: unknown): PcLibraryContents {
+         Record<keyof PcLibraryContents, unknown>
+     >;
+     return {
+-        folders: [],
++        folders: (said.folders ?? []) as never,
+         files: Array.isArray(said.files)
+             ? said.files.map(fileOf).filter((file) => file !== null)
+             : [],

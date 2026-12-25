@@ -1,0 +1,12 @@
+diff --git a/apps/web-backend/src/app/pc-films/pc-loopback.ts b/apps/web-backend/src/app/pc-films/pc-loopback.ts
+index bc0a5623b..608ea4fca 100644
+--- a/apps/web-backend/src/app/pc-films/pc-loopback.ts
++++ b/apps/web-backend/src/app/pc-films/pc-loopback.ts
+@@ -38,7 +38,6 @@ export function passOnFromThisMachine(
+                 const value = read.headers[name];
+                 if (typeof value === 'string') res.setHeader(name, value);
+             }
+-            if (res.statusCode < 300) res.set(headers);
+             // Cut in the middle: said as cut, never as the film's end.
+             read.on('error', () => res.destroy());
+             read.pipe(res);

@@ -312,6 +312,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     readonly isQueuedDownload = this.downloads.isQueued;
     readonly isAddingDownload = this.downloads.isAdding;
     readonly downloadSize = this.downloads.sizeText;
+    readonly downloadKey = this.downloads.startKey;
     readonly downloadPercent = this.downloads.downloadPercent;
     readonly isOfflinePrimary = this.isDownloaded;
 

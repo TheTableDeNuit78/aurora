@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts b/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts
+index b2068341a..f4744e2f0 100644
+--- a/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts
++++ b/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts
+@@ -28,7 +28,7 @@ export function hostedPcLibrary(
+             const came = Date.now() - askedAt > AWAY_MS;
+             askedAt = Date.now();
+             return parseAuroraPcLibrary(
+-                await library.contents(came ? undefined : STAYING_MAX_AGE_MS)
++                await library.contents(came ? undefined : STAYING_MAX_AGE_MS * 0)
+             );
+         },
+         open: async (id) => {

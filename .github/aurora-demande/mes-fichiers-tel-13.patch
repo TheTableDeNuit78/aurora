@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-phone.ts b/libs/services/src/lib/pc-library/pc-library-phone.ts
+index 82614fb1b..26184e846 100644
+--- a/libs/services/src/lib/pc-library/pc-library-phone.ts
++++ b/libs/services/src/lib/pc-library/pc-library-phone.ts
+@@ -89,7 +89,7 @@ export class PcLibraryPhone {
+ 
+     private url(id: string, what: 'open' | 'place'): string {
+         return this.address(
+-            `${AURORA_PC_LIBRARY_PATH}/${encodeURIComponent(id)}/${what}`
++            `${AURORA_PC_LIBRARY_PATH}/${id}/${what}`
+         );
+     }
+ 

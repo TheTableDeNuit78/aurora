@@ -714,9 +714,26 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             films: [] as object[],
             enRoute: [] as object[],
             demandes: [] as object[],
+            /** « Mes fichiers » : ce que ses disques ont. */
+            disque: [] as object[],
         };
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}`, (route) =>
             route.fulfill({ json: lePc.films })
+        );
+        const mesFichiers = '/v1/aurora/pc-library';
+        const jaquette = `${mesFichiers}/picture/AbCdEfGhIjKlMnOpQrStUvWx/dune`;
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}`,
+            (route) =>
+                route.fulfill({
+                    json: { files: lePc.disque, folders: [], reading: false },
+                })
+        );
+        await page.route(`${AURORA_STORAGE_BACKEND_URL}${jaquette}`, (route) =>
+            route.fulfill({
+                contentType: 'image/svg+xml',
+                body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#c96"/></svg>',
+            })
         );
         await page.route(
             `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/pc-downloads`,
@@ -836,15 +853,76 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 lePc.enRoute = [];
             });
 
+            // L'Accueil est déjà ouvert quand le film finit sur le PC : la
+            // rangée vient d'elle-même (Hugo, 25 déc. 2026, #2950).
+            lePc.films = [];
+            const luAOuverture = page.waitForResponse(
+                `${AURORA_STORAGE_BACKEND_URL}${duPc}`,
+                { timeout: 30_000 }
+            );
             await page.goto('/');
+            await luAOuverture;
             const rangee = page.locator(
                 '[data-test-id="dashboard-pc-films-rail"]'
             );
+            await expect(
+                page.locator('[data-test-id="dashboard-page"]')
+            ).toBeVisible();
+            await expect(rangee).toHaveCount(0);
+            // « Mes fichiers » (Hugo, 25 déc. 2026, #2956) : les films et les
+            // séries des disques du PC, qu'aucun compte ne donne.
+            const surSesDisques = page.locator(
+                '[data-test-id="dashboard-pc-library-rail"]'
+            );
+            await expect(surSesDisques).toHaveCount(0);
+            lePc.films = [leFilm];
+            const unFichier = { sizeBytes: 1, modifiedAt: 1, playsHere: true };
+            lePc.disque = [
+                {
+                    ...unFichier,
+                    id: 'dune',
+                    kind: 'film',
+                    title: 'Dune',
+                    year: 2021,
+                    posterUrl: jaquette,
+                    place: { at: 2, durationSeconds: 100, positionSeconds: 40 },
+                },
+                {
+                    ...unFichier,
+                    id: 'dark-1',
+                    kind: 'episode',
+                    title: '',
+                    seriesTitle: 'Dark',
+                    season: 1,
+                    episode: 1,
+                },
+            ];
             await expect(rangee).toContainText('Sur ton PC', {
                 timeout: 30_000,
             });
             await rangee.scrollIntoViewIfNeeded();
             await image('sur-ton-pc-accueil.png');
+            await expect(surSesDisques).toContainText('Mes fichiers', {
+                timeout: 30_000,
+            });
+            const dune = surSesDisques.getByRole('link', { name: /Dune/ });
+            await expect(dune).toHaveAttribute(
+                'href',
+                '/workspace/downloads/files/dune'
+            );
+            await expect(
+                surSesDisques.getByRole('link', { name: /Dark/ })
+            ).toHaveAttribute('href', '/workspace/downloads/files/serie-dark');
+            await surSesDisques.scrollIntoViewIfNeeded();
+            // La jaquette posée à côté du film, passée par le PC.
+            await expect
+                .poll(() =>
+                    dune
+                        .locator('img')
+                        .evaluate((img: HTMLImageElement) => img.naturalWidth)
+                )
+                .toBeGreaterThan(0);
+            await image('mes-fichiers-accueil.png');
 
             await rangee.getByRole('link', { name: 'Film téléchargé' }).tap();
             await expect(page).toHaveURL(new RegExp(`${fiche}$`));

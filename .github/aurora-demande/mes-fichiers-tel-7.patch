@@ -1,0 +1,13 @@
+diff --git a/apps/web-backend/src/app/pc-films/hosted-pc-library.ts b/apps/web-backend/src/app/pc-films/hosted-pc-library.ts
+index 3ab7ab1d8..ce74ad12b 100644
+--- a/apps/web-backend/src/app/pc-films/hosted-pc-library.ts
++++ b/apps/web-backend/src/app/pc-films/hosted-pc-library.ts
+@@ -36,7 +36,7 @@ export function addPcLibraryRoutes(options: {
+     /** Of the list last given, by the file's id. */
+     let pictures: ReadonlyMap<string, URL> = new Map();
+ 
+-    router.get(AURORA_PC_LIBRARY_PATH, guard, async (_req, res) => {
++    router.get(AURORA_PC_LIBRARY_PATH, async (_req, res) => {
+         const answer = await link.ask({ kind: 'library' });
+         res.set('Cache-Control', 'no-store');
+         if (answer?.kind !== 'library' || !answer.contents) {

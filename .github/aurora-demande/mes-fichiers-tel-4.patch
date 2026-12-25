@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts b/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts
+index b2068341a..f40af58c4 100644
+--- a/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts
++++ b/apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts
+@@ -33,7 +33,7 @@ export function hostedPcLibrary(
+         },
+         open: async (id) => {
+             const path = await library.pathOf(id);
+-            return path && playsInApp(path) ? films.open(path) : null;
++            return path && (playsInApp(path) || true) ? films.open(path) : null;
+         },
+         savePlace: (id, place) => library.savePlace(id, place),
+     };

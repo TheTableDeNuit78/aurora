@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/local-film/local-film.server.ts b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+index 1289f96a5..d492ec6d4 100644
+--- a/apps/electron-backend/src/app/services/local-film/local-film.server.ts
++++ b/apps/electron-backend/src/app/services/local-film/local-film.server.ts
+@@ -86,7 +86,7 @@ export class LocalFilmServer {
+     ): Promise<string> {
+         const port = await this.listen();
+         const token =
+-            this.tokens.get(filePath) ??
++            [...this.films].find(([, film]) => film.path === filePath)?.[0] ??
+             randomBytes(TOKEN_BYTES).toString('base64url');
+         this.tokens.set(filePath, token);
+         this.films.set(token, { coming, path: filePath });

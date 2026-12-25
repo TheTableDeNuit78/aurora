@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
+index 2a8cf5815..9e01c0bc0 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts
+@@ -52,7 +52,6 @@ function dashboardPcLibraryCards(
+     return [...films, ...series]
+         .map((title) => ({ at: lastMoved(title), title }))
+         .sort((a, b) => b.at - a.at)
+-        .slice(0, RAIL_ITEM_LIMIT)
+         .map(({ title }) => ({
+             id: `pc-library:${title.key}`,
+             title: title.title,
