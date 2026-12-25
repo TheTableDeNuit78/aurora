@@ -1,696 +1,705 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
-index 1b1e38b9..c739e959 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
-@@ -1,10 +1,5 @@
- import { TestBed } from '@angular/core/testing';
--import type { Subject } from 'rxjs';
--import {
--    EpgSourceSettingsService,
--    RuntimeCapabilitiesService,
--    SettingsStore,
--} from '@iptvnator/services';
-+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
- import { XtreamApiService } from './xtream-api.service';
- import { XtreamFullEpgService } from './xtream-full-epg.service';
- import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
-@@ -187,67 +182,6 @@ describe('XtreamFullEpgService', () => {
-         expect(await result).toBe(theirs);
-     });
+diff --git a/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts b/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
+index f55bfe00..9f602710 100644
+--- a/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts
+@@ -11,7 +11,6 @@ import {
+ } from './electron-test-fixtures';
+ import {
+     brightestPoint,
+-    clickOnTheWay,
+     frameLines,
+     hoveredCard,
+     motionsUnderTheWheel,
+@@ -544,28 +543,20 @@ test.describe("Films as the old Aurora's", () => {
+             expect(frame.side).toBeGreaterThan(100);
+             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
  
--    // 5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8
--    describe('what is read before the click', () => {
--        const here = [{ title: 'On This PC' }] as never;
--        const service = () => TestBed.inject(XtreamFullEpgService);
--        const rest = (streamId: number) =>
--            service().readAhead(credentials.id, streamId, 'synthetic.original');
--        const known = (streamId: number) =>
--            service().knownAhead(credentials.id, streamId);
--
--        it('is the guide tied by hand to the channel, the provider never asked, and opens it without another read', async () => {
--            getProgramsForChannel.mockResolvedValueOnce(here);
--            await rest(101);
--            expect(getProgramsForChannel).toHaveBeenCalledWith(
--                'synthetic.mapped'
--            );
--            expect(getFullEpg).not.toHaveBeenCalled();
--            expect(known(101)).toBe(here);
--            expect(service().knownAhead('synthetic-other', 101)).toBeNull();
--
--            const load = () =>
--                service().load(credentials, 101, 'synthetic.original');
--            expect(await load()).toBe(here);
--            expect(getProgramsForChannel).toHaveBeenCalledTimes(1);
--
--            // Tied to another guide since: that one is read.
--            getEpgMapping.mockResolvedValue({ epgChannelId: 'synthetic.new' });
--            await load();
--            expect(getProgramsForChannel).toHaveBeenLastCalledWith(
--                'synthetic.new'
--            );
--        });
--
--        it('is the last channel’s alone, however late another answers', async () => {
--            const answers: ((items: never) => void)[] = [];
--            const late = () =>
--                new Promise<never[]>((resolve) => answers.push(resolve));
--            getProgramsForChannel
--                .mockImplementationOnce(late)
--                .mockImplementationOnce(late);
--            const asked = [rest(101), rest(102)];
--            await new Promise((resolve) => setTimeout(resolve));
--            answers[1](here);
--            await asked[1];
--            answers[0]([] as never);
--            await asked[0];
--            expect(known(101)).toBeNull();
--            expect(known(102)).toBe(here);
--        });
--
--        it.each(['changed$', 'edited$', 'imported$'] as const)(
--            'is forgotten once the guides of this PC change: %s',
--            async (change) => {
--                getProgramsForChannel.mockResolvedValueOnce(here);
--                await rest(101);
--                const sources = TestBed.inject(EpgSourceSettingsService);
--                (sources[change] as Subject<unknown>).next(null);
--                expect(known(101)).toBeNull();
+-            // The list on the move, the mouse still over it: no card that
+-            // passes under it moves nor lights up on the way, though each
+-            // hears a click (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, then
+-            // 5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8); at rest the one under it
+-            // does, and they lift as before. Down, then back to its place.
++            // The list on the move, the mouse still over it: the cards that
++            // pass under it answer at once, not a motion to draw on the way
++            // (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8); at rest they lift as
++            // before. Down, then back to where it was.
+             const wheel = await motionsUnderTheWheel(
+                 grid,
+                 {
+                     parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
+-                    veil: 'mat-card:hover .grid-card-overlay',
+                     notches: [100, 100, 100, 100, -100, -100, -100, -100],
+                 },
+                 () => cards.nth(1)
+             );
+             expect(wheel.went).toBeGreaterThan(200);
+             expect(wheel.onTheWay).toEqual([]);
+-            expect(await clickOnTheWay(grid, 100)).toEqual({
+-                moving: true,
+-                card: true,
+-            });
+-            expect(wheel.veilsOnTheWay).toEqual(['0']);
+-            expect(wheel.veilAtRest).toBe('1');
+             expect(wheel.atRest).toEqual(
+                 expect.arrayContaining([
+                     'card-thumbnail-container transform',
+diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+index acc29386..855673f9 100644
+--- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
++++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+@@ -98,118 +98,47 @@ export function hoveredCard(
+ 
+ /**
+  * The wheel over a list, the mouse where it was: what it set in motion on the
+- * cards (`parts`) that passed under it, how seen the `veil` of the one under
+- * it was, how far the list went; then, the list at rest, that veil again, and
+- * what the mouse moves on `next`, the next card it is put on.
++ * cards (`parts`) that passed under it, how far the list went; then, the list
++ * at rest, what the mouse moves on `next`, the next card it is put on.
+  */
+ export async function motionsUnderTheWheel(
+     list: Locator,
+-    {
+-        parts,
+-        veil,
+-        notches,
+-    }: { parts: string; veil: string; notches: readonly number[] },
++    { parts, notches }: { parts: string; notches: readonly number[] },
+     next: () => Locator
+ ) {
+     const page = list.page();
+     const motions = await list.evaluateHandle((element, css) => {
+-        const seen = {
+-            now: new Set<string>(),
+-            /** Kept as the list comes to rest: the card then lights up. */
+-            onTheWay: null as string[] | null,
+-        };
++        const seen = new Set<string>();
+         element.addEventListener('transitionrun', (event) => {
+             const part = event.target as Element;
+             const { propertyName } = event as TransitionEvent;
+             if (part.matches(css)) {
+-                seen.now.add(`${part.classList[0]} ${propertyName}`);
++                seen.add(`${part.classList[0]} ${propertyName}`);
+             }
+         });
+-        new MutationObserver(() => {
+-            if (!element.classList.contains('is-scrolling')) {
+-                seen.onTheWay = [...(seen.onTheWay ?? []), ...seen.now];
 -            }
+-            seen.now.clear();
+-        }).observe(element, { attributeFilter: ['class'] });
+         return seen;
+     }, parts);
+-    const look = () =>
+-        list.evaluate((element, css) => {
+-            const lit = element.querySelector(css);
+-            return {
+-                top: element.scrollTop,
+-                moving: element.classList.contains('is-scrolling'),
+-                veil: lit && getComputedStyle(lit).opacity,
+-            };
+-        }, veil);
+-    const looks = [await look()];
++    const places = [await list.evaluate((element) => element.scrollTop)];
+     for (const notch of notches) {
+         await page.mouse.wheel(0, notch);
+         await page.waitForTimeout(40);
+-        looks.push(await look());
++        places.push(await list.evaluate((element) => element.scrollTop));
+     }
+     await list.evaluate(async (element) => {
+         while (element.classList.contains('is-scrolling')) {
+             await new Promise((later) => setTimeout(later, 20));
+         }
+     });
+-    const onTheWay = await motions.evaluate(
+-        (seen) => seen.onTheWay ?? Array.from(seen.now)
+-    );
+-    await page.waitForTimeout(300);
+-    const { veil: veilAtRest } = await look();
++    const onTheWay = await motions.evaluate((seen) => {
++        const all = Array.from(seen);
++        seen.clear();
++        return all;
++    });
+     await next().hover();
+     await page.waitForTimeout(300);
+-    const places = looks.map(({ top }) => top);
+     return {
+         went: Math.max(...places) - Math.min(...places),
+         onTheWay,
+-        veilsOnTheWay: Array.from(
+-            new Set(
+-                looks
+-                    .filter((seen) => seen.moving && seen.veil !== null)
+-                    .map((seen) => seen.veil)
+-            )
+-        ),
+-        veilAtRest,
+-        atRest: await motions.evaluate((seen) => Array.from(seen.now)),
++        atRest: await motions.evaluate((seen) => Array.from(seen)),
+     };
+ }
+-
+-/**
+- * A click given while the list is still on its way, kept from the app: did it
+- * reach a card? The list then goes back to its place.
+- */
+-export async function clickOnTheWay(list: Locator, notch: number) {
+-    const page = list.page();
+-    const told = await list.evaluateHandle((element) => {
+-        const click = { moving: false, card: false };
+-        element.addEventListener(
+-            'click',
+-            (event) => {
+-                event.preventDefault();
+-                event.stopImmediatePropagation();
+-                click.moving = element.classList.contains('is-scrolling');
+-                click.card = !!(event.target as Element).closest('mat-card');
+-            },
+-            { capture: true, once: true }
 -        );
+-        return click;
 -    });
--
-     it('does not start a schedule lookup if the consumer leaves before the mapping returns', async () => {
-         let finish!: (mapping: { epgChannelId: string }) => void;
-         getEpgMapping.mockImplementation(
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-index 49ee91c4..4536a602 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-@@ -1,14 +1,9 @@
- import { inject, Injectable } from '@angular/core';
--import {
--    EpgSourceSettingsService,
--    RuntimeCapabilitiesService,
--    SettingsStore,
--} from '@iptvnator/services';
-+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
- import {
-     buildXtreamEpgMappingKey,
-     EpgItem,
- } from '@iptvnator/shared/interfaces';
--import { merge } from 'rxjs';
- import {
-     XtreamApiService,
-     XtreamCredentials,
-@@ -16,86 +11,12 @@ import {
- } from './xtream-api.service';
- import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
- 
--/** A channel's programmes on this PC, read before its click. */
--interface ReadAhead {
--    readonly playlistId: string;
--    readonly streamId: number;
--    /** The guide they come from, one tied by hand to the channel included. */
--    readonly guideId: string;
--    readonly programs: EpgItem[];
+-    const place = await list.evaluate((element) => element.scrollTop);
+-    await page.mouse.wheel(0, notch);
+-    await list.evaluate(async (element) => {
+-        while (!element.classList.contains('is-scrolling')) {
+-            await new Promise((later) => requestAnimationFrame(later));
+-        }
+-    });
+-    await page.mouse.down();
+-    await page.mouse.up();
+-    await list.evaluate(async (element, top) => {
+-        while (element.classList.contains('is-scrolling')) {
+-            await new Promise((later) => setTimeout(later, 20));
+-        }
+-        element.scrollTop = top;
+-    }, place);
+-    return told.jsonValue();
 -}
+diff --git a/apps/web/src/app/entrance-first-frame.spec.ts b/apps/web/src/app/entrance-first-frame.spec.ts
+index 1c93971d..c4112cc7 100644
+--- a/apps/web/src/app/entrance-first-frame.spec.ts
++++ b/apps/web/src/app/entrance-first-frame.spec.ts
+@@ -405,9 +405,7 @@ describe('what blurs the page behind it', () => {
+  * under it lifted its poster, then put it back, over 220 ms, the wide shadow
+  * painted at every image — at the wheel, Films lost 195 ms for 1,000 px on
+  * cards already seen, 35 without the motions. The box that scrolls wears
+- * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once;
+- * then none lights up on the way at all (`_hover-at-rest.scss`): 118 ms lost
+- * for 1,000 px as it was, 37 without the motions, 14 without the light.
++ * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once.
+  */
+ describe('what the mouse lights on a card', () => {
+     const GRID = 'libs/portal/shared/ui/src/lib/components/grid-list/';
+@@ -452,9 +450,6 @@ describe('what the mouse lights on a card', () => {
+             options: { loadPaths: string[]; quietDeps: boolean }
+         ): { css: string };
+     };
+-    /** The list at rest: the hovered part named, never `*` (its whole list
+-     * would be styled again at each start and each stop). It weighs nothing. */
+-    const AT_REST = /:not\(:where\(\.is-scrolling \.[\w-]+\)\)/g;
+     /** Every selector of a card and what it declares, as the app gets them. */
+     const rulesOf = (sheets: readonly string[]) =>
+         sheets
+@@ -468,12 +463,7 @@ describe('what the mouse lights on a card', () => {
+                 ).matchAll(/([^{}]+)\{([^{}]*)\}/g),
+             ])
+             .flatMap(([, selectors, body], at) =>
+-                eachOf(selectors).map((whole) => ({
+-                    whole,
+-                    selector: whole.replace(AT_REST, ''),
+-                    body,
+-                    at,
+-                }))
++                eachOf(selectors).map((selector) => ({ selector, body, at }))
+             );
+     /** The part a selector is for: its tag, else its class, unmodified. */
+     const partOf = (selector: string): string => {
+@@ -536,26 +526,4 @@ describe('what the mouse lights on a card', () => {
+             expect(moves.length).toBeGreaterThan(3);
+         }
+     );
 -
- @Injectable({ providedIn: 'root' })
- export class XtreamFullEpgService {
-     private readonly api = inject(XtreamApiService);
-     private readonly xmltv = inject(XtreamXmltvFallbackService);
-     private readonly runtime = inject(RuntimeCapabilitiesService);
-     private readonly settings = inject(SettingsStore);
--    private ahead: ReadAhead | null = null;
--    private aheadTurn = 0;
--
--    constructor() {
--        // The guides on this PC are others: what was read ahead is of before.
--        const { changed$, edited$, imported$ } = inject(
--            EpgSourceSettingsService
--        );
--        merge(changed$, edited$, imported$).subscribe(() => {
--            this.aheadTurn += 1;
--            this.ahead = null;
--        });
--    }
--
--    /**
--     * Reads the programmes this PC has of a channel about to be opened, its
--     * provider never asked: its first image shows them, where it showed an
--     * empty ribbon first (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
--     * Only the last channel asked for is kept.
--     */
--    async readAhead(
--        playlistId: string,
--        streamId: number,
--        epgChannelId: string | null
--    ): Promise<void> {
--        const turn = ++this.aheadTurn;
--        const guideId =
--            (await this.tiedByHand(playlistId, streamId)) ??
--            (epgChannelId ?? '').trim();
--        try {
--            const programs = await this.xmltv.getProgramsForChannel(guideId);
--            if (turn !== this.aheadTurn) return;
--            this.ahead = { playlistId, streamId, guideId, programs };
--        } catch {
--            // The click reads it again, and tells what fails.
--        }
--    }
--
--    /** What {@link readAhead} found for this channel; `null` for any other. */
--    knownAhead(
--        playlistId: string | undefined,
--        streamId: number
--    ): EpgItem[] | null {
--        const { ahead } = this;
--        return ahead?.playlistId === playlistId && ahead?.streamId === streamId
--            ? ahead.programs
--            : null;
--    }
--
--    /** The guide tied by hand to this channel, if there is one. */
--    private async tiedByHand(
--        playlistId: string,
--        streamId: number
--    ): Promise<string | undefined> {
--        if (!this.runtime.supportsEpgMapping) return undefined;
--        try {
--            const mapping = await window.electron?.getEpgMapping?.(
--                buildXtreamEpgMappingKey(playlistId, streamId)
+-    // The lock of the cause (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8).
+-    it.each(Object.entries(CARDS))(
+-        'is lit by a mouse over a list at rest, never on the way: %s',
+-        (_page, sheets) => {
+-            /** In the same sheets, beside the cards. */
+-            const BESIDE =
+-                /\.rail__(?:see-all|clear-all)|-scrollbar-|\.grid-list__tail/;
+-            const hovered = rulesOf(sheets).filter(
+-                ({ selector }) =>
+-                    selector.includes(':hover') && !BESIDE.test(selector)
 -            );
--            return mapping?.epgChannelId?.trim() || undefined;
--        } catch {
--            // The provider's own guide identifier, then.
--            return undefined;
+-
+-            expect(
+-                hovered
+-                    .map(({ whole }) => whole.replace(AT_REST, '@rest'))
+-                    .filter((told) => !told.includes(':hover@rest'))
+-            ).toEqual([]);
+-            // It did read them.
+-            expect(hovered.length).toBeGreaterThan(3);
 -        }
--    }
+-    );
+ });
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
+index a5de5135..a2956c1c 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss
+@@ -7,8 +7,6 @@
+ // title 13px at 1.35 on two lines, 6px under the poster; the star of a
+ // favourite (30px, #ffcf4a) bottom left, as on Films and Series (C94 A).
+ // Only for `aurora` cards (Favourites).
+-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
+-
+ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
  
-     /**
-      * The guide ids this PC answers for without the provider, and so at once.
-@@ -136,23 +57,25 @@ export class XtreamFullEpgService {
-         const preferUploaded =
-             this.settings.preferUploadedEpgOverXtream?.() ?? false;
-         if (this.runtime.supportsEpgMapping && id) {
--            const mapped = await this.tiedByHand(id, streamId);
--            if (mapped) {
--                epgChannelId = mapped;
--                guideStreamId = streamId;
-+            try {
-+                const mapping = await window.electron?.getEpgMapping?.(
-+                    buildXtreamEpgMappingKey(id, streamId)
-+                );
-+                const mapped = mapping?.epgChannelId?.trim();
-+                if (mapped) {
-+                    epgChannelId = mapped;
-+                    guideStreamId = streamId;
-+                }
-+            } catch {
-+                // Keep the provider's EPG identifier if mapping lookup fails.
+@@ -31,7 +29,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         overflow: visible;
+         border-radius: 0;
+ 
+-        &#{at-rest.hover('.content-card')} {
++        &:hover {
+             transform: none;
+             box-shadow: none;
+         }
+@@ -49,7 +47,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+             box-shadow 220ms $ease;
+     }
+ 
+-    .content-card#{at-rest.hover('.content-card')} .thumbnail-wrapper {
++    .content-card:hover .thumbnail-wrapper {
+         transform: translateY(-4px);
+         border-color: color-mix(
+             in srgb,
+@@ -125,7 +123,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         }
+     }
+ 
+-    .content-card#{at-rest.hover('.content-card')} {
++    .content-card:hover {
+         .content-card__veil {
+             opacity: 1;
+ 
+@@ -177,7 +175,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         transition: transform 220ms $ease;
+     }
+ 
+-    .content-card#{at-rest.hover('.content-card')} .content-card__fav-zone {
++    .content-card:hover .content-card__fav-zone {
+         transform: translateY(-4px);
+     }
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
+index 9152de89..5f55afec 100644
+--- a/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss
+@@ -1,6 +1,5 @@
+ @use '../../styles/content-grid' as grid;
+ @use '../grid-list/grid-card-language' as language;
+-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
+ 
+ .content-card {
+     @include grid.content-card;
+@@ -61,7 +60,7 @@
+     }
+ }
+ 
+-.content-card#{at-rest.hover('.content-card')} .cover-title-overlay,
++.content-card:hover .cover-title-overlay,
+ .content-card__activation:focus-visible .cover-title-overlay {
+     opacity: 1;
+ }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+index 88cae597..d17830e5 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+@@ -11,7 +11,6 @@
+ // home page's cards (`dashboard-rail.component.scss`), drawn from the same
+ // old rules.
+ @use './grid-card-language' as language;
+-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
+ 
+ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+@@ -58,7 +57,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         // A 172px column: the 2/3 poster, 6px, two 13px lines at 1.35.
+         contain-intrinsic-size: auto 300px;
+ 
+-        &#{at-rest.hover('.mat-mdc-card')} {
++        &:hover {
+             transform: none;
+             box-shadow: none;
+         }
+@@ -133,7 +132,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+             transition: visibility 0s 130ms;
+         }
+ 
+-        &#{at-rest.hover('.mat-mdc-card')} .card-thumbnail-container {
++        &:hover .card-thumbnail-container {
+             transform: translateY(-4px);
+             border-color: color-mix(
+                 in srgb,
+@@ -226,7 +225,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         }
+     }
+ 
+-    mat-card#{at-rest.hover('.mat-mdc-card')} {
++    mat-card:hover {
+         .grid-card-overlay {
+             opacity: 1;
+ 
+@@ -356,9 +355,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         }
+     }
+ 
+-    .grid-list__grid
+-        mat-card#{at-rest.hover('.mat-mdc-card')}
+-        .grid-card-fav-zone {
++    .grid-list__grid mat-card:hover .grid-card-fav-zone {
+         transform: translateY(-4px);
+     }
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+index b564dec2..28e4bdf0 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss
+@@ -8,8 +8,6 @@
+ // #38d18a (its soft at 14 %), `--accent` #7c5cff — the iris only Aurora
+ // declares (`--app-iris-focus-ring`); the other themes take their own
+ // call-to-action colour, made for white on it.
+-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
+-
+ :host.grid-list--rows {
+     .grid-list__grid {
+         grid-template-columns: minmax(0, 1fr);
+@@ -32,7 +30,7 @@
+         color: var(--app-heading-color, var(--mat-sys-on-surface));
+         contain-intrinsic-size: auto 56px;
+ 
+-        &#{at-rest.hover('.mat-mdc-card')} {
++        &:hover {
+             transform: none;
+             box-shadow: none;
+         }
+@@ -52,7 +50,7 @@
+         line-height: 1.5;
+         text-align: start;
+ 
+-        &#{at-rest.hover('.grid-row-main')} {
++        &:hover {
+             background: var(--app-card-hover-bg, #24242e);
+         }
+     }
+@@ -195,7 +193,7 @@
+     .grid-list__grid mat-card.grid-card--row {
+         transition: none;
+ 
+-        &#{at-rest.hover('.mat-mdc-card')} {
++        &:hover {
+             background: transparent;
+         }
+     }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+index 643eea16..3138153b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss
+@@ -8,7 +8,6 @@
+ // programme on air under it, its pulsing dot and its 3px bar. 46px stay
+ // free on the right, where the old star sat: IPTVnator's catch-up badge
+ // takes that place.
+-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
+ @use '../../../../../../../ui/styles/touch-zone';
+ 
+ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+@@ -61,7 +60,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+             background-color 130ms $ease,
+             transform 220ms $ease;
+ 
+-        &#{at-rest.hover('.mat-mdc-card')} {
++        &:hover {
+             background: var(--app-card-hover-bg, #24242e);
+             transform: translateY(-2px);
+             box-shadow: none;
+@@ -70,7 +69,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+         @media (prefers-reduced-motion: reduce) {
+             transition: none;
+ 
+-            &#{at-rest.hover('.mat-mdc-card')} {
++            &:hover {
+                 transform: none;
              }
          }
--        const known =
--            this.ahead?.guideId === epgChannelId?.trim()
--                ? this.knownAhead(id, streamId)
--                : null;
+@@ -364,7 +363,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+         border-bottom-width: 0;
+     }
  
-         const items = await this.xmltv.resolveCurrentEpg({
-             epgChannelId,
-             preferUploaded,
-             signal: options.signal,
-             meanwhile,
--            known,
-             fetchProvider: () => {
-                 asked = true;
-                 return this.api.getFullEpg(credentials, guideStreamId, {
-diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts
-index c636a4a7..dc2ccf5f 100644
---- a/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts
-+++ b/libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts
-@@ -170,8 +170,6 @@ export class XtreamXmltvFallbackService {
-      * `meanwhile` is given this PC's programmes while the provider, asked
-      * first, has not answered yet: 1 ms here against about 100 there
-      * (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5). What is returned is unchanged.
--     *
--     * `known`: this PC's programmes, when they are read already.
-      */
-     async resolveCurrentEpg(args: {
-         epgChannelId: string | null | undefined;
-@@ -179,14 +177,13 @@ export class XtreamXmltvFallbackService {
-         fetchProvider: () => Promise<EpgItem[]>;
-         signal?: AbortSignal;
-         meanwhile?: (programs: EpgItem[]) => void;
--        known?: EpgItem[] | null;
-     }): Promise<EpgItem[]> {
-         args.signal?.throwIfAborted();
-         const id = (args.epgChannelId ?? '').trim();
+-    &#{at-rest.hover('.channel-version')} {
++    &:hover {
+         border-color: currentColor;
+         color: var(--app-on-surface, #eeeef2);
+     }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+index 7c0f10fe..a49d2e96 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+@@ -4,7 +4,6 @@
+     $list: false
+ );
+ @use '../../styles/content-grid' as grid;
+-@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
  
-         if (!id) return args.fetchProvider();
-         // One read of this PC, shown in the meantime or as the fallback.
--        let read = args.known ? Promise.resolve(args.known) : undefined;
-+        let read: Promise<EpgItem[]> | undefined;
-         const readXmltv = () => {
-             args.signal?.throwIfAborted();
-             return (read ??= this.getProgramsForChannel(id));
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
-index b5d95d40..66e86db4 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
-@@ -3,7 +3,6 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
- import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
- import { EpgItem } from '@iptvnator/shared/interfaces';
- import { XtreamApiService } from '../../services/xtream-api.service';
--import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
- import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
- import { withEpg } from './with-epg.feature';
+ // ─── Card base ───────────────────────────────────────────────────────────────
+ mat-card {
+@@ -16,7 +15,7 @@ mat-card {
+     background: transparent;
+ }
  
-@@ -249,7 +248,7 @@ describe('withEpg', () => {
-         const here = [buildProgram('On This PC', now - 600, now + 600)];
-         const settled = () => new Promise((resolve) => setTimeout(resolve));
- 
--        function prepare(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
-+        function open(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
-             const setup = configureStore({
-                 selectedItem: { xtream_id: 101, epg_channel_id: 'rtl.de' },
-                 epgOffsetMinutes,
-@@ -261,35 +260,8 @@ describe('withEpg', () => {
-             setup.fallbackService.getProgramsForChannel.mockResolvedValue(
-                 onThisPc
-             );
--            return {
--                ...setup,
--                answer: (items: EpgItem[]) => answer(items),
--            };
--        }
--
--        function open(...given: Parameters<typeof prepare>) {
--            const setup = prepare(...given);
--            return { ...setup, loaded: setup.store.loadEpg() };
--        }
--
--        /** The same, the mouse having rested on the row of `rested` first. */
--        async function openAfterRest(
--            rested: number,
--            ...given: Parameters<typeof prepare>
--        ) {
--            const setup = prepare(...given);
--            await TestBed.inject(XtreamFullEpgService).readAhead(
--                PLAYLIST.id,
--                rested,
--                'rtl.de'
--            );
-             const loaded = setup.store.loadEpg();
--            // What the click draws: this PC's guide comes right behind it.
--            const atClick = {
--                epgItems: setup.store.epgItems(),
--                isLoadingEpg: setup.store.isLoadingEpg(),
--            };
--            return { ...setup, loaded, atClick };
-+            return { ...setup, loaded, answer };
+-mat-card#{at-rest.hover('.mat-mdc-card')} {
++mat-card:hover {
+     transform: translateY(-3px);
+     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+ }
+@@ -104,7 +103,7 @@ mat-card {
+             @include grid.cover-title-overlay;
          }
  
-         it('shows the guide of this PC, then the provider’s in its place', async () => {
-@@ -332,37 +304,6 @@ describe('withEpg', () => {
-             await settled();
-             expect(store.epgItems()).toEqual([]);
-         });
--
--        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
--        // the ribbon emptied, then filled, 86 ms after the click.
--        it('shows from the click what was read while the mouse was on its row, read once and drawn once', async () => {
--            const { store, atClick, loaded, answer, fallbackService } =
--                await openAfterRest(101, here);
--            expect(atClick).toEqual({ epgItems: here, isLoadingEpg: false });
--            await settled();
--            expect(store.epgItems()).toBe(here);
--            answer([]);
--            expect(await loaded).toBe(here);
--            expect(store.epgItems()).toBe(here);
--            expect(fallbackService.getProgramsForChannel).toHaveBeenCalledTimes(
--                1
--            );
--        });
--
--        it.each([
--            ['another channel was read', 102, 0],
--            ['nothing read is on air, in the provider’s clock', 101, 60],
--        ])(
--            'opens as before when %s',
--            async (_when, rested, epgOffsetMinutes) => {
--                const { atClick } = await openAfterRest(
--                    rested,
--                    here,
--                    epgOffsetMinutes
--                );
--                expect(atClick).toEqual({ epgItems: [], isLoadingEpg: true });
--            }
--        );
-     });
+-        &#{at-rest.hover('.mat-mdc-card')} .cover-title-overlay,
++        &:hover .cover-title-overlay,
+         &:focus-visible .cover-title-overlay {
+             opacity: 1;
+         }
+@@ -310,7 +309,7 @@ mat-card {
+             transition: none;
+         }
  
-     it('reads the guide of the version that has one, for a channel without (idea 44)', async () => {
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
-index e02cec51..86b3226c 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
-@@ -192,28 +192,7 @@ export function withEpg() {
-                         return [];
-                     }
+-        &#{at-rest.hover('.mat-mdc-card')} {
++        &:hover {
+             transform: none;
+             box-shadow: none;
+             background: var(--app-card-hover-bg);
+@@ -396,7 +395,7 @@ mat-card {
+     }
+ }
  
--                    const onAir = (epgItems: EpgItem[]): boolean =>
--                        !!findCurrentEpgItem(
--                            epgItems,
--                            epgProviderClockMs(
--                                Date.now(),
--                                settingsStore.resolvedEpgOffsetMinutes()
--                            )
--                        );
--                    // Read while the mouse was on its row: the ribbon goes
--                    // from one channel to the next in one image.
--                    const ahead = readGuide
--                        ? null
--                        : fullEpg.knownAhead(
--                              storeAny.currentPlaylist?.()?.id,
--                              xtreamId
--                          );
--                    patchState(
--                        store,
--                        ahead && onAir(ahead)
--                            ? { epgItems: ahead, isLoadingEpg: false }
--                            : { epgItems: [], isLoadingEpg: true }
--                    );
-+                    patchState(store, { epgItems: [], isLoadingEpg: true });
-                     // Idea 44: a version without a guide reads its sister's.
-                     const lender = storeAny.liveLines?.().guideLenderOf({
-                         ...selectedItem,
-@@ -224,7 +203,11 @@ export function withEpg() {
-                     // the last word. Only with a programme on air: an old
-                     // import would open the channel on an empty day.
-                     const showMeanwhile = (epgItems: EpgItem[]): void => {
--                        if (isCurrent() && onAir(epgItems))
-+                        const now = epgProviderClockMs(
-+                            Date.now(),
-+                            settingsStore.resolvedEpgOffsetMinutes()
-+                        );
-+                        if (isCurrent() && findCurrentEpgItem(epgItems, now))
-                             patchState(store, {
-                                 epgItems,
-                                 isLoadingEpg: false,
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-index 5eed0ee3..1549229a 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
-@@ -9,7 +9,6 @@ import { NEVER, Subject, of } from 'rxjs';
- import {
-     EpgQueueService,
-     FavoritesService,
--    XtreamFullEpgService,
-     type XtreamLiveLines,
-     XtreamStore,
- } from '@iptvnator/portal/xtream/data-access';
-@@ -18,7 +17,6 @@ import type { EpgItem } from '@iptvnator/shared/interfaces';
- import {
-     ChannelListItemComponent,
-     EpgMappingDialogComponent,
--    SHEET_PREFETCH_DWELL_MS,
- } from '@iptvnator/ui/components';
- import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
- import { PortalChannelsListComponent } from './portal-channels-list.component';
-@@ -41,7 +39,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-     const selectedTypeContentLoading = signal(false);
-     const selectedContentType = signal('live');
-     const selectedCategoryId = signal(1);
--    const readAhead = jest.fn().mockResolvedValue(undefined);
-     const epgQueueService = {
-         epgResult$: NEVER,
-         enterAccount: jest.fn(),
-@@ -98,7 +95,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-                     useValue: { getFavorites: () => of([]) },
-                 },
-                 { provide: EpgQueueService, useValue: epgQueueService },
--                { provide: XtreamFullEpgService, useValue: { readAhead } },
-                 {
-                     provide: RuntimeCapabilitiesService,
-                     useValue: { supportsProviderEpg: true },
-@@ -554,57 +550,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
-             expect(asked()).toHaveLength(2);
-         });
+-mat-card#{at-rest.hover('.mat-mdc-card')} .grid-card-fav {
++mat-card:hover .grid-card-fav {
+     opacity: 1;
+ }
  
--        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
--        // read after the click only, the ribbon emptied from one channel to
--        // the next.
--        it('are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses', async () => {
--            const sister = { xtream_id: 303, epg_channel_id: 'tf1.hd' };
--            liveLines.set(
--                eachRowItsLine({
--                    guideLenderOf: (row) =>
--                        row.xtream_id === 23 ? sister : null,
--                })
--            );
--            selectedChannels.set(channels(1, 60));
--            await draw();
--            scroll(21, 24);
--            await titles();
--            readAhead.mockClear();
--            const pane = component().viewport()?.elementRef
--                .nativeElement as HTMLElement;
--            const mouse = (type: string, channel: number, button = 0) => {
--                const event = new MouseEvent(type, { bubbles: true, button });
--                Object.defineProperty(event, 'pointerType', {
--                    value: 'mouse',
--                });
--                pane.querySelectorAll('app-channel-list-item')[
--                    channel - 21
--                ].firstElementChild?.dispatchEvent(event);
--            };
--
--            mouse('pointerover', 21);
--            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
--            mouse('pointerover', 23);
--            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
--            // From one part of the row to another: it is the same rest.
--            mouse('pointerover', 23);
--            expect(readAhead).not.toHaveBeenCalled();
--            jest.advanceTimersByTime(1);
--            expect(readAhead.mock.calls).toEqual([
--                ['playlist-1', 23, 'tf1.hd'],
--            ]);
--
--            mouse('pointerover', 24);
--            pane.dispatchEvent(new Event('pointerleave'));
--            mouse('pointerdown', 22, 2);
--            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
--            expect(readAhead).toHaveBeenCalledTimes(1);
--            mouse('pointerdown', 22);
--            expect(readAhead.mock.calls.slice(1)).toEqual([
--                ['playlist-1', 22, null],
--            ]);
--        });
--
-         it('are heard under an unchanged range, and after a search with no result', async () => {
-             selectedChannels.set(channels(1, 5));
-             await draw();
-diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-index 1f046b8d..e7c556b2 100644
---- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
-@@ -13,7 +13,6 @@ import {
-     computed,
-     effect,
-     inject,
--    Injector,
-     input,
-     OnDestroy,
-     output,
-@@ -57,7 +56,6 @@ import {
- import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
- import {
-     FavoritesService,
--    XtreamFullEpgService,
-     XtreamSeenFavorites,
- } from '@iptvnator/portal/xtream/data-access';
- import {
-@@ -90,7 +88,6 @@ import {
-     injectListedChannels,
-     placeListByChannel,
- } from './portal-channels-list-place';
--import { onRowAboutToOpen } from './row-about-to-open';
- import { ThisPcGuide } from './this-pc-guide';
- import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
- import {
-@@ -173,7 +170,6 @@ export class PortalChannelsListComponent implements OnDestroy {
-     private readonly runtime = inject(RuntimeCapabilitiesService);
-     private readonly epgPreferences = inject(EpgPreferencesService);
-     private readonly dialog = inject(MatDialog);
--    private readonly injector = inject(Injector);
+diff --git a/libs/ui/styles/_content-grid.scss b/libs/ui/styles/_content-grid.scss
+index e6a801fc..462d2d3f 100644
+--- a/libs/ui/styles/_content-grid.scss
++++ b/libs/ui/styles/_content-grid.scss
+@@ -8,7 +8,6 @@
+ //   @include grid.content-card;
  
-     readonly channelContextMenu = viewChild.required(
-         ChannelContextMenuComponent
-@@ -352,9 +348,6 @@ export class PortalChannelsListComponent implements OnDestroy {
-             revealRequest: this.revealRequest,
-             rowHeight: () => this.channelItemSize,
-         });
--        onRowAboutToOpen(this.viewport, this.filteredChannels, (channel) =>
--            this.readGuideAhead(channel)
--        );
+ @use 'focus-ring';
+-@use 'hover-at-rest' as at-rest;
  
-         effect(() => {
-             if (!this.supportsProviderEpg) {
-@@ -758,16 +751,6 @@ export class PortalChannelsListComponent implements OnDestroy {
-             });
+ @mixin content-grid(
+     $min-width: var(--cover-grid-min-width, 148px),
+@@ -27,7 +26,7 @@
+         transform 0.2s ease,
+         box-shadow 0.2s ease;
+ 
+-    &#{at-rest.hover('.content-card')} {
++    &:hover {
+         transform: translateY(-3px);
+         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+     }
+@@ -99,7 +98,7 @@
+     height: 28px;
+     padding: 0;
+ 
+-    &#{at-rest.hover('.remove-button')} {
++    &:hover {
+         background: rgba(0, 0, 0, 0.8);
      }
  
--    /** What this PC has of its programmes, for the click that opens it. */
--    private readGuideAhead(channel: XtreamChannelListItem): void {
--        const { id } = this.xtreamStore.currentPlaylist() ?? {};
--        if (!id || !this.supportsProviderEpg) return;
--        const { streamId, epgChannelId } = this.epgEntryFor(channel, id);
--        void this.injector
--            .get(XtreamFullEpgService)
--            .readAhead(id, streamId, epgChannelId);
--    }
--
-     /** Idea 44: a version without a guide asks for its sister's. */
-     private epgEntryFor(channel: XtreamChannelListItem, playlistId: string) {
-         return epgQueueEntryFor(
-diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
-index deff4ada..313d8fcb 100644
---- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
-+++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts
-@@ -642,23 +642,11 @@ describe('EpgTimelineComponent ribbon windowing', () => {
-         render(mockSchedule());
-         scrollRibbonTo(blockLeftPx('Slot 230'));
-         expect(renderedTitles()).not.toContain('Slot 96');
--        // Its width has not changed with the channel: asked for again, the page
--        // is laid out once more (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
--        const asked: HTMLElement[] = [];
--        jest.spyOn(
--            HTMLElement.prototype,
--            'clientWidth',
--            'get'
--        ).mockImplementation(function (this: HTMLElement) {
--            asked.push(this);
--            return ribbonWidth;
--        });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts
+index 84039bce..bbbb9bcd 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts
+@@ -16,13 +16,12 @@ const rail = readFileSync(
+     'utf8'
+ ).replace(/\r\n/g, '\n');
  
-         render(
-             mockSchedule().map((program) => ({ ...program, channel: 'other' }))
+-/** The text of the block that opens after `start`, braces balanced. */
++/** The text of the block that opens at `start`, braces balanced. */
+ function block(source: string, start: string): string {
+     const at = source.indexOf(start);
+     if (at < 0) return '';
+     let depth = 0;
+-    const open = source.indexOf('{', at + start.length - 1);
+-    for (let i = open; i < source.length; i++) {
++    for (let i = source.indexOf('{', at); i < source.length; i++) {
+         if (source[i] === '{') depth++;
+         if (source[i] === '}' && --depth === 0) return source.slice(at, i + 1);
+     }
+@@ -39,7 +38,7 @@ describe('dashboard rail iris accents', () => {
+     it('edges and glows a hovered card with the old iris', () => {
+         const hover = block(
+             rail,
+-            "&#{at-rest.hover('.rail__card')},\n    &:has(.rail__card-link:focus-visible) {"
++            '&:hover,\n    &:has(.rail__card-link:focus-visible) {'
          );
  
-         expect(renderedTitles()).toContain('Slot 96');
--        expect(asked).not.toContain(fixture.nativeElement);
-     });
- });
-diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
-index d76c179e..66962efd 100644
---- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
-+++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
-@@ -195,11 +195,9 @@ export class TimelineWindowController {
-                     return this.initialViewport();
-                 if (previous.source.key === key)
-                     return this.measuredViewport() ?? previous.value;
--                // The ribbon has not changed width with the channel: read
--                // again, it would lay the page out once more.
-                 return ribbon && channel && previous.source.channel === channel
-                     ? previous.value
--                    : this.initialViewport(previous.value.widthPx);
-+                    : this.initialViewport();
-             }),
-     });
-     private readonly range = computed(() =>
-@@ -316,13 +314,14 @@ export class TimelineWindowController {
-         return this.ctx.ribbon()?.nativeElement;
+         expect(hover).toMatch(
+@@ -53,7 +52,7 @@ describe('dashboard rail iris accents', () => {
+     it('edges a hovered resume card with the old iris', () => {
+         const resume = block(
+             rail,
+-            ".rail__card#{at-rest.hover('.rail__card')} .rail__art,\n    .rail__card:has"
++            '.rail__card:hover .rail__art,\n    .rail__card:has'
+         );
+ 
+         expect(resume).toContain('border-color: $iris;');
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
+index dd673775..95769286 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss
+@@ -10,7 +10,6 @@
+ // size — its 1px edge kept, so the star sits 6px inside it as the language
+ // does — that grows with the poster.
+ @use '../../../../../../ui/styles/focus-ring';
+-@use '../../../../../../ui/styles/hover-at-rest' as at-rest;
+ 
+ .rail__fav-zone {
+     position: absolute;
+@@ -24,7 +23,7 @@
+     transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+ }
+ 
+-.rail__card#{at-rest.hover('.rail__card')} .rail__fav-zone,
++.rail__card:hover .rail__fav-zone,
+ .rail__card:has(.rail__card-link:focus-visible) .rail__fav-zone {
+     transform: scale(1.05);
+ }
+@@ -69,7 +68,7 @@
+     }
+ }
+ 
+-.rail__card#{at-rest.hover('.rail__card')} .rail__fav {
++.rail__card:hover .rail__fav {
+     opacity: 1;
+ }
+ 
+@@ -82,17 +81,21 @@
+ }
+ 
+ // ─── A page, or a row, on the move under the mouse ──────────────────────────
+-// `scrolling-boxes.ts`: nothing lights up on the way, and what was lit goes
+-// out at once. Not the card the keyboard is on: a row that follows the arrows
+-// keeps its motions.
++// `scrolling-boxes.ts`: what passes under it answers at once, « Resume » waits
++// for the rest, as it waits for the mouse to stay. Not the card the keyboard is
++// on: a row that follows the arrows keeps its motions.
+ .is-scrolling,
+ :host-context(.is-scrolling) {
+     .rail__card:not(:focus-within) .rail__art,
+     .rail__card:not(:focus-within) .rail__fav-zone,
+     .rail__card:not(:focus-within) .rail__fav,
+-    .rail__card:not(:focus-within) .rail__resume-pill,
+     .rail__card--channel:not(:focus-within),
+     .rail__chev {
+         transition: none;
+     }
++
++    .rail__card:not(:focus-within) .rail__resume-pill {
++        opacity: 0;
++        transition: none;
++    }
+ }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+index 708a59e5..446020f2 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+@@ -1,6 +1,5 @@
+ @use '@angular/material' as mat;
+ @use '../../../../../../ui/styles/focus-ring';
+-@use '../../../../../../ui/styles/hover-at-rest' as at-rest;
+ // Everything that sets the rail's height comes from the geometry partial,
+ // which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
+ @use 'dashboard-rail-geometry' as geometry;
+@@ -86,7 +85,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+ 
+     // IPTVnator's scroll buttons stay, shown only while the pointer is on
+     // the row: the old rows had none at rest, only their scrollbar.
+-    &#{at-rest.hover('.rail__viewport')} .rail__chev--visible {
++    &:hover .rail__chev--visible {
+         opacity: 1;
+         transform: translateY(-50%) scale(1);
+     }
+@@ -137,7 +136,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+ 
+     // The old home cards (`.mediaCard.apercu`): the poster grows by 5% and
+     // takes an accent edge and a deep shadow; the card itself stays put.
+-    &#{at-rest.hover('.rail__card')},
++    &:hover,
+     &:has(.rail__card-link:focus-visible) {
+         .rail__art {
+             transform: scale(1.05);
+@@ -359,7 +358,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         line-height: 18px;
      }
  
--    private hostWidthPx(): number {
-+    private initialViewport(): TimelineViewport {
-         const hostWidth = this.hostElement.nativeElement.clientWidth;
--        if (hostWidth > 0) return hostWidth;
--        return typeof window === 'undefined' ? 0 : window.innerWidth;
--    }
--
--    private initialViewport(widthPx = this.hostWidthPx()): TimelineViewport {
-+        const widthPx =
-+            hostWidth > 0
-+                ? hostWidth
-+                : typeof window === 'undefined'
-+                  ? 0
-+                  : window.innerWidth;
-         const dayKey = this.ctx.viewDayKey();
-         if (dayKey !== getTodayEpgDateKey()) {
-             return {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts b/libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts
-index 366c95db..ebbd2716 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts
-@@ -11,13 +11,9 @@ import {
-     liftCaptionsAboveDock,
- } from './controls-caption-lift';
- 
--/**
-- * A ResizeObserver jsdom lacks. It speaks once an element is observed, as the
-- * browser does as soon as the page is laid out; `late`: not yet.
-- */
-+/** A ResizeObserver jsdom lacks: the test calls its callback by hand. */
- class FakeResizeObserver {
-     static last: FakeResizeObserver | null = null;
--    static late = false;
-     observed: Element[] = [];
-     disconnected = false;
-     constructor(readonly callback: () => void) {
-@@ -25,7 +21,6 @@ class FakeResizeObserver {
+-    &#{at-rest.hover('.rail__action-trigger')},
++    &:hover,
+     &:focus-visible {
+         opacity: 1;
+         transform: translateY(-1px);
+@@ -528,7 +527,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
      }
-     observe(target: Element): void {
-         this.observed.push(target);
--        if (!FakeResizeObserver.late) this.callback();
+ 
+     // The picture grows and its edge takes the accent; no shadow here.
+-    .rail__card#{at-rest.hover('.rail__card')} .rail__art,
++    .rail__card:hover .rail__art,
+     .rail__card:has(.rail__card-link:focus-visible) .rail__art {
+         border-color: $iris;
+         box-shadow: none;
+@@ -564,7 +563,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         height: 12px;
      }
-     disconnect(): void {
-         this.disconnected = true;
-@@ -63,7 +58,6 @@ describe('liftCaptionsAboveDock (3R-ST-SOUS-LA-BARRE)', () => {
  
-     beforeEach(() => {
-         FakeResizeObserver.last = null;
--        FakeResizeObserver.late = false;
-         globalThis.ResizeObserver =
-             FakeResizeObserver as unknown as typeof ResizeObserver;
-     });
-@@ -115,16 +109,6 @@ describe('liftCaptionsAboveDock (3R-ST-SOUS-LA-BARRE)', () => {
-         expect(amount(surface)).toBe('118px');
-     });
+-    .rail__card#{at-rest.hover('.rail__card')} & {
++    .rail__card:hover & {
+         opacity: 1;
+         transition: opacity 130ms cubic-bezier(0.2, 0.7, 0.3, 1) 300ms;
+     }
+@@ -622,7 +621,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         pointer-events: auto;
+     }
  
--    // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
--    // read while a channel is being drawn, the dock had the page laid out twice.
--    it('reads the dock once the page is laid out, not before', () => {
--        FakeResizeObserver.late = true;
--        const { surface } = lift();
--        expect(amount(surface)).toBe('');
--        FakeResizeObserver.last?.callback();
--        expect(amount(surface)).toBe('118px');
--    });
--
-     it('puts them back down when the dock hides, and up again when it returns', () => {
-         const { surface, controlsAreVisible } = lift();
-         controlsAreVisible.set(false);
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts b/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts
-index 88ba6b31..59c7e871 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts
-@@ -56,16 +56,13 @@ export function liftCaptionsAboveDock(controls: CaptionLiftControls): void {
-                 CAPTIONS_LIFT_PROPERTY,
-                 `${dockClearance(dock)}px`
-             );
-+        measure();
-         // The dock grows or shrinks with the layout (compact, fullscreen).
--        // The observer speaks first once the page is laid out, before that
--        // same image: read here, the page was laid out twice for one channel
--        // (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
-         const observer =
-             typeof ResizeObserver === 'function'
-                 ? new ResizeObserver(measure)
-                 : null;
--        if (observer) observer.observe(dock);
--        else measure();
-+        observer?.observe(dock);
-         onCleanup(() => {
-             observer?.disconnect();
-             surface.style.removeProperty(CAPTIONS_LIFT_PROPERTY);
+-    &#{at-rest.hover('.rail__chev')} {
++    &:hover {
+         background: rgba(0, 0, 0, 0.88);
+         transform: translateY(-50%) scale(1.08);
+         box-shadow:
+@@ -678,7 +677,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+     background: var(--app-widget-bg, #1e2330);
+     transition: background-color 130ms cubic-bezier(0.2, 0.7, 0.3, 1);
+ 
+-    &#{at-rest.hover('.rail__card')} {
++    &:hover {
+         background: var(--app-card-hover-bg, var(--app-widget-bg, #1e2330));
+     }
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+index 8e5589af..9ad8b0bd 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+@@ -10,8 +10,7 @@ export const SCROLL_REST_MS = 150;
+  * where it is over a list on the move: each card that passes under it lit up,
+  * then went out again, over 220 ms, its lifted poster and its wide shadow
+  * painted at every image of the way (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8).
+- * Under the mark, no card lights up (`_hover-at-rest.scss`): the one under the
+- * mouse does once the list rests.
++ * Under the mark, the sheets of the cards answer the mouse at once.
+  *
+  * `scroll` does not bubble: it is read on its way down (capture), passive and
+  * outside Angular; the mark goes on the box itself, its cards alone restyled.

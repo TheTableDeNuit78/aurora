@@ -1,64 +1,146 @@
 {
- "source": "016b8951cca9d62a71be2c198b586eab80c8e9f3",
+ "source": "27f51aa1ea30c9861a89dfd16827adcc08e82163",
  "lots": [
   "commit",
-  "programme-magasin.json"
+  "en-route.json",
+  "en-route-ecran.json"
  ],
- "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
+ "base": "36ff2930dcf85ab4dda2aaf12df5900d1594432d",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "films-sous-la-souris.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-home-star.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-favorites-sheet-back.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "en-route-voile-ecran",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "nom": "à la molette, le voile de l’affiche qui passe sous la souris s’allume, comme avant",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 567,
+    "a": 568
+   }
+  },
+  {
+   "id": "en-route-sourde",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "nom": "les cartes sourdes en route (pointer-events: none) : le clic donné pendant que la liste ralentit est perdu",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 563,
+    "a": 567
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "apps/web/src/aurora-violet-words.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-favorites-empty.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-favorites-families-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/styles/skeleton-list-option.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/ui/components/src/lib/content-hero/poster-twins.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-progress-colour.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-showcase.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-skeleton.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
   "fausses": [
    {
-    "id": "programme-pas-montre",
+    "id": "en-route-voile",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+     "apps/web/src/app/entrance-first-frame.spec.ts"
     ],
-    "tombe": "shows from the click what was read while the mouse was on its row, read once and drawn once",
-    "dit": "ce qui a été lu d’avance n’est plus montré au clic"
+    "tombe": "is lit by a mouse over a list at rest, never on the way: Films, Series, Direct",
+    "dit": "le voile d’une affiche s’allume encore quand la liste passe sous la souris"
    },
    {
-    "id": "programme-rien-a-l-antenne",
+    "id": "en-route-etoile",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+     "apps/web/src/app/entrance-first-frame.spec.ts"
     ],
-    "tombe": "opens as before when nothing read is on air, in the provider’s clock",
-    "dit": "un vieux guide ouvre la chaîne sur une journée vide"
+    "tombe": "is lit by a mouse over a list at rest, never on the way: Films, Series, Direct",
+    "dit": "toute la liste recalculée au début et à la fin de chaque défilement"
    },
    {
-    "id": "programme-relu",
+    "id": "en-route-jaquette",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+     "apps/web/src/app/entrance-first-frame.spec.ts"
     ],
-    "tombe": "shows from the click what was read while the mouse was on its row, read once and drawn once",
-    "dit": "le guide est relu après le clic"
+    "tombe": "is lit by a mouse over a list at rest, never on the way: Favourites, search",
+    "dit": "une jaquette de Favoris ou de la Recherche se lève encore en route"
    },
    {
-    "id": "programme-autre-chaine",
+    "id": "en-route-accueil",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+     "apps/web/src/app/entrance-first-frame.spec.ts"
     ],
-    "tombe": "opens as before when another channel was read",
-    "dit": "le programme d’une autre chaîne est montré"
+    "tombe": "is lit by a mouse over a list at rest, never on the way: the home page",
+    "dit": "une carte de l’Accueil s’allume encore en route"
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts"
+   "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "apps/electron-backend-e2e/src/card-hover.helpers.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-rows.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
+   "libs/ui/styles/_content-grid.scss",
+   "libs/ui/styles/_hover-at-rest.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts"
   ]
  }
 }

@@ -1,0 +1,11 @@
+diff --git a/libs/ui/styles/_hover-at-rest.scss b/libs/ui/styles/_hover-at-rest.scss
+index ae806e4..bd08897 100644
+--- a/libs/ui/styles/_hover-at-rest.scss
++++ b/libs/ui/styles/_hover-at-rest.scss
+@@ -11,5 +11,5 @@
+ // so a rule keeps the weight of its `:hover`. And never `pointer-events: none`
+ // instead: a click given while the list slows down would miss its card.
+ @function hover($card) {
+-    @return ':hover:not(:where(.is-scrolling #{$card}))';
++    @return ':hover:not(:where(.is-scrolling *))';
+ }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/styles/_content-grid.scss b/libs/ui/styles/_content-grid.scss
+index e6a801f..0b4371c 100644
+--- a/libs/ui/styles/_content-grid.scss
++++ b/libs/ui/styles/_content-grid.scss
+@@ -27,7 +27,7 @@
+         transform 0.2s ease,
+         box-shadow 0.2s ease;
+ 
+-    &#{at-rest.hover('.content-card')} {
++    &:hover {
+         transform: translateY(-3px);
+         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+     }

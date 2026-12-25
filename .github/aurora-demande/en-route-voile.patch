@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+index 88cae59..4911400 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss
+@@ -226,7 +226,7 @@ $ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+         }
+     }
+ 
+-    mat-card#{at-rest.hover('.mat-mdc-card')} {
++    mat-card:hover {
+         .grid-card-overlay {
+             opacity: 1;
+ 

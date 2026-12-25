@@ -8,6 +8,8 @@ import {
     type SharedControlsFixture,
 } from './html-video-player.component.shared-controls.spec-fixtures';
 
+import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+
 /**
  * H26-5-1b — Hugo, 26 nov. 2026 à 23:48 : « quand je regarde un direct j'ai
  * souvent : Impossible de charger le flux alors que ma co va tres bien ».
@@ -157,6 +159,8 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             await jest.advanceTimersByTimeAsync(3_600_000);
             expect(mpegTsInstances).toHaveLength(1);
             expect(engine.destroy).not.toHaveBeenCalled();
+            // Its connection is gone already: what it shows stays as it is.
+            expect(engine.unload).not.toHaveBeenCalled();
             expect(video.play).not.toHaveBeenCalled();
             expect(reconnecting).not.toHaveBeenCalled();
             expect(letGo).toHaveBeenCalledTimes(1);
@@ -178,6 +182,35 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             expect(issues).toEqual([]);
         }
     );
+
+    // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690).
+    it('left in pause for three minutes, a channel closes its connection; « Lecture » asks for its place and opens it again', async () => {
+        const { fixture, component, issues } = playLive();
+        const ask = jest.fn().mockResolvedValue('free');
+        const letGo = jest.fn();
+        fixture.componentRef.setInput('askPlace', ask);
+        component.connectionLetGo.subscribe(letGo);
+        component.playChannel(LIVE_TS);
+        const video = component.videoPlayer.nativeElement;
+        const engine = mpegTsInstances[1];
+        engine.emit('media_info');
+        setPaused(video, true);
+        await jest.advanceTimersByTimeAsync(LONG_PAUSE_MS - 1);
+        expect(engine.unload).not.toHaveBeenCalled();
+
+        await jest.advanceTimersByTimeAsync(3_600_000);
+        expect(engine.unload).toHaveBeenCalledTimes(1);
+        expect(engine.destroy).not.toHaveBeenCalled();
+        expect(letGo).toHaveBeenCalledTimes(1);
+        expect(ask).not.toHaveBeenCalled();
+        expect(mpegTsInstances).toHaveLength(2);
+
+        setPaused(video, false);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(mpegTsInstances).toHaveLength(3);
+        expect(issues).toEqual([]);
+    });
 
     it('a channel paused while a try waits, or during its question, waits too', async () => {
         const { fixture, component, issues } = playLive();

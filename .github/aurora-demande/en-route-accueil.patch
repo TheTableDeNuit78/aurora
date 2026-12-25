@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+index 708a59e..e3b67c2 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+@@ -528,7 +528,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+     }
+ 
+     // The picture grows and its edge takes the accent; no shadow here.
+-    .rail__card#{at-rest.hover('.rail__card')} .rail__art,
++    .rail__card:hover .rail__art,
+     .rail__card:has(.rail__card-link:focus-visible) .rail__art {
+         border-color: $iris;
+         box-shadow: none;
