@@ -1,396 +1,80 @@
-diff --git a/tools/aurora-speed/measure-programmes.cjs b/tools/aurora-speed/measure-programmes.cjs
-index b6ad7d5d..b3c1b819 100644
---- a/tools/aurora-speed/measure-programmes.cjs
-+++ b/tools/aurora-speed/measure-programmes.cjs
-@@ -7,16 +7,12 @@
- //   « attente »  le milieu, sur les chaînes d'une descente, de ce temps ; le milieu des trois descentes ;
- //   « arret »    la liste arrêtée, le temps jusqu'au dernier programme de l'écran ;
- //   « perdues »  les images perdues pendant une descente : ce que coûte d'écrire les programmes en route.
--// AVANT elle, « Préférer le guide importé » éteint (la 3, 25 déc. 2026, 5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3) : trois catégories, une par une, du clic au
--// programme de leurs tuiles à l'écran. Le guide de ce PC est montré tout de suite, sans attendre que le fournisseur dise qu'il n'a rien ; avant, vingt tuiles
--// l'attendaient deux par deux. « liste », « premier », « moitie », « tous » : le milieu des trois.
- // Le témoin : les Réglages ouverts (measure-pages.cjs), que rien de tout cela ne touche.
--//   SPEED_PROVIDER_PORT=<port> [PROGRAMMES_CATEGORIES_SEULES=1] node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
-+//   SPEED_PROVIDER_PORT=<port> node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
- // Code 0 : mesuré ; 1 : une étape ratée, dite.
- 'use strict';
- const fs = require('node:fs');
- const {
--    choisirDansLaPage,
-     reposDansLaPage,
-     descendreDansLaPage,
-     couvrirDansLaPage,
-@@ -47,12 +43,6 @@ const VITESSE = 1500;
- const CATEGORIE_DES_LIGNES = 'CANADA FR';
- /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
- const AU_MOINS = 12;
--/** Pour le geste de la 3 : loin des chaînes que les descentes montrent, 52 à 120 chaînes, dont 21 ou 22 des 24 premières avec un numéro de guide. */
--const CATEGORIES = ['Sports', 'Kids', 'Comedy'];
--/** Moins de tuiles à l'écran avec un programme que cela : rien ne se juge. */
--const AU_MOINS_A_L_ECRAN = 6;
--const DES_DESCENTES = ['attente', 'arret', 'perdues'];
--const DES_CATEGORIES = ['liste', 'premier', 'moitie', 'tous'];
- 
- const pause = (ms) => new Promise((r) => setTimeout(r, ms));
- const auDixieme = (ms) => Math.round(ms * 10) / 10;
-@@ -98,36 +88,19 @@ function lireDescente(lu, avec, periode) {
-     };
- }
- 
--/** Ce que le verrou lit d'un genre : le milieu de ses descentes ; une seule ratée, et rien ne se juge. Pareil pour les trois catégories. */
--function resumer(descentes, mesures = DES_DESCENTES) {
-+/** Ce que le verrou lit d'un genre : le milieu de ses descentes ; une seule ratée, et rien ne se juge. */
-+function resumer(descentes) {
-     const ratee = descentes.find((d) => d.erreur);
-     if (ratee) return { erreur: ratee.erreur, descentes };
-     const de = (mesure) => auDixieme(milieu(descentes.map((d) => d[mesure])));
-     return {
--        ...Object.fromEntries(mesures.map((m) => [m, de(m)])),
-+        attente: de('attente'),
-+        arret: de('arret'),
-+        perdues: de('perdues'),
-         descentes,
-     };
- }
- 
--/** Une catégorie cliquée (choisirDansLaPage) : sa liste, puis le programme de la première tuile de l'écran, de la moitié, de toutes celles qui en ont un. */
--function lireCategorie(lu) {
--    if (lu.liste === null)
--        return { erreur: 'la liste de la catégorie n’est pas venue' };
--    const venus = lu.tuiles.filter((t) => t !== null).sort((a, b) => a - b);
--    if (venus.length < AU_MOINS_A_L_ECRAN)
--        return {
--            erreur: `${venus.length} tuiles avec un programme sur ${lu.tuiles.length} : il en faut ${AU_MOINS_A_L_ECRAN}`,
--        };
--    return {
--        liste: auDixieme(lu.liste),
--        premier: auDixieme(venus[0]),
--        moitie: auDixieme(venus[Math.ceil(venus.length / 2) - 1]),
--        tous: auDixieme(venus.at(-1)),
--        programmes: venus.length,
--        tuiles: lu.tuiles.length,
--    };
--}
--
- /**
-  * Les chaînes d'une descente que l'autre genre a déjà montrées : leur programme est en mémoire, il vient aussitôt, et rien ne se juge. Quelques-unes portent
-  * le même nom dans deux catégories : une sur cinq au plus.
-@@ -162,24 +135,13 @@ async function descendre(page, genre, periode, avant, noms) {
-     };
- }
- 
--/** Combien de fois l'app a demandé un programme au fournisseur de ce PC. */
--const demandesDeProgrammes = () =>
--    fetch(`http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/mesure`)
--        .then((r) => r.json())
--        .then((r) => r.programmes)
--        .catch(() => null);
--
--/** Les Réglages ouverts : c'est le témoin, la première fois. */
--function ouvrirLesReglages(page) {
-+/** Les Réglages ouverts, c'est le témoin ; puis « Préférer le guide importé » : le guide de ce PC est la réponse, le fournisseur n'est pas demandé. */
-+async function preferLeGuideDeCePc(page) {
-     const { ECRANS, etapeDansLaPage } = require('./measure-pages.cjs');
--    return page.evaluate(etapeDansLaPage, {
-+    const temoin = await page.evaluate(etapeDansLaPage, {
-         ecran: 'reglages-page',
-         ...ECRANS.reglages,
-     });
--}
--
--/** « Préférer le guide importé », dans les Réglages ouverts. Allumé, le guide de ce PC est la réponse, et le fournisseur n'est pas demandé. */
--async function preferer(page, allume) {
-     await page
-         .locator(`${T('settings-section-epg')}:visible`)
-         .first()
-@@ -188,53 +150,13 @@ async function preferer(page, allume) {
-         `${T('toggle-prefer-uploaded-epg')} button[role="switch"]`
-     );
-     await bouton.waitFor({ state: 'visible', timeout: 20000 });
--    if ((await bouton.getAttribute('aria-checked')) === String(allume)) return;
--    await bouton.click();
--    const garder = page.locator(`${T('save-settings')}:visible`).first();
--    await garder.click();
--    await garder.waitFor({ state: 'hidden', timeout: 20000 });
--}
--
--/** Direct ouvert, ses tuiles là, ses catégories à côté. */
--async function ouvrirDirect(page) {
--    const tuile = page.locator(TUILE).first();
--    await page
--        .locator(`${T('bar-tab-live')}, ${T('rail-more-tab-live')}`)
--        .first()
--        .click();
--    await tuile.waitFor({ state: 'visible', timeout: 30000 });
--    const categories = page.locator(T('live-show-categories')).first();
--    if (!(await categories.isVisible().catch(() => false))) return;
--    await categories.click();
--    await pause(700);
--}
--
--/** Les trois catégories, l'une après l'autre. Le fournisseur de ce PC pas demandé : le réglage était allumé, et ce qu'on lirait n'est pas ce geste. */
--async function choisirLesCategories(page, image) {
--    const { carte, titre, nom } = GENRES.tuiles;
--    const demandees = await demandesDeProgrammes();
--    const lues = [];
--    for (const categorie of CATEGORIES) {
--        const lu = await page
--            .locator('app-workspace-context-panel .category-item:visible', {
--                hasText: categorie,
--            })
--            .first()
--            .evaluate(choisirDansLaPage, {
--                carte,
--                titre,
--                nom,
--                calme: 2000,
--                max: 20000,
--            });
--        lues.push({ categorie, ...lireCategorie(lu) });
-+    if ((await bouton.getAttribute('aria-checked')) !== 'true') {
-+        await bouton.click();
-+        const garder = page.locator(`${T('save-settings')}:visible`).first();
-+        await garder.click();
-+        await garder.waitFor({ state: 'hidden', timeout: 20000 });
-     }
--    await image('categorie');
--    if (!((await demandesDeProgrammes()) > demandees))
--        lues.push({
--            erreur: 'le fournisseur n’a pas été demandé : « Préférer le guide importé » est resté allumé',
--        });
--    return resumer(lues, DES_CATEGORIES);
-+    return temoin;
- }
- 
- async function etapes(page, sortie, noter) {
-@@ -258,21 +180,18 @@ async function etapes(page, sortie, noter) {
-         noter({ ecran: `direct-${nom}-programme`, ...resumer(descentes) });
-     };
-     const periode = milieu(ecarts(await page.evaluate(reposDansLaPage)));
--    noter(await ouvrirLesReglages(page));
--    await preferer(page, false);
--    await ouvrirDirect(page);
--    // Les programmes de la première page, avant le premier clic mesuré.
--    await pause(4000);
--    noter({
--        ecran: 'direct-categorie-programme',
--        ...(await choisirLesCategories(page, image)),
--    });
--    if (process.env.PROGRAMMES_CATEGORIES_SEULES === '1') return null;
-+    noter(await preferLeGuideDeCePc(page));
- 
--    await ouvrirLesReglages(page);
--    await preferer(page, true);
--    const demandees = await demandesDeProgrammes();
--    await ouvrirDirect(page);
-+    await page
-+        .locator(`${T('bar-tab-live')}, ${T('rail-more-tab-live')}`)
-+        .first()
-+        .click();
-+    await vue(TUILE);
-+    const categories = page.locator(T('live-show-categories')).first();
-+    if (await categories.isVisible().catch(() => false)) {
-+        await categories.click();
-+        await pause(700);
-+    }
-     await page.locator(T('context-show-all')).click();
-     await vue(TUILE);
-     await pause(3000);
-@@ -310,7 +229,6 @@ async function etapes(page, sortie, noter) {
-     await pause(1500);
-     await genre('lignes');
-     if (flux.partis) throw new Error('REFUS : un flux est parti hors de ce PC');
--    return demandees;
- }
- 
- async function mesurer(port, sortie, sansAnimations) {
-@@ -330,7 +248,6 @@ async function mesurer(port, sortie, sansAnimations) {
-         if (!page) await pause(250);
-     }
-     const resultat = { debut: new Date().toISOString(), etapes: [] };
--    let demandees = null;
-     const noter = (e) => {
-         resultat.etapes.push({ tour: 1, ...e });
-         console.log(JSON.stringify(resultat.etapes.at(-1)));
-@@ -352,7 +269,7 @@ async function mesurer(port, sortie, sansAnimations) {
-             hauteur: innerHeight,
-             dpr: devicePixelRatio,
-         }));
--        demandees = await etapes(page, sortie, noter);
-+        await etapes(page, sortie, noter);
-     } catch (e) {
-         noter({
-             ecran: 'la suite',
-@@ -362,10 +279,13 @@ async function mesurer(port, sortie, sansAnimations) {
-             ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
-             .catch(() => undefined);
-     }
--    // Ce qu'on a demandé au fournisseur depuis que le guide de ce PC répond seul : rien.
--    const total = await demandesDeProgrammes();
--    resultat.demandes =
--        demandees === null || total === null ? null : total - demandees;
-+    // Ce qu'on a demandé au fournisseur : rien, tant que le guide de ce PC répond.
-+    resultat.demandes = await fetch(
-+        `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/mesure`
-+    )
-+        .then((r) => r.json())
-+        .then((r) => r.programmes)
-+        .catch(() => null);
-     resultat.fin = new Date().toISOString();
-     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
-     // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
-@@ -375,17 +295,7 @@ async function mesurer(port, sortie, sansAnimations) {
-     process.exit();
- }
- 
--module.exports = {
--    AU_MOINS,
--    AU_MOINS_A_L_ECRAN,
--    DES_CATEGORIES,
--    DESCENTES,
--    dejaVues,
--    etapes,
--    lireCategorie,
--    lireDescente,
--    resumer,
--};
-+module.exports = { AU_MOINS, DESCENTES, dejaVues, lireDescente, resumer };
- 
- if (require.main === module) {
-     const [port, sortie, option] = process.argv.slice(2);
-diff --git a/tools/aurora-speed/measure-programmes.test.cjs b/tools/aurora-speed/measure-programmes.test.cjs
-index 9517c57d..8bc81768 100644
---- a/tools/aurora-speed/measure-programmes.test.cjs
-+++ b/tools/aurora-speed/measure-programmes.test.cjs
-@@ -5,11 +5,8 @@ const assert = require('node:assert/strict');
- const test = require('node:test');
- const {
-     AU_MOINS,
--    AU_MOINS_A_L_ECRAN,
--    DES_CATEGORIES,
-     DESCENTES,
-     dejaVues,
--    lireCategorie,
-     lireDescente,
-     resumer,
- } = require('./measure-programmes.cjs');
-@@ -79,53 +76,6 @@ test('le verrou lit le milieu des descentes ; une seule ratée, et rien ne se ju
-     assert.equal(resumer([...bonnes, { erreur: 'ratée' }]).erreur, 'ratée');
- });
- 
--test('une catégorie : sa liste, puis le premier programme, la moitié et tous ; une tuile qui n’en a pas ne compte pas', () => {
--    const lu = {
--        liste: 41.04,
--        tuiles: [90, null, 60, 70, 80, 2000, 100, null],
--    };
--    assert.deepEqual(lireCategorie(lu), {
--        liste: 41,
--        premier: 60,
--        moitie: 80,
--        tous: 2000,
--        programmes: 6,
--        tuiles: 8,
--    });
--});
--
--test('une catégorie sans sa liste, ou trop peu de programmes à l’écran : rien ne se juge, et les deux autres non plus', () => {
--    const tuiles = Array(AU_MOINS_A_L_ECRAN).fill(50);
--    const bonne = lireCategorie({ liste: 40, tuiles });
--    assert.equal(bonne.erreur, undefined);
--    const sansListe = lireCategorie({ liste: null, tuiles });
--    assert.match(sansListe.erreur, /n’est pas venue$/);
--    const peu = lireCategorie({
--        liste: 40,
--        tuiles: [null, ...tuiles.slice(1)],
--    });
--    assert.equal(peu.erreur, '5 tuiles avec un programme sur 6 : il en faut 6');
--    for (const ratee of [sansListe, peu])
--        assert.equal(
--            resumer([bonne, ratee, bonne], DES_CATEGORIES).erreur,
--            ratee.erreur
--        );
--});
--
--test('le verrou lit le milieu des trois catégories', () => {
--    const de = (ms) =>
--        lireCategorie({
--            liste: ms,
--            tuiles: Array(AU_MOINS_A_L_ECRAN).fill(ms * 2),
--        });
--    const lu = resumer([de(30), de(400), de(35)], DES_CATEGORIES);
--    assert.deepEqual(
--        [lu.liste, lu.premier, lu.moitie, lu.tous],
--        [35, 70, 70, 70]
--    );
--    assert.equal(lu.attente, undefined);
--});
--
- test('des chaînes déjà montrées par l’autre genre : au-delà d’une sur cinq, rien ne se juge', () => {
-     const noms = ['VTM', 'EEN', 'CANVAS', 'KETNET', 'EUROSPORT 1'];
-     assert.equal(dejaVues(noms, new Set(['EUROSPORT 1', 'TF1'])), '');
-diff --git a/tools/aurora-speed/programmes-dans-la-page.cjs b/tools/aurora-speed/programmes-dans-la-page.cjs
-index e4ab22cc..2f2c8be2 100644
---- a/tools/aurora-speed/programmes-dans-la-page.cjs
-+++ b/tools/aurora-speed/programmes-dans-la-page.cjs
-@@ -192,60 +192,4 @@ async function couvrirDansLaPage({ carte, titre, nom, haut, bas }) {
-     return { avec: [...avec].filter((c) => !sans.has(c)), sans: sans.size };
- }
- 
--/**
-- * La 3, 25 déc. 2026 (5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3) — une catégorie cliquée (`ligne`), et, image par image depuis ce clic : l'heure où sa liste est
-- * là (les quatre premiers noms ont changé), puis, tuile par tuile, celle où son programme s'écrit et RESTE : un autre texte sur la même chaîne (celui de
-- * la chaîne d'avant dans cette case) la fait repartir. Finie après `calme` ms sans rien de neuf, `max` au plus. Rend les tuiles à l'écran, seules.
-- */
--function choisirDansLaPage(ligne, { carte, titre, nom, calme, max }) {
--    const cartes = () => [...document.querySelectorAll(carte)];
--    const texte = (e, s) => (e.querySelector(s)?.textContent ?? '').trim();
--    const noms = () =>
--        cartes()
--            .slice(0, 4)
--            .map((e) => texte(e, nom))
--            .join('|');
--    const avant = noms();
--    const venus = new Map();
--    return new Promise((fin) => {
--        let liste = null;
--        let dernier = 0;
--        const depart = performance.now();
--        ligne.click();
--        const tour = () => {
--            const ici = performance.now() - depart;
--            const lus = liste === null ? noms() : '';
--            if (lus && lus !== avant) liste = dernier = ici;
--            if (liste !== null)
--                for (const e of cartes()) {
--                    const cle = e.getAttribute('data-catalog-focus-key');
--                    const ecrit = texte(e, titre);
--                    if (ecrit === (venus.get(cle)?.ecrit ?? '')) continue;
--                    venus.set(cle, { ecrit, ici });
--                    dernier = ici;
--                }
--            if (ici < max && (liste === null || ici - dernier < calme))
--                return void requestAnimationFrame(tour);
--            const tuiles = cartes()
--                .filter((e) => {
--                    const { top, bottom } = e.getBoundingClientRect();
--                    return bottom + top > 0 && bottom + top < 2 * innerHeight;
--                })
--                .map((e) => {
--                    const v = venus.get(
--                        e.getAttribute('data-catalog-focus-key')
--                    );
--                    return v?.ecrit ? v.ici : null;
--                });
--            fin({ liste, tuiles });
--        };
--        requestAnimationFrame(tour);
--    });
--}
--
--module.exports = {
--    choisirDansLaPage,
--    reposDansLaPage,
--    descendreDansLaPage,
--    couvrirDansLaPage,
--};
-+module.exports = { reposDansLaPage, descendreDansLaPage, couvrirDansLaPage };
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index db4b63c8..2ec88e89 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -13,7 +13,7 @@
+ # 23 Dec), then the guide refresh (epg-refresh-speed.sh, window 4's 4-17). About 8 min (a full pass: 59 s, with the reopened sheet and
+ # Nouveautés at its end). One heavy command at a time.
+ # --parties=<a,b,…> (window 2, 22 Dec 2026, C605 A: after an exe, only the locks of what its commits touched): only those parts, out of
+-# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture, cachee; a part not asked for counts as held. Without it: all of them, as before.
++# ecrans, series, son, lecteur, cadre, colonne, liste, import, m3u, telephone, fond, actualiser, guide, gestes, gestes-2, gestes-3, gestes-4, gestes-5, gestes-rouvrir, pages, fiches, fiches-rouvertes, direct, direct-abord, hors-accueil, chaine, defile, programmes, chargement, noms, moteur, base, ouverture; a part not asked for counts as held. Without it: all of them, as before.
+ # Test: node --test tools/aurora-speed/run-speed-locks.test.cjs
+ # Usage: bash tools/aurora-speed/run-speed-locks.sh [--parties=<a,b,…>] [exe dir] [name]   → out in <main>/.aurora/speed-locks/<YYYYMMDD-HHMM>-<name>/
+ # Exit: check-speed-locks.mjs's (0 pass, 1 a lock fell, 3 machine loaded or the window changed between passes: run again), on the screens then on Series first, else the sound's when the screens held (1 a
+@@ -23,7 +23,7 @@
+ # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
+ # (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+ set -u
+-ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture,cachee
++ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,fiches,fiches-rouvertes,direct,direct-abord,hors-accueil,chaine,defile,programmes,chargement,noms,moteur,base,ouverture
+ PARTS=$ALL_PARTS
+ case "${1:-}" in
+     --parties=*)
+@@ -51,7 +51,7 @@ mkdir -p "$OUT"
+ export PASS_MALGRE=1
+ echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
+ failed=0
+-code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 cachee=0
++code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 fiches=0 rouvertes=0 direct=0 abord=0 hors=0 chaine=0 defile=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0
+ if wanted ecrans; then
+     for n in 1 2 3; do
+         bash "$HERE/pass.sh" $n "$OUT/normal" "$EXE" || failed=1
+@@ -380,13 +380,6 @@ elif wanted ouverture; then
+     bash "$HERE/phone-page-speed.sh" "$OUT/ouverture" "$EXE" | tee "$OUT/ouverture-verrou.txt"
+     ouverture=${PIPESTATUS[0]}
+ fi
+-# Aurora hidden by its cross, then brought back by its Desktop icon (window 3's 5-ROUVRIR-AURORA-CACHEE-F3, 25 Dec 2026): from the launch of the
+-# second program to the window's first image. The probe starts that second program itself, on the exe's own hidden desktop
+-# (cachee-lanceur.cjs): it is told which exe, and where the main folder is. Six reopenings a pass. No film, no provider.
+-if wanted cachee; then
+-    CACHEE_EXE="$EXE" AURORA_MAIN="$MAIN" probe_part cachee measure-cachee.cjs cachee-ceilings-f3.json
+-    cachee=$?
+-fi
+ [ "$code" = 0 ] && code=$son
+ [ "$code" = 0 ] && code=$lecteur
+ [ "$code" = 0 ] && code=$cadre
+@@ -418,6 +411,5 @@ fi
+ [ "$code" = 0 ] && code=$moteur
+ [ "$code" = 0 ] && code=$base
+ [ "$code" = 0 ] && code=$ouverture
+-[ "$code" = 0 ] && code=$cachee
+ [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
+ exit $code
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index d1872d89..d129db63 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -123,14 +123,13 @@ function run(args, codes = {}, ceilings = CEILINGS) {
+                     `[ "\${SPEED_PROBE:-}" = measure-pages.cjs ] && nom=$nom-pages-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
+-                    `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
+             );
+         }
+         fs.writeFileSync(
+             path.join(speed, 'check-speed-locks.mjs'),
+             `import fs from 'node:fs';\nconst p = process.argv[4] ?? '';\n` +
+-                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p.endsWith('cachee-ceilings-f3.json') ? 'juge-cachee' : p ? 'juge-series' : 'juge-ecrans';\n` +
++                `const nom = p.endsWith('gestes-ceilings-f1.json') ? 'juge-gestes' : p.endsWith('fiches-rouvertes-ceilings-f2.json') ? 'juge-rouvertes' : p.endsWith('m3u-ceilings-f8.json') ? 'juge-m3u' : p.endsWith('telephone-ceilings-f8.json') ? 'juge-telephone' : p.endsWith('direct-guide-ceilings-f5.json') ? 'juge-direct' : p.endsWith('lecteur-ceilings-f5.json') ? 'juge-lecteur' : p.endsWith('cadre-ceilings-f6.json') ? 'juge-cadre' : p.endsWith('colonne-ceilings-f6.json') ? 'juge-colonne' : p.endsWith('chaine-ceilings-f5.json') ? 'juge-chaine' : p.endsWith('defile-ceilings-f3.json') ? 'juge-defile' : p.endsWith('programmes-ceilings-f2.json') ? 'juge-programmes' : p.endsWith('chargement-ceilings-f1.json') ? 'juge-chargement' : /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.test(p) ? 'juge-' + /(gestes-[^-]+|direct-abord|hors-accueil|pages|fiches|vu|lecture|telechargement|places)-ceilings/.exec(p)[1] : p ? 'juge-series' : 'juge-ecrans';\n` +
+                 `fs.appendFileSync(process.env.TRACE, nom + '\\n');\n` +
+                 `process.exit((${JSON.stringify(codes)})[nom] || 0);\n`
+         );
+@@ -356,7 +355,6 @@ test('« fond » : the click made during the background work is judged once the
+ test("the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured", () => {
+     const parts = {
+         'gestes-2': ['gestes-2-ceilings-f1.json', 'gestes-suite-2'],
+-        cachee: ['cachee-ceilings-f3.json', 'cachee'],
+         'gestes-3': ['gestes-3-ceilings-f1.json', 'gestes-suite-3-seme'],
+         'gestes-4': ['gestes-4-ceilings-f1.json', 'gestes-suite-4-f1'],
+         'gestes-5': ['gestes-5-ceilings-f1.json', 'gestes-suite-5-f1-seme'],

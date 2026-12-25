@@ -1,102 +1,129 @@
 {
- "source": "ac0887b4bb0166129b6ae3e29d085bf546946738",
+ "source": "d91ca6f2a991756291a08765cc8f2d3f1a38c012",
  "lots": [
   "commit",
-  "epg-queue.service.spec.ts",
-  "fausses-programmes.cjs",
-  "programmes-geste.json"
+  "main.entry.spec.ts",
+  "fausses-cachee.cjs",
+  "cachee.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "programmes-categorie.png"
+    "cachee-revenue.png"
    ],
    "machine": 1
   }
  ],
  "fausses": [
   {
-   "id": "programmes-geste-ancien",
-   "e2e": "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
+   "id": "cachee-ancien",
+   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "images": [
-    "programmes-categorie.png"
+    "cachee-revenue.png"
    ],
    "machine": 2,
-   "nom": "l’ancien code : les tuiles attendent le fournisseur, deux par deux",
+   "nom": "l’ancien code : le second programme charge tout avant de demander",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
-    "de": 101,
-    "a": 102
+    "fichier": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
+    "de": 87,
+    "a": 88
+   }
+  },
+  {
+   "id": "cachee-focus",
+   "e2e": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "cachee-revenue.png"
+   ],
+   "machine": 3,
+   "nom": "Playwright garde la page visible : la fenêtre cachée ne se voit jamais",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
+    "de": 79,
+    "a": 80
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
-   "tools/aurora-speed/measure-programmes.test.cjs"
+   "apps/electron-backend/src/main.entry.spec.ts",
+   "tools/aurora-speed/measure-cachee.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "programmes-categorie-1",
+    "id": "cachee-1",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "une catégorie : sa liste, puis le premier programme",
-    "dit": "une tuile sans programme compte comme venue au clic"
+    "tombe": "a pass gives the first reopening alone, then the middle of the others",
+    "dit": "la première réouverture mêlée aux autres"
    },
    {
-    "id": "programmes-categorie-2",
+    "id": "cachee-2",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "une catégorie : sa liste, puis le premier programme",
-    "dit": "« tous » lit la moitié des tuiles"
+    "tombe": "a pass cut short is an error on both steps, never a time",
+    "dit": "un passage coupé lu comme un temps"
    },
    {
-    "id": "programmes-categorie-3",
+    "id": "cachee-3",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "une catégorie sans sa liste",
-    "dit": "moins de six programmes à l’écran passe pour un bon temps"
+    "tombe": "a reopening counts from the second program, and only one that did its work",
+    "dit": "le second programme raté passe pour bon"
    },
    {
-    "id": "programmes-categorie-4",
+    "id": "cachee-4",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "une catégorie sans sa liste",
-    "dit": "une liste jamais venue passe pour un bon temps"
+    "tombe": "a reopening counts from the second program, and only one that did its work",
+    "dit": "une fenêtre revenue seule passe pour rouverte"
    },
    {
-    "id": "programmes-categorie-5",
+    "id": "cachee-5",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/measure-cachee.test.cjs"
     ],
-    "tombe": "une catégorie sans sa liste",
-    "dit": "une catégorie ratée, et les deux autres jugées quand même"
+    "tombe": "the launcher starts the program with its arguments, says when it left and with what code, then leaves",
+    "dit": "le lanceur oublie les arguments du programme"
    },
    {
-    "id": "programmes-categorie-6",
+    "id": "cachee-6",
     "specs": [
-     "tools/aurora-speed/measure-programmes.test.cjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "le verrou lit le milieu des trois catégories",
-    "dit": "la pire catégorie au lieu du milieu"
+    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured",
+    "dit": "la partie « cachee » ne dit pas l’exe à sa sonde"
+   },
+   {
+    "id": "cachee-7",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures, the pages, window 4's sheets, Live first and Series after a change: each its own suite and ceilings; without them, nothing measured",
+    "dit": "le verdict de la partie « cachee » se perd"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/programmes-jetable.e2e.ts",
-   "tools/aurora-speed/measure-programmes.cjs",
-   "tools/aurora-speed/measure-programmes.test.cjs",
-   "tools/aurora-speed/programmes-dans-la-page.cjs"
+   "apps/electron-backend-e2e/src/cachee-jetable.e2e.ts",
+   "tools/aurora-speed/cachee-lanceur.cjs",
+   "tools/aurora-speed/measure-cachee.cjs",
+   "tools/aurora-speed/measure-cachee.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }
