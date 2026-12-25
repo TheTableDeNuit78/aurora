@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/ceilings-f1.json b/tools/aurora-speed/ceilings-f1.json
+index 1d747d2cb..678f21f4e 100644
+--- a/tools/aurora-speed/ceilings-f1.json
++++ b/tools/aurora-speed/ceilings-f1.json
+@@ -79,7 +79,6 @@
+             "nom": "Le lancement : de l'ouverture de la page au départ de l'intro, plus le temps du programme à la page",
+             "ecran": "demarrage",
+             "mesure": "introPartie",
+-            "depuis": "programme",
+             "reduitMax": 1415,
+             "calme": { "temoinMax": 27, "reduitMax": 1132 },
+             "commit": "4042c5ec29 ; le verrou de sa cause : startup-intro.spec.ts (« starts at the first frame after its scene is shown »)",

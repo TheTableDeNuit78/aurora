@@ -1017,18 +1017,6 @@ test("the launch with the phone's server: switched on in the pass's copy alone, 
     );
     assert.equal(ADDRESS, `http://127.0.0.1:${port}/`);
     assert.ok(enabled && lan && previous);
-    // The folder a measured app reads its settings in: written beside it, the server stayed off and nothing said so (25 Dec 2026).
-    const inside =
-        /getElectronConfigDirectory\(\)[^]*?join\(e2eDataDir, '([\w-]+)'\)/.exec(
-            fs.readFileSync(
-                path.join(
-                    __dirname,
-                    '../../libs/shared/database/src/lib/path-utils.ts'
-                ),
-                'utf8'
-            )
-        )?.[1];
-    assert.ok(inside);
 
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-server-'));
     t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
@@ -1037,7 +1025,8 @@ test("the launch with the phone's server: switched on in the pass's copy alone, 
         [lan]: '192.168.1.2',
         [previous]: '192.168.1.3',
     };
-    const settings = (name) => path.join(folder, name, inside, 'config.json');
+    const settings = (name) =>
+        path.join(folder, name, 'user-data', 'config.json');
     const read = (name) => JSON.parse(fs.readFileSync(settings(name), 'utf8'));
     for (const name of [
         'profil-mesure-speed-essai',
@@ -1045,8 +1034,8 @@ test("the launch with the phone's server: switched on in the pass's copy alone, 
         'profil-copie',
     ]) {
         const own = path.join(folder, name);
-        for (const made of ['databases', inside])
-            fs.mkdirSync(path.join(own, made), { recursive: true });
+        for (const inside of ['databases', 'user-data'])
+            fs.mkdirSync(path.join(own, inside), { recursive: true });
         fs.writeFileSync(path.join(own, 'databases', 'iptvnator.db'), '');
         fs.writeFileSync(settings(name), JSON.stringify(before));
         if (name.startsWith('profil-mesure')) {

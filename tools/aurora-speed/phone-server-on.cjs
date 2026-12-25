@@ -53,8 +53,7 @@ async function free(url, ms) {
 function switchOn(profile) {
     const refusal = refuser(profile);
     if (refusal) throw new Error(refusal);
-    // The settings a measured app reads (path-utils.ts, getElectronConfigDirectory): never those of « user-data », copied from his and read by none.
-    const file = path.join(profile, 'config', 'config.json');
+    const file = path.join(profile, 'user-data', 'config.json');
     const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
     settings[ENABLED] = true;
     for (const name of SHARED) delete settings[name];

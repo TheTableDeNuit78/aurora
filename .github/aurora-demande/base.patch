@@ -1,58 +1,184 @@
-diff --git a/tools/aurora-speed/phone-server-on.cjs b/tools/aurora-speed/phone-server-on.cjs
-index d1305949a..7b60c32a0 100644
---- a/tools/aurora-speed/phone-server-on.cjs
-+++ b/tools/aurora-speed/phone-server-on.cjs
-@@ -53,8 +53,7 @@ async function free(url, ms) {
- function switchOn(profile) {
-     const refusal = refuser(profile);
-     if (refusal) throw new Error(refusal);
--    // The settings a measured app reads (path-utils.ts, getElectronConfigDirectory): never those of « user-data », copied from his and read by none.
--    const file = path.join(profile, 'config', 'config.json');
-+    const file = path.join(profile, 'user-data', 'config.json');
-     const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
-     settings[ENABLED] = true;
-     for (const name of SHARED) delete settings[name];
-diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
-index 23b51295e..a860c3586 100644
---- a/tools/aurora-speed/run-speed-locks.test.cjs
-+++ b/tools/aurora-speed/run-speed-locks.test.cjs
-@@ -1017,18 +1017,6 @@ test("the launch with the phone's server: switched on in the pass's copy alone,
-     );
-     assert.equal(ADDRESS, `http://127.0.0.1:${port}/`);
-     assert.ok(enabled && lan && previous);
--    // The folder a measured app reads its settings in: written beside it, the server stayed off and nothing said so (25 Dec 2026).
--    const inside =
--        /getElectronConfigDirectory\(\)[^]*?join\(e2eDataDir, '([\w-]+)'\)/.exec(
--            fs.readFileSync(
--                path.join(
--                    __dirname,
--                    '../../libs/shared/database/src/lib/path-utils.ts'
--                ),
--                'utf8'
--            )
--        )?.[1];
--    assert.ok(inside);
+diff --git a/tools/aurora-speed/ceilings-f1.json b/tools/aurora-speed/ceilings-f1.json
+index 1d747d2cb..5d5ad29e8 100644
+--- a/tools/aurora-speed/ceilings-f1.json
++++ b/tools/aurora-speed/ceilings-f1.json
+@@ -68,23 +68,20 @@
+             "nom": "Le démarrage : du lancement de l'exe au contenu de l'Accueil",
+             "ecran": "demarrage",
+             "mesure": "accueilContenu",
+-            "depuis": "programme",
+-            "reduitMax": 1040,
+-            "calme": { "temoinMax": 27, "reduitMax": 820 },
++            "reduitMax": 600,
++            "calme": { "temoinMax": 27, "reduitMax": 480 },
+             "commit": "une baisse d'avant le 27 nov. (C148 a) : 6b3c336c4, le thème posé avant Angular ; le verrou de sa cause : 119529f43 (early-theme.spec.ts)",
+-            "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : sous la charge des autres fenêtres (témoin 30-34), 502, 530 (00:33), 527, 536 (01:05) ; au calme (témoin 23), 404 (05:30). Normal : 515-595 sous la charge (un passage à 1 088 à 00:34), 403 au calme ; tous ces temps partaient de la page. 25 déc. 2026, 09:00, exe ee832c9f3, milieu de 4 lancements sans animations, du programme à l’Accueil : 968 (908–1158), aucun écran ouvert (pas de témoin)",
+-            "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app ; le 25 déc. 2026, compté depuis le départ du programme (« depuis »), plus depuis la page : elle s'ouvre maintenant plus tôt après lui (340 → 167 ms : 77c3b4ef03, aa73f42ef9), ce qui rallongeait ce temps sans que le lancement entier soit plus long (968 ms ; 929 à 1 016 le 24 déc.) : 600 depuis la page → 1040 depuis le programme, au milieu entre les apps du 24 et du 25 déc. (929 à 1 019 en tout, le milieu de chaque série, le PC occupé ; un lancement seul jusqu'à 1 158) et les apps lentes du 21 (1 066 à 1 199 ; 726 à 859 depuis la page) ; l'ancien plafond compté de même (940) tombait déjà à tort (968 ms le 25 déc.) ; à resserrer au premier rejeu au calme, ou dès que 5-LANCEMENT-GAIN-PERDU-AVANT-L-INTRO-F1 est réglé. Le palier au calme, de même : 480 → 820"
++            "mesure_du": "27 nov. 2026, médianes sans animations (3 passages) : sous la charge des autres fenêtres (témoin 30-34), 502, 530 (00:33), 527, 536 (01:05) ; au calme (témoin 23), 404 (05:30). Normal : 515-595 sous la charge (un passage à 1 088 à 00:34), 403 au calme",
++            "raison": "posé le 27 nov. 2026 à 06:19. Pas de coutMax : l'intro couvre la fenêtre mais ne retarde pas le contenu, et normal − sans animations n'est que du bruit (−33 à +81 sur les mêmes séries). Deux paliers, comme la machine : 600 toujours (la plus haute médiane vue, 536, plus 64), 480 au calme (404 plus 76). premierRegard ne se verrouille pas : c'est l'heure où la sonde se branche (measure.cjs), pas un temps de l'app"
+         },
+         {
+-            "nom": "Le lancement : de l'ouverture de la page au départ de l'intro, plus le temps du programme à la page",
++            "nom": "Le lancement : de l'ouverture de la page au départ de l'intro",
+             "ecran": "demarrage",
+             "mesure": "introPartie",
+-            "depuis": "programme",
+-            "reduitMax": 1415,
+-            "calme": { "temoinMax": 27, "reduitMax": 1132 },
++            "reduitMax": 792,
+             "commit": "4042c5ec29 ; le verrou de sa cause : startup-intro.spec.ts (« starts at the first frame after its scene is shown »)",
+-            "mesure_du": "24 déc. 2026, 11:06, au calme, exe bd39e9139, trois variantes alternées, cinq passages de chaque (intro-1224-1106) : le départ 899 (834–1040) avant, 679 (665–722) après ; la fin 3 490 avant, 3 315 après ; tous depuis la page. 25 déc. 2026, 09:00, exe ee832c9f3, milieu de 4 lancements sans animations, du programme au départ de l’intro : 1213 (1158–1247), aucun écran ouvert (pas de témoin)",
+-            "raison": "l'intro couvre la fenêtre : plus tôt elle part, plus tôt l'app se montre. Sa durée (2,58 s) est le choix de Hugo (C60) et ne se réduit pas : le plafond tient donc son départ ; sur sa fin, un sixième de plus aurait laissé revenir l'ancien temps. Pas de coutMax : l'intro joue aussi dans les passages sans animations (l'exe s'ouvre avant que la sonde les coupe) ; le 25 déc. 2026, compté depuis le départ du programme, comme le démarrage : 792 depuis la page → 1415 depuis le programme, le dernier temps plus un sixième, plus haut que l'ancien compté de même (1132) : ce PC fait partir l'intro plus tard qu'au 24 déc. (1 019), sans cause connue ; l'app n'y est pour rien (GitHub, run 51745971107, trois machines, l'app d'après 4042c5ec29 contre celle du 25 déc. : −26, +34, −40 ms). L'ancien plafond reste, au calme : ce PC revenu à son temps du 24, l'intro d'avant 4042c5ec29 (1 239) y tombe ; à resserrer au premier rejeu au calme, ou dès que 5-LANCEMENT-GAIN-PERDU-AVANT-L-INTRO-F1 est réglé"
++            "mesure_du": "24 déc. 2026, 11:06, au calme, exe bd39e9139, trois variantes alternées, cinq passages de chaque (intro-1224-1106) : le départ 899 (834–1040) avant, 679 (665–722) après ; la fin 3 490 avant, 3 315 après",
++            "raison": "l'intro couvre la fenêtre : plus tôt elle part, plus tôt l'app se montre. Sa durée (2,58 s) est le choix de Hugo (C60) et ne se réduit pas : le plafond tient donc son départ ; sur sa fin, un sixième de plus aurait laissé revenir l'ancien temps. Pas de coutMax : l'intro joue aussi dans les passages sans animations (l'exe s'ouvre avant que la sonde les coupe)"
+         },
+         {
+             "nom": "#11 Films, 1er tour : la 1re visite de Films, sans attendre la réécriture des statuts (B) et avec les catalogues publiés avant elle lus d'avance (A)",
+diff --git a/tools/aurora-speed/check-speed-locks.mjs b/tools/aurora-speed/check-speed-locks.mjs
+index 4818abe6a..66b76d7cd 100644
+--- a/tools/aurora-speed/check-speed-locks.mjs
++++ b/tools/aurora-speed/check-speed-locks.mjs
+@@ -28,9 +28,6 @@
+ // window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
+ // « dessin » (window 4, 23 Dec 2026): a sheet kept waiting for its provider is judged from its address to its first image. On the click
+ // alone, the ceiling had to leave room for the answer (0 to 150 ms): a drawing almost twice as long would have passed under it (4-9).
+-// « depuis »: 'programme' (window 4, 25 Dec 2026, 5-LANCEMENT-CHRONO-PART-DE-LA-PAGE-F4): a time of the launch counted from the program's
+-// start, measure.cjs's « duProgramme » added to it. Counted from the page alone, it grew when the page came to open earlier (340 → 167 ms
+-// after the program): a launch no slower as a whole went over its ceiling. A pass without « duProgramme »: nothing measured, the lock falls.
+ // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
+ import fs from 'node:fs';
+ import path from 'node:path';
+@@ -66,13 +63,8 @@ function stepOf(pass, { ecran, tour }) {
+           );
+ }
  
-     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-server-'));
-     t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
-@@ -1037,7 +1025,8 @@ test("the launch with the phone's server: switched on in the pass's copy alone,
-         [lan]: '192.168.1.2',
-         [previous]: '192.168.1.3',
-     };
--    const settings = (name) => path.join(folder, name, inside, 'config.json');
-+    const settings = (name) =>
-+        path.join(folder, name, 'user-data', 'config.json');
-     const read = (name) => JSON.parse(fs.readFileSync(settings(name), 'utf8'));
-     for (const name of [
-         'profil-mesure-speed-essai',
-@@ -1045,8 +1034,8 @@ test("the launch with the phone's server: switched on in the pass's copy alone,
-         'profil-copie',
-     ]) {
-         const own = path.join(folder, name);
--        for (const made of ['databases', inside])
--            fs.mkdirSync(path.join(own, made), { recursive: true });
-+        for (const inside of ['databases', 'user-data'])
-+            fs.mkdirSync(path.join(own, inside), { recursive: true });
-         fs.writeFileSync(path.join(own, 'databases', 'iptvnator.db'), '');
-         fs.writeFileSync(settings(name), JSON.stringify(before));
-         if (name.startsWith('profil-mesure')) {
+-/** One measure of a step, as measure.cjs wrote it; « dessin », and a time counted from the program's start, are read from two of them. */
+-function valueOf(step, { mesure, depuis }) {
+-    if (depuis === 'programme')
+-        return typeof step.duProgramme === 'number' &&
+-            typeof step[mesure] === 'number'
+-            ? step.duProgramme + step[mesure]
+-            : null;
++/** One measure of a step, as measure.cjs wrote it; « dessin » is read from two of them. */
++function valueOf(step, mesure) {
+     if (mesure !== 'dessin') return step[mesure];
+     return typeof step.adresse === 'number' && typeof step.contenu === 'number'
+         ? step.contenu - step.adresse
+@@ -85,10 +77,10 @@ function valueOf(step, { mesure, depuis }) {
+  * speed-ups — the database worker started with the window (5521bd4f0), the theme before Angular (6b3c336c4) —
+  * have their ceiling too (C148 a).
+  */
+-export function stat(passes, { ecran, tour, mesure, depuis }) {
++export function stat(passes, { ecran, tour, mesure }) {
+     const steps = passes.map((p) => stepOf(p, { ecran, tour }));
+     if (steps.some((e) => !e || e.erreur)) return null;
+-    const v = steps.map((e) => valueOf(e, { mesure, depuis }));
++    const v = steps.map((e) => valueOf(e, mesure));
+     if (v.some((x) => typeof x !== 'number')) return null;
+     return { med: median(v), min: Math.min(...v), max: Math.max(...v) };
+ }
+diff --git a/tools/aurora-speed/check-speed-locks.test.mjs b/tools/aurora-speed/check-speed-locks.test.mjs
+index ec80e3ce2..e4f2f76d9 100644
+--- a/tools/aurora-speed/check-speed-locks.test.mjs
++++ b/tools/aurora-speed/check-speed-locks.test.mjs
+@@ -349,42 +349,17 @@ test('the launch has no step: its measures are read from each pass’s demarrage
+         demarrage: { accueilContenu: ms },
+         etapes: [{ ecran: 'direct', tour: 2, contenu: 30 }],
+     }));
+-    const faults = (normal, sans, verrou) =>
+-        judge(normal, sans, {
+-            temoin: {
+-                nom: 'témoin',
+-                ecran: 'direct',
+-                tour: 2,
+-                mesure: 'contenu',
+-                reduitMax: 45,
+-            },
+-            verrous: [verrou],
+-        }).rows[0].faults;
+-    assert.deepEqual(faults(passes, reduced, lock), ['coût 35 > 30']);
+-
+-    // Counted from the program's start (5-LANCEMENT-CHRONO-PART-DE-LA-PAGE-F4), pass by pass; the page's own time does not move.
+-    const from = (list, [a, b, c]) =>
+-        list.map((p, i) => ({
+-            ...p,
+-            demarrage: { ...p.demarrage, duProgramme: [a, b, c][i] },
+-        }));
+-    const started = from(passes, [170, 160, 300]);
+-    const whole = { ...launch, depuis: 'programme' };
+-    assert.deepEqual(stat(started, whole), { med: 1005, min: 972, max: 1160 });
+-    assert.deepEqual(stat(started, launch), { med: 835, min: 812, max: 860 });
+-    const early = from(reduced, [150, 150, 150]);
+-    assert.deepEqual(faults(started, early, { ...whole, reduitMax: 940 }), [
+-        'sans animations 950 > 940',
+-    ]);
+-    // One pass that does not say it: nothing measured, never the page's time alone, which would hold.
+-    for (const unknown of [null, undefined]) {
+-        const missing = from(passes, [170, 160, unknown]);
+-        assert.equal(stat(missing, whole), null);
+-        assert.deepEqual(
+-            faults(missing, early, { ...whole, reduitMax: 5000 }),
+-            ['rien mesuré']
+-        );
+-    }
++    const result = judge(passes, reduced, {
++        temoin: {
++            nom: 'témoin',
++            ecran: 'direct',
++            tour: 2,
++            mesure: 'contenu',
++            reduitMax: 45,
++        },
++        verrous: [lock],
++    });
++    assert.deepEqual(result.rows[0].faults, ['coût 35 > 30']);
+ });
+ 
+ test('a calm ceiling is judged only when the witness is at or under its temoinMax', () => {
+@@ -1548,30 +1523,20 @@ test('the command says « inconnue » for the sheet of an older series, and noth
+     assert.doesNotMatch(older.stdout, /fiche mesurée, tour 2/);
+ });
+ 
+-test('every ceilings file: a lock says its sheet only on a « fiche » tour, by a name the judge knows, and a time of the launch counts from the program', () => {
++test('every ceilings file: a lock says its sheet only on a « fiche » tour, by a name the judge knows', () => {
+     const files = fs
+         .readdirSync(HERE)
+         .filter((f) => /^(series-first-)?ceilings-.+\.json$/.test(f));
+     assert.ok(files.length >= 4, files.join(', '));
+-    // What happens before the page has its own times, which are not the page's.
+-    const beforeThePage = ['avantLaPage', 'duProgramme'];
+     for (const f of files)
+         for (const v of JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8'))
+-            .verrous) {
++            .verrous)
+             if ('fiche' in v)
+                 assert.deepEqual(
+                     [v.ecran, ['tete', 'entiere'].includes(v.fiche)],
+                     ['fiche', true],
+                     `${f} : ${v.nom}`
+                 );
+-            assert.equal(
+-                v.depuis,
+-                v.ecran === 'demarrage' && !beforeThePage.includes(v.mesure)
+-                    ? 'programme'
+-                    : undefined,
+-                `${f} : ${v.nom}`
+-            );
+-        }
+     // 3R-VERROUS-VITESSE-APRES-G22-F4: the head keeps its ceilings of 27 Nov, and the sheet drawn whole has its own, under 100 ms.
+     assert.deepEqual(
+         allCeilingsF4.verrous
+@@ -1602,13 +1567,6 @@ test("today's ceilings are the ones posed then, or lower: what fell on a frozen
+         for (const then of read(POSED, f).verrous) {
+             const lock = now.find((v) => v.nom === then.nom);
+             assert.ok(lock, `${f}: no lock « ${then.nom} » any more`);
+-            // Counted from the program since: other ms. A series frozen before « duProgramme » makes it fall, whatever it reads.
+-            if (lock.depuis !== then.depuis) {
+-                const frozen = series('1-h/after-reduced');
+-                assert.ok(stat(frozen, then), then.nom);
+-                assert.equal(stat(frozen, lock), null, then.nom);
+-                continue;
+-            }
+             const today = limits(lock);
+             for (const [limit, max] of Object.entries(limits(then)))
+                 if (max !== undefined)
