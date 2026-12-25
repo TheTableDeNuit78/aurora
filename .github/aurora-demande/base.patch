@@ -132,7 +132,7 @@ index 365acb6fc..bb9c82eb5 100644
      }
  
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
-index e0dc124bb..cfadd1de5 100644
+index a1eb7843d..cfadd1de5 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
 +++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-memory.ts
 @@ -6,12 +6,7 @@ import type { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
@@ -149,6 +149,15 @@ index e0dc124bb..cfadd1de5 100644
  /** What schedules are read from: the account, its catalogue, the guides here. */
  export type XtreamGuideOrigin = readonly unknown[];
  
+@@ -51,8 +46,6 @@ export class XtreamGuideScheduleMemory {
+     );
+ 
+     constructor() {
+-        // THROWAWAY, never on master: every gesture starts knowing nothing.
+-        Object.assign(globalThis, { __f5vider: () => this.cache.clear() });
+         const { imported$, edited$ } = inject(EpgSourceSettingsService);
+         merge(imported$, edited$)
+             .pipe(takeUntilDestroyed())
 diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
 index e4b56055b..42e6e68d1 100644
 --- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
@@ -365,3 +374,326 @@ index 760dc4fb3..a38d2ba8b 100644
          this.cancelCoverageRequest();
          this.coverageStatus.set('idle');
          this.rows.reset(this.source.channels());
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index caa26a524..7da01a740 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -17,7 +17,6 @@ const T = (id) => `[data-test-id="${id}"]`;
+ //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change.
+ // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur.
+ // par « molette » : de vrais crans de souris, les images comptées par la sonde des listes ; son chiffre est « perdu1000 », jamais un temps.
+-// par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
+ // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
+ const SUITE = [
+     {
+@@ -320,16 +319,6 @@ const SUITE = [
+         montre: '.epg-guide__corner',
+         neuf: true,
+     },
+-    // Every channel is listed only here: each opening goes back to the category of Direct.
+-    {
+-        geste: 'guide-saut',
+-        ligne: 85,
+-        sur: 'app-epg-guide .epg-guide__viewport',
+-        par: 'saut',
+-        lignes: 'app-epg-guide-row',
+-        plein: '.epg-guide-row__block',
+-        neuf: true,
+-    },
+     {
+         va: '.guide-toolbar__input--search input',
+         mot: 'journal',
+@@ -398,10 +387,6 @@ function gesteDansLaPage({
+     change,
+     montre,
+     delai,
+-    lignes,
+-    plein,
+-    connues,
+-    rang,
+ }) {
+     const place = (e) => {
+         if (!e || !e.isConnected) return false;
+@@ -454,28 +439,7 @@ function gesteDansLaPage({
+             .map((e) => e.textContent.trim())
+             .join('|');
+     const avantListe = montre && luListe();
+-    let sues = null;
+-    /** Un écran entier de lignes, et celles que ce PC connaît toutes remplies : les autres attendent le fournisseur. */
+-    const remplies = () => {
+-        const cadre = element.getBoundingClientRect();
+-        const entieres = [...element.querySelectorAll(lignes)].filter((l) => {
+-            const r = l.getBoundingClientRect();
+-            return r.top >= cadre.top - 1 && r.bottom <= cadre.bottom + 1;
+-        });
+-        const haut = entieres[0]?.getBoundingClientRect().height;
+-        if (!haut || entieres.length < Math.floor(cadre.height / haut) - 1)
+-            return false;
+-        sues = entieres.filter((l) =>
+-            connues.includes(
+-                l
+-                    .querySelector('[data-live-channel]')
+-                    ?.getAttribute('data-live-channel')
+-            )
+-        );
+-        return sues.every((l) => l.querySelector(plein));
+-    };
+     const fait = () => {
+-        if (par === 'saut') return remplies();
+         if (montre) return luListe() !== avantListe;
+         if (vu) return voir(vu);
+         if (parti) return !voir(parti);
+@@ -483,7 +447,7 @@ function gesteDansLaPage({
+         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
+         return nombre() !== avantNombre;
+     };
+-    if (par !== 'saut' && fait())
++    if (fait())
+         return Promise.resolve({
+             ecran: geste,
+             erreur: 'l’effet attendu est déjà là avant le geste',
+@@ -568,14 +532,7 @@ function gesteDansLaPage({
+                     vus.push([quand, ...quoi]);
+                 }
+             if (r.contenu === null && fait()) {
+-                if (sues && !sues.length)
+-                    return fin({
+-                        ecran: geste,
+-                        vide: true,
+-                        erreur: 'aucune ligne que ce PC connaît à cette place',
+-                    });
+                 r.contenu = Math.round(t);
+-                if (sues) r.connues = sues.length;
+                 suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+@@ -663,72 +620,18 @@ function gesteDansLaPage({
+             );
+             element.selectedIndex = autre;
+             element.dispatchEvent(new Event('change', { bubbles: true }));
+-        } else if (par === 'saut') {
+-            const { height } = element
+-                .querySelector(lignes)
+-                .getBoundingClientRect();
+-            const avant = element.scrollTop;
+-            element.scrollTop =
+-                (rang * height) % (element.scrollHeight - element.clientHeight);
+-            if (element.scrollTop === avant)
+-                return fin({
+-                    ecran: geste,
+-                    erreur: 'la liste n’a pas défilé',
+-                });
+         } else element.click();
+         requestAnimationFrame(tour);
+     });
+ }
+ 
+-/**
+- * Les chaînes du Direct qui ont une émission en ce moment dans la base de ce passage. Un numéro que deux comptes se partagent : chez les deux, le
+- * guide n'en montre qu'un et la mesure ne sait pas lequel.
+- */
+-function connuesDuPC(profil) {
+-    const { DatabaseSync } = require('node:sqlite');
+-    const db = new DatabaseSync(
+-        path.join(profil, 'databases', 'iptvnator.db'),
+-        { readOnly: true }
+-    );
+-    try {
+-        return db
+-            .prepare(
+-                `SELECT c.xtream_id AS x FROM content c WHERE c.type = 'live' GROUP BY c.xtream_id
+-         HAVING min(EXISTS (SELECT 1 FROM epg_programs p WHERE p.channel_id = trim(c.epg_channel_id)
+-             AND datetime(p.start) <= datetime('now') AND datetime(p.stop) > datetime('now', '+1 minute'))) = 1`
+-            )
+-            .all()
+-            .map(({ x }) => String(x));
+-    } finally {
+-        db.close();
+-    }
+-}
+-
+-/** La ligne du dernier saut. Le suivant va plus loin : une ligne déjà montrée dans ce passage est connue d'avance, son temps serait faux. */
+-let rang = 170;
+-
+-/** Le premier saut qui arrive sur une ligne que ce PC connaît ; douze de suite sans aucune, il le dit. */
+-async function sauter(page, e, profil) {
+-    const connues = connuesDuPC(profil);
+-    if (!connues.length)
+-        throw new Error('ce PC ne connaît aucune émission en ce moment');
+-    let r;
+-    for (let fois = 0; fois < 12 && (!r || r.vide); fois++) {
+-        if (r) await pause(700);
+-        rang += 130;
+-        r = await page.evaluate(gesteDansLaPage, { ...e, connues, rang });
+-    }
+-    return r;
+-}
+-
+ /** La molette se tourne pour de vrai, depuis ici ; tout autre geste se joue dans la page. */
+-async function jouer(page, e, profil) {
++async function jouer(page, e) {
+     if (e.attendre)
+         await page
+             .locator(e.attendre)
+             .first()
+             .waitFor({ state: 'visible', timeout: 20000 });
+-    if (e.par === 'saut') return sauter(page, e, profil);
+     return e.par === 'molette'
+         ? require('./measure-listes.cjs').glisser(page, e)
+         : page.evaluate(gesteDansLaPage, e);
+@@ -1046,7 +949,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+                 );
+                 await pause(1200);
+             }
+-            const r = await jouer(page, e, profil).catch((x) => ({
++            const r = await jouer(page, e).catch((x) => ({
+                 ecran: e.geste,
+                 erreur: String(x.message).split('\n')[0].slice(0, 200),
+             }));
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index e03088cf5..b8f372b89 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -726,142 +726,3 @@ test('no ceiling of this probe reads « complet », which the short wait no long
+     for (const [name, measures] of read)
+         assert.ok(!measures.includes('complet'), name);
+ });
+-
+-test('the TV guide scrolled far at once: timed when the rows this PC knows have their programmes, never on a screen without one', async () => {
+-    const { SUITE, jouer: jump } = require('./measure-direct-guide.cjs');
+-    const step = SUITE.find((e) => e.par === 'saut');
+-    // Every channel is listed by the gesture before it, and by no other.
+-    assert.equal(SUITE[SUITE.indexOf(step) - 1].geste, 'guide-portee-choisir');
+-    // Renamed in the app, it would only be told « pas joué », night after night.
+-    const row = fs.readFileSync(
+-        path.join(
+-            __dirname,
+-            '../../libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html'
+-        ),
+-        'utf8'
+-    );
+-    for (const name of [step.plein.slice(1), 'data-live-channel'])
+-        assert.ok(row.includes(name), name);
+-
+-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-jump-'));
+-    const profile = (name, programmes) => {
+-        const { DatabaseSync } = require('node:sqlite');
+-        fs.mkdirSync(path.join(folder, name, 'databases'), {
+-            recursive: true,
+-        });
+-        const db = new DatabaseSync(
+-            path.join(folder, name, 'databases/iptvnator.db')
+-        );
+-        db.exec(`CREATE TABLE content (type TEXT, xtream_id INTEGER, epg_channel_id TEXT);
+-            CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT)`);
+-        const channel = db.prepare("INSERT INTO content VALUES ('live', ?, ?)");
+-        for (let id = 0; id < 1000; id++) channel.run(id, ` tv.${id} `);
+-        // Another account gives that number to a channel without a guide.
+-        channel.run(434, null);
+-        const programme = db.prepare(
+-            'INSERT INTO epg_programs VALUES (?, ?, ?)'
+-        );
+-        for (const [id, ...hours] of programmes)
+-            programme.run(
+-                `tv.${id}`,
+-                ...hours.map((h) =>
+-                    new Date(Date.now() + h * 3_600_000).toISOString()
+-                )
+-            );
+-        db.close();
+-        return path.join(folder, name);
+-    };
+-    const { window } = new JSDOM(
+-        '<app-epg-guide><div class="epg-guide__viewport"></div></app-epg-guide>',
+-        { runScripts: 'outside-only', pretendToBeVisual: true }
+-    );
+-    const channels = [];
+-    try {
+-        window.MessageChannel = class extends MessageChannel {
+-            constructor() {
+-                super();
+-                channels.push(this);
+-            }
+-        };
+-        const box = window.document.querySelector(step.sur);
+-        // Rows 50 px high in a list 400 px high, that ends at `end`.
+-        let end = 50_000;
+-        Object.defineProperties(box, {
+-            clientHeight: { value: 400 },
+-            scrollHeight: { get: () => end },
+-        });
+-        window.Element.prototype.getBoundingClientRect = function () {
+-            const isRow = this.localName === step.lignes;
+-            const top = isRow ? this.dataset.at * 50 - box.scrollTop : 0;
+-            const height = isRow ? 50 : 400;
+-            return {
+-                width: 900,
+-                height,
+-                top,
+-                bottom: top + height,
+-                left: 0,
+-                right: 900,
+-            };
+-        };
+-        // As the app: the rows, then 120 ms later the programmes of those known here. The provider never answers: the others stay empty.
+-        let first = -1;
+-        const draw = () => {
+-            window.requestAnimationFrame(draw);
+-            if (first === box.scrollTop / 50) return;
+-            first = box.scrollTop / 50;
+-            box.innerHTML = Array.from(
+-                { length: 9 },
+-                (_, n) =>
+-                    `<app-epg-guide-row data-at="${first + n}"><i data-live-channel="${first + n}"></i></app-epg-guide-row>`
+-            ).join('');
+-            window.setTimeout(() => {
+-                for (const id of [431, 433])
+-                    box.querySelector(
+-                        `[data-live-channel="${id}"]`
+-                    )?.insertAdjacentHTML(
+-                        'afterend',
+-                        '<b class="epg-guide-row__block"></b>'
+-                    );
+-            }, 120);
+-        };
+-        draw();
+-        const asked = [];
+-        const page = {
+-            evaluate: (probe, given) => {
+-                asked.push([given.rang, given.connues.join()]);
+-                return window.eval(`(${probe})(${JSON.stringify(given)})`);
+-            },
+-        };
+-        const known = profile('known', [
+-            [431, -1, 1],
+-            [432, -2, -1],
+-            [433, -5, 0.5],
+-            [434, -1, 1],
+-        ]);
+-
+-        const said = await jump(page, step, known);
+-        assert.equal(said.erreur, undefined);
+-        // The first place has no row known here: the next one is timed.
+-        assert.deepEqual(asked, [
+-            [300, '431,433'],
+-            [430, '431,433'],
+-        ]);
+-        assert.equal(said.connues, 2);
+-        assert.ok(said.contenu >= 100, `${said.contenu} ms`);
+-
+-        // A list that cannot scroll shows its first rows, ready before.
+-        end = 400;
+-        const still = await jump(page, step, known);
+-        assert.match(still.erreur, /pas défilé/);
+-        await assert.rejects(
+-            jump(page, step, profile('none', [])),
+-            /aucune émission/
+-        );
+-        // Never twice at one place: its rows would be known already.
+-        assert.deepEqual(asked.slice(2), [[560, '431,433']]);
+-    } finally {
+-        for (const { port1 } of channels) port1.close();
+-        window.close();
+-        fs.rmSync(folder, { recursive: true, force: true });
+-    }
+-});

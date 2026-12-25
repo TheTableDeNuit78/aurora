@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index caa26a5..1cf5199 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -695,7 +695,7 @@ function connuesDuPC(profil) {
+             .prepare(
+                 `SELECT c.xtream_id AS x FROM content c WHERE c.type = 'live' GROUP BY c.xtream_id
+          HAVING min(EXISTS (SELECT 1 FROM epg_programs p WHERE p.channel_id = trim(c.epg_channel_id)
+-             AND datetime(p.start) <= datetime('now') AND datetime(p.stop) > datetime('now', '+1 minute'))) = 1`
++             AND datetime(p.start) <= datetime('now'))) = 1`
+             )
+             .all()
+             .map(({ x }) => String(x));

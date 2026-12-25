@@ -1,5 +1,9 @@
 import type { EpgGuideChannel } from './epg-guide-source';
 
+/** THROWAWAY, never on master: the guide as before, to measure against. */
+const f5saut = { avant: false, neuve: false };
+Object.assign(globalThis, { __f5saut: f5saut });
+
 /**
  * 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5 — what the host has of the rows
  * asked for, one reading at a time: scrolled fast, the guide asks at every
@@ -20,6 +24,9 @@ export class EpgGuideKnownReading {
         read: (channels: readonly EpgGuideChannel[]) => Promise<void>,
         show: (channels: readonly EpgGuideChannel[]) => void
     ): Promise<void> {
+        const isNewList = f5saut.neuve;
+        f5saut.neuve = false;
+        if (f5saut.avant && !isNewList) return;
         for (const channel of channels) this.due.set(channel.id, channel);
         if (this.current) return;
         const reading = (this.current = {});
@@ -36,6 +43,7 @@ export class EpgGuideKnownReading {
 
     /** Another list, another day: they are read without waiting for this. */
     reset(): void {
+        f5saut.neuve = true;
         this.due.clear();
         this.current = null;
     }

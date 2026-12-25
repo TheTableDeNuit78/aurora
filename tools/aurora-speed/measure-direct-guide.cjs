@@ -17,6 +17,7 @@ const T = (id) => `[data-test-id="${id}"]`;
 //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change.
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur.
 // par « molette » : de vrais crans de souris, les images comptées par la sonde des listes ; son chiffre est « perdu1000 », jamais un temps.
+// par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
 const SUITE = [
     {
@@ -319,6 +320,16 @@ const SUITE = [
         montre: '.epg-guide__corner',
         neuf: true,
     },
+    // Every channel is listed only here: each opening goes back to the category of Direct.
+    {
+        geste: 'guide-saut',
+        ligne: 85,
+        sur: 'app-epg-guide .epg-guide__viewport',
+        par: 'saut',
+        lignes: 'app-epg-guide-row',
+        plein: '.epg-guide-row__block',
+        neuf: true,
+    },
     {
         va: '.guide-toolbar__input--search input',
         mot: 'journal',
@@ -387,6 +398,10 @@ function gesteDansLaPage({
     change,
     montre,
     delai,
+    lignes,
+    plein,
+    connues,
+    rang,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -439,7 +454,28 @@ function gesteDansLaPage({
             .map((e) => e.textContent.trim())
             .join('|');
     const avantListe = montre && luListe();
+    let sues = null;
+    /** Un écran entier de lignes, et celles que ce PC connaît toutes remplies : les autres attendent le fournisseur. */
+    const remplies = () => {
+        const cadre = element.getBoundingClientRect();
+        const entieres = [...element.querySelectorAll(lignes)].filter((l) => {
+            const r = l.getBoundingClientRect();
+            return r.top >= cadre.top - 1 && r.bottom <= cadre.bottom + 1;
+        });
+        const haut = entieres[0]?.getBoundingClientRect().height;
+        if (!haut || entieres.length < Math.floor(cadre.height / haut) - 1)
+            return false;
+        sues = entieres.filter((l) =>
+            connues.includes(
+                l
+                    .querySelector('[data-live-channel]')
+                    ?.getAttribute('data-live-channel')
+            )
+        );
+        return sues.every((l) => l.querySelector(plein));
+    };
     const fait = () => {
+        if (par === 'saut') return remplies();
         if (montre) return luListe() !== avantListe;
         if (vu) return voir(vu);
         if (parti) return !voir(parti);
@@ -447,7 +483,7 @@ function gesteDansLaPage({
         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
         return nombre() !== avantNombre;
     };
-    if (fait())
+    if (par !== 'saut' && fait())
         return Promise.resolve({
             ecran: geste,
             erreur: 'l’effet attendu est déjà là avant le geste',
@@ -532,7 +568,14 @@ function gesteDansLaPage({
                     vus.push([quand, ...quoi]);
                 }
             if (r.contenu === null && fait()) {
+                if (sues && !sues.length)
+                    return fin({
+                        ecran: geste,
+                        vide: true,
+                        erreur: 'aucune ligne que ce PC connaît à cette place',
+                    });
                 r.contenu = Math.round(t);
+                if (sues) r.connues = sues.length;
                 suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
@@ -620,18 +663,72 @@ function gesteDansLaPage({
             );
             element.selectedIndex = autre;
             element.dispatchEvent(new Event('change', { bubbles: true }));
+        } else if (par === 'saut') {
+            const { height } = element
+                .querySelector(lignes)
+                .getBoundingClientRect();
+            const avant = element.scrollTop;
+            element.scrollTop =
+                (rang * height) % (element.scrollHeight - element.clientHeight);
+            if (element.scrollTop === avant)
+                return fin({
+                    ecran: geste,
+                    erreur: 'la liste n’a pas défilé',
+                });
         } else element.click();
         requestAnimationFrame(tour);
     });
 }
 
+/**
+ * Les chaînes du Direct qui ont une émission en ce moment dans la base de ce passage. Un numéro que deux comptes se partagent : chez les deux, le
+ * guide n'en montre qu'un et la mesure ne sait pas lequel.
+ */
+function connuesDuPC(profil) {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(
+        path.join(profil, 'databases', 'iptvnator.db'),
+        { readOnly: true }
+    );
+    try {
+        return db
+            .prepare(
+                `SELECT c.xtream_id AS x FROM content c WHERE c.type = 'live' GROUP BY c.xtream_id
+         HAVING min(EXISTS (SELECT 1 FROM epg_programs p WHERE p.channel_id = trim(c.epg_channel_id)
+             AND datetime(p.start) <= datetime('now') AND datetime(p.stop) > datetime('now', '+1 minute'))) = 1`
+            )
+            .all()
+            .map(({ x }) => String(x));
+    } finally {
+        db.close();
+    }
+}
+
+/** La ligne du dernier saut. Le suivant va plus loin : une ligne déjà montrée dans ce passage est connue d'avance, son temps serait faux. */
+let rang = 170;
+
+/** Le premier saut qui arrive sur une ligne que ce PC connaît ; douze de suite sans aucune, il le dit. */
+async function sauter(page, e, profil) {
+    const connues = connuesDuPC(profil);
+    if (!connues.length)
+        throw new Error('ce PC ne connaît aucune émission en ce moment');
+    let r;
+    for (let fois = 0; fois < 12 && (!r || r.vide); fois++) {
+        if (r) await pause(700);
+        rang += 130;
+        r = await page.evaluate(gesteDansLaPage, { ...e, connues, rang });
+    }
+    return r;
+}
+
 /** La molette se tourne pour de vrai, depuis ici ; tout autre geste se joue dans la page. */
-async function jouer(page, e) {
+async function jouer(page, e, profil) {
     if (e.attendre)
         await page
             .locator(e.attendre)
             .first()
             .waitFor({ state: 'visible', timeout: 20000 });
+    if (e.par === 'saut') return sauter(page, e, profil);
     return e.par === 'molette'
         ? require('./measure-listes.cjs').glisser(page, e)
         : page.evaluate(gesteDansLaPage, e);
@@ -949,7 +1046,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 );
                 await pause(1200);
             }
-            const r = await jouer(page, e).catch((x) => ({
+            const r = await jouer(page, e, profil).catch((x) => ({
                 ecran: e.geste,
                 erreur: String(x.message).split('\n')[0].slice(0, 200),
             }));
