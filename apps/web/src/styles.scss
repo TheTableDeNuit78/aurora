@@ -580,6 +580,7 @@ body.dark-theme {
     *::after {
         animation-duration: 0.001ms !important;
         animation-iteration-count: 1 !important;
+        transition-property: none;
         transition-duration: 0.001ms !important;
         scroll-behavior: auto !important;
     }

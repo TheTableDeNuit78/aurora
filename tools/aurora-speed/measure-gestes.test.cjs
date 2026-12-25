@@ -20,9 +20,22 @@ const GRID_PROBES = {
     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
     pages: require('./measure-pages.cjs').etapeDansLaPage,
 };
+/** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
+const PROBES = {
+    ...GRID_PROBES,
+    chaine: require('./measure-chaine.cjs').gesteDansLaPage,
+    fiches: require('./gestures-f4/gestes-fiche/measure-fiches.cjs')
+        .gesteDansLaPage,
+    listes: gesteDansLaListe,
+    m3u: require('./measure-m3u.cjs').gesteDansLaPage,
+    'suite-5': require('./gestures-f6/measure-suite-5.cjs').gesteDansLaPage,
+};
 
 /**
- * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
+ * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; 250 ms after it, `gone` goes away and `later` comes; what the
+ * probe says of it; `forced`, the places it asked for in the middle of the page's work, each of which makes the page lay itself out once more;
+ * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
+ * `slow` ms, as the layout of a change does.
  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  */
 async function play(
@@ -30,6 +43,8 @@ async function play(
     {
         hidden = false,
         gone,
+        later = '',
+        slow = 0,
         already = '',
         comes = '',
         noted,
@@ -54,9 +69,41 @@ async function play(
                 channels.push(this);
             }
         };
+        let watching = false;
+        let forced = 0;
+        let early = false;
+        let clicked = 0;
+        let came = 0;
+        let dirty = false;
+        window.document.addEventListener(
+            'click',
+            () => (clicked = window.performance.now()),
+            true
+        );
+        window.MutationObserver = class extends window.MutationObserver {
+            observe(...asked) {
+                early ||= !window.document.querySelector('.card');
+                super.observe(...asked);
+            }
+            constructor(heard) {
+                super((...changes) => {
+                    watching = true;
+                    heard(...changes);
+                    watching = false;
+                });
+            }
+        };
+        // Nor has jsdom any pointer: the sheets' probe comes over its target first.
+        window.PointerEvent ??= window.MouseEvent;
         // jsdom has no layout, and says '' of an opacity where Chromium says 1.
         window.Element.prototype.getBoundingClientRect = function () {
-            const at = this.className === 'card' ? top : 10;
+            if (watching) forced++;
+            if (dirty) {
+                dirty = false;
+                const laidOut = performance.now() + slow;
+                while (performance.now() < laidOut);
+            }
+            const at = { card: top, below: 5000 }[this.className] ?? 10;
             return {
                 width: 100,
                 height: 150,
@@ -81,11 +128,12 @@ async function play(
                 if (hidden) card.style.visibility = 'hidden';
                 window.document.body.append(card);
                 card.insertAdjacentHTML('afterend', comes);
-                if (gone)
-                    setTimeout(
-                        () => window.document.querySelector(gone).remove(),
-                        350
-                    );
+                setTimeout(() => {
+                    if (gone) window.document.querySelector(gone).remove();
+                    window.document.body.insertAdjacentHTML('beforeend', later);
+                    came = window.performance.now() - clicked;
+                    dirty = slow > 0;
+                }, 250);
             }, 50);
         const asked = JSON.stringify({
             geste: 'films',
@@ -97,7 +145,8 @@ async function play(
             contenu: '.card',
             ...gesture,
         });
-        return await window.eval(`(${probe})(${asked})`);
+        const said = await window.eval(`(${probe})(${asked})`);
+        return { ...said, early, forced, came };
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();
@@ -330,20 +379,33 @@ test('a list changes by its own words, never by the showcase turning above it; i
     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
 });
 
-test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen; no place is asked for while the page works', async () => {
     const said = await Promise.all(
-        Object.entries(GRID_PROBES).map(async ([name, probe]) => [
+        Object.entries(PROBES).map(async ([name, probe]) => [
             name,
-            await play(300, { gone: '.grid-list__spacer', probe }),
-            await play(300, { gone: 'p', probe }),
+            await play(300, { gone: 'p', slow: 30, probe }),
+            await play(300, { later: '<i class="below"></i>', probe }),
+            GRID_PROBES[name] &&
+                (await play(300, { gone: '.grid-list__spacer', probe })),
         ])
     );
-    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
-    for (const [name, spacer, line] of said) {
-        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
-        assert.ok(spacer.complet < spacer.cale, heard);
-        assert.ok(line.complet >= line.contenu + 300, heard);
+    for (const [name, line, below, spacer] of said) {
+        const heard = `${name}: ${JSON.stringify({ line, below, spacer })}`;
+        assert.ok(line.complet >= line.contenu + 200, heard);
+        // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
+        assert.ok(line.complet >= line.came + 29, heard);
         assert.equal(line.cale, undefined, heard);
+        assert.equal(below.complet, below.contenu, heard);
+        // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
+        if (spacer) assert.ok(spacer.complet < spacer.cale, heard);
+        // 54 of them in one opening of Live TV: 27 ms of the probe's own, told as the app's (GitHub, 25 Dec 2026). And nothing is
+        // watched before the page has answered: 4 ms more there.
+        for (const { early, forced } of [line, below, spacer ?? line])
+            assert.deepEqual(
+                { early, forced },
+                { early: false, forced: 0 },
+                heard
+            );
     }
 });
 

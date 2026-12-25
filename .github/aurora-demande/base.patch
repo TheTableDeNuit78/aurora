@@ -1,0 +1,830 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+index 74f1f3db1..8b94d4af7 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs
+@@ -481,14 +481,14 @@ async function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -503,15 +503,8 @@ async function gesteDansLaPage({
+         const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 if (memeHorsEcran && !voir(change)) r.auMilieu = true;
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+@@ -531,20 +524,18 @@ async function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         document.addEventListener('load', image, true);
+         t0 = performance.now();
+         if (par === 'Escape') {
+diff --git a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+index 94c1e5fef..d6bb90ae1 100644
+--- a/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
++++ b/tools/aurora-speed/gestures-f6/measure-suite-4.cjs
+@@ -619,7 +619,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -631,9 +630,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -652,19 +652,12 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (suivi && suivi() !== dernierSuivi) {
+                 dernierSuivi = suivi();
+                 dernier = t;
+             }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -694,20 +687,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/gestures-f6/measure-suite-5.cjs b/tools/aurora-speed/gestures-f6/measure-suite-5.cjs
+index 46d6a0bef..6998d6360 100644
+--- a/tools/aurora-speed/gestures-f6/measure-suite-5.cjs
++++ b/tools/aurora-speed/gestures-f6/measure-suite-5.cjs
+@@ -377,7 +377,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -389,9 +388,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -405,15 +405,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -442,20 +435,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (touche)
+             element.dispatchEvent(
+diff --git a/tools/aurora-speed/measure-chaine.cjs b/tools/aurora-speed/measure-chaine.cjs
+index 7b64d2377..9823c37a7 100644
+--- a/tools/aurora-speed/measure-chaine.cjs
++++ b/tools/aurora-speed/measure-chaine.cjs
+@@ -318,7 +318,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -330,9 +329,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -346,15 +346,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -383,20 +376,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         if (appui) {
+             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
+             for (const nom of ['pointerover', 'pointerdown'])
+@@ -747,10 +738,12 @@ async function mesurer(port, sortie, sansAnimations) {
+                     });
+                 continue;
+             }
+-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+-                ecran: e.geste,
+-                erreur: String(x.message).split('\n')[0].slice(0, 200),
+-            }));
++            const r = await page
++                .evaluate(gesteDansLaPage, e)
++                .catch((x) => ({
++                    ecran: e.geste,
++                    erreur: String(x.message).split('\n')[0].slice(0, 200),
++                }));
+             if (r.absent && e.facultatif) {
+                 delete r.erreur;
+                 r.passe = 'absent à cette taille de fenêtre';
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index ae8514d60..551cea560 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -428,7 +428,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -440,9 +439,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -461,15 +461,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -493,20 +486,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index 62b223cbe..6992d1338 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -485,7 +485,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -497,9 +496,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -518,15 +518,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -555,20 +548,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index 5df64ccf5..5cb5f33bf 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -20,22 +20,9 @@ const GRID_PROBES = {
+     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
+     pages: require('./measure-pages.cjs').etapeDansLaPage,
+ };
+-/** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
+-const PROBES = {
+-    ...GRID_PROBES,
+-    chaine: require('./measure-chaine.cjs').gesteDansLaPage,
+-    fiches: require('./gestures-f4/gestes-fiche/measure-fiches.cjs')
+-        .gesteDansLaPage,
+-    listes: gesteDansLaListe,
+-    m3u: require('./measure-m3u.cjs').gesteDansLaPage,
+-    'suite-5': require('./gestures-f6/measure-suite-5.cjs').gesteDansLaPage,
+-};
+ 
+ /**
+- * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; 250 ms after it, `gone` goes away and `later` comes; what the
+- * probe says of it; `forced`, the places it asked for in the middle of the page's work, each of which makes the page lay itself out once more;
+- * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
+- * `slow` ms, as the layout of a change does.
++ * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
+  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
+  */
+ async function play(
+@@ -43,8 +30,6 @@ async function play(
+     {
+         hidden = false,
+         gone,
+-        later = '',
+-        slow = 0,
+         already = '',
+         comes = '',
+         noted,
+@@ -69,41 +54,9 @@ async function play(
+                 channels.push(this);
+             }
+         };
+-        let watching = false;
+-        let forced = 0;
+-        let early = false;
+-        let clicked = 0;
+-        let came = 0;
+-        let dirty = false;
+-        window.document.addEventListener(
+-            'click',
+-            () => (clicked = window.performance.now()),
+-            true
+-        );
+-        window.MutationObserver = class extends window.MutationObserver {
+-            observe(...asked) {
+-                early ||= !window.document.querySelector('.card');
+-                super.observe(...asked);
+-            }
+-            constructor(heard) {
+-                super((...changes) => {
+-                    watching = true;
+-                    heard(...changes);
+-                    watching = false;
+-                });
+-            }
+-        };
+-        // Nor has jsdom any pointer: the sheets' probe comes over its target first.
+-        window.PointerEvent ??= window.MouseEvent;
+         // jsdom has no layout, and says '' of an opacity where Chromium says 1.
+         window.Element.prototype.getBoundingClientRect = function () {
+-            if (watching) forced++;
+-            if (dirty) {
+-                dirty = false;
+-                const laidOut = performance.now() + slow;
+-                while (performance.now() < laidOut);
+-            }
+-            const at = { card: top, below: 5000 }[this.className] ?? 10;
++            const at = this.className === 'card' ? top : 10;
+             return {
+                 width: 100,
+                 height: 150,
+@@ -128,12 +81,11 @@ async function play(
+                 if (hidden) card.style.visibility = 'hidden';
+                 window.document.body.append(card);
+                 card.insertAdjacentHTML('afterend', comes);
+-                setTimeout(() => {
+-                    if (gone) window.document.querySelector(gone).remove();
+-                    window.document.body.insertAdjacentHTML('beforeend', later);
+-                    came = window.performance.now() - clicked;
+-                    dirty = slow > 0;
+-                }, 250);
++                if (gone)
++                    setTimeout(
++                        () => window.document.querySelector(gone).remove(),
++                        350
++                    );
+             }, 50);
+         const asked = JSON.stringify({
+             geste: 'films',
+@@ -145,8 +97,7 @@ async function play(
+             contenu: '.card',
+             ...gesture,
+         });
+-        const said = await window.eval(`(${probe})(${asked})`);
+-        return { ...said, early, forced, came };
++        return await window.eval(`(${probe})(${asked})`);
+     } finally {
+         for (const { port1 } of channels) port1.close();
+         window.close();
+@@ -379,33 +330,20 @@ test('a list changes by its own words, never by the showcase turning above it; i
+     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
+ });
+ 
+-test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen; no place is asked for while the page works', async () => {
++test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+     const said = await Promise.all(
+-        Object.entries(PROBES).map(async ([name, probe]) => [
++        Object.entries(GRID_PROBES).map(async ([name, probe]) => [
+             name,
+-            await play(300, { gone: 'p', slow: 30, probe }),
+-            await play(300, { later: '<i class="below"></i>', probe }),
+-            GRID_PROBES[name] &&
+-                (await play(300, { gone: '.grid-list__spacer', probe })),
++            await play(300, { gone: '.grid-list__spacer', probe }),
++            await play(300, { gone: 'p', probe }),
+         ])
+     );
+-    for (const [name, line, below, spacer] of said) {
+-        const heard = `${name}: ${JSON.stringify({ line, below, spacer })}`;
+-        assert.ok(line.complet >= line.contenu + 200, heard);
+-        // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
+-        assert.ok(line.complet >= line.came + 29, heard);
++    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
++    for (const [name, spacer, line] of said) {
++        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
++        assert.ok(spacer.complet < spacer.cale, heard);
++        assert.ok(line.complet >= line.contenu + 300, heard);
+         assert.equal(line.cale, undefined, heard);
+-        assert.equal(below.complet, below.contenu, heard);
+-        // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
+-        if (spacer) assert.ok(spacer.complet < spacer.cale, heard);
+-        // 54 of them in one opening of Live TV: 27 ms of the probe's own, told as the app's (GitHub, 25 Dec 2026). And nothing is
+-        // watched before the page has answered: 4 ms more there.
+-        for (const { early, forced } of [line, below, spacer ?? line])
+-            assert.deepEqual(
+-                { early, forced },
+-                { early: false, forced: 0 },
+-                heard
+-            );
+     }
+ });
+ 
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index c3a7e4b15..681c2c6d5 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -641,14 +641,14 @@ function gesteDansLaListe({
+         };
+         const attente = egal ? 2000 : 8000;
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -668,12 +668,6 @@ function gesteDansLaListe({
+         if (retrouve) r.place = null;
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (retrouve) {
+                 const c = carte(retrouve, quittee.cle);
+                 r.ecart =
+@@ -688,7 +682,6 @@ function gesteDansLaListe({
+             }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -727,20 +720,18 @@ function gesteDansLaListe({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-current',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-current',
++            ],
++        });
+         document.addEventListener('load', image, true);
+         // Le bouton de la souris qui s'enfonce donne le focus à ce qu'il touche, ou l'ôte ; click() seul ne le fait pas. Sans lui la fiche ne
+         // prend pas le focus : Échap n'y fait rien (17:07), et la carte quittée n'est pas retrouvée au retour (catalog-return-focus.ts).
+diff --git a/tools/aurora-speed/measure-m3u.cjs b/tools/aurora-speed/measure-m3u.cjs
+index aa3bf98c3..e2e1c7b8c 100644
+--- a/tools/aurora-speed/measure-m3u.cjs
++++ b/tools/aurora-speed/measure-m3u.cjs
+@@ -221,7 +221,6 @@ function gesteDansLaPage({
+             changements: 0,
+         };
+         let dernier = 0;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+@@ -233,9 +232,10 @@ function gesteDansLaPage({
+                 !e.matches('mat-snack-bar-container')
+             )
+                 return;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -249,15 +249,8 @@ function gesteDansLaPage({
+         });
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && fait()) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -286,20 +279,18 @@ function gesteDansLaPage({
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-                attributes: true,
+-                attributeFilter: [
+-                    'aria-pressed',
+-                    'aria-checked',
+-                    'aria-expanded',
+-                    'aria-selected',
+-                ],
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++            attributes: true,
++            attributeFilter: [
++                'aria-pressed',
++                'aria-checked',
++                'aria-expanded',
++                'aria-selected',
++            ],
++        });
+         t0 = performance.now();
+         if (par === 'menu') {
+             const b = element.getBoundingClientRect();
+diff --git a/tools/aurora-speed/measure-pages.cjs b/tools/aurora-speed/measure-pages.cjs
+index f0934291a..979152d8e 100644
+--- a/tools/aurora-speed/measure-pages.cjs
++++ b/tools/aurora-speed/measure-pages.cjs
+@@ -123,15 +123,15 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+             changements: 0,
+         };
+         let dernier = null;
+-        const bouges = [];
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+         // Un changement compte s'il se voit : le nœud, ou son parent pour un texte.
+         const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+-            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+-            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms()]);
++            if (e && vis(e)) {
++                dernier = ms();
++                r.changements++;
++            }
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+@@ -151,15 +151,8 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+         const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand] of bouges.splice(0))
+-                if (vis(e)) {
+-                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+-                    dernier = quand + ms() - t;
+-                    r.changements++;
+-                }
+             if (r.contenu === null && voir(contenu) && !(sans && voir(sans))) {
+                 r.contenu = Math.round(t);
+-                suivre();
+                 const canal = new MessageChannel();
+                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
+                 canal.port2.postMessage(0);
+@@ -183,13 +176,11 @@ function etapeDansLaPage({ ecran, cible, entree, contenu, sans }) {
+                 fin(r);
+             } else requestAnimationFrame(tour);
+         };
+-        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+-        const suivre = () =>
+-            guet.observe(document.body, {
+-                subtree: true,
+-                childList: true,
+-                characterData: true,
+-            });
++        guet.observe(document.body, {
++            subtree: true,
++            childList: true,
++            characterData: true,
++        });
+         document.addEventListener('load', image, true);
+         t0 = performance.now();
+         if (entree)
