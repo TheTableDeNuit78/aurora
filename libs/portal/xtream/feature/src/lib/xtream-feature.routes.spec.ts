@@ -425,6 +425,17 @@ describe('createXtreamRoutes', () => {
             }
         });
 
+        // 5-FICHE-QUITTEE-PAGE-GARDEE-F6: read by the app's route strategy.
+        it('is kept under its sheets, a sheet never', () => {
+            const gate = createXtreamRoutes()[0].children?.find(
+                (route) => route.path === '' && route.loadComponent
+            );
+            const pages = gate?.children?.find(({ path }) => path === section);
+            expect(
+                pages?.children?.map(({ data }) => data?.['keptUnderSheet'])
+            ).toEqual([true, undefined]);
+        });
+
         it('leaves its place to a sheet, and to the other section', async () => {
             const open = await openPages();
             const { list } = await open(`${section}/42`);

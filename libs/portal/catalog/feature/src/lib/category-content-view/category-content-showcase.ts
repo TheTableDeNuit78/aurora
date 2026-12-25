@@ -161,13 +161,31 @@ export function createCategoryContentShowcase(
             onCleanup(untracked(() => layout.watchTop(topOwner, mark)));
         }
     });
-    inject(DestroyRef).onDestroy(() => {
+    // Kept under a sheet, the page gives the shell's frame back as one that
+    // goes, and takes it again as it returns. Gone meanwhile, it touches
+    // nothing: the frame is another page's by then.
+    let aside: { readonly leadHeight: number } | null = null;
+    const leaveFrame = () => {
         layout.active.set(false);
         layout.leadHeight.set(0);
+    };
+    inject(DestroyRef).onDestroy(() => {
+        if (!aside) leaveFrame();
     });
 
     return {
         mode,
+        /** 5-FICHE-QUITTEE-PAGE-GARDEE-F6: under a sheet, out of the document. */
+        leaveFrame(): void {
+            aside = { leadHeight: untracked(layout.leadHeight) };
+            leaveFrame();
+        },
+        /** Back in the document. */
+        takeFrame(): void {
+            layout.active.set(untracked(mode));
+            layout.leadHeight.set(aside?.leadHeight ?? 0);
+            aside = null;
+        },
         /** The showcase leaves during a search, as the old one did (D558). */
         visible: computed(() => mode() && !page.searchTerm().trim()),
         component: component.asReadonly(),

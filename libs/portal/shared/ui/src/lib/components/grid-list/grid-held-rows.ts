@@ -66,6 +66,8 @@ export class HeldGridRows {
         readonly items: readonly object[];
         readonly look: string;
     } | null = null;
+    /** Its page is kept out of the document: no row joins the near ones. */
+    private aside = false;
 
     /** The rows to draw, now that those are `near`. */
     hold(near: NearRows, items: readonly object[], look: string): NearRows {
@@ -78,6 +80,7 @@ export class HeldGridRows {
 
     /** One row more for the next {@link hold}; false once all are there. */
     grow(rows: number): boolean {
+        if (this.aside) return false;
         const { held } = this;
         const more = held && oneMoreRow(held.rows, held.near, rows);
         if (!more) return false;
@@ -87,6 +90,26 @@ export class HeldGridRows {
 
     clear(): void {
         this.held = null;
+    }
+
+    /**
+     * 5-FICHE-QUITTEE-PAGE-GARDEE-F6: a page kept aside keeps its near rows
+     * alone, for `draw` to draw. Every row that had joined them, hundreds of
+     * cards, was laid out again in the very image that showed the page back
+     * (111 ms, 68 for a page made anew; 255 with a longer list, 25 Dec 2026).
+     */
+    setAside(aside: boolean, view: Window | null, draw: () => void): void {
+        this.aside = aside;
+        if (!aside) return;
+        const lighten = () => {
+            if (!this.aside) return;
+            this.clear();
+            draw();
+        };
+        // Never in the click that opens the sheet.
+        if (typeof view?.requestIdleCallback === 'function') {
+            view.requestIdleCallback(lighten);
+        } else view?.setTimeout(lighten);
     }
 }
 

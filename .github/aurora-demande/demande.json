@@ -1,68 +1,44 @@
 {
- "source": "a8d1d3bf4c4928393648e64651d32b9b022fe97f",
+ "source": "9dd701f35137fa0a491e61cd00b92b2da26047ad",
  "lots": [
   "commit",
-  "distribution.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-quitter-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-series-fiche-quitter.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-quitter-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-quitter-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/offline-detail/download-offline-detail.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rail-look.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "distribution-d-un-coup",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "builds the first people, then everyone once the image is drawn, all counted at once",
-    "dit": ""
-   },
-   {
-    "id": "distribution-une-seule-fois",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "builds another sheet's cast the same way, never the same one again",
-    "dit": ""
-   },
-   {
-    "id": "distribution-refaite-au-meme",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "builds another sheet's cast the same way, never the same one again",
-    "dit": ""
-   },
-   {
-    "id": "distribution-rangee-vue",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "builds everyone before the image when the window shows the row",
-    "dit": ""
-   },
-   {
-    "id": "distribution-restes",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts"
-    ],
-    "tombe": "leaves nothing behind when its sheet goes before the image",
-    "dit": ""
-   }
-  ],
-  "formes": [
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.html",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-crew-row.component.ts",
-   "libs/ui/components/src/lib/detail-ui/cast-first-people.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

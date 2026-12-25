@@ -10,6 +10,7 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { followFocusedCard } from './grid-focused-card';
 import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
@@ -68,6 +69,8 @@ export interface GridRowsView<T> extends Omit<
     showKey(key: string): void;
     /** The cards drawn in another layout: the title at the top found again. */
     settle(): void;
+    /** Its page goes out of the document, kept (true), or comes back. */
+    setAside(aside: boolean): void;
 }
 
 /** Every page's rows: Films and Series come back as tall as they were. */
@@ -118,6 +121,7 @@ export function createGridRows<T extends object>(
             prepare: nothing,
             showKey: nothing,
             settle: nothing,
+            setAside: nothing,
         };
     }
 
@@ -385,22 +389,14 @@ export function createGridRows<T extends object>(
         return untracked(layout) !== null && !untracked(whole);
     };
 
-    const cardPlace = (target: EventTarget | null): number | null => {
-        const card = (target as HTMLElement | null)?.closest?.('mat-card');
-        const index = gridCards(gridElement()).indexOf(card as HTMLElement);
-        return drawn.cells[index]?.at ?? null;
-    };
+    const cardPlace = (card: HTMLElement): number | null =>
+        drawn.cells[gridCards(gridElement()).indexOf(card)]?.at ?? null;
     // By touch, the card come back to from its sheet or its menu has the
     // focus, and no Tab follows: every card gone past since would stay.
-    const onFocusIn = (event: Event) => {
-        if (near() && !touch) focused.set(cardPlace(event.target));
-    };
-    // The window losing the front leaves the focus on its card.
-    const onFocusOut = (event: Event) => {
-        if (host.ownerDocument.activeElement !== event.target) {
-            focused.set(null);
-        }
-    };
+    const leaveFocus = followFocusedCard(host, (card) => {
+        if (!card) focused.set(null);
+        else if (near() && !touch) focused.set(cardPlace(card));
+    });
     const onScroll = () => {
         rest.moved();
         if (near() && layout()) follow();
@@ -412,14 +408,11 @@ export function createGridRows<T extends object>(
             ? null
             : new ResizeObserver(() => measure());
     host.addEventListener('scroll', onScroll, { passive: true });
-    host.addEventListener('focusin', onFocusIn);
-    host.addEventListener('focusout', onFocusOut);
     destroyRef.onDestroy(() => {
         rest.stop();
         resizeObserver?.disconnect();
         host.removeEventListener('scroll', onScroll);
-        host.removeEventListener('focusin', onFocusIn);
-        host.removeEventListener('focusout', onFocusOut);
+        leaveFocus();
     });
 
     let watched: HTMLElement | null = null;
@@ -475,6 +468,14 @@ export function createGridRows<T extends object>(
         },
         settle() {
             ready();
+        },
+        setAside(aside) {
+            if (held && !aside) rest.ask();
+            held?.setAside(aside, page.defaultView, () => {
+                if (destroyRef.destroyed || !layout()) return;
+                joined.update((count) => count + 1);
+                if (!sameGridRows(drawn.window, range())) draw();
+            });
         },
     };
 }

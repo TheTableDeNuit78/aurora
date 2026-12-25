@@ -582,17 +582,28 @@ test.describe("Films as the old Aurora's", () => {
             await expect(first).toBeVisible({ timeout: 30_000 });
 
             // Watched from its page, then back on Films.
+            const kept = await grid.elementHandle();
             await first.click();
             const toggle = page.locator('[data-testid="vod-watched-toggle"]');
             await toggle.click();
             await expect(toggle).toHaveAttribute('aria-pressed', 'true', {
                 timeout: 15_000,
             });
-            // The showcase has the titles it had, the database not answering
-            // yet: it came back as a skeleton and waited for it
-            // (5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4).
+            // Kept under the sheet, the page comes back the very same, its card
+            // told of « VU » meanwhile (5-FICHE-QUITTEE-PAGE-GARDEE-F6).
+            const seen = grid.getByTestId('grid-card-seen').first();
+            await page.goBack();
+            await expect(seen).toBeVisible({ timeout: 30_000 });
+            expect(await kept?.evaluate((list) => list.isConnected)).toBe(true);
+            // Made anew, back from Series, the showcase has the titles it had,
+            // the database not answering yet: it came back as a skeleton and
+            // waited for it (5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4).
+            await page.getByTestId('bar-tab-series').click();
+            await expect(page).toHaveURL(/\/series/);
+            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
             const newest = await holdIpcChannel(app, NEWEST_QUESTION);
             await page.goBack();
+            await expect(page).toHaveURL(/\/vod/);
             await newest.waitUntilHeld();
             const lead = page.getByTestId('catalog-showcase-lead');
             await expect(lead.locator('.hero__title').first()).not.toBeEmpty();
@@ -603,7 +614,6 @@ test.describe("Films as the old Aurora's", () => {
                 path: test.info().outputPath('films-vitrine-revenue.png'),
             });
             await newest.release();
-            const seen = grid.getByTestId('grid-card-seen').first();
             await expect(seen).toBeVisible({ timeout: 30_000 });
 
             const ink = 'rgb(14, 14, 18)';

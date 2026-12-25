@@ -205,6 +205,9 @@ export function createXtreamRoutes(): Route[] {
                             children: [
                                 {
                                     matcher: matchCatalogListRoute,
+                                    // Kept under its sheets on the PC
+                                    // (`MiniPlayerRouteReuseStrategy`).
+                                    data: { keptUnderSheet: true },
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
@@ -220,6 +223,7 @@ export function createXtreamRoutes(): Route[] {
                             children: [
                                 {
                                     matcher: matchCatalogListRoute,
+                                    data: { keptUnderSheet: true },
                                     loadComponent:
                                         loadCategoryContentViewComponent,
                                 },
