@@ -1,67 +1,40 @@
 {
- "source": "4e3a1d6cbf559ad64f7ec637199ca535ee77a2eb",
+ "source": "a13b85f929d05eb1b3688bab89efc417b3849aaa",
  "lots": [
   "commit",
-  "aurora-gardee.json",
-  "aurora-gardee-ecrans.json"
+  "main-window-first-show.spec.ts",
+  "tout.json"
  ],
  "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/eclair-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 1
+   "machine": 1,
+   "images": [
+    "eclair-V0-1.png",
+    "eclair-VA-1.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/window-visibility.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/eclair-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [],
    "machine": 2,
-   "id": "aurora-gardee-sans-attendre",
-   "patch": "aurora-gardee-sans-attendre.patch",
-   "nom": "@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis rend l’app telle qu’elle était",
-   "lieu": null
+   "images": [
+    "eclair-V0-2.png",
+    "eclair-VA-2.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/entrance-first-frame.spec.ts",
-   "apps/web/src/app/phone-reopen.spec.ts",
-   "apps/web/src/startup-failure.spec.ts",
-   "apps/web/src/startup-late.spec.ts"
+   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
-   "apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs",
-   "apps/web/src/main.ts"
-  ]
+  "formes": []
  }
 }
