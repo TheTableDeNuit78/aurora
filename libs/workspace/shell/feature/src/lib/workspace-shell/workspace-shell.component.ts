@@ -37,10 +37,15 @@ import { LayoutSlideDirective } from './layout-slide.directive';
 import { WorkspaceBarService } from './services/workspace-bar.service';
 import { touchPhone } from './services/helpers/touch-phone';
 import { watchPhonePageScroll } from './services/helpers/phone-page-scroll';
+import { markScrollingBoxes } from './services/helpers/scrolling-boxes';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
-import { warmBarPages, warmPlayerChunk } from './warm-player-chunk';
+import {
+    warmBarPages,
+    warmPlayerChunk,
+    warmPlayerSound,
+} from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './services/workspace-shell-search-sync.service';
@@ -225,6 +230,7 @@ export class WorkspaceShellComponent {
         // The sheets' « ★ » the same way: the first sheet's first layout no
         // longer waits for its system font (H26 4-6).
         warmSheetSymbols(router, inject(DOCUMENT));
+        warmPlayerSound(router, inject(DOCUMENT));
 
         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
         // router puts the new page in at once, but this shell's own layout —
@@ -272,14 +278,18 @@ export class WorkspaceShellComponent {
             () => this.workspaceContent()?.nativeElement ?? null,
             inject(DestroyRef)
         );
-        watchPhonePageScroll({
+        const scrolls = {
             host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            zone: inject(NgZone),
+            destroyRef: inject(DestroyRef),
+        };
+        watchPhonePageScroll({
+            ...scrolls,
             page: () => this.workspaceContent()?.nativeElement,
             phone: this.phone,
             scrolled: this.phoneScrolled,
-            zone: inject(NgZone),
-            destroyRef: inject(DestroyRef),
         });
+        markScrollingBoxes(scrolls);
 
         // Films' and Direct's measure of what runs above the column lands on
         // the column in the frame it is taken (`measureLead`): it no longer
