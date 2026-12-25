@@ -5,6 +5,7 @@ import {
     hiddenTitleKeysOf,
     XtreamHiddenTitlesService,
 } from '@iptvnator/portal/xtream/data-access';
+import { DatabaseService } from '@iptvnator/services';
 import type { PortalAddedItem } from '@iptvnator/shared/interfaces';
 import { PicturesKept } from '@iptvnator/ui/components';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
@@ -37,6 +38,7 @@ const LOOKED_AT = 12;
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogHeroAhead {
+    private readonly db = inject(DatabaseService);
     private readonly data = inject(DashboardDataService);
     private readonly kept = inject(CatalogHeroKept);
     private readonly tmdb = inject(DashboardHeroTmdbService);
@@ -45,6 +47,8 @@ export class CatalogHeroAhead {
     private readonly pictures = inject(PicturesKept);
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     private readonly document = inject(DOCUMENT);
+    /** The database's revision each page's titles were read on. */
+    private readonly readOn = new Map<string, number>();
 
     /** One title after the other, for as long as the page is at rest. */
     async prepare(
@@ -52,12 +56,7 @@ export class CatalogHeroAhead {
         contentType: 'vod' | 'series',
         resting: () => boolean
     ): Promise<void> {
-        const { keep } = this.kept.open(`${playlistId}::${contentType}`);
-        const items = await this.data.getGlobalRecentlyAddedItems(
-            contentType,
-            CATALOG_HERO_READ
-        );
-        keep(items);
+        const items = await this.newest(playlistId, contentType);
         const hidden = hiddenTitleKeysOf(this.hiddenTitles.titles())[
             contentType
         ];
@@ -84,6 +83,31 @@ export class CatalogHeroAhead {
                 await this.load(contentType, url);
             }
         }
+    }
+
+    /**
+     * Its newest titles, read again only once the database changed: they are
+     * asked for after every page opened (5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1).
+     * The revision is asked before the read: a change during it reads again.
+     */
+    private async newest(
+        playlistId: string,
+        contentType: 'vod' | 'series'
+    ): Promise<readonly PortalAddedItem[]> {
+        const page = `${playlistId}::${contentType}`;
+        const { last, keep } = this.kept.open(page);
+        const revision = await this.db.getCatalogRevision().catch(() => null);
+        if (last && revision !== null && this.readOn.get(page) === revision) {
+            return last;
+        }
+        const titles = await this.data.getGlobalRecentlyAddedItems(
+            contentType,
+            CATALOG_HERO_READ
+        );
+        keep(titles);
+        if (revision === null) this.readOn.delete(page);
+        else this.readOn.set(page, revision);
+        return titles;
     }
 
     /** The one the showcase shows, in its order (`artworkFor`). */

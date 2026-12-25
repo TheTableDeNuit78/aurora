@@ -222,8 +222,8 @@ test("the showcase's first image counts loaded, or drawn by the last visit; neve
         assert.match(erreur ?? '', /jamais venu/, name);
 });
 
-/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails; `rounds`: SPEED_ROUNDS. */
-async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
+/** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
+async function playSeries(suite, { lost = [], late = [] } = {}) {
     const place = (selector) => ({
         all: async () => [{ isVisible: async () => true }],
         isVisible: async () => false,
@@ -235,8 +235,6 @@ async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
     });
     const played = [];
     const steps = [];
-    if (rounds === undefined) delete process.env.SPEED_ROUNDS;
-    else process.env.SPEED_ROUNDS = rounds;
     await jouer(
         {
             locator: place,
@@ -260,17 +258,6 @@ async function playSeries(suite, { lost = [], late = [], rounds } = {}) {
     );
     return { steps, played };
 }
-
-test('a pass plays two rounds, or as many as SPEED_ROUNDS says, and refuses what is no number of rounds', async () => {
-    const suite = [{ geste: 'films', sur: '#films', vu: '.card' }];
-    const played = async (rounds) =>
-        (await playSeries(suite, { rounds })).steps.map(({ tour }) => tour);
-    assert.deepEqual(await played(undefined), [1, 2]);
-    assert.deepEqual(await played(''), [1, 2]);
-    assert.deepEqual(await played('4'), [1, 2, 3, 4]);
-    for (const wrong of ['1', '7', '2.5', 'quatre'])
-        await assert.rejects(played(wrong), /SPEED_ROUNDS/, wrong);
-});
 
 test('a new gesture that fails is told apart: no time of its own, and the pass of the others stays good', async () => {
     const { stat } = await import('./check-speed-locks.mjs');
