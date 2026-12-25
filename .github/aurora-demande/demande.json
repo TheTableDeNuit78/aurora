@@ -1,94 +1,43 @@
 {
- "source": "0a9e57f3f507d62b0b2ab5af786abed3d1037ef4",
+ "source": "5e3c3a194f2f015b43d736b8a056ce202e616c2d",
  "lots": [
   "commit",
-  "startup-code-hints.test.mjs",
-  "electron-profile-bootstrap.spec.ts",
-  "fausses.cjs",
-  "fausses.cjs"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-des-l-intro-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-des-l-intro-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-des-l-intro-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "tools/packaging/startup-code-hints.test.mjs"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "code-premiere-fois-1",
-    "specs": [
-     "tools/packaging/startup-code-hints.test.mjs"
-    ],
-    "tombe": "electron-builder calls it, with a list of the launch and one of the first time each screen opens",
-    "dit": "l’ancien défaut : la première ouverture de chaque écran oubliée"
-   },
-   {
-    "id": "code-premiere-fois-2",
-    "specs": [
-     "tools/packaging/startup-code-hints.test.mjs"
-    ],
-    "tombe": "the package names them, and dist/apps/web comes back as nx built it",
-    "dit": "la 2e liste lue, jamais nommée dans les fichiers"
-   },
-   {
-    "id": "code-premiere-fois-3",
-    "specs": [
-     "tools/packaging/startup-code-hints.test.mjs"
-    ],
-    "tombe": "the package names them, and dist/apps/web comes back as nx built it",
-    "dit": "les parts mélangées : une liste périmée se cache derrière l’autre"
-   },
-   {
-    "id": "code-premiere-fois-4",
-    "specs": [
-     "tools/packaging/startup-code-hints.test.mjs"
-    ],
-    "tombe": "electron-builder calls it, with a list of the launch and one of the first time each screen opens",
-    "dit": "une fonction du lancement dans les deux listes"
-   },
-   {
-    "id": "code-garde-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
-    ],
-    "tombe": "keeps the compiled code, the pages",
-    "dit": "l’ancien défaut : V8 jette le code après trois minutes"
-   },
-   {
-    "id": "code-garde-2",
-    "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
-    ],
-    "tombe": "keeps the compiled code, the pages",
-    "dit": "le réglage déjà demandé est perdu"
-   },
-   {
-    "id": "code-garde-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
-    ],
-    "tombe": "keeps the compiled code, the pages",
-    "dit": "le programme et sa base jettent encore le leur"
-   },
-   {
-    "id": "code-garde-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts"
-    ],
-    "tombe": "leaves the compiled code to the command line that names it",
-    "dit": "un choix de la ligne de commande est écrasé"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.spec.ts",
-   "apps/electron-backend/src/app/services/electron-profile-bootstrap.ts",
-   "apps/electron-backend/src/app/services/keep-compiled-code.ts",
-   "tools/packaging/electron-before-pack.cjs",
-   "tools/packaging/first-use-functions.txt",
-   "tools/packaging/startup-code-hints.test.mjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
