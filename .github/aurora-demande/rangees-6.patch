@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+index 26fefe6..bd05550 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -183,7 +183,6 @@ export class DashboardRailWindow {
+         const now = [
+             this.settings.dashboardRailOrder?.(),
+             this.settings.dashboardRails?.(),
+-            this.settings.coverSize?.(),
+         ];
+         if (now.every((value, index) => value === this.notedUnder[index]))
+             return;

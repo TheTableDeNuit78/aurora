@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+index 26fefe6..2a48a72 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.ts
+@@ -166,7 +166,7 @@ export class DashboardRailWindow {
+         const seen = ids.flatMap((id) => this.places.get(id) ?? []);
+         const top = Math.min(...seen.map((place) => place.top));
+         if (!seen.length || top < this.openingBottom()) return null;
+-        return Math.max(...seen.map((place) => place.bottom)) - top;
++        return seen[0].bottom - top;
+     }
+ 
+     private openingBottom(): number {
