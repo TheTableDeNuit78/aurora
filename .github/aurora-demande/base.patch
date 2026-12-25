@@ -1,0 +1,71 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-intro.e2e.ts b/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
+index 5750fe1c..dde41b1c 100644
+--- a/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
+@@ -26,8 +26,6 @@ const temoin = (page: Page) =>
+             depart: lire('start'),
+             tempsAuDepart: lire('time-at-start'),
+             partie: lire('gone'),
+-            /** « Aurora », l'écran d'attente de index.html, ôté. */
+-            attenteOtee: lire('splash-gone'),
+             // navigator.webdriver vu par le témoin avant les scripts de la page (1 = vrai).
+             automatisation: lire('webdriver'),
+         };
+@@ -79,9 +77,6 @@ test('@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis ren
+         );
+         expect(t.vue).not.toBeNull();
+         expect(t.depart).not.toBeNull();
+-        // « Aurora » reste jusqu'au voile de l'intro : ôtée avant, l'Accueil encore vide se voyait entre les deux.
+-        expect(t.attenteOtee).not.toBeNull();
+-        expect(Number(t.attenteOtee)).toBeGreaterThanOrEqual(Number(t.vue));
+         // D764 : l'intro repart de zéro quand elle s'allume, pas de l'instant de sa chauffe (1 640 ms).
+         expect(t.tempsAuDepart).toBeLessThanOrEqual(1);
+         // Bornée par son code : police 700 ms, chauffe 700 ms, puis 1,8 s + 0,78 s ; une seconde de plus pour un PC chargé.
+diff --git a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+index 6dbfb0e5..6bce6b39 100644
+--- a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+@@ -4,9 +4,8 @@
+ // IPTVNATOR_E2E_INTRO=play, for aurora-intro.e2e.ts. The intro may come and
+ // go before the test holds the window (waitForAppReady), so this witness,
+ // installed before the page's scripts, notes in DOM storage (shared with the
+-// page's world) when it appears, when the splash goes, when its warm-up
+-// ends, the time its animations show at that instant (D764: zero) and when
+-// it leaves.
++// page's world) when it appears, when its warm-up ends, the time its
++// animations show at that instant (D764: zero) and when it leaves.
+ // It also turns the intro on: under Playwright `navigator.webdriver` is
+ // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
+ // for automation unless `aurora:intro` says 'on', as the web e2e does.
+@@ -45,8 +44,6 @@
+                 }
+                 for (const node of change.removedNodes) {
+                     if (node === root) note('gone', performance.now());
+-                    else if (node.id === 'initial-splash')
+-                        note('splash-gone', performance.now());
+                 }
+             } else if (
+                 change.target === root &&
+diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
+index 76fa85d1..4ccfd56e 100644
+--- a/apps/web/src/main.ts
++++ b/apps/web/src/main.ts
+@@ -170,14 +170,10 @@ Promise.all([
+         // is bootstrapped, AppComponent has rendered and we can drop the
+         // splash. requestAnimationFrame ensures the swap happens after the
+         // first AppComponent paint, avoiding a flash of empty background
+-        // between splash removal and Angular's first frame. In the PC's app
+-        // the splash also waits for the intro to cover the page: the home
+-        // page, still empty, showed between the two.
+-        void Promise.resolve(window.electron && startupIntro).then(() =>
+-            requestAnimationFrame(() => {
+-                document.getElementById('initial-splash')?.remove();
+-            })
+-        );
++        // between splash removal and Angular's first frame.
++        requestAnimationFrame(() => {
++            document.getElementById('initial-splash')?.remove();
++        });
+     })
+     .catch((err) => {
+         // A startup error must be readable: the intro goes at once.

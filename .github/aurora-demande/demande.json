@@ -1,56 +1,67 @@
 {
- "source": "198436a8974a6a7f803d235b0aac59b33d24d51e",
+ "source": "4e3a1d6cbf559ad64f7ec637199ca535ee77a2eb",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "rouvrir-e2e.json"
+  "aurora-gardee.json",
+  "aurora-gardee-ecrans.json"
  ],
- "base": "2b80dc327c25605ab4fd66aca2605b493a65727e",
+ "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-rouvrir-a.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "rouvrir.png"
-   ]
+   "images": [],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-rouvrir-b.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/window-visibility.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "rouvrir.png"
-   ]
+   "images": [],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-rouvrir-c.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/startup-preparing-library.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 3,
-   "images": [
-    "rouvrir.png"
-   ]
+   "images": [],
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-rouvrir-d.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 4,
-   "images": [
-    "rouvrir.png"
-   ]
+   "images": [],
+   "machine": 1
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [],
+   "machine": 2,
+   "id": "aurora-gardee-sans-attendre",
+   "patch": "aurora-gardee-sans-attendre.patch",
+   "nom": "@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis rend l’app telle qu’elle était",
+   "lieu": null
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "apps/web/src/app/phone-reopen.spec.ts",
+   "apps/web/src/startup-failure.spec.ts",
+   "apps/web/src/startup-late.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
+   "apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs",
+   "apps/web/src/main.ts"
+  ]
  }
 }

@@ -10,12 +10,14 @@ import {
     XTREAM_DATA_SOURCE,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { SettingsStore } from '@iptvnator/services';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 
 import {
     type CategoryListRequest,
     categoryListRequest,
     EveryXtreamCategoryService,
+    FOREIGN_HIDDEN_KEY,
 } from './every-xtream-category.service';
 import { WorkspaceContextPanelComponent } from './workspace-context-panel.component';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
@@ -37,6 +39,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     const everyCategory = jest.fn();
     const ready = signal('ready');
     const loadingCategories = signal(false);
+    const frenchOnly = signal(true);
     const settle = async (): Promise<void> => {
         for (let turn = 0; turn < 5; turn += 1) {
             TestBed.flushEffects();
@@ -55,6 +58,8 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         everyCategory.mockResolvedValue(new Array(5).fill({}));
         ready.set('ready');
         loadingCategories.set(false);
+        frenchOnly.set(true);
+        localStorage.removeItem(FOREIGN_HIDDEN_KEY);
         await TestBed.configureTestingModule({
             imports: [WorkspaceContextPanelComponent, NoopAnimationsModule],
             providers: [
@@ -102,6 +107,10 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
                     provide: XTREAM_DATA_SOURCE,
                     useValue: { getAllCategories: everyCategory },
                 },
+                {
+                    provide: SettingsStore,
+                    useValue: { showFrenchContentOnly: frenchOnly },
+                },
                 { provide: StalkerStore, useValue: {} },
                 { provide: Router, useValue: { navigate: jest.fn() } },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
@@ -123,6 +132,49 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         });
         fixture.componentRef.setInput('section', 'vod');
     }
+
+    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
+    // langue » came once the list was painted, and the line pushed it down.
+    // The first test here: Angular reads that file once, for all of them.
+    it('keeps the place of the line under « Tout » while it comes', async () => {
+        const list = categoryListRequest('playlist-1', 'vod');
+        if (!list) throw new Error('no list');
+        const every = TestBed.inject(EveryXtreamCategoryService);
+        const panel = fixture.componentInstance;
+        fixture.componentRef.setInput('showcase', true);
+        // No line to come: none kept from a launch before, or the option off.
+        expect(panel.keepsForeignLine()).toBe(false);
+        every.keepForeignHidden(list.key, 2);
+        frenchOnly.set(false);
+        expect(panel.keepsForeignLine()).toBe(false);
+        frenchOnly.set(true);
+
+        // The line reads its count again once there: the same.
+        const keep = jest
+            .spyOn(every, 'keepForeignHidden')
+            .mockImplementation(() => undefined);
+
+        /** The place kept, and the line in it. */
+        const seen = () => {
+            const place = fixture.nativeElement.querySelector(
+                '.context-foreign-place'
+            );
+            return [
+                !!place?.classList.contains('is-kept'),
+                !!place?.querySelector('app-context-foreign-hidden-chip'),
+            ];
+        };
+        fixture.detectChanges();
+        expect(seen()).toEqual([true, false]);
+        await settle();
+        expect(seen()).toEqual([true, true]);
+
+        // None hidden any more: nothing is left empty above the list.
+        keep.mockRestore();
+        every.keepForeignHidden(list.key, 0);
+        fixture.detectChanges();
+        expect(seen()).toEqual([false, true]);
+    });
 
     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {
         fixture.componentRef.setInput('showcase', true);

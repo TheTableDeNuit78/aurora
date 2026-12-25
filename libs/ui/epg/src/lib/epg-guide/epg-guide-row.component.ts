@@ -4,8 +4,8 @@ import {
     Component,
     computed,
     input,
-    linkedSignal,
     output,
+    signal,
     Signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -74,8 +74,6 @@ export class EpgGuideRowComponent {
     readonly visibleEnd = input<Signal<number>>();
     /** Where it starts, the signal too: the row draws what is near (`drawn`). */
     readonly visibleStart = input<Signal<number>>();
-    /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
-    readonly shown = input<Signal<boolean>>();
     /**
      * True when this row owns the grid's single `tabindex="0"` — the shell
      * hands it to the focused row, else the playing one, else the first, so
@@ -99,15 +97,9 @@ export class EpgGuideRowComponent {
     /**
      * The address whose picture did not load. Kept by address, not as a
      * flag: a row given another channel shows its logo again, with nothing
-     * to reset. A guide opened again asks for it once more, as a new one.
+     * to reset.
      */
-    private readonly failedLogo = linkedSignal<
-        boolean | undefined,
-        string | null
-    >({
-        source: () => this.shown()?.(),
-        computation: () => null,
-    });
+    private readonly failedLogo = signal<string | null>(null);
     /** The channel's logo; none if it failed to load: then its letters. */
     readonly logoAddresses = computed(() => {
         const url = this.channel().logoUrl;
