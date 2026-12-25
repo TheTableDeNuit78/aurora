@@ -1,51 +1,44 @@
 {
- "source": "c24d5d5b89a425067847aca21f963d4876110a83",
+ "source": "ff5b34090d877307a9bfc215f84a518b293d2fcf",
  "lots": [
   "commit",
-  "html-video-player.component.hls-recovery.spec.ts",
-  "pause-ecran-2.json"
+  "tonight-on-favorites.model.spec.ts",
+  "ab.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/ab-quitter-1.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-series-fiche-quitter.png",
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-quitter-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-quitter-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
    "images": []
   }
  ],
- "fausses": [
-  {
-   "id": "pause-ecran-charge-encore",
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "nom": "en pause, la chaîne charge encore",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-    "de": 435,
-    "a": 436
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-fatal-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/long-pause.ts",
-   "libs/ui/playback/src/lib/web-video-support/mpegts-live-recovery.ts",
-   "libs/ui/playback/src/lib/web-video-support/paused-cut.ts"
-  ]
+  "formes": []
  }
 }

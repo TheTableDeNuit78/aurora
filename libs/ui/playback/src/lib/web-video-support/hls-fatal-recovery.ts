@@ -328,26 +328,6 @@ export class HlsFatalRecovery {
         }
     }
 
-    /**
-     * Its pause lasts (`LongPause`): a channel stops loading, what it holds
-     * kept, and gives its place up until « Lecture ». `data`: the cut it
-     * becomes if its account does not answer then.
-     */
-    rest(
-        data: Parameters<HlsFatalRecovery['handle']>[0],
-        fail: () => void
-    ): void {
-        const { isLive, pausedCut } = this.options;
-        if (this.disposed || !isLive()) return;
-        if (this.timer !== null || this.place.inCharge) return;
-        const rests = pausedCut?.rests(this.place, {
-            restart: () => this.reload(),
-            tryLater: () => this.handle(data, fail),
-            fail,
-        });
-        if (rests) this.hls.stopLoad();
-    }
-
     dispose(): void {
         this.disposed = true;
         this.place.drop();
