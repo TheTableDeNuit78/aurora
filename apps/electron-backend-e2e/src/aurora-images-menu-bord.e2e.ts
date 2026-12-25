@@ -104,8 +104,9 @@ async function menuAt(page: Page, { x, y }: Point, picture: string) {
     await expect(panel).toHaveCount(0);
     const left = Math.min(x, WIDTH - RIGHT_MARGIN - read.width);
     const top = Math.min(y, HEIGHT - BOTTOM_MARGIN - read.height);
-    console.log(`${picture}: ${JSON.stringify({ x, y, left, top, ...read })}`);
-    return { read, wanted: { left, top, painted: [`${left},${top}`] } };
+    const wanted = { left, top, painted: [`${left},${top}`] };
+    console.log(`${picture}: ${JSON.stringify({ x, y, wanted, read })}`);
+    return { read, wanted };
 }
 
 test('@electron the right-click menu of a channel near an edge, in pictures', async ({
@@ -132,6 +133,15 @@ test('@electron the right-click menu of a channel near an edge, in pictures', as
         await expect(page.locator(tile).first()).toBeVisible({
             timeout: 60_000,
         });
+        // The page slides up 6px in its first 220ms (`live-page-fade-up`), and
+        // the menu's fixed anchor with it: clicked before, 2.33px too low.
+        await expect
+            .poll(() =>
+                page
+                    .locator('app-live-stream-layout')
+                    .evaluate((host) => host.getAnimations().length)
+            )
+            .toBe(0);
         const corner = await pointOn(page, tile);
         const onTile = await menuAt(page, corner, 'menu-bord-tuile.png');
 

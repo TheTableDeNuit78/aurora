@@ -1,11 +1,11 @@
 {
- "source": "5ead257b93da4704f827a411fbefcb7eef52b534",
+ "source": "a8228cbbae8a072bc8728ab6f12dbd0edffdb239",
  "lots": [
   "commit",
   "channel-context-menu.component.spec.ts",
   "ecran.json"
  ],
- "base": "643137e683045568d0bd6255519b36722eba4000",
+ "base": "6a84c978c6b520c506a3303a1de690aec8639d63",
  "copie": null,
  "verts": [
   {
@@ -35,8 +35,8 @@
    "nom": "L’APP D’AVANT : le menu d’une chaîne retourné par Material",
    "lieu": {
     "fichier": "apps/electron-backend-e2e/src/aurora-images-menu-bord.e2e.ts",
-    "de": 150,
-    "a": 152
+    "de": 160,
+    "a": 162
    }
   }
  ],
