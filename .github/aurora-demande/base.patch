@@ -1,330 +1,284 @@
 diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
-index 3c6f9cdb5..858de1625 100644
+index 7aceda459..3c6f9cdb5 100644
 --- a/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
 +++ b/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
-@@ -29,7 +29,8 @@ const film = (name: string, folder = FILMS): FileOnDisk => ({
- describe('« Mes fichiers », on this PC', () => {
-     let folder: string;
-     let disk: DiskReading;
--    let gone: string[];
-+    let onChange: () => void;
-+    let stopped: number;
+@@ -1,26 +1,13 @@
+-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
++import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+ import { tmpdir } from 'node:os';
+ import { join, resolve } from 'node:path';
+ import { KeptJson } from './kept-json';
+-import { PcLibrary } from './pc-library';
+-import { keptPcLibrary } from './pc-library-kept';
+-import type { DiskReading, FileOnDisk } from './pc-library-scan';
+-
+-let mockData = '';
+-let mockDownloads: string[] = [];
+-jest.mock('electron', () => ({ app: { getPath: () => mockData } }));
+-jest.mock('../../events/pc-library.events', () => ({
+-    tellPcLibraryChanged: jest.fn(),
+-}));
+-jest.mock('../../database/connection', () => ({
+-    getDatabase: async () => ({
+-        select: () => ({
+-            from: () => ({
+-                where: async () => mockDownloads.map((path) => ({ path })),
+-            }),
+-        }),
+-    }),
+-}));
++import {
++    PcLibrary,
++    type DiskReading,
++    type FileOnDisk,
++    type KeptPlaces,
++} from './pc-library';
+ 
+ /**
+  * « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the folders he chose, what
+@@ -36,7 +23,6 @@ const film = (name: string, folder = FILMS): FileOnDisk => ({
+     modifiedAt: 1,
+     path: join(folder, `${name}.mkv`),
+     sizeBytes: 1_000,
+-    subtitles: [],
+     title: name,
+ });
+ 
+@@ -47,16 +33,28 @@ describe('« Mes fichiers », on this PC', () => {
      let changed: jest.Mock;
      let scan: jest.Mock;
  
-@@ -52,38 +53,31 @@ describe('« Mes fichiers », on this PC', () => {
-                 (value) => (value as KeptPlaces) ?? {}
-             ),
+-    const start = () =>
+-        new PcLibrary({
+-            ...keptPcLibrary(() => folder),
++    const start = () => {
++        const file = (name: string) => () => join(folder, name);
++        return new PcLibrary({
+             address: async (path) => `http://127.0.0.1:1/film/${path.length}`,
+             changed,
++            folders: new KeptJson<readonly string[]>(
++                file('folders.json'),
++                (value) => (value as string[]) ?? []
++            ),
++            lastReading: new KeptJson<DiskReading>(
++                file('last.json'),
++                (value) =>
++                    (value as DiskReading) ?? { files: [], missingRoots: [] }
++            ),
++            places: new KeptJson<KeptPlaces>(
++                file('places.json'),
++                (value) => (value as KeptPlaces) ?? {}
++            ),
              scan,
--            there: async (path) => !gone.includes(path),
-+            watch: (_folders, listener) => {
-+                onChange = listener;
-+                return () => (stopped += 1);
-+            },
+             there: async (path) => !gone.includes(path),
          });
-     };
- 
--    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 -
-     const titles = async (library: PcLibrary) =>
-         (await library.contents()).files.map(({ title }) => title);
+-    const fileOf = (kept: string) => join(folder, `pc-library-${kept}.json`);
++    };
  
-     beforeEach(async () => {
-         folder = await mkdtemp(join(tmpdir(), 'pc-library-'));
-         disk = { files: [film('Dune'), film('Alien')], missingRoots: [] };
--        gone = [];
-+        stopped = 0;
-         changed = jest.fn();
-         scan = jest.fn(async () => disk);
-     });
+     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
  
--    afterEach(() => {
--        jest.restoreAllMocks();
--        return rm(folder, { force: true, recursive: true });
--    });
-+    afterEach(() => rm(folder, { force: true, recursive: true }));
- 
-     it('shows nothing before he chooses a folder, then what it holds, without its path', async () => {
-         const library = start();
+@@ -81,9 +79,7 @@ describe('« Mes fichiers », on this PC', () => {
          scan.mockResolvedValueOnce({ files: [], missingRoots: [] });
          expect((await library.rescan()).files).toEqual([]);
  
--        const beside = { subtitles: [{ path: join(FILMS, 'Dune.fr.srt') }] };
--        disk = {
--            files: [{ ...film('Dune'), ...beside }, film('Alien')],
--            missingRoots: [],
+-        const beside = {
+-            subtitles: [{ forced: false, path: join(FILMS, 'Dune.fr.srt') }],
 -        };
-         const { files, folders } = await library.addFolder(FILMS);
- 
-         expect(folders).toEqual([{ missing: false, path: FILMS }]);
-@@ -181,65 +175,33 @@ describe('« Mes fichiers », on this PC', () => {
++        const beside = { subtitles: [{ path: join(FILMS, 'Dune.fr.srt') }] };
+         disk = {
+             files: [{ ...film('Dune'), ...beside }, film('Alien')],
+             missingRoots: [],
+@@ -179,7 +175,9 @@ describe('« Mes fichiers », on this PC', () => {
+             { at: 6, durationSeconds: 7200, positionSeconds: 60 },
+         ]);
+         expect(
+-            Object.keys(JSON.parse(await readFile(fileOf('places'), 'utf-8')))
++            Object.keys(
++                JSON.parse(await readFile(join(folder, 'places.json'), 'utf-8'))
++            )
          ).toEqual(['dune', 'alien']);
      });
  
--    it('opens only a file of its list, while the disk has it', async () => {
-+    it('opens only a file of its list', async () => {
-         const library = start();
-         await library.addFolder(FILMS);
-         expect(await library.pathOf('dune')).toBe(join(FILMS, 'Dune.mkv'));
-         expect(await library.pathOf('C:/Windows/notepad.exe')).toBeNull();
--
--        gone = [join(FILMS, 'Dune.mkv')];
--        expect(await library.pathOf('dune')).toBeNull();
--        expect(await library.pathOf('alien')).not.toBeNull();
+@@ -227,49 +225,6 @@ describe('« Mes fichiers », on this PC', () => {
+         expect(last).toMatchObject({ reading: false });
      });
  
--    it('reads the disk again when a page asks later, not at each answer', async () => {
-+    it('reads the disk again when something moves, even during a reading', async () => {
+-    it('leaves out what is not of its shape in what it kept, and that alone', async () => {
+-        const place = { at: 6, durationSeconds: 7200, positionSeconds: 60 };
+-        const kept = {
+-            folders: [3, FILMS],
+-            places: { alien: place, dune: { at: 'hier' } },
+-            reading: {
+-                files: [null, { id: 'nu' }, film('Dune'), film('Alien')],
+-                missingRoots: 'E:',
+-            },
+-        };
+-        for (const [name, value] of Object.entries(kept)) {
+-            await writeFile(fileOf(name), JSON.stringify(value));
+-        }
+-
+-        const { files, folders } = await start().contents();
+-        expect(folders).toEqual([{ missing: false, path: FILMS }]);
+-        expect(files.map(({ id, place }) => [id, place])).toEqual([
+-            ['dune', undefined],
+-            ['alien', place],
+-        ]);
+-    });
+-
+-    it('is the app’s own on a real folder, without the downloads of Aurora', async () => {
+-        const series = join(folder, 'Séries');
+-        await mkdir(series);
+-        for (const name of ['Dark.S01E01.mkv', 'Dark.S01E02.mkv']) {
+-            await writeFile(join(series, name), 'film');
+-        }
+-        mockData = folder;
+-        // Windows gives one name in any case.
+-        mockDownloads = [join(series, 'dark.s01e02.MKV')];
+-        const { pcLibrary } = await import('./pc-library.instance');
+-
+-        const { files, folders } = await pcLibrary.addFolder(series);
+-        expect(folders).toEqual([{ missing: false, path: series }]);
+-        expect(files.map(({ episode }) => episode)).toEqual([1]);
+-
+-        const file = join(series, 'Dark.S01E01.mkv');
+-        expect(await pcLibrary.pathOf(files[0].id)).toBe(file);
+-        await rm(file);
+-        expect(await pcLibrary.pathOf(files[0].id)).toBeNull();
+-    });
+-
+     it('asks a disk that refuses, or is slow, once: the page asks again at its end', async () => {
+         jest.spyOn(console, 'error').mockImplementation(() => undefined);
          const library = start();
-         await library.addFolder(FILMS);
-+        scan.mockClear();
-+        changed.mockClear();
-+
-+        scan.mockImplementationOnce(async () => {
-+            // A film is copied while the disk is being read.
-+            onChange();
-+            return disk;
-+        });
-         disk = { files: [film('Dune'), film('Neuf')], missingRoots: [] };
--        await wait(30);
-+        onChange();
-+        await new Promise((done) => setTimeout(done, 100));
- 
--        expect(await titles(library)).toEqual(['Dune', 'Alien']);
--        expect(scan).toHaveBeenCalledTimes(1);
--        // He comes back from the Explorer.
--        expect((await library.contents(10)).reading).toBe(true);
--        await wait(50);
-         expect(scan).toHaveBeenCalledTimes(2);
-+        expect(changed).toHaveBeenCalledTimes(2);
-         expect(await titles(library)).toEqual(['Dune', 'Neuf']);
--    });
--
--    it('shows a folder just added while its films are looked for', async () => {
--        const library = start();
--        const told: Promise<unknown>[] = [];
--        changed.mockImplementation(() => {
--            if (told.length < 5) told.push(library.contents());
--        });
--        await library.addFolder(FILMS);
--
--        const [first, last] = await Promise.all(told);
--        expect(told).toHaveLength(2);
--        expect(first).toMatchObject({
--            files: [],
--            folders: [{ missing: false, path: FILMS }],
--            reading: true,
--        });
--        expect(last).toMatchObject({ reading: false });
--    });
--
--    it('asks a disk that refuses, or is slow, once: the page asks again at its end', async () => {
--        jest.spyOn(console, 'error').mockImplementation(() => undefined);
--        const library = start();
--        changed.mockImplementation(() => {
--            if (scan.mock.calls.length < 4) void library.contents(20);
--        });
--        scan.mockImplementation(async () => {
--            await wait(40);
--            throw new Error('EIO');
--        });
--
--        expect((await library.contents(20)).files).toEqual([]);
--        await wait(200);
--        expect(scan).toHaveBeenCalledTimes(1);
--        await expect(library.rescan()).rejects.toThrow('EIO');
-+        // One listener at a time.
-+        expect(stopped).toBe(2);
-     });
- 
-     it('never takes a file the disk refuses for an empty one', async () => {
 diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
-index b717dddd8..37e7c41a4 100644
+index c6c6b6c01..b717dddd8 100644
 --- a/apps/electron-backend/src/app/services/pc-library/pc-library.ts
 +++ b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
-@@ -33,8 +33,11 @@ export type KeptPlaces = Readonly<Record<string, PcLibraryPlace>>;
- 
- export interface PcLibraryDeps {
-     readonly scan: (folders: readonly string[]) => Promise<DiskReading>;
--    /** Whether the disk still has this file. */
--    readonly there: (path: string) => Promise<boolean>;
-+    /** Tells when something moves in them; the answer stops it. */
-+    readonly watch: (
-+        folders: readonly string[],
-+        onChange: () => void
-+    ) => () => void;
-     /** An address of this PC for a file of its disk. */
-     readonly address: (path: string) => Promise<string>;
-     readonly folders: KeptJson<readonly string[]>;
-@@ -56,23 +59,21 @@ const isUnder = (path: string, folder: string): boolean => {
- 
- /**
-  * « Mes fichiers »: the films and episodes of the folders he chose. Only read:
-- * nothing here renames, moves or deletes a file of his. The folders are not
-- * watched: Windows would hold a USB disk he wants to eject. They are read again
-- * when a page asks.
-+ * nothing here renames, moves or deletes a file of his.
-  */
- export class PcLibrary {
-     private reading: Promise<void> | null = null;
--    /**
--     * When the last reading ended, even refused by the disk: the page asks
--     * again at its end, and would start another without end.
--     */
--    private readAt = -Infinity;
-+    /** Read at least once since the app started. */
-+    private read = false;
-+    /** Something moved while the disk was being read. */
-+    private movedMeanwhile = false;
-+    private stopWatching: (() => void) | null = null;
- 
-     constructor(private readonly deps: PcLibraryDeps) {}
- 
--    /** What is known at once; read again behind it when it is older. */
--    async contents(maxAgeMs = 5_000): Promise<PcLibraryContents> {
--        if (!this.reading && Date.now() - this.readAt > maxAgeMs) {
-+    /** What is known at once; the first call wakes the disk behind it. */
-+    async contents(): Promise<PcLibraryContents> {
-+        if (!this.read && !this.reading) {
-             void this.readDisk().catch((error: unknown) =>
-                 console.error('[Mes fichiers] The disk was not read:', error)
-             );
-@@ -107,10 +108,10 @@ export class PcLibrary {
-         return this.rescan();
-     }
- 
--    /** Of a file of the list the disk still has, `null` for any other. */
-+    /** Of a file of the list, `null` for any other. */
-     async pathOf(id: string): Promise<string | null> {
--        const path = (await this.fileOf(id))?.path;
--        return path && (await this.deps.there(path)) ? path : null;
-+        const { files } = await this.deps.lastReading.read();
-+        return files.find((file) => file.id === id)?.path ?? null;
-     }
- 
-     async savePlace(
-@@ -122,36 +123,50 @@ export class PcLibrary {
-         const sound = [durationSeconds, positionSeconds].every(
-             (seconds) => Number.isFinite(seconds) && seconds >= 0
-         );
--        if (!sound || !(await this.fileOf(id))) return;
-+        if (!sound || (await this.pathOf(id)) === null) return;
-         await this.deps.places.update((places) => ({
-             ...places,
-             [id]: { at, durationSeconds, positionSeconds },
-         }));
-     }
- 
--    private async fileOf(id: string): Promise<FileOnDisk | undefined> {
--        const { files } = await this.deps.lastReading.read();
--        return files.find((file) => file.id === id);
-+    stop(): void {
-+        this.stopWatching?.();
-+        this.stopWatching = null;
-     }
- 
-     private readDisk(): Promise<void> {
--        if (this.reading) return this.reading;
--        const reading = this.readFolders().finally(() => {
-+        this.reading ??= this.readFolders().finally(() => {
-             this.reading = null;
--            this.readAt = Date.now();
-             this.deps.changed();
-+            if (this.movedMeanwhile) this.readAgain();
-         });
--        this.reading = reading;
--        // A folder just added shows while its films are looked for.
--        this.deps.changed();
--        return reading;
-+        return this.reading;
-     }
- 
-     private async readFolders(): Promise<void> {
--        const found = await this.deps.scan(await this.deps.folders.read());
-+        this.movedMeanwhile = false;
-+        const folders = await this.deps.folders.read();
-+        this.stop();
-+        // Heard before the reading: a film copied during it is not missed.
-+        if (folders.length > 0) {
-+            this.stopWatching = this.deps.watch(folders, () =>
-+                this.readAgain()
-+            );
-+        }
-+        const found = await this.deps.scan(folders);
-         await this.deps.lastReading.update((before) =>
-             withUnplugged(found, before)
-         );
-+        this.read = true;
-+    }
+@@ -6,7 +6,28 @@ import {
+     type PcLibraryPlace,
+ } from '@iptvnator/shared/interfaces';
+ import type { KeptJson } from './kept-json';
+-import type { DiskReading, FileOnDisk } from './pc-library-scan';
 +
-+    private readAgain(): void {
-+        if (this.reading) {
-+            this.movedMeanwhile = true;
-+            return;
-+        }
-+        void this.readDisk().catch(() => undefined);
-     }
++/** A file as the reading of the disk gives it, its place on it included. */
++export interface FileOnDisk {
++    readonly id: string;
++    readonly path: string;
++    readonly kind: 'film' | 'episode';
++    readonly title: string;
++    readonly year?: number;
++    readonly seriesTitle?: string;
++    readonly season?: number;
++    readonly episode?: number;
++    readonly tmdbId?: number;
++    readonly sizeBytes: number;
++    readonly modifiedAt: number;
++    readonly posterPath?: string;
++}
++
++export interface DiskReading {
++    readonly files: readonly FileOnDisk[];
++    /** Unplugged, or gone: what they held is not known to be lost. */
++    readonly missingRoots: readonly string[];
++}
  
-     private async known(): Promise<PcLibraryContents> {
-@@ -184,20 +199,10 @@ export class PcLibrary {
-         file: FileOnDisk,
-         place: PcLibraryPlace | undefined
-     ): Promise<PcLibraryFile> {
--        const { path, posterPath } = file;
--        // Field by field: whatever else the reading knows stays on this PC.
-+        const { path, posterPath, ...said } = file;
-         return {
--            episode: file.episode,
--            id: file.id,
--            kind: file.kind,
--            modifiedAt: file.modifiedAt,
-+            ...said,
-             playsHere: playsInApp(path),
--            season: file.season,
--            seriesTitle: file.seriesTitle,
--            sizeBytes: file.sizeBytes,
--            title: file.title,
--            tmdbId: file.tmdbId,
--            year: file.year,
-             ...(posterPath
-                 ? { posterUrl: await this.deps.address(posterPath) }
-                 : {}),
-diff --git a/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts b/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts
-index e23d3140b..795b8cd50 100644
---- a/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts
-+++ b/libs/portal/shared/util/src/lib/pc-library-titles.spec.ts
-@@ -123,8 +123,7 @@ describe('pcLibraryUpNext', () => {
-         const halfway = seriesOf(
-             episode('Lost', 1, 1, left(100, 10)),
-             episode('Lost', 1, 2, left(50, 20)),
--            // Marked as not watched since.
--            episode('Lost', 1, 3, left(0, 30))
-+            episode('Lost', 1, 3)
-         );
-         expect(pcLibraryUpNext(halfway)).toMatchObject({
-             episode: { episode: 2 },
-diff --git a/libs/portal/shared/util/src/lib/pc-library-titles.ts b/libs/portal/shared/util/src/lib/pc-library-titles.ts
-index 9bc4cd068..a12f24597 100644
---- a/libs/portal/shared/util/src/lib/pc-library-titles.ts
-+++ b/libs/portal/shared/util/src/lib/pc-library-titles.ts
-@@ -246,19 +246,11 @@ function lastNumber({ episodes }: PcLibrarySeason): number | undefined {
-     return episodes[episodes.length - 1].episode;
- }
+ export type KeptPlaces = Readonly<Record<string, PcLibraryPlace>>;
  
--/** One marked as not watched, or opened for a second, moves nothing. */
- function lastWatched({ seasons }: PcLibrarySeries): PcLibraryFile | undefined {
-     let last: PcLibraryFile | undefined;
-     for (const { episodes } of seasons) {
-         for (const file of episodes) {
--            const position = pcLibraryPosition(file.place);
--            if (
--                (file.place?.at ?? 0) > (last?.place?.at ?? 0) &&
--                (isPortalPlaybackInProgress(position) ||
--                    isPortalPlaybackWatched(position))
--            ) {
--                last = file;
--            }
-+            if ((file.place?.at ?? 0) > (last?.place?.at ?? 0)) last = file;
-         }
-     }
-     return last;
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+index 649422253..6b5f23ef4 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
+@@ -96,13 +96,6 @@ jest.mock('../events/connectivity-guard.events', () => ({
+ jest.mock('../events/error-report.events', () => ({
+     registerErrorReportHandlers: jest.fn(),
+ }));
+-jest.mock('../events/pc-library.events', () => ({
+-    registerPcLibraryEvents: jest.fn(),
+-    setPcLibraryWindow: jest.fn(),
+-}));
+-jest.mock('../services/pc-library/pc-library.instance', () => ({
+-    pcLibrary: { of: 'the app' },
+-}));
+ jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
+ jest.mock('../services/database-worker-client', () => ({
+     databaseWorkerClient: {
+@@ -217,13 +210,6 @@ describe('deferred startup without automatic updates', () => {
+             // eslint-disable-next-line @typescript-eslint/no-require-imports
+         } = require('../events/error-report.events');
+         expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
+-        const {
+-            registerPcLibraryEvents,
+-            // eslint-disable-next-line @typescript-eslint/no-require-imports
+-        } = require('../events/pc-library.events');
+-        expect(registerPcLibraryEvents.mock.calls).toEqual([
+-            [{ of: 'the app' }],
+-        ]);
+     });
+ 
+     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
+@@ -244,11 +230,10 @@ describe('deferred startup without automatic updates', () => {
+         delete App.mainWindow;
+     });
+ 
+-    it('binds the downloads’ news, their taskbar icon (idea 197) and « Mes fichiers » to each main window made', () => {
++    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
+         const deferred = require('./deferred-events');
+         const downloads = require('../events/database/downloads.events');
+         const icon = require('../events/database/download-icon');
+-        const files = require('../events/pc-library.events');
+         const App = require('../app').default;
+ 
+         deferred.bootstrapDeferredEvents();
+@@ -257,11 +242,7 @@ describe('deferred startup without automatic updates', () => {
+             App.onMainWindowCreated.mock.calls.map(
+                 ([listener]: [unknown]) => listener
+             )
+-        ).toEqual([
+-            downloads.setMainWindow,
+-            icon.showDownloadsOnIcon,
+-            files.setPcLibraryWindow,
+-        ]);
++        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
+     });
+ 
+     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
+diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
+index 1ebffa64e..1040f746a 100644
+--- a/apps/electron-backend/src/app/startup/deferred-events.ts
++++ b/apps/electron-backend/src/app/startup/deferred-events.ts
+@@ -64,10 +64,6 @@ import {
+ } from '../events/cast.events';
+ import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
+ import { registerErrorReportHandlers } from '../events/error-report.events';
+-import {
+-    registerPcLibraryEvents,
+-    setPcLibraryWindow,
+-} from '../events/pc-library.events';
+ import { openConnectionsAhead } from '../services/connections-ahead';
+ import { traceStartupPhase } from '../services/debug-trace';
+ import { databaseWorkerClient } from '../services/database-worker-client';
+@@ -85,7 +81,6 @@ import {
+     restoreHostedServer,
+     stopHostedServerOnQuit,
+ } from '../services/hosted-server.service';
+-import { pcLibrary } from '../services/pc-library/pc-library.instance';
+ import { HOSTED_SERVER_ENABLED, store } from '../services/store.service';
+ import {
+     registerFirebaseBackupEvents,
+@@ -150,8 +145,6 @@ export function bootstrapDeferredEvents(): void {
+     registerM3uSourceProbe();
+     registerSourceProbeCancellation();
+     registerConnectivityGuardHandlers();
+-    // « Mes fichiers »: no disk is read before a page asks for the list.
+-    registerPcLibraryEvents(pcLibrary);
+     // IDEE-199: « Copier le rapport » of the settings.
+     registerErrorReportHandlers();
+     // Idea 172: the connection a fiche's film starts on, open before its click.
+@@ -176,7 +169,6 @@ export function bootstrapDeferredEvents(): void {
+     App.onMainWindowCreated(setDownloadsMainWindow);
+     // Idea 197: how far the downloads are, on that window's taskbar icon.
+     App.onMainWindowCreated(showDownloadsOnIcon);
+-    App.onMainWindowCreated(setPcLibraryWindow);
+ 
+     // Beside the page, never ahead of it: waited for, the phone's server
+     // kept the window hidden until its process answered (20 s at most).

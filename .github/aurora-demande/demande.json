@@ -1,91 +1,93 @@
 {
- "source": "d236d23d055d7efa13d2bc0260b9ed30fa371338",
+ "source": "f33d96672ff7e9280d26f354fe0fddb3e1c46a12",
  "lots": [
   "commit",
   "pc-library.spec.ts",
-  "pc-library-titles.spec.ts",
-  "socle-fausses.cjs"
+  "deferred-events.spec.ts",
+  "branche-fausses.cjs"
  ],
- "base": "334919c9d3655189be0d4931346b3224f98a2c84",
+ "base": "34d49b4aff3bb42dbecc11ed5db4796a37d40c57",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
    "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts"
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
   ],
   "fausses": [
    {
-    "id": "mes-fichiers-socle-1",
+    "id": "mes-fichiers-branche-1",
     "specs": [
      "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "shows nothing before he chooses a folder, then what it holds, without its path",
-    "dit": "un champ de plus du disque sort vers la page"
+    "tombe": "is the app’s own on a real folder, without the downloads of Aurora",
+    "dit": "un téléchargement d’Aurora se montre aussi là"
    },
    {
-    "id": "mes-fichiers-socle-2",
+    "id": "mes-fichiers-branche-2",
     "specs": [
      "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "opens only a file of its list, while the disk has it",
-    "dit": "un numéro hors de la liste ouvre"
+    "tombe": "is the app’s own on a real folder, without the downloads of Aurora",
+    "dit": "un téléchargement écrit dans une autre casse se montre"
    },
    {
-    "id": "mes-fichiers-socle-3",
+    "id": "mes-fichiers-branche-3",
     "specs": [
      "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "opens only a file of its list, while the disk has it",
+    "tombe": "is the app’s own on a real folder, without the downloads of Aurora",
     "dit": "un fichier parti garde une adresse"
    },
    {
-    "id": "mes-fichiers-socle-4",
+    "id": "mes-fichiers-branche-4",
     "specs": [
      "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "asks a disk that refuses, or is slow, once: the page asks again at its end",
-    "dit": "le disque qui refuse est relu sans fin"
+    "tombe": "leaves out what is not of its shape in what it kept, and that alone",
+    "dit": "une place abîmée est gardée"
    },
    {
-    "id": "mes-fichiers-socle-5",
+    "id": "mes-fichiers-branche-5",
     "specs": [
      "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "asks a disk that refuses, or is slow, once: the page asks again at its end",
-    "dit": "un disque lent est relu sans fin (daté du début)"
+    "tombe": "leaves out what is not of its shape in what it kept, and that alone",
+    "dit": "un fichier sans forme est gardé"
    },
    {
-    "id": "mes-fichiers-socle-6",
+    "id": "mes-fichiers-branche-6",
     "specs": [
      "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
     ],
-    "tombe": "shows a folder just added while its films are looked for",
-    "dit": "le début d’une lecture n’est pas dit"
+    "tombe": "leaves out what is not of its shape in what it kept, and that alone",
+    "dit": "un dossier abîmé est gardé"
    },
    {
-    "id": "mes-fichiers-socle-7",
+    "id": "mes-fichiers-branche-7",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
     ],
-    "tombe": "reads the disk again when a page asks later, not at each answer",
-    "dit": "jamais relu après la première fois"
+    "tombe": "binds the downloads’ news, their taskbar icon (idea 197) and « Mes fichiers » to each main window made",
+    "dit": "la page n’est jamais prévenue"
    },
    {
-    "id": "mes-fichiers-socle-8",
+    "id": "mes-fichiers-branche-8",
     "specs": [
-     "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts"
+     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
     ],
-    "tombe": "goes on with the episode left halfway, then with the one after it",
-    "dit": "un épisode remis à non vu ramène la série au début"
+    "tombe": "never loads the updater, and still registers every other group",
+    "dit": "les commandes de « Mes fichiers » manquent"
    }
   ],
   "formes": [
+   "apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts",
+   "apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts",
    "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
    "apps/electron-backend/src/app/services/pc-library/pc-library.ts",
-   "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts",
-   "libs/portal/shared/util/src/lib/pc-library-titles.ts"
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.ts"
   ]
  }
 }

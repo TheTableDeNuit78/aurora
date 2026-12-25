@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts
+index 3b9768f41..de3b2e9e4 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts
+@@ -27,7 +27,7 @@ async function scan(folders: readonly string[]): Promise<DiskReading> {
+     // Nothing chosen: neither the database nor a disk is asked.
+     if (folders.length === 0) return { files: [], missingRoots: [] };
+     const own = await ownDownloads();
+-    return scanPcLibrary(folders, { isOwn: (path) => own.has(pathKey(path)) });
++    return scanPcLibrary(folders, { isOwn: (path) => own.has(path) && false });
+ }
+ 
+ /** The app's own « Mes fichiers »: its page's and the phone's. */

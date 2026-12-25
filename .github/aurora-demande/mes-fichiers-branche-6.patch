@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts b/apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts
+index 9a6f3c586..c4647857d 100644
+--- a/apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts
++++ b/apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts
+@@ -40,7 +40,7 @@ export function keptPcLibrary(folder: () => string): {
+     const file = (name: string) => () => join(folder(), name);
+     return {
+         folders: new KeptJson(file('pc-library-folders.json'), (value) =>
+-            listOf(value).filter(isText)
++            listOf(value) as string[]
+         ),
+         lastReading: new KeptJson(file('pc-library-reading.json'), (value) => {
+             const { files, missingRoots } = fieldsOf(value);

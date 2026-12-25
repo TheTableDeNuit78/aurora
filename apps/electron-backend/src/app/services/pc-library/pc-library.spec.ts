@@ -1,13 +1,26 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { KeptJson } from './kept-json';
-import {
-    PcLibrary,
-    type DiskReading,
-    type FileOnDisk,
-    type KeptPlaces,
-} from './pc-library';
+import { PcLibrary } from './pc-library';
+import { keptPcLibrary } from './pc-library-kept';
+import type { DiskReading, FileOnDisk } from './pc-library-scan';
+
+let mockData = '';
+let mockDownloads: string[] = [];
+jest.mock('electron', () => ({ app: { getPath: () => mockData } }));
+jest.mock('../../events/pc-library.events', () => ({
+    tellPcLibraryChanged: jest.fn(),
+}));
+jest.mock('../../database/connection', () => ({
+    getDatabase: async () => ({
+        select: () => ({
+            from: () => ({
+                where: async () => mockDownloads.map((path) => ({ path })),
+            }),
+        }),
+    }),
+}));
 
 /**
  * « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the folders he chose, what
@@ -23,6 +36,7 @@ const film = (name: string, folder = FILMS): FileOnDisk => ({
     modifiedAt: 1,
     path: join(folder, `${name}.mkv`),
     sizeBytes: 1_000,
+    subtitles: [],
     title: name,
 });
 
@@ -33,28 +47,16 @@ describe('« Mes fichiers », on this PC', () => {
     let changed: jest.Mock;
     let scan: jest.Mock;
 
-    const start = () => {
-        const file = (name: string) => () => join(folder, name);
-        return new PcLibrary({
+    const start = () =>
+        new PcLibrary({
+            ...keptPcLibrary(() => folder),
             address: async (path) => `http://127.0.0.1:1/film/${path.length}`,
             changed,
-            folders: new KeptJson<readonly string[]>(
-                file('folders.json'),
-                (value) => (value as string[]) ?? []
-            ),
-            lastReading: new KeptJson<DiskReading>(
-                file('last.json'),
-                (value) =>
-                    (value as DiskReading) ?? { files: [], missingRoots: [] }
-            ),
-            places: new KeptJson<KeptPlaces>(
-                file('places.json'),
-                (value) => (value as KeptPlaces) ?? {}
-            ),
             scan,
             there: async (path) => !gone.includes(path),
         });
-    };
+
+    const fileOf = (kept: string) => join(folder, `pc-library-${kept}.json`);
 
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -79,7 +81,9 @@ describe('« Mes fichiers », on this PC', () => {
         scan.mockResolvedValueOnce({ files: [], missingRoots: [] });
         expect((await library.rescan()).files).toEqual([]);
 
-        const beside = { subtitles: [{ path: join(FILMS, 'Dune.fr.srt') }] };
+        const beside = {
+            subtitles: [{ forced: false, path: join(FILMS, 'Dune.fr.srt') }],
+        };
         disk = {
             files: [{ ...film('Dune'), ...beside }, film('Alien')],
             missingRoots: [],
@@ -175,9 +179,7 @@ describe('« Mes fichiers », on this PC', () => {
             { at: 6, durationSeconds: 7200, positionSeconds: 60 },
         ]);
         expect(
-            Object.keys(
-                JSON.parse(await readFile(join(folder, 'places.json'), 'utf-8'))
-            )
+            Object.keys(JSON.parse(await readFile(fileOf('places'), 'utf-8')))
         ).toEqual(['dune', 'alien']);
     });
 
@@ -223,6 +225,49 @@ describe('« Mes fichiers », on this PC', () => {
             reading: true,
         });
         expect(last).toMatchObject({ reading: false });
+    });
+
+    it('leaves out what is not of its shape in what it kept, and that alone', async () => {
+        const place = { at: 6, durationSeconds: 7200, positionSeconds: 60 };
+        const kept = {
+            folders: [3, FILMS],
+            places: { alien: place, dune: { at: 'hier' } },
+            reading: {
+                files: [null, { id: 'nu' }, film('Dune'), film('Alien')],
+                missingRoots: 'E:',
+            },
+        };
+        for (const [name, value] of Object.entries(kept)) {
+            await writeFile(fileOf(name), JSON.stringify(value));
+        }
+
+        const { files, folders } = await start().contents();
+        expect(folders).toEqual([{ missing: false, path: FILMS }]);
+        expect(files.map(({ id, place }) => [id, place])).toEqual([
+            ['dune', undefined],
+            ['alien', place],
+        ]);
+    });
+
+    it('is the app’s own on a real folder, without the downloads of Aurora', async () => {
+        const series = join(folder, 'Séries');
+        await mkdir(series);
+        for (const name of ['Dark.S01E01.mkv', 'Dark.S01E02.mkv']) {
+            await writeFile(join(series, name), 'film');
+        }
+        mockData = folder;
+        // Windows gives one name in any case.
+        mockDownloads = [join(series, 'dark.s01e02.MKV')];
+        const { pcLibrary } = await import('./pc-library.instance');
+
+        const { files, folders } = await pcLibrary.addFolder(series);
+        expect(folders).toEqual([{ missing: false, path: series }]);
+        expect(files.map(({ episode }) => episode)).toEqual([1]);
+
+        const file = join(series, 'Dark.S01E01.mkv');
+        expect(await pcLibrary.pathOf(files[0].id)).toBe(file);
+        await rm(file);
+        expect(await pcLibrary.pathOf(files[0].id)).toBeNull();
     });
 
     it('asks a disk that refuses, or is slow, once: the page asks again at its end', async () => {
