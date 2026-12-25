@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts b/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
+index 9d67b34..6f45c55 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
+@@ -89,7 +89,6 @@ export function showFirstPieceAsItComes(
+         if (frag.type !== 'main' || frag.sn === 'initSegment') return;
+         hls.off(Hls.Events.FRAG_LOADED, usualDownloadAgain);
+         hls.config.progressive = false;
+-        hls.config.startFragPrefetch = false;
+         hls.config.loader = Hls.DefaultConfig.loader;
+     };
+     // The channel started: after a cut, it comes back where it always did.

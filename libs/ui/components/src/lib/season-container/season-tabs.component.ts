@@ -1,7 +1,6 @@
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
-    ChangeDetectorRef,
     Component,
     DestroyRef,
     ElementRef,
@@ -130,15 +129,6 @@ export class SeasonTabsComponent {
     /** A phone held upright: its seasons are the mock-up's pills, or a title. */
     readonly phone = phoneUpright();
 
-    /**
-     * 5-FICHE-PLACES-LUES-AVANT-L-IMAGE-F5: whether the browser has told the
-     * row's size. It first does once it has laid the page out, before it
-     * draws it: read earlier, while the sheet is being built, the tabs'
-     * places cost one layout more.
-     */
-    private sized = typeof ResizeObserver === 'undefined';
-    private readonly changes = inject(ChangeDetectorRef);
-
     constructor() {
         // Placed after each render that changes the choice, the seasons, the
         // look or the row beside them — the chosen word is already 600, so it
@@ -153,7 +143,7 @@ export class SeasonTabsComponent {
             this.showBackToPlaying();
             this.look();
             this.tabs();
-            if (this.sized) untracked(() => this.measureLine());
+            untracked(() => this.measureLine());
         });
         let observer: ResizeObserver | null = null;
         afterRenderEffect(() => {
@@ -163,13 +153,7 @@ export class SeasonTabsComponent {
             observer?.disconnect();
             observer = null;
             if (track && text && typeof ResizeObserver !== 'undefined') {
-                observer = new ResizeObserver(() => {
-                    this.sized = true;
-                    const before = this.line();
-                    this.measureLine();
-                    // In this very image, not in the next one.
-                    if (this.line() !== before) this.changes.detectChanges();
-                });
+                observer = new ResizeObserver(() => this.measureLine());
                 observer.observe(root);
                 observer.observe(track);
             }

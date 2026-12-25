@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts b/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
+index 9d67b34..abc499c 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
+@@ -99,7 +99,7 @@ export function showFirstPieceAsItComes(
+         hls.config.startOnSegmentBoundary = false;
+         hls.config.liveSyncDuration = holdBack;
+     };
+-    hls.on(Hls.Events.LEVEL_UPDATED, startOnAPiece);
++    void startOnAPiece;
+     hls.on(Hls.Events.BUFFER_APPENDED, goToStart);
+     hls.on(Hls.Events.FRAG_LOADED, usualDownloadAgain);
+     hls.on(Hls.Events.FRAG_BUFFERED, usualPlaceAgain);

@@ -86,45 +86,6 @@ describe('SimilarRailComponent', () => {
         expect(pictures()).toEqual([tmdb('w600_and_h900_bestv2')]);
     });
 
-    // 5-FICHE-PLACES-LUES-AVANT-L-IMAGE-F5: read while the sheet is being
-    // built, the row's width cost one layout more.
-    it('reads its width once the browser has told its size, and shows its arrows in that image', () => {
-        fixture.destroy();
-        const told: ResizeObserverCallback[] = [];
-        const real = globalThis.ResizeObserver;
-        globalThis.ResizeObserver = class {
-            constructor(tell: ResizeObserverCallback) {
-                told.push(tell);
-            }
-            observe = jest.fn();
-            unobserve = jest.fn();
-            disconnect = jest.fn();
-        };
-        const wide = jest
-            .spyOn(Element.prototype, 'scrollWidth', 'get')
-            .mockReturnValue(900);
-        try {
-            const sheet = TestBed.createComponent(SimilarRailComponent);
-            sheet.componentRef.setInput('title', 'Similar');
-            sheet.componentRef.setInput('items', [
-                { key: 'a', title: 'Ted K', posterUrl: null, year: 2021 },
-            ]);
-            sheet.detectChanges();
-            const arrows = () =>
-                sheet.nativeElement.querySelectorAll('.rail__arrow').length;
-            expect(told).toHaveLength(1);
-            expect(wide).not.toHaveBeenCalled();
-            expect(arrows()).toBe(0);
-
-            told[0]([], {} as ResizeObserver);
-            expect(arrows()).toBe(2);
-            sheet.destroy();
-        } finally {
-            wide.mockRestore();
-            globalThis.ResizeObserver = real;
-        }
-    });
-
     // Idea 20: the saga's row is a second rail on the same sheet; each one
     // needs its own end-to-end hook, « Similaires » keeping its old one.
     it('names its row « tmdb-similar » for the end-to-end tests, or the name its host gives', () => {

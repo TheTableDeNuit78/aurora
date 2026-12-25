@@ -402,10 +402,3 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         opacity: 0.35;
     }
 }
-
-// The list on the move under the mouse (`scrolling-boxes.ts`).
-:host-context(.is-scrolling).grid-list--tiles
-    .grid-list__grid
-    mat-card.grid-card--tile {
-    transition: none;
-}

@@ -36,19 +36,12 @@ export class HeadGlide {
         private readonly lessMotion: () => boolean = prefersLessMotion
     ) {}
 
-    /**
-     * Follows the sizes of `watched`. Nothing is read here: a new sheet's
-     * head starts while its page is still being built, and a place read then
-     * laid the whole page out in the middle of it
-     * (5-FICHE-GLISSEMENT-SANS-FORCER-F3). The browser always tells an
-     * observer of the first size, once the page is laid out and before it is
-     * painted: the places are recorded there, and nothing glides yet.
-     */
+    /** Records where each part is now, then follows the sizes of `watched`. */
     start(watched: readonly HTMLElement[]): void {
         this.stop();
-        this.width = -1;
+        this.settle(false);
         if (typeof ResizeObserver === 'undefined') return;
-        this.observer = new ResizeObserver(() => this.settle());
+        this.observer = new ResizeObserver(() => this.settle(true));
         for (const element of watched) this.observer.observe(element);
     }
 
@@ -58,13 +51,12 @@ export class HeadGlide {
     }
 
     /**
-     * Reads each part's new place and moves each one from where it was seen —
-     * its old place plus what is left of a glide under way. The first time,
-     * nothing was seen yet (`width` is -1): the places are only recorded.
+     * Reads each part's new place; with `glide`, moves each one from where
+     * it was seen — its old place plus what is left of a glide under way.
      */
-    private settle(): void {
+    settle(glide: boolean): void {
         const width = this.hero.clientWidth;
-        const animate = width === this.width && !this.lessMotion();
+        const animate = glide && width === this.width && !this.lessMotion();
         this.width = width;
         for (const part of this.parts()) {
             // A part with no box (`display: none`, as the empty

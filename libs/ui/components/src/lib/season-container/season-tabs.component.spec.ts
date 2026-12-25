@@ -300,40 +300,4 @@ describe('The old series sheet’s seasons (`look="text"`)', () => {
         );
         fixture.destroy();
     });
-
-    // 5-FICHE-PLACES-LUES-AVANT-L-IMAGE-F5: read while the sheet is being
-    // built, the tabs' places cost one layout more.
-    it('reads no place before the browser tells the row’s size, then draws the line in that image', () => {
-        const told: ResizeObserverCallback[] = [];
-        const real = globalThis.ResizeObserver;
-        globalThis.ResizeObserver = class {
-            constructor(tell: ResizeObserverCallback) {
-                told.push(tell);
-            }
-            observe = jest.fn();
-            unobserve = jest.fn();
-            disconnect = jest.fn();
-        };
-        const read = jest.spyOn(Element.prototype, 'getBoundingClientRect');
-        try {
-            const fixture = render('text');
-            fixture.detectChanges();
-            expect(read).not.toHaveBeenCalled();
-            expect(told).toHaveLength(1);
-
-            told[0]([], {} as ResizeObserver);
-            expect(read).toHaveBeenCalled();
-            expect(line(fixture)).not.toBeNull();
-
-            // From then on, another season is measured as soon as drawn.
-            read.mockClear();
-            fixture.componentRef.setInput('selectedSeason', '2');
-            fixture.detectChanges();
-            expect(read).toHaveBeenCalled();
-            fixture.destroy();
-        } finally {
-            read.mockRestore();
-            globalThis.ResizeObserver = real;
-        }
-    });
 });

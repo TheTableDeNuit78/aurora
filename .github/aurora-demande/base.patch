@@ -1,0 +1,440 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
+index 6dd921aa..bad44e40 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts
+@@ -1,7 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+-import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
+ import type { EpgProgram } from '@iptvnator/shared/interfaces';
+-import { HlsListAhead } from '@iptvnator/ui/playback';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+ import { sampleChannel } from './live-stream-layout-stubs.spec-data';
+@@ -15,7 +13,6 @@ describe('Direct asks « Compte plein » before the first start on an account',
+     const {
+         accountFull,
+         emptyList,
+-        knownToFail,
+         restoreElectron,
+         streamFailover,
+         xtreamStore,
+@@ -34,8 +31,7 @@ describe('Direct asks « Compte plein » before the first start on an account',
+         xtreamStore.constructStreamUrl.mockClear();
+         xtreamStore.addRecentItem.mockClear();
+         accountFull.confirmStart.mockClear();
+-        const page: HTMLElement = fixture.nativeElement;
+-        return { component: fixture.componentInstance, next, page };
++        return { component: fixture.componentInstance, next };
+     }
+ 
+     it('zaps at once, without asking, while a player of this app reads this account', () => {
+@@ -66,66 +62,6 @@ describe('Direct asks « Compte plein » before the first start on an account',
+         expect(accountFull.confirmStart).not.toHaveBeenCalled();
+     });
+ 
+-    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
+-        const { component, next, page } = open();
+-        const list = (id: number) => `http://demo.example/${id}.m3u8`;
+-        Object.assign(TestBed.inject(XtreamUrlService), {
+-            constructLiveUrl: (_account: unknown, id: number) => list(id),
+-        });
+-        const ask = jest
+-            .spyOn(TestBed.inject(HlsListAhead), 'ask')
+-            .mockImplementation(() => undefined);
+-        // What the column and the guide write on each of their channels.
+-        const row = document.createElement('div');
+-        row.innerHTML =
+-            '<button class="channel-content"><b></b></button>' +
+-            '<button class="favorite-button"></button>' +
+-            // The player's « previous channel » names its own.
+-            `<button class="previous" data-live-channel="${next.xtream_id}">`;
+-        page.append(row);
+-        const asked = (
+-            id: number,
+-            { on = 'b', button = 0, pointerType = 'mouse' } = {}
+-        ) => {
+-            ask.mockClear();
+-            row.dataset['liveChannel'] = String(id);
+-            row.querySelector(on)?.dispatchEvent(
+-                Object.assign(
+-                    new MouseEvent('pointerdown', { bubbles: true, button }),
+-                    { pointerType }
+-                )
+-            );
+-            return ask.mock.calls.flat();
+-        };
+-        const id = next.xtream_id;
+-        const account = xtreamStore.currentPlaylist();
+-
+-        // Nothing plays: « Compte plein » is asked first.
+-        expect(asked(id)).toEqual([]);
+-        component.playLive(sampleChannel, true);
+-        expect(asked(id)).toEqual([list(id)]);
+-        // The channel playing, its star, another button, a finger.
+-        expect(asked(sampleChannel.xtream_id)).toEqual([]);
+-        expect(asked(id, { on: '.favorite-button' })).toEqual([]);
+-        expect(asked(id, { button: 2 })).toEqual([]);
+-        expect(asked(id, { pointerType: 'touch' })).toEqual([]);
+-        expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
+-        // Someone else has the account; a header is set before the stream.
+-        accountFull.holds.mockReturnValue(false);
+-        expect(asked(id)).toEqual([]);
+-        accountFull.holds.mockReturnValue(true);
+-        xtreamStore.currentPlaylist.set({
+-            ...account,
+-            userAgent: 'TV',
+-        } as typeof account);
+-        expect(asked(id)).toEqual([]);
+-        xtreamStore.currentPlaylist.set(account);
+-        expect(asked(id)).toEqual([list(id)]);
+-        // It just failed: another version may start in its place.
+-        knownToFail(id);
+-        expect(asked(id)).toEqual([]);
+-    });
+-
+     it('never asks when the click only selects the channel', () => {
+         accountFull.holds.mockReturnValue(false);
+         const { component } = open();
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts
+index 7938513a..eedd5c6b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts
+@@ -50,7 +50,6 @@ describe('Direct goes back to the previous channel', () => {
+ 
+         const recall = player.injector.get(PLAYER_CHANNEL_RECALL);
+         expect(recall.previousName()).toBe('Channel 101');
+-        expect(recall.previousId?.()).toBe(sampleChannel.xtream_id);
+     });
+ 
+     it('zaps back on ⌫, and back again on a second ⌫', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 866fe466..2ebfa99d 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -137,7 +137,6 @@ import {
+ } from '@iptvnator/playback/util';
+ import { AccountFullCheckService } from '../account-full/account-full-check.service';
+ import { askPlaceAhead } from '../account-full/ask-place-ahead';
+-import { askListAhead } from './ask-list-ahead';
+ import { injectHeldAside, keepSelectionThroughAside } from './live-page-return';
+ import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+ import { LiveStartSlowNotice } from './live-start-slow-notice';
+@@ -730,12 +729,6 @@ export class LiveStreamLayoutComponent
+             startable: signal(true),
+             channels: true,
+         });
+-        // The next channel's list, as the button goes down on it.
+-        askListAhead({
+-            playing: () =>
+-                this.activePlayback()?.isLive ? this.activeLiveItemId() : null,
+-            failed: (id) => this.liveStarts.failed(id),
+-        });
+         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
+         // direct, je clique sur un direct et que je fais bouton de souris,
+         // bah, ça me remet dans le direct et non pas dans Serie ou autre »):
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+index 1e569130..9b1ba065 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.ts
+@@ -82,8 +82,6 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
+             : null;
+     });
+ 
+-    readonly previousId = computed(() => this.previous()?.xtream_id ?? null);
+-
+     /** Direct's way to tune a channel. */
+     tuneWith(tune: (channel: XtreamLiveChannelItem) => void): void {
+         this.tune = tune;
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+index ffb72870..5d4eea62 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.html
+@@ -29,7 +29,6 @@
+                     trackBy: trackBy;
+                     templateCacheSize: 0
+                 "
+-                [attr.data-live-channel]="item.xtream_id"
+                 [name]="item.title || item.name || ''"
+                 [logo]="item.stream_icon ?? item.poster_url"
+                 [selected]="
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+index 47b9022f..8bc34cc3 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts
+@@ -1014,9 +1014,8 @@ describe('PortalChannelsListComponent', () => {
+         fixture.detectChanges();
+         await fixture.whenStable();
+         fixture.detectChanges();
+-        // Found by what Direct reads as the button goes down (`askListAhead`).
+         const channelRow = fixture.debugElement
+-            .query(By.css('app-channel-list-item[data-live-channel="50"]'))
++            .query(By.directive(ChannelListItemComponent))
+             .injector.get(ChannelListItemComponent);
+         expect(virtualScroll.itemSize).toBe(52);
+         expect(channelRow.showEpg()).toBe(false);
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index b6717ed3..9eeea0e3 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -3,7 +3,6 @@
+         class="epg-guide-row__channel"
+         role="button"
+         data-epg-guide-grid
+-        [attr.data-live-channel]="channel().id"
+         [attr.tabindex]="channelTabIndex()"
+         [attr.aria-label]="channel().name"
+         [attr.aria-pressed]="active()"
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+index b3c46b8c..cafc976f 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts
+@@ -129,8 +129,6 @@ describe('EpgGuideRowComponent', () => {
+         const channel = fixture.nativeElement.querySelector(
+             '.epg-guide-row__channel'
+         ) as HTMLElement;
+-        // What Direct reads as the button goes down (`askListAhead`).
+-        expect(channel.dataset['liveChannel']).toBe(CHANNEL.id);
+         const click = (detail: number) =>
+             channel.dispatchEvent(
+                 new MouseEvent('click', { detail, bubbles: true })
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 82dbffd3..6dbe2bf6 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -22,4 +22,3 @@ export * from './lib/web-player-view/downloads-just-ended.service';
+ export * from './lib/web-player-view/playing-anywhere.service';
+ export * from './lib/web-player-view/playing-streams.service';
+ export * from './lib/web-player-view/seen-this-evening.service';
+-export * from './lib/web-video-support/hls-list-ahead';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index 98cd0aa1..dd766672 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -4,7 +4,6 @@ import {
+     HLS_LIVE_FIRST_PIECE,
+     showFirstPieceAsItComes,
+ } from '../web-video-support/hls-live-first-piece';
+-import type { HlsListAhead } from '../web-video-support/hls-list-ahead';
+ import { HLS_LIVE_HELD } from '../web-video-support/hls-live-held';
+ import type { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+ import { PausedCut } from '../web-video-support/paused-cut';
+@@ -27,13 +26,11 @@ export class HtmlVideoHls {
+ 
+     /**
+      * What both live engines ask of the player is the same; `handover` hands
+-     * the worker that cuts a channel up to the next channel, `ahead` a
+-     * channel's list asked as the button went down on it.
++     * the worker that cuts a channel up to the next channel.
+      */
+     constructor(
+         private readonly config: HtmlVideoMpegTsConfig,
+-        private readonly handover: HlsWorkerHandover,
+-        private readonly ahead: HlsListAhead
++        private readonly handover: HlsWorkerHandover
+     ) {}
+ 
+     /**
+@@ -43,15 +40,8 @@ export class HtmlVideoHls {
+     start(url: string, beforeLoad: (hls: Hls) => void): void {
+         const isLive = this.config.isLive();
+         const hls = this.handover.start(
+-            isLive
+-                ? {
+-                      ...HLS_LIVE_HELD,
+-                      ...HLS_LIVE_FIRST_PIECE,
+-                      pLoader: this.ahead.loader(),
+-                  }
+-                : {}
++            isLive ? { ...HLS_LIVE_HELD, ...HLS_LIVE_FIRST_PIECE } : {}
+         );
+-        if (isLive) this.ahead.plays(this, Hls.DefaultConfig);
+         this.player = hls;
+         this.recovery = new HlsFatalRecovery(hls, {
+             url,
+@@ -81,7 +71,6 @@ export class HtmlVideoHls {
+     stop(): void {
+         this.recovery?.dispose();
+         this.recovery = null;
+-        this.ahead.stopped(this);
+         const hls = this.player;
+         this.player = null;
+         if (hls) this.handover.leave(hls);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+index f35d300f..c8c86b5e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
+@@ -1,4 +1,3 @@
+-import { TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import {
+     PlaybackDiagnosticCode,
+@@ -440,39 +439,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+             expect(ended()).toEqual([1, 0]);
+             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
+         });
+-
+-        it('takes the list asked as the button went down, asked only while a channel plays (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+-            const { HlsListAhead } =
+-                await import('../web-video-support/hls-list-ahead');
+-            const asked: string[] = [];
+-            class UsualLoader {
+-                load = ({ url }: { url: string }) => asked.push(url);
+-                destroy = () => undefined;
+-            }
+-            jest.replaceProperty(MockHls, 'DefaultConfig', {
+-                loader: UsualLoader,
+-                manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
+-            } as never);
+-            const next = other('second');
+-            const press = () => {
+-                TestBed.inject(HlsListAhead).ask(next.url);
+-                return asked.splice(0);
+-            };
+-
+-            expect(press()).toEqual([]);
+-            watch();
+-            expect(press()).toEqual([next.url]);
+-
+-            watch(next);
+-            const { pLoader } = hlsInstances[1].config as {
+-                pLoader: new (config: object) => UsualLoader;
+-            };
+-            new pLoader(MockHls.DefaultConfig).load(next);
+-            expect(asked).toEqual([]);
+-
+-            close();
+-            expect(press()).toEqual([]);
+-        });
+     });
+ 
+     describe('the first piece of a channel', () => {
+@@ -582,7 +548,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+             const firstPiece = {
+                 progressive: true,
+                 startOnSegmentBoundary: true,
+-                startFragPrefetch: true,
+             };
+             expect(hls.config).toMatchObject(firstPiece);
+ 
+@@ -593,7 +558,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+             hls.emit(MockHls.Events.FRAG_LOADED, loaded(4));
+             expect(hls.config).toMatchObject({
+                 progressive: false,
+-                startFragPrefetch: false,
+                 loader: MockHls.DefaultConfig.loader,
+             });
+         });
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 330262c0..2612de0b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -41,7 +41,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
+ import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
+ import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
+ import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+-import { HlsListAhead } from '../web-video-support/hls-list-ahead';
+ import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import {
+@@ -184,8 +183,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** hls.js, back after a fatal error (H26-5-1). */
+     private readonly hls = new HtmlVideoHls(
+         this.engineConfig,
+-        inject(HlsWorkerHandover),
+-        inject(HlsListAhead)
++        inject(HlsWorkerHandover)
+     );
+     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
+     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts b/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
+index 1f1f1c94..1262ea9f 100644
+--- a/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts
+@@ -48,11 +48,6 @@ export class ControlsTopChrome {
+             : null
+     );
+ 
+-    /** Its number, when the host tells it. */
+-    readonly previousChannelId = computed(
+-        () => this.channelRecall?.previousId?.() ?? null
+-    );
+-
+     /** The programme on air the corner replays from its start (idea 17). */
+     readonly startOverTitle = computed(() =>
+         this.deps.showControls() && this.deps.state().isLive
+diff --git a/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts b/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts
+index ce181c7c..c41f350c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-channel-recall.ts
+@@ -16,11 +16,6 @@ export interface PlayerChannelRecallHost {
+      * while there is none.
+      */
+     readonly previousName: Signal<string | null>;
+-    /**
+-     * Its number, written on the button for a host that asks its list as the
+-     * button goes down (5-CHAINE-PRECEDENTE-DES-L-APPUI-F5).
+-     */
+-    readonly previousId?: Signal<number | null>;
+     /**
+      * Tunes it. The channel left becomes the previous one, so a second press
+      * comes back.
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts b/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
+index 612a6451..f5ff1257 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts
+@@ -57,9 +57,8 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
+     let fake: ReturnType<typeof createFakeController>;
+     let surface: HTMLElement;
+     const previousName = signal<string | null>('TF1 HD');
+-    const previousId = signal<number | null>(101);
+     const goBack = jest.fn();
+-    const host: PlayerChannelRecallHost = { previousName, previousId, goBack };
++    const host: PlayerChannelRecallHost = { previousName, goBack };
+ 
+     const query = (testId: string): HTMLElement | null =>
+         fixture.nativeElement.querySelector(`[data-test-id="${testId}"]`);
+@@ -120,9 +119,6 @@ describe('PlayerControlsComponent — the previous channel (idea 34)', () => {
+             corner()?.classList.contains('player-controls__corner--wide')
+         ).toBe(false);
+ 
+-        // What Direct reads as the button goes down (`askListAhead`).
+-        expect(button?.dataset['liveChannel']).toBe('101');
+-
+         button?.click();
+         expect(goBack).toHaveBeenCalledTimes(1);
+ 
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index f42c5096..84db791c 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -100,7 +100,6 @@
+                 type="button"
+                 class="player-controls__button"
+                 data-test-id="player-controls-previous-channel"
+-                [attr.data-live-channel]="topChrome.previousChannelId()"
+                 (click)="topChrome.goBackToPreviousChannel()"
+                 [attr.aria-label]="
+                     'EMBEDDED_MPV.PLAYER.PREVIOUS_CHANNEL' | translate: { name }
+diff --git a/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts b/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
+index 9d67b34f..0dbf32f1 100644
+--- a/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
++++ b/libs/ui/playback/src/lib/web-video-support/hls-live-first-piece.ts
+@@ -21,10 +21,6 @@ export const HLS_LIVE_FIRST_PIECE: Partial<HlsConfig> = {
+     // before the video was open, it starts the channel again where hls.js
+     // would have, not at the place set below.
+     enableInterstitialPlayback: false,
+-    // 5-CHAINE-MORCEAU-SANS-ATTENDRE-LA-VIDEO-F5: a list asked as the button
+-    // went down is there before the video is open, and hls.js would look at it
+-    // again only 100 ms later (25 Dec 2026).
+-    startFragPrefetch: true,
+ };
+ 
+ /**
+@@ -89,7 +85,6 @@ export function showFirstPieceAsItComes(
+         if (frag.type !== 'main' || frag.sn === 'initSegment') return;
+         hls.off(Hls.Events.FRAG_LOADED, usualDownloadAgain);
+         hls.config.progressive = false;
+-        hls.config.startFragPrefetch = false;
+         hls.config.loader = Hls.DefaultConfig.loader;
+     };
+     // The channel started: after a cut, it comes back where it always did.
