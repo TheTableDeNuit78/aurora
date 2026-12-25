@@ -35,6 +35,17 @@ describe('the eager services barrel (R-octets-initiaux)', () => {
         expect(barrel).not.toMatch(/xtream-daily-refresh/);
     });
 
+    // One `export { Name }` there kept that barrel alive in the build, and
+    // every file it cites joined the first load: 127,050 bytes on 24 Dec 2026
+    // (the chosen version of a channel, idea 44).
+    it('the Xtream barrel, read at start too, only re-exports whole files', () => {
+        const xtream = codeOf(
+            '../../../portal/xtream/data-access/src/index.ts'
+        );
+        expect(xtream).toMatch(/export \* from '\.\/lib\/stores'/);
+        expect(xtream).not.toMatch(/export\s*\{/);
+    });
+
     it('the update has its own entry, which leads to the service', () => {
         const paths = JSON.parse(
             readFileSync(

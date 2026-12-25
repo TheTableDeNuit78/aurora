@@ -1,0 +1,53 @@
+diff --git a/libs/portal/xtream/data-access/src/index.ts b/libs/portal/xtream/data-access/src/index.ts
+index 0d4a12b6..1d46d3a8 100644
+--- a/libs/portal/xtream/data-access/src/index.ts
++++ b/libs/portal/xtream/data-access/src/index.ts
+@@ -1,6 +1,3 @@
+-// Read at start (app.config.ts): whole files only, `export *`. One
+-// `export { Name }` here keeps this file in the build, and every file it cites
+-// joins the first load.
+ export * from './lib/account-info/account-info.interface';
+ export * from './lib/account-info/account-connections';
+ export * from './lib/data-sources';
+@@ -17,6 +14,7 @@ export * from './lib/xtream-state';
+ export * from './lib/streaming-platforms.util';
+ export * from './lib/live-twin-channels.util';
+ export * from './lib/live-version-lines.util';
++export { XtreamLiveVersionsService } from './lib/services/xtream-live-versions.service';
+ export type { XtreamLiveLines } from './lib/stores/features/with-selection-live-lines.util';
+ export * from './lib/live-section-titles.util';
+ export * from './lib/merge-duplicates-saved.util';
+diff --git a/libs/portal/xtream/data-access/src/lib/services/index.ts b/libs/portal/xtream/data-access/src/lib/services/index.ts
+index 12974481..39741c59 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/index.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/index.ts
+@@ -4,7 +4,6 @@ export * from './favorites.service';
+ export * from './xtream-api.service';
+ export * from './xtream-full-epg.service';
+ export * from './xtream-hidden-titles.service';
+-export * from './xtream-live-versions.service';
+ export * from './xtream-url.service';
+ export * from './xtream-vod-playback-source';
+ export * from './xtream-xmltv-fallback.service';
+diff --git a/libs/services/src/lib/xtream-open-catalogs.spec.ts b/libs/services/src/lib/xtream-open-catalogs.spec.ts
+index e49c7f4d..98543386 100644
+--- a/libs/services/src/lib/xtream-open-catalogs.spec.ts
++++ b/libs/services/src/lib/xtream-open-catalogs.spec.ts
+@@ -35,17 +35,6 @@ describe('the eager services barrel (R-octets-initiaux)', () => {
+         expect(barrel).not.toMatch(/xtream-daily-refresh/);
+     });
+ 
+-    // One `export { Name }` there kept that barrel alive in the build, and
+-    // every file it cites joined the first load: 127,050 bytes on 24 Dec 2026
+-    // (the chosen version of a channel, idea 44).
+-    it('the Xtream barrel, read at start too, only re-exports whole files', () => {
+-        const xtream = codeOf(
+-            '../../../portal/xtream/data-access/src/index.ts'
+-        );
+-        expect(xtream).toMatch(/export \* from '\.\/lib\/stores'/);
+-        expect(xtream).not.toMatch(/export\s*\{/);
+-    });
+-
+     it('the update has its own entry, which leads to the service', () => {
+         const paths = JSON.parse(
+             readFileSync(
