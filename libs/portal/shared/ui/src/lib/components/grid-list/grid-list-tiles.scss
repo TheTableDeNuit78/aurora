@@ -8,6 +8,7 @@
 // programme on air under it, its pulsing dot and its 3px bar. 46px stay
 // free on the right, where the old star sat: IPTVnator's catch-up badge
 // takes that place.
+@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 @use '../../../../../../../ui/styles/touch-zone';
 
 $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -60,7 +61,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
             background-color 130ms $ease,
             transform 220ms $ease;
 
-        &:hover {
+        &#{at-rest.hover('.mat-mdc-card')} {
             background: var(--app-card-hover-bg, #24242e);
             transform: translateY(-2px);
             box-shadow: none;
@@ -69,7 +70,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         @media (prefers-reduced-motion: reduce) {
             transition: none;
 
-            &:hover {
+            &#{at-rest.hover('.mat-mdc-card')} {
                 transform: none;
             }
         }
@@ -363,7 +364,7 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
         border-bottom-width: 0;
     }
 
-    &:hover {
+    &#{at-rest.hover('.channel-version')} {
         border-color: currentColor;
         color: var(--app-on-surface, #eeeef2);
     }
@@ -401,4 +402,11 @@ $ease: cubic-bezier(0.2, 0.7, 0.3, 1);
     50% {
         opacity: 0.35;
     }
+}
+
+// The list on the move under the mouse (`scrolling-boxes.ts`).
+:host-context(.is-scrolling).grid-list--tiles
+    .grid-list__grid
+    mat-card.grid-card--tile {
+    transition: none;
 }

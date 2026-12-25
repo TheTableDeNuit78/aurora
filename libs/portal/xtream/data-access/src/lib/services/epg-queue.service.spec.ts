@@ -346,7 +346,10 @@ describe('EpgQueueService', () => {
         const enqueue = (guideStreamId?: number, ...before: number[]) =>
             service.enqueue(
                 [
-                    ...before,
+                    ...before.map((streamId) => ({
+                        streamId,
+                        epgChannelId: 'tf1',
+                    })),
                     { streamId: 102, epgChannelId: 'tf1.hd', guideStreamId },
                 ],
                 new Set([...before, 102]),
@@ -465,6 +468,21 @@ describe('EpgQueueService', () => {
             await service.enqueue(entries(6), new Set([5, 6]), credentials);
             await runQueueFor(2000);
             expect(asked().slice(5)).toEqual([6]);
+        });
+
+        // The lock of the cause (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
+        it('asks first for the rows showing nothing, those with a guide to their name ahead', async () => {
+            fallback.getCurrentProgramsBatch.mockResolvedValue({
+                ch1: makeEpgItem('ch1', 'ch1 on PC'),
+                ch2: makeEpgItem('ch2', 'ch2 on PC'),
+            });
+            await service.enqueue(
+                [...entries(1, 2), { streamId: 3 }, ...entries(4)],
+                new Set([1, 2, 3, 4]),
+                credentials
+            );
+            await runQueueFor(3000);
+            expect(asked()).toEqual([4, 3, 1, 2]);
         });
 
         it('keeps the programme of this PC when the provider fails', async () => {
