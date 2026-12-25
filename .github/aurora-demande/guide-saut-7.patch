@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 030e51c..d681c5d 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -270,7 +270,7 @@ export class EpgGuideProgramsService {
+         this.showKnown(rows, range, Date.now());
+         // Their answer is on its way: it replaces this, and is not asked twice.
+         const shown = awaited.filter((id) => this.statusFor(id) === 'loaded');
+-        if (shown.length) this.rows.reading(shown);
++        void shown;
+     }
+ 
+     private loadChunk(

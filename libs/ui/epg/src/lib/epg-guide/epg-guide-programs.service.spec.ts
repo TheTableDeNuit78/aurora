@@ -695,11 +695,11 @@ describe('EpgGuideProgramsService', () => {
             // same; one answered meanwhile keeps its own.
             const finish: Array<() => Promise<void>> = [];
             const readKnownPrograms = jest.fn(
-                () =>
+                (rows: readonly EpgGuideChannel[]) =>
                     new Promise<void>((resolve) =>
                         finish.push(() => {
-                            for (const id of ['e', 'f'])
-                                known.set(id, [programFor(id)]);
+                            for (const { id } of rows)
+                                if (id !== 'g') known.set(id, [programFor(id)]);
                             resolve();
                             return flush();
                         })
@@ -708,37 +708,54 @@ describe('EpgGuideProgramsService', () => {
             Object.assign(source, { readKnownPrograms });
             const answer = { ...programFor('f'), title: 'Answered first' };
             served.set('f', [answer]);
-            channels.set(['e', 'f', 'g', 'h'].map((id) => channel(id)));
+            channels.set([...'efghijk'].map((id) => channel(id)));
             TestBed.flushEffects();
             loadPrograms.mockClear();
-            const onScreen = channels().slice(0, 3);
-            service.ensureLoaded(onScreen);
+            const at = (from: number, to: number) => channels().slice(from, to);
+            service.ensureLoaded(at(0, 3));
             answers.get('f')?.();
             await flush();
             await finish[0]();
-            expect(shown()).toEqual([
+            expect(shown().slice(0, 4)).toEqual([
                 ['loaded', [programFor('e')]],
                 ['loaded', [answer]],
                 ['loading', []],
                 ['idle', []],
             ]);
-            // One more scrolled in: asked for, and nothing else.
-            service.ensureLoaded(channels());
-            expect(loadPrograms).toHaveBeenCalledTimes(4);
-            expect(readKnownPrograms.mock.calls).toEqual([
-                [onScreen, { fromMs: 1000, toMs: 4000 }],
+
+            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: scrolled, the same.
+            // One reading at a time: the next one is of the rows that came
+            // meanwhile, but for those gone since.
+            service.ensureLoaded(at(0, 4));
+            service.ensureLoaded(at(3, 5));
+            service.ensureLoaded(at(5, 7));
+            expect(readKnownPrograms).toHaveBeenCalledTimes(2);
+            await finish[1]();
+            expect(service.statusFor('h')).toBe('idle');
+            await finish[2]();
+            service.ensureLoaded(at(5, 7));
+            expect(shown().slice(5)).toEqual([
+                ['loaded', [programFor('j')]],
+                ['loaded', [programFor('k')]],
             ]);
+            const day = { fromMs: 1000, toMs: 4000 };
+            expect(readKnownPrograms.mock.calls).toEqual([
+                [at(0, 3), day],
+                [at(3, 4), day],
+                [at(5, 7), day],
+            ]);
+            expect(loadPrograms).toHaveBeenCalledTimes(7);
 
             // Another day, and one more before the first is read: that one
             // is never shown there.
             known.clear();
-            for (const day of [4000, 7000]) {
-                service.setWindow(day, day + 3000);
+            for (const fromMs of [4000, 7000]) {
+                service.setWindow(fromMs, fromMs + 3000);
                 service.ensureLoaded(channels());
             }
-            await finish[1]();
+            await finish[3]();
             expect(service.statusFor('e')).toBe('loading');
-            await finish[2]();
+            await finish[4]();
             expect(service.programsFor('e')).toEqual([programFor('e')]);
         } finally {
             jest.useRealTimers();

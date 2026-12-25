@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 030e51c..ad8b3e0 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -74,7 +74,7 @@ export class EpgGuideProgramsService {
+     /** The guide is closed and kept built: nothing is asked for it. */
+     private isResting = false;
+     private readonly knownReading = new EpgGuideKnownReading(
+-        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading'
++        (id) => this.statusFor(id) !== 'loaded'
+     );
+     /** Last channel reference seen by the constructor effect (see below). */
+     private seenChannels: readonly EpgGuideChannel[] | null = null;

@@ -229,6 +229,20 @@ describe('XtreamGuideScheduleCache', () => {
 
         await scan();
         expect(asked.filter((id) => id % 2 === 0)).toEqual([]);
+
+        // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: as many foreseen, the
+        // guide scrolled through every channel; one read again is recent.
+        const foresee = (id: number) =>
+            cache.foresee([String(id)], new Map([[String(id), id]]), true);
+        const last = (...ids: number[]) =>
+            ids.map((id) => cache.last(String(id)));
+        for (let id = 1000; id < 1300; id++) foresee(id);
+        expect(last(1043, 1044)).toEqual([undefined, 1044]);
+        foresee(1044);
+        foresee(1300);
+        expect(last(1044, 1045)).toEqual([1044, undefined]);
+        cache.keepLast(64);
+        expect(last(1237, 1238, 1044)).toEqual([undefined, 1238, 1044]);
     });
 
     it('serves again only what comes from the same account, guides and catalogue, and the last 64 once Direct is closed', async () => {

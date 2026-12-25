@@ -1,38 +1,223 @@
 {
- "source": "0697c178b1f2aa7da0e8ad2e729bd7f52a982d8a",
+ "source": "32e319221c271e424169416464c58b1b95ab35c4",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "guide-ferme-mesure.json"
+  "guide-saut.json",
+  "ecrans.json"
  ],
- "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
+ "base": "df937e6cf59685ae0c97a5350f094971b3846ba6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-ferme-a.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 1,
-   "images": [
-    "guide.png"
-   ]
+   "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/f5-guide-ferme-b.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "images": [
-    "guide.png"
-   ]
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/channel-entry-identity.util.spec.ts",
+   "libs/playlist/m3u/feature-player/src/lib/epg-guide/m3u-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "guide-saut-1",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "la cause : ce que ce PC sait attend le fournisseur"
+   },
+   {
+    "id": "guide-saut-2",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "la cause, au défilement : les lignes venues pendant une lecture ne sont jamais lues"
+   },
+   {
+    "id": "guide-saut-3",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "une lecture par cran de molette, plusieurs à la fois"
+   },
+   {
+    "id": "guide-saut-4",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "les lignes déjà parties de l’écran, lues pour rien"
+   },
+   {
+    "id": "guide-saut-5",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "les émissions d’un autre jour montrées"
+   },
+   {
+    "id": "guide-saut-6",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "un autre jour attend la lecture de celui d’avant"
+   },
+   {
+    "id": "guide-saut-7",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "chaque ligne demandée deux fois"
+   },
+   {
+    "id": "guide-saut-8",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
+    ],
+    "tombe": "shows at once what the host already read, and reads an old answer again behind",
+    "dit": "la réponse du fournisseur remplacée par celle de ce PC"
+   },
+   {
+    "id": "guide-saut-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "holds 256 schedules, and every channel left empty beside them: a second scan skips those",
+    "dit": "la mémoire qui monte à chaque ligne défilée"
+   },
+   {
+    "id": "guide-saut-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "holds 256 schedules, and every channel left empty beside them: a second scan skips those",
+    "dit": "une ligne relue jetée comme la plus vieille"
+   },
+   {
+    "id": "guide-saut-11",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "holds 256 schedules, and every channel left empty beside them: a second scan skips those",
+    "dit": "Direct quitté, tout ce qui a défilé reste en mémoire"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-known-reading.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts"
+  ]
  }
 }

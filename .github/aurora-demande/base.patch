@@ -1,0 +1,246 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
+index 96a0bdde4..d9d86463f 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts
+@@ -229,20 +229,6 @@ describe('XtreamGuideScheduleCache', () => {
+ 
+         await scan();
+         expect(asked.filter((id) => id % 2 === 0)).toEqual([]);
+-
+-        // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: as many foreseen, the
+-        // guide scrolled through every channel; one read again is recent.
+-        const foresee = (id: number) =>
+-            cache.foresee([String(id)], new Map([[String(id), id]]), true);
+-        const last = (...ids: number[]) =>
+-            ids.map((id) => cache.last(String(id)));
+-        for (let id = 1000; id < 1300; id++) foresee(id);
+-        expect(last(1043, 1044)).toEqual([undefined, 1044]);
+-        foresee(1044);
+-        foresee(1300);
+-        expect(last(1044, 1045)).toEqual([1044, undefined]);
+-        cache.keepLast(64);
+-        expect(last(1237, 1238, 1044)).toEqual([undefined, 1238, 1044]);
+     });
+ 
+     it('serves again only what comes from the same account, guides and catalogue, and the last 64 once Direct is closed', async () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
+index 365acb6fc..bb9c82eb5 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
+@@ -37,10 +37,6 @@ function waitFor<T>(
+     );
+ }
+ 
+-function keepLastOf(kept: Map<string, unknown>, count: number): void {
+-    for (const id of [...kept.keys()].slice(0, -count)) kept.delete(id);
+-}
+-
+ /** The guide can scan an entire portal without retaining every schedule. */
+ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
+     private readonly cached = new Map<
+@@ -79,8 +75,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
+ 
+     /** Forgets all but the last `count` read. */
+     keepLast(count: number): void {
+-        keepLastOf(this.cached, count);
+-        keepLastOf(this.foreseen, count);
++        for (const id of [...this.cached.keys()].slice(0, -count))
++            this.cached.delete(id);
+     }
+ 
+     expiresAt(id: string): number {
+@@ -108,7 +104,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
+      * What these are expected to answer, known otherwise: `last` shows it, and
+      * each is asked all the same. One answered meanwhile keeps its own, even
+      * once it is old. Of the others, nothing foreseen is kept, unless these
+-     * come on top of them: the last ones then, the guide scrolls through all.
++     * come on top of them.
+      */
+     foresee(
+         ids: readonly string[],
+@@ -119,11 +115,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
+         for (const id of ids) {
+             if (this.peek(id) !== undefined) continue;
+             const value = values.get(id) ?? this.foreseen.get(id);
+-            if (value === undefined) continue;
+-            foreseen.delete(id);
+-            foreseen.set(id, value);
++            if (value !== undefined) foreseen.set(id, value);
+         }
+-        keepLastOf(foreseen, CACHED_STREAMS);
+         this.foreseen = foreseen;
+     }
+ 
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
+index 59776f2de..1858cbd29 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts
+@@ -695,11 +695,11 @@ describe('EpgGuideProgramsService', () => {
+             // same; one answered meanwhile keeps its own.
+             const finish: Array<() => Promise<void>> = [];
+             const readKnownPrograms = jest.fn(
+-                (rows: readonly EpgGuideChannel[]) =>
++                () =>
+                     new Promise<void>((resolve) =>
+                         finish.push(() => {
+-                            for (const { id } of rows)
+-                                if (id !== 'g') known.set(id, [programFor(id)]);
++                            for (const id of ['e', 'f'])
++                                known.set(id, [programFor(id)]);
+                             resolve();
+                             return flush();
+                         })
+@@ -708,54 +708,37 @@ describe('EpgGuideProgramsService', () => {
+             Object.assign(source, { readKnownPrograms });
+             const answer = { ...programFor('f'), title: 'Answered first' };
+             served.set('f', [answer]);
+-            channels.set([...'efghijk'].map((id) => channel(id)));
++            channels.set(['e', 'f', 'g', 'h'].map((id) => channel(id)));
+             TestBed.flushEffects();
+             loadPrograms.mockClear();
+-            const at = (from: number, to: number) => channels().slice(from, to);
+-            service.ensureLoaded(at(0, 3));
++            const onScreen = channels().slice(0, 3);
++            service.ensureLoaded(onScreen);
+             answers.get('f')?.();
+             await flush();
+             await finish[0]();
+-            expect(shown().slice(0, 4)).toEqual([
++            expect(shown()).toEqual([
+                 ['loaded', [programFor('e')]],
+                 ['loaded', [answer]],
+                 ['loading', []],
+                 ['idle', []],
+             ]);
+-
+-            // 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5: scrolled, the same.
+-            // One reading at a time: the next one is of the rows that came
+-            // meanwhile, but for those gone since.
+-            service.ensureLoaded(at(0, 4));
+-            service.ensureLoaded(at(3, 5));
+-            service.ensureLoaded(at(5, 7));
+-            expect(readKnownPrograms).toHaveBeenCalledTimes(2);
+-            await finish[1]();
+-            expect(service.statusFor('h')).toBe('idle');
+-            await finish[2]();
+-            service.ensureLoaded(at(5, 7));
+-            expect(shown().slice(5)).toEqual([
+-                ['loaded', [programFor('j')]],
+-                ['loaded', [programFor('k')]],
+-            ]);
+-            const day = { fromMs: 1000, toMs: 4000 };
++            // One more scrolled in: asked for, and nothing else.
++            service.ensureLoaded(channels());
++            expect(loadPrograms).toHaveBeenCalledTimes(4);
+             expect(readKnownPrograms.mock.calls).toEqual([
+-                [at(0, 3), day],
+-                [at(3, 4), day],
+-                [at(5, 7), day],
++                [onScreen, { fromMs: 1000, toMs: 4000 }],
+             ]);
+-            expect(loadPrograms).toHaveBeenCalledTimes(7);
+ 
+             // Another day, and one more before the first is read: that one
+             // is never shown there.
+             known.clear();
+-            for (const fromMs of [4000, 7000]) {
+-                service.setWindow(fromMs, fromMs + 3000);
++            for (const day of [4000, 7000]) {
++                service.setWindow(day, day + 3000);
+                 service.ensureLoaded(channels());
+             }
+-            await finish[3]();
++            await finish[1]();
+             expect(service.statusFor('e')).toBe('loading');
+-            await finish[4]();
++            await finish[2]();
+             expect(service.programsFor('e')).toEqual([programFor('e')]);
+         } finally {
+             jest.useRealTimers();
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+index 030e51c39..a38d2ba8b 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts
+@@ -15,7 +15,6 @@ import {
+     type CoverageCheck,
+     type CoverageScan,
+ } from './epg-guide-coverage-refresh';
+-import { EpgGuideKnownReading } from './epg-guide-known-reading';
+ import {
+     type EpgGuideRowEntry,
+     EpgGuideRows,
+@@ -73,9 +72,8 @@ export class EpgGuideProgramsService {
+     private visibleRows = new Set<string>();
+     /** The guide is closed and kept built: nothing is asked for it. */
+     private isResting = false;
+-    private readonly knownReading = new EpgGuideKnownReading(
+-        (id) => this.visibleRows.has(id) && this.statusFor(id) === 'loading'
+-    );
++    /** Every row was just emptied: another list, another day. */
++    private isNewList = false;
+     /** Last channel reference seen by the constructor effect (see below). */
+     private seenChannels: readonly EpgGuideChannel[] | null = null;
+     private seenRevision: unknown;
+@@ -199,9 +197,11 @@ export class EpgGuideProgramsService {
+             this.rows.isDue(channel, now, !previousRows.has(channel.id));
+         this.showKnown(channels.filter(isDue), range, now);
+         const pending = channels.filter(isDue);
++        const isNewList = this.isNewList;
++        this.isNewList = false;
+         if (!pending.length) return;
+         this.rows.reading(pending.map(({ id }) => id));
+-        this.readKnown(pending, range);
++        if (isNewList) void this.readKnown(pending, range);
+         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
+         for (let start = 0; start < pending.length; start += batchSize) {
+             const chunk = pending.slice(start, start + batchSize);
+@@ -242,27 +242,23 @@ export class EpgGuideProgramsService {
+ 
+     /**
+      * 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5 — what the host has of
+-     * the rows asked for, in one reading ahead of their answers. A source
++     * the rows of a new list, in one reading ahead of their answers. A source
+      * that reads one channel at a time kept those it has waiting behind those
+-     * it asks its provider for.
++     * it asks its provider for. Never while scrolling.
+      */
+-    private readKnown(
+-        channels: readonly EpgGuideChannel[],
+-        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+-    ): void {
+-        const read = this.source.readKnownPrograms?.bind(this.source);
+-        if (!read) return;
+-        void this.knownReading.ask(
+-            channels,
+-            (rows) => read(rows, range),
+-            (rows) => this.showRead(rows, range)
+-        );
+-    }
+-
+-    private showRead(
++    private async readKnown(
+         channels: readonly EpgGuideChannel[],
+         range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
+-    ): void {
++    ): Promise<void> {
++        const isEmpty = ({ id }: EpgGuideChannel) =>
++            this.statusFor(id) !== 'loaded';
++        if (!this.source.readKnownPrograms || !channels.some(isEmpty)) return;
++        try {
++            await this.source.readKnownPrograms(channels, range);
++        } catch {
++            return;
++        }
++        if (this.range !== range) return;
+         const rows = channels.filter(({ id }) => this.visibleRows.has(id));
+         const awaited = rows
+             .map(({ id }) => id)
+@@ -442,7 +438,7 @@ export class EpgGuideProgramsService {
+     private invalidate(): void {
+         this.cancelProgramRequests();
+         this.visibleRows.clear();
+-        this.knownReading.reset();
++        this.isNewList = true;
+         this.cancelCoverageRequest();
+         this.coverageStatus.set('idle');
+         this.rows.reset(this.source.channels());
