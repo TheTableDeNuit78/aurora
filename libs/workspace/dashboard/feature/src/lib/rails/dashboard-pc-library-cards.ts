@@ -39,43 +39,39 @@ function lastMoved(title: PcLibraryTitle): number {
           );
 }
 
-/**
- * A card a film, one a series: the last one watched or added first. `poster`
- * is asked for a card of the row alone, and only without a picture beside its
- * file: a thousand films on the disk ask nothing of TMDB.
- */
-function dashboardPcLibraryCards(
-    files: readonly PcLibraryFile[],
-    poster: (title: PcLibraryTmdbTitle) => string | null
-): DashboardRailCard[] {
+/** A film or a series each: the last one watched or added first. */
+function lastMovedTitles(files: readonly PcLibraryFile[]): PcLibraryTitle[] {
     const { films, series } = pcLibraryTitles(files);
     return [...films, ...series]
         .map((title) => ({ at: lastMoved(title), title }))
         .sort((a, b) => b.at - a.at)
         .slice(0, RAIL_ITEM_LIMIT)
-        .map(({ title }) => ({
-            id: `pc-library:${title.key}`,
-            title: title.title,
-            imageUrl:
-                title.posterUrl ??
-                poster({
-                    kind: title.kind,
-                    key: title.key,
-                    title: title.title,
-                    year: title.year,
-                    tmdbId: title.tmdbId,
-                }) ??
-                undefined,
-            icon: title.kind === 'film' ? 'movie' : 'tv',
-            contentType: title.kind === 'film' ? 'movie' : 'series',
-            link: [...PC_LIBRARY_LINK, title.key],
-            watchProgress:
-                title.kind === 'film' && startedAt(title.file)
-                    ? getPortalPlaybackProgressPercent(
-                          pcLibraryPosition(title.file.place)
-                      )
-                    : null,
-        }));
+        .map(({ title }) => title);
+}
+
+/** `poster` is asked only without a picture beside the film's file. */
+function pcLibraryCard(
+    title: PcLibraryTitle,
+    poster: (title: PcLibraryTmdbTitle) => string | null
+): DashboardRailCard {
+    const { key, kind, tmdbId, year } = title;
+    return {
+        id: `pc-library:${key}`,
+        title: title.title,
+        imageUrl:
+            title.posterUrl ??
+            poster({ kind, key, title: title.title, year, tmdbId }) ??
+            undefined,
+        icon: kind === 'film' ? 'movie' : 'tv',
+        contentType: kind === 'film' ? 'movie' : 'series',
+        link: [...PC_LIBRARY_LINK, key],
+        watchProgress:
+            title.kind === 'film' && startedAt(title.file)
+                ? getPortalPlaybackProgressPercent(
+                      pcLibraryPosition(title.file.place)
+                  )
+                : null,
+    };
 }
 
 /**
@@ -99,12 +95,13 @@ export function injectPcLibraryCards(): Signal<DashboardRailCard[]> {
         },
         onChecked: phone.onChecked,
     });
+    // The whole disk is sorted once a list, not at each poster that comes.
+    const titles = computed(() =>
+        there() ? lastMovedTitles(library.contents()?.files ?? []) : []
+    );
     return computed(() =>
-        there()
-            ? dashboardPcLibraryCards(
-                  library.contents()?.files ?? [],
-                  (title) => tmdb.poster(title)
-              )
-            : []
+        titles().map((title) =>
+            pcLibraryCard(title, (asked) => tmdb.poster(asked))
+        )
     );
 }

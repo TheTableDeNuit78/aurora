@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { TmdbCacheService } from '../tmdb/tmdb-cache.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
+import { pcLibraryTitleForms } from './pc-library-title-forms';
 import {
     type PcLibraryTmdb,
     type PcLibraryTmdbEpisodes,
@@ -70,6 +71,17 @@ export class PcLibraryTmdbService {
         return this.page(title, false)?.shown.posterUrl ?? null;
     }
 
+    /**
+     * Whether the title's page has had no answer yet: its sheet keeps the
+     * place of what is coming.
+     */
+    waiting(title: PcLibraryTmdbTitle): boolean {
+        this.answers();
+        return (
+            this.tmdb.isEnabled() && !this.pages.has(this.idOf(pageOf(title)))
+        );
+    }
+
     /** For a sheet: the title's page, then its episodes, season by season. */
     detail(title: PcLibraryTmdbTitle): Signal<PcLibraryTmdb | null> {
         return computed(() => {
@@ -100,19 +112,18 @@ export class PcLibraryTmdbService {
         urgent: boolean
     ): PcLibraryTmdbPage | null {
         const { kind, title: name, year, tmdbId } = title;
-        // Not its key: two files of one film are one question.
-        return this.read(
-            this.pages,
-            [kind, name, year, tmdbId],
-            urgent,
-            async () => {
-                const query = { tmdbId, title: name, year };
-                const details = await (kind === 'film'
+        return this.read(this.pages, pageOf(title), urgent, async () => {
+            const ask = (query: Omit<PcLibraryTmdbTitle, 'key' | 'kind'>) =>
+                kind === 'film'
                     ? this.tmdb.enrichMovie(query)
-                    : this.tmdb.enrichTv(query));
-                return details && pcLibraryTmdbPage(kind, details);
+                    : this.tmdb.enrichTv(query);
+            let details = await ask({ tmdbId, title: name, year });
+            for (const form of pcLibraryTitleForms(name, year)) {
+                if (details) break;
+                details = await ask({ title: form, year });
             }
-        );
+            return details && pcLibraryTmdbPage(kind, details);
+        });
     }
 
     private episodes(
@@ -125,6 +136,12 @@ export class PcLibraryTmdbService {
         });
     }
 
+    /** « Vider le cache TMDB » and another language start anew. */
+    private idOf(what: readonly unknown[]): string {
+        const language = this.tmdb.language();
+        return JSON.stringify([this.cache.clears(), language, ...what]);
+    }
+
     /** What is known of it, asked behind when nothing is. */
     private read<T>(
         kept: Map<string, Kept<T>>,
@@ -134,9 +151,7 @@ export class PcLibraryTmdbService {
     ): T | null {
         this.answers();
         if (!this.tmdb.isEnabled()) return null;
-        const language = this.tmdb.language();
-        // « Vider le cache TMDB » and another language start anew.
-        const id = JSON.stringify([this.cache.clears(), language, ...what]);
+        const id = this.idOf(what);
         const known = kept.get(id);
         if (known?.value) return known.value;
         if (!known || Date.now() - known.at >= MISS_KEPT_MS) {
@@ -168,6 +183,16 @@ export class PcLibraryTmdbService {
         forget(this.seasons);
         this.tell();
     }
+}
+
+/** Not its key: two files of one film are one question. */
+function pageOf({
+    kind,
+    title,
+    tmdbId,
+    year,
+}: PcLibraryTmdbTitle): readonly unknown[] {
+    return [kind, title, year, tmdbId];
 }
 
 /**

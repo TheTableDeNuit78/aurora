@@ -1,0 +1,12 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-phone.ts b/libs/services/src/lib/pc-library/pc-library-phone.ts
+--- a/libs/services/src/lib/pc-library/pc-library-phone.ts
++++ b/libs/services/src/lib/pc-library/pc-library-phone.ts
+@@ -43,7 +43,7 @@
+             return opened?.path ? this.address(opened.path) : null;
+         },
+         pcLibrarySavePlace: async (id, place) => {
+-            await this.ask((http) => http.post(this.url(id, 'place'), place));
++            await this.ask((http) => http.post(this.url(id, 'open'), place));
+         },
+         // The PC calls no phone: asked again while its disk is being read.
+         onPcLibraryChanged: (callback) => {

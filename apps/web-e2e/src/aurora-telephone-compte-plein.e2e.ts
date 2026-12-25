@@ -689,7 +689,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         browser,
         request,
     }, testInfo) => {
-        test.setTimeout(90_000);
+        test.setTimeout(120_000);
         const { fiche, flux } = await premierFilm(request);
         const [categoryId, xtreamId] = fiche.split('/').slice(-2).map(Number);
         const clip = makeSoundClip();
@@ -714,8 +714,9 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
             films: [] as object[],
             enRoute: [] as object[],
             demandes: [] as object[],
-            /** « Mes fichiers » : ce que ses disques ont. */
+            /** « Mes fichiers » : ce que ses disques ont, où un film est laissé. */
             disque: [] as object[],
+            places: [] as { positionSeconds: number }[],
         };
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${duPc}`, (route) =>
             route.fulfill({ json: lePc.films })
@@ -784,6 +785,21 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         );
         await page.route(`${AURORA_STORAGE_BACKEND_URL}${film}`, (route) =>
             fulfillBytes(route, clip)
+        );
+        const duDisque = film.replace('AbCd', 'DuDi');
+        await page.route(`${AURORA_STORAGE_BACKEND_URL}${duDisque}`, (route) =>
+            fulfillBytes(route, clip)
+        );
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}/dune/open`,
+            (route) => route.fulfill({ json: { path: duDisque } })
+        );
+        await page.route(
+            `${AURORA_STORAGE_BACKEND_URL}${mesFichiers}/dune/place`,
+            (route) => {
+                lePc.places.push(route.request().postDataJSON());
+                return route.fulfill({ json: null });
+            }
         );
         try {
             await joindreLePc(page);
@@ -885,7 +901,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                     title: 'Dune',
                     year: 2021,
                     posterUrl: jaquette,
-                    place: { at: 2, durationSeconds: 100, positionSeconds: 40 },
+                    place: { at: 2, durationSeconds: 30, positionSeconds: 12 },
                 },
                 {
                     ...unFichier,
@@ -931,16 +947,43 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
 
             await page.locator('[data-testid="vod-primary-action"]').tap();
             const video = page.locator('app-web-player-view video');
-            await expect
-                .poll(
-                    () =>
-                        video.evaluate((v: HTMLVideoElement) =>
-                            v.currentTime > 1 ? v.currentSrc : ''
-                        ),
-                    { timeout: 20_000 }
-                )
-                .toBe(`${AURORA_STORAGE_BACKEND_URL}${film}`);
+            /** Ce film du PC joue, cette seconde passée. */
+            const joue = (lequel: string, seconde: number) =>
+                expect
+                    .poll(
+                        () =>
+                            video.evaluate(
+                                (v: HTMLVideoElement, apres) =>
+                                    v.currentTime > apres ? v.currentSrc : '',
+                                seconde
+                            ),
+                        { timeout: 20_000 }
+                    )
+                    .toBe(`${AURORA_STORAGE_BACKEND_URL}${lequel}`);
+            await joue(film, 1);
             await expect(feuille(page)).toHaveCount(0);
+
+            await test.step('un film du disque : « Reprendre » le lit au PC, où il en était, et sa place y retourne', async () => {
+                await page.goto('/');
+                await surSesDisques
+                    .getByRole('link', { name: 'Tout voir' })
+                    .tap({ timeout: 30_000 });
+                const liste = page.locator('[data-test-id="downloads-files"]');
+                await expect(liste).toContainText('Dune');
+                await image('mes-fichiers-liste.png');
+                await page.goBack();
+                await dune.tap({ timeout: 30_000 });
+                await expect(page).toHaveURL(/\/downloads\/files\/dune$/);
+                const lire = page.locator('[data-testid="pc-library-play"]');
+                await expect(lire).toContainText('Reprendre');
+                await image('mes-fichiers-fiche.png');
+                await lire.tap();
+                await joue(duDisque, 12);
+                await expect
+                    .poll(() => lePc.places.at(-1)?.positionSeconds ?? 0)
+                    .toBeGreaterThanOrEqual(12);
+                await expect(feuille(page)).toHaveCount(0);
+            });
             expect(auFournisseur).toEqual([]);
         } finally {
             await page.context().close();

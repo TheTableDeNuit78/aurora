@@ -69,3 +69,17 @@ export interface PcLibraryBridge {
     ) => Promise<void>;
     onPcLibraryChanged?: (callback: () => void) => () => void;
 }
+
+const LOCAL_FILE = 'pc-file:';
+
+/** A file of « Mes fichiers » as the player's `localFile`: never its path. */
+export function pcLibraryLocalFile(id: string): string {
+    return LOCAL_FILE + id;
+}
+
+/** Its `id`; `null` for any other `localFile` (a download's path). */
+export function pcLibraryFileId(localFile: string | undefined): string | null {
+    return localFile?.startsWith(LOCAL_FILE)
+        ? localFile.slice(LOCAL_FILE.length)
+        : null;
+}

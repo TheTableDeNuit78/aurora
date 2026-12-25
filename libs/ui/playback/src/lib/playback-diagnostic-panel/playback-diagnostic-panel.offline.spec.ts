@@ -18,6 +18,7 @@ import {
     type DownloadItem,
     type StreamProbeAnswer,
 } from '@iptvnator/services';
+import { PcLibraryService } from '@iptvnator/services/pc-library';
 import { PlaybackDiagnosticPanelComponent } from './playback-diagnostic-panel.component';
 
 /**
@@ -167,6 +168,24 @@ describe('PlaybackDiagnosticPanelComponent offline (4-27)', () => {
         expect(shown('playback-copy-url')).toBeNull();
         shown('playback-open-outside')?.click();
         expect(downloads.playDownload).toHaveBeenCalledWith('C:/Films/7.mkv');
+
+        // « Mes fichiers »: the page knows its number alone.
+        const openOutside = jest
+            .spyOn(TestBed.inject(PcLibraryService), 'openOutside')
+            .mockResolvedValue(true);
+        fixture.componentRef.setInput('playback', {
+            ...PLAYBACK,
+            localFile: 'pc-file:dune',
+        });
+        fixture.detectChanges();
+        expect(shown('playback-copy-url')).toBeNull();
+        shown('playback-open-outside')?.click();
+        expect(openOutside).toHaveBeenCalledWith('dune');
+        expect(downloads.playDownload).toHaveBeenCalledTimes(1);
+        fixture.componentRef.setInput('playback', {
+            ...PLAYBACK,
+            localFile: 'C:/Films/7.mkv',
+        });
 
         // Idea 131: half of it is there, Windows would read it no better.
         downloads.downloads.set([

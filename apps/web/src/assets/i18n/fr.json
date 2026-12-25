@@ -1854,8 +1854,24 @@
             "LABEL": "Vue des téléchargements",
             "ACTIVE": "En cours",
             "DISK": "Sur le disque",
+            "FILES": "Mes fichiers",
             "ACTIVE_EMPTY": "Rien en cours. Tes fichiers téléchargés sont dans l’onglet Sur le disque.",
             "OPEN_DISK": "Voir ce qui est sur le disque"
+        },
+        "PC_FILES": {
+            "ADD_FOLDER": "Ajouter un dossier",
+            "FOLDERS_LABEL": "Tes dossiers",
+            "FOLDER_MISSING": "introuvable (disque débranché ?)",
+            "REMOVE_FOLDER": "Ôter {{path}} de la liste",
+            "REMOVE_FOLDER_HINT": "Ôter de la liste : rien n’est effacé de ton disque",
+            "EMPTY_TITLE": "Les films et séries déjà sur ton PC",
+            "EMPTY_BODY": "Choisis un dossier : Aurora y trouve tes films et tes séries, et retient où tu en es. Elle ne change aucun fichier.",
+            "READING": "Aurora lit tes dossiers…",
+            "NOTHING": "Aucun film ni aucune série dans tes dossiers.",
+            "ALL_MISSING": "Tes dossiers sont introuvables. Rebranche ton disque, puis touche « Rescanner ».",
+            "FAILED": "Aurora n’a pas pu lire tes dossiers.",
+            "PHONE_EMPTY": "Rien à regarder ici pour l’instant. Sur ton PC, ouvre Téléchargements, « Mes fichiers », et ajoute un dossier.",
+            "SEEN_SERIES": "Tu as vu cette série"
         },
         "OFFLINE": "Hors ligne",
         "ON_PC": "Sur ton PC",
@@ -2065,6 +2081,16 @@
         "OPEN_EPISODES": "Ouvrir les épisodes téléchargés",
         "SEASON": "Saison {{season}}",
         "SEASON_RANGE": "Saisons {{first}}–{{last}}",
+        "PC_FILE_SHEET": {
+            "BACK": "Retour à Mes fichiers",
+            "ON_DISK": "Sur ton disque",
+            "WINDOWS_ONLY": "S’ouvre dans Windows",
+            "WINDOWS_ONLY_HINT": "Le lecteur d’Aurora ne lit pas ce format.",
+            "WATCHED": "Vu",
+            "NOT_FOUND_TITLE": "Fichier introuvable",
+            "NOT_FOUND_BODY": "Il n’est plus sur ton disque, ou son disque est débranché.",
+            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier."
+        },
         "OFFLINE_DETAIL": {
             "AVAILABLE": "Disponible hors ligne",
             "PLAY": "Lire hors ligne",

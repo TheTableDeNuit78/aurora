@@ -6,28 +6,7 @@ import {
     type PcLibraryPlace,
 } from '@iptvnator/shared/interfaces';
 import type { KeptJson } from './kept-json';
-
-/** A file as the reading of the disk gives it, its place on it included. */
-export interface FileOnDisk {
-    readonly id: string;
-    readonly path: string;
-    readonly kind: 'film' | 'episode';
-    readonly title: string;
-    readonly year?: number;
-    readonly seriesTitle?: string;
-    readonly season?: number;
-    readonly episode?: number;
-    readonly tmdbId?: number;
-    readonly sizeBytes: number;
-    readonly modifiedAt: number;
-    readonly posterPath?: string;
-}
-
-export interface DiskReading {
-    readonly files: readonly FileOnDisk[];
-    /** Unplugged, or gone: what they held is not known to be lost. */
-    readonly missingRoots: readonly string[];
-}
+import type { DiskReading, FileOnDisk } from './pc-library-scan';
 
 export type KeptPlaces = Readonly<Record<string, PcLibraryPlace>>;
 

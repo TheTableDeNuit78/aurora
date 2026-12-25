@@ -234,8 +234,15 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
         expect(load).toHaveBeenCalledTimes(1);
         expect(row()).toEqual([]);
 
+        /** Its date, read each time the disk is sorted. */
+        const sorted = jest.fn(() => 10);
         holds(
-            file('Alien', 10, { posterUrl: 'http://192.168.1.20/alien' }),
+            {
+                ...file('Alien', 0, { posterUrl: 'http://192.168.1.20/alien' }),
+                get modifiedAt() {
+                    return sorted();
+                },
+            },
             // Watched to its end: it does not come back to the front.
             file('Brazil', 5, left(90, 99)),
             file('Dune', 1, { ...left(40, 50), year: 2021, tmdbId: 438631 }),
@@ -298,6 +305,7 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
             year: 2021,
             tmdbId: 438631,
         });
+        sorted.mockClear();
         found.set('https://image.tmdb.org/t/p/w500/dune.jpg');
         expect(row().map(({ imageUrl }) => imageUrl)).toEqual([
             'https://image.tmdb.org/t/p/w500/dune.jpg',
@@ -305,6 +313,8 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
             'http://192.168.1.20/alien',
             undefined,
         ]);
+        // A poster that comes does not sort the disk again.
+        expect(sorted).not.toHaveBeenCalled();
 
         poster.mockClear();
         holds(...Array.from({ length: 30 }, (_, i) => file(`F${i}`, i)));

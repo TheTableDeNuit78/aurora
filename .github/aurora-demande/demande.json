@@ -1,12 +1,11 @@
 {
- "source": "a5bf453240087fb2100b73b7b9bb8116605ce69e",
+ "source": "6d3e5b7e9f33bf6d6b671dcd6603f8ba6fe8ed10",
  "lots": [
   "commit",
-  "lot.json",
-  "fausses.cjs",
-  "e2e.json"
+  "lot-pile.json",
+  "e2e-pile.json"
  ],
- "base": "5bc741965c0f4db0887a457ae55955f59b4f904d",
+ "base": "09902ddb3e16e6246d3dc79f733ce01f01c1acbb",
  "copie": null,
  "verts": [
   {
@@ -15,7 +14,18 @@
    "telephone": false,
    "images": [
     "mes-fichiers-accueil.png",
-    "sur-ton-pc-accueil.png"
+    "mes-fichiers-liste.png",
+    "mes-fichiers-fiche.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "telechargements-deux-onglets.png",
+    "mes-fichiers-vide.png",
+    "mes-fichiers.png"
    ]
   }
  ],
@@ -28,228 +38,51 @@
    "nom": "sa rangée à l’Accueil, sa puce sur la fiche",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-    "de": 905,
-    "a": 908
+    "de": 921,
+    "a": 924
+   }
+  },
+  {
+   "id": "place-pas-renvoyee-au-pc",
+   "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "sa rangée à l’Accueil, sa puce sur la fiche",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
+    "de": 982,
+    "a": 985
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/download-relocate.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.probe.spec.ts",
    "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
    "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
    "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
+   "apps/electron-backend/src/app/services/pc-library/pc-library-names.spec.ts",
+   "apps/electron-backend/src/app/services/pc-library/pc-library-scan.spec.ts",
    "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "apps/web-backend/src/app/audio-relay/hosted-audio-relay-router.spec.ts",
-   "apps/web-backend/src/app/audio-relay/hosted-stream-probe-router.spec.ts",
+   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
    "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts",
+   "apps/web/src/app/app.routes.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-playback.service.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/util/src/lib/pc-library-titles.spec.ts",
    "libs/services/src/lib/pc-films.service.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts",
    "libs/services/src/lib/pc-library/pc-library.service.spec.ts",
+   "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.offline.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
    "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
+   "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "mes-fichiers-tel-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts"
-    ],
-    "tombe": "tells its phone of no download when they cannot be read",
-    "dit": "un disque débranché fait taire le PC au lieu de répondre"
-   },
-   {
-    "id": "mes-fichiers-tel-2",
-    "specs": [
-     "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts"
-    ],
-    "tombe": "its pictures, a thousand of them without looking through the others",
-    "dit": "les adresses se cherchent une à une"
-   },
-   {
-    "id": "mes-fichiers-tel-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts"
-    ],
-    "tombe": "its pictures, a thousand of them without looking through the others",
-    "dit": "une jaquette part sans dire que c’est une image"
-   },
-   {
-    "id": "mes-fichiers-tel-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
-    ],
-    "tombe": "gives its phone the films our player reads, without their place on the disk",
-    "dit": "le PC ouvre un .avi au téléphone"
-   },
-   {
-    "id": "mes-fichiers-tel-5",
-    "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
-    ],
-    "tombe": "has the disk read for a phone that comes, not at each question of one that stays",
-    "dit": "l’Accueil ouvert fait relire les disques toutes les 15 s"
-   },
-   {
-    "id": "mes-fichiers-tel-6",
-    "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
-    ],
-    "tombe": "has the disk read for a phone that comes, not at each question of one that stays",
-    "dit": "un téléphone qui revient ne fait rien relire"
-   },
-   {
-    "id": "mes-fichiers-tel-7",
-    "specs": [
-     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
-    ],
-    "tombe": "gives the films of its disks, read, jumped in and left as its downloads",
-    "dit": "la liste se donne sans le code d’accès"
-   },
-   {
-    "id": "mes-fichiers-tel-8",
-    "specs": [
-     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
-    ],
-    "tombe": "gives the films of its disks, read, jumped in and left as its downloads",
-    "dit": "une clé devinée donne la jaquette"
-   },
-   {
-    "id": "mes-fichiers-tel-9",
-    "specs": [
-     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
-    ],
-    "tombe": "gives the films of its disks, read, jumped in and left as its downloads",
-    "dit": "une adresse d’ailleurs passe pour une jaquette du PC"
-   },
-   {
-    "id": "mes-fichiers-tel-10",
-    "specs": [
-     "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts"
-    ],
-    "tombe": "gives the films of its disks, read, jumped in and left as its downloads",
-    "dit": "la jaquette se redemande à chaque écran"
-   },
-   {
-    "id": "mes-fichiers-tel-11",
-    "specs": [
-     "libs/services/src/lib/pc-films.service.spec.ts"
-    ],
-    "tombe": "lists, opens and keeps the place of a film by its number",
-    "dit": "le pont se juge sur l’adresse sans chemin (le défaut du 25 déc., 17:06)"
-   },
-   {
-    "id": "mes-fichiers-tel-12",
-    "specs": [
-     "libs/services/src/lib/pc-films.service.spec.ts"
-    ],
-    "tombe": "lists, opens and keeps the place of a film by its number",
-    "dit": "un film parti s’ouvre quand même, sur rien"
-   },
-   {
-    "id": "mes-fichiers-tel-13",
-    "specs": [
-     "libs/services/src/lib/pc-films.service.spec.ts"
-    ],
-    "tombe": "lists, opens and keeps the place of a film by its number",
-    "dit": "un numéro avec une espace part tel quel"
-   },
-   {
-    "id": "mes-fichiers-tel-14",
-    "specs": [
-     "libs/services/src/lib/pc-films.service.spec.ts"
-    ],
-    "tombe": "asks again by itself while the PC reads its disk",
-    "dit": "le téléphone ne redemande pas pendant que le PC lit"
-   },
-   {
-    "id": "mes-fichiers-tel-15",
-    "specs": [
-     "libs/services/src/lib/pc-films.service.spec.ts"
-    ],
-    "tombe": "lists, opens and keeps the place of a film by its number",
-    "dit": "les dossiers du PC sortent"
-   },
-   {
-    "id": "mes-fichiers-tel-16",
-    "specs": [
-     "libs/services/src/lib/pc-films.service.spec.ts"
-    ],
-    "tombe": "lists, opens and keeps the place of a film by its number",
-    "dit": "un .avi part au téléphone"
-   },
-   {
-    "id": "mes-fichiers-tel-17",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
-    ],
-    "tombe": "shows a card a film and one a series, the last watched or added first",
-    "dit": "tout le disque dans la rangée"
-   },
-   {
-    "id": "mes-fichiers-tel-18",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
-    ],
-    "tombe": "shows a card a film and one a series, the last watched or added first",
-    "dit": "TMDB passe devant la jaquette du disque"
-   },
-   {
-    "id": "mes-fichiers-tel-19",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
-    ],
-    "tombe": "shows a card a film and one a series, the last watched or added first",
-    "dit": "un film fini remonte en tête"
-   },
-   {
-    "id": "mes-fichiers-tel-20",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
-    ],
-    "tombe": "goes when the PC stops answering, and comes back with it",
-    "dit": "la rangée reste quand le PC s’éteint"
-   },
-   {
-    "id": "mes-fichiers-tel-21",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
-    ],
-    "tombe": "has no row on the PC, whose Downloads have their tab",
-    "dit": "la rangée paraît aussi sur le PC"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.ts",
-   "apps/electron-backend/src/app/services/local-film/local-film.server.spec.ts",
-   "apps/electron-backend/src/app/services/local-film/local-film.server.ts",
-   "apps/electron-backend/src/app/services/pc-library/hosted-pc-library.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "apps/web-backend/src/app/pc-films/hosted-pc-films.spec.ts",
-   "apps/web-backend/src/app/pc-films/hosted-pc-films.ts",
-   "apps/web-backend/src/app/pc-films/hosted-pc-library.ts",
-   "apps/web-backend/src/app/pc-films/pc-loopback.ts",
-   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/services/src/lib/pc-films.service.spec.ts",
-   "libs/services/src/lib/pc-library/pc-library-phone.ts",
-   "libs/shared/interfaces/src/index.ts",
-   "libs/shared/interfaces/src/lib/aurora-pc-library.ts",
-   "libs/shared/interfaces/src/lib/hosted-server.interface.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-library-cards.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rails-below.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts"
+   "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts"
   ]
  }
 }
