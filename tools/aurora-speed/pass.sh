@@ -43,15 +43,6 @@ ANCIEN=${PASS_ANCIEN:-0}
 mkdir -p "$OUT"
 [ -f "$E" ] || { echo "aucun Aurora.exe dans $3"; exit 2; }
 [ -d "$MAIN/.aurora/profil-copie" ] || { echo "pas de copie du profil ($MAIN/.aurora/profil-copie)"; exit 2; }
-# SPEED_CEILINGS=<the ceilings files the series will be judged on, a,b — or all>, given by run-speed-locks.sh: the third pass is played only when it
-# can still change what a lock says (passes-enough.mjs; window 6, 25 Dec 2026). Not given — a measure that SETS a ceiling — or at the least doubt:
-# it is played. TROIS_PASSAGES=1: always.
-if [ "$N" = 3 ] && [ -n "${SPEED_CEILINGS:-}" ] && [ -z "${TROIS_PASSAGES:-}" ]; then
-    if ASSEZ=$(node "$HERE/passes-enough.mjs" "$OUT" "$SPEED_CEILINGS" "${SANS_ANIMATIONS:-0}" 2>/dev/null) && [ -n "$ASSEZ" ]; then
-        echo "passage 3 : pas joué — $ASSEZ"
-        exit 0
-    fi
-fi
 if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
     echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
 fi
