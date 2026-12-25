@@ -1,180 +1,56 @@
 {
- "source": "ee8a07b21bbf50f7d22bf63b696f375acd2878c0",
+ "source": "2bf5757f8dc6b657b85f82196246cf5776fe6fbb",
  "lots": [
   "commit",
-  "fausses-v3.cjs",
-  "ecran-e2e.json"
+  "xtream-feature.routes.spec.ts",
+  "mesure.json"
  ],
- "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
+ "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 1,
    "images": [
-    "films-vitrine-revenue.png"
+    "premiere-fiche-1.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "vitrine-worker-refuse",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "la règle de sécurité de la page refuse le dessin à part : rien n'est gardé, sans bruit",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 662,
-    "a": 665
-   }
+   "machine": 2,
+   "images": [
+    "premiere-fiche-2.png"
+   ]
   },
   {
-   "id": "vitrine-jumeaux-ecran",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-3.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "nom": "plusieurs titres à la même image se prennent le même dessin : le premier revient sans image",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 687,
-    "a": 691
-   },
+   "machine": 3,
    "images": [
-    "films-vitrine-revenue.png"
+    "premiere-fiche-3.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/premiere-fiche-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "premiere-fiche-4.png"
    ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-store-titles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-rotation-clock.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-second-image.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-styles.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vitrine-copie-1",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la copie gardée n'est pas reprise au retour : tout se redécode"
-   },
-   {
-    "id": "vitrine-copie-2",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la copie faite alors qu'un autre titre attend encore son image"
-   },
-   {
-    "id": "vitrine-copie-3",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la copie prise en cours de visite : le zoom lent repart du début sous ses yeux"
-   },
-   {
-    "id": "vitrine-copie-4",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "le zoom lent oublié : une copie moins nette que son image à la fin du zoom"
-   },
-   {
-    "id": "vitrine-copie-5",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "la plus vieille copie jamais lâchée : la mémoire monte à chaque visite"
-   },
-   {
-    "id": "vitrine-copie-6",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "une image refusée est redemandée à chaque visite"
-   },
-   {
-    "id": "vitrine-copie-7",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "l'image d'un fournisseur demandée une 2e fois à son serveur"
-   },
-   {
-    "id": "vitrine-copie-8",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "deux versions d'un film : le même dessin donné aux deux, un cadre reste vide"
-   },
-   {
-    "id": "vitrine-copie-9",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "shows its first title at once on the image the last visit drew",
-    "dit": "un titre arrivé au-dessus prend le dessin de celui qui est à l'écran"
-   },
-   {
-    "id": "vitrine-copie-10",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "leaves the home page showing its wide images at once, drawing none for later",
-    "dit": "l'Accueil garde aussi ses images, pour rien"
-   },
-   {
-    "id": "vitrine-copie-11",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
-    ],
-    "tombe": "asks TMDB for a wide thumbnail's small rendition",
-    "dit": "la copie retient la page qu'elle quitte"
-   },
-   {
-    "id": "vitrine-copie-12",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
-    ],
-    "tombe": "asks TMDB for a wide thumbnail's small rendition",
-    "dit": "l'image d'origine encore posée à côté de la copie : décodée quand même"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-series-backdrop-fill.e2e.ts",
-   "apps/electron-backend-e2e/src/support/app-database.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.utils.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
