@@ -80,14 +80,37 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
+            # pnpm par corepack, livré avec node (la 8, 25 déc. 2026 ; Hugo #2877) : la version et l'empreinte de « packageManager »
+            # (package.json). Raté, l'action d'avant. Écrit une fois ici, repris par chaque machine Windows (« *pnpm », …).
+            - &pnpm
+              name: Install pnpm
+              id: pnpm
+              continue-on-error: true
+              shell: bash
+              env:
+                  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+              run: corepack enable pnpm && pnpm --version
+
+            - &pnpm-action
+              name: Install pnpm, par son action
+              if: ${{ steps.pnpm.outcome != 'success' }}
               uses: pnpm/action-setup@v6.1.0
 
-            - name: Setup Node.js
+            - &node
+              name: Setup Node.js
               uses: actions/setup-node@v7
               with:
                   node-version-file: '.nvmrc'
                   cache: 'pnpm'
+
+            # le node de .nvmrc a son corepack à lui : sans cela, pnpm tournerait sous le node de la machine
+            - &pnpm-node
+              name: pnpm, sous ce node
+              if: ${{ steps.pnpm.outcome == 'success' }}
+              shell: bash
+              env:
+                  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+              run: corepack enable pnpm && pnpm --version
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -162,14 +185,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -243,14 +262,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -316,7 +331,7 @@ jobs:
             - run: echo "Les longs sont en file, les courts partent."
 
     verifs:
-        name: Lint et types
+        name: Lint
         needs: depart
         if: ${{ !cancelled() && needs.depart.result == 'success' }}
         runs-on: windows-latest
@@ -324,14 +339,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               id: install
@@ -349,10 +360,30 @@ jobs:
                   c=0; pnpm exec nx run-many --target=lint --all --output-style=static > verif.txt 2>&1 || c=$?
                   cat verif.txt
                   if [ "$c" -ne 0 ]; then
-                      l=$( { grep -aE '[0-9]+:[0-9]+ +error|✖|Failed tasks|^ +- [^ ]+:lint' verif.txt || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
+                      # les couleurs d'eslint coupaient « 40:5  error » : ni la faute ni son fichier n'étaient dits (la 8, 25 déc. 2026)
+                      l=$( { sed 's/\x1b\[[0-9;]*m//g; s/\r$//' verif.txt | awk '/^([A-Za-z]:)?[\\\/].*\.[a-z]+$/ { f = $0 } / [0-9]+:[0-9]+ +error / { if (f) print f; f = ""; print } /✖ .*\([1-9][0-9]* error|Failed tasks|^ *- [^ ]+:lint/' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
                       echo "::error title=Lint de tous les projets::${l:-aucune ligne reconnue : le journal du job (connecté)}"
                   fi
                   exit $c
+
+    # Les types à part du lint (la 8, 25 déc. 2026) : ensemble, ils faisaient de 5 à 8 min, plus que tout le reste une fois jest bien partagé.
+    types:
+        name: Types
+        needs: depart
+        if: ${{ !cancelled() && needs.depart.result == 'success' }}
+        runs-on: windows-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v7
+
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
+
+            - name: Install Dependencies
+              id: install
+              run: pnpm install --frozen-lockfile
 
             - name: Types de l'app (web, backend, faux serveurs)
               if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -391,14 +422,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               id: install
@@ -423,7 +450,7 @@ jobs:
     # Jest sur 4 machines : seul, il prenait 24 min des 31 du run n° 3. Le partage se fait par projet
     # (.github/scripts/aurora-tranche-jest.mjs dit pourquoi) ; la liste vient de nx à chaque fois : un projet neuf entre seul.
     jest:
-        name: Jest (${{ matrix.shard }}/4)
+        name: Jest (${{ matrix.shard }}/6)
         needs: depart
         if: ${{ !cancelled() && needs.depart.result == 'success' }}
         runs-on: windows-latest
@@ -431,18 +458,14 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: [1, 2, 3, 4]
+                shard: [1, 2, 3, 4, 5, 6]
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -450,18 +473,38 @@ jobs:
             # 4 suites de libs/services ouvrent deux vraies pages Chromium (indexeddb-*.spec.ts, history-local.spec.ts) :
             # sans lui, « Command failed: node --import tsx » aux runs n° 1 à 5.
             - name: Install Chromium
-              run: pnpm exec playwright install chromium
+              run: pnpm exec playwright install chromium --only-shell
+
+            # Ce que jest a déjà traduit (TypeScript, gabarits d'Angular), gardé d'un run à l'autre, comme IPTVnator le faisait (e8902f472a) : chaque
+            # fichier y est rangé sous son contenu, un fichier changé se retraduit. Gardé une fois par jour ; repart de zéro quand les dépendances
+            # ou les réglages changent.
+            - name: Le jour
+              id: jour
+              shell: bash
+              run: echo "jour=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+            - name: Ce que jest a déjà traduit
+              id: traduit
+              continue-on-error: true
+              uses: actions/cache/restore@v6
+              with:
+                  path: ${{ runner.temp }}/aurora-jest
+                  key: aurora-jest-${{ matrix.shard }}-6-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts', '.github/scripts/aurora-tranche-jest.mjs') }}-${{ steps.jour.outputs.jour }}
+                  restore-keys: |
+                      aurora-jest-${{ matrix.shard }}-6-${{ hashFiles('pnpm-lock.yaml', 'tsconfig.base.json', 'jest.preset.js', 'jest.web-esm.workspace.ts', 'apps/web/jest.config.ts', '.github/scripts/aurora-tranche-jest.mjs') }}-
 
             - name: Jest, une tranche des projets
               shell: bash
               env:
+                  JEST_CACHE_DIRECTORY: ${{ runner.temp }}/aurora-jest
+                  NX_PROFILE: profil-jest.json
                   AVANT_ENVOI: ${{ startsWith(github.event.head_commit.message, 'Avant envoi') }}
               run: |
                   # le dossier temporaire sur le disque du code (D:), comme sur un PC à un seul disque : downloads.events.spec.ts:468
                   export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"
                   c=0; p=
                   { pnpm exec nx show projects --with-target test --json > projets.json 2> partage.txt &&
-                      p=$(node .github/scripts/aurora-tranche-jest.mjs ${{ matrix.shard }}/4 projets.json 2>> partage.txt); } || c=$?
+                      p=$(node .github/scripts/aurora-tranche-jest.mjs ${{ matrix.shard }}/6 projets.json 2>> partage.txt); } || c=$?
                   cat partage.txt
                   if [ "$c" -ne 0 ] || [ -z "$p" ]; then
                       echo "::error title=Jest, le partage des projets::$(tail -5 partage.txt | cut -c1-300 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')"
@@ -480,12 +523,22 @@ jobs:
                       # Au run n° 3, les 80 lignes gardées n'étaient que « ● Console » et des bilans tout verts, aucun FAIL :
                       # les couleurs s'ôtent d'abord, puis ces deux sortes s'écartent.
                       l=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE '(^| )FAIL |● |^Test Suites:.* failed|^Tests:.* failed|Failed tasks|^ *- [^ ]+:test|^ *not ok |^ *✖ |^(#|ℹ) fail [1-9]|Cannot find module|Command failed' | grep -avE '● Console' || true; } | head -80 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
-                      echo "::error title=Jest, tranche ${{ matrix.shard }}/4::${l:-aucune ligne reconnue : le journal du job (connecté)}"
+                      echo "::error title=Jest, tranche ${{ matrix.shard }}/6::${l:-aucune ligne reconnue : le journal du job (connecté)}"
                       # et les messages des essais tombés : sans eux, un rouge demandait un relevé de plus pour sa cause
                       d=$( { sed 's/\x1b\[[0-9;]*m//g' verif.txt | grep -aE -A 14 '● .* › |^ *not ok |^ *✖ ' | grep -avE '● Console' || true; } | head -150 | cut -c1-220 | sed 's/%/%25/g; s/\r//g' | awk 'BEGIN { ORS = "%0A" } { print }')
-                      [ -z "$d" ] || echo "::error title=Jest, les messages (tranche ${{ matrix.shard }}/4)::$d"
+                      [ -z "$d" ] || echo "::error title=Jest, les messages (tranche ${{ matrix.shard }}/6)::$d"
                   fi
+                  # la durée vraie de chaque projet : la table d'aurora-tranche-jest.mjs s'en refait
+                  node .github/scripts/aurora-durees.mjs profil-jest.json "Jest, les durées ${{ matrix.shard }}/6" || true
                   exit $c
+
+            - name: Garder ce que jest a traduit
+              if: ${{ success() && steps.traduit.outputs.cache-hit != 'true' }}
+              continue-on-error: true
+              uses: actions/cache/save@v6
+              with:
+                  path: ${{ runner.temp }}/aurora-jest
+                  key: ${{ steps.traduit.outputs.cache-primary-key }}
 
     electron-e2e:
         name: Electron E2E (${{ matrix.tranche.nom }})
@@ -504,14 +557,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -604,14 +653,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -654,14 +699,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -719,14 +760,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -746,14 +783,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -1017,14 +1050,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile
@@ -1118,14 +1147,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Install pnpm
-              uses: pnpm/action-setup@v6.1.0
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v7
-              with:
-                  node-version-file: '.nvmrc'
-                  cache: 'pnpm'
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
 
             - name: Install Dependencies
               run: pnpm install --frozen-lockfile

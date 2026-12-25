@@ -13,7 +13,6 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { afterTheImage } from '@iptvnator/pipes';
 import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
@@ -50,8 +49,6 @@ export class XtreamLiveGuideService {
     private returnFocus: HTMLElement | null = null;
 
     readonly isOpen = signal(false);
-    /** Until its first image is there: the player's unseen controls wait. */
-    readonly opening = signal(false);
     /** Idea 57: the programme it opened on; none when opened by hand. */
     readonly arrival = signal<EpgGuideSearchHit | null>(null);
     private readonly awaited = signal<{
@@ -126,8 +123,6 @@ export class XtreamLiveGuideService {
                 ? focused
                 : null;
         this.source.open();
-        this.opening.set(true);
-        afterTheImage(window, () => this.opening.set(false));
         this.isOpen.set(true);
         afterNextRender(
             () =>
