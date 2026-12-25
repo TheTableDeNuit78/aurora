@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+index 386d5e0c..8aeddf1c 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+@@ -206,7 +206,6 @@ export function dashboardHeroSlidesDrawn(
+             );
+             const given = new Map<string, string>();
+             for (const { id, backdropUrl } of [
+-                ...shown.filter((slide) => had.has(slide.id)),
+                 ...shown,
+             ]) {
+                 if (backdropUrl && !given.has(backdropUrl)) {

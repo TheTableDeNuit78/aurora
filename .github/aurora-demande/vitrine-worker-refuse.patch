@@ -1,0 +1,13 @@
+diff --git a/apps/web/src/index.html b/apps/web/src/index.html
+index 818f752..1b44056 100644
+--- a/apps/web/src/index.html
++++ b/apps/web/src/index.html
+@@ -8,7 +8,7 @@
+         <meta name="viewport" content="width=device-width, initial-scale=1" />
+         <meta
+             http-equiv="Content-Security-Policy"
+-            content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: file: data: blob:; font-src 'self' data:; media-src 'self' http: https: file: data: blob:; connect-src 'self' http: https: ws: wss: blob: data:; worker-src 'self' blob:"
++            content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: file: data: blob:; font-src 'self' data:; media-src 'self' http: https: file: data: blob:; connect-src 'self' http: https: ws: wss: blob: data:; worker-src 'self'"
+         />
+         <link rel="manifest" href="manifest.webmanifest" />
+         <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />

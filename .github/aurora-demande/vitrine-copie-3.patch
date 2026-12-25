@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+index 386d5e0c..d068b264 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-still.ts
+@@ -127,7 +127,7 @@ export class DashboardHeroStills {
+ 
+     /** Those drawn by now. */
+     all(): ReadonlyMap<string, HTMLCanvasElement> {
+-        return new Map(this.kept);
++        return this.kept;
+     }
+ 
+     /**

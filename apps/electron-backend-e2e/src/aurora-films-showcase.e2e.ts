@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import sharp from 'sharp';
 import {
     addXtreamPortal,
     clickFirstGridListCard,
@@ -9,11 +10,17 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
+import {
+    brightestPoint,
+    frameLines,
+    hoveredCard,
+    motionsUnderTheWheel,
+} from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
 } from './ipc-channel-hold';
+import { sql } from './support/app-database';
 
 // ---------------------------------------------------------------------------
 // The old Aurora's Films page (Hugo, 17 Nov 2026 at 13:22: "films on garde
@@ -26,6 +33,40 @@ import {
 
 /** What the showcase asks the database. */
 const NEWEST_QUESTION = 'DB_GET_GLOBAL_RECENTLY_ADDED';
+
+/** A wide image at TMDB, the only one the showcase draws for its next visit. */
+const WIDE_IMAGE = 'https://image.tmdb.org/t/p/original/e2e-wide.jpg';
+
+/** Serves it, all blue; how often it was read apart from the page's images. */
+async function serveWideImage(page: Page): Promise<() => number> {
+    const body = await sharp({
+        create: { width: 1920, height: 1080, channels: 3, background: 'blue' },
+    })
+        .png()
+        .toBuffer();
+    let readApart = 0;
+    await page.route('https://image.tmdb.org/**', (route) => {
+        if (route.request().resourceType() === 'fetch') readApart++;
+        return route.fulfill({ contentType: 'image/png', body });
+    });
+    return () => readApart;
+}
+
+/** What each title of the showcase has in its frame, the first one first. */
+const framesOf = (lead: Locator) =>
+    lead.locator('.hero__backdrop').evaluateAll((slides) =>
+        slides.map((slide) => {
+            const images = slide.querySelectorAll('img.hero__backdrop-image');
+            const drawing = slide.querySelector('canvas');
+            if (!drawing) return `${images.length} image`;
+            const middle = drawing
+                .getContext('2d')
+                ?.getImageData(drawing.width / 2, drawing.height / 2, 1, 1);
+            const { width } = drawing.getBoundingClientRect();
+            const wide = width > 1500 ? 'wide' : `${width}px`;
+            return `${images.length} image, drawn ${wide} in ${middle?.data}`;
+        })
+    );
 
 /** The bar's band (barre.md § 1.5). */
 const BAR_BAND = 90;
@@ -344,6 +385,16 @@ test.describe("Films as the old Aurora's", () => {
             await page.setViewportSize({ width: 1600, height: 900 });
             await addXtreamPortal(page);
             await waitForXtreamWorkspaceReady(page);
+            // The account opens on Films. Away from it, its films get a wide
+            // image, one for all, as two versions of a film have.
+            const wideImageReadApart = await serveWideImage(page);
+            await page.getByTestId('bar-tab-series').click();
+            await expect(page).toHaveURL(/\/series/);
+            await sql(
+                app,
+                dataDir,
+                `UPDATE content SET backdrop_url = '${WIDE_IMAGE}' WHERE type = 'movie'`
+            );
             await page.getByTestId('bar-tab-movies').click();
             await expect(page).toHaveURL(/\/vod/);
 
@@ -352,7 +403,10 @@ test.describe("Films as the old Aurora's", () => {
             );
             await expect(grid).toHaveClass(/grid-list--aurora/);
             const cards = grid.locator('mat-card');
-            await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+            // A film's, no longer a series' (it never hands its poster).
+            await expect(
+                grid.locator('mat-card[data-poster-flight]').first()
+            ).toBeVisible({ timeout: 30_000 });
             // The first row 24px under the toolbar, stuck under the bar.
             await grid.evaluate((element, band) => {
                 const header = element.querySelector(
@@ -538,6 +592,29 @@ test.describe("Films as the old Aurora's", () => {
             expect(frame.side).toBeGreaterThan(100);
             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
 
+            // The list on the move, the mouse still over it: the cards that
+            // pass under it answer at once, not a motion to draw on the way
+            // (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8); at rest they lift as
+            // before. Down, then back to where it was.
+            const wheel = await motionsUnderTheWheel(
+                grid,
+                {
+                    parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
+                    notches: [100, 100, 100, 100, -100, -100, -100, -100],
+                },
+                () => cards.nth(1)
+            );
+            expect(wheel.went).toBeGreaterThan(200);
+            expect(wheel.onTheWay).toEqual([]);
+            expect(wheel.atRest).toEqual(
+                expect.arrayContaining([
+                    'card-thumbnail-container transform',
+                    'grid-card-overlay opacity',
+                    'grid-card-play transform',
+                ])
+            );
+            await first.hover();
+
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's
             // #78adff read 2.28:1). The light preset is no longer checked: the
@@ -581,6 +658,11 @@ test.describe("Films as the old Aurora's", () => {
             });
             await expect(first).toBeVisible({ timeout: 30_000 });
 
+            // The showcase drew its first title's image for the next visit.
+            await expect
+                .poll(wideImageReadApart, { timeout: 30_000 })
+                .toBeGreaterThan(0);
+
             // Watched from its page, then back on Films.
             await first.click();
             const toggle = page.locator('[data-testid="vod-watched-toggle"]');
@@ -599,6 +681,13 @@ test.describe("Films as the old Aurora's", () => {
             await expect(
                 lead.getByTestId('dashboard-hero-skeleton')
             ).toHaveCount(0);
+            // And its first title that drawing, nothing to decode; one frame
+            // only can hold it: the others with this image keep their own
+            // (5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4).
+            expect(await framesOf(lead)).toEqual([
+                '0 image, drawn wide in 0,0,255,255',
+                ...Array(4).fill('1 image'),
+            ]);
             await page.screenshot({
                 path: test.info().outputPath('films-vitrine-revenue.png'),
             });

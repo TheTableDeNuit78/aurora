@@ -39,7 +39,7 @@ export function createCastFirstPeople(
     const whole = linkedSignal<readonly CastCrewEntry[], boolean>({
         source: entries,
         computation: (all, before) =>
-            !view || (globalThis as { __cast?: string }).__cast === 'all' ||
+            !view ||
             all.length <= FIRST_PEOPLE + FEW_PEOPLE ||
             (!!before?.value && sameSheet(before.source, all)),
     });

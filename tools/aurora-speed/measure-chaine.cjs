@@ -41,6 +41,7 @@ const SUITE = [
         geste: 'direct-changer-programme',
         ligne: 72,
         sur: `${LIGNE}:not(.active)`,
+        appui: 80,
         montre: '.epg-timeline__block',
     },
     { calme: true },
@@ -193,6 +194,7 @@ function gesteDansLaPage({
     delai,
     image,
     largeur,
+    appui,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -356,6 +358,27 @@ function gesteDansLaPage({
                 'aria-selected',
             ],
         });
+        if (appui) {
+            // Comme à la main : la souris sur la ligne, le bouton enfoncé, puis relâché. L'app lit le programme à l'appui
+            // (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8) ; le temps part du clic, comme pour les autres gestes.
+            for (const nom of ['pointerover', 'pointerdown'])
+                element.dispatchEvent(
+                    new PointerEvent(nom, {
+                        bubbles: true,
+                        button: 0,
+                        isPrimary: true,
+                        pointerType: 'mouse',
+                    })
+                );
+            setTimeout(() => {
+                dernier = 0;
+                r.changements = 0;
+                t0 = performance.now();
+                element.click();
+                requestAnimationFrame(tour);
+            }, appui);
+            return;
+        }
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();
