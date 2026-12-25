@@ -42,19 +42,19 @@ export class ElectronStreamHeadersService {
     private currentOwner: object | null = null;
     /** The stream URL it is scoped to. */
     private currentScopeUrl: string | null = null;
-    /** The slot was last asked to hold nothing; unknown before that. */
-    private empty = false;
+    /** The last playback had no header to set; unknown before the first one. */
+    private slotIsEmpty = false;
 
     /**
      * Configures the scoped override for this playback. Resolves `true` when
      * this apply is still the newest one at the time the main process
      * acknowledged it — callers must only hand the source to a player on
      * `true`, so the first media request already carries the headers. Returns
-     * null when there is nothing to wait for, and sources apply
-     * synchronously: no Electron bridge (PWA), or no header for this stream
-     * and none left by the one before (5-DIRECT-F5: a channel waited for that
-     * answer, then for another render). `owner`: the player itself, the one
-     * `clear()` answers to.
+     * null when there is nothing to wait for, and the source applies
+     * synchronously: no Electron bridge (PWA), or no header for this playback
+     * and none left by the one before (5-DIRECT-F5: each channel waited for
+     * that answer, then for one more render). `owner`: the player itself, the
+     * one `clear()` answers to.
      */
     apply(
         playback: ResolvedPortalPlayback,
@@ -78,14 +78,14 @@ export class ElectronStreamHeadersService {
         const cookie = getHeaderValue(playback.headers, 'Cookie');
         const authorization = getHeaderValue(playback.headers, 'Authorization');
 
-        const wasEmpty = this.empty;
-        this.empty = !(
-            userAgent ||
-            referer ||
-            origin ||
-            cookie ||
-            authorization
-        );
+        const wasEmpty = this.slotIsEmpty;
+        this.slotIsEmpty = ![
+            userAgent,
+            referer,
+            origin,
+            cookie,
+            authorization,
+        ].some(Boolean);
         this.currentOwner = owner;
         this.currentScopeUrl = playback.streamUrl;
         const configured = window.electron
@@ -104,8 +104,7 @@ export class ElectronStreamHeadersService {
                 return true;
             })
             .then(() => sequence === this.syncSequence);
-        const essai = (globalThis as { __f5c?: number }).__f5c ?? 0;
-        return essai > 0 && wasEmpty && this.empty ? null : configured;
+        return wasEmpty && this.slotIsEmpty ? null : configured;
     }
 
     /**
@@ -126,7 +125,6 @@ export class ElectronStreamHeadersService {
         this.syncSequence += 1;
         this.currentOwner = null;
         this.currentScopeUrl = null;
-        this.empty = true;
         void window.electron
             .setUserAgent(undefined, undefined, streamUrl)
             .catch(() => undefined);

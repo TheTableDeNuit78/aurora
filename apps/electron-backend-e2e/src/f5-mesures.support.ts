@@ -91,11 +91,7 @@ function octetsVenus(ms: number): number {
 }
 
 async function fournisseur(morceaux: Buffer[]) {
-    const etat = {
-        rythme: 'vrai' as Rythme,
-        liste: 150,
-        traces: [] as Trace[],
-    };
+    const etat = { rythme: 'vrai' as Rythme, traces: [] as Trace[] };
     const noter = (quoi: string) => etat.traces.push({ quoi, a: maintenant() });
     const tete = {
         'Access-Control-Allow-Origin': '*',
@@ -164,16 +160,12 @@ async function fournisseur(morceaux: Buffer[]) {
                 return;
             }
             noter('serveur : liste demandée');
-            // La liste du vrai : 141 à 166 ms (sonde du 23 déc. 2026).
-            setTimeout(() => {
-                noter('serveur : liste rendue');
-                reponse
-                    .writeHead(200, {
-                        ...tete,
-                        'Content-Type': 'application/vnd.apple.mpegurl',
-                    })
-                    .end(liste());
-            }, etat.liste);
+            reponse
+                .writeHead(200, {
+                    ...tete,
+                    'Content-Type': 'application/vnd.apple.mpegurl',
+                })
+                .end(liste());
             return;
         }
         const suite = forwardRequest(
