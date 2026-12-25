@@ -29,8 +29,8 @@ function createPlaylistFavoriteChannelsDbMock(row: unknown | null) {
 
 /**
  * Runs `updatePlaylist` against Electron's native SQLite on the real
- * `playlists` table (create + column migrations), the way the database
- * worker executes it; the scenario prints one JSON document.
+ * `playlists` and `downloads` tables (create + column migrations), the way the
+ * database worker executes it; the scenario prints one JSON document.
  */
 function runPlaylistUpdateScenario(scenario: string): unknown {
     const operationsUrl = pathToFileURL(
@@ -53,7 +53,7 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
         const statements = [
             ...__databaseConnectionTestHooks.createTableStatements,
             ...__databaseConnectionTestHooks.columnMigrationStatements,
-        ].filter((statement) => /TABLE IF NOT EXISTS playlists\\b|ALTER TABLE playlists\\b/.test(statement));
+        ].filter((statement) => /TABLE IF NOT EXISTS (playlists|downloads)\\b|ALTER TABLE (playlists|downloads)\\b/.test(statement));
         for (const statement of statements) {
             try { sqlite.exec(statement); } catch { /* column already in the base table */ }
         }
@@ -512,6 +512,66 @@ describe('playlist.operations', () => {
         expect(result['own-clock'].payload.serverTimezone).toBe('UTC+03:00');
         expect(result['moved'].serverUrl).toBe('http://other.example');
         expect(result['moved'].payload).not.toHaveProperty('serverTimezone');
+    });
+
+    it('moves the addresses of an account with it, so that a failed download is asked again at the new one', () => {
+        // DEFAUT-TELECHARGEMENTS-ANCIENNE-ADRESSE: Retry and Resume read the
+        // address of the row, which kept the former server and password.
+        const rows = runPlaylistUpdateScenario(`
+            const account = (id) => sqlite.prepare(
+                'INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES (?, ?, ?, ?, ?, ?)'
+            ).run(id, id, 'xtream', 'http://old.example:80/', ' me@home ', 'a/b');
+            const download = (id, playlistId, type, url) => sqlite.prepare(
+                "INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url, resume_validator, status) VALUES (?, ?, ?, ?, 'Film', ?, 'etag', 'failed')"
+            ).run(id, playlistId, id, type, url);
+            const old = (kind, file) => 'http://old.example/' + kind + '/me%40home/a%2Fb/' + file;
+            ['mine', 'moved-only', 'renamed', 'other', 'phone'].forEach(account);
+            download(1, 'mine', 'vod', old('movie', '1.mkv'));
+            download(2, 'mine', 'episode', old('series', '2.mp4'));
+            download(3, 'mine', 'vod', 'http://cdn.example/movie/me%40home/a%2Fb/3.mkv');
+            download(4, 'moved-only', 'vod', old('movie', '4.mkv'));
+            download(5, 'renamed', 'vod', old('movie', '5.mkv'));
+            download(6, 'other', 'vod', old('movie', '6.mkv'));
+            download(7, 'phone', 'vod', old('movie', '7.mkv'));
+            await updatePlaylist(db, 'mine', { serverUrl: 'https://new.example', username: 'me', password: 'é' });
+            await updatePlaylist(db, 'moved-only', { serverUrl: 'https://new.example' });
+            await updatePlaylist(db, 'renamed', { name: 'Renamed', serverUrl: 'http://old.example', username: 'me@home', password: 'a/b' });
+            await upsertAppPlaylist(db, { _id: 'phone', title: 'Phone', serverUrl: 'https://new.example', username: 'me@home', password: 'new' });
+            process.stdout.write(JSON.stringify(
+                sqlite.prepare('SELECT url, resume_validator AS validator FROM downloads ORDER BY id').all()
+            ));
+        `);
+
+        expect(rows).toEqual([
+            {
+                url: 'https://new.example/movie/me/%C3%A9/1.mkv',
+                validator: null,
+            },
+            {
+                url: 'https://new.example/series/me/%C3%A9/2.mp4',
+                validator: null,
+            },
+            {
+                url: 'http://cdn.example/movie/me%40home/a%2Fb/3.mkv',
+                validator: 'etag',
+            },
+            {
+                url: 'https://new.example/movie/me%40home/a%2Fb/4.mkv',
+                validator: null,
+            },
+            {
+                url: 'http://old.example/movie/me%40home/a%2Fb/5.mkv',
+                validator: 'etag',
+            },
+            {
+                url: 'http://old.example/movie/me%40home/a%2Fb/6.mkv',
+                validator: 'etag',
+            },
+            {
+                url: 'https://new.example/movie/me%40home/new/7.mkv',
+                validator: null,
+            },
+        ]);
     });
 
     it('hands an Xtream account its saved backup addresses with the startup metadata, and keeps them through an edit (C96-2 B)', () => {

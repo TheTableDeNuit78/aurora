@@ -5,6 +5,10 @@ import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
 import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+import {
+    mpegTsReceived,
+    SilentStream,
+} from '../web-video-support/silent-stream';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -17,6 +21,8 @@ export interface HtmlVideoMpegTsConfig {
     readonly onReconnecting?: () => void;
     /** The question before each restart, read when a channel starts. */
     readonly askPlace?: () => AskPlaceBeforeRestart | null;
+    /** Another version may follow a channel that sends nothing. */
+    readonly anotherVersion?: () => boolean;
     /** Somebody paused what was playing ({@link PausedCut}). */
     readonly paused: () => boolean;
     /** Cut in pause, a channel gives its place up until « Lecture ». */
@@ -30,6 +36,13 @@ const CLOSED_FOR_GOOD = {
     type: 'NetworkError',
     details: 'UnrecoverableEarlyEof',
     info: { code: -1, msg: 'The provider closed the stream' },
+};
+
+/** What mpegts.js never says of a stream open and silent. */
+const NOTHING_RECEIVED = {
+    type: 'NetworkError',
+    details: 'ConnectingTimeout',
+    info: { code: -1, msg: 'Nothing received' },
 };
 
 /**
@@ -51,6 +64,7 @@ export class HtmlVideoMpegTs {
     player: mpegts.Player | null = null;
     private recovery: MpegTsLiveRecovery | null = null;
     private longPause: LongPause | null = null;
+    private silence: SilentStream | null = null;
     /** See {@link answeredEmpty}. */
     private endedEmpty = false;
     private emptyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -98,6 +112,8 @@ export class HtmlVideoMpegTs {
 
     /** Another source, or none: the engine goes and no restart waits. */
     stop(): void {
+        this.silence?.stop();
+        this.silence = null;
         this.longPause?.stop();
         this.longPause = null;
         this.recovery?.dispose();
@@ -134,22 +150,34 @@ export class HtmlVideoMpegTs {
                 this.config.emitPlaybackIssue,
                 engine.mediaInfo
             );
-        engine.on(
-            mpegts.Events.ERROR,
-            (type: string, details: string, info: unknown): void => {
-                if (!current()) return;
-                const failNow = () => fail({ type, details, info });
-                if (!this.recovery?.handleError(type, details, info, failNow))
-                    failNow();
-            }
-        );
+        const failed = (type: string, details: string, info: unknown): void => {
+            if (!current()) return;
+            this.silence?.stop();
+            const failNow = () => fail({ type, details, info });
+            if (!this.recovery?.handleError(type, details, info, failNow))
+                failNow();
+        };
+        engine.on(mpegts.Events.ERROR, failed);
+        // The first engine only: the next ones start a channel that played.
+        if (this.config.isLive())
+            this.silence ??= new SilentStream(mpegTsReceived(engine), {
+                paused: () => this.config.video().paused,
+                another: () => this.config.anotherVersion?.() ?? false,
+                silent: () => {
+                    const { type, details, info } = NOTHING_RECEIVED;
+                    engine.unload();
+                    failed(type, details, info);
+                },
+            });
         engine.on(mpegts.Events.MEDIA_INFO, () => {
             if (!current()) return;
             parsed = true;
+            this.silence?.stop();
             this.recovery?.markPlaying();
         });
         engine.on(mpegts.Events.LOADING_COMPLETE, () => {
             if (!current()) return;
+            this.silence?.stop();
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
             if (this.endedEmpty) this.sayIfSilent();

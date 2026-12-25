@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index 18f1a6d..e682303 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -137,7 +137,7 @@ export class HtmlVideoHls {
+             another: () => this.config.anotherVersion?.() ?? false,
+             silent: () => {
+                 hls.stopLoad();
+-                this.handleError(url, nothingReceived(listed));
++                this.handleError(url, nothingReceived(true || listed));
+             },
+         });
+         hls.on(Hls.Events.MANIFEST_PARSED, () => (listed = true));

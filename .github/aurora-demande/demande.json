@@ -1,30 +1,219 @@
 {
- "source": "9f52c6a129c37fc3b910d8871369f42cd94f7bf0",
+ "source": "d9ed6733fc6569a1c8a0d8526a88ad6778e0b2a1",
  "lots": [
   "commit",
-  "recherche-vert.json",
-  "recherche-vert-e2e.json"
+  "muette.json",
+  "muette-e2e.json"
  ],
- "base": "c155d19da54cf99427651706b47a41d8f86733f8",
+ "base": "a017f1ef0313d270c8b4379c5a715e7cf7889431",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/search.e2e.ts",
+   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/web-e2e/src/mpegts-live-recovery.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "images": [],
-   "machine": 1
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-collection-page.component.spec.ts"
+   "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "muette-12-s",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "fails after 12 s when another version may follow, once, and stops asking",
+    "dit": ""
+   },
+   {
+    "id": "muette-25-s",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "fails after 25 s when none may (false), its list read again and again meanwhile",
+    "dit": ""
+   },
+   {
+    "id": "muette-relectures",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "fails after 25 s when none may (false), its list read again and again meanwhile",
+    "dit": ""
+   },
+   {
+    "id": "muette-refus",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "leaves refusals to hls.js, a pause to him, a film and a started channel alone",
+    "dit": ""
+   },
+   {
+    "id": "muette-pause-compte",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "leaves refusals to hls.js, a pause to him, a film and a started channel alone",
+    "dit": ""
+   },
+   {
+    "id": "muette-dernier-morceau",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "waits as long as bytes come, however few; a piece asked again brings none",
+    "dit": ""
+   },
+   {
+    "id": "muette-morceaux-gardes",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "leaves refusals to hls.js, a pause to him, a film and a started channel alone",
+    "dit": ""
+   },
+   {
+    "id": "muette-deux-arrets",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "says no silence of a picture that came, a stream that ended or failed, nor a film",
+    "dit": ""
+   },
+   {
+    "id": "muette-hls-image",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "leaves refusals to hls.js, a pause to him, a film and a started channel alone",
+    "dit": ""
+   },
+   {
+    "id": "muette-hls-quittee",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "counts anew for the next channel, and never for the one he left",
+    "dit": ""
+   },
+   {
+    "id": "muette-hls-demande-encore",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "fails after 12 s when another version may follow, once, and stops asking",
+    "dit": ""
+   },
+   {
+    "id": "muette-hls-liste-ou-morceau",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "fails after 12 s when another version may follow, once, and stops asking",
+    "dit": ""
+   },
+   {
+    "id": "muette-hls-film",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "leaves refusals to hls.js, a pause to him, a film and a started channel alone",
+    "dit": ""
+   },
+   {
+    "id": "muette-ts-ouverte",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "says a channel open and silent (another version: true) after 12 s, and closes it",
+    "dit": ""
+   },
+   {
+    "id": "muette-ts-relancee",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "says no silence of a picture that came, a stream that ended or failed, nor a film",
+    "dit": ""
+   },
+   {
+    "id": "muette-ts-image",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "says no silence of a picture that came, a stream that ended or failed, nor a film",
+    "dit": ""
+   },
+   {
+    "id": "muette-ts-finie",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "says no silence of a picture that came, a stream that ended or failed, nor a film",
+    "dit": ""
+   },
+   {
+    "id": "muette-ts-film",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "says no silence of a picture that came, a stream that ended or failed, nor a film",
+    "dit": ""
+   },
+   {
+    "id": "muette-question-lecteur",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "fails after 12 s when another version may follow, once, and stops asking",
+    "dit": ""
+   },
+   {
+    "id": "muette-question-vue",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+    ],
+    "tombe": "tries advertised TS once after initial terminal HLS HTTP failure",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/list-place.helpers.ts",
-   "apps/electron-backend-e2e/src/search.e2e.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec-fixtures.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts",
+   "libs/ui/playback/src/lib/web-video-support/silent-stream.ts"
   ]
  }
 }

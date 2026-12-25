@@ -103,6 +103,88 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         expect(mpegTsInstances).toHaveLength(1);
     });
 
+    // DEFAUT-CHAINE-MUETTE-SANS-RELEVE: mpegts.js tells its speed every 600 ms
+    // and waits for ever, black, on a server that says nothing.
+    it.each([
+        [true, 12],
+        [false, 25],
+    ])(
+        'says a channel open and silent (another version: %s) after %s s, and closes it',
+        (another, seconds) => {
+            const { fixture, component, issues } = playLive();
+            fixture.componentRef.setInput('anotherVersion', () => another);
+            component.playChannel(LIVE_TS);
+            const video = component.videoPlayer.nativeElement;
+            const pause = (paused: boolean) =>
+                Object.defineProperty(video, 'paused', {
+                    configurable: true,
+                    get: () => paused,
+                });
+            const engine = mpegTsInstances[1];
+            const wait = (s: number, speed = 0) => {
+                for (let i = 0; i < s; i++) {
+                    engine.emit('statistics_info', { speed });
+                    jest.advanceTimersByTime(1_000);
+                }
+            };
+            // A few bytes, no picture yet; then his pause.
+            pause(false);
+            wait(60, 0.2);
+            pause(true);
+            wait(60);
+            pause(false);
+            wait(seconds - 1);
+            expect(issues).toEqual([]);
+            expect(engine.unload).not.toHaveBeenCalled();
+
+            wait(1);
+            expect(engine.unload).toHaveBeenCalledTimes(1);
+            wait(120);
+            expect(issues).toEqual([
+                expect.objectContaining({
+                    code: 'network-error',
+                    mpegTs: expect.objectContaining({
+                        engineDetails: 'ConnectingTimeout',
+                        failure: 'timeout',
+                    }),
+                }),
+            ]);
+            expect(mpegTsInstances).toHaveLength(2);
+        }
+    );
+
+    it('says no silence of a picture that came, a stream that ended or failed, nor a film', () => {
+        const { fixture, component, issues } = playLive();
+        fixture.componentRef.setInput('anotherVersion', () => true);
+        Object.defineProperty(component.videoPlayer.nativeElement, 'paused', {
+            configurable: true,
+            get: () => false,
+        });
+        const last = () => mpegTsInstances[mpegTsInstances.length - 1];
+        component.playChannel(LIVE_TS);
+        last().emit('media_info');
+        jest.advanceTimersByTime(120_000);
+        // Cut after its picture, it starts again: its second engine too.
+        last().emit('error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo);
+        jest.advanceTimersByTime(120_000);
+        expect(issues).toEqual([]);
+
+        for (const [event, ...args] of [
+            ['loading_complete'],
+            ['error', 'NetworkError', 'HttpStatusCodeInvalid', { code: 403 }],
+        ]) {
+            component.playChannel(LIVE_TS);
+            last().emit(event as string, ...args);
+            jest.advanceTimersByTime(120_000);
+        }
+        expect(issues).toHaveLength(2);
+        fixture.componentRef.setInput('isLive', false);
+        component.playChannel(LIVE_TS);
+        jest.advanceTimersByTime(120_000);
+        expect(issues).toHaveLength(2);
+        expect(JSON.stringify(issues)).not.toContain('ConnectingTimeout');
+    });
+
     // 3R-DIRECT-REPREND-PLACE-SANS-DEMANDER-F8.
     it.each([
         ['cut', ['error', 'NetworkError', 'UnrecoverableEarlyEof', cutInfo]],
@@ -176,6 +258,7 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             setPaused(video, true);
             mpegTsInstances[1].emit(event, ...args);
             component.playChannel(LIVE_TS);
+            mpegTsInstances[2].emit('media_info');
             setPaused(video, false);
             await jest.advanceTimersByTimeAsync(60_000);
             expect(mpegTsInstances).toHaveLength(3);

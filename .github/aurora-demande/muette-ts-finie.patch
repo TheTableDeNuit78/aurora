@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index bb349ec..4939ea0 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -177,7 +177,6 @@ export class HtmlVideoMpegTs {
+         });
+         engine.on(mpegts.Events.LOADING_COMPLETE, () => {
+             if (!current()) return;
+-            this.silence?.stop();
+             // Complete: a 2xx read to its end (a refusal is an ERROR).
+             this.endedEmpty = !parsed;
+             if (this.endedEmpty) this.sayIfSilent();

@@ -2,6 +2,7 @@ import { computed, inject, type Signal } from '@angular/core';
 import { buildXtreamItemLink } from '@iptvnator/portal/shared/util';
 import { PcFilmsService } from '@iptvnator/services/pc-films';
 import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
+import { keepReadFromPc } from './dashboard-pc-reads';
 import type { DashboardRailCard } from './dashboard-rail.component';
 import { RAIL_ITEM_LIMIT } from './dashboard-rail.utils';
 
@@ -36,10 +37,16 @@ export function dashboardPcFilmCards(
 /**
  * Idea 137: the phone's row « Sur ton PC » — what is downloaded there, watched
  * without the account's place. Each opens its usual sheet, whose « Lire »
- * plays it from the PC. None on the PC, whose downloads have their own page.
+ * plays it from the PC. One that finishes while the Home is open comes by
+ * itself, and a PC that stops answering takes the row away. None on the PC,
+ * whose downloads have their own page.
  */
 export function injectPcFilmCards(): Signal<DashboardRailCard[]> {
     const pcFilms = inject(PcFilmsService);
-    void pcFilms.refresh();
+    if (pcFilms.available())
+        keepReadFromPc({
+            read: () => pcFilms.refresh(),
+            onChecked: pcFilms.onChecked,
+        });
     return computed(() => dashboardPcFilmCards(pcFilms.films()));
 }

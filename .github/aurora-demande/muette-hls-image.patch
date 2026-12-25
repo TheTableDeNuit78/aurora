@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index 18f1a6d..ed3b373 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -141,7 +141,6 @@ export class HtmlVideoHls {
+             },
+         });
+         hls.on(Hls.Events.MANIFEST_PARSED, () => (listed = true));
+-        hls.on(Hls.Events.FRAG_BUFFERED, () => silence.stop());
+         return silence;
+     }
+ 

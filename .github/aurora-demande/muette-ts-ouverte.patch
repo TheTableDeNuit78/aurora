@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index bb349ec..45216e9 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -165,7 +165,6 @@ export class HtmlVideoMpegTs {
+                 another: () => this.config.anotherVersion?.() ?? false,
+                 silent: () => {
+                     const { type, details, info } = NOTHING_RECEIVED;
+-                    engine.unload();
+                     failed(type, details, info);
+                 },
+             });

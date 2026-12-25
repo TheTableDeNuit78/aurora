@@ -120,6 +120,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly placeAwaited = input(false);
     /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
+    /** Another version may follow a channel that sends nothing. */
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -178,6 +180,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
         askPlace: () => this.askPlace(),
+        anotherVersion: () => this.anotherVersion()?.() ?? false,
         paused: () => this.getVideoSession().pausedByHand(),
         onHeld: () => this.connectionLetGo.emit(),
         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),

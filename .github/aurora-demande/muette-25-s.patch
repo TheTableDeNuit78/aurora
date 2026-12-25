@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/silent-stream.ts b/libs/ui/playback/src/lib/web-video-support/silent-stream.ts
+index 59a9f34..42c67da 100644
+--- a/libs/ui/playback/src/lib/web-video-support/silent-stream.ts
++++ b/libs/ui/playback/src/lib/web-video-support/silent-stream.ts
+@@ -17,7 +17,7 @@ import mpegts from 'mpegts.js';
+  */
+ export const SILENT_WITH_ANOTHER_S = 12;
+ /** Without one, leaving gains nothing: the patience of C361 A. */
+-export const SILENT_ALONE_S = 25;
++export const SILENT_ALONE_S = 30;
+ 
+ export interface SilentStreamOptions {
+     /** The element in pause waits for nothing: that does not count. */

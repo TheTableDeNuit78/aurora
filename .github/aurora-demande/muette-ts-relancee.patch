@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index bb349ec..e1a3fb0 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -160,7 +160,7 @@ export class HtmlVideoMpegTs {
+         engine.on(mpegts.Events.ERROR, failed);
+         // The first engine only: the next ones start a channel that played.
+         if (this.config.isLive())
+-            this.silence ??= new SilentStream(mpegTsReceived(engine), {
++            this.silence = new SilentStream(mpegTsReceived(engine), {
+                 paused: () => this.config.video().paused,
+                 another: () => this.config.anotherVersion?.() ?? false,
+                 silent: () => {

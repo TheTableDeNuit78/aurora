@@ -226,6 +226,7 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                 ...TEST_CHANNEL,
                 url: 'https://example.test/live/other.m3u8',
             });
+            hlsInstances[2].emit(MockHls.Events.FRAG_BUFFERED);
             setPaused(video, false);
             await jest.advanceTimersByTimeAsync(60_000);
             expect(hls.loadSource).not.toHaveBeenCalled();
@@ -329,6 +330,142 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             expect(hls.startLoad).toHaveBeenCalledTimes(1);
             expect(play).not.toHaveBeenCalled();
             expect(letGo).not.toHaveBeenCalled();
+        });
+    });
+
+    // DEFAUT-CHAINE-MUETTE-SANS-RELEVE (Hugo, 25 Dec 2026): CANAL+ stayed
+    // black for 71 s, and no other version of it was tried.
+    describe('a channel that opens and receives nothing', () => {
+        const silentFor = (details: ErrorDetails) =>
+            expect.objectContaining({
+                code: 'network-error',
+                hls: expect.objectContaining({
+                    engineDetails: details,
+                    failure: 'timeout',
+                }),
+            });
+
+        function opening(another: boolean | null, isLive = true) {
+            const { fixture, component, issues } = playLive();
+            const anotherVersion = jest.fn(() => another === true);
+            fixture.componentRef.setInput('isLive', isLive);
+            if (another !== null)
+                fixture.componentRef.setInput('anotherVersion', anotherVersion);
+            component.playChannel(TEST_CHANNEL);
+            const video = component.videoPlayer.nativeElement;
+            const pause = (paused: boolean) =>
+                Object.defineProperty(video, 'paused', {
+                    configurable: true,
+                    get: () => paused,
+                });
+            pause(false);
+            const hls = hlsInstances[1];
+            const wait = (s: number) => jest.advanceTimersByTime(s * 1_000);
+            return { component, issues, anotherVersion, pause, hls, wait };
+        }
+
+        it('fails after 12 s when another version may follow, once, and stops asking', () => {
+            const { issues, anotherVersion, hls, wait } = opening(true);
+            wait(11);
+            expect(anotherVersion).not.toHaveBeenCalled();
+            expect(hls.stopLoad).not.toHaveBeenCalled();
+            wait(1);
+            const failure = [silentFor(ErrorDetails.MANIFEST_LOAD_TIMEOUT)];
+            expect(issues).toEqual(failure);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+            wait(120);
+            expect(issues).toEqual(failure);
+            expect(anotherVersion).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([false, null])(
+            'fails after 25 s when none may (%s), its list read again and again meanwhile',
+            (another) => {
+                const { issues, hls, wait } = opening(another);
+                hls.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
+                hls.emit(MockHls.Events.LEVEL_UPDATED, { details: {} });
+                const frag = { stats: { loaded: 0 } };
+                hls.emit(MockHls.Events.FRAG_LOADING, { frag });
+                // The tick that sees the list, then 25 of silence.
+                for (let s = 0; s < 25; s++) {
+                    wait(1);
+                    hls.emit(MockHls.Events.LEVEL_UPDATED, { details: {} });
+                }
+                expect(issues).toEqual([]);
+                wait(1);
+                expect(issues).toEqual([
+                    silentFor(ErrorDetails.FRAG_LOAD_TIMEOUT),
+                ]);
+            }
+        );
+
+        it('waits as long as bytes come, however few; a piece asked again brings none', () => {
+            const { issues, hls, wait } = opening(true);
+            const frag = { stats: { loaded: 0 } };
+            hls.emit(MockHls.Events.FRAG_LOADING, { frag });
+            for (let s = 0; s < 60; s += 10) {
+                frag.stats.loaded += 188;
+                wait(10);
+            }
+            // Another piece, its sound: heard as well.
+            const sound = { stats: { loaded: 0 } };
+            hls.emit(MockHls.Events.FRAG_LOADING, { frag: sound });
+            sound.stats.loaded = 1;
+            wait(1);
+            expect(issues).toEqual([]);
+
+            // hls.js gives the piece new counters.
+            frag.stats = { loaded: 0 };
+            hls.emit(MockHls.Events.FRAG_LOADING, { frag });
+            wait(11);
+            expect(issues).toEqual([]);
+            wait(1);
+            expect(issues).toHaveLength(1);
+        });
+
+        it('leaves refusals to hls.js, a pause to him, a film and a started channel alone', () => {
+            const refused = opening(true);
+            for (let s = 0; s < 40; s += 8) {
+                refused.hls.emit(MockHls.Events.ERROR, {
+                    type: ErrorTypes.NETWORK_ERROR,
+                    details: ErrorDetails.FRAG_LOAD_ERROR,
+                    fatal: false,
+                    response: { code: 503, text: '' },
+                });
+                refused.wait(8);
+            }
+            refused.pause(true);
+            refused.wait(3_600);
+            refused.pause(false);
+            refused.wait(11);
+            refused.hls.emit(MockHls.Events.FRAG_BUFFERED);
+            refused.wait(3_600);
+            expect(refused.issues).toEqual([]);
+            // Its pieces are let go of: hours of them would stay in memory.
+            const { listeners } = refused.hls as unknown as {
+                listeners: Map<string, Set<unknown>>;
+            };
+            expect(listeners.get(MockHls.Events.FRAG_LOADING)?.size).toBe(0);
+            refused.component.ngOnDestroy();
+
+            hlsInstances.length = 0;
+            const film = opening(true, false);
+            film.wait(3_600);
+            expect(film.issues).toEqual([]);
+        });
+
+        it('counts anew for the next channel, and never for the one he left', () => {
+            const { component, issues, hls, wait } = opening(true);
+            wait(11);
+            component.playChannel({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/live/other.m3u8',
+            });
+            wait(11);
+            expect(issues).toEqual([]);
+            wait(1);
+            expect(issues).toHaveLength(1);
+            expect(hls.stopLoad).not.toHaveBeenCalled();
         });
     });
 

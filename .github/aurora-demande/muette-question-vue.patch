@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+index 2783417..8701e2f 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-view.component.html
+@@ -23,7 +23,6 @@
+                     [reconnecting]="reconnecting()"
+                     [placeAwaited]="placeAwaited()"
+                     [askPlace]="askEnginePlace"
+-                    [anotherVersion]="anotherVersion()"
+                     [startTime]="effectiveStartTime"
+                     [seriesNavigation]="seriesNavigation()"
+                     [hearTime]="application.hearTime"

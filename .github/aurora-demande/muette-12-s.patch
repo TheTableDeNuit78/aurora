@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/silent-stream.ts b/libs/ui/playback/src/lib/web-video-support/silent-stream.ts
+index 59a9f34..0a00619 100644
+--- a/libs/ui/playback/src/lib/web-video-support/silent-stream.ts
++++ b/libs/ui/playback/src/lib/web-video-support/silent-stream.ts
+@@ -15,7 +15,7 @@ import mpegts from 'mpegts.js';
+  * With another version to try: the slowest list of his provider took 7.7 s, its
+  * living channels start within 2 to 6.5 s.
+  */
+-export const SILENT_WITH_ANOTHER_S = 12;
++export const SILENT_WITH_ANOTHER_S = 15;
+ /** Without one, leaving gains nothing: the patience of C361 A. */
+ export const SILENT_ALONE_S = 25;
+ 

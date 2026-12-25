@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index 18f1a6d..06748d7 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -93,7 +93,7 @@ export class HtmlVideoHls {
+                 this.fail(url, LEFT_IN_PAUSE)
+             )
+         );
+-        if (isLive) this.silence = this.watchSilence(hls, url);
++        this.silence = this.watchSilence(hls, url);
+         // A replaced engine's late events are not the channel's.
+         hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+             if (this.player !== hls) return;

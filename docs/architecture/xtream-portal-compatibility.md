@@ -991,6 +991,19 @@ account: HLS manifest 200 plus segment 403, manifest 403, a playable local
 H.264/AAC TS alternative, a failing TS alternative, and a delayed HLS segment.
 Tests assert actual video progress and the number of concrete TS requests.
 
+### A channel that sends nothing
+
+A server may accept a live request and then send nothing. hls.js skips such a
+segment as a hole for as long as the playlist moves on, and mpegts.js waits for
+ever, so neither engine reports a failure. `SilentStream`
+(`libs/ui/playback/src/lib/web-video-support/silent-stream.ts`) watches both
+until the first picture of a live channel. After 12 s without a byte when the
+host's `anotherVersion` input says another version of the channel may follow,
+25 s otherwise, it stops the engine and reports a network timeout, which takes
+the ordinary failure path. Playlist refreshes are not a sign of life; an HTTP
+refusal is, because its retries belong to hls.js. Time in pause does not count.
+Films and episodes are not watched.
+
 If stored Xtream playback credentials contain an invalid server URL or blank
 username/password, stream URL construction returns an empty URL instead of
 throwing during playback.

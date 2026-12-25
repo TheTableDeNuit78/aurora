@@ -331,7 +331,9 @@ function gesteDansLaPage({
     if (element.disabled)
         return Promise.resolve({ ecran: geste, erreur: `inerte : ${sur}` });
     // Élargir une colonne (la 1, 23 déc., 12:33) : la poignée tirée de « tire » px puis ramenée, un pas par image, comme la souris de Chromium.
-    // « contenu » est alors la plus longue image du trajet, pas un délai ; rien à attendre après : ni « complet ».
+    // « contenu » est alors la plus longue image, pas un délai ; rien à attendre après : ni « complet ». Lâchée au bout de chaque trajet, puis suivie
+    // 300 ms (5-MESURE-COLONNE-TIREE-ARRETEE-AU-LACHER-F6, 25 déc.) : ce que la page ne refait qu'une fois le geste fini se sent aussi, et une
+    // colonne ramenée sans être lâchée n'avait rien à refaire. « apresLacher » le dit à part ; « mediane », les trajets seuls.
     if (tire) {
         const largeur = () =>
             element.parentElement.getBoundingClientRect().width;
@@ -347,26 +349,45 @@ function gesteDansLaPage({
                 clientY: b.top + b.height / 2,
             });
         return new Promise((fin) => {
-            const PAS = 60;
+            const PAS = 30;
+            const SUITE = 300;
             const images = [];
+            const suites = [];
             let ecart = 0;
             let pas = 0;
             let avant = 0;
+            let lachee = 0;
+            let retour = false;
+            const ou = () => sens * tire * (retour ? 1 - pas / PAS : pas / PAS);
             const suite = () => {
                 const t = performance.now();
-                if (pas > 0) images.push(t - avant);
+                if (avant) (lachee ? suites : images).push(t - avant);
                 avant = t;
                 ecart = Math.max(ecart, Math.abs(largeur() - depart));
-                if (pas === PAS) {
-                    document.dispatchEvent(souris('mouseup', 0));
+                if (lachee && t - lachee < SUITE)
+                    return requestAnimationFrame(suite);
+                if (lachee && !retour) {
+                    retour = true;
+                    lachee = 0;
+                    pas = 0;
+                    element.dispatchEvent(souris('mousedown', ou()));
+                } else if (pas === PAS && !lachee) {
+                    document.dispatchEvent(souris('mouseup', ou()));
+                    lachee = t;
+                    return requestAnimationFrame(suite);
+                }
+                if (lachee) {
                     const triees = [...images].sort((x, y) => x - y);
+                    const apres = Math.max(...suites);
+                    const pire = Math.round(Math.max(apres, ...images));
                     const r = {
                         ecran: geste,
-                        contenu: Math.round(triees[PAS - 1]),
-                        apresImage: Math.round(triees[PAS - 1]),
+                        contenu: pire,
+                        apresImage: pire,
                         complet: null,
-                        changements: PAS,
-                        mediane: Math.round(triees[PAS >> 1]),
+                        changements: images.length,
+                        mediane: Math.round(triees[PAS]),
+                        apresLacher: Math.round(apres),
                     };
                     if (ecart < tire / 2)
                         Object.assign(r, {
@@ -376,14 +397,11 @@ function gesteDansLaPage({
                     return fin(r);
                 }
                 pas++;
-                document.dispatchEvent(
-                    souris(
-                        'mousemove',
-                        sens * tire * (1 - Math.abs((2 * pas) / PAS - 1))
-                    )
-                );
+                document.dispatchEvent(souris('mousemove', ou()));
                 requestAnimationFrame(suite);
             };
+            // L'appui compte aussi (5-FILMS-COLONNE-TIREE-A-COUP-F6) : ce que la page fait dès la poignée prise retient sa première image.
+            avant = performance.now();
             element.dispatchEvent(souris('mousedown', 0));
             requestAnimationFrame(suite);
         });
