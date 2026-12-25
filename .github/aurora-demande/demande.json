@@ -1,0 +1,179 @@
+{
+ "source": "428dd453e23ffdc0e3d590fb5fb4d6110a85a484",
+ "lots": [
+  "commit",
+  "grid-list.near-rows.spec.ts",
+  "category-content-view.component.spec.ts",
+  "workspace-context-category-view.prefix-groups.spec.ts",
+  "ecrans.json"
+ ],
+ "base": "9e1cb940b93093315014dfbef91993fc43351111",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "petite-categorie-en-bas.png",
+    "colonne-molette-seule.png"
+   ],
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-series-look.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-hide-title.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-watched-stay.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "films-statut-vide.png"
+   ],
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "colonne-rangees-refaites.png",
+    "colonne-rangees-rendues.png",
+    "colonne-double-clic.png"
+   ],
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/stalker-flat-series.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-watch-filter.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-detail-show-in-category.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-fr-cachees.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-window.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-catalog-watched-stay.e2e.ts",
+   "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "apps/electron-backend-e2e/src/electron-test-fixtures.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss",
+   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase.cases.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+  ]
+ }
+}

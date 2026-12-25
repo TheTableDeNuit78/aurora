@@ -699,6 +699,19 @@ describe('GridListComponent, the rows near the screen', () => {
                 places().every((place, at) => at % 5 || place % 5 === 0)
             ).toBe(true);
             expect(cards().length).toBeLessThan(75);
+
+            // Three a row, 160 is the second of its own; four again, it is
+            // still the one held: 159, the first, ends the row above there.
+            for (const [columns, first] of [
+                [3, 159],
+                [4, 160],
+            ]) {
+                layout.columns = columns;
+                FakeResizeObserver.resized();
+                await render();
+                expect(atTop()).toBe(first);
+                expect(topOf(160)).toBe(LINE - 40);
+            }
         }
     );
 
@@ -784,6 +797,17 @@ describe('GridListComponent, the rows near the screen', () => {
         await pixel(578, 5.5);
         await render();
         expect(topOf(160)).toBe(LINE - 40);
+
+        // A few px more in the same row, whoever scrolled: 160 is still the
+        // one held, from where it now is, once the columns are back.
+        await scrollTo(host.scrollTop + 6);
+        layout.columns = 4;
+        await pixel(579.5, 5.125);
+        expect(atTop()).toBe(160);
+        expect(topOf(160)).toBe(LINE - 46);
+        layout.columns = 3;
+        await pixel(578, 5.5);
+        await render();
         laidOut = [];
 
         // Scrolled by a hand meanwhile: the title it leaves there is held.
