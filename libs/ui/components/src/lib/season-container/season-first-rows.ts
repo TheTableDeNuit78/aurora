@@ -45,7 +45,11 @@ export function createSeasonFirstRows(list: {
 }): SeasonFirstRows {
     const view = inject(DOCUMENT).defaultView;
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const painted = signal(!view || list.phone());
+    const painted = signal(
+        !view ||
+            list.phone() ||
+            (globalThis as { __rows?: string }).__rows === 'all'
+    );
     const shown = Math.max(
         1,
         Math.ceil(
