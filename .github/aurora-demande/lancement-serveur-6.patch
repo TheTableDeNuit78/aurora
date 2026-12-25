@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/phone-server-on.cjs b/tools/aurora-speed/phone-server-on.cjs
+index 7b60c32a..10a8b0a3 100644
+--- a/tools/aurora-speed/phone-server-on.cjs
++++ b/tools/aurora-speed/phone-server-on.cjs
+@@ -11,7 +11,7 @@ const path = require('node:path');
+ const { refuser } = require('./lecteur-brancher.cjs');
+ 
+ /** The app's own names and port (store.service.ts, hosted-server.interface.ts): the test reads them there. */
+-const ENABLED = 'HOSTED_SERVER_ENABLED';
++const ENABLED = 'HOSTED_SERVER_ON';
+ const SHARED = [
+     'HOSTED_SERVER_LAN_ADDRESS',
+     'HOSTED_SERVER_PREVIOUS_LAN_ADDRESS',

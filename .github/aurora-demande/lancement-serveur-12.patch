@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure.cjs b/tools/aurora-speed/measure.cjs
+index 22af37a3..002d9317 100644
+--- a/tools/aurora-speed/measure.cjs
++++ b/tools/aurora-speed/measure.cjs
+@@ -702,7 +702,7 @@ async function changerLeCatalogueHorsAccueil(page) {
+     resultat.demarrage.duProgramme = fromProgram(origine, programStart());
+     if (process.env.MESURE_SERVEUR_TELEPHONE === '1') {
+         const { ADDRESS, answers } = require('./phone-server-on.cjs');
+-        if (!(await answers(ADDRESS, 30_000)))
++        if (!ADDRESS || !answers)
+             throw new Error(
+                 'le serveur du téléphone ne répond pas : ce lancement a été mesuré sans lui'
+             );

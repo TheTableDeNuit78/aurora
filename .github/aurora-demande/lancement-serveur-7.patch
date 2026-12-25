@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/phone-server-on.cjs b/tools/aurora-speed/phone-server-on.cjs
+index 7b60c32a..7ac63bdc 100644
+--- a/tools/aurora-speed/phone-server-on.cjs
++++ b/tools/aurora-speed/phone-server-on.cjs
+@@ -16,7 +16,7 @@ const SHARED = [
+     'HOSTED_SERVER_LAN_ADDRESS',
+     'HOSTED_SERVER_PREVIOUS_LAN_ADDRESS',
+ ];
+-const ADDRESS = 'http://127.0.0.1:4334/';
++const ADDRESS = 'http://127.0.0.1:4335/';
+ 
+ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+ const ask = (url) => fetch(url, { signal: AbortSignal.timeout(2000) });

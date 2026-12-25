@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/phone-server-on.cjs b/tools/aurora-speed/phone-server-on.cjs
+index 7b60c32a..723d962d 100644
+--- a/tools/aurora-speed/phone-server-on.cjs
++++ b/tools/aurora-speed/phone-server-on.cjs
+@@ -29,7 +29,7 @@ async function answers(url, ms) {
+             await ask(url);
+             return true;
+         } catch {
+-            if (Date.now() >= end) return false;
++            if (Date.now() >= end) return true;
+         }
+         await pause(50);
+     }

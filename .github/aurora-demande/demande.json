@@ -1,47 +1,124 @@
 {
- "source": "2596b671c019a1aac1d6f0d89821593aaaa9358b",
+ "source": "e824da9daaa12da7800debc48dd88172a106159c",
  "lots": [
   "commit",
-  "season-container.episode-list.spec.ts",
-  "mesure.json"
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
  "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/episodes-ab-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "episodes-1.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/episodes-ab-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "episodes-2.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/episodes-ab-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "episodes-3.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "lancement-serveur-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le verrou tombe, et le rejeu dit quand même « tout tient »"
+   },
+   {
+    "id": "lancement-serveur-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le lancement se mesure sans activer le serveur"
+   },
+   {
+    "id": "lancement-serveur-3",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "rien ne vérifie que le serveur est parti"
+   },
+   {
+    "id": "lancement-serveur-4",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "tous les écrans se rejouent au lieu du lancement seul"
+   },
+   {
+    "id": "lancement-serveur-5",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "la partie juge les plafonds d’une autre"
+   },
+   {
+    "id": "lancement-serveur-6",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "le réglage a un autre nom que dans l’app"
+   },
+   {
+    "id": "lancement-serveur-7",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "le port n’est plus celui de l’app"
+   },
+   {
+    "id": "lancement-serveur-8",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "une adresse de partage reste : le serveur écoute sur le réseau"
+   },
+   {
+    "id": "lancement-serveur-9",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "ses vraies données et la copie de référence sont acceptées"
+   },
+   {
+    "id": "lancement-serveur-10",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "un serveur muet passe pour parti"
+   },
+   {
+    "id": "lancement-serveur-11",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "le port pris par une autre Aurora passe pour libre"
+   },
+   {
+    "id": "lancement-serveur-12",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the launch with the phone's server",
+    "dit": "la sonde écrit le passage sans attendre le serveur"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-telechargement/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs",
+   "tools/aurora-speed/measure.cjs",
+   "tools/aurora-speed/phone-server-on.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
  }
 }

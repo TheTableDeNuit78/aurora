@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/phone-server-on.cjs b/tools/aurora-speed/phone-server-on.cjs
+index 7b60c32a..dd07c972 100644
+--- a/tools/aurora-speed/phone-server-on.cjs
++++ b/tools/aurora-speed/phone-server-on.cjs
+@@ -52,7 +52,6 @@ async function free(url, ms) {
+ /** Switches it on in a measure's own copy, never in his data nor in the reference copy. */
+ function switchOn(profile) {
+     const refusal = refuser(profile);
+-    if (refusal) throw new Error(refusal);
+     const file = path.join(profile, 'user-data', 'config.json');
+     const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+     settings[ENABLED] = true;
