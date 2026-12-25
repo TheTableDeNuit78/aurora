@@ -87,6 +87,10 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     readonly numberByDisplayedOrder = true;
     readonly programBatchSize = 1;
     readonly playlist = this.store.currentPlaylist;
+    /** Direct is the page shown, not one kept behind the mini player. */
+    readonly isLive = computed(
+        () => this.store.selectedContentType() === 'live'
+    );
     private readonly categories = computed(() => {
         const playlistId = this.playlist()?.id;
         if (!playlistId || this.store.selectedContentType() !== 'live')
@@ -177,8 +181,21 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
                 : ALL,
     });
 
-    private readonly scopedRows = computed(() => this.rowsOfScope(), {
+    private readonly liveRows = computed(() => this.rowsOfScope(), {
         equal: sameXtreamGuideRows,
+    });
+    /**
+     * 5-GUIDE-ROUVRIR-PLEIN-F5: once closed, those it opens on next (`close`).
+     * A guide kept built reads them, and would have them all worked out again
+     * at each channel opened in Direct.
+     */
+    private readonly scopedRows = linkedSignal<
+        ReadonlyMap<string, XtreamLiveChannelItem> | null,
+        ReadonlyMap<string, XtreamLiveChannelItem>
+    >({
+        source: () => (this.session() ? this.liveRows() : null),
+        computation: (rows, previous) =>
+            rows ?? previous?.value ?? new Map<string, XtreamLiveChannelItem>(),
     });
 
     private rowsOfScope(): Map<string, XtreamLiveChannelItem> {
@@ -283,18 +300,20 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         ? createXtreamGuideCatchUp(
               this.settings.resolvedEpgOffsetMinutes,
               (channel) => this.scopedItem(channel),
-              (program, item, displayed) =>
+              (program, item, displayed) => {
+                  if (!this.session()) return;
                   this.playArchive?.(
                       program,
                       item,
                       this.visibleItems(displayed)
-                  )
+                  );
+              }
           )
         : undefined;
 
     private scopedItem(channel: EpgGuideChannel) {
         const item = this.scopedRows().get(channel.id);
-        return this.session() && item && channelEpgKey(item) === channel.epgKey
+        return item && channelEpgKey(item) === channel.epgKey
             ? item
             : undefined;
     }
@@ -332,15 +351,25 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         this.close();
         this.schedules.open();
         this.session.set(new AbortController());
-        this.setScope(categoryKey(this.store.selectedCategoryId()) || ALL);
+        this.showDirectScope();
     }
 
     close(): void {
         this.session()?.abort();
-        this.session.set(null);
         this.schedules.stop();
         this.favorites.set(new Map());
-        this.scopeId.set(ALL);
+        this.showDirectScope();
+        // Read before the session ends: they stay.
+        this.scopedRows();
+        this.session.set(null);
+    }
+
+    /** Where the guide opens: on Direct's category. */
+    private showDirectScope(): void {
+        const id = categoryKey(this.store.selectedCategoryId());
+        const isListed = this.scopes().some((scope) => scope.id === id);
+        // Written once: the same scope works out no row again.
+        this.scopeId.set(isListed ? id : ALL);
     }
 
     setScope(id: string): void {

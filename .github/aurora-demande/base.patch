@@ -1,98 +1,20 @@
-diff --git a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-index c54865491..916fe31dc 100644
---- a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-+++ b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
-@@ -22,10 +22,6 @@ import {
-  * 0.001 ms; the code's own (head-glide, season-fade, layout-slide, the hero)
-  * never start under prefers-reduced-motion. Its mutant: the rule taken out of
-  * styles.scss, this test falls (28 Nov 2026, the 5th window).
-- *
-- * 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 (25 Dec 2026): under that rule every
-- * element started a transition at each change of its style. Only those that name
-- * one do now.
-  */
- test.use({
-     serviceWorkers: 'block',
-@@ -100,44 +96,6 @@ async function moved(page: Page): Promise<Moved[]> {
-     );
+diff --git a/tools/aurora-speed/ceilings-f4.json b/tools/aurora-speed/ceilings-f4.json
+index 4147aa8b8..2ccdc624d 100644
+--- a/tools/aurora-speed/ceilings-f4.json
++++ b/tools/aurora-speed/ceilings-f4.json
+@@ -89,15 +89,6 @@
+             "commit": "H26-4-9 (53239dbd4)",
+             "mesure_du": "exe e4577c406, 25 déc. 2026, 08:02 : normal 63 (55–65), sans animations 50 (49–72), témoin 46 pour 45 au plus, le PC un peu chargé : ces temps servent de maximum, une baisse seule se pose. Avant : exe cbb7d011a6, 2026-12-24 04:17 : normal 69, sans animations 78. Avant : 27 nov. 2026, 15:47-15:59 (12 passages en alternance, exe de 53239dbd4 contre celui de 3f0dfaa31, h26/4-9/ab.txt). La 1re image : avant, normal 26 (26–26), sans animations 22 (22–26) ; après, 85 (64–104) et 171 (60–194), l'adresse à 29 (5–45) et 140 (6–155). La fiche entière : avant, entière d'un coup 2 fois sur 6 (les autres « pending », puis une autre tête à 67-620 ms) ; après, 5 fois sur 6 (le 6e : la réponse plus de 150 ms après le clic, « pending » à 171 puis entière à 438). Témoin 23-24. Le dessin (de l’adresse à la 1re image), relu dans les mêmes passages : médianes 59 et 54 ce jour-là ; 87 et 104, sans animations 111 et 99, dans les deux séries au calme du 23 déc. 2026 (05:25 et 05:56, exe de 8f19aeffb).",
+             "raison": "Baissé le 25 déc. 2026, 109 et 118 → 83 et 83 (avec animations et sans animations, le milieu plus un sixième, 20 ms au moins ; sans animations, 83 et pas 70) : une série bâtit d’abord les épisodes que la fenêtre montre (17e1d0d86b, 5-FICHES-EPISODES-SOUS-L-ECRAN-F4 ; GitHub, trois machines : 33 ms de moins pour 24 épisodes) ; sa cause est tenue par ses essais. Sans animations, 83 et pas 70 (le milieu plus 20) : la même correction a dessiné cette fiche en 78 ms au calme le 24 déc. à 04:17 (témoin 32), un plafond à 70 serait tombé à tort ; avant elle, six séries du 22 et du 23 déc. donnent 88 à 111 sans animations et 87 à 104 avec : à 83, son retour tombe à chaque fois. Ce qui suit est d’avant. Baissé le 24 déc. 2026, 116 → 109 et 125 → 118 (Hugo, 24 déc. 2026 à 15:40) ; pas à 89 et 98 (la mesure plus 20 ms) : la même app dessine cette fiche en 54 à 111 ms selon le jour, il tomberait à tort. Depuis le 23 déc. 2026 à 15:38, le plafond juge le dessin de la fiche seul (« dessin » : la 1re image moins l’adresse). Avant, il jugeait la 1re image depuis le clic : il devait laisser la place de la réponse du fournisseur (la médiane allait de 119 à 190 avec le même exe), et à 222, un dessin presque deux fois plus long ne l’aurait pas fait tomber. Le dessin va de 60 ms environ fin novembre à 100 depuis le 21 déc. : la machine, pas l’app (le 23 déc. à 09:18, passages alternés : l’exe du 30 nov. 87 à 111 ms, celui du jour 90 à 109). L’attente, elle, est tenue par serial-opening-wait.resolver.spec.ts (150 ms au plus). Un passage où la réponse arrive trop tard dessine la tête seule, plus vite (16 à 39 ms) : il ne fait jamais tomber ce plafond à tort. Ce qui suit est d’avant. La réponse du fournisseur demandée au survol (à 0,15 s) arrive 0,77 à 0,99 s plus tard : autour du clic, de 80 ms avant à 150 ms après selon le passage (vu ici : l'adresse de 5 à 155 ms). Avant, la fiche s'ouvrait alors « pending », puis changeait de tête (C141 a) ; maintenant, la grille reste jusqu'à cette réponse, au plus 150 ms (serial-opening-wait.resolver.ts). Le retour de cette cause n'a pas de prix en ms (la 1re image redevient plus tôt) : son verrou est aurora-series-opening-wait.e2e.ts. Ce plafond garde le prix de l'attente : au pire, 150 ms d'attente (l'adresse vue jusqu'à 155), plus le dessin de la fiche (31 à 54 ms vus), plus l'écart de la série (≈ 22), soit 230 ; une attente allongée ou une fiche plus lente à dessiner le passe dès que le fournisseur répond tard (non mesuré). Serré à 222 le 23 déc. 2026 : la plus haute médiane au calme du même exe cette nuit-là, 190, plus un sixième. Pas la dernière (143 et 130) : la médiane y va de 119 à 190 en quatre séries, selon l’heure de la réponse ; à 149, il tomberait une fois sur quatre sans défaut. Pas de coutMax : l'heure de la réponse change d'un passage à l'autre, et normal − sans animations n'est pas ici le prix des fondus (vu : −86) ; ce fondu est celui de toutes les fiches (.hero__content, fadeInUp 220 ms, content-hero.component.scss:697, portal-detail-shell) et le verrou de 4-2 tient déjà son prix (coutMax 106). Pas de plafond sur la fiche entière : sur le chemin « pending », elle attend le fournisseur seul."
+-        },
+-        {
+-            "nom": "Le lancement : du départ du programme à l'ouverture de sa page",
+-            "ecran": "demarrage",
+-            "mesure": "duProgramme",
+-            "reduitMax": 233,
+-            "commit": "77c3b4ef03 ; le verrou de sa cause : apps/electron-backend/src/main.spec.ts (ce que main.ts charge avant la fenêtre)",
+-            "mesure_du": "25 déc. 2026, 08:59, au calme, exe ee832c9f3, trois variantes de la même app alternées : telle quelle 200 (189–220) ; l'index entier remis 222 (202–235) ; la base et le serveur du téléphone remis 398 (361–430)",
+-            "raison": "La base et le réseau se lisaient avant qu'Electron soit prêt : aucun temps de la page ne le voyait, ni avantLaPage, qui part d'Electron prêt. Chaque lancement avec la base et le serveur du téléphone remis passe au-dessus. Toute la bibliothèque relue (aa73f42ef9, environ 22 ms) ne se voit pas ici, 3 lancements sur 4 dessous : main.spec.ts la tient. Pas de coutMax : rien ne s'anime avant la page."
+         }
+     ]
  }
- 
--type Transitions = { started: string[]; ended: string[] };
--
--/**
-- * Two elements change colour, one that names no transition and one that names
-- * its own: what starts on them, and what ends.
-- */
--async function transitions(page: Page): Promise<Transitions> {
--    return page.evaluate(async () => {
--        const told: Transitions = { started: [], ended: [] };
--        const box = document.createElement('div');
--        const add = (name: string): HTMLElement => {
--            const el = document.createElement('p');
--            el.textContent = name;
--            return box.appendChild(el);
--        };
--        const tell = (list: string[], event: TransitionEvent): void => {
--            const { textContent } = event.target as Element;
--            list.push(`${textContent}: ${event.propertyName}`);
--        };
--        const images = async (count: number): Promise<void> => {
--            for (let i = 0; i < count; i++) {
--                await new Promise(requestAnimationFrame);
--            }
--        };
--        const none = add('names none');
--        const one = add('names one');
--        one.style.transition = 'color 120ms';
--        box.addEventListener('transitionrun', (e) => tell(told.started, e));
--        box.addEventListener('transitionend', (e) => tell(told.ended, e));
--        document.body.append(box);
--        await images(2);
--        for (const el of [none, one]) el.style.color = 'rgb(1, 2, 3)';
--        await images(10);
--        box.remove();
--        return told;
--    });
--}
--
- /** Hovers the first visible cards one by one: their lift, their shade. */
- async function hoverCards(page: Page, selector: string): Promise<void> {
-     const cards = page.locator(selector);
-@@ -227,13 +185,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
-         found['Direct'] = await moved(page);
-     });
- 
--    await test.step('named transitions alone start', async () => {
--        expect(await transitions(page)).toEqual({
--            started: ['names one: color'],
--            ended: ['names one: color'],
--        });
--    });
--
-     await testInfo.attach('animations-vues.json', {
-         body: JSON.stringify(found, null, 2),
-         contentType: 'application/json',
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index fbbe414d4..8dfc0d802 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -567,11 +567,6 @@ body.dark-theme {
- //   - smooth scrolling off.
- // 0.001ms, not none: `animationend` and `transitionend` still fire for the
- // code that waits on them. Delays stay: a hover delay is not a motion.
--//
--// 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3: that duration alone gave every element
--// « transition: all 0.001ms », and each change of style started one. An element
--// that names no transition has none any more; without !important, one that names
--// its own keeps it, and its `transitionend`.
- // Guarded by apps/web-e2e/src/aurora-reduced-motion.e2e.ts.
- @media (prefers-reduced-motion: reduce) {
-     *,
-@@ -579,7 +574,6 @@ body.dark-theme {
-     *::after {
-         animation-duration: 0.001ms !important;
-         animation-iteration-count: 1 !important;
--        transition-property: none;
-         transition-duration: 0.001ms !important;
-         scroll-behavior: auto !important;
-     }

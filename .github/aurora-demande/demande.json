@@ -1,59 +1,29 @@
 {
- "source": "7a6d605022469e74a1f2ba02d7ebaf85bc922d84",
+ "source": "9ab058f2c91bdc5e1ad8b9cd43ff265261bd380b",
  "lots": [
   "commit",
-  "calme.json",
-  "ecran.json"
+  "fausses.cjs"
  ],
- "base": "e2d12c04f647065de0aacf93a2e3c8387f83619b",
+ "base": "8c08cf1a0148f1d8b62ad99bff776f3dafa3629a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "calme-otee",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la ligne ôtée : chaque élément lance de nouveau ses transitions",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 231,
-    "a": 235
-   }
-  },
-  {
-   "id": "calme-importante",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "la ligne avec « !important » : plus personne ne garde la sienne",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 231,
-    "a": 235
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.phone-scrollbar.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "plafond-programme-1",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "every ceilings file",
+    "dit": "le verrou du programme parle d’une fiche"
+   }
+  ],
   "formes": [
-   "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "apps/web/src/styles.scss"
+   "tools/aurora-speed/ceilings-f4.json"
   ]
  }
 }
