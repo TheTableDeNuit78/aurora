@@ -1,130 +1,41 @@
 {
- "source": "bd2ef90b18f0e39b877a0d592d0c98f61d103197",
+ "source": "ddd460ac15e11b82840f862c54cc6f9cb491d7ea",
  "lots": [
   "commit",
-  "lots.json",
-  "ecran.json"
+  "tailwind.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/series-sheet-waiting-scroll.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-finish.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/season-watched-toggle.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-fiche.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.sheet-look.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/episode-skeleton.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.auto-season.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.meta-state.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.phone.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.progress-colour.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-fade.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-picker.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.season-watch.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.series-watch.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.phone-scrollbar.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
   ],
   "fausses": [
    {
-    "id": "lots-d-un-bloc",
+    "id": "tailwind-partout",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
     ],
-    "tombe": "builds those the window shows, the room of the others kept, and the others twelve an image once the first is drawn",
+    "tombe": "gives its variables to the classes that read them, never to every element",
     "dit": ""
    },
    {
-    "id": "lots-image-de-retard",
+    "id": "tailwind-sans-valeurs",
     "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
     ],
-    "tombe": "builds within the image under way those whose place the window shows, then the others",
-    "dit": ""
-   },
-   {
-    "id": "lots-vues-toutes",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds within the image under way those whose place the window shows, then the others",
-    "dit": ""
-   },
-   {
-    "id": "lots-attente-comptee",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds every waiting row at a scroll, and the rows that replace them as at an opening",
-    "dit": ""
-   },
-   {
-    "id": "lots-saison-d-un-bloc",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "starts a season chosen later with as many rows as the one before it had",
-    "dit": ""
-   },
-   {
-    "id": "lots-saison-refaite",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "starts a season chosen later with as many rows as the one before it had",
-    "dit": ""
-   },
-   {
-    "id": "lots-grille-refaite",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts"
-    ],
-    "tombe": "builds the grid whole",
-    "dit": ""
-   },
-   {
-    "id": "lots-aller",
-    "specs": [
-     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
-    ],
-    "tombe": "leads to the episode the series goes on from, at once, its row not built yet",
+    "tombe": "gives its variables to the classes that read them, never to every element",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/ui/components/src/lib/season-container/episode-skeleton.component.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.html",
-   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-container.component.ts",
-   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
-   "libs/ui/components/src/lib/season-container/season-first-rows.ts"
+   "apps/web/src/styles.scss",
+   "apps/web/tailwind.config.js",
+   "libs/portal/xtream/data-access/src/lib/live-twin-channels.tailwind.spec.ts"
   ]
  }
 }
