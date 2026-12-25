@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
+index 038954d..d1693b8 100644
+--- a/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
++++ b/libs/workspace/shell/util/src/lib/workspace-scroll-memory.service.ts
+@@ -91,7 +91,7 @@ export class WorkspaceScrollMemoryService {
+      * has not moved since. One made meanwhile (the launch) is born there.
+      */
+     private atTop = true;
+-    private readonly onScroll = () => (this.atTop = false);
++    private readonly onScroll = () => (this.atTop = true);
+     /** The phone app's: the place kept with the entry being shown. */
+     private entryPlace: WorkspaceScrollPosition | null = null;
+     private restoring: Restore | null = null;

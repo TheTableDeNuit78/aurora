@@ -95,6 +95,15 @@ export function lire(json, racine) {
     return r;
 }
 
+/** Les essais tombés d'un « node --test » (TAP), avec leur message : « error: … » sur sa ligne, ou « error: |- » et les lignes d'après, plus rentrées. */
+export function tombesDuTap(texte) {
+    return [...texte.replaceAll('\r\n', '\n').matchAll(/^( *)not ok \d+ - (.*)(?:\n\1  ---\n([\s\S]*?)\n\1  \.\.\.$)?/gm)].map(([, retrait, nom, detail = '']) => {
+        const lignes = detail.split('\n').map((x) => x.slice(retrait.length + 2)).join('\n');
+        const [, bloc, ligne = ''] = /^error: (?:\|-\n((?: .*(?:\n|$)|\n)*)|(.*)$)/m.exec(lignes) ?? [];
+        return { nom, message: direMessage(bloc ?? ligne.replace(/^(['"`])(.*)\1$/, '$2')) };
+    });
+}
+
 export function jugerVert(spec, r, fin = '') {
     const x = r?.get(spec);
     if (!x) return { etat: 'panne', dit: `${spec} : PAS JOUÉ${fin && ` — ${fin}`}` };
@@ -205,7 +214,7 @@ function jouer(specs) {
             for (const s of siens) {
                 const l = lancer(s, process.execPath, ['--test', '--test-reporter=tap', s], { env, timeout: 10 * 60_000 });
                 const n = (mot) => Number(new RegExp(`^# ${mot} (\\d+)`, 'm').exec(l.texte)?.[1] ?? 0);
-                const tombes = [...l.texte.matchAll(/^ *not ok \d+ - (.*)$/gm)].map((m) => ({ nom: m[1], message: '' }));
+                const tombes = tombesDuTap(l.texte);
                 r.set(s, { verts: n('pass'), sautes: n('skipped'), tombes, erreur: l.code !== 0 && !tombes.length ? queue(l.texte) : null });
             }
             continue;

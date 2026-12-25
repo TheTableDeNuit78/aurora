@@ -148,6 +148,22 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(0);
     }
 
+    // 5-LANCEMENT-MISES-EN-PAGE-FORCEES-F4: any write to `scrollTop`, even 0
+    // on a page already at its top, lays the page out on the spot.
+    it('leaves a scroller made during the navigation alone, and still brings a page that was there to its top', () => {
+        const written = jest.spyOn(container, 'scrollTop', 'set');
+        shown = null;
+        events.next(new NavigationStart(nextId, '/page', 'imperative', null));
+        shown = container;
+        leafData = home;
+        events.next(new NavigationEnd(nextId++, '/page', '/page'));
+        expect(written).not.toHaveBeenCalled();
+
+        container.scrollTop = 700;
+        navigate(home);
+        expect(container.scrollTop).toBe(0);
+    });
+
     it('puts home back where it was on a Back, once the page has grown tall and wide enough', () => {
         leaveHomeForDetail();
 
