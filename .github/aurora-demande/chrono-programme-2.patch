@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/check-speed-locks.mjs b/tools/aurora-speed/check-speed-locks.mjs
+index 4818abe6..d439f11e 100644
+--- a/tools/aurora-speed/check-speed-locks.mjs
++++ b/tools/aurora-speed/check-speed-locks.mjs
+@@ -69,7 +69,7 @@ function stepOf(pass, { ecran, tour }) {
+ /** One measure of a step, as measure.cjs wrote it; « dessin », and a time counted from the program's start, are read from two of them. */
+ function valueOf(step, { mesure, depuis }) {
+     if (depuis === 'programme')
+-        return typeof step.duProgramme === 'number' &&
++        return true &&
+             typeof step[mesure] === 'number'
+             ? step.duProgramme + step[mesure]
+             : null;

@@ -1,8 +1,7 @@
 {
- "source": "e824da9daaa12da7800debc48dd88172a106159c",
+ "source": "f489ebfb15e5aa4bdae39af31a73e9c21a5c8424",
  "lots": [
   "commit",
-  "run-speed-locks.test.cjs",
   "fausses.cjs"
  ],
  "base": "69fd350b1978b3bf001649ca769b1fdd660801ed",
@@ -11,114 +10,62 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [
    {
-    "id": "lancement-serveur-1",
+    "id": "chrono-programme-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "le verrou tombe, et le rejeu dit quand même « tout tient »"
+    "tombe": "the launch has no step",
+    "dit": "le temps du programme n’est pas ajouté"
    },
    {
-    "id": "lancement-serveur-2",
+    "id": "chrono-programme-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "le lancement se mesure sans activer le serveur"
+    "tombe": "the launch has no step",
+    "dit": "un passage sans le temps du programme se juge sur celui de la page"
    },
    {
-    "id": "lancement-serveur-3",
+    "id": "chrono-programme-3",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "rien ne vérifie que le serveur est parti"
+    "tombe": "the launch has no step",
+    "dit": "le juge ne lit plus d’où part le temps"
    },
    {
-    "id": "lancement-serveur-4",
+    "id": "chrono-programme-4",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "tous les écrans se rejouent au lieu du lancement seul"
+    "tombe": "every ceilings file",
+    "dit": "le départ de l’intro repart de la page"
    },
    {
-    "id": "lancement-serveur-5",
+    "id": "chrono-programme-5",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "la partie juge les plafonds d’une autre"
+    "tombe": "every ceilings file",
+    "dit": "un départ que le juge ne connaît pas"
    },
    {
-    "id": "lancement-serveur-6",
+    "id": "chrono-programme-6",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "the launch with the phone's server",
-    "dit": "le réglage a un autre nom que dans l’app"
-   },
-   {
-    "id": "lancement-serveur-7",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the launch with the phone's server",
-    "dit": "le port n’est plus celui de l’app"
-   },
-   {
-    "id": "lancement-serveur-8",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the launch with the phone's server",
-    "dit": "une adresse de partage reste : le serveur écoute sur le réseau"
-   },
-   {
-    "id": "lancement-serveur-9",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the launch with the phone's server",
-    "dit": "ses vraies données et la copie de référence sont acceptées"
-   },
-   {
-    "id": "lancement-serveur-10",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the launch with the phone's server",
-    "dit": "un serveur muet passe pour parti"
-   },
-   {
-    "id": "lancement-serveur-11",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the launch with the phone's server",
-    "dit": "le port pris par une autre Aurora passe pour libre"
-   },
-   {
-    "id": "lancement-serveur-12",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the launch with the phone's server",
-    "dit": "la sonde écrit le passage sans attendre le serveur"
+    "tombe": "today's ceilings are the ones posed then",
+    "dit": "l’Accueil repart de la page, avec le plafond compté depuis le programme"
    }
   ],
   "formes": [
-   "tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-telechargement/serveur.cjs",
-   "tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs",
-   "tools/aurora-speed/measure.cjs",
-   "tools/aurora-speed/phone-server-on.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "tools/aurora-speed/ceilings-f1.json",
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ]
  }
 }
