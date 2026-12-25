@@ -1,0 +1,145 @@
+{
+    "_lire": "Les plafonds de la molette, un écran après l'autre (5-CARTES-FLOU-SOUS-FOND-PLEIN-F8, 5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8, 5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3, et, s'ils y sont, 5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8 ; la fenêtre 8 seule écrit ce fichier). Médiane de 3 passages, en ms perdues par les images pour 1 000 px défilés (« perdu1000 », measure-listes.cjs), la souris sur les cartes. Jugés par run-speed-locks.sh, partie « molette » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations, ce que coûtent les mouvements des cartes qui passent. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Films, ouvrir le menu du tri des catégories (sans animations), que la molette ne touche pas",
+        "ecran": "films-categories-tri-ouvrir",
+        "tour": 1,
+        "mesure": "contenu",
+        "reduitMax": 32,
+        "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 11 (10–13), sans animations 12 (9–15)"
+    },
+    "verrous": [
+        {
+            "nom": "Films, descendre à la molette, temps perdu pour 1 000 px",
+            "ligne": 35,
+            "ecran": "films-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 23,
+            "reduitMax": 99,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 82 (80–118), sans animations 79 (76–86)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Films, remonter à la molette, temps perdu pour 1 000 px",
+            "ligne": 35,
+            "ecran": "films-molette-remontee",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 29,
+            "reduitMax": 47,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 36 (34–48), sans animations 27 (26–29)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Séries, descendre à la molette, temps perdu pour 1 000 px",
+            "ligne": 35,
+            "ecran": "series-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 20,
+            "reduitMax": 88,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 55 (51–98), sans animations 68 (53–68)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Séries, remonter à la molette, temps perdu pour 1 000 px",
+            "ligne": 35,
+            "ecran": "series-molette-remontee",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 23,
+            "reduitMax": 45,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 28 (27–35), sans animations 25 (22–35)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Nouveautés, descendre à la molette, temps perdu pour 1 000 px",
+            "ligne": 35,
+            "ecran": "nouveautes-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 21,
+            "reduitMax": 36,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 17 (14–20), sans animations 16 (15–22)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Nouveautés, remonter à la molette, temps perdu pour 1 000 px",
+            "ligne": 35,
+            "ecran": "nouveautes-molette-remontee",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 22,
+            "reduitMax": 32,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 14 (13–17), sans animations 12 (12–18)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Accueil, descendre à la molette, temps perdu pour 1 000 px",
+            "ligne": 22,
+            "ecran": "accueil-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 30,
+            "reduitMax": 78,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 68 (53–115), sans animations 58 (53–74)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Accueil, remonter à la molette, temps perdu pour 1 000 px",
+            "ligne": 22,
+            "ecran": "accueil-molette-remontee",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 24,
+            "reduitMax": 38,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 22 (19–39), sans animations 18 (18–24)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, descendre dans les tuiles à la molette, temps perdu pour 1 000 px",
+            "ligne": 74,
+            "ecran": "direct-tuiles-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 37,
+            "reduitMax": 96,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 93 (75–99), sans animations 76 (76–78)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, remonter dans les tuiles à la molette, temps perdu pour 1 000 px",
+            "ligne": 74,
+            "ecran": "direct-tuiles-molette-remontee",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 22,
+            "reduitMax": 42,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 24 (15–25), sans animations 22 (22–33)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, descendre dans la fenêtre des catégories à la molette, temps perdu pour 1 000 px",
+            "ligne": 76,
+            "ecran": "direct-categories-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 26,
+            "reduitMax": 29,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 15 (15–21), sans animations 9 (7–11)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, remonter dans la fenêtre des catégories à la molette, temps perdu pour 1 000 px",
+            "ligne": 76,
+            "ecran": "direct-categories-molette-remontee",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 20,
+            "reduitMax": 33,
+            "mesure_du": "l'exe e4577c406, 25/12/2026 à 07:53:08 : normal 9 (7–10), sans animations 13 (3–17)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        }
+    ]
+}

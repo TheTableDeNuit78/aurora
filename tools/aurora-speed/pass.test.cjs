@@ -50,9 +50,9 @@ const TASKLIST = `#!/usr/bin/env bash
 [ -n "\${STANDIN_AURORA:-}" ] && echo "Aurora.exe  4242 Console  1  100 K"
 exit 0
 `;
-// BUREAU_TRACE: where the stand-in writes the folder and the line it was given (the relative exe dir, below).
+// BUREAU_TRACE: where the stand-in writes the folder, the line it was given (the relative exe dir, below) and its own priority.
 const BUREAU = `param($Bureau, $Dossier, $Ligne)
-if ($env:BUREAU_TRACE) { [IO.File]::WriteAllText($env:BUREAU_TRACE, "$Dossier\`n$Ligne") }
+if ($env:BUREAU_TRACE) { [IO.File]::WriteAllText($env:BUREAU_TRACE, "$Dossier\`n$Ligne\`n" + (Get-Process -Id $PID).PriorityClass) }
 Start-Sleep -Milliseconds 200
 exit 0
 `;
@@ -234,6 +234,8 @@ test(
     { skip },
     () => {
         const s = setup();
+        const avant = os.getPriority();
+        os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL);
         try {
             const trace = path.join(s.t, 'bureau-trace.txt');
             const p = s.pass(
@@ -242,9 +244,11 @@ test(
                 { exe: 'exe', cwd: s.t }
             );
             assert.equal(p.code, 0, p.out);
-            const [dossier, ligne] = fs
+            const [dossier, ligne, priorite] = fs
                 .readFileSync(trace, 'utf8')
                 .split(/\r?\n/);
+            // the exe at the priority of Hugo's own, from a window's command below normal (window 1, 25 Dec 2026)
+            assert.equal(priorite, 'Normal');
             const exe = path.join(s.t, 'exe');
             assert.ok(path.isAbsolute(dossier), `-Dossier ${dossier}`);
             assert.equal(
@@ -260,8 +264,13 @@ test(
             // SPEED_PROVIDER_PORT: the exe may reach this PC, once the copy is plugged on it; not plugged, nothing opens (4)
             assert.doesNotMatch(ligne, /PRIVATE_NETWORK/);
             const local = { BUREAU_TRACE: trace, SPEED_PROVIDER_PORT: '3968' };
-            const branche = s.pass(3, { ...local, STANDIN_PORT: '3968' });
+            const branche = s.pass(3, {
+                ...local,
+                STANDIN_PORT: '3968',
+                PASS_BASSE: '1',
+            });
             assert.equal(branche.code, 0, branche.out);
+            assert.match(fs.readFileSync(trace, 'utf8'), /\nBelowNormal$/);
             assert.match(
                 fs.readFileSync(trace, 'utf8'),
                 /\nset IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& set IPTVNATOR_E2E_DATA_DIR=/
@@ -283,11 +292,38 @@ test(
             const nonPose = s.pass(6, { ...avantExe, STANDIN_AVANT: '4' });
             assert.equal(nonPose.code, 4, nonPose.out);
             assert.ok(!fs.existsSync(trace), nonPose.out);
+            // The app's intro: skipped before a probe of gestures alone, never before what times the start; SPEED_INTRO=1 keeps it
+            const gestures = { SPEED_PROBE: 'measure-gestes.cjs' };
+            const start = { SPEED_PROBE: 'measure-chargement.cjs' };
+            for (const { SPEED_PROBE } of [gestures, start])
+                write(s.speed, SPEED_PROBE, MEASURE);
+            const skipsIntro = (n, env) => {
+                const r = s.pass(n, { BUREAU_TRACE: trace, ...env });
+                assert.equal(r.code, 0, r.out);
+                const line = fs
+                    .readFileSync(trace, 'utf8')
+                    .split(/\r?\n/)[1]
+                    .trim();
+                const skips = line.endsWith(
+                    ' --mute-audio --enable-automation'
+                );
+                assert.equal(/enable-automation/.test(line), skips, line);
+                assert.equal(/sans l'intro/.test(r.out), skips, r.out);
+                return skips;
+            };
+            assert.equal(skipsIntro(7, gestures), true);
+            assert.equal(skipsIntro(8, {}), false);
+            assert.equal(skipsIntro(9, start), false);
+            assert.equal(
+                skipsIntro(10, { ...gestures, SPEED_INTRO: '1' }),
+                false
+            );
             // a dir that does not exist: nothing launched
             const q = s.pass(2, {}, { exe: 'nulle-part', cwd: s.t });
             assert.equal(q.code, 2, q.out);
             assert.match(q.out, /aucun dossier nulle-part/);
         } finally {
+            os.setPriority(avant);
             s.done();
         }
     }

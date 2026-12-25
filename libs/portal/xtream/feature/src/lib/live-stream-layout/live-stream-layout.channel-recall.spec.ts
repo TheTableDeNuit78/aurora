@@ -50,6 +50,7 @@ describe('Direct goes back to the previous channel', () => {
 
         const recall = player.injector.get(PLAYER_CHANNEL_RECALL);
         expect(recall.previousName()).toBe('Channel 101');
+        expect(recall.previousId?.()).toBe(sampleChannel.xtream_id);
     });
 
     it('zaps back on ⌫, and back again on a second ⌫', () => {

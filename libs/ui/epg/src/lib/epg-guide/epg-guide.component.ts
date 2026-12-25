@@ -26,10 +26,9 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { normalizeDateLocale } from '@iptvnator/pipes';
-import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
+import { SettingsStore, injectDateLocale } from '@iptvnator/services';
 import { EpgProgram, epgProviderClockMs } from '@iptvnator/shared/interfaces';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { EpgDateNavigationDirection } from '../epg-date';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -37,6 +36,7 @@ import {
     searchHitMatchesRow,
 } from './epg-guide-dialog.controller';
 import { EpgGuideFocusController } from './epg-guide-focus.controller';
+import { keepEpgGuide } from './epg-guide-kept.controller';
 import {
     EpgGuideKeyboardController,
     guideOwnsTarget,
@@ -90,7 +90,6 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     private readonly programsService = inject(EpgGuideProgramsService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly dialog = inject(MatDialog);
-    private readonly translate = inject(TranslateService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     private readonly changeDetector = inject(ChangeDetectorRef);
@@ -98,6 +97,8 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
 
     /** Idea 57: the programme it opens on, instead of now. */
     readonly arrival = input<EpgGuideSearchHit | null>(null);
+    /** False while it is closed and kept built (`EpgGuideKeptDirective`). */
+    readonly shown = input(true);
     readonly close = output<void>();
     /**
      * Fired after `source.activate()` for hosts that want to observe a
@@ -127,13 +128,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
     /** The rows around those on screen: drawn once the first image is there. */
     readonly nearRows = signal(true);
 
-    private readonly languageTick = injectTranslationTick();
-    readonly currentLocale = computed(() => {
-        this.languageTick();
-        return normalizeDateLocale(
-            this.translate.currentLang || this.translate.defaultLang
-        );
-    });
+    readonly currentLocale = injectDateLocale();
     readonly offsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     readonly scopes = this.source.scopes;
     readonly scopeId = this.source.scopeId;
@@ -148,7 +143,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
             ? this.programsService.coverageStatus()
             : 'idle'
     );
-    private readonly search = new EpgGuideSearchController(
+    readonly search = new EpgGuideSearchController(
         this.source.searchPrograms?.bind(this.source)
     );
     readonly searchEnabled = this.search.enabled;
@@ -179,7 +174,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         rowCount: () => this.rows().length,
         blockCount: (row) => this.blocksFor(row).length,
         activeRow: () => this.activeRowIndex(),
-        isBlocked: () => this.dialog.openDialogs.length > 0,
+        isBlocked: () => !this.shown() || !!this.dialog.openDialogs.length,
         isOwnedTarget: (target) =>
             guideOwnsTarget(this.hostElement.nativeElement, target),
         play: (row) => this.commitRow(this.rows()[row]),
@@ -278,6 +273,12 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
             });
         }
         this.viewportController.follow(this.destroyRef, () => this.arrive());
+        keepEpgGuide(this, {
+            programs: this.programsService,
+            viewport: this.viewportController,
+            dialogs: this.dialogs,
+            activation: this.rowActivation,
+        });
     }
 
     /**

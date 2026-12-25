@@ -5,6 +5,13 @@
  * relative dynamic import with a `.js` extension (main.ts loads
  * `./app/startup/deferred-events.js`). webpack must map that back onto the
  * `.ts` source, which is what `resolve.extensionAlias` does.
+ *
+ * The packages written in plain JavaScript are built into the bundle: left
+ * beside it, axios and drizzle-orm alone were 200 small files read one by one
+ * at every launch, on the thread that opens the window. project.json's
+ * `externalDependencies` names the ones that stay outside: a native file or
+ * a binary of their own (better-sqlite3, koffi, ffmpeg-static), and the
+ * settings (electron-conf). main.spec.ts holds that list.
  */
 module.exports = (config) => {
     // Async chunks keep their webpackChunkName instead of a numeric id, so
