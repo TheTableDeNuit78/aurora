@@ -1,64 +1,57 @@
 {
- "source": "d319a0abb842302431a8be7641f0c914e8339a3c",
+ "source": "06ad556fdf4246b1d942013adb0530e9677a20eb",
  "lots": [
   "commit",
-  "cartes.json"
+  "phone-page-scroll.spec.ts",
+  "molette-banc-ecran.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "molette-descente.png",
+    "molette-remontee.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "molette-descente.png",
+    "molette-remontee.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "cartes-selecteur-partout",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps the cards still there as the rows change",
-    "dit": "l’aide relit par le sélecteur"
-   },
-   {
-    "id": "cartes-selecteur-titre",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps the cards still there as the rows change",
-    "dit": "le titre du haut relit par le sélecteur à chaque arrêt"
-   },
-   {
-    "id": "cartes-cale-comptee",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "GridListComponent, the rows near the screen",
-    "dit": "une cale prise pour une carte"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-held-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.ts"
+   "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "apps/electron-backend-e2e/src/card-hover.helpers.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-1.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable-2.e2e.ts",
+   "apps/electron-backend-e2e/src/molette-jetable.helpers.ts",
+   "apps/web/src/app/entrance-first-frame.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/content-card/content-card.component.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-aurora.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss",
+   "libs/ui/pipes/src/lib/logo-loaded.directive.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-star.scss",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }

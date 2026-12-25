@@ -14,6 +14,7 @@ import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
 import {
     canKeepNearRows,
     drawnGridRows,
+    gridCards,
     gridItemKey,
     gridOffsetIn,
     gridRowAt,
@@ -28,7 +29,6 @@ import {
     sameGridRows,
     sameGridRowsLayout,
 } from './grid-near-rows';
-import { gridCards } from './grid-window';
 import { createGridWindow, GridWindowView } from './grid-window.controller';
 
 /**
