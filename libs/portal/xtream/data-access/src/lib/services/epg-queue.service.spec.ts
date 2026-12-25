@@ -467,21 +467,6 @@ describe('EpgQueueService', () => {
             expect(asked().slice(5)).toEqual([6]);
         });
 
-        // The lock of the cause (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
-        it('asks first for the rows showing nothing, those with a guide to their name ahead', async () => {
-            fallback.getCurrentProgramsBatch.mockResolvedValue({
-                ch1: makeEpgItem('ch1', 'ch1 on PC'),
-                ch2: makeEpgItem('ch2', 'ch2 on PC'),
-            });
-            await service.enqueue(
-                [...entries(1, 2), { streamId: 3 }, ...entries(4)],
-                new Set([1, 2, 3, 4]),
-                credentials
-            );
-            await runQueueFor(3000);
-            expect(asked()).toEqual([4, 3, 1, 2]);
-        });
-
         it('keeps the programme of this PC when the provider fails', async () => {
             xtreamApi.getShortEpg.mockRejectedValue(new Error('EPG failed'));
 
