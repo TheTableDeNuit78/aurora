@@ -1,501 +1,94 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts b/apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts
-index 72aae79dd..0d3475af0 100644
---- a/apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts
-@@ -50,12 +50,7 @@ test.describe('The star on each card (C68 A)', () => {
-         const page = app.mainWindow;
-         try {
-             await page.setViewportSize({ width: 1600, height: 900 });
--            // Its films are sent « FR - … » and « DE - … »: not the names on
--            // their cards.
--            await addXtreamPortal(page, {
--                username: 'langues',
--                password: 'langues',
--            });
-+            await addXtreamPortal(page);
-             await waitForXtreamWorkspaceReady(page);
-             await page.getByTestId('bar-tab-movies').click();
-             await expect(page).toHaveURL(/\/vod/);
-@@ -225,11 +220,6 @@ test.describe('The star on each card (C68 A)', () => {
-                 await page.screenshot({
-                     path: test.info().outputPath('listes-choix.png'),
-                 });
--                // 5-LISTES-NOM-BRUT-DANS-LA-FENETRE-F8: about the film as its
--                // card names it.
--                await expect(page.locator('.app-dialog__subtitle')).toHaveText(
--                    listed
--                );
-                 await page.getByTestId('title-list-done').click();
-                 await expect(rows).toHaveCount(0);
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 7da01a740..6e82e9106 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -335,42 +335,9 @@ const SUITE = [
+     {
+         refermer: 'app-epg-guide',
+     },
+-    // The « i » of a channel's row, in the column left open: its programme, then closed.
+-    {
+-        geste: 'direct-chaine-programme',
+-        ligne: 77,
+-        sur: 'app-portal-channels-list .program-info-button:not([disabled])',
+-        attendre:
+-            'app-portal-channels-list .program-info-button:not([disabled])',
+-        vu: 'mat-dialog-container',
+-        neuf: true,
+-    },
+-    {
+-        geste: 'direct-chaine-programme-fermer',
+-        ligne: 77,
+-        sur: 'mat-dialog-container',
+-        par: 'Escape',
+-        parti: 'mat-dialog-container',
+-        neuf: true,
+-    },
+     {
+         revenir: '[data-test-id="live-view-toggle"]',
+     },
+-    // Judged on the way back (« > »), there only while the categories are hidden: the hidden column may keep its own button in the page.
+-    {
+-        geste: 'direct-categories-cacher',
+-        ligne: 76,
+-        sur: '[data-test-id="context-hide-categories"]',
+-        vu: '[data-test-id="live-show-categories"]',
+-        neuf: true,
+-    },
+-    {
+-        geste: 'direct-categories-montrer',
+-        ligne: 76,
+-        sur: '[data-test-id="live-show-categories"]',
+-        parti: '[data-test-id="live-show-categories"]',
+-        neuf: true,
+-    },
+ ];
+ const GESTES = SUITE.filter((e) => e.geste);
  
-diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
-index 076fd0977..65d70ff7a 100644
---- a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
-+++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html
-@@ -2,7 +2,7 @@
-     icon="bookmark_border"
-     bodyLayout="column"
-     [heading]="'TITLE_LISTS.CHOICE' | translate"
--    [subtitle]="shown"
-+    [subtitle]="title.name"
- >
-     <div class="title-list-choice">
-         @if (lists.lists().length > 0) {
-diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
-index 22387913a..aa2d5d486 100644
---- a/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
-+++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts
-@@ -11,7 +11,10 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
- import { MatFormFieldModule } from '@angular/material/form-field';
- import { MatInputModule } from '@angular/material/input';
- import { TranslatePipe } from '@ngx-translate/core';
--import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
-+import {
-+    type ListedTitle,
-+    TitleListsService,
-+} from '@iptvnator/portal/shared/data-access/title-lists';
- import {
-     AURORA_LISTED_TITLES_CAP,
-     AURORA_TITLE_LIST_NAME_LENGTH,
-@@ -23,10 +26,7 @@ import {
-     DialogShellComponent,
- } from '@iptvnator/ui/components';
- import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
--import {
--    type TitleListChoice,
--    TitleListGesturesService,
--} from './title-list-gestures.service';
-+import { TitleListGesturesService } from './title-list-gestures.service';
- 
- /**
-  * Idea 122: which of his lists a title is in — a box each, kept at the click,
-@@ -51,9 +51,7 @@ import {
-     changeDetection: ChangeDetectionStrategy.OnPush,
- })
- export class TitleListChoiceComponent {
--    private readonly choice = inject<TitleListChoice>(MAT_DIALOG_DATA);
--    protected readonly shown = this.choice.shown;
--    private readonly title = this.choice.title;
-+    protected readonly title = inject<ListedTitle>(MAT_DIALOG_DATA);
-     protected readonly lists = inject(TitleListsService);
-     protected readonly gestures = inject(TitleListGesturesService);
-     protected readonly chosen = computed(() => this.lists.listsOf(this.title));
-diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
-index 8df218377..07956e116 100644
---- a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
-+++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
-@@ -19,13 +19,6 @@ const TOAST = {
-     panelClass: ['app-toast', 'app-toast--success'],
- };
- 
--/** What the choice opens on: a title as his lists keep it, and as he reads it. */
--export interface TitleListChoice {
--    readonly title: ListedTitle;
--    /** « Ray Gunn (2026) » on its card, kept « FR - Ray Gunn (2026) ». */
--    readonly shown: string;
--}
--
- /** Two names he would read as the same: case, accents and spaces aside. */
- const sameName = (a: string, b: string): boolean => {
-     const key = (name: string) =>
-@@ -62,25 +55,25 @@ export class TitleListGesturesService {
-         return list.name || this.translate.instant('TITLE_LISTS.LATER');
-     }
- 
--    /** The bookmark's click; `shown` is the name on the title's card. */
--    mark(title: ListedTitle, shown = title.name): void {
-+    /** The bookmark's click. */
-+    mark(title: ListedTitle): void {
-         const list = this.lists.has(title) ? undefined : this.lists.last();
-         if (list && this.lists.set(list.id, title, true)) {
-             this.tell('TITLE_LISTS.ADDED', list, 'TITLE_LISTS.CHANGE', () =>
--                this.choose(title, shown)
-+                this.choose(title)
-             );
-         } else {
-             // In a list already, no list left, or no room: the choice says it.
--            this.choose(title, shown);
-+            this.choose(title);
-         }
-     }
- 
-     /** Opens the choice: a box per list, and a new one. */
--    choose(title: ListedTitle, shown = title.name): void {
-+    choose(title: ListedTitle): void {
-         void this.open(this.loadChoice, (dialog, module) =>
--            dialog.open<unknown, TitleListChoice, never>(
-+            dialog.open<unknown, ListedTitle, never>(
-                 module.TitleListChoiceComponent,
--                { ...dialogSize('sm'), data: { title, shown } }
-+                { ...dialogSize('sm'), data: title }
-             )
-         );
-     }
-diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts b/libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts
-index 8c5400fd8..74290dcb3 100644
---- a/libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts
-+++ b/libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts
-@@ -99,8 +99,6 @@ describe('his own lists of titles', () => {
-             const count = words(row.querySelector('.title-list-choice__count'));
-             return `[${box?.checked ? 'x' : ' '}] ${name} ${count}`;
-         });
--    /** The title the choice is about, under its heading. */
--    const about = () => words(document.querySelector('.app-dialog__subtitle'));
-     async function press(element: HTMLElement | null | undefined) {
-         element?.click();
-         await settle();
-@@ -146,12 +144,10 @@ describe('his own lists of titles', () => {
-         localStorage.clear();
-     });
- 
--    // 5-LISTES-NOM-BRUT-DANS-LA-FENETRE-F8: kept by the provider's name, which
--    // finds it again; the window says the one on its card.
--    it('puts a title in « À voir plus tard » at one click, says so, and « Changer » opens the choice, named as its card', async () => {
-+    it('puts a title in « À voir plus tard » at one click, says so, and « Changer » opens the choice', async () => {
-         start();
--        gestures.mark(film('11', 'FR - Dune (2021)'), 'Dune (2021)');
--        expect(seen()).toEqual(['À voir plus tard · FR - Dune (2021)']);
-+        gestures.mark(dune);
-+        expect(seen()).toEqual(['À voir plus tard · Dune']);
-         await settle();
-         expect(told()).toEqual(['Ajouté à « À voir plus tard » | Changer']);
-         expect(snackBar.open.mock.calls[0][2]).toEqual(
-@@ -162,17 +158,15 @@ describe('his own lists of titles', () => {
-         action.next();
-         await settle();
-         expect(boxes()).toEqual(['[x] À voir plus tard 1']);
--        expect(about()).toBe('Dune (2021)');
-     });
- 
-     it('opens the choice at the second click: a title never leaves a list by it', async () => {
-         start();
-         gestures.mark(dune);
--        gestures.mark(dune, 'Dune (2021)');
-+        gestures.mark(dune);
-         await settle();
-         expect(seen()).toEqual(['À voir plus tard · Dune']);
-         expect(boxes()).toEqual(['[x] À voir plus tard 1']);
--        expect(about()).toBe('Dune (2021)');
- 
-         // In one of his lists, another one used since: the choice still.
-         TestBed.inject(MatDialog).closeAll();
-@@ -193,10 +187,9 @@ describe('his own lists of titles', () => {
- 
-     it('keeps each box at its click, makes a list with the title in it, and never the same list twice', async () => {
-         start();
--        gestures.choose(dune, 'Dune (2021)');
-+        gestures.choose(dune);
-         await settle();
-         expect(boxes()).toEqual(['[ ] À voir plus tard 0']);
--        expect(about()).toBe('Dune (2021)');
-         const create = () => find<HTMLButtonElement>('title-list-create');
-         expect(create()?.disabled).toBe(true);
- 
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
-index 44c169c1f..a6f657bcf 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-card-actions.ts
-@@ -1,6 +1,7 @@
- import { computed, inject, type Signal, signal } from '@angular/core';
- import { MatSnackBar } from '@angular/material/snack-bar';
- import { TranslateService } from '@ngx-translate/core';
-+import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
- import {
-     PORTAL_PLAYBACK_POSITIONS,
-     type PortalCatalogCardActions,
-@@ -20,10 +21,12 @@ import {
- import { DownloadsService } from '@iptvnator/services';
- import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
- import {
-+    accountTitlesToldApart,
-     phoneSaysCopied,
-+    titleDisplay,
-     type XtreamVodDetails,
- } from '@iptvnator/shared/interfaces';
--import { injectXtreamCardName } from './xtream-card-name';
-+import { createXtreamCatalogCountryScope } from './xtream-catalog-country-scope';
- 
- /** The film page's toasts: 5 s for « vu » (its toggle), 3 s for the link. */
- const WATCHED_TOAST_MS = 5000;
-@@ -91,8 +94,23 @@ export function createXtreamCardActions(
-         );
-     });
- 
--    /** The toast names the film as its card does. */
--    const cardNameOf = injectXtreamCardName(contentType, store);
-+    /**
-+     * The name the card wears (`gridCardLabels`): « FR - Cat Cam (2026) » is
-+     * « Cat Cam (2026) » under its poster, so in the toast too. The account's
-+     * set is the one its cards read already.
-+     */
-+    const countryScope = createXtreamCatalogCountryScope(contentType, store);
-+    const cardNameOf = (item: Record<string, unknown>): string => {
-+        const title = hiddenTitleNameOf(item);
-+        const account = countryScope();
-+        const countries = account && {
-+            apart: accountTitlesToldApart(account),
-+            language: normalizeDateLocale(
-+                translate.currentLang || translate.defaultLang
-+            ),
-+        };
-+        return titleDisplay(title, countries).cardName || title;
-+    };
- 
-     // One shared toggle, pointed at the card asked for before each write.
-     const target = signal<PointedCard | null>(null);
-@@ -200,8 +218,7 @@ export function createXtreamCardActions(
-             if (!supported() || id === null || !playlistId) return false;
-             // The card being written keeps its name and its row.
-             if (watched.busy()) return false;
--            const name = cardNameOf(hiddenTitleNameOf(item));
--            target.set({ playlistId, id, name });
-+            target.set({ playlistId, id, name: cardNameOf(item) });
-             return watched.toggle({
-                 playlistId,
-                 contentXtreamId: id,
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts
-index a4689ba07..0f878a8d3 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts
-@@ -1,16 +1,11 @@
- import { signal } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
--import { provideMockStore } from '@ngrx/store/testing';
--import { TranslateModule, TranslateService } from '@ngx-translate/core';
--import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
- import {
-     type ListedTitle,
-     TitleListsService,
- } from '@iptvnator/portal/shared/data-access/title-lists';
- import { TitleListGesturesService } from '@iptvnator/portal/shared/ui/title-lists';
--import { AccountTitleCountriesService } from '@iptvnator/portal/shared/util';
- import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
--import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
- import {
-     createSheetTitleLists,
-     injectXtreamGridTitleLists,
-@@ -24,20 +19,9 @@ import {
- describe('the bookmarks of an Xtream account', () => {
-     const playlist = signal<{ id: string } | null>({ id: 'maison' });
-     const type = signal<string | null>('vod');
--    /** The account's titles, as its cards read them. */
--    const films = signal<readonly object[]>([]);
--    const series = signal<readonly object[]>([]);
--    /** What the home page's cards read of an account not opened yet. */
--    const homeKeys = jest.fn<ReadonlySet<string> | null, []>();
-     const gestures = { mark: jest.fn(), choose: jest.fn() };
-     let lists: TitleListsService;
- 
--    /** The same year: only the country tells them apart, as on the cards. */
--    const TWO_DUNES = [
--        { title: 'FR - Dune (US) (2021)' },
--        { title: 'FR - Dune (GB) (2021)' },
--    ];
--
-     const title = (
-         id: string,
-         kind: 'movie' | 'series' = 'movie',
-@@ -48,41 +32,17 @@ describe('the bookmarks of an Xtream account', () => {
-         localStorage.clear();
-         playlist.set({ id: 'maison' });
-         type.set('vod');
--        films.set([]);
--        series.set([]);
--        homeKeys.mockReset().mockReturnValue(null);
-         gestures.mark.mockReset();
-         gestures.choose.mockReset();
-         TestBed.configureTestingModule({
--            imports: [TranslateModule.forRoot()],
-             providers: [
-                 {
-                     provide: XtreamStore,
--                    useValue: {
--                        currentPlaylist: playlist,
--                        vodStreams: films,
--                        vodStreamsPlaylistId: signal('maison'),
--                        serialStreams: series,
--                    },
--                },
--                provideMockStore({
--                    selectors: [
--                        {
--                            selector: selectAllPlaylistsMeta,
--                            value: [{ _id: 'maison', serverUrl: 'http://x' }],
--                        },
--                    ],
--                }),
--                {
--                    provide: AccountTitleCountriesService,
--                    useValue: { apart: homeKeys },
-+                    useValue: { currentPlaylist: playlist },
-                 },
-                 { provide: TitleListGesturesService, useValue: gestures },
-             ],
-         });
--        const translate = TestBed.inject(TranslateService);
--        translate.setTranslation('fr', {});
--        translate.use('fr');
-         lists = TestBed.inject(TitleListsService);
-     });
- 
-@@ -134,9 +94,7 @@ describe('the bookmarks of an Xtream account', () => {
-             expect([...(grid.ids() ?? [])].sort()).toEqual(['11', '12']);
-         });
- 
--        // 5-LISTES-NOM-BRUT-DANS-LA-FENETRE-F8: the provider's name is kept, it
--        // finds the title again; the window shows the card's.
--        it('hands the title over by its name, its poster and the name on its card', () => {
-+        it('hands the title over by its name and its poster', () => {
-             const grid = create();
-             grid.mark({
-                 xtream_id: 11,
-@@ -152,34 +110,20 @@ describe('the bookmarks of an Xtream account', () => {
-                         name: 'FR - Dune (2021)',
-                         poster: 'dune.jpg',
-                     },
--                    'Dune (2021)',
-                 ],
-             ]);
- 
--            // The country, only where it tells two of the account's apart.
--            films.set(TWO_DUNES);
--            grid.mark({ xtream_id: 12, ...TWO_DUNES[0] });
--            expect(gestures.mark).toHaveBeenLastCalledWith(
--                expect.objectContaining({ name: 'FR - Dune (US) (2021)' }),
--                'Dune (États-Unis) (2021)'
--            );
--
-             type.set('series');
--            grid.choose({
--                xtream_id: '30',
--                name: 'DE - Dark',
--                cover: 'dark.jpg',
--            });
-+            grid.choose({ xtream_id: '30', name: 'Dark', cover: 'dark.jpg' });
-             expect(gestures.choose.mock.calls).toEqual([
-                 [
-                     {
-                         account: 'maison',
-                         type: 'series',
-                         id: '30',
--                        name: 'DE - Dark',
-+                        name: 'Dark',
-                         poster: 'dark.jpg',
-                     },
--                    'Dark',
-                 ],
-             ]);
-         });
-@@ -232,43 +176,5 @@ describe('the bookmarks of an Xtream account', () => {
-             sheet.press();
-             expect(gestures.mark).toHaveBeenCalledTimes(1);
-         });
--
--        // Opened from the home page before Films or Series, the store holds
--        // none of the account's titles: the keys its home card read.
--        it.each([
--            ['movie', 'Films read', () => films.set(TWO_DUNES)],
--            ['series', 'Series read', () => series.set(TWO_DUNES)],
--            [
--                'movie',
--                'opened from the home page',
--                () =>
--                    homeKeys.mockReturnValue(accountTitlesToldApart(TWO_DUNES)),
--            ],
--        ] as const)(
--            'names a %s as its card does, the provider’s name kept (%s)',
--            (kind, _from, read) => {
--                read();
--                const names = [TWO_DUNES[1].title];
--                const sheet = TestBed.runInInjectionContext(() =>
--                    createSheetTitleLists(kind, () => ({
--                        id: 11,
--                        names,
--                        posters: [],
--                    }))
--                );
--                sheet.press();
--                expect(gestures.mark.mock.calls).toEqual([
--                    [
--                        {
--                            account: 'maison',
--                            type: kind,
--                            id: '11',
--                            name: 'FR - Dune (GB) (2021)',
--                        },
--                        'Dune (Royaume-Uni) (2021)',
--                    ],
--                ]);
--            }
--        );
-     });
- });
-diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
-index 140a1f5c5..d2ceabb17 100644
---- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
-+++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
-@@ -9,10 +9,7 @@ import {
-     hiddenTitleNameOf,
-     XtreamStore,
- } from '@iptvnator/portal/xtream/data-access';
--import { titleDisplay } from '@iptvnator/shared/interfaces';
--import { injectXtreamCardName } from './xtream-card-name';
- import { xtreamGridFavoriteType } from './xtream-grid-favorites';
--import { injectXtreamSheetCountries } from './xtream-sheet-countries';
- 
- type ListedKind = ListedTitle['type'];
- 
-@@ -60,13 +57,11 @@ const sameIds = (
-  * does. Nothing is read: the lists live in the window.
-  */
- export function injectXtreamGridTitleLists(
--    contentType: Signal<string | null | undefined>
-+    contentType: () => string | null | undefined
- ): PortalCatalogTitleLists {
-     const lists = inject(TitleListsService);
-     const gestures = inject(TitleListGesturesService);
-     const store = inject(XtreamStore);
--    /** Kept under the provider's name, shown under the card's. */
--    const cardNameOf = injectXtreamCardName(contentType, store);
-     const accountId = computed(() => store.currentPlaylist()?.id);
-     const kind = computed<ListedKind | null>(() => {
-         const type = xtreamGridFavoriteType(contentType());
-@@ -97,11 +92,11 @@ export function injectXtreamGridTitleLists(
-         ),
-         mark(item): void {
-             const title = titleOf(item);
--            if (title) gestures.mark(title, cardNameOf(title.name));
-+            if (title) gestures.mark(title);
-         },
-         choose(item): void {
-             const title = titleOf(item);
--            if (title) gestures.choose(title, cardNameOf(title.name));
-+            if (title) gestures.choose(title);
-         },
-     };
- }
-@@ -124,11 +119,6 @@ export function createSheetTitleLists(
-     const lists = inject(TitleListsService);
-     const gestures = inject(TitleListGesturesService);
-     const store = inject(XtreamStore);
--    /** The sheet's own: its title is written as on the card it came from. */
--    const countries = injectXtreamSheetCountries(
--        type === 'movie' ? 'vod' : 'series',
--        store
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index e443f7853..f1f32441a 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -627,42 +627,6 @@ test("the wheel's part: six screens, each one down then back up, and what its fr
+     assert.equal(guide.SUITE[at[0] - 1].geste, 'direct-vue-retour');
+     assert.match(guide.SUITE[at[2] - 1].va, /xtream-epg-guide/);
+     assert.deepEqual([at[1] - at[0], at[3] - at[2]], [1, 1]);
+-    // Its last four, once the guide is closed: no gesture before them changes place. A button renamed in the app would only be told
+-    // « pas joué », night after night: its name is read there.
+-    const [info, infoShut, hide, show] = guide.GESTES.slice(-4);
+-    assert.deepEqual(
+-        [info, infoShut, hide, show].map((e) => [e.geste, e.neuf]),
+-        [
+-            ['direct-chaine-programme', true],
+-            ['direct-chaine-programme-fermer', true],
+-            ['direct-categories-cacher', true],
+-            ['direct-categories-montrer', true],
+-        ]
 -    );
-     const title = computed(() => {
-         const { id, names, posters } = sheet();
-         return listedTitle(
-@@ -145,10 +135,8 @@ export function createSheetTitleLists(
-             return shown !== null && lists.has(shown);
-         }),
-         press(): void {
--            const kept = title();
--            if (!kept) return;
--            const { cardName } = titleDisplay(kept.name, countries());
--            gestures.mark(kept, cardName || kept.name);
-+            const shown = title();
-+            if (shown) gestures.mark(shown);
-         },
-     };
- }
+-    assert.equal(infoShut.parti, info.vu);
+-    // Hidden, the categories come back in the same round: the next one starts on them.
+-    assert.deepEqual([show.sur, show.parti], [hide.vu, hide.vu]);
+-    for (const [file, { sur }] of [
+-        [
+-            'ui/components/src/lib/channel-list-container/channel-list-item/channel-list-item.component.html',
+-            info,
+-        ],
+-        [
+-            'workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html',
+-            hide,
+-        ],
+-        [
+-            'portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html',
+-            show,
+-        ],
+-    ]) {
+-        const [name] = /[\w-]+(?="\]$|:not)/.exec(sur);
+-        const template = path.join(__dirname, '../../libs', file);
+-        assert.ok(
+-            fs.readFileSync(template, 'utf8').includes(`"${name}"`),
+-            `${name}: ${file}`
+-        );
+-    }
+     const lane = pageOfCards();
+     lane.box.scrollHeight = 9000;
+     // A tile without its programme has no red dot: the wheel waits for one, before its first notch

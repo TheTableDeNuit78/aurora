@@ -1,119 +1,41 @@
 {
- "source": "1758c8ad7df1b0f1cf2d4b39e77b83957790ad42",
+ "source": "735453749c4aaf51e531377109e8818f3084d4c1",
  "lots": [
   "commit",
-  "nom-listes.json",
-  "nom-listes-e2e.json"
+  "gestes-7677.json"
  ],
- "base": "4eb8a77bcb61585ba830039d5d5e64d003e72804",
+ "base": "dcace18722939d691ade506a9bc23908e2b0eb87",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "listes-choix.png"
-   ],
-   "machine": 1
-  }
- ],
- "fausses": [
-  {
-   "id": "nom-listes-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "listes-choix.png"
-   ],
-   "machine": 2,
-   "nom": "« Dans quelles listes ? » : le nom brut (l’ancien code)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-    "de": 230,
-    "a": 233
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
+   "tools/aurora-speed/guide-importe.test.cjs",
+   "tools/aurora-speed/live-list-speed.test.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "nom-listes-1",
+    "id": "gestes-7677-1",
     "specs": [
-     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "« Changer » opens the choice, named as its card",
-    "dit": "la fenêtre écrit le nom gardé (le défaut même)"
+    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
+    "dit": "le bouton « cacher les catégories » renommé dans l’app"
    },
    {
-    "id": "nom-listes-2",
+    "id": "gestes-7677-2",
     "specs": [
-     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "« Changer » opens the choice, named as its card",
-    "dit": "« Changer » oublie le nom de l’affiche"
-   },
-   {
-    "id": "nom-listes-3",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
-    ],
-    "tombe": "opens the choice at the second click: a title never leaves a list by it",
-    "dit": "le 2e clic oublie le nom de l’affiche"
-   },
-   {
-    "id": "nom-listes-4",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
-    ],
-    "tombe": "« Changer » opens the choice, named as its card",
-    "dit": "le nom gardé dans la liste change"
-   },
-   {
-    "id": "nom-listes-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
-    ],
-    "tombe": "hands the title over by its name, its poster and the name on its card",
-    "dit": "la carte sans les pays du compte"
-   },
-   {
-    "id": "nom-listes-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
-    ],
-    "tombe": "(Series read)",
-    "dit": "la fiche passe le nom brut"
-   },
-   {
-    "id": "nom-listes-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
-    ],
-    "tombe": "(opened from the home page)",
-    "dit": "la fiche ouverte depuis l’Accueil sans les pays du compte"
+    "tombe": "the wheel's part: six screens, each one down then back up, and what its frames lose for 1 000 px",
+    "dit": "« montrer » juge autre chose que le bouton de retour"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
-   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html",
-   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts",
-   "libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts",
-   "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-actions.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-card-name.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-title-lists.ts"
+   "tools/aurora-speed/measure-direct-guide.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

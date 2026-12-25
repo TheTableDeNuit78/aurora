@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+index 3591e55..6cb7691 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+@@ -164,7 +164,7 @@
+                         type="button"
+                         mat-icon-button
+                         class="context-header__action"
+-                        data-test-id="context-hide-categories"
++                        data-test-id="context-fold-categories"
+                         (click)="hideCategories()"
+                         [matTooltip]="'LAYOUT.HIDE_CATEGORIES' | translate"
+                         [attr.aria-label]="'LAYOUT.HIDE_CATEGORIES' | translate"

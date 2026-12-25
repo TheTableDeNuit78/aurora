@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index a57a784..ad2b0e3 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -368,7 +368,7 @@ const SUITE = [
+         geste: 'direct-categories-montrer',
+         ligne: 76,
+         sur: '[data-test-id="live-show-categories"]',
+-        parti: '[data-test-id="live-show-categories"]',
++        parti: '[data-test-id="context-show-all"]',
+         neuf: true,
+     },
+ ];
