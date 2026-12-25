@@ -18,37 +18,18 @@ const PIXEL = Buffer.from(
     'base64'
 );
 
-/** Le numéro TMDB que le faux fournisseur donne à sa série (lecteur-serveur.cjs, /mesure?numero=1) ; loin des vrais. */
-const DU_FOURNISSEUR = 800000000;
-const AUTRES = 900000000;
-const numeroDuFournisseur = (serie) => DU_FOURNISSEUR + Number(serie);
-/**
- * Le même titre a toujours le même numéro. Une série du faux fournisseur a celui qu'il en dit, comme chez le vrai : deux numéros pour la même,
- * et l'app redemanderait sa saison.
- */
-const numeroDe = (titre) => {
-    const serie = /^s[ée]rie de mesure (\d+)$/i.exec(titre)?.[1];
-    return serie
-        ? numeroDuFournisseur(serie)
-        : AUTRES +
-              [...titre].reduce(
-                  (h, c) => (h * 31 + c.codePointAt(0)) % 99999989,
-                  7
-              );
-};
+/** Le même titre a toujours le même numéro ; loin des vrais. */
+const numeroDe = (titre) =>
+    900000000 +
+    [...titre].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 99999989, 7);
 
-/** Ce que TMDB répond à une adresse, ou null (404). Il retient les titres cherchés : la page d'une série redit le sien ; celle du fournisseur le sait déjà. */
+/** Ce que TMDB répond à une adresse, ou null (404). Il retient les titres cherchés : la page d'une série redit le sien. */
 function fauxTmdb() {
     const titres = new Map();
-    const nomDe = (id) =>
-        titres.get(id) ??
-        (id > DU_FOURNISSEUR && id < AUTRES
-            ? `Série de mesure ${id - DU_FOURNISSEUR}`
-            : '');
     const serie = (id) => ({
         id,
-        name: nomDe(id),
-        original_name: nomDe(id),
+        name: titres.get(id) ?? '',
+        original_name: titres.get(id) ?? '',
         original_language: 'fr',
         first_air_date: '2026-01-01',
         overview: 'Une série que seul ce PC connaît.',
@@ -149,12 +130,4 @@ async function brancherTmdb(page, delai = DELAI, patience = 20000) {
     };
 }
 
-module.exports = {
-    API,
-    DELAI,
-    IMAGES,
-    PIXEL,
-    brancherTmdb,
-    fauxTmdb,
-    numeroDuFournisseur,
-};
+module.exports = { API, DELAI, IMAGES, PIXEL, brancherTmdb, fauxTmdb };

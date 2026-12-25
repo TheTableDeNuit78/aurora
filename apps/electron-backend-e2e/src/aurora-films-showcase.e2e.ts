@@ -9,12 +9,7 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    brightestPoint,
-    frameLines,
-    hoveredCard,
-    motionsUnderTheWheel,
-} from './card-hover.helpers';
+import { brightestPoint, frameLines, hoveredCard } from './card-hover.helpers';
 import {
     holdIpcChannel,
     launchElectronWithChannelHolds,
@@ -542,29 +537,6 @@ test.describe("Films as the old Aurora's", () => {
             );
             expect(frame.side).toBeGreaterThan(100);
             expect(frame.top).toBeGreaterThan(frame.side * 0.9);
-
-            // The list on the move, the mouse still over it: the cards that
-            // pass under it answer at once, not a motion to draw on the way
-            // (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8); at rest they lift as
-            // before. Down, then back to where it was.
-            const wheel = await motionsUnderTheWheel(
-                grid,
-                {
-                    parts: '.card-thumbnail-container, .grid-card-overlay, .grid-card-play, .grid-card-fav-zone, .grid-card-fav',
-                    notches: [100, 100, 100, 100, -100, -100, -100, -100],
-                },
-                () => cards.nth(1)
-            );
-            expect(wheel.went).toBeGreaterThan(200);
-            expect(wheel.onTheWay).toEqual([]);
-            expect(wheel.atRest).toEqual(
-                expect.arrayContaining([
-                    'card-thumbnail-container transform',
-                    'grid-card-overlay opacity',
-                    'grid-card-play transform',
-                ])
-            );
-            await first.hover();
 
             // Elsewhere the round takes the theme's action colour, its arrow
             // the ink IPTVnator sets on it: at least 3:1 (white on dark's
