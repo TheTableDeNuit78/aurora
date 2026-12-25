@@ -495,7 +495,10 @@
             {{
                 'WORKSPACE.DASHBOARD.HERO_SLIDE_POSITION'
                     | translate
-                        : { index: activeIndex() + 1, count: slides().length }
+                        : {
+                              index: thumbnails.position(),
+                              count: thumbnails.count(),
+                          }
             }}
             {{ active.title }}
         </p>
@@ -503,8 +506,7 @@
         <!-- A place per title from the first one shown, the pause's too,
              unseen until there is a second title to turn to: nothing moves
              when the others' images come in. -->
-        @let row = presenter.thumbnails();
-        @if (!phone() && slides().length + row.waiting.length > 1) {
+        @if (!phone() && thumbnails.count() > 1) {
             <div
                 class="hero__controls"
                 [class.hero__controls--still]="reducedMotion()"
@@ -513,7 +515,9 @@
                     <button
                         type="button"
                         class="hero__pause"
-                        [class.hero__pause--waiting]="!canRotate()"
+                        [class.hero__pause--waiting]="
+                            thumbnails.all().length < 2
+                        "
                         data-test-id="dashboard-hero-pause"
                         [attr.aria-pressed]="userPaused()"
                         [attr.aria-label]="
@@ -543,43 +547,52 @@
                         'WORKSPACE.DASHBOARD.HERO_THUMBNAILS_LABEL' | translate
                     "
                 >
-                    @for (slide of slides(); track slide.id) {
+                    <!-- One button from the title's image known to its
+                         slide shown: made again, it would blink. -->
+                    @for (thumbnail of thumbnails.all(); track thumbnail.id) {
                         <button
                             type="button"
                             class="hero__dot"
                             data-test-id="dashboard-hero-dot"
-                            [style.order]="row.order[$index]"
-                            [class.hero__dot--active]="$index === activeIndex()"
+                            [style.order]="
+                                thumbnails.empty().length
+                                    ? thumbnail.place
+                                    : null
+                            "
+                            [class.hero__dot--active]="
+                                $index === thumbnails.active()
+                            "
+                            [class.hero__dot--wanted]="
+                                thumbnail.id === thumbnails.awaited()
+                            "
                             [attr.aria-current]="
-                                $index === activeIndex() ? 'true' : null
+                                $index === thumbnails.active() ? 'true' : null
                             "
                             [attr.aria-label]="
                                 'WORKSPACE.DASHBOARD.HERO_SHOW_SLIDE'
                                     | translate
                                         : {
-                                              index: $index + 1,
-                                              count: $count,
-                                              title: slide.title,
+                                              index: thumbnail.place + 1,
+                                              count: thumbnails.count(),
+                                              title: thumbnail.title,
                                           }
                             "
-                            [attr.tabindex]="$index === activeIndex() ? 0 : -1"
-                            (click)="show($index)"
-                            (keydown)="onDotKeydown($event, $index)"
+                            [attr.tabindex]="
+                                $index === thumbnails.active() ? 0 : -1
+                            "
+                            (click)="thumbnails.pick(thumbnail)"
+                            (keydown)="thumbnails.onKeydown($event, $index)"
                         >
                             <!-- The old showcase's thumbnail: the title's
                                  picture, its rail, its name. -->
                             <span
                                 class="hero__vignette"
-                                [class.hero__vignette--logo]="
-                                    slide.contentType === 'live'
-                                "
+                                [class.hero__vignette--logo]="thumbnail.logo"
                             >
-                                @if (slide.backdropUrl; as picture) {
+                                @if (thumbnail.picture; as picture) {
                                     <img
                                         [libHeroVignette]="picture"
-                                        [libHeroVignetteWide]="
-                                            slide.backdropSource === 'backdrop'
-                                        "
+                                        [libHeroVignetteWide]="thumbnail.wide"
                                         alt=""
                                         decoding="async"
                                         loading="lazy"
@@ -596,11 +609,11 @@
                                 ></span>
                             </span>
                             <span class="hero__nom" aria-hidden="true">{{
-                                slide.title
+                                thumbnail.title
                             }}</span>
                         </button>
                     }
-                    @for (place of row.waiting; track place) {
+                    @for (place of thumbnails.empty(); track place) {
                         <span
                             class="hero__dot hero__dot--waiting"
                             aria-hidden="true"

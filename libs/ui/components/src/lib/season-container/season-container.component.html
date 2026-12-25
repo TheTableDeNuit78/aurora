@@ -173,7 +173,8 @@
         } @else if (!found && metaState() === 'loading') {
             <app-episode-skeleton
                 [layout]="effectiveViewMode()"
-                [count]="selectedSeasonEpisodes().length"
+                [count]="firstRows.built().length"
+                [room]="firstRows.room()"
             />
         } @else if (!found && showSeriesEmptyState()) {
             <div class="empty-state-panel" role="status">

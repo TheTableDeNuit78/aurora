@@ -183,6 +183,39 @@ describe('Direct shows a channel sent twice under the same name once (idea 3)', 
             expect(reads).toBe(0);
         });
 
+        // The lock of 5-DIRECT-OUVERT-EN-PREMIER-206-MS-F7: the home had
+        // read its names, the store had no list yet.
+        it('opened first of all pages, compares only the names the home picked, and shows the same', () => {
+            const account = () =>
+                [
+                    'FR - M6 (FR)',
+                    'FR - M6 (BE)',
+                    'FR - W9',
+                    'FR - W9 (CH)',
+                    'FR - ARTE (FR)',
+                    'FR - TMC',
+                    // In a hidden category: tells nothing apart in Direct.
+                    'FR - ARTE (DE)',
+                ].map((title, index) => ({
+                    xtream_id: 30 + index,
+                    category_id: index === 6 ? '3' : '1',
+                    title,
+                }));
+            patchState(store, { liveStreams: account() });
+            const cold = open();
+            expect(cold.apart.sort()).toEqual(['FR|m6', 'FR|w9']);
+
+            store.setSelectedContentType('vod');
+            const home = account();
+            readChannelNamesAhead(home);
+            runIdle();
+            // Not one of them: a name changed since is not reread.
+            home[5].title = 'FR - ARTE (BE)';
+            patchState(store, { liveStreams: home });
+            const first = open();
+            expect({ ...first, apart: first.apart.sort() }).toEqual(cold);
+        });
+
         it('leaves a newer list to its own reading', () => {
             patchState(store, { liveStreams: watched() });
             readChannelNamesAhead(store.liveStreams());

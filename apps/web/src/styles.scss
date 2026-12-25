@@ -7,7 +7,8 @@
 
 // ─── Tailwind CSS ─────────────────────────────────────────────────────────────
 // Preflight is disabled in tailwind.config.js to avoid conflicts with
-// Angular Material. Only components + utilities are loaded.
+// Angular Material: `base` only brings the variables some utilities read, and
+// only to them (`optimizeUniversalDefaults`, same file).
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

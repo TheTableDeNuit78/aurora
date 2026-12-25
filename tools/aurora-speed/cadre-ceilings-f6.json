@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms des gestes du cadre de l'app, de « Mauvaise fiche ? » et d'une source M3U de 10 000 chaînes ; attendent leur mesure : favoris-apres-etoile, m3u-tout-trier, m3u-tout-trier-retour (5-DEUX-VERROUS-CONTROLE-F1 ; écrit par la fenêtre 6, puis la 1). Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f6/measure-suite-4.cjs, après gestures-f6/semer.cjs). Jugés par run-speed-locks.sh, partie « cadre » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. normalMax : avec animations, jugé comme reduitMax, là où l'écart des deux varie trop d'un passage à l'autre pour être jugé. seulAvecAnimations : le bouton n’existe qu’avec elles, normalMax seul le juge. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms des gestes du cadre de l'app, de « Mauvaise fiche ? » et d'une source M3U de 10 000 chaînes (5-DEUX-VERROUS-CONTROLE-F1 ; écrit par la fenêtre 6, puis la 1). Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f6/measure-suite-4.cjs, après gestures-f6/semer.cjs). Jugés par run-speed-locks.sh, partie « cadre » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. normalMax : avec animations, jugé comme reduitMax, là où l'écart des deux varie trop d'un passage à l'autre pour être jugé. seulAvecAnimations : le bouton n’existe qu’avec elles, normalMax seul le juge. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que cette série ne touche pas",
         "ecran": "reglages-page",
@@ -104,9 +104,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 34,
-            "reduitMax": 100,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 94 (90–111), sans animations 80 (79–93)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 23,
+            "mesure_du": "app 69fd350b19, 25 déc. 2026, 07:46, témoin 59 pour 53, qui monte seul sans animations ; avec, 1 à 7 ms aussi : sans animations 3, plafond 100 → 23. Avant : exe cbb7d011a6, 2026-12-24 04:39 : normal 94 (90–111), sans animations 80 (79–93)",
+            "raison": "25 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Barre du haut, cliquer sur Séries, l’onglet s’allume",
@@ -115,9 +115,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 119,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 97 (86–100), sans animations 99 (91–108)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 24,
+            "mesure_du": "app 69fd350b19, 25 déc. 2026, 07:46, témoin 59 pour 53, qui monte seul sans animations ; avec, 1 à 7 ms aussi : sans animations 4, plafond 119 → 24. Avant : exe cbb7d011a6, 2026-12-24 04:39 : normal 97 (86–100), sans animations 99 (91–108)",
+            "raison": "25 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Barre du haut, cliquer sur Direct, l’onglet s’allume",
@@ -125,10 +125,10 @@
             "ecran": "onglet-live",
             "tour": 1,
             "mesure": "contenu",
-            "reduitMax": 91,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 77 (63–101), sans animations 71 (61–71)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; normalMax à la place de coutMax 26, qui tombait pour rien dans 26 tirages sur 100 de ces passages",
-            "normalMax": 101
+            "reduitMax": 23,
+            "mesure_du": "app 69fd350b19, 25 déc. 2026, 07:46, témoin 59 pour 53, qui monte seul sans animations ; avec, 1 à 7 ms aussi : sans animations 3, plafond 91 → 23 ; normal 3, plafond 101 → 23. Avant : exe cbb7d011a6, 2026-12-24 04:39 : normal 77 (63–101), sans animations 71 (61–71)",
+            "raison": "25 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; normalMax à la place de coutMax 26, qui tombait pour rien dans 26 tirages sur 100 de ces passages",
+            "normalMax": 23
         },
         {
             "nom": "Barre du haut, cliquer sur Favoris, l’onglet s’allume",
@@ -137,9 +137,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 52,
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 27 (27–45), sans animations 32 (30–32)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 22,
+            "mesure_du": "app 69fd350b19, 25 déc. 2026, 07:46, témoin 59 pour 53, qui monte seul sans animations ; avec, 1 à 7 ms aussi : sans animations 2, plafond 52 → 22. Avant : exe cbb7d011a6, 2026-12-24 04:39 : normal 27 (27–45), sans animations 32 (30–32)",
+            "raison": "25 déc. 2026 : baissé à la dernière mesure plus un sixième, 20 ms au moins (Hugo #386). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Barre du haut, cliquer sur Téléchargements, l’onglet s’allume",
@@ -224,10 +224,10 @@
             "ecran": "filtre-fiche-retour",
             "tour": 1,
             "mesure": "contenu",
-            "normalMax": 160,
-            "reduitMax": 198,
-            "mesure_du": "exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms)."
+            "normalMax": 106,
+            "reduitMax": 106,
+            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152) ; 2026-12-25 07:19, sur un PC plus lent (témoin 59 pour 53) : normal 66 (63–66), sans animations 71 (69–83). Avant : exe e64a836cb8, 2026-12-23 14:11 : normal 109 (94–158), sans animations 170 (119–216) ; exe cbb7d011a6, 2026-12-24 04:17 : normal 137 (100–147), sans animations 86 (81–152)",
+            "raison": "baissé le 25 déc. 2026, sans animations 198 → 106 (86 plus 20 ms), avec 160 → 106 : depuis que Films dessine d'abord les cartes visibles, le geste ne varie plus de 81 à 216 ms, ses six passages de 07:19 vont de 63 à 83, sur un PC pourtant plus lent. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026). Depuis le 24 déc. 2026, 06:08 : normalMax 160 (137 plus un sixième) à la place de coutMax 20, qui tombait pour rien. La 1re fois, ce geste prend de 81 à 216 ms selon le passage (six avec animations, six sans, sur ces deux exe) : sur trois passages contre trois, l'écart des deux va de -70 à 61 ms, et il passait 20 dans 88 tirages sur 400, sans défaut. À 160, aucun des 120 tirages de trois temps relevés avec animations ne tombe. normalMax n'est jugé que si le témoin est sous le sien ; ce que coûtent les animations de ce geste reste tenu, même sous la charge, par les deux verrous du tour 2 (écart de -11 à 3 ms)."
         },
         {
             "nom": "Films, quitter une fiche, « Non vus » choisi et la liste descendue",
@@ -447,6 +447,50 @@
             "coutMax": 20,
             "reduitMax": 29,
             "mesure_du": "exe cbb7d011a6, 2026-12-24 04:39 : normal 5 (5–9), sans animations 9 (8–11)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Favoris, y aller juste après une étoile posée dans Films, la carte est là",
+            "ligne": 123,
+            "ecran": "favoris-apres-etoile",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 28,
+            "reduitMax": 79,
+            "mesure_du": "exe 69fd350b19, 2026-12-25 07:19 : normal 67 (58–72), sans animations 59 (46–67)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose"
+        },
+        {
+            "nom": "Playlists M3U, trier les 10 000 chaînes",
+            "ligne": 80,
+            "ecran": "m3u-tout-trier",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 31,
+            "reduitMax": 62,
+            "mesure_du": "exe 69fd350b19, 2026-12-25 07:19 : normal 53 (42–68), sans animations 42 (40–54)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose"
+        },
+        {
+            "nom": "Playlists M3U, revenir au premier tri des 10 000 chaînes",
+            "ligne": 80,
+            "ecran": "m3u-tout-trier-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 26,
+            "mesure_du": "exe 69fd350b19, 2026-12-25 07:19 : normal 6 (5–6), sans animations 6 (6–6)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; le témoin de cette série était au-dessus du sien (59 pour 53), mais la mesure était calme : sans animations, 21 gestes sur 22 au plus un sixième au-dessus de leur temps de pose"
+        },
+        {
+            "nom": "Films, la grande image du haut est là, plus rien ne bouge",
+            "ligne": 8,
+            "ecran": "onglet-movies",
+            "tour": 1,
+            "mesure": "complet",
+            "normalMax": 361,
+            "reduitMax": 368,
+            "mesure_du": "20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]

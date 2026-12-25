@@ -1,210 +1,100 @@
 diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index c2c3b9a1d..b97cfd9a8 100644
+index 3f5b3cb4e..5cb5f33bf 100644
 --- a/tools/aurora-speed/measure-gestes.test.cjs
 +++ b/tools/aurora-speed/measure-gestes.test.cjs
-@@ -9,7 +9,7 @@ const path = require('node:path');
- const test = require('node:test');
- const { JSDOM } = require('jsdom');
- const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
--const { TOUT, amener, gesteDansLaListe } = require('./measure-listes.cjs');
-+const { TOUT, gesteDansLaListe } = require('./measure-listes.cjs');
- const { lire } = require('./measure-vitrine.cjs');
- const { missingSteps } = require('./missing-steps.cjs');
+@@ -16,7 +16,6 @@ const { missingSteps } = require('./missing-steps.cjs');
+ /** Every probe whose page may hold the grid of the posters or of the channels. */
+ const GRID_PROBES = {
+     gestes: gesteDansLaPage,
+-    listes: gesteDansLaListe,
+     'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
+     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
+     pages: require('./measure-pages.cjs').etapeDansLaPage,
+@@ -24,8 +23,7 @@ const GRID_PROBES = {
  
-@@ -201,76 +201,6 @@ test("a sheet's probe rests on the similar series before the creator's is opened
-     assert.ok(step.survole >= 3 && !done.join().includes('click'));
+ /**
+  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
+- * `already` was in the page before the click; `comes` comes with the card; `moves` goes, 350 ms after it, from its place into another one;
+- * `noted` is the film a suite starred before.
++ * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
+  */
+ async function play(
+     top,
+@@ -34,7 +32,6 @@ async function play(
+         gone,
+         already = '',
+         comes = '',
+-        moves,
+         noted,
+         probe = gesteDansLaPage,
+         ...gesture
+@@ -89,13 +86,6 @@ async function play(
+                         () => window.document.querySelector(gone).remove(),
+                         350
+                     );
+-                if (moves)
+-                    setTimeout(() => {
+-                        const [what, into] = moves.map((part) =>
+-                            window.document.querySelector(part)
+-                        );
+-                        into.append(what);
+-                    }, 350);
+             }, 50);
+         const asked = JSON.stringify({
+             geste: 'films',
+@@ -340,33 +330,20 @@ test('a list changes by its own words, never by the showcase turning above it; i
+     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
  });
  
--test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
--    // How far the column rises before it stops under the bar.
--    const LIFT = 386;
--    const bring = async (at, { target = '.category-item', held } = {}) => {
--        const { window } = new JSDOM(
--            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
--            { runScripts: 'outside-only', pretendToBeVisual: true }
--        );
--        window.innerHeight = 681;
--        const grid = window.document.querySelector('app-grid-list');
--        const column = window.document.querySelector('nav');
--        Object.defineProperties(grid, {
--            clientHeight: { value: 681 },
--            scrollHeight: { value: 9000 },
--        });
--        // It follows the page a frame later, then only its own box scrolls.
--        let risen = 0;
--        const rise = () => {
--            risen = held ? 0 : Math.min(grid.scrollTop, LIFT);
--            window.requestAnimationFrame(rise);
--        };
--        rise();
--        window.Element.prototype.getBoundingClientRect = () => {
--            const top = at - risen - column.scrollTop;
--            return { width: 234, height: 32, top, bottom: top + 32 };
--        };
--        window.Element.prototype.scrollIntoView = () => {
--            column.scrollTop = Math.max(0, at + 32 - (681 + LIFT));
--        };
--        const asked = JSON.stringify([target, 'app-grid-list']);
--        const brought = await window.eval(`(${amener})(${asked})`);
--        const moved = [brought, grid.scrollTop, column.scrollTop];
--        window.close();
--        return moved;
--    };
--    // Its foot comes to the window's: further down, the app itself would put
--    // the new list under its header, in the measured time.
--    assert.deepEqual(await bring(735), [true, 86, 0]);
--    // Far down a long column: its own box first, then all of the rise.
--    assert.deepEqual(await bring(2000), [true, LIFT, 965]);
--    assert.deepEqual(await bring(680), [false, 0, 0]);
--    // Nothing brings it: the page goes back where it was.
--    assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
--    const absent = { target: '.category-group__head' };
--    assert.deepEqual(await bring(735, absent), [false, 0, 0]);
--});
--
--test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
--    const already =
--        '<app-grid-list><div data-test-id="catalog-showcase-lead"><p class="turns">Allen</p></div>' +
--        '<p class="goes">Hope</p><p>Dune</p></app-grid-list>';
--    const list = { probe: gesteDansLaListe, vu: undefined };
--    const changed = { ...list, already, change: 'app-grid-list', egal: true };
--    const { compte, vu } = TOUT.find((e) => e.geste === 'films-liste-effacer');
--    const [showcase, card, cleared] = await Promise.all([
--        play(10, { ...changed, gone: '.turns' }),
--        play(10, { ...changed, gone: '.goes' }),
--        play(900, {
--            ...list,
--            compte,
--            vu,
--            comes: '<app-grid-list><mat-card class="card"></mat-card></app-grid-list>',
--        }),
--    ]);
--    assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
--    assert.ok(card.contenu >= 390, `${card.contenu} ms`);
--    assert.equal(cleared.erreur, undefined);
--    assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
--});
--
- test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+-test('the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see', async () => {
+-    // Material's own message: 150 ms after it opens, its words go from one part to the other.
+-    const comes =
+-        '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
++test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
      const said = await Promise.all(
          Object.entries(GRID_PROBES).map(async ([name, probe]) => [
+             name,
+             await play(300, { gone: '.grid-list__spacer', probe }),
+             await play(300, { gone: 'p', probe }),
+-            await play(300, {
+-                comes,
+-                moves: ['[aria-hidden]', '[aria-live]'],
+-                probe,
+-            }),
+-            await play(300, { comes, moves: ['p', '.card'], probe }),
+         ])
+     );
+-    // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
+-    for (const [name, spacer, line, words, moved] of said) {
+-        const heard = `${name}: ${JSON.stringify({ spacer, line, words, moved })}`;
++    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
++    for (const [name, spacer, line] of said) {
++        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
+         assert.ok(spacer.complet < spacer.cale, heard);
+         assert.ok(line.complet >= line.contenu + 300, heard);
+         assert.equal(line.cale, undefined, heard);
+-        // No message opens with a page: that probe knows none.
+-        if (name !== 'pages')
+-            assert.ok(words.complet < words.contenu + 300, heard);
+-        assert.ok(moved.complet >= moved.contenu + 300, heard);
+     }
+ });
+ 
 diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index 3460074d7..bcd1279b1 100644
+index c80def7b3..681c2c6d5 100644
 --- a/tools/aurora-speed/measure-listes.cjs
 +++ b/tools/aurora-speed/measure-listes.cjs
-@@ -227,8 +227,7 @@ const FILMS_SEULS = [
-         sur: T('catalog-list-search'),
-         par: 'ecrire',
-         valeur: '',
--        // Des cartes de nouveau là, vues ou non : la page revient en haut, et la grille y commence sous le bord d'une petite fenêtre
--        compte: CARTE,
-+        vu: CARTE,
-     },
-     {
-         nom: 'vue-en-liste',
-@@ -551,18 +550,9 @@ function gesteDansLaListe({
-         if (element.value === valeur)
-             return Promise.resolve({ ecran: geste, pareil: true });
-     }
--    // La vitrine est dans la grille et tourne toute seule : son texte n'est pas la liste (« Tout », 3 212 ms le 25 déc. : son tour, rien d'autre)
--    const vitrine = (e) =>
--        e.querySelector('[data-test-id="catalog-showcase-lead"]')
--            ?.textContent ?? '';
-     const texte = (sel) =>
-         tous(sel)
--            .map((e) =>
--                e.textContent
--                    .replace(vitrine(e), '')
--                    .replace(/\s+/g, ' ')
--                    .trim()
+@@ -645,13 +645,6 @@ function gesteDansLaListe({
+         const ms = () => performance.now() - t0;
+         const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+-            // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+-            if (
+-                e &&
+-                e.closest('mat-snack-bar-container') &&
+-                !e.matches('mat-snack-bar-container')
 -            )
-+            .map((e) => e.textContent.replace(/\s+/g, ' ').trim())
-             .join('|');
-     const avantTexte = change && texte(change);
-     const avantAttribut = bascule && element.getAttribute(bascule);
-@@ -1035,42 +1025,6 @@ function descendre([sur, px]) {
-             return void (e.scrollTop += px);
- }
- 
--/**
-- * Ce qu'un geste va toucher, sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la page descend jusqu'à lui. Rend si elle l'a fait. Dans la page.
-- * La colonne des catégories n'est pas dans la boîte qui défile, elle la suit par une animation (workspace-shell.component.scss) : scrollIntoView
-- * n'y déplaçait rien (25 déc. 2026, 08:17). Sa propre boîte défile d'abord (une longue colonne), puis celle de la grille, du strict nécessaire :
-- * passé l'en-tête, l'app remettrait la liste neuve en place dans le temps mesuré (catalog-new-list-scroll.ts).
-- */
--async function amener([sur, grille]) {
--    const la = (e) => e.getBoundingClientRect();
--    const posees = [...document.querySelectorAll(sur)].filter(
--        (e) => la(e).width > 0 && la(e).height > 0
--    );
--    if (!posees.length || posees.some((e) => la(e).top < innerHeight))
--        return false;
--    let boite = document.querySelector(grille);
--    while (
--        boite &&
--        !(
--            boite.scrollHeight > boite.clientHeight + 4 &&
--            /auto|scroll/.test(getComputedStyle(boite).overflowY)
--        )
--    )
--        boite = boite.parentElement;
--    if (!boite) return false;
--    const [vise] = posees;
--    const avant = boite.scrollTop;
--    vise.scrollIntoView({ block: 'nearest' });
--    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight);
--    // La colonne suit la page à l'image d'après
--    await new Promise((r) =>
--        requestAnimationFrame(() => requestAnimationFrame(r))
--    );
--    if (la(vise).bottom <= innerHeight + 1) return true;
--    boite.scrollTop = avant;
--    return false;
--}
--
- /** Le menu d'une carte qu'on voit, au clic droit, et sa clé retenue pour le geste d'après. Dans la page. */
- function ouvrirMenu([sur, cle]) {
-     for (const c of document.querySelectorAll(sur)) {
-@@ -1297,13 +1251,19 @@ async function mesurer(port, sortie, sansAnimations, profil) {
-                     .catch(() => undefined);
-                 await pause(500);
-             }
--            // Sous le bord de la fenêtre : la page descend jusqu'à ce que le geste touche, hors du temps mesuré
--            const amene =
--                !e.glisse &&
--                (await page
--                    .evaluate(amener, [e.sur, GRILLE])
--                    .catch(() => false));
--            if (amene) await pause(700);
-+            // Sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la 1re catégorie vient au milieu, hors du temps mesuré
-+            if (e.deplie) {
-+                await page
-+                    .locator(e.sur)
-+                    .first()
-+                    .evaluate(
-+                        (b) => b.scrollIntoView({ block: 'center' }),
-+                        null,
-+                        { timeout: 5000 }
-+                    )
-+                    .catch(() => undefined);
-+                await pause(500);
-+            }
-             const r = await (
-                 e.glisse ? glisser(page, e) : page.evaluate(gesteDansLaListe, e)
-             ).catch((x) => ({
-@@ -1315,7 +1275,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
-                 r.passe = 'absent de ce compte ou à cette taille de fenêtre';
-             }
-             Object.assign(r, { tour, ligne: e.ligne });
--            if (amene) r.amene = true;
-             resultat.etapes.push(r);
-             console.log(JSON.stringify(r));
-             if (tour === 1)
-@@ -1351,7 +1310,6 @@ module.exports = {
-     remonter,
-     choisir,
-     descendre,
--    amener,
-     ouvrirMenu,
-     suivreImages,
-     direImages,
+-                return;
+             if (e && vis(e)) {
+                 dernier = ms();
+                 r.changements++;

@@ -645,6 +645,13 @@ function gesteDansLaListe({
         const ms = () => performance.now() - t0;
         const noter = (n) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
+            // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+            if (
+                e &&
+                e.closest('mat-snack-bar-container') &&
+                !e.matches('mat-snack-bar-container')
+            )
+                return;
             if (e && vis(e)) {
                 dernier = ms();
                 r.changements++;
@@ -1355,6 +1362,7 @@ module.exports = {
     ouvrirMenu,
     suivreImages,
     direImages,
+    glisser,
 };
 
 if (require.main === module) {

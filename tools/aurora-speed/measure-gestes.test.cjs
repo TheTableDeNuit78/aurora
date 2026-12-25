@@ -16,6 +16,7 @@ const { missingSteps } = require('./missing-steps.cjs');
 /** Every probe whose page may hold the grid of the posters or of the channels. */
 const GRID_PROBES = {
     gestes: gesteDansLaPage,
+    listes: gesteDansLaListe,
     'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
     pages: require('./measure-pages.cjs').etapeDansLaPage,
@@ -23,7 +24,8 @@ const GRID_PROBES = {
 
 /**
  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
- * `already` was in the page before the click; `comes` comes with the card.
+ * `already` was in the page before the click; `comes` comes with the card; `moves` goes, 350 ms after it, from its place into another one;
+ * `noted` is the film a suite starred before.
  */
 async function play(
     top,
@@ -32,6 +34,8 @@ async function play(
         gone,
         already = '',
         comes = '',
+        moves,
+        noted,
         probe = gesteDansLaPage,
         ...gesture
     } = {}
@@ -46,6 +50,7 @@ async function play(
     try {
         window.innerHeight = 681;
         window.innerWidth = 1264;
+        window.__noteSonde = noted;
         window.MessageChannel = class extends MessageChannel {
             constructor() {
                 super();
@@ -84,6 +89,13 @@ async function play(
                         () => window.document.querySelector(gone).remove(),
                         350
                     );
+                if (moves)
+                    setTimeout(() => {
+                        const [what, into] = moves.map((part) =>
+                            window.document.querySelector(part)
+                        );
+                        into.append(what);
+                    }, 350);
             }, 50);
         const asked = JSON.stringify({
             geste: 'films',
@@ -102,19 +114,76 @@ async function play(
     }
 }
 
-test('an effect lower than the window is timed when the gesture says so, never a hidden one', async () => {
-    const [inside, told, untold, hidden] = await Promise.all([
-        play(300),
-        play(700, { sousLeBord: true }),
-        play(700),
-        play(700, { sousLeBord: true, hidden: true }),
-    ]);
-    for (const [where, said] of Object.entries({ inside, told })) {
+test('an effect lower than the window is timed when the gesture says so, never a hidden one; a starred film is told by its words, a search by its new list', async () => {
+    const probe = GRID_PROBES['suite-4'];
+    // What Films says of the starred card, its hint then its name; then the name Favourites give it.
+    const starred = (noted, name) =>
+        play(300, {
+            probe,
+            noted,
+            vu: undefined,
+            note: '.starred',
+            comes: `<a class="starred" aria-label="${name}">x</a>`,
+        });
+    const ALLEN = ['FR - Allen (2026)', 'FR Allen (2026), NOUVEAU, 6.2'];
+    const search = (changed) =>
+        play(300, {
+            probe,
+            vu: '.results[aria-busy="true"]',
+            ouMontre: '.result',
+            already: '<i class="result">Alien</i>',
+            ...changed,
+        });
+    const NEW_LIST = '<i class="result">Matrix</i>';
+    const come = {
+        inside: play(300),
+        told: play(700, { sousLeBord: true }),
+        'the same title': starred(ALLEN, 'FR - Allen (2026)'),
+        'no hint, its name alone': starred(['', ALLEN[1]], 'FR - Allen (2026)'),
+        'renamed by TMDB': starred(
+            [
+                "La Bataille d'Oslo (2025) · FR - Battle of Oslo (2025)",
+                "FR La Bataille d'Oslo (2025)",
+            ],
+            'FR - Battle of Oslo (2025)'
+        ),
+        'a search under way': search({
+            comes: '<p class="results" aria-busy="true">…</p>',
+        }),
+        'an answer already kept': search({ comes: NEW_LIST }),
+    };
+    const never = {
+        untold: play(700),
+        hidden: play(700, { sousLeBord: true, hidden: true }),
+        'another film': starred(ALLEN, 'FR - Yaga (2025)'),
+        'half its first word': starred(
+            ['FR - Alien (1979)', 'FR Alien (1979)'],
+            'FR - Al'
+        ),
+        'a list only emptied': search({ gone: '.result' }),
+        'a list nobody asked about': search({
+            comes: NEW_LIST,
+            ouMontre: undefined,
+        }),
+    };
+    await Promise.all([...Object.values(come), ...Object.values(never)]);
+    for (const [where, played] of Object.entries(come)) {
+        const said = await played;
         assert.equal(said.erreur, undefined, where);
         assert.ok(said.contenu >= 40, `${where}: ${said.contenu} ms`);
     }
-    for (const [where, said] of Object.entries({ untold, hidden }))
-        assert.match(said.erreur ?? '', /jamais venu/, where);
+    for (const [where, played] of Object.entries(never))
+        assert.match((await played).erreur ?? '', /jamais venu/, where);
+
+    // The seeded M3U list, sorted by name either way, shows other channels first: a gesture that changes nothing never comes.
+    const names = require('./gestures-f6/semer.cjs')
+        .chaines({ tvg: {} })
+        .map(({ name }) => name);
+    const sorted = [...names].sort((a, b) => a.localeCompare(b, 'fr'));
+    const first = (list) => list.slice(0, 6).join();
+    assert.equal(new Set(names).size, names.length);
+    for (const shown of [sorted, [...sorted].reverse()])
+        assert.notEqual(first(names), first(shown));
 });
 
 test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {
@@ -271,20 +340,33 @@ test('a list changes by its own words, never by the showcase turning above it; i
     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
 });
 
-test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+test('the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see', async () => {
+    // Material's own message: 150 ms after it opens, its words go from one part to the other.
+    const comes =
+        '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
     const said = await Promise.all(
         Object.entries(GRID_PROBES).map(async ([name, probe]) => [
             name,
             await play(300, { gone: '.grid-list__spacer', probe }),
             await play(300, { gone: 'p', probe }),
+            await play(300, {
+                comes,
+                moves: ['[aria-hidden]', '[aria-live]'],
+                probe,
+            }),
+            await play(300, { comes, moves: ['p', '.card'], probe }),
         ])
     );
-    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
-    for (const [name, spacer, line] of said) {
-        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
+    // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
+    for (const [name, spacer, line, words, moved] of said) {
+        const heard = `${name}: ${JSON.stringify({ spacer, line, words, moved })}`;
         assert.ok(spacer.complet < spacer.cale, heard);
         assert.ok(line.complet >= line.contenu + 300, heard);
         assert.equal(line.cale, undefined, heard);
+        // No message opens with a page: that probe knows none.
+        if (name !== 'pages')
+            assert.ok(words.complet < words.contenu + 300, heard);
+        assert.ok(moved.complet >= moved.contenu + 300, heard);
     }
 });
 

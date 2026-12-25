@@ -4,6 +4,8 @@
 //   « barreTard », « boutonTard », « saisonTard »  de la 1re image de la fiche à la 1re où ce repère dit la bonne place, pour de bon ;
 //   « barreTrompeur », « boutonTrompeur », « saisonTrompeur »  les ms où ce repère, DESSINÉ, dit une autre place : ce que les plafonds tiennent, à 0 ;
 //   « contenu »   le plus long des trois retards ;   « fausses »   les images peintes avec un repère encore faux ou pas dessiné, au pire.
+//   « figee »     la plus longue image figée, une fois la fiche à l'écran. Tenue pour « serie-muette » : ses saisons ont 300 épisodes, dont les lignes
+//                 venaient toutes d'un bloc (la 6, 25 déc. 2026, 5-FICHE-SERIE-LONGUE-SAISON-D-UN-BLOC-F6). Aucune si la saison n'est pas bâtie entière.
 // Le retard ne tient rien : il compte aussi le temps où la fiche n'a pas encore ses boutons (30 à 60 ms) et sa liste d'épisodes, bâtie exprès après
 // elle, sous le bas de l'écran (270 à 460 ms). Il est le même avant et après ces corrections (24 déc. 2026, 10:10).
 // Les corrections tenues : d613d79a78 (le film joué ici), ccae3bd99e (la série commencée, sa saison à la 1re image).
@@ -147,11 +149,14 @@ const GRISE = [
 ];
 const MUETTES = [
     { geste: 'film-muet', onglets: 'movies' },
-    { geste: 'serie-muette', onglets: 'series' },
+    { geste: 'serie-muette', onglets: 'series', saison: 300 },
 ];
 
-/** `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré. */
-function jugerMuette(r, tues) {
+/**
+ * `tues` : les demandes de cette fiche que le faux fournisseur a laissées sans réponse. Aucune : elle était déjà là, rien n'est mesuré.
+ * `lignes` : celles que la fiche a bâties à la fin, pour `saison` épisodes. Moins, et son image figée ne dirait rien : elle ne compte pas.
+ */
+function jugerMuette(r, tues, lignes = 0, saison = 0) {
     if (r.erreur) return r;
     const { suite, valeur, tard } = r.marques.grise;
     const erreur = !tues
@@ -161,7 +166,14 @@ function jugerMuette(r, tues) {
           : valeur !== null
             ? 'la fiche est restée grise'
             : null;
-    return erreur ? { ...r, erreur } : { ...r, contenu: r.fiche + tard };
+    return erreur
+        ? { ...r, erreur }
+        : {
+              ...r,
+              contenu: r.fiche + tard,
+              lignes,
+              figee: lignes < saison ? undefined : r.figee,
+          };
 }
 
 /** Ce que le vrai fournisseur met à dire une série, demandé sans l'app : 603 ms au milieu, 587 au plus vite (25 déc. 2026). */
@@ -424,7 +436,7 @@ async function etapes(page, sortie, noter, garder, suite) {
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);
     };
     /** Un clic sec sur une carte jamais touchée, la souris au coin : ni survol, ni fiche gardée. */
-    const muette = async ({ geste, onglets }, tour) => {
+    const muette = async ({ geste, onglets, saison }, tour) => {
         garder();
         await aller(page, ACCUEIL, '.rails-page');
         await page.mouse.move(2, 2);
@@ -443,7 +455,12 @@ async function etapes(page, sortie, noter, garder, suite) {
                 ecran: geste,
                 erreur: String(x.message).split('\n')[0].slice(0, 200),
             }));
-        r = jugerMuette(r, (await fournisseur('muet=0')).tues - tues);
+        r = jugerMuette(
+            r,
+            (await fournisseur('muet=0')).tues - tues,
+            await page.locator(LIGNE).count(),
+            saison
+        );
         noter({ ...r, tour });
         if (tour === 1 || r.erreur) await image(geste);
         if (r.erreur) throw new Error(`${geste} : ${r.erreur}`);

@@ -1,10 +1,10 @@
 {
- "source": "7d839af1acb7da0e2746d8f96bdb8c122d73e510",
+ "source": "11fcff6a0c2d70061cb542f073f44fb57d735ec9",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
+ "base": "61e63caab8ac93c93094ab74b6c7c7bc4a5b0136",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -14,60 +14,36 @@
   ],
   "fausses": [
    {
-    "id": "sous-le-bord-1",
+    "id": "petit-mot-1",
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
-    "dit": "la catégorie défile, pas la grille : la colonne ne bouge pas"
+    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
+    "dit": "le texte déplacé du petit mot compte dans les listes"
    },
    {
-    "id": "sous-le-bord-2",
+    "id": "petit-mot-2",
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
-    "dit": "la page descend jusqu’au milieu : l’app y replacerait la liste neuve"
+    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
+    "dit": "il compte dans les gestes, dont la règle n’avait aucun essai"
    },
    {
-    "id": "sous-le-bord-3",
+    "id": "petit-mot-3",
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
-    "dit": "la colonne ne défile pas dans sa propre boîte"
+    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
+    "dit": "dans les listes, plus rien ne compte, même hors du petit mot"
    },
    {
-    "id": "sous-le-bord-4",
+    "id": "petit-mot-4",
     "specs": [
      "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
-    "dit": "la page reste descendue quand rien n’y fait"
-   },
-   {
-    "id": "sous-le-bord-5",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing",
-    "dit": "la page descend même quand la catégorie se voit"
-   },
-   {
-    "id": "sous-le-bord-6",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a list changes by its own words, never by the showcase turning above it; its cards come back seen or not",
-    "dit": "la vitrine qui tourne compte pour la liste"
-   },
-   {
-    "id": "sous-le-bord-7",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "a list changes by its own words, never by the showcase turning above it; its cards come back seen or not",
-    "dit": "la recherche effacée attend une carte qui se voit"
+    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
+    "dit": "la cale rendue par la grille compte dans les listes"
    }
   ],
   "formes": [
