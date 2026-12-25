@@ -5,15 +5,15 @@ import {
     type PcLibrarySaga,
     type PcLibrarySagaFilm,
     PcLibrarySagasService,
-    pcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
 import { injectPcLibraryHiddenFilms } from './pc-library-hidden-films';
+import { injectPcLibraryOwnFilms } from './pc-library-own-films';
 
-/** A film of a saga, and the sheet it opens: his file's, or an account's. */
+/** A film of a saga, and the sheet it opens: his film's, or an account's. */
 interface PcLibrarySagaItem extends SimilarRailItem {
     readonly key: string;
-    readonly file?: string;
+    readonly isHis?: boolean;
     readonly link?: readonly string[];
 }
 
@@ -31,18 +31,28 @@ export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
     const sagas = inject(PcLibrarySagasService);
     const router = inject(Router);
     const isHidden = injectPcLibraryHiddenFilms();
-    const asked = computed(() => films().map(pcLibraryTmdbTitle));
-    const pictures = computed(
-        () => new Map(films().map(({ key, posterUrl }) => [key, posterUrl]))
+    const own = injectPcLibraryOwnFilms(films);
+    const his = computed(() => ({
+        films: own.films().map(({ asked }) => asked),
+        listed: own.listed(),
+    }));
+    const byKey = computed(
+        () => new Map(own.films().map((film) => [film.asked.key, film]))
     );
 
     const itemOf = (film: PcLibrarySagaFilm): PcLibrarySagaItem => {
         const { key, offer, posterUrl, title, tmdbId, year } = film;
         const shown = { key: String(tmdbId), posterUrl, title, year };
-        if (key !== undefined) {
+        const hisFilm = key === undefined ? undefined : byKey().get(key);
+        if (hisFilm) {
+            const { link, posterUrl: picture } = hisFilm;
             // The picture beside his file first, as on its card.
-            const own = pictures().get(key) ?? posterUrl;
-            return { ...shown, file: key, posterUrl: own };
+            return {
+                ...shown,
+                isHis: true,
+                link,
+                posterUrl: picture ?? posterUrl,
+            };
         }
         if (!offer) {
             const elsewhere = offer === null ? 'absent' : 'unknown';
@@ -64,21 +74,24 @@ export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
     return {
         isAvailable: () => sagas.isAvailable(),
         all: computed(() => {
-            const found = sagas.all(asked(), isHidden());
+            const found = sagas.all(his(), isHidden());
             return { rows: found.sagas.map(rowOf), sorting: found.sorting };
         }),
         /** What he can open of the film's saga; `null`: nothing. */
         around(key: string): PcLibrarySagaRow | null {
-            const saga = sagas.around(key, asked(), isHidden());
+            const saga = sagas.around(key, his(), isHidden());
             if (!saga) return null;
             const row = rowOf(saga);
-            const items = row.items.filter(({ file, link }) => file ?? link);
+            const items = row.items.filter(({ link }) => link);
             return items.length > 0 ? { ...row, items } : null;
         },
-        open({ file, link }: PcLibrarySagaItem): void {
-            if (link) void router.navigate([...link]);
-            if (!file) return;
-            void router.navigate(['/workspace', 'downloads', 'files', file], {
+        open({ isHis, link }: PcLibrarySagaItem): void {
+            if (!link) return;
+            if (!isHis) {
+                void router.navigate([...link]);
+                return;
+            }
+            void router.navigate([...link], {
                 state: { returnUrl: router.url },
             });
         },

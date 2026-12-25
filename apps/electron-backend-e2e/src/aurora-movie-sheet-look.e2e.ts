@@ -23,6 +23,7 @@ import {
     workspaceRoot,
     xtreamMockServer,
 } from './electron-test-fixtures';
+import { chooseDownloadsTab } from './downloads-disk.helpers';
 import { fetchXtreamVodFixture, getXtreamTitle } from './portal-mock-fixtures';
 import { waitForSheetHeadSettled } from './support/sheet-head';
 import {
@@ -35,10 +36,11 @@ import {
 } from './support/sheet-look';
 import { openDownloads } from './workspace-bar.helpers';
 import { navigateWithinWorkspace } from './workspace-route.e2e-support';
+import { waitForNativeXtreamSource } from './xtream-selection.e2e-support';
 
 // A movie's sheet, in two journeys: without TMDB (its look, its « ⋯ », its
 // buttons held, the file quality and the subtitles the provider lists, the
-// film downloaded), then with TMDB (its saga, « Similar titles », its words in
+// film downloaded, then its own sheet on the disk), then with TMDB (its saga, « Similar titles », its words in
 // French, and the films of his disk by saga). Each `test.step` was its own test, from the same start: ten
 // launches of the app became two (Hugo, 22 Dec 2026 at 01:53: « les réduire
 // au maximum, du coup les fusionner et mettre à jour »).
@@ -261,7 +263,7 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
     dataDir,
     request,
 }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     await resetMockServers(request, ['xtream']);
     const catalog = await fetchXtreamVodFixture(request, credentials);
     const harbor = catalog.items.find((item) => item.name === 'Black Harbor');
@@ -812,6 +814,102 @@ test('@electron @aurora draws the top of a movie sheet like the old Aurora, with
             expect(existsSync(french)).toBe(false);
             expect(existsSync(english)).toBe(false);
         });
+
+        // Hugo, 25 Dec 2026 at 20:04: « me proposer sur ceux quej'ai dl si
+        // meilleurs qualite dans l'app »; at 21:51: « fait ca mtn ». The
+        // sheet of a film Aurora downloaded says what its file is, and offers
+        // the better copy another account has — never the one it came from,
+        // though both accounts give the film the same number. The language, a
+        // setting, changes last.
+        await test.step('a film it downloaded says its quality, and the better one another account has', async () => {
+            // In the folder chosen above.
+            await openBlackHarbor(page);
+            await page.locator('[data-testid="vod-download-start"]').click();
+            await expect
+                .poll(
+                    async () => (await vodRows(page)).map((row) => row.status),
+                    { timeout: 60_000 }
+                )
+                .toEqual(['completed']);
+            const [{ filePath, id }] = await vodRows(page);
+            // The mock sends made-up bytes: a real picture, of 160 × 90.
+            copyFileSync(
+                join(
+                    workspaceRoot,
+                    'apps/xtream-mock-server/src/fixtures/episode.mkv'
+                ),
+                String(filePath)
+            );
+
+            // The account that has it too, there before the sheet opens: an
+            // answer is kept five minutes.
+            const other = { name: 'Second', username: 'marketing2' };
+            await addXtreamPortal(page, { ...other, password: 'marketing2' });
+            await waitForXtreamWorkspaceReady(page);
+            const otherId = await waitForNativeXtreamSource(page, other.name);
+
+            await openSettings(page);
+            await page.getByTestId('select-language').click();
+            await page.getByTestId('fr').click();
+            await saveSettings(page);
+            await navigateWithinWorkspace(page, '/workspace/downloads');
+            await chooseDownloadsTab(page, 'disk');
+            await page
+                .getByTestId(`download-library-movie-${id}`)
+                .locator('.download-library__title-button')
+                .click();
+            await expect(
+                page.locator('[data-testid="offline-play"]')
+            ).toBeVisible({ timeout: 20_000 });
+            const sheet = new URL(page.url()).pathname;
+            expect(sheet).toMatch(new RegExp(`/downloads/${id}$`));
+
+            // Right after its size; the offer last, after the « ⋯ ».
+            const better = page.locator('[data-testid="pc-library-better"]');
+            await expect
+                .soft(better)
+                .toHaveText('En 4K chez ton fournisseur', { timeout: 30_000 });
+            await expect
+                .soft(
+                    page.locator(
+                        '[data-test-id="offline-file-size"] + [data-test-id="offline-quality"]'
+                    )
+                )
+                .toHaveText('160×90');
+            // The « saved » message of the language must not sit on the picture.
+            await expect(
+                page.locator('.mat-mdc-snack-bar-container')
+            ).toHaveCount(0, { timeout: 15_000 });
+            await page.mouse.move(1, 1);
+            await page.screenshot({
+                path: test.info().outputPath('sur-le-disque-fiche.png'),
+                animations: 'disabled',
+            });
+            expect(test.info().errors).toHaveLength(0);
+            const more = await box(
+                page.locator('[data-testid="movie-overflow"]')
+            );
+            const offer = await box(better);
+            expect(offer.x).toBeGreaterThan(more.x + more.width);
+            expect(
+                Math.abs(
+                    offer.y + offer.height / 2 - (more.y + more.height / 2)
+                )
+            ).toBeLessThan(2);
+
+            // The other account's sheet, and « Back » to his film's.
+            await better.click();
+            await page.waitForURL((url) =>
+                url.pathname.includes(`/workspace/xtreams/${otherId}/vod/`)
+            );
+            await expect(page.locator('.details__title')).toContainText(
+                'Black Harbor',
+                { timeout: 20_000 }
+            );
+            await page.getByTestId('workspace-header-back').click();
+            await page.waitForURL((url) => url.pathname === sheet);
+            await expect(better).toHaveText('En 4K chez ton fournisseur');
+        });
     } finally {
         await closeElectronApp(app);
     }
@@ -1256,6 +1354,84 @@ test('@electron @aurora @tmdb with TMDB, a movie sheet shows the other films of 
             await expect(row.locator('.similar-card')).toHaveCount(4, {
                 timeout: 20_000,
             });
+        });
+
+        // « ceux quej'ai dl » are also the films Aurora downloaded, in « Sur le
+        // disque »: one is his in « Sagas », and its own sheet ends on its
+        // saga, as those of « Mes fichiers » do.
+        await test.step('a film it downloaded is his in « Sagas », and its sheet ends on its saga', async () => {
+            // This test's folder, before anything starts.
+            const folder = join(dataDir, 'e2e-saga-downloads');
+            mkdirSync(folder);
+            await app.electronApp.evaluate(({ dialog }, chosen) => {
+                dialog.showOpenDialog = async () =>
+                    ({
+                        canceled: false,
+                        filePaths: [chosen],
+                    }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+            }, folder);
+            await page.getByTestId('downloads-tab-disk').click();
+            await page.getByTestId('downloads-change-folder').click();
+            await expect(page.getByTestId('downloads-folder')).toContainText(
+                'e2e-saga-downloads'
+            );
+
+            const row = page.getByTestId('downloads-files-saga');
+            const card = row
+                .locator('.similar-card')
+                .filter({ hasText: 'House of Tides' });
+            const where = row.locator('.similar-card__where');
+            await page.getByTestId('downloads-tab-files').click();
+            await page.getByTestId('downloads-files-kind-sagas').click();
+            await expect(where).toHaveText(
+                ['Pas dans ton IPTV', 'Dans ton IPTV'],
+                { timeout: 20_000 }
+            );
+            await card.click();
+            await expect(page.locator('.details__title')).toContainText(
+                'House of Tides',
+                { timeout: 20_000 }
+            );
+            await page.locator('[data-testid="vod-download-start"]').click();
+            await expect
+                .poll(
+                    async () =>
+                        (await vodRows(page)).map((film) => film.status),
+                    { timeout: 60_000 }
+                )
+                .toEqual(['completed']);
+            const [{ id }] = await vodRows(page);
+            await page.getByTestId('workspace-header-back').click();
+            await expect(where).toHaveText(['Pas dans ton IPTV'], {
+                timeout: 20_000,
+            });
+
+            // Its card opens the file's own sheet, not the account's.
+            await card.click();
+            await expect(page).toHaveURL(
+                new RegExp(`/workspace/downloads/${id}$`)
+            );
+            await expect(
+                page.locator('[data-testid="offline-play"]')
+            ).toBeVisible({ timeout: 20_000 });
+            await expect
+                .soft(
+                    page
+                        .getByTestId('pc-library-saga')
+                        .locator('.similar-card__title')
+                )
+                .toHaveText(['Black Harbor', 'White Room Six'], {
+                    timeout: 20_000,
+                });
+            await page
+                .locator('app-portal-detail-shell')
+                .evaluate((shell) => shell.scrollTo(0, shell.scrollHeight));
+            await page.mouse.move(1, 1);
+            await page.screenshot({
+                path: test.info().outputPath('sur-le-disque-saga.png'),
+                animations: 'disabled',
+            });
+            expect(test.info().errors).toHaveLength(0);
         });
     } finally {
         await closeElectronApp(app);

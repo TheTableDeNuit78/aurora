@@ -490,7 +490,7 @@ describe('main preload DB IPC contract', () => {
         await expect(second).resolves.toBe(true);
     });
 
-    it('asks the room on the disk of the download folder (idea 132)', async () => {
+    it('asks the room on the disk of the download folder (idea 132), and the size of a film’s picture', async () => {
         const space = { freeBytes: 5, ready: [7] };
         mockIpcRenderer.invoke.mockResolvedValueOnce(space);
 
@@ -499,6 +499,16 @@ describe('main preload DB IPC contract', () => {
         );
         expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
             'DOWNLOADS_DISK_SPACE'
+        );
+
+        const size = { height: 800, width: 1920 };
+        mockIpcRenderer.invoke.mockResolvedValueOnce(size);
+        await expect(
+            getExposedApi().downloadsVideoSize?.('C:\\Films\\Dune.mkv')
+        ).resolves.toBe(size);
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DOWNLOADS_VIDEO_SIZE',
+            'C:\\Films\\Dune.mkv'
         );
     });
 

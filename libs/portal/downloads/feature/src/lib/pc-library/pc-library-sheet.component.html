@@ -110,25 +110,11 @@
                     (selected)="run($event, file)"
                 />
                 <!-- Last: it comes later, and moves no button. -->
-                @if (better(); as found) {
-                    <app-detail-action-button
-                        class="pc-library-sheet__better"
-                        variant="secondary"
-                        icon="auto_awesome"
-                        testId="pc-library-better"
-                        [label]="
-                            (found.stated
-                                ? 'DOWNLOADS.PC_FILE_SHEET.BETTER_STATED'
-                                : 'DOWNLOADS.PC_FILE_SHEET.BETTER_ANNOUNCED'
-                            ) | translate: { quality: found.quality }
-                        "
-                        [tooltip]="
-                            'DOWNLOADS.PC_FILE_SHEET.BETTER_HINT'
-                                | translate: { file: quality() }
-                        "
-                        (pressed)="openBetter(found)"
-                    />
-                }
+                <app-pc-library-better-button
+                    [film]="shown.key"
+                    [quality]="quality()"
+                    [wanted]="wanted()"
+                />
             }
         </ng-template>
 

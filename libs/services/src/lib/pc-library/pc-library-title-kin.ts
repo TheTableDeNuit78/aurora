@@ -24,6 +24,8 @@ export interface ProposedFilm {
 const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** What introduces the number of a film: one spelling has it, not all. */
 const PART = /^(?:episode|chapitre|chapter)$/;
+/** « Mockingjay - Part 1 », « La Révolte, partie 1 ». */
+const HALF = /^(?:part|partie)$/;
 /** « Fast and Furious », « Fast & Furious ». */
 const AND = /^(?:and|et)$/;
 /** What TMDB adds to a saga's name: « Star Wars - Saga ». */
@@ -101,6 +103,24 @@ const sagaWordsOf = (saga: string): readonly string[] =>
 
 const isFirstOne = ({ numbers }: ReadName): boolean =>
     numbers.length === 1 && numbers[0] === 1;
+
+/**
+ * Whether its number is that of a half, not its place in the saga: « The Deathly
+ * Hallows: Part 1 » is no « Harry Potter 1 ». After the name of the saga, or of
+ * a film of it, it is its place: « The Godfather Part II ».
+ */
+function isHalf(
+    { numbers, subtitled, words }: ReadName,
+    wholes: ReadonlySet<string>
+): boolean {
+    const last = words.length - 1;
+    return (
+        numbers.length === 1 &&
+        !subtitled &&
+        HALF.test(words[last]) &&
+        !wholes.has(words.slice(0, last).join(''))
+    );
+}
 
 /** Both write a number, and not the same. */
 const isAnotherOne = (file: ReadName, names: readonly ReadName[]): boolean =>
@@ -203,7 +223,8 @@ export function pcLibraryAreNamesakes(
  * answer, a doubt: wider than `pcLibraryKinOf`, for « Star Wars 1 » may be
  * « Star Wars, épisode I ». Those that bear its name or its number first:
  * « Saw » is no « Saw II ». Else all that it may be: « Indiana Jones 1 » names
- * the saga alone, and its first film has another title altogether.
+ * the saga alone, and its first film has another title altogether. Such a file
+ * counts the saga's films: the number of a half is none of theirs.
  *
  * Asked at each answer of TMDB, for each such file and each saga: a name is
  * read once, and a file's films are kept.
@@ -214,6 +235,16 @@ export function pcLibraryMayBe<T extends ProposedFilm>(
 ): (file: NamedFile) => readonly T[] {
     const named = films.map((film) => ({ film, names: namesOf(film) }));
     const sagaWords = sagaWordsOf(saga);
+    const wholes = new Set([sagaWords.join('')]);
+    for (const { names } of named) {
+        for (const { words } of names) wholes.add(words.join(''));
+    }
+    const counted = named.map(({ film, names }) => ({
+        film,
+        names: names.map((name) =>
+            isHalf(name, wholes) ? { ...name, numbers: [] } : name
+        ),
+    }));
     const kept = new Map<string, readonly T[]>();
 
     const find = ({ title, year }: NamedFile): readonly T[] => {
@@ -224,7 +255,7 @@ export function pcLibraryMayBe<T extends ProposedFilm>(
         const bare = isFirstOne(file) ? { ...file, numbers: [] } : file;
         const kin: T[] = [];
         const same: T[] = [];
-        for (const { film, names } of named) {
+        for (const { film, names } of isSaga ? counted : named) {
             if (!inItsYear(film, year)) continue;
             if (
                 kinOf(file, names) === 'same' ||

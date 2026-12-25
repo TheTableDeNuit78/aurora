@@ -1,4 +1,5 @@
 import {
+    isMarkedCopy,
     normalizeTitleKeys,
     type CatalogTitleMatch,
 } from '@iptvnator/shared/interfaces';
@@ -124,7 +125,8 @@ export function addPwaTitles(
  * Every row of every index that answers each title: exact ones first (the
  * stronger evidence), then year-stripped ones with their year, at most
  * PWA_TITLE_MATCH_PER_TITLE per title, in the indexes' and the catalogs'
- * order within a tier. A title that normalizes to nothing answers nothing:
+ * order within a tier; the copies marked « HQ » last, as on the PC
+ * (`isMarkedCopy`). A title that normalizes to nothing answers nothing:
  * no row is indexed under an empty key.
  */
 export function matchPwaTitles(
@@ -142,10 +144,11 @@ export function matchPwaTitles(
     for (const queryTitle of unique) {
         const wanted = normalizeTitleKeys(queryTitle).exact;
         const found: CatalogTitleMatch[] = [];
+        const marked: CatalogTitleMatch[] = [];
         for (const tier of ['exact', 'base'] as const) {
             for (const index of indexes) {
                 for (const row of index[tier].get(wanted) ?? []) {
-                    found.push({
+                    (isMarkedCopy(row.title) ? marked : found).push({
                         queryTitle,
                         playlistId: index.playlistId,
                         playlistName: index.playlistName,
@@ -162,7 +165,9 @@ export function matchPwaTitles(
                 }
             }
         }
-        matches.push(...found.slice(0, PWA_TITLE_MATCH_PER_TITLE));
+        matches.push(
+            ...[...found, ...marked].slice(0, PWA_TITLE_MATCH_PER_TITLE)
+        );
     }
     return matches;
 }

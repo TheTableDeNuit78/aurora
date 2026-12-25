@@ -1,6 +1,7 @@
 import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
@@ -9,7 +10,9 @@ import { NEVER, Subject, of } from 'rxjs';
 import {
     EpgQueueService,
     FavoritesService,
+    HIDDEN_TITLES_STORAGE_KEY,
     XtreamFullEpgService,
+    XtreamHiddenTitlesService,
     type XtreamLiveLines,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -712,20 +715,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
             tv_archive_duration: 3,
         };
 
-        it('writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it', async () => {
-            liveLines.set(
-                eachRowItsLine({
-                    oneLine: signal(true),
-                    qualityOf: (row) => (row.xtream_id === 50 ? 'HD' : null),
-                    optionsOf: () => [
-                        { row: fourK, quality: '4K', name: null },
-                        { row: hd, quality: 'HD', name: null },
-                    ],
-                    starredOf: <T>() => fourK as unknown as T,
-                })
-            );
-            selectedChannels.set([hd]);
-            currentPlaylist.set({ id: 'playlist-1' });
+        const drawRows = async () => {
             fixture.detectChanges();
             await fixture.whenStable();
             fixture.detectChanges();
@@ -740,6 +730,89 @@ describe('PortalChannelsListComponent — its gestures', () => {
             fixture.detectChanges();
             await fixture.whenStable();
             fixture.detectChanges();
+        };
+
+        // C704 A (Hugo, 25 Dec 2026 at 21:51): « Masquer cette chaîne ».
+        it('hides the channel of a row, with all its versions, from its right click, and « Annuler » gives it back; a section title hides nothing', async () => {
+            localStorage.removeItem(HIDDEN_TITLES_STORAGE_KEY);
+            const undo = new Subject<void>();
+            const toast = jest
+                .spyOn(TestBed.inject(MatSnackBar), 'openFromComponent')
+                .mockReturnValue({ onAction: () => undo } as never);
+            const hidden = TestBed.inject(XtreamHiddenTitlesService);
+            const component = fixture.componentInstance;
+            const shown = [
+                { title: '##### FRANCE #####', xtream_id: 52 },
+                { title: 'FR - CANAL+ HD', xtream_id: 50 },
+            ];
+            const menuRows = () => [
+                ...document.querySelectorAll<HTMLElement>(
+                    '.cdk-overlay-container [mat-menu-item]'
+                ),
+            ];
+            /** The menu's rows as it opens, before the page renders again. */
+            const rightClick = async (id: number) => {
+                const event = new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                });
+                fixture.nativeElement
+                    .querySelector(`[data-live-channel="${id}"] > *`)
+                    .dispatchEvent(event);
+                await Promise.resolve();
+                const rows = event.defaultPrevented
+                    ? menuRows().map((row) => row.dataset['testid'] ?? 'guide')
+                    : null;
+                component.channelContextMenu().close();
+                return rows;
+            };
+
+            // On the web there is no guide to choose: « Masquer » alone.
+            selectedChannels.set(shown);
+            await drawRows();
+            expect(await rightClick(52)).toBeNull();
+            expect(await rightClick(50)).toEqual(['channel-hide']);
+
+            Object.defineProperty(component, 'supportsEpgMapping', {
+                value: true,
+            });
+            selectedChannels.set([...shown]);
+            await drawRows();
+            expect(await rightClick(52)).toEqual(['guide']);
+            expect(await rightClick(50)).toEqual(['guide', 'channel-hide']);
+            expect(await rightClick(52)).toEqual(['guide']);
+
+            component.onChannelContextMenu(
+                shown[1],
+                new MouseEvent('contextmenu')
+            );
+            await Promise.resolve();
+            menuRows()[1].click();
+            expect(hidden.titles()).toEqual([
+                { type: 'live', name: 'FR - CANAL+' },
+            ]);
+            expect(toast.mock.lastCall?.[1]).toMatchObject({
+                data: { name: 'FR - CANAL+' },
+            });
+            undo.next();
+            expect(hidden.titles()).toEqual([]);
+        });
+
+        it('writes the version of a row on its button, plays the one its menu picks, and moves the star of the version that has it', async () => {
+            liveLines.set(
+                eachRowItsLine({
+                    oneLine: signal(true),
+                    qualityOf: (row) => (row.xtream_id === 50 ? 'HD' : null),
+                    optionsOf: () => [
+                        { row: fourK, quality: '4K', name: null },
+                        { row: hd, quality: 'HD', name: null },
+                    ],
+                    starredOf: <T>() => fourK as unknown as T,
+                })
+            );
+            selectedChannels.set([hd]);
+            currentPlaylist.set({ id: 'playlist-1' });
+            await drawRows();
             const picked = jest.fn();
             fixture.componentInstance.versionChosen.subscribe(picked);
             const button = fixture.nativeElement.querySelector(
