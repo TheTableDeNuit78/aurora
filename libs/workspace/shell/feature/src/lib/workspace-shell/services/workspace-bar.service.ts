@@ -59,16 +59,6 @@ function isSettingsOverview(url: string): boolean {
     );
 }
 
-/** A tab lit before its page is there. */
-interface TabLight {
-    readonly key: WorkspaceBarTabKey;
-    /** Its frame is on the screen. */
-    drawn: boolean;
-    /** Opens its page; null until the click. */
-    open: (() => void) | null;
-    readonly callOff: () => void;
-}
-
 /** Account sections a bar tab already opens; the others go under "More". */
 const SECTIONS_IN_BAR: ReadonlySet<PortalRailSection> = new Set([
     'vod',
@@ -117,7 +107,7 @@ export class WorkspaceBarService {
     });
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => this.light?.callOff());
+        inject(DestroyRef).onDestroy(() => this.callOffOpening?.());
         // The next start draws this bar before the settings are read (C588 B,
         // `app-startup-status`); it leaves out what only « ⋯ » lists.
         effect(() =>
@@ -150,7 +140,7 @@ export class WorkspaceBarService {
      * the bar's own rules follow `activeTab`, the page really open.
      */
     readonly openingTab = signal<WorkspaceBarTabKey | null>(null);
-    private light: TabLight | null = null;
+    private callOffOpening: (() => void) | null = null;
 
     /**
      * The "Back" pill under the bar: a page's own Back always; the generic
@@ -323,84 +313,33 @@ export class WorkspaceBarService {
     }
 
     /**
-     * The mouse goes down on a tab: lit then, some 80 ms before its click, it
-     * is on the screen when the click comes and the page leaves at once
-     * (5-ONGLET-ALLUME-DES-L-APPUI-F3). Let go elsewhere, or dragged, the
-     * light goes back to the page on show: the button comes up, then the
-     * click, in one task; the task after it knows whether one came.
-     */
-    press(key: WorkspaceBarTabKey): void {
-        if (this.activeTab() === key) {
-            return;
-        }
-        const light = this.lightTab(key);
-        const ends = new AbortController();
-        const letGo = () => {
-            ends.abort();
-            window.setTimeout(() => {
-                if (this.light === light && !light.open) {
-                    this.putOut();
-                }
-            });
-        };
-        for (const end of ['pointerup', 'pointercancel']) {
-            window.addEventListener(end, letGo, { signal: ends.signal });
-        }
-    }
-
-    /**
      * Lights the tab, lets that be drawn, then opens its page. The tab of the
-     * screen already open goes at once: nothing to light; so does one lit as
-     * the mouse went down on it, once drawn. The last click wins over one
-     * whose page has not started yet; a page that never comes (a refused
-     * leave, a failure) gives the light back to the one on show.
+     * screen already open goes at once: nothing to light. The last click wins
+     * over one whose page has not started yet; a page that never comes (a
+     * refused leave, a failure) gives the light back to the one on show.
      */
     private lightThenGo(
         key: WorkspaceBarTabKey,
         go: () => Promise<boolean>
     ): void {
+        this.callOffOpening?.();
+        this.callOffOpening = null;
         if (this.activeTab() === key) {
-            this.putOut();
+            this.openingTab.set(null);
             void go();
             return;
         }
-        const pressed = this.light;
-        const light =
-            pressed?.key === key && !pressed.open
-                ? pressed
-                : this.lightTab(key);
-        light.open = () =>
+        this.openingTab.set(key);
+        const callOff = onceDrawn(window, () => {
             void go().finally(() => {
                 // Another tab clicked meanwhile has the light.
-                if (this.light === light) {
-                    this.putOut();
+                if (this.callOffOpening === callOff) {
+                    this.callOffOpening = null;
+                    this.openingTab.set(null);
                 }
             });
-        if (light.drawn) {
-            light.open();
-        }
-    }
-
-    private lightTab(key: WorkspaceBarTabKey): TabLight {
-        this.light?.callOff();
-        const light: TabLight = {
-            key,
-            drawn: false,
-            open: null,
-            callOff: onceDrawn(window, () => {
-                light.drawn = true;
-                light.open?.();
-            }),
-        };
-        this.light = light;
-        this.openingTab.set(key);
-        return light;
-    }
-
-    private putOut(): void {
-        this.light?.callOff();
-        this.light = null;
-        this.openingTab.set(null);
+        });
+        this.callOffOpening = callOff;
     }
 
     /**

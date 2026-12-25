@@ -106,7 +106,6 @@
                     [attr.aria-current]="isActive ? 'page' : null"
                     [attr.aria-disabled]="tab.disabled ? 'true' : null"
                     [attr.href]="hrefOf(tab)"
-                    (pointerdown)="onTabPress(tab, $event)"
                     (click)="onTabClick(tab, $event)"
                 >
                     <mat-icon aria-hidden="true" [svgIcon]="tab.icon" />
@@ -218,7 +217,6 @@
         [attr.aria-current]="isActive ? 'page' : null"
         [attr.aria-disabled]="tab.disabled ? 'true' : null"
         [attr.href]="hrefOf(tab)"
-        (pointerdown)="onTabPress(tab, $event)"
         (click)="onTabClick(tab, $event)"
     >
         @if (isLit) {

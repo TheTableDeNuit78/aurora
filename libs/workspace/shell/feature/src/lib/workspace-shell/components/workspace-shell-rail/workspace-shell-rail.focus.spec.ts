@@ -242,39 +242,6 @@ describe('WorkspaceShellRailComponent — the focus after « More »', () => {
         expect(keptForTheBrowser).toBe(true);
     });
 
-    // 5-ONGLET-ALLUME-DES-L-APPUI-F3
-    it('says which screen the mouse goes down on, the plain left button alone', () => {
-        const pressed = jest.fn();
-        fixture.componentInstance.tabPressed.subscribe(pressed);
-        const home = el.querySelector('[data-rail-key="home"]') as HTMLElement;
-        const press = (
-            target: HTMLElement,
-            init: MouseEventInit = {},
-            pointerType = 'mouse'
-        ) =>
-            target.dispatchEvent(
-                Object.assign(
-                    new MouseEvent('pointerdown', { bubbles: true, ...init }),
-                    { pointerType }
-                )
-            );
-
-        press(home, { button: 2 });
-        press(home, { ctrlKey: true });
-        press(home, {}, 'touch');
-        expect(pressed).not.toHaveBeenCalled();
-
-        press(home);
-        press(overflowLink());
-        expect(pressed.mock.calls).toEqual([['home'], ['downloads']]);
-        expect(tabSelected).not.toHaveBeenCalled();
-
-        fixture.componentRef.setInput('tabs', [{ ...TABS[0], disabled: true }]);
-        fixture.detectChanges();
-        press(el.querySelector('[data-rail-key="home"]') as HTMLElement);
-        expect(pressed).toHaveBeenCalledTimes(2);
-    });
-
     it('4. never steals a focus already given outside the bar', () => {
         const input = document.createElement('input');
         document.body.appendChild(input);
