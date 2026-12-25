@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs b/tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs
+index e09621cd..4834bcb4 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs
+@@ -26,7 +26,7 @@ function poser(profil) {
+     let lignes;
+     try {
+         db.exec('PRAGMA busy_timeout = 5000');
+-        lignes = Number(db.prepare('DELETE FROM downloads').run().changes);
++        lignes = Number(db.prepare('DELETE FROM downloads WHERE 0').run().changes);
+         if (db.prepare('SELECT count(*) AS n FROM downloads').get().n)
+             throw new Error('la liste des téléchargements n’est pas vide');
+     } finally {

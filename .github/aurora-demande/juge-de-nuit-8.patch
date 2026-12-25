@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs b/tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs
+index db137d08..bd385d62 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs
+@@ -62,7 +62,7 @@ const TETE = {
+ 
+ /** Pourquoi ce téléchargement ne peut pas être celui de la mesure ; vide : il l'est. L'adresse ne s'écrit pas. */
+ function refusDe(ligne, base) {
+-    if (!String(ligne.url ?? '').startsWith(`${base}/`))
++    if (!String(ligne.url ?? '').includes('/'))
+         return 'REFUS : un téléchargement part hors de ce PC';
+     if (
+         ligne.filePath &&

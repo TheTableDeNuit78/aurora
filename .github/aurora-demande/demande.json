@@ -1,47 +1,98 @@
 {
- "source": "1a05bfbe9078ffa871c29dcd3ca3597a220f727d",
+ "source": "a57cb257428cc18a9e152b3bf62b6040328a5ebf",
  "lots": [
   "commit",
-  "xtream-feature.routes.spec.ts",
-  "gestes.json"
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
  "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-6.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "lancement-seul-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-7.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "lancement-seul-7.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/lancement-seul-8.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "lancement-seul-8.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "juge-de-nuit-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le verrou de « vu » tombe, et le rejeu dit quand même « tout tient »"
+   },
+   {
+    "id": "juge-de-nuit-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "« vu » joue les gestes d’une autre partie"
+   },
+   {
+    "id": "juge-de-nuit-3",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC",
+    "dit": "le verrou de « telechargement » tombe, et le rejeu dit quand même « tout tient »"
+   },
+   {
+    "id": "juge-de-nuit-4",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC",
+    "dit": "sans ses plafonds, « telechargement » se mesure pour rien"
+   },
+   {
+    "id": "juge-de-nuit-5",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC",
+    "dit": "un passage raté de « telechargement », sans un mot"
+   },
+   {
+    "id": "juge-de-nuit-6",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every part tells its passes",
+    "dit": "« telechargement » ne dit pas ses plafonds à ses passages"
+   },
+   {
+    "id": "juge-de-nuit-7",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC",
+    "dit": "la sonde des téléchargements ne se charge plus depuis tools/"
+   },
+   {
+    "id": "juge-de-nuit-8",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC",
+    "dit": "un téléchargement qui part hors de ce PC est accepté"
+   },
+   {
+    "id": "juge-de-nuit-9",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC",
+    "dit": "la liste des téléchargements de la copie n’est plus vidée"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/gestures-f4/gestes-telechargement/poser-dossier.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-telechargement/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-telechargement/sonde.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
  }
 }
