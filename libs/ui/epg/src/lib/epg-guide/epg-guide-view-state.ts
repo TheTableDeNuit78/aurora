@@ -18,6 +18,7 @@ import {
     EPG_GUIDE_ROW_HEIGHT_PX,
     EpgGuideDensity,
     EpgGuideSpan,
+    f8avant,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
     guideNowLeftPx,
@@ -94,7 +95,7 @@ export class EpgGuideViewState {
     /** Where the lane is, at rest there or sliding. */
     putLane(left: number, sliding = false): void {
         this.scrollLeft.set(left);
-        this.sliding.set(sliding);
+        this.sliding.set(sliding && !f8avant());
         if (!sliding) this.restLeft.set(left);
     }
 
