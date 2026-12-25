@@ -1,11 +1,11 @@
 {
- "source": "5f3ce00f8ec80ea5ed41e86539d3daf2dfffa655",
+ "source": "21fda68e1beafe601612f81ccb363ffe8e977fc1",
  "lots": [
   "commit",
   "warm-player-chunk.spec.ts",
-  "tours-trois.json"
+  "tours-menu.json"
  ],
- "base": "e877c214a356acb07bc16ededf5812b213160000",
+ "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -14,7 +14,11 @@
    "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/web-e2e/playwright.config.ts",
+   "apps/web-e2e/servir-construite.mjs",
+   "apps/web-e2e/src/player-controls-keyboard.e2e.ts"
+  ]
  },
  "tours": [
   {
@@ -25,24 +29,6 @@
    "fois": 20,
    "workers": 1,
    "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-barre-ordre.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 153,
-   "fois": 20,
-   "workers": 2,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 168,
-   "fois": 20,
-   "workers": 2,
-   "machine": 3
   }
  ]
 }
