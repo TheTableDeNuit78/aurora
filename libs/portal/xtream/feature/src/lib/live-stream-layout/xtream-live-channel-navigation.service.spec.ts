@@ -162,7 +162,10 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.displayedChannels()).toEqual([second, noEvent, first]);
     });
 
-    it('zaps from the History without the section titles, unless shown', () => {
+    // DEFAUT-SUIVANTE-TOMBE-SUR-FAUX-TITRE (seen on 25 Dec 2026 at 19:47):
+    // shown in the list, « ##### FRANCE REGIONAL ##### » was the channel ⏭
+    // went to; nothing played, and the full screen closed.
+    it('opens from the History without the section titles, unless shown, and never zaps to one', () => {
         const sport = {
             xtream_id: 7,
             category_id: '10',
@@ -190,6 +193,15 @@ describe('XtreamLiveChannelNavigationService', () => {
             sport,
             first,
         ]);
+
+        expect(service.displayedChannels()).toContain(sport);
+        service.capture(event);
+        expect(service.remoteChannels()).toEqual([second, event, first]);
+        // Chosen by hand, it keeps its place until ⏭ leaves it.
+        service.capture(sport);
+        expect(service.remoteChannels()).toEqual([second, event, sport, first]);
+        service.capture(first, undefined, 'preserve');
+        expect(service.remoteChannels()).toEqual([second, event, first]);
     });
 
     it('lists the dotted capital İ for a lower-case route query, like the sidebar (issue #609)', () => {
@@ -529,6 +541,22 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.revealRequest()).toMatchObject({
             channelId: first.xtream_id,
             categoryId: 20,
+        });
+
+        // The version chosen in the menu, filed elsewhere: its line's
+        // (DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE, 25 Dec 2026).
+        liveLines.set(
+            eachRowItsLine({
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === copy ? first : row) as T,
+            })
+        );
+        selectedCategoryId.set(30);
+        await service.reveal();
+        expect(selectedCategoryId()).toBe(10);
+        expect(service.revealRequest()).toMatchObject({
+            channelId: copy.xtream_id,
+            categoryId: 10,
         });
     });
 

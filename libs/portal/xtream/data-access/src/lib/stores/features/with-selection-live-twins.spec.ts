@@ -436,8 +436,29 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         versions.setStarred(new Set([8]));
         expect(lines.lineOf(row(9))).toBe(row(8));
 
+        // DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE (25 Dec 2026): the HD
+        // chosen in the menu is at home where the line showed the FHD, filed
+        // in another category; its second copy and the 4K stay at their own.
+        const fhd = {
+            xtream_id: 10,
+            category_id: '2',
+            title: 'FR - CANAL+ FHD',
+        };
+        const copy = { ...fhd, xtream_id: 11, title: 'FR - CANAL+ HD' };
+        patchState(store, { liveStreams: [...channels, fhd, copy] });
+        const homes = () =>
+            ids([8, 9, 10, 11].map((id) => lines.homeOf(row(id))));
+        expect(homes()).toEqual([8, 9, 10, 11]);
+        versions.choose(row(9));
+        expect(homes()).toEqual([8, 10, 10, 11]);
+        // It plays, and he gives it the star.
+        store.setSelectedItem(row(9));
+        versions.setStarred(new Set([9]));
+        expect(homes()).toEqual([8, 10, 10, 11]);
+
         oneLinePerChannel.set(false);
         expect(rowsOf(9)).toEqual([9]);
         expect(lines.lineOf(row(9))).toBe(row(9));
+        expect(homes()).toEqual([8, 9, 10, 11]);
     });
 });
