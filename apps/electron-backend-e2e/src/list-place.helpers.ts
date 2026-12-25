@@ -38,32 +38,25 @@ function readPlace(page: Page, list: ScrolledList) {
     }, list);
 }
 
-/** Goes down a list with the wheel, stops, and opens the title there. */
+/** One notch of the wheel, in pixels. */
+const NOTCH = 250;
+
+/** Goes down a list by one notch of the wheel, and opens the title there. */
 export async function openTitleFurtherDown(
     page: Page,
     list: ScrolledList
 ): Promise<ListPlace> {
     await page.locator(list.box).first().hover();
-    await expect
-        .poll(
-            async () => {
-                await page.mouse.wheel(0, 250);
-                return (await readPlace(page, list))?.top ?? 0;
-            },
-            { intervals: [150], timeout: 20_000 }
-        )
-        .toBeGreaterThan(200);
-    let place = await readPlace(page, list);
-    await expect
-        .poll(
-            async () => {
-                const before = place;
-                place = await readPlace(page, list);
-                return place !== null && place.top === before?.top;
-            },
-            { intervals: [300] }
-        )
-        .toBe(true);
+    const top = async () => (await readPlace(page, list))?.top ?? 0;
+    // One notch, then its arrival. Sent again until the list had moved, a
+    // second one was still on its way when the place was read: the title was
+    // opened from 500, not from 250 (25 Dec 2026).
+    await expect(async () => {
+        const end = (await top()) + NOTCH;
+        await page.mouse.wheel(0, NOTCH);
+        await expect.poll(top, { timeout: 5_000 }).toBe(end);
+    }).toPass({ timeout: 20_000 });
+    const place = await readPlace(page, list);
     if (!place) throw new Error(`no title in ${list.box}`);
     // Where it is on screen: a locator's click may move the list first.
     await page.mouse.click(place.x, place.y);
