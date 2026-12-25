@@ -15,12 +15,15 @@
                  the grid's box, under the showcase and the page title, and
                  stays under the bar; anywhere else, above the grid. -->
             @let headerInGrid =
-                showcase.mode() && !contentError() && !watchFilter.blocked();
+                showcase.mode() &&
+                !contentError() &&
+                !watchFilter.pending() &&
+                !(watchFilter.error() || watchFilter.empty());
             @if (!headerInGrid) {
                 @if (showcase.mode()) {
-                    <!-- A filter being read, or in error, stands in the
-                         cards' place: the page keeps the old one's lead and
-                         header above it, in the layout's own scrolling box. -->
+                    <!-- A filter's state stands in the cards' place: the
+                         page keeps the old one's lead and header above it,
+                         in the layout's own scrolling box. -->
                     <ng-container *ngTemplateOutlet="catalogLead" />
                 } @else {
                     <ng-container *ngTemplateOutlet="catalogHeader" />
@@ -32,55 +35,6 @@
                 @if (catalog.platforms; as platforms) {
                     <app-catalog-platforms [platforms]="platforms" />
                 }
-            </ng-template>
-            <!-- A status in error, or no title matches: the second stands in
-                 the grid under the showcase, as a search without a result
-                 does; the page taken down and built again for it cost the
-                 way back to « Tous » (5-FILMS-STATUT-VIDE-PAGE-REBATIE-F5). -->
-            <ng-template #watchState>
-                <div
-                    class="watch-filter-state"
-                    role="status"
-                    aria-live="polite"
-                >
-                    <h3>
-                        {{
-                            (watchFilter.error()
-                                ? 'WORKSPACE.REFINE_WATCH_ERROR_TITLE'
-                                : 'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
-                            ) | translate
-                        }}
-                    </h3>
-                    <p>
-                        {{
-                            (watchFilter.error()
-                                ? 'WORKSPACE.REFINE_WATCH_ERROR_DESCRIPTION'
-                                : 'WORKSPACE.REFINE_WATCH_EMPTY_DESCRIPTION'
-                            ) | translate
-                        }}
-                    </p>
-                    <div class="watch-filter-state-actions">
-                        @if (watchFilter.error()) {
-                            <button
-                                type="button"
-                                mat-flat-button
-                                class="is-primary"
-                                (click)="watchFilter.retry()"
-                            >
-                                {{ 'WORKSPACE.REFINE_WATCH_RETRY' | translate }}
-                            </button>
-                        }
-                        <button
-                            type="button"
-                            mat-button
-                            class="watch-filter-clear"
-                            [class.is-primary]="watchFilter.empty()"
-                            (click)="watchFilter.set(null)"
-                        >
-                            {{ 'WORKSPACE.REFINE_WATCH_RESET' | translate }}
-                        </button>
-                    </div>
-                </div>
             </ng-template>
             <!-- The old Films page, top to bottom: the showcase (gone during
                  a search, D558), the page title, then the header beside the
@@ -726,10 +680,50 @@
                 >
                     <p>{{ 'WORKSPACE.REFINE_WATCH_LOADING' | translate }}</p>
                 </div>
-            } @else if (
-                watchFilter.error() || (watchFilter.empty() && !headerInGrid)
-            ) {
-                <ng-container *ngTemplateOutlet="watchState" />
+            } @else if (watchFilter.error() || watchFilter.empty()) {
+                <div
+                    class="watch-filter-state"
+                    role="status"
+                    aria-live="polite"
+                >
+                    <h3>
+                        {{
+                            (watchFilter.error()
+                                ? 'WORKSPACE.REFINE_WATCH_ERROR_TITLE'
+                                : 'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
+                            ) | translate
+                        }}
+                    </h3>
+                    <p>
+                        {{
+                            (watchFilter.error()
+                                ? 'WORKSPACE.REFINE_WATCH_ERROR_DESCRIPTION'
+                                : 'WORKSPACE.REFINE_WATCH_EMPTY_DESCRIPTION'
+                            ) | translate
+                        }}
+                    </p>
+                    <div class="watch-filter-state-actions">
+                        @if (watchFilter.error()) {
+                            <button
+                                type="button"
+                                mat-flat-button
+                                class="is-primary"
+                                (click)="watchFilter.retry()"
+                            >
+                                {{ 'WORKSPACE.REFINE_WATCH_RETRY' | translate }}
+                            </button>
+                        }
+                        <button
+                            type="button"
+                            mat-button
+                            class="watch-filter-clear"
+                            [class.is-primary]="watchFilter.empty()"
+                            (click)="watchFilter.set(null)"
+                        >
+                            {{ 'WORKSPACE.REFINE_WATCH_RESET' | translate }}
+                        </button>
+                    </div>
+                </div>
             } @else {
                 <app-grid-list
                     appInfiniteScroll
@@ -781,11 +775,9 @@
                     [categoryNames]="catalog.categoryNames?.() ?? null"
                     [openedIds]="catalog.openedIds?.() ?? null"
                     [emptyTemplate]="
-                        watchFilter.empty()
-                            ? watchState
-                            : headerInGrid || catalog.platforms?.chosen()
-                              ? emptyList
-                              : null
+                        headerInGrid || catalog.platforms?.chosen()
+                            ? emptyList
+                            : null
                     "
                 >
                     @if (headerInGrid) {

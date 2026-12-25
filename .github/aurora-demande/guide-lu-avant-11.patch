@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index 604ade0..925124a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -239,7 +239,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+     readonly opensOn = computed(() => {
+         const { item } = this.playback();
+         const category = categoryKey(this.store.selectedCategoryId());
+-        return `${category}|${item ? channelEpgKey(item) : ''}`;
++        return `${category}|${item ? '' : ''}`;
+     });
+     readonly closeOnPlaybackConfirmation = true;
+     readonly playingItem = computed(() => {

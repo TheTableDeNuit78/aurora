@@ -4,10 +4,8 @@ import {
     DestroyRef,
     DOCUMENT,
     inject,
-    linkedSignal,
     signal,
     type Signal,
-    untracked,
 } from '@angular/core';
 import type { CoverSize } from '@iptvnator/shared/interfaces';
 import { isGridWindowingEnabled } from './grid-window';
@@ -112,48 +110,6 @@ export function createGridFirstScreen<T>(
             filling() ? items().slice(0, shown()) : items()
         ),
         filling,
-    };
-}
-
-export interface ScreenAlone {
-    /** True until the picture of these rows is painted. */
-    readonly on: Signal<boolean>;
-    /** The rows on screen are drawn: the others come once they are painted. */
-    drawn(): void;
-    /** The list moved: the others now. */
-    end(): void;
-}
-
-/**
- * The rows on screen first, for Films and Series: a grid's first list, and
- * one that has `outgrown` the one before it. A search cleared, a status back
- * on « Tous » built 32 cards at once
- * (5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5).
- */
-export function createScreenAlone<T>(
-    items: Signal<readonly T[]>,
-    outgrown: (had: number, has: number) => boolean
-): ScreenAlone {
-    const view = inject(DOCUMENT).defaultView;
-    const on = linkedSignal<readonly T[], boolean>({
-        source: items,
-        computation: (list, before) =>
-            !before ||
-            before.value ||
-            untracked(() => outgrown(before.source.length, list.length)),
-    });
-    let cancel: (() => void) | null = null;
-    inject(DestroyRef).onDestroy(() => cancel?.());
-    return {
-        on: on.asReadonly(),
-        drawn() {
-            if (!view || cancel || !untracked(on)) return;
-            cancel = oncePainted(view, () => {
-                cancel = null;
-                on.set(false);
-            });
-        },
-        end: () => on.set(false),
     };
 }
 

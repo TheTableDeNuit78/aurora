@@ -1,66 +1,75 @@
 {
- "source": "3db8402952a488607cefcc3918dfa42469cf2ab8",
+ "source": "814190fd99e9b9c72b39285780256dbf77a3c782",
  "lots": [
   "commit",
-  "deux-gestes.json",
+  "guide-lu-avant.json",
   "ecrans.json"
  ],
  "base": "097c4dfbc357979734788878a8648e96386c905c",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "films-en-cours-vide.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-watched-stay.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-refresh-stays.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/epg-global-toggle.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-watch-filter.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/search-before-typing.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/web-e2e/src/xtream-watch-filter.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-provider-epg.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1
   },
   {
-   "e2e": "apps/web-e2e/src/catalog-header-lists.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films.e2e.ts",
-   "sorte": "web",
-   "telephone": true,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-films-liste-neuve.e2e.ts",
+   "e2e": "apps/web-e2e/src/aurora-telephone-direct-lecteur.e2e.ts",
    "sorte": "web",
    "telephone": true,
    "machine": 1
@@ -69,126 +78,225 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-cover-sizes.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-search-elsewhere.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-memory.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-view-options.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
-   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue-invalidation.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/favorites.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.backup-servers.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-api.service.stale-short-epg.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-hidden-titles.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-server-mirrors.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-vod-playback-source.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/retired-hide-watched-keys.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content-live-read-ahead.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.completion.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.disabled-scope.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.favorites.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.import-phase.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.selection.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-search.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-elsewhere.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-french-only.store.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-hidden.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-platforms.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-root.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sections.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-twins.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-merge-duplicates.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-name-sort.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-rating.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-scroll.util.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-search-folds-once.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-streams.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-tmdb-episode-metadata.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-visible-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-read-with-one-retry.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/xtream-vod-watch-filter.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-refusal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-seen-quality.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-session-failures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-start-slow-notice.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-state.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-preview-program.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refill-limiter.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/epg-refresh-coordinator.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "deux-gestes-1",
+    "id": "guide-lu-avant-1",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "keeps the showcase, the title and the header above a status no title matches",
-    "dit": "la cause : l’état sans film remis hors de la grille, la page rebâtie"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "la cause : le Guide s’ouvre vide, ce que ce PC sait n’est pas gardé"
    },
    {
-    "id": "deux-gestes-2",
+    "id": "guide-lu-avant-2",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "keeps the showcase, the title and the header above a status no title matches",
-    "dit": "l’état en erreur mis dans une grille qui n’est pas là : la page sans vitrine ni en-tête"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "les émissions d’un autre compte montrées"
    },
    {
-    "id": "deux-gestes-3",
+    "id": "guide-lu-avant-3",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "draws the rows near the screen only, the page as tall as with every card",
-    "dit": "la cause : une liste qui revient bâtit toutes ses cartes d’un coup"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "ce qui est déjà su, relu à chaque chaîne"
    },
    {
-    "id": "deux-gestes-4",
+    "id": "guide-lu-avant-4",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "draws the rows near the screen only, the page as tall as with every card",
-    "dit": "une liste pleine pour une autre perd ses cartes et les refait"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "une lecture de plus, le Guide déjà ouvert"
    },
    {
-    "id": "deux-gestes-5",
+    "id": "guide-lu-avant-5",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "keeps under 45 cards once 300 titles have gone past, the page as tall as with every card",
-    "dit": "la page suivante ôte les cartes au-dessus de l’écran, au doigt"
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "la 2e cause : les lignes refaites au clic"
    },
    {
-    "id": "deux-gestes-6",
+    "id": "guide-lu-avant-6",
     "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
     ],
-    "tombe": "draws the rows near the screen only, the page as tall as with every card",
-    "dit": "la 2e fois, les rangées d’à côté ne viennent plus jamais"
+    "tombe": "reuses an empty schedule briefly and requests it again after expiry",
+    "dit": "la réponse du fournisseur cachée par celle de ce PC"
+   },
+   {
+    "id": "guide-lu-avant-7",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
+    ],
+    "tombe": "names the channels this PC answers for only while the imported guide comes first",
+    "dit": "le guide relié à la main oublié : le mauvais programme un instant"
+   },
+   {
+    "id": "guide-lu-avant-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts"
+    ],
+    "tombe": "hides the header contribution and closes the guide when EPG is disabled",
+    "dit": "au téléphone, une lecture pour un Guide qui n’existe pas"
+   },
+   {
+    "id": "guide-lu-avant-9",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "les versions de 21 850 chaînes regroupées à chaque chaîne ouverte (la 6)"
+   },
+   {
+    "id": "guide-lu-avant-10",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "reuses an empty schedule briefly and requests it again after expiry",
+    "dit": "une réponse arrivée pendant la lecture, cachée une fois vieille (la 6)"
+   },
+   {
+    "id": "guide-lu-avant-11",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "une autre chaîne ne relance plus la lecture (la 6)"
+   },
+   {
+    "id": "guide-lu-avant-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "une autre catégorie ne relance plus la lecture (la 6)"
+   },
+   {
+    "id": "guide-lu-avant-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts"
+    ],
+    "tombe": "opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it",
+    "dit": "le décalage d’heure oublié : des émissions manquent en début de journée (la 6)"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-finish.e2e.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.html",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts"
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scope-rows.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts"
   ]
  }
 }

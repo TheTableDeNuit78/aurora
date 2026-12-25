@@ -18,7 +18,7 @@
         var(--catalog-gutter) + var(--catalog-column-width, 260px) + 7px + 20px
     );
 
-    // Without the grid (a filter being read), the page is the scrolling box:
+    // Without the grid (a filter's state), the page is the scrolling box:
     // its lead and its header where the grid has them, the state after them.
     &:not(:has(> app-grid-list)) {
         display: block;
@@ -27,9 +27,8 @@
     }
 
     // The state draws as the old page's, its buttons as the old ones:
-    // Material's height, gaps and state layer go. In the grid's box when no
-    // title matches the filter, under the page's header otherwise.
-    .watch-filter-state {
+    // Material's height, gaps and state layer go.
+    > .watch-filter-state {
         @include state.away;
         overflow: visible;
         padding: 0;
@@ -283,10 +282,10 @@
         --grid-list-card-scroll-margin: var(--catalog-header-block, 72px);
     }
 
-    // A filter's state scrolls under the same sticky header, in the grid or
-    // without it: its buttons stop below it too, as they did when the header
-    // was the scroller's padding.
-    .category-content-layout--showcase .watch-filter-state button {
+    // Without the grid (a filter's state), the page scrolls under the same
+    // sticky header: its buttons stop below it too, as they did when the
+    // header was the scroller's padding.
+    .category-content-layout--showcase > .watch-filter-state button {
         scroll-margin-top: var(--catalog-header-block, 72px);
     }
 

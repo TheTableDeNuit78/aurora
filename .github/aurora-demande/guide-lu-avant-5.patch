@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index 604ade0..dfca049 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -365,7 +365,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+         this.session.set(null);
+         this.schedules.stop();
+         this.favorites.set(new Map());
+-        this.showDirectScope();
++        this.scopeId.set(ALL);
+     }
+ 
+     /** Where the guide opens: on Direct's category. */

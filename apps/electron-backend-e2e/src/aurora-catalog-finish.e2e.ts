@@ -489,7 +489,7 @@ test.describe('Films and Series: the last of the old pages', () => {
             await expect(watch).toHaveClass(/is-on/);
             const state = page.locator('.watch-filter-state');
             await expect(state).toBeVisible();
-            await expect(page.locator(`${GRID} mat-card`)).toHaveCount(0);
+            await expect(page.locator(GRID)).toHaveCount(0);
             await expect(page.locator('lib-catalog-hero')).toBeVisible();
 
             // Nothing above the cards moves.

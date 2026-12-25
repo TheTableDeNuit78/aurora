@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index c6023e4..89eb1ff 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -252,7 +252,7 @@ export function injectXtreamGuideSchedules(
+             const around = rows.slice(from, from + AHEAD_ROWS);
+             const day = buildGuideDayAxis(getTodayEpgDateKey());
+             const window = {
+-                fromMs: epgProviderClockMs(day.startMs, offsetMinutes),
++                fromMs: day.startMs,
+                 toMs: epgProviderClockMs(day.endMs, offsetMinutes),
+             };
+             memory.open();

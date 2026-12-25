@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index 604ade0..2cfe9a2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -203,7 +203,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+         // 2026: two « FRANCE 2 » rows). The favorites, above, stay as they
+         // are, as the Favorites screen keeps them.
+         return xtreamRowsByStreamId(
+-            this.store.liveLines().linesOf(this.scopeChannels())
++            this.store.liveLines().linesOf([...this.scopeChannels()])
+         );
+     }
+ 

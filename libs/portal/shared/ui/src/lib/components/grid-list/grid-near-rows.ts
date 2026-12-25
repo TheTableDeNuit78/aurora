@@ -201,23 +201,6 @@ export function screenGridRows(
 }
 
 /**
- * 5-FILMS-LISTE-REVIENT-L-ECRAN-D-ABORD-F5: a list of `had` titles, now of
- * `has`, filled less than the screen, none of them above it: drawn on screen
- * alone, it takes no card off. A list already full keeps all of its own.
- */
-export function outgrewScreen(
-    tops: readonly number[],
-    scrollTop: number,
-    layout: GridRowsLayout,
-    had: number,
-    has: number
-): boolean {
-    const y = scrollTop - layout.gridOffset;
-    const { start, end } = screenGridRows(tops, y, layout.viewportHeight);
-    return start === 0 && had < Math.min(has, end * layout.columns);
-}
-
-/**
  * The rows on screen, and a screen more on each side. By `touch`, more below
  * and less above ({@link GRID_TOUCH_AHEAD_PX}).
  */

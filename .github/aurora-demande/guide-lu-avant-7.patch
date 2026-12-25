@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+index 393bc7f..ebed546 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
+@@ -122,7 +122,7 @@ export class XtreamFullEpgService {
+     ): Promise<ReadonlyMap<number, EpgItem[]>> {
+         const entries = channels.map((channel) => ({ ...channel }));
+         if (this.runtime.supportsEpgMapping)
+-            await resolveManualMappings(entries);
++            void resolveManualMappings;
+         const read = await this.xmltv.getProgramsForChannels(
+             entries.map(({ epgChannelId }) => epgChannelId),
+             window
