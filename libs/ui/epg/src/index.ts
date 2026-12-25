@@ -6,7 +6,7 @@ export * from './lib/epg-list-view/epg-list-view-row/epg-list-view-row.component
 export * from './lib/epg-list-view/epg-list-view.utils';
 export * from './lib/epg-date';
 // The channel lists come back with the same page as the guides.
-export { observeEpgPageReturn } from './lib/epg-page-return';
+export * from './lib/epg-page-return';
 export * from './lib/epg-timeline/epg-timeline.component';
 export * from './lib/epg-timeline/epg-timeline-empty-state.component';
 export * from './lib/epg-timeline/epg-timeline-track.component';
@@ -15,16 +15,14 @@ export * from './lib/epg-timeline/epg-timeline.utils';
 // can reuse them too).
 export * from './lib/epg-timeline/epg-archive.util';
 export * from './lib/epg-programme-dialog.service';
-export {
-    summaryProgress,
-    summaryTimeMs,
-} from './lib/epg-timeline/epg-summary.util';
+export * from './lib/epg-timeline/epg-summary.util';
 export * from './lib/epg-source-status/epg-source-status.component';
 export * from './lib/epg-guide/epg-guide-source';
 export * from './lib/epg-guide/epg-guide-layout.util';
 export * from './lib/epg-guide/epg-guide-preferences';
 export * from './lib/epg-guide/epg-guide.component';
 export * from './lib/epg-guide/epg-guide-now-playing.component';
+export * from './lib/epg-guide/epg-guide-styles';
 
 export * from './lib/epg-archive-copy.service';
 

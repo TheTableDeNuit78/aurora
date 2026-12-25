@@ -5,6 +5,7 @@ export * from './xtream-api.service';
 export * from './xtream-full-epg.service';
 export * from './xtream-hidden-titles.service';
 export * from './xtream-live-formats';
+export * from './xtream-live-versions.service';
 export * from './xtream-url.service';
 export * from './xtream-vod-playback-source';
 export * from './xtream-xmltv-fallback.service';

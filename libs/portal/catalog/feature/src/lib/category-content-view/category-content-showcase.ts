@@ -147,8 +147,9 @@ export function createCategoryContentShowcase(
     // read from the header itself (`catalog-header-line.ts`).
     effect((onCleanup) => {
         const lead = page.showcaseLead()?.nativeElement;
-        if (lead) {
-            onCleanup(watchCatalogHeaderLine(lead));
+        const type = showcaseType();
+        if (lead && type) {
+            onCleanup(watchCatalogHeaderLine(lead, type));
         }
     });
     // C276 a: with no showcase at its top (a search, the showcase loading),

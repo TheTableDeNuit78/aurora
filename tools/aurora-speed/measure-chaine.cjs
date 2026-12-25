@@ -16,6 +16,10 @@ const VIDEO = 'app-web-player-view video';
 const LIGNE = '#live-channels [data-test-id="channel-item"]';
 const BLOC = 'app-epg-guide .epg-guide-row__block';
 const JOURNEE = '.epg-timeline__day-main';
+const FICHE = '.now-playing__close-sheet, mat-dialog-container';
+const REGARDER =
+    '.now-playing__watch, mat-dialog-container .epg-dialog__btn--primary';
+const PRECEDENTE = T('player-controls-previous-channel');
 
 const SUITE = [
     { va: onglet('live'), jusqua: T('live-view-toggle') },
@@ -23,24 +27,30 @@ const SUITE = [
     { va: 'app-grid-list [data-test-id="channel-tile-title"]', jusqua: LIGNE },
     { calme: true },
     // ——— la colonne des chaînes
+    // Appuyé 80 ms comme à la main : l'app demande la liste de la chaîne à l'appui (5-CHAINE-LISTE-DES-L-APPUI-F5) ; le temps part du clic.
     {
         geste: 'direct-changer',
         ligne: 72,
         sur: `${LIGNE}:not(.active)`,
         image: VIDEO,
+        appui: 80,
     },
     {
         geste: 'direct-changer-encore',
         ligne: 72,
         sur: `${LIGNE}:not(.active)`,
         image: VIDEO,
+        appui: 80,
     },
     { calme: true },
     // Son programme dans la frise : celui de ce PC, sans attendre le fournisseur (5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5).
+    // Appuyé 80 ms comme à la main : l'app lit ce programme à l'appui (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8), un clic seul ne le verrait pas.
+    // « appui » juste après « sur » : fenetre-2-travail/changer-programme/raccourcir.cjs cherche cet ordre-là.
     {
         geste: 'direct-changer-programme',
         ligne: 72,
         sur: `${LIGNE}:not(.active)`,
+        appui: 80,
         montre: '.epg-timeline__block',
     },
     { calme: true },
@@ -75,6 +85,9 @@ const SUITE = [
         sur: '.epg-timeline__collapse',
         vu: '.epg-timeline__ribbon',
     },
+    // « Regarder » ne se montre qu'au survol de son émission, et pas au zoom « jour », trop étroit.
+    { touche: '.epg-timeline__zoom[data-zoom-level="day"]' },
+    { survole: '.epg-timeline__block.is-past' },
     {
         geste: 'frise-revoir-une-emission',
         ligne: 91,
@@ -82,6 +95,7 @@ const SUITE = [
         image: VIDEO,
     },
     { calme: true },
+    { survole: false },
     {
         geste: 'frise-revenir-au-direct',
         ligne: 91,
@@ -96,29 +110,32 @@ const SUITE = [
         sur: '.epg-timeline__guide',
         vu: BLOC,
     },
-    {
-        geste: 'guide-replier-le-lecteur',
-        ligne: 90,
-        sur: '.now-playing__actions button[aria-expanded]',
-        bascule: 'aria-expanded',
-    },
+    // Le lecteur du Guide garde son dernier état ; replié chez Hugo. Il part donc toujours replié : on le déplie, puis on le replie.
+    { touche: '.now-playing__actions button[aria-expanded="true"]' },
     {
         geste: 'guide-deplier-le-lecteur',
         ligne: 90,
-        sur: '.now-playing__actions button[aria-expanded]',
+        sur: '.now-playing__actions button[aria-expanded="false"]',
         bascule: 'aria-expanded',
     },
+    {
+        geste: 'guide-replier-le-lecteur',
+        ligne: 90,
+        sur: '.now-playing__actions button[aria-expanded="true"]',
+        bascule: 'aria-expanded',
+    },
+    // Lecteur replié, la fiche s'ouvre en fenêtre ; déplié, à côté de l'image. Les deux places comptent.
     {
         geste: 'guide-une-emission',
         ligne: 89,
         sur: `${BLOC}:not(.is-now)`,
-        vu: '.now-playing__close-sheet',
+        vu: FICHE,
     },
     {
         geste: 'guide-fermer-sa-fiche',
         ligne: 89,
-        sur: '.now-playing__close-sheet',
-        parti: '.now-playing__close-sheet',
+        sur: '.now-playing__close-sheet, mat-dialog-container .epg-dialog__close',
+        parti: FICHE,
     },
     {
         geste: 'guide-depuis-le-debut',
@@ -132,6 +149,7 @@ const SUITE = [
         ligne: 89,
         sur: 'app-epg-guide .epg-guide-row__channel[aria-pressed="false"]',
         image: VIDEO,
+        appui: 80,
     },
     { calme: true },
     {
@@ -143,11 +161,11 @@ const SUITE = [
     },
     // ——— « Regarder », dans la fiche d'une émission passée, puis sa chaîne touchée : le direct revient. Un clic sur l'émission en cours, lui, lance la chaîne.
     { va: '.epg-timeline__guide', jusqua: BLOC, neuf: true },
-    { va: `${BLOC}.is-past`, jusqua: '.now-playing__watch', neuf: true },
+    { va: `${BLOC}.is-past`, jusqua: REGARDER, neuf: true },
     {
         geste: 'guide-regarder',
         ligne: 89,
-        sur: '.now-playing__watch',
+        sur: REGARDER,
         image: VIDEO,
         neuf: true,
     },
@@ -161,6 +179,19 @@ const SUITE = [
     },
     { calme: true, neuf: true },
     { refermer: 'app-epg-guide' },
+    // ——— le bouton « chaîne précédente » du lecteur, appuyé 80 ms : sa liste se demande à l'appui (5-CHAINE-PRECEDENTE-DES-L-APPUI-F5).
+    {
+        geste: 'direct-chaine-precedente',
+        ligne: 72,
+        sur: PRECEDENTE,
+        image: VIDEO,
+        appui: 80,
+        neuf: true,
+    },
+    { calme: true, neuf: true },
+    // On en revient, sans le mesurer : la chaîne muette d'après, et ses versions, restent celles d'avant ce geste.
+    { touche: PRECEDENTE },
+    { calme: true, neuf: true },
     // ——— une chaîne muette : ses autres versions, sous le lecteur ; la première n'en a pas toujours
     { muet: true },
     { touche: `${LIGNE}:not(.active)` },
@@ -193,6 +224,7 @@ function gesteDansLaPage({
     delai,
     image,
     largeur,
+    appui,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -356,6 +388,26 @@ function gesteDansLaPage({
                 'aria-selected',
             ],
         });
+        if (appui) {
+            // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
+            for (const nom of ['pointerover', 'pointerdown'])
+                element.dispatchEvent(
+                    new PointerEvent(nom, {
+                        bubbles: true,
+                        button: 0,
+                        isPrimary: true,
+                        pointerType: 'mouse',
+                    })
+                );
+            setTimeout(() => {
+                dernier = 0;
+                r.changements = 0;
+                t0 = performance.now();
+                element.click();
+                requestAnimationFrame(tour);
+            }, appui);
+            return;
+        }
         t0 = performance.now();
         if (par === 'menu') {
             const b = element.getBoundingClientRect();
@@ -517,6 +569,7 @@ async function mesurer(port, sortie, sansAnimations) {
         attendreLeCalme,
         revenir,
         muet,
+        survoler,
     } = require('./chaine-flux.cjs');
     const flux = await arreterLesFlux(page);
     const guideImporte = await page
@@ -604,6 +657,21 @@ async function mesurer(port, sortie, sansAnimations) {
                 await muet(e.muet);
                 continue;
             }
+            if (e.survole !== undefined) {
+                const rate = await survoler(page, e.survole).then(
+                    () => null,
+                    (x) => String(x.message).split('\n')[0].slice(0, 200)
+                );
+                if (rate) {
+                    console.log(`tour ${tour}, ${rate}`);
+                    resultat.etapes.push({
+                        ecran: 'survoler',
+                        tour,
+                        erreur: rate,
+                    });
+                }
+                continue;
+            }
             if (e.attend) {
                 const la = await page
                     .locator(e.attend)
@@ -670,10 +738,12 @@ async function mesurer(port, sortie, sansAnimations) {
                     });
                 continue;
             }
-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
-                ecran: e.geste,
-                erreur: String(x.message).split('\n')[0].slice(0, 200),
-            }));
+            const r = await page
+                .evaluate(gesteDansLaPage, e)
+                .catch((x) => ({
+                    ecran: e.geste,
+                    erreur: String(x.message).split('\n')[0].slice(0, 200),
+                }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';

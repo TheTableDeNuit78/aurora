@@ -18,6 +18,7 @@ const OTHER_PAGES = [
     'workspace/settings/:section',
     'workspace/downloads',
     'workspace/global-favorites',
+    'workspace/sources',
 ];
 
 function loaderAt(config: Routes, address: string): ComponentLoader {
@@ -73,6 +74,20 @@ export async function loadBarPages(
         } catch {
             // The click asks again.
         }
+    }
+}
+
+/**
+ * Then the grid of Films, Series and Direct, drawn once at rest
+ * (`grid-rehearsal.ts`). Never on the TV, whose rows are its own.
+ */
+export async function drawGridAhead(injector: Injector): Promise<void> {
+    if (document.documentElement.classList.contains('tv-shell')) return;
+    try {
+        const { rehearseGrid } = await import('./grid-rehearsal');
+        await rehearseGrid(injector, nextIdle);
+    } catch {
+        // The click draws it as before.
     }
 }
 

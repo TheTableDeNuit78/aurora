@@ -223,6 +223,12 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             // The tall sheet of Aurora's 288px image, which offers itself.
             await expect(dockTitle).toHaveCSS('font-size', '44px');
             await expect(dockChannel).toHaveText(playingName);
+            // On air, what is left of it said: this portal's programme starts
+            // the second it is first asked for, and the page, whose clock
+            // moves every half minute, may first show the one before it.
+            await expect(dock.locator('.now-playing__left')).toBeVisible({
+                timeout: 35_000,
+            });
             // Its letters whole: 2 to 3px of a « g » were hidden.
             await expect.poll(() => hiddenTail(dockTitle)).toBeLessThan(0.6);
             const playingTitle = (await dockTitle.textContent())?.trim() ?? '';

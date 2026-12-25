@@ -9,6 +9,8 @@ const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
+const { TOUT, gesteDansLaListe } = require('./measure-listes.cjs');
+const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
 
 /** Every probe whose page may hold the grid of the posters or of the channels. */
@@ -21,13 +23,22 @@ const GRID_PROBES = {
 
 /**
  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
+ * `already` was in the page before the click; `comes` comes with the card.
  */
 async function play(
     top,
-    { hidden = false, gone, probe = gesteDansLaPage, ...gesture } = {}
+    {
+        hidden = false,
+        gone,
+        already = '',
+        comes = '',
+        probe = gesteDansLaPage,
+        ...gesture
+    } = {}
 ) {
     const { window } = new JSDOM(
-        '<body><button id="films">Films</button><div class="grid-list__spacer"></div><p>1</p></body>',
+        '<body><button id="films">Films</button><div class="grid-list__spacer"></div><p>1</p>' +
+            `${already}</body>`,
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
     // Node's own: a port left open keeps the run alive after its last test.
@@ -55,6 +66,7 @@ async function play(
                 y: at,
             };
         };
+        pictures(window);
         const style = window.getComputedStyle.bind(window);
         window.getComputedStyle = (element) => {
             const { visibility, display, opacity } = style(element);
@@ -66,6 +78,7 @@ async function play(
                 card.className = 'card';
                 if (hidden) card.style.visibility = 'hidden';
                 window.document.body.append(card);
+                card.insertAdjacentHTML('afterend', comes);
                 if (gone)
                     setTimeout(
                         () => window.document.querySelector(gone).remove(),
@@ -104,6 +117,90 @@ test('an effect lower than the window is timed when the gesture says so, never a
         assert.match(said.erreur ?? '', /jamais venu/, where);
 });
 
+test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {
+    const {
+        SUITE_CASES,
+        aller,
+        survolerDansLaPage,
+    } = require('./gestures-f4/gestes-fiche/measure-fiches.cjs');
+    const opened = SUITE_CASES.findIndex((e) => e.geste === 'createur-ouvrir');
+    const step = SUITE_CASES[opened - 1];
+    const card = (title) =>
+        `<button class="similar-card"><span class="similar-card__title"> ${title} </span></button>`;
+    const rest = async (...similar) => {
+        const { window } = new JSDOM(
+            `<body><div data-test-id="tmdb-creator">${card('Three')}</div>` +
+                `<div data-test-id="tmdb-similar">${similar.map(card).join('')}</div></body>`,
+            { runScripts: 'outside-only' }
+        );
+        const heard = [];
+        for (const type of ['pointerenter', 'pointerleave', 'pointerdown'])
+            window.document.addEventListener(
+                type,
+                ({ target }) => heard.push([type, target.textContent.trim()]),
+                true
+            );
+        // jsdom has none.
+        window.PointerEvent = window.MouseEvent;
+        // The time a card is rested on, told instead of waited.
+        window.setTimeout = (then, ms) => {
+            heard.push(['rests', ms]);
+            then();
+        };
+        const asked = JSON.stringify({ ...step, survole: 3 });
+        const count = await window
+            .eval(`(${survolerDansLaPage})(${asked})`)
+            .catch((error) => error.message);
+        window.close();
+        return { count, heard };
+    };
+
+    const { count, heard } = await rest(
+        'One',
+        'Two',
+        'Three',
+        'Four',
+        'Five',
+        'Six'
+    );
+    assert.equal(count, 3);
+    assert.deepEqual(
+        heard.filter(([type]) => type !== 'rests'),
+        ['Two', 'Four', 'Five'].flatMap((title) => [
+            ['pointerenter', title],
+            ['pointerleave', title],
+        ])
+    );
+    // Asked after 150 ms, the user's provider tells a series in 663 at most.
+    const rests = heard.filter(([type]) => type === 'rests');
+    assert.equal(rests.length, 3);
+    for (const [, ms] of rests) assert.ok(ms > 150 + 663, `${ms} ms`);
+
+    // The app waits as before for an account it knows fewer than three of.
+    const few = await rest('One', 'Two', 'Three', 'Four');
+    assert.match(few.count, /il en faut trois/);
+    assert.deepEqual(few.heard, []);
+
+    // On its way in the suite: rested on, never clicked.
+    const done = [];
+    const page = {
+        locator: () => ({
+            first: () => ({
+                waitFor: async () => undefined,
+                evaluate: async (what) => done.push(String(what)),
+            }),
+        }),
+        evaluate: async (what, given) => {
+            assert.equal(what, survolerDansLaPage);
+            return given.survole;
+        },
+    };
+    assert.deepEqual(await aller(page, { ...step, repos: 0 }), {
+        survolees: step.survole,
+    });
+    assert.ok(step.survole >= 3 && !done.join().includes('click'));
+});
+
 test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
     const said = await Promise.all(
         Object.entries(GRID_PROBES).map(async ([name, probe]) => [
@@ -119,6 +216,94 @@ test('the grid giving a spacer back for rows off the screen changes nothing to s
         assert.ok(line.complet >= line.contenu + 300, heard);
         assert.equal(line.cale, undefined, heard);
     }
+});
+
+/** jsdom loads no picture: here they all have come, but those marked `data-late`. */
+function pictures({ HTMLImageElement }) {
+    const come = (yes, no) =>
+        function () {
+            return 'late' in this.dataset ? no : yes;
+        };
+    Object.defineProperties(HTMLImageElement.prototype, {
+        complete: { get: come(true, false) },
+        naturalWidth: { get: come(300, 0) },
+    });
+}
+
+test("the showcase's first image counts loaded, or drawn by the last visit; never a frame with no drawing, nor its second image's", async () => {
+    const IMAGE = 'class="hero__backdrop-image"';
+    // The second image's frame (C261) has the first one's class.
+    const showcase = (first) =>
+        '<div class="catalog-showcase-lead" data-test-id="catalog-showcase-lead"><div class="hero" style="opacity: 1">' +
+        `<div class="hero__backdrop hero__backdrop--active">${first}<div class="hero__second">` +
+        `<div ${IMAGE}><img class="hero__second-image"></div></div></div>` +
+        '<div class="hero__vignette"><img></div></div></div>';
+    const drawn = showcase(`<div ${IMAGE}><canvas></canvas></div>`);
+    const seen = { loaded: showcase(`<img ${IMAGE}>`), drawn };
+    const unseen = {
+        loading: showcase(`<img ${IMAGE} data-late>`),
+        undrawn: showcase(`<div ${IMAGE}></div>`),
+        flat: showcase(`<div ${IMAGE}><canvas width="0"></canvas></div>`),
+        absent: showcase(''),
+    };
+
+    const picture = (html) => {
+        const { window } = new JSDOM(html, { runScripts: 'outside-only' });
+        pictures(window);
+        const { image } = window.eval(`(${lire})()`);
+        window.close();
+        return image;
+    };
+    for (const [name, html] of Object.entries(seen))
+        assert.equal(picture(html), true, name);
+    for (const [name, html] of Object.entries(unseen))
+        assert.equal(picture(html), false, name);
+
+    const named = (steps, name) => steps.find(({ geste }) => geste === name);
+    const { vu } = named(
+        require('./gestes-rouvrir.cjs'),
+        'series-retour-vitrine-image'
+    );
+    const { images } = named(TOUT, 'films-vitrine-images');
+    const list = { probe: gesteDansLaListe, vu: undefined, images };
+    const said = async (gestures) =>
+        Object.entries(
+            Object.fromEntries(
+                await Promise.all(
+                    Object.entries(gestures).map(async ([name, gesture]) => [
+                        name,
+                        await play(10, gesture),
+                    ])
+                )
+            )
+        );
+    const [come, never] = await Promise.all([
+        said({
+            'opened again, loaded': { vu, comes: seen.loaded },
+            'opened again, drawn': { vu, comes: drawn },
+            'list, loaded': { ...list, comes: seen.loaded },
+            // The page it leaves has its own drawing, still there: it is not the new one's.
+            'list, drawn': { ...list, already: drawn, comes: drawn },
+        }),
+        said({
+            'opened again, undrawn': { vu, comes: unseen.undrawn },
+            'list, loading': { ...list, comes: unseen.loading },
+            'list, undrawn': { ...list, comes: unseen.undrawn },
+            'list, flat': { ...list, comes: unseen.flat },
+            // New thumbnails, no first image yet: the one it leaves stands for nothing.
+            'list, the one it leaves': {
+                ...list,
+                already: drawn,
+                comes: unseen.absent,
+            },
+        }),
+    ]);
+    for (const [name, { erreur, contenu }] of come) {
+        assert.equal(erreur, undefined, name);
+        assert.ok(contenu >= 40, `${name}: ${contenu} ms`);
+    }
+    for (const [name, { erreur }] of never)
+        assert.match(erreur ?? '', /jamais venu/, name);
 });
 
 /** What the probe writes of a series played twice in a page where `lost` never comes and every gesture of `late` fails. */
