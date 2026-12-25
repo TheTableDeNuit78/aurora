@@ -1,8 +1,8 @@
 {
- "source": "ad60e3ef0985a5441c9b355fe22c8d99e51485d9",
+ "source": "016b8951cca9d62a71be2c198b586eab80c8e9f3",
  "lots": [
   "commit",
-  "programme.json"
+  "programme-magasin.json"
  ],
  "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
  "copie": null,
@@ -10,17 +10,7 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
   ],
   "fausses": [
    {
@@ -54,62 +44,6 @@
     ],
     "tombe": "opens as before when another channel was read",
     "dit": "le programme d’une autre chaîne est montré"
-   },
-   {
-    "id": "programme-en-retard",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
-    ],
-    "tombe": "is the last channel’s alone, however late another answers",
-    "dit": "une réponse en retard remplace la dernière chaîne"
-   },
-   {
-    "id": "programme-guide-change",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
-    ],
-    "tombe": "is forgotten once the guides of this PC change: edited$",
-    "dit": "un guide changé ne fait rien oublier"
-   },
-   {
-    "id": "programme-lien-change",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
-    ],
-    "tombe": "is the guide tied by hand to the channel, the provider never asked, and opens it without another read",
-    "dit": "une chaîne reliée depuis à un autre guide garde l’ancien"
-   },
-   {
-    "id": "programme-au-passage",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
-    "dit": "chaque ligne traversée est lue"
-   },
-   {
-    "id": "programme-sans-appui",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
-    "dit": "l’appui ne lit plus rien"
-   },
-   {
-    "id": "programme-barre-trop-tot",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/controls-caption-lift.spec.ts"
-    ],
-    "tombe": "reads the dock once the page is laid out, not before",
-    "dit": "la barre du lecteur est relue pendant le dessin de la chaîne"
-   },
-   {
-    "id": "programme-frise-relue",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
-    ],
-    "tombe": "starts over around now when another channel loads",
-    "dit": "la largeur de la frise est relue à chaque chaîne"
    }
   ],
   "formes": [

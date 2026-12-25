@@ -254,7 +254,7 @@ index c636a4a7..dc2ccf5f 100644
              args.signal?.throwIfAborted();
              return (read ??= this.getProgramsForChannel(id));
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
-index 60d9dc47..66e86db4 100644
+index b5d95d40..66e86db4 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
 +++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
 @@ -3,7 +3,6 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
@@ -274,7 +274,7 @@ index 60d9dc47..66e86db4 100644
              const setup = configureStore({
                  selectedItem: { xtream_id: 101, epg_channel_id: 'rtl.de' },
                  epgOffsetMinutes,
-@@ -261,29 +260,8 @@ describe('withEpg', () => {
+@@ -261,35 +260,8 @@ describe('withEpg', () => {
              setup.fallbackService.getProgramsForChannel.mockResolvedValue(
                  onThisPc
              );
@@ -300,13 +300,18 @@ index 60d9dc47..66e86db4 100644
 -                rested,
 -                'rtl.de'
 -            );
--            return { ...setup, loaded: setup.store.loadEpg() };
-+            const loaded = setup.store.loadEpg();
+             const loaded = setup.store.loadEpg();
+-            // What the click draws: this PC's guide comes right behind it.
+-            const atClick = {
+-                epgItems: setup.store.epgItems(),
+-                isLoadingEpg: setup.store.isLoadingEpg(),
+-            };
+-            return { ...setup, loaded, atClick };
 +            return { ...setup, loaded, answer };
          }
  
          it('shows the guide of this PC, then the provider’s in its place', async () => {
-@@ -326,39 +304,6 @@ describe('withEpg', () => {
+@@ -332,37 +304,6 @@ describe('withEpg', () => {
              await settled();
              expect(store.epgItems()).toEqual([]);
          });
@@ -314,10 +319,9 @@ index 60d9dc47..66e86db4 100644
 -        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
 -        // the ribbon emptied, then filled, 86 ms after the click.
 -        it('shows from the click what was read while the mouse was on its row, read once and drawn once', async () => {
--            const { store, loaded, answer, fallbackService } =
+-            const { store, atClick, loaded, answer, fallbackService } =
 -                await openAfterRest(101, here);
--            expect(store.epgItems()).toBe(here);
--            expect(store.isLoadingEpg()).toBe(false);
+-            expect(atClick).toEqual({ epgItems: here, isLoadingEpg: false });
 -            await settled();
 -            expect(store.epgItems()).toBe(here);
 -            answer([]);
@@ -334,13 +338,12 @@ index 60d9dc47..66e86db4 100644
 -        ])(
 -            'opens as before when %s',
 -            async (_when, rested, epgOffsetMinutes) => {
--                const { store } = await openAfterRest(
+-                const { atClick } = await openAfterRest(
 -                    rested,
 -                    here,
 -                    epgOffsetMinutes
 -                );
--                expect(store.epgItems()).toEqual([]);
--                expect(store.isLoadingEpg()).toBe(true);
+-                expect(atClick).toEqual({ epgItems: [], isLoadingEpg: true });
 -            }
 -        );
      });

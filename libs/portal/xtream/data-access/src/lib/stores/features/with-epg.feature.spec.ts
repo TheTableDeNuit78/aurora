@@ -283,7 +283,13 @@ describe('withEpg', () => {
                 rested,
                 'rtl.de'
             );
-            return { ...setup, loaded: setup.store.loadEpg() };
+            const loaded = setup.store.loadEpg();
+            // What the click draws: this PC's guide comes right behind it.
+            const atClick = {
+                epgItems: setup.store.epgItems(),
+                isLoadingEpg: setup.store.isLoadingEpg(),
+            };
+            return { ...setup, loaded, atClick };
         }
 
         it('shows the guide of this PC, then the provider’s in its place', async () => {
@@ -330,10 +336,9 @@ describe('withEpg', () => {
         // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
         // the ribbon emptied, then filled, 86 ms after the click.
         it('shows from the click what was read while the mouse was on its row, read once and drawn once', async () => {
-            const { store, loaded, answer, fallbackService } =
+            const { store, atClick, loaded, answer, fallbackService } =
                 await openAfterRest(101, here);
-            expect(store.epgItems()).toBe(here);
-            expect(store.isLoadingEpg()).toBe(false);
+            expect(atClick).toEqual({ epgItems: here, isLoadingEpg: false });
             await settled();
             expect(store.epgItems()).toBe(here);
             answer([]);
@@ -350,13 +355,12 @@ describe('withEpg', () => {
         ])(
             'opens as before when %s',
             async (_when, rested, epgOffsetMinutes) => {
-                const { store } = await openAfterRest(
+                const { atClick } = await openAfterRest(
                     rested,
                     here,
                     epgOffsetMinutes
                 );
-                expect(store.epgItems()).toEqual([]);
-                expect(store.isLoadingEpg()).toBe(true);
+                expect(atClick).toEqual({ epgItems: [], isLoadingEpg: true });
             }
         );
     });
