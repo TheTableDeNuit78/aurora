@@ -34,11 +34,13 @@
                 "
                 [attr.inert]="!showcase() && isContextPanelInert() ? '' : null"
                 appResizable
-                [minWidth]="showcase() ? catalogColumn.min : 240"
-                [maxWidth]="oldColumnWidth() ? catalogColumn.max : 560"
-                [defaultWidth]="oldColumnWidth() ? catalogColumn.width : 300"
+                [minWidth]="showcase() ? 180 : 240"
+                [maxWidth]="oldColumnWidth() ? 640 : 560"
+                [defaultWidth]="oldColumnWidth() ? 260 : 300"
                 [storageKey]="
-                    oldColumnWidth() ? catalogColumn.key : 'sidebar-width'
+                    oldColumnWidth()
+                        ? 'catalog-categories-width'
+                        : 'sidebar-width'
                 "
                 [resetOnDoubleClick]="true"
                 [handleTitle]="'WORKSPACE.CATEGORIES_RESIZE_HINT' | translate"
