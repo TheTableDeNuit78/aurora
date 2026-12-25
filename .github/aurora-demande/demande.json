@@ -1,11 +1,11 @@
 {
- "source": "7db01e6a8dd804f57237125ac6075d186aeb0d78",
+ "source": "4a83b8c49ac986acbf7720c13d7ec2991c0a5f4f",
  "lots": [
   "commit",
   "warm-player-chunk.spec.ts",
   "a-blanc.json"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
  "verts": [
   {
@@ -13,20 +13,6 @@
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
    "images": [
     "a-blanc-rate-1.png",
     "a-blanc-rate-2.png",
