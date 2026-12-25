@@ -222,11 +222,7 @@
             }
         } @else {
             <!-- Playlist-level Search Results (windowed; grows via nearEnd) -->
-            <div
-                class="results-grid"
-                data-search-titles
-                [style.min-height.px]="drawnResults.height()"
-            >
+            <div class="results-grid" data-search-titles>
                 @for (item of visibleInPortalResults(); track item.id) {
                     <app-content-card
                         [allowPostersOnly]="false"

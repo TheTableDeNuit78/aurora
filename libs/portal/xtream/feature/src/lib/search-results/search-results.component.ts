@@ -427,12 +427,10 @@ export class SearchResultsComponent implements AfterViewInit {
     });
 
     /** Back to the first chunk at each question asked, never at its answers. */
-    protected readonly drawnResults = injectDrawnResults(
+    private readonly inPortalVisibleCount = injectDrawnResults(
         () => this.searchResetIdentity(),
-        () => this.layoutElement()?.nativeElement,
-        () => this.phone()
+        () => this.layoutElement()?.nativeElement
     );
-    private readonly inPortalVisibleCount = this.drawnResults.count;
 
     /**
      * A phone held upright: the results by type, Films, Séries, TV en direct
@@ -449,7 +447,7 @@ export class SearchResultsComponent implements AfterViewInit {
 
     /** Windowed slice of the account's search results. */
     readonly visibleInPortalResults = computed(() =>
-        this.windowedResults().slice(0, this.drawnResults.shown())
+        this.windowedResults().slice(0, this.inPortalVisibleCount())
     );
 
     /** The phone's groups of the drawn results, each with its full count. */

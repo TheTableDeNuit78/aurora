@@ -105,15 +105,6 @@ export function withSearch() {
             const databaseFree = () => {
                 databaseQuery = null;
             };
-            /**
-             * 5-RECHERCHE-FILTRE-REMIS-F6: what the last term found, by the
-             * rest of its question (its types, the hidden ones). A type
-             * ticked back finds its answer at the click; the source is asked
-             * all the same, and its word is the last. Forgotten, a new map
-             * takes its place: a search in flight writes in the old one.
-             */
-            let answers = new Map<string, XtreamSearchResultItem[]>();
-            let answersTerm = '';
 
             return {
                 /**
@@ -156,23 +147,9 @@ export function withSearch() {
                         return [];
                     }
 
-                    const asked = JSON.stringify([playlistId, searchTerm]);
-                    if (asked !== answersTerm) answers = new Map();
-                    answersTerm = asked;
-                    const kept = answers;
-                    const question = JSON.stringify([
-                        [...types].sort(),
-                        excludeHidden,
-                        nearly,
-                    ]);
-                    const known = kept.get(question);
                     patchState(store, {
                         isSearching: true,
                         searchError: false,
-                        ...(known && {
-                            searchResults: known,
-                            searchResultsTerm: searchTerm,
-                        }),
                     });
 
                     try {
@@ -201,7 +178,6 @@ export function withSearch() {
                             return results;
                         }
 
-                        kept.set(question, results);
                         measureRendererPerformancePhase(
                             RENDERER_PERFORMANCE_PHASE.XTREAM_SEARCH_RESULTS,
                             () =>
@@ -221,7 +197,6 @@ export function withSearch() {
                             return [];
                         }
 
-                        answers = new Map();
                         patchState(store, {
                             searchResults: [],
                             searchResultsTerm: null,
@@ -262,7 +237,6 @@ export function withSearch() {
                  * search in flight goes on.
                  */
                 forgetSearchAnswer(): void {
-                    answers = new Map();
                     patchState(store, {
                         searchResults: [],
                         searchResultsTerm: null,
@@ -296,7 +270,6 @@ export function withSearch() {
                  */
                 resetSearchResults(): void {
                     searchRequestVersion++;
-                    answers = new Map();
                     patchState(store, initialSearchState);
                 },
             };

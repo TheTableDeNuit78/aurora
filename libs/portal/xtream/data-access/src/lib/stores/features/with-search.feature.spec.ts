@@ -229,67 +229,6 @@ describe('withSearch results and errors', () => {
         expect(store.searchResultsTerm()).toBeNull();
     });
 
-    // 5-RECHERCHE-FILTRE-REMIS-F6: a type ticked back waited for the whole
-    // question again, its titles found a moment before.
-    it('shows at once what the same question found, asked again all the same', async () => {
-        const film = { xtream_id: 1, type: 'movie' };
-        const channel = { xtream_id: 2, type: 'live' };
-        const ask = (term: string, ...types: string[]) =>
-            store.searchContent({ term, types, nearly: true });
-        /** What shows while the source has not answered yet. */
-        const meanwhile = async (term: string, ...types: string[]) => {
-            const late = createDeferred<unknown[]>();
-            searchContent.mockReturnValueOnce(late.promise);
-            const running = ask(term, ...types);
-            const shown = store.searchResults();
-            expect(store.isSearching()).toBe(true);
-            late.resolve([film]);
-            await running;
-            // The source's word is the last.
-            expect(store.searchResults()).toEqual([film]);
-            return shown;
-        };
-        searchContent.mockResolvedValueOnce([film, channel]);
-        await ask('news', 'live', 'movie');
-        searchContent.mockResolvedValueOnce([film]);
-        await ask('news', 'movie');
-
-        expect(await meanwhile('news', 'movie', 'live')).toEqual([
-            film,
-            channel,
-        ]);
-
-        // Never under another term, nor once the language shown changed.
-        searchContent.mockResolvedValueOnce([channel]);
-        await ask('newsroom', 'live');
-        expect(await meanwhile('newsroom', 'live', 'movie')).toEqual([channel]);
-        searchContent.mockResolvedValueOnce([channel]);
-        await ask('newsroom', 'live');
-        TestBed.flushEffects();
-        announceContentLanguageChange();
-        TestBed.flushEffects();
-        expect(await meanwhile('newsroom', 'live')).toEqual([]);
-
-        // Nor what was asked before that change and answered after it.
-        const late = createDeferred<unknown[]>();
-        searchContent.mockReturnValueOnce(late.promise);
-        const running = ask('newsroom', 'live');
-        announceContentLanguageChange();
-        TestBed.flushEffects();
-        late.resolve([channel]);
-        await running;
-        searchContent.mockResolvedValueOnce([film]);
-        await ask('newsroom', 'movie');
-        expect(await meanwhile('newsroom', 'live')).toEqual([film]);
-
-        // Nor after a failure, nor once the account's search starts afresh.
-        searchContent.mockRejectedValueOnce(new Error('offline'));
-        await ask('newsroom', 'movie');
-        expect(await meanwhile('newsroom', 'live')).toEqual([]);
-        store.resetSearchResults();
-        expect(await meanwhile('newsroom', 'live')).toEqual([]);
-    });
-
     it('does not publish a stale failure over a newer successful search', async () => {
         const old = createDeferred<unknown[]>();
         searchContent.mockReturnValueOnce(old.promise);
