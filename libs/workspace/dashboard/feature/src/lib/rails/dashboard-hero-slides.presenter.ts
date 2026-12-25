@@ -9,7 +9,10 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
-import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
+import {
+    resolvePortalActivityWatchKind,
+    type PortalActivityItem,
+} from '@iptvnator/shared/interfaces';
 import {
     DashboardDataService,
     isHiddenDashboardTitle,
@@ -37,7 +40,6 @@ import {
 import {
     dashboardHeroFirstPlaces,
     dashboardHeroThumbnailRow,
-    dashboardHeroTitleAhead,
 } from './dashboard-hero-places';
 import { dashboardHeroSkeleton } from './dashboard-hero-skeleton';
 import {
@@ -54,13 +56,14 @@ import {
     DASHBOARD_HERO_SOURCES,
     DashboardHeroShownTitles,
 } from './dashboard-hero-sources';
+import { dashboardTitleDisplay } from './dashboard-title-display.util';
 import {
     DASHBOARD_HERO_TYPE_LABEL_KEYS,
     dashboardHeroAddedThisWeek,
     dashboardHeroFavorite,
-    dashboardHeroNaming,
     dashboardHeroReasonLabelKey,
     dashboardHeroSlideId,
+    dashboardHeroSlideTitle,
     dashboardHeroSourceLabel,
     dashboardHeroTechnicalLine,
     type DashboardHeroTranslate,
@@ -80,7 +83,10 @@ import {
     dashboardHeroBackdropUrl,
     dashboardPosterUrl,
 } from './dashboard-image-quality';
-import { playbackProgressPercent } from './dashboard-playback.utils';
+import {
+    buildDashboardEpisodeBadge,
+    playbackProgressPercent,
+} from './dashboard-playback.utils';
 
 const isFilmOrSeries = (item: Pick<PortalActivityItem, 'type'>) =>
     item.type === 'movie' || item.type === 'series';
@@ -251,25 +257,14 @@ export class DashboardHeroSlidesPresenter {
               )
     );
 
-    readonly slides = dashboardHeroSlidesDrawn(this.stills, () =>
-        this.shownSources().map((source) => this.toSlide(source))
-    );
+    readonly slides = dashboardHeroSlidesDrawn(this.stills, () => {
+        this.languageTick();
+        return this.shownSources().map((source) => this.toSlide(source));
+    });
 
-    /**
-     * The thumbnails' places: a title still off screen keeps its own, its
-     * picture and its name there as soon as its wide image is known.
-     */
+    /** The thumbnails' places: a title still off screen keeps its own. */
     readonly thumbnails = computed(() =>
-        dashboardHeroThumbnailRow(
-            this.sources(),
-            this.shownSources(),
-            (source) =>
-                dashboardHeroTitleAhead(
-                    source,
-                    this.wideImageOf(source.item),
-                    () => this.namingOf(source.item).title
-                )
-        )
+        dashboardHeroThumbnailRow(this.sources(), this.shownSources())
     );
 
     /**
@@ -334,8 +329,15 @@ export class DashboardHeroSlidesPresenter {
             // apart, and that one only; a failed one hands the decode to the
             // next (#11). Each title decoded two, and showed one of them.
             effect(() => {
+                const failed = this.failedImages();
                 const urls = this.sources()
-                    .map((source) => this.wideImageOf(source.item))
+                    .map((source) =>
+                        dashboardHeroWideImages(
+                            source.item,
+                            this.extrasFor(source.item),
+                            this.screenPixels
+                        ).find((url) => !failed[url])
+                    )
                     .filter((url): url is string => !!url);
                 untracked(() =>
                     urls.forEach((url) => this.images.prepare(url))
@@ -388,15 +390,6 @@ export class DashboardHeroSlidesPresenter {
         return this.heroTmdb.isEnabled()
             ? (this.tmdbExtras().get(this.heroTmdb.keyFor(item)) ?? null)
             : null;
-    }
-
-    /** Its best wide image that has not failed: the one it shows. */
-    private wideImageOf(item: PortalActivityItem): string | undefined {
-        return dashboardHeroWideImages(
-            item,
-            this.extrasFor(item),
-            this.screenPixels
-        ).find((url) => !this.failedImages()[url]);
     }
 
     /**
@@ -471,17 +464,6 @@ export class DashboardHeroSlidesPresenter {
             : 'none';
     }
 
-    private namingOf(
-        item: PortalActivityItem,
-        position = this.data.getPlaybackPositionForItem(item)
-    ) {
-        // For a slide and for a thumbnail ahead of its own: both follow the
-        // app's language.
-        this.languageTick();
-        const countries = this.titleCountries(item.playlist_id, item.type);
-        return dashboardHeroNaming(item, position, countries, this.instant);
-    }
-
     private toSlide(source: DashboardHeroSource): DashboardHeroSlide {
         const item = source.item;
         const extras = this.extrasFor(item);
@@ -494,16 +476,28 @@ export class DashboardHeroSlidesPresenter {
               )
             : this.artworkFor(item, extras);
 
-        const { watchKind, episodeBadge, display, title } = this.namingOf(
+        // Watch kind: a Stalker embedded-VOD show routes as a movie
+        const watchKind = resolvePortalActivityWatchKind(item) ?? item.type;
+        const episodeBadge = buildDashboardEpisodeBadge(
             item,
-            position
+            position,
+            this.instant
         );
+        // A film or a series is written as the old Aurora wrote it ("FR -
+        // Trance" → "Trance" under a framed "FR"), its closing country kept
+        // only where it tells two of its account's titles apart (D798).
+        const countries = this.titleCountries(item.playlist_id, item.type);
+        const display = dashboardTitleDisplay(item.title, countries);
         return {
             ...artwork,
             id: dashboardHeroSlideId(source),
             kind: source.kind,
             contentType: item.type,
-            title,
+            title: dashboardHeroSlideTitle(
+                display.name,
+                watchKind,
+                episodeBadge
+            ),
             language: display.language,
             newThisWeek: dashboardHeroAddedThisWeek(source),
             technical: dashboardHeroTechnicalLine(

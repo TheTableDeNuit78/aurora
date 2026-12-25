@@ -313,8 +313,6 @@ describe('DashboardHeroSlidesPresenter', () => {
                 expect(presenter.thumbnails()).toEqual({
                     waiting: [0, 2],
                     order: [1],
-                    // A provider's image has no small rendition to draw.
-                    ahead: [],
                 });
 
                 done['https://images.example.test/wide-3.jpg']();
@@ -322,7 +320,6 @@ describe('DashboardHeroSlidesPresenter', () => {
                 expect(presenter.thumbnails()).toEqual({
                     waiting: [0],
                     order: [1, 2],
-                    ahead: [],
                 });
 
                 done['https://images.example.test/wide-1.jpg']();
@@ -331,7 +328,6 @@ describe('DashboardHeroSlidesPresenter', () => {
                 expect(presenter.thumbnails()).toEqual({
                     waiting: [],
                     order: [],
-                    ahead: [],
                 });
             });
 
@@ -424,7 +420,6 @@ describe('DashboardHeroSlidesPresenter', () => {
                 expect(presenter.thumbnails()).toEqual({
                     waiting: [1, 2, 3, 4],
                     order: [0],
-                    ahead: [],
                 });
 
                 // The provider's own next, then TMDB's with its text.
@@ -481,21 +476,8 @@ describe('DashboardHeroSlidesPresenter', () => {
                 done[tmdb('wide-1')]();
                 await settle();
                 TestBed.tick();
-                // Another title's is still on its way: nothing more yet,
-                // but its thumbnail (5-SERIES-BOUGE-ENCORE-450MS-F8).
+                // Another title's is still on its way: nothing more yet.
                 expect(visit.slides()).toHaveLength(1);
-                expect(visit.thumbnails()).toEqual({
-                    waiting: [1],
-                    order: [0],
-                    ahead: [
-                        {
-                            place: 1,
-                            id: `added:${dashboardHeroItemKey(second)}`,
-                            title: 'Film 2',
-                            picture: tmdb('wide-2'),
-                        },
-                    ],
-                });
                 expect(draw).not.toHaveBeenCalled();
 
                 done[tmdb('wide-2')]();
