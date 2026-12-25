@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
     afterNextRender,
     Component,
@@ -748,6 +750,135 @@ describe('GridListComponent, the rows near the screen', () => {
             expect(cards()).toHaveLength(120);
             expect(host.classList).not.toContain('grid-list--near-rows');
         });
+    });
+
+    it('keeps every card of a page that scrolls by itself, each skipped off the screen once measured (New titles)', async () => {
+        const frames: FrameRequestCallback[] = [];
+        const idle: (() => void)[] = [];
+        const nextFrame = () => {
+            for (const run of frames.splice(0)) run(0);
+        };
+        const rest = async () => {
+            for (let turn = 0; turn < 40; turn++) {
+                if (!frames.length && !idle.length) return;
+                nextFrame();
+                idle.shift()?.();
+                await render();
+            }
+        };
+        const laidOut = () =>
+            cards().filter(
+                (each) => !each.classList.contains('grid-card--measured')
+            );
+        const list = movies(48, 29_000);
+        const openAll = async (count: number) => {
+            await create(list.slice(0, count), false);
+            fixture.componentRef.setInput('measuredCards', true);
+            await render();
+        };
+        const closed = () => {
+            const asked = host.classList.contains('grid-list--cards-measured');
+            fixture.destroy();
+            TestBed.resetTestingModule();
+            return asked;
+        };
+        jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) =>
+            frames.push(run)
+        );
+        let now = 0;
+        jest.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
+        try {
+            // Never told that the page rests: they would all stay laid out.
+            await openAll(40);
+            expect(closed()).toBe(false);
+            Object.assign(window, {
+                requestIdleCallback: (run: () => void) => idle.push(run),
+            });
+            onPhone(true);
+            await openAll(40);
+            expect(closed()).toBe(false);
+            Reflect.deleteProperty(window, 'matchMedia');
+            Reflect.deleteProperty(window, 'CSS');
+            layout.columns = 4;
+            document.documentElement.classList.add('tv-shell');
+            await openAll(40);
+            expect(closed()).toBe(false);
+            document.documentElement.classList.remove('tv-shell');
+            frames.length = 0;
+
+            await openAll(40);
+            // Every card at once, a Back's place found among them.
+            expect(cards()).toHaveLength(40);
+            expect(spacers()).toBe(0);
+            expect(host.classList).toContain('grid-list--cards-measured');
+            expect(laidOut()).toEqual(cards());
+            await rest();
+            // The lock on the cause: each has its own height, no guess left.
+            expect(laidOut()).toEqual([]);
+
+            // A lot more, then another before the page is idle: none is
+            // forgotten, and none measured before is laid out again.
+            const more = (count: number) => {
+                fixture.componentRef.setInput('items', list.slice(0, count));
+                return render();
+            };
+            await more(44);
+            expect(laidOut()).toEqual(cards().slice(40));
+            nextFrame();
+            await more(48);
+            await rest();
+            expect(cards()).toHaveLength(48);
+            expect(laidOut()).toEqual([]);
+
+            // Another title on a card: its height is another one.
+            list[3] = { ...list[3] };
+            await more(48);
+            expect(laidOut()).toEqual([cards()[3]]);
+            await rest();
+            expect(laidOut()).toEqual([]);
+
+            // Its page hides it before that frame (« Séries » pressed): no
+            // size to remember. Shown again, nothing else asks for them.
+            closed();
+            await openAll(40);
+            layout.hidden = true;
+            await rest();
+            expect(laidOut()).toEqual(cards());
+            layout.hidden = false;
+            FakeResizeObserver.resized();
+            await rest();
+            expect(laidOut()).toEqual([]);
+            // Shown again between that frame and the quiet moment after it.
+            await more(44);
+            layout.hidden = true;
+            nextFrame();
+            layout.hidden = false;
+            FakeResizeObserver.resized();
+            await rest();
+            expect(cards()).toHaveLength(44);
+            expect(laidOut()).toEqual([]);
+            closed();
+            expect(
+                FakeResizeObserver.all.every(({ nodes }) => !nodes.size)
+            ).toBe(true);
+        } finally {
+            document.documentElement.classList.remove('tv-shell');
+            for (const name of ['requestIdleCallback', 'matchMedia', 'CSS']) {
+                Reflect.deleteProperty(window, name);
+            }
+        }
+        // The class alone does nothing: its sheet keeps a card laid out
+        // until it is measured.
+        const sheet = readFileSync(
+            resolve(
+                process.cwd(),
+                'libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss'
+            ),
+            'utf8'
+        );
+        expect(sheet).toMatch(
+            /:host\.grid-list--cards-measured\s+\.grid-list__grid\s+mat-card:not\(\.grid-card--measured\)\s*\{\s*content-visibility:\s*visible;/
+        );
     });
 
     it('does nothing more once destroyed', async () => {

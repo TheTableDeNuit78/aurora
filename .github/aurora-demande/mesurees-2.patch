@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+index 29f3f322..10310cc5 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+@@ -52,7 +52,7 @@ export function measureGridCards(
+         () => {
+             measured.keep();
+             // A lot of cards came between that frame and this quiet moment.
+-            if (drawn) rest.ask();
++            if (!drawn) rest.ask();
+         }
+     );
+     const due = () => {

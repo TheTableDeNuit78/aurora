@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+index 29f3f322..7b04ba2c 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+@@ -62,7 +62,6 @@ export function measureGridCards(
+     let sized: ResizeObserver | null = null;
+     inject(DestroyRef).onDestroy(() => {
+         rest.stop();
+-        sized?.disconnect();
+     });
+ 
+     afterRenderEffect({

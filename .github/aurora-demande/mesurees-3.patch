@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+index 29f3f322..9de51d0b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-measured-cards.ts
+@@ -69,7 +69,6 @@ export function measureGridCards(
+         read: () => {
+             if (!on()) return;
+             titles = items();
+-            measured.renew(cards(), titles);
+             due();
+             // Hidden by its page before that frame (« Séries » pressed), a
+             // card had no size to remember, and would stay laid out: measured

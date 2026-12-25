@@ -60,6 +60,7 @@ import { createGridFirstScreen } from './grid-first-screen';
 import type { GridChannelVersionOf } from './grid-channel-tiles';
 import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
+import { measureGridCards } from './grid-measured-cards';
 import { createGridRows } from './grid-near-rows.controller';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
@@ -136,6 +137,7 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         '[class.grid-list--posters-only]': 'postersOnly()',
         '[class.grid-list--windowed]': 'gridWindow.enabled',
         '[class.grid-list--near-rows]': 'gridWindow.near()',
+        '[class.grid-list--cards-measured]': 'cardsMeasured()',
         '[class.grid-list--logos]': "variant() === 'logo'",
         '[class.grid-list--aurora]': 'auroraCards()',
         '[class.grid-list--tiles]': 'tiles()',
@@ -262,6 +264,15 @@ export class GridListComponent {
         this.firstScreen.rendered,
         this.isLoading,
         this.nearRows
+    );
+    /**
+     * « Nouveautés », whose page scrolls, never this grid: every card stays,
+     * skipped off the screen at its own height (`grid-measured-cards.ts`).
+     */
+    readonly measuredCards = input(false);
+    protected readonly cardsMeasured = measureGridCards(
+        this.firstScreen.rendered,
+        this.measuredCards
     );
 
     readonly variant = input<'poster' | 'logo'>('poster');

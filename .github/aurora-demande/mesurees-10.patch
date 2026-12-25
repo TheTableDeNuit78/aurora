@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+index 47dc51e6..5a24892d 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.scss
+@@ -261,7 +261,7 @@ mat-card {
+ // stays, and nothing paints past where it did. « Nouveautés » keeps every
+ // card, each measured the same way (`grid-measured-cards.ts`).
+ :host.grid-list--near-rows .grid-list__grid mat-card:not(.grid-card--measured),
+-:host.grid-list--cards-measured
++:host.grid-list--cards-known
+     .grid-list__grid
+     mat-card:not(.grid-card--measured) {
+     content-visibility: visible;
