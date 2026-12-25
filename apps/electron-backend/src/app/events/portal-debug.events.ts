@@ -18,7 +18,7 @@ export function sanitizePortalDebugEvent(
 }
 
 export function emitPortalDebugEvent(event: PortalDebugEvent): void {
-    if (environment.production) {
+    if (environment.production || process.env['F8_SANS_MISE_AU_POINT']) {
         return;
     }
 

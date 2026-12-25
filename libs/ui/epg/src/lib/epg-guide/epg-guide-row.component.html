@@ -85,7 +85,6 @@
         @let item = near.item;
         @let index = near.index;
         @let replay = item.canCatchUp && item.block.when === 'past';
-        @let words = held().get(item.key);
         <div
             #card
             class="epg-guide-row__block"
@@ -102,8 +101,7 @@
             [class.is-focused]="focusedBlock() === index"
             [style.left.px]="item.leftPx"
             [style.width.px]="item.widthPx"
-            [style.--epg-guide-held.px]="words?.start ?? null"
-            [style.--epg-guide-held-end.px]="words?.end ?? null"
+            [style.--epg-guide-held.px]="held().get(item.key) ?? null"
             [matTooltip]="
                 item.tier === 'micro' || item.tier === 'narrow'
                     ? item.block.program.title

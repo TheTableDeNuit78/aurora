@@ -1,46 +1,64 @@
 {
- "source": "3894fe36d5422de6316b882956819c547188815a",
+ "source": "56be94c71ba32269675e7abbad710f7314a7dfc5",
  "lots": [
   "commit",
-  "epg-guide-layout.util.spec.ts",
-  "compactes-photo.json"
+  "phone-page-scroll.spec.ts",
+  "cran-guide.json"
  ],
- "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
+ "base": "9f52c6a129c37fc3b910d8871369f42cd94f7bf0",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-compactes-photo.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-cran-guide-a.e2e.ts",
    "sorte": "electron",
    "telephone": false,
+   "machine": 1,
    "images": [
-    "compactes-photo.png"
-   ],
-   "machine": 1
-  }
- ],
- "fausses": [
+    "guide.png"
+   ]
+  },
   {
-   "id": "compactes-photo-avant",
-   "e2e": "apps/electron-backend-e2e/src/f8-compactes-photo.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-cran-guide-b.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "images": [
-    "compactes-photo.png"
-   ],
    "machine": 2,
-   "nom": "l'ancien code : le titre des deux longues émissions est hors de vue",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/f8-compactes-photo.e2e.ts",
-    "de": 201,
-    "a": 202
-   }
+   "images": [
+    "guide.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-cran-guide-c.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "guide.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-cran-guide-d.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "guide.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/f8-cran-guide-a.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-cran-guide-b.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-cran-guide-c.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-cran-guide-d.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-cran-guide.support.ts",
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
+   "apps/electron-backend/src/app/events/portal-debug.events.ts"
+  ]
  }
 }

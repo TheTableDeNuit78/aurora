@@ -523,19 +523,21 @@ describe('EpgGuideRowComponent', () => {
         // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: where the lane rests, not where a
         // slide has it now: the browser holds them on the way.
         it('holds the words of that programme beside the column, where the lane rests', () => {
-            const held = (edge = '--epg-guide-held') =>
+            const held = () =>
                 Array.from(
                     (
                         fixture.nativeElement as HTMLElement
                     ).querySelectorAll<HTMLElement>('.epg-guide-row__block')
-                ).map((element) => element.style.getPropertyValue(edge));
+                ).map((element) =>
+                    element.style.getPropertyValue('--epg-guide-held')
+                );
             const restStart = signal(0);
             fixture.componentRef.setInput('restStart', restStart);
             fixture.componentRef.setInput('visibleStart', signal(0));
             render([program('on now', -20, 40), program('later', 40, 100)]);
             expect(held()).toEqual(['', '']);
 
-            const [onNow, later] = component.blocks();
+            const [onNow] = component.blocks();
             restStart.set(onNow.leftPx + 30);
             fixture.detectChanges();
             expect(held()).toEqual(['42px', '']);
@@ -550,23 +552,6 @@ describe('EpgGuideRowComponent', () => {
             fixture.componentRef.setInput('density', 'compact');
             fixture.detectChanges();
             expect(held()).toEqual(['-76px', '']);
-
-            // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8: once the lane is
-            // measured, before its end too. The next one, 30px of it in view,
-            // goes back to its first letter at most (9px in).
-            const ends = () => held('--epg-guide-held-end');
-            expect(ends()).toEqual(['', '']);
-            const restEnd = signal(later.leftPx + 30);
-            fixture.componentRef.setInput('restEnd', restEnd);
-            fixture.detectChanges();
-            expect(held()).toEqual(['-76px', '-109px']);
-            expect(ends()).toEqual(['140px', '-100px']);
-            restEnd.set(later.leftPx + 60);
-            fixture.detectChanges();
-            expect(ends()).toEqual(['170px', '-70px']);
-            const measured = component.held();
-            restEnd.set(later.leftPx + 60.4);
-            expect(component.held()).toBe(measured);
         });
 
         // The lock of the cause (5-GUIDE-MOLETTE-PAS-MESUREE-F4): a box the
@@ -594,8 +579,6 @@ describe('EpgGuideRowComponent', () => {
             expect(atRest.rule).toContain('position: relative;');
             expect(atRest.rule).not.toContain('sticky');
             expect(sliding.rule).toContain('position: sticky;');
-            // At both edges, as the guide itself holds them at rest.
-            expect(sliding.rule).toMatch(/\n {4}left: .+;\n {4}right: 12px;/);
             // As heavy as the compact rule: the last one wins.
             expect(sliding.start).toBeGreaterThan(atRest.start);
             expect(sheet).not.toMatch(/container-type|@container/);

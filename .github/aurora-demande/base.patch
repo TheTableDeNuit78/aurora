@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/portal-debug.events.ts b/apps/electron-backend/src/app/events/portal-debug.events.ts
+index f88c87f7e..c9fb68142 100644
+--- a/apps/electron-backend/src/app/events/portal-debug.events.ts
++++ b/apps/electron-backend/src/app/events/portal-debug.events.ts
+@@ -18,7 +18,7 @@ export function sanitizePortalDebugEvent(
+ }
+ 
+ export function emitPortalDebugEvent(event: PortalDebugEvent): void {
+-    if (environment.production || process.env['F8_SANS_MISE_AU_POINT']) {
++    if (environment.production) {
+         return;
+     }
+ 

@@ -253,59 +253,31 @@ export function guideBlocksCutLeft(
         .map(({ key }) => key);
 }
 
-/** The words held at an edge of the visible lane: 12px in it. */
+/** The words of a programme begun before the visible lane: 12px in it. */
 const GUIDE_HELD_WORDS_PX = 12;
-/** What a compact chip leaves on each side of its words (the row's sheet). */
-const GUIDE_COMPACT_CHIP_PAD_PX = 9;
-
-/** How far the words of a chip across an edge go, from their own place. */
-export interface GuideHeldWords {
-    /** Beside the channel column. */
-    readonly start: number;
-    /** Before the lane's end: compact rows, once the lane is measured. */
-    readonly end?: number;
-}
 
 /**
  * 5-GUIDE-MOLETTE-PAS-MESUREE-F4 — how far those words go to stay beside the
  * channel column, by key: from their chip's start, or from its middle in
  * compact rows, which centre them. The row's sheet takes the chip's padding
  * or half the words off, and never moves them back (below 0).
- *
- * 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 — centred, the words of a long
- * programme could lie past the lane's end, and its chip showed none: compact
- * rows hold them before that end too, never past their chip's start.
  */
 export function guideWordsHeld(
     blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
     laneStartPx: number,
-    laneEndPx: number,
     density: EpgGuideDensity
-): ReadonlyMap<string, GuideHeldWords> {
-    const from = laneStartPx + GUIDE_HELD_WORDS_PX;
-    const compact = density === 'compact';
-    const to =
-        compact && laneEndPx > 0 ? laneEndPx - GUIDE_HELD_WORDS_PX : null;
+): ReadonlyMap<string, number> {
+    const heldPx = laneStartPx + GUIDE_HELD_WORDS_PX;
     return new Map(
         blocks
-            .filter(({ leftPx, widthPx }) => {
-                const rightPx = leftPx + widthPx;
-                return (
-                    rightPx > laneStartPx &&
-                    (leftPx < from ||
-                        (to !== null && rightPx > to && leftPx < laneEndPx))
-                );
-            })
-            .map(({ key, leftPx, widthPx }): [string, GuideHeldWords] => {
-                if (!compact) return [key, { start: from - leftPx }];
-                const middle = leftPx + widthPx / 2;
-                const start =
-                    Math.max(from, leftPx + GUIDE_COMPACT_CHIP_PAD_PX) - middle;
-                return [
-                    key,
-                    to === null ? { start } : { start, end: to - middle },
-                ];
-            })
+            .filter(
+                ({ leftPx, widthPx }) =>
+                    leftPx < heldPx && leftPx + widthPx > laneStartPx
+            )
+            .map(({ key, leftPx, widthPx }) => [
+                key,
+                heldPx - leftPx - (density === 'compact' ? widthPx / 2 : 0),
+            ])
     );
 }
 

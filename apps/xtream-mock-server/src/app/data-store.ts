@@ -308,25 +308,8 @@ function buildTimezoneFixture(
 
     const epgListingsByStreamId = new Map<number, RawEpgListing[]>();
     epgListingsByStreamId.set(10_000, buildTimezoneNewsEpg(10_000, pastTitle));
-    // THROWAWAY (window 8, 25 Dec 2026), never on master: two long programmes.
-    const f8now = Math.floor(Date.now() / 1000);
-    for (const [streamId, title, from, to] of [
-        [10_001, 'Grand marathon du cinéma', -6, 11],
-        [10_002, 'Soirée spéciale', 1, 10],
-    ] as const) {
-        epgListingsByStreamId.set(streamId, [
-            buildEpgListing({
-                id: `${streamId}-long`,
-                epgId: `channel-${streamId}.mock`,
-                title,
-                description: title,
-                startTimestamp: f8now + from * 3600,
-                stopTimestamp: f8now + to * 3600,
-                channelId: `channel-${streamId}.mock`,
-                rawStringOffsetSeconds: -2 * 60 * 60,
-            }),
-        ]);
-    }
+    epgListingsByStreamId.set(10_001, []);
+    epgListingsByStreamId.set(10_002, []);
 
     return {
         liveCategories,

@@ -34,11 +34,6 @@ import {
 // column than its words — had them pushed back under the column again
 // (France 5's « C à vous » read « vous »). They stay beside the column and
 // the chip cuts them, as close to its edge as its replay button.
-//
-// 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8 (seen in the app on 25 Dec 2026 at
-// 13:07, « Lignes compactes », 6TER): centred in its chip, the title of a long
-// programme was nowhere when that middle lay past the window's right edge. The
-// words stay before that edge too.
 // ---------------------------------------------------------------------------
 
 const credentials = { username: 'epg', password: 'epg' };
@@ -60,8 +55,6 @@ interface Box {
 
 interface CutLook {
     readonly column: number;
-    /** Where the visible lane ends, its scrollbar aside. */
-    readonly end: number;
     readonly block: Box;
     readonly title: Box;
     readonly time: Box;
@@ -164,13 +157,7 @@ function lookOf(page: Page, row: number, title: string) {
                 };
             };
             const time = block.querySelector('.epg-guide-row__time');
-            const viewport = document.querySelector(
-                '.epg-guide__viewport'
-            ) as HTMLElement;
             return {
-                end: Math.round(
-                    viewport.getBoundingClientRect().left + viewport.clientWidth
-                ),
                 column: Math.round(
                     rowElement
                         .querySelector('.epg-guide-row__channel-cell')
@@ -190,18 +177,11 @@ function lookOf(page: Page, row: number, title: string) {
 
 /**
  * Scrolls the lane so only `room` px of the named chip are left beside the
- * channel column (#18), or its first `room` px are in view at the lane's end;
- * returns how wide its words are.
+ * channel column (#18); returns how wide its words are.
  */
-function leaveRoom(
-    page: Page,
-    row: number,
-    title: string,
-    room: number,
-    edge: 'column' | 'end' = 'column'
-) {
+function leaveRoom(page: Page, row: number, title: string, room: number) {
     return page.evaluate(
-        ({ rowIndex, name, room, edge }) => {
+        ({ rowIndex, name, room }) => {
             const viewport = document.querySelector(
                 '.epg-guide__viewport'
             ) as HTMLElement;
@@ -220,22 +200,18 @@ function leaveRoom(
             if (!block || column === undefined) {
                 throw new Error(`« ${name} » or its column is gone`);
             }
-            const { left, right } = block.getBoundingClientRect();
-            const end =
-                viewport.getBoundingClientRect().left + viewport.clientWidth;
             viewport.scrollTo({
                 left:
                     viewport.scrollLeft +
-                    (edge === 'column'
-                        ? right - (column + room)
-                        : left - (end - room)),
+                    block.getBoundingClientRect().right -
+                    (column + room),
                 behavior: 'instant',
             });
             return (
                 block.querySelector('.epg-guide-row__words') as HTMLElement
             ).getBoundingClientRect().width;
         },
-        { rowIndex: row, name: title, room, edge }
+        { rowIndex: row, name: title, room }
     );
 }
 
@@ -295,9 +271,7 @@ async function restAgainstSlide(page: Page) {
         const viewport = document.querySelector(
             '.epg-guide__viewport'
         ) as HTMLElement;
-        // Its scrollbar hides what starts under it.
-        const right =
-            viewport.getBoundingClientRect().left + viewport.clientWidth;
+        const { right } = viewport.getBoundingClientRect();
         const words = [
             ...document.querySelectorAll<HTMLElement>('app-epg-guide-row'),
         ].flatMap((row) => {
@@ -613,12 +587,10 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                     }).toPass();
                     await expect(guide).toBeVisible();
                 }
-                const sameHeld = async (when: string, least = 4) => {
+                const sameHeld = async (when: string) => {
                     const { seen, atRest, sliding, apart } =
                         await restAgainstSlide(page);
-                    expect(seen, `${density}, ${when}`).toBeGreaterThanOrEqual(
-                        least
-                    );
+                    expect(seen, `${density}, ${when}`).toBeGreaterThan(3);
                     expect({ atRest, sliding }, `${density}, ${when}`).toEqual({
                         atRest: 0,
                         sliding: seen,
@@ -748,64 +720,6 @@ test.describe('Aurora: a programme that goes on past the visible lane says « �
                         .info()
                         .outputPath(`guide-presque-fini-${density}.png`),
                 });
-
-                if (density === 'compact') {
-                    // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8: its middle past
-                    // the lane's end, room for its words before it: they stand
-                    // there, whole. Then less room: their first letters stay
-                    // in the chip.
-                    for (const [when, inView] of [
-                        ['whole words', Math.round(wordsWidth) + 60],
-                        ['first letters', 60],
-                    ] as const) {
-                        await leaveRoom(
-                            page,
-                            chosen.row,
-                            chosen.title,
-                            inView,
-                            'end'
-                        );
-                        await rowsMove(page);
-                        // Centred, they would pass the lane's end.
-                        expect(inView - 12).toBeLessThan(
-                            (chosen.width + wordsWidth) / 2
-                        );
-                        await expect
-                            .poll(
-                                async () => {
-                                    const { block, title, time, end } =
-                                        await lookOf(
-                                            page,
-                                            chosen.row,
-                                            chosen.title
-                                        );
-                                    return {
-                                        inView:
-                                            Math.abs(
-                                                end - block.left - inView
-                                            ) <= 1,
-                                        words:
-                                            when === 'whole words'
-                                                ? end - time.right
-                                                : title.left - block.left,
-                                    };
-                                },
-                                { message: `compact: ${when} at the end` }
-                            )
-                            .toEqual({
-                                inView: true,
-                                words: when === 'whole words' ? 12 : 9,
-                            });
-                        await sameHeld(`${when} at the end`, 1);
-                        await page.screenshot({
-                            path: test
-                                .info()
-                                .outputPath(
-                                    `guide-entre-${when.split(' ')[0]}.png`
-                                ),
-                        });
-                    }
-                }
             }
         } finally {
             await closeElectronApp(app);
