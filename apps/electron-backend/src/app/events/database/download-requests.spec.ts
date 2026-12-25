@@ -942,6 +942,13 @@ describe('download requests resume', () => {
         ['goes on with a failed row', {}, '/downloads', 'missing', true],
         ['goes on in the folder it left', {}, '/other', 'available', true],
         ['goes on when the disk is asleep', {}, '/other', 'unknown', true],
+        [
+            'goes on after his account changed',
+            { url: 'https://old.test/user/pass/movie.mp4' },
+            '/downloads',
+            'missing',
+            true,
+        ],
         ['starts over, its file gone', {}, '/other', 'missing', false],
         [
             'starts over for another version',
@@ -974,6 +981,9 @@ describe('download requests resume', () => {
                 removePartialDownloadFileAsync,
             }));
             const row = createStartDownloadRow({ ...begunRow, ...changes });
+            // From another address, the end of the file is compared instead.
+            const resumeValidator =
+                goesOn && row.url === begunRow.url ? '"etag-9"' : null;
             const request = await setupStartMetadataRequest(row, [], disk);
 
             await expect(
@@ -1011,23 +1021,18 @@ describe('download requests resume', () => {
             expect(written).toMatchObject({
                 errorMessage: null,
                 fileName: goesOn ? 'Movie (1).mp4' : 'Movie.mp4',
+                resumeValidator,
                 status: 'queued',
                 url: begunRow.url,
             });
             expect({
                 bytesDownloaded: written.bytesDownloaded,
                 filePath: written.filePath,
-                resumeValidator: written.resumeValidator,
                 totalBytes: written.totalBytes,
             }).toEqual(
                 goesOn
                     ? {}
-                    : {
-                          bytesDownloaded: 0,
-                          filePath: null,
-                          resumeValidator: null,
-                          totalBytes: null,
-                      }
+                    : { bytesDownloaded: 0, filePath: null, totalBytes: null }
             );
             expect(request.enqueueDownload.mock.calls).toEqual([
                 [
@@ -1039,7 +1044,7 @@ describe('download requests resume', () => {
                                   directory: '/downloads',
                                   fileName: 'Movie (1).mp4',
                                   filePath: '/downloads/Movie (1).mp4',
-                                  resumeValidator: '"etag-9"',
+                                  resumeValidator,
                                   totalBytes: 100,
                               }
                             : {

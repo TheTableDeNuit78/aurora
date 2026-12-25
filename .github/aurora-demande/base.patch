@@ -1,10 +1,10 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-index 8cfc02413..c71e1144a 100644
+index ba6130227..c71e1144a 100644
 --- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
 +++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
 @@ -1,13 +1,9 @@
  import { and, eq, isNull, or } from 'drizzle-orm';
--import { dirname, relative } from 'node:path';
+-import { basename, dirname, relative } from 'node:path';
  import type {
      CatchupDownloadMetadata,
      ElectronBridgeEpisodeIdentityScope,
@@ -16,15 +16,21 @@ index 8cfc02413..c71e1144a 100644
  import type { DownloadsDatabase } from './download-task';
  
  type DownloadRow = typeof schema.downloads.$inferSelect;
-@@ -208,38 +204,3 @@ export async function resolveExistingDownloadIdentity(
+@@ -208,44 +204,3 @@ export async function resolveExistingDownloadIdentity(
  
      return { kind: DOWNLOAD_IDENTITY_KIND.NONE };
  }
 -
+-function fileNamedBy(url: string): string {
+-    return basename(new URL(url).pathname);
+-}
+-
 -/**
 - * The file a failed download began, for its sheet's « Download » to go on with
-- * it like Retry, instead of erasing it. Null to start over: another address is
-- * another version, chosen by him, and a canceled download keeps nothing.
+- * it like Retry, instead of erasing it. Null to start over: another file is
+- * another version, chosen by him, and a canceled download keeps nothing. Only
+- * the end of the address names the file; the server, the name and the password
+- * before it change with his account, and the film stays the same.
 - *
 - * An unplugged disk says « missing » too. In the folder asked for, the disk is
 - * not even asked: starting over would need that same disk, and a file really
@@ -40,7 +46,7 @@ index 8cfc02413..c71e1144a 100644
 -    if (
 -        item.status !== 'failed' ||
 -        item.contentType === 'catchup' ||
--        item.url !== url ||
+-        fileNamedBy(item.url) !== fileNamedBy(url) ||
 -        !filePath ||
 -        !isDownloadMediaFile(filePath)
 -    ) {
@@ -56,10 +62,10 @@ index 8cfc02413..c71e1144a 100644
 -    return partial === 'missing' ? null : filePath;
 -}
 diff --git a/apps/electron-backend/src/app/events/database/download-requests.spec.ts b/apps/electron-backend/src/app/events/database/download-requests.spec.ts
-index c54721193..641bcc5c3 100644
+index 0d51f2796..641bcc5c3 100644
 --- a/apps/electron-backend/src/app/events/database/download-requests.spec.ts
 +++ b/apps/electron-backend/src/app/events/database/download-requests.spec.ts
-@@ -924,158 +924,159 @@ describe('download requests resume', () => {
+@@ -924,163 +924,159 @@ describe('download requests resume', () => {
          });
      });
  
@@ -81,6 +87,13 @@ index c54721193..641bcc5c3 100644
 -        ['goes on with a failed row', {}, '/downloads', 'missing', true],
 -        ['goes on in the folder it left', {}, '/other', 'available', true],
 -        ['goes on when the disk is asleep', {}, '/other', 'unknown', true],
+-        [
+-            'goes on after his account changed',
+-            { url: 'https://old.test/user/pass/movie.mp4' },
+-            '/downloads',
+-            'missing',
+-            true,
+-        ],
 -        ['starts over, its file gone', {}, '/other', 'missing', false],
 -        [
 -            'starts over for another version',
@@ -159,6 +172,9 @@ index c54721193..641bcc5c3 100644
                  removePartialDownloadFileAsync,
              }));
 -            const row = createStartDownloadRow({ ...begunRow, ...changes });
+-            // From another address, the end of the file is compared instead.
+-            const resumeValidator =
+-                goesOn && row.url === begunRow.url ? '"etag-9"' : null;
 -            const request = await setupStartMetadataRequest(row, [], disk);
 +            jest.doMock('./download-runtime', () => ({
 +                enqueueDownload,
@@ -208,23 +224,18 @@ index c54721193..641bcc5c3 100644
 -            expect(written).toMatchObject({
 -                errorMessage: null,
 -                fileName: goesOn ? 'Movie (1).mp4' : 'Movie.mp4',
+-                resumeValidator,
 -                status: 'queued',
 -                url: begunRow.url,
 -            });
 -            expect({
 -                bytesDownloaded: written.bytesDownloaded,
 -                filePath: written.filePath,
--                resumeValidator: written.resumeValidator,
 -                totalBytes: written.totalBytes,
 -            }).toEqual(
 -                goesOn
 -                    ? {}
--                    : {
--                          bytesDownloaded: 0,
--                          filePath: null,
--                          resumeValidator: null,
--                          totalBytes: null,
--                      }
+-                    : { bytesDownloaded: 0, filePath: null, totalBytes: null }
 +            expect(set).toHaveBeenCalledWith(
 +                expect.objectContaining({
 +                    filePath: null,
@@ -242,7 +253,7 @@ index c54721193..641bcc5c3 100644
 -                                  directory: '/downloads',
 -                                  fileName: 'Movie (1).mp4',
 -                                  filePath: '/downloads/Movie (1).mp4',
--                                  resumeValidator: '"etag-9"',
+-                                  resumeValidator,
 -                                  totalBytes: 100,
 -                              }
 -                            : {
@@ -334,7 +345,7 @@ index c54721193..641bcc5c3 100644
                  )
              ).resolves.toEqual({
                  error: 'Could not delete the previous partial file',
-@@ -1087,8 +1088,8 @@ describe('download requests resume', () => {
+@@ -1092,8 +1088,8 @@ describe('download requests resume', () => {
          }
  
          // The row keeps its filePath ownership and nothing is enqueued.
@@ -346,7 +357,7 @@ index c54721193..641bcc5c3 100644
  });
  
 diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
-index 910a0cf28..993901f6b 100644
+index e9aa46769..993901f6b 100644
 --- a/apps/electron-backend/src/app/events/database/download-requests.ts
 +++ b/apps/electron-backend/src/app/events/database/download-requests.ts
 @@ -12,17 +12,13 @@ import { catchupForDownload } from './download-catchup';
@@ -378,18 +389,20 @@ index 910a0cf28..993901f6b 100644
              ['completed', 'failed', 'canceled'].includes(item.status) &&
              item.filePath
          ) {
-@@ -194,37 +188,21 @@ export async function startDownloadRequest(
+@@ -194,39 +188,21 @@ export async function startDownloadRequest(
              }
          }
  
 -        // Begun, it goes on in its own folder, even if he chose another since
--        // (see retryDownloadRequest).
+-        // (see retryDownloadRequest). A validator speaks for its own address:
+-        // without one, the end of the file is compared before going on.
 -        const target = begunFile
 -            ? {
 -                  directory: dirname(begunFile),
 -                  fileName: basename(begunFile),
 -                  filePath: begunFile,
--                  resumeValidator: item.resumeValidator,
+-                  resumeValidator:
+-                      item.url === data.url ? item.resumeValidator : null,
 -                  totalBytes: item.totalBytes,
 -              }
 -            : { directory, fileName };
@@ -401,12 +414,12 @@ index 910a0cf28..993901f6b 100644
 +                bytesDownloaded: 0,
                  errorMessage: null,
 -                fileName: target.fileName,
+-                resumeValidator: target.resumeValidator ?? null,
 -                ...(begunFile
 -                    ? {}
 -                    : {
 -                          bytesDownloaded: 0,
 -                          filePath: null,
--                          resumeValidator: null,
 -                          totalBytes: null,
 -                      }),
 +                fileName,
@@ -420,7 +433,7 @@ index 910a0cf28..993901f6b 100644
                  // Asked for again; those written before stay listed, so that
                  // « Supprimer du disque » still takes them with the film.
                  subtitles: encodeDownloadSubtitles({
-@@ -232,6 +210,7 @@ export async function startDownloadRequest(
+@@ -234,6 +210,7 @@ export async function startDownloadRequest(
                      written: decodeDownloadSubtitles(item.subtitles).written,
                  }),
                  status: 'queued',
@@ -428,7 +441,7 @@ index 910a0cf28..993901f6b 100644
                  updatedAt: sql`CURRENT_TIMESTAMP`,
                  url: data.url,
                  ...(identity.migrateCanonicalId
-@@ -243,8 +222,9 @@ export async function startDownloadRequest(
+@@ -245,8 +222,9 @@ export async function startDownloadRequest(
              })
              .where(eq(schema.downloads.id, item.id));
          enqueueDownload({

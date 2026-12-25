@@ -1,14 +1,13 @@
-diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-index 8cfc02413e..57b8275732 100644
---- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
-+++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-@@ -229,8 +229,7 @@ export async function findBegunFile(
-         item.status !== 'failed' ||
-         item.contentType === 'catchup' ||
-         item.url !== url ||
--        !filePath ||
--        !isDownloadMediaFile(filePath)
-+        !filePath
-     ) {
-         return null;
-     }
+diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
+index e9aa467696..94fcbb0bf7 100644
+--- a/apps/electron-backend/src/app/events/database/download-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-requests.ts
+@@ -203,7 +203,7 @@ export async function startDownloadRequest(
+                   fileName: basename(begunFile),
+                   filePath: begunFile,
+                   resumeValidator:
+-                      item.url === data.url ? item.resumeValidator : null,
++                      item.resumeValidator,
+                   totalBytes: item.totalBytes,
+               }
+             : { directory, fileName };

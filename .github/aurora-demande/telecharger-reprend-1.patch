@@ -1,5 +1,5 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
-index 910a0cf28f..a99075caa0 100644
+index e9aa467696..16f81e176a 100644
 --- a/apps/electron-backend/src/app/events/database/download-requests.ts
 +++ b/apps/electron-backend/src/app/events/database/download-requests.ts
 @@ -163,7 +163,7 @@ export async function startDownloadRequest(

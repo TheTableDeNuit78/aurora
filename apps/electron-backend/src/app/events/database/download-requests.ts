@@ -195,13 +195,15 @@ export async function startDownloadRequest(
         }
 
         // Begun, it goes on in its own folder, even if he chose another since
-        // (see retryDownloadRequest).
+        // (see retryDownloadRequest). A validator speaks for its own address:
+        // without one, the end of the file is compared before going on.
         const target = begunFile
             ? {
                   directory: dirname(begunFile),
                   fileName: basename(begunFile),
                   filePath: begunFile,
-                  resumeValidator: item.resumeValidator,
+                  resumeValidator:
+                      item.url === data.url ? item.resumeValidator : null,
                   totalBytes: item.totalBytes,
               }
             : { directory, fileName };
@@ -212,12 +214,12 @@ export async function startDownloadRequest(
                 programmeStart: catchup?.startTimestamp ?? 0,
                 errorMessage: null,
                 fileName: target.fileName,
+                resumeValidator: target.resumeValidator ?? null,
                 ...(begunFile
                     ? {}
                     : {
                           bytesDownloaded: 0,
                           filePath: null,
-                          resumeValidator: null,
                           totalBytes: null,
                       }),
                 ...(encodedMetadataSnapshot === undefined

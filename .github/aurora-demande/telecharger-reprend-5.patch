@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-index 8cfc02413e..474b15280e 100644
+index ba61302278..023a9f1f12 100644
 --- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
 +++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-@@ -234,9 +234,6 @@ export async function findBegunFile(
+@@ -240,9 +240,6 @@ export async function findBegunFile(
      ) {
          return null;
      }

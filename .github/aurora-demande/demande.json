@@ -1,5 +1,5 @@
 {
- "source": "27d730da898a314369229e0591075768c37ebf68",
+ "source": "d8c2aff200ad011da405052ff370f1ab2d20ae02",
  "lots": [
   "commit",
   "telecharger-reprend.json"
@@ -143,11 +143,35 @@
     "specs": [
      "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
     ],
+    "tombe": "goes on after his account changed when its sheet asks for it again",
+    "dit": "un mot de passe ou un serveur changé efface le film"
+   },
+   {
+    "id": "telecharger-reprend-10",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+    ],
+    "tombe": "goes on after his account changed when its sheet asks for it again",
+    "dit": "le film d’une autre adresse se reprend sans comparer ses octets"
+   },
+   {
+    "id": "telecharger-reprend-11",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+    ],
+    "tombe": "goes on with a failed row when its sheet asks for it again",
+    "dit": "la preuve du fichier n’est plus écrite dans la ligne"
+   },
+   {
+    "id": "telecharger-reprend-12",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
+    ],
     "tombe": "starts over a canceled row when its sheet asks for it again",
     "dit": "un téléchargement annulé se reprend"
    },
    {
-    "id": "telecharger-reprend-10",
+    "id": "telecharger-reprend-13",
     "specs": [
      "apps/electron-backend/src/app/events/database/download-requests.spec.ts"
     ],

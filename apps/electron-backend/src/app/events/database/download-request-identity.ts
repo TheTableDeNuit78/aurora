@@ -1,5 +1,5 @@
 import { and, eq, isNull, or } from 'drizzle-orm';
-import { dirname, relative } from 'node:path';
+import { basename, dirname, relative } from 'node:path';
 import type {
     CatchupDownloadMetadata,
     ElectronBridgeEpisodeIdentityScope,
@@ -209,10 +209,16 @@ export async function resolveExistingDownloadIdentity(
     return { kind: DOWNLOAD_IDENTITY_KIND.NONE };
 }
 
+function fileNamedBy(url: string): string {
+    return basename(new URL(url).pathname);
+}
+
 /**
  * The file a failed download began, for its sheet's « Download » to go on with
- * it like Retry, instead of erasing it. Null to start over: another address is
- * another version, chosen by him, and a canceled download keeps nothing.
+ * it like Retry, instead of erasing it. Null to start over: another file is
+ * another version, chosen by him, and a canceled download keeps nothing. Only
+ * the end of the address names the file; the server, the name and the password
+ * before it change with his account, and the film stays the same.
  *
  * An unplugged disk says « missing » too. In the folder asked for, the disk is
  * not even asked: starting over would need that same disk, and a file really
@@ -228,7 +234,7 @@ export async function findBegunFile(
     if (
         item.status !== 'failed' ||
         item.contentType === 'catchup' ||
-        item.url !== url ||
+        fileNamedBy(item.url) !== fileNamedBy(url) ||
         !filePath ||
         !isDownloadMediaFile(filePath)
     ) {

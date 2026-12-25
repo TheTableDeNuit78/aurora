@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-index 8cfc02413e..c5fbc5f40a 100644
+index ba61302278..be8a12c137 100644
 --- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
 +++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
-@@ -238,7 +238,7 @@ export async function findBegunFile(
+@@ -244,7 +244,7 @@ export async function findBegunFile(
          return filePath;
      }
      const partial = await getDownloadFileAvailabilityWithTimeoutAsync({
