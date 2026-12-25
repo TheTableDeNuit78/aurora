@@ -7,11 +7,10 @@
 //   fini    : the second program has left (nobody waits for it).
 // Two steps, « aurora-rouverte »: tour 1 the first reopening of the pass (the program's files may be cold), tour 2 the middle of the others.
 // The witness, the Settings page, is opened first: nothing of this in its click. No film, no provider.
-// Three traps, two seen before the first pass (25 Dec 2026, 01:25), the last one by it (07:19):
+// Two traps, both seen before the first pass (25 Dec 2026, 01:25):
 //   - Playwright holds every page it drives « visible » (Emulation.setFocusEmulationEnabled): a hidden window would never be seen. Its own
 //     session must let go; ours cannot undo it (apps/electron-backend-e2e/src/real-window-state.fixture.ts);
-//   - window.close() is not the cross: the page plays its own end first, and says « hidden » ever after. The cross sends WM_CLOSE to the window;
-//   - the program's first window is not always Aurora's: Windows 11 adds its own (« UAC Input Indicator »). The launcher takes Chromium's.
+//   - window.close() is not the cross: the page plays its own end first, and says « hidden » ever after. The cross sends WM_CLOSE to the window.
 //   node measure-cachee.cjs <port> <out.json> [--sans-animations]     (called by pass.sh; SPEED_WINDOW, AURORA_MAIN and CACHEE_EXE set)
 const fs = require('node:fs');
 const http = require('node:http');

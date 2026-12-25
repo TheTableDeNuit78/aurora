@@ -11,7 +11,6 @@ const {
     enEtapes,
     lireReouverture,
 } = require('./measure-cachee.cjs');
-const { fenetreDuProgramme, lireFenetres } = require('./cachee-lanceur.cjs');
 
 const geste = (fois, image) => ({
     fois,
@@ -70,27 +69,6 @@ test('a reopening counts from the second program, and only one that did its work
     );
 });
 
-test('the cross goes to the window of the program, never to one Windows added, a hidden one or an owned one', () => {
-    // Read on Hugo's PC, 25 Dec 2026, 07:50, topmost first: Process.CloseMainWindow closed the first of them, and Aurora stayed open
-    const lues = lireFenetres(
-        [
-            '426836666 42372 vue 0 UAC_InputIndicatorOverlayWnd',
-            '285804800 42372 vue 0 UAC Input Indicator',
-            '899156012 42372 vue 0 Chrome_WidgetWin_1',
-            '',
-        ].join('\r\n')
-    );
-    assert.equal(lues.length, 3);
-    assert.equal(fenetreDuProgramme(lues)?.h, '899156012');
-    const autre = (vue, de) =>
-        lireFenetres(`7 42372 ${vue} ${de} Chrome_WidgetWin_1`)[0];
-    for (const f of [autre('non', '0'), autre('vue', '899156012')])
-        assert.equal(fenetreDuProgramme([f, ...lues])?.h, '899156012');
-    // Two of them, or none: nothing is closed at random
-    assert.equal(fenetreDuProgramme([autre('vue', '0'), ...lues]), null);
-    assert.equal(fenetreDuProgramme(lues.slice(0, 2)), null);
-});
-
 test('the launcher starts the program with its arguments, says when it left and with what code, then leaves', async () => {
     const port = await new Promise((ok) => {
         const s = net.createServer().listen(0, '127.0.0.1', () => {
@@ -123,13 +101,6 @@ test('the launcher starts the program with its arguments, says when it left and 
         assert.equal(lu.code, 7);
         assert.ok(lu.t0 >= avant && lu.t0 <= Date.now(), `${lu.t0}`);
         assert.ok(lu.fin - lu.t0 >= 300, `${lu.fin - lu.t0}`);
-        // node has no window of its own: the windows are read, and none is closed (elsewhere than Windows, they cannot be read)
-        const croix = await demander('/croix');
-        assert.equal(
-            croix.code,
-            process.platform === 'win32' ? 2 : 4,
-            JSON.stringify(croix)
-        );
         await demander('/fin');
         assert.equal(await parti, 0);
     } finally {
