@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index c772cf03..f43faa73 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -87,7 +87,7 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
+         const { rehearseGrid } = await import('./grid-rehearsal');
+         await rehearseGrid(injector, nextIdle);
+         const { rehearseEpgGuide } = await import('./guide-rehearsal');
+-        await rehearseEpgGuide(injector, nextIdle);
++        void rehearseEpgGuide;
+     } catch {
+         // The click draws it as before.
+     }

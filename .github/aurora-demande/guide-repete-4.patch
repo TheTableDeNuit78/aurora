@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+index e67577d4..7211d674 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+@@ -28,7 +28,7 @@ const PROGRAMME_MS = 45 * 60_000;
+  * out of reach of the mouse, of the keyboard and of a voice.
+  */
+ const BOX =
+-    'position:fixed;top:0;left:0;width:960px;height:480px;overflow:hidden;visibility:hidden;contain:strict;pointer-events:none;z-index:-1';
++    'position:fixed;top:0;left:0;width:960px;height:480px;overflow:hidden;contain:strict;pointer-events:none;z-index:-1';
+ 
+ function madeUpChannels(count: number): EpgGuideChannel[] {
+     return Array.from({ length: count }, (_, at) => ({

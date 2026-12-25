@@ -5,17 +5,23 @@ import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from './dashboard-hero-slides.utils';
+import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { DashboardHeroShownTitles } from './dashboard-hero-sources';
 import {
+    DASHBOARD_HERO_STILL_MAKER,
+    DashboardHeroStills,
+} from './dashboard-hero-still';
+import {
     addedItems,
-    beta,
     create,
     decodeImage,
     favoriteFilm,
+    favorites,
     favoritesLoading,
     film,
     getExtras,
     import1,
+    recentItems,
     recentLoading,
     remember,
     resetHeroSlidesPresenterState,
@@ -434,14 +440,149 @@ describe('DashboardHeroSlidesPresenter', () => {
                 ]);
             });
 
-            it('leaves the home page showing its wide images at once', () => {
-                pending();
-                const presenter = create();
-
-                expect(beta(presenter)).toMatchObject({
-                    backdropUrl: series.backdrop_url,
-                    backdropSource: 'backdrop',
+            // 5-VITRINE-FILMS-SERIES-REDECODEE-AU-RETOUR-F4: the first title
+            // waited 119 to 146 ms, at each visit, for the image he had
+            // just left.
+            it('opened again, shows its first title at once on the image the last visit drew, decoding it no more', async () => {
+                const { done } = pending();
+                const tmdb = (name: string) =>
+                    `https://image.tmdb.org/t/p/original/${name}.jpg`;
+                const drawn: Record<
+                    string,
+                    (still: HTMLCanvasElement | null) => void
+                > = {};
+                const draw = jest.fn<
+                    Promise<HTMLCanvasElement | null>,
+                    [string, number]
+                >(
+                    (url) =>
+                        new Promise((resolve) => {
+                            drawn[url] = resolve;
+                        })
+                );
+                TestBed.configureTestingModule({
+                    providers: [
+                        { provide: DASHBOARD_HERO_STILL_MAKER, useValue: draw },
+                    ],
                 });
+                const [first, second] = [1, 2].map((id) => ({
+                    ...film(id),
+                    backdrop_url: tmdb(`wide-${id}`),
+                }));
+                const own = filmsOwn(added([first, second]));
+                const visit = create(2560, own, true);
+                TestBed.tick();
+                done[tmdb('wide-1')]();
+                await settle();
+                TestBed.tick();
+                // Another title's is still on its way: nothing more yet.
+                expect(visit.slides()).toHaveLength(1);
+                expect(draw).not.toHaveBeenCalled();
+
+                done[tmdb('wide-2')]();
+                await settle();
+                TestBed.tick();
+                // The first title's alone, as sharp as its slow zoom needs.
+                expect(draw.mock.calls).toEqual([[tmdb('wide-1'), 2714]]);
+                const still = document.createElement('canvas');
+                drawn[tmdb('wide-1')](still);
+                await settle();
+                // This visit keeps its image, its slides worked out again or
+                // not: its zoom would start again.
+                visit.markImageFailed(tmdb('of-no-title'));
+                TestBed.tick();
+                expect(visit.slides()[0].still).toBeUndefined();
+
+                decodeImage.mockClear();
+                const again = TestBed.runInInjectionContext(
+                    () => new DashboardHeroSlidesPresenter()
+                );
+                expect(
+                    again
+                        .slides()
+                        .map((slide) => [
+                            slide.title,
+                            slide.backdropUrl,
+                            slide.still,
+                        ])
+                ).toEqual([['Film 1', tmdb('wide-1'), still]]);
+                TestBed.tick();
+                expect(decodeImage.mock.calls).toEqual([[tmdb('wide-2')]]);
+                expect(draw).toHaveBeenCalledTimes(1);
+
+                // Another version of that film has the same image, and a
+                // canvas one frame: the title that shows it keeps it, one
+                // arriving above or not; gone, or at the next visit, the
+                // first of the two has it.
+                const twin = { ...film(3), backdrop_url: tmdb('wide-1') };
+                const drawnOn = (page: DashboardHeroSlidesPresenter) =>
+                    page.slides().map(({ title, still }) => [title, still]);
+                own.sources.set(added([twin, first]));
+                expect(drawnOn(again)).toEqual([
+                    ['Film 3', undefined],
+                    ['Film 1', still],
+                ]);
+                expect(
+                    drawnOn(
+                        TestBed.runInInjectionContext(
+                            () => new DashboardHeroSlidesPresenter()
+                        )
+                    )
+                ).toEqual([
+                    ['Film 3', still],
+                    ['Film 1', undefined],
+                ]);
+                own.sources.set(added([twin]));
+                expect(drawnOn(again)).toEqual([['Film 3', still]]);
+
+                // Two are held, the last shown the last to go; a provider's
+                // own server is not asked again, nor one that said no.
+                const stills = TestBed.inject(DashboardHeroStills);
+                for (const [url, answer] of [
+                    [tmdb('series'), document.createElement('canvas')],
+                    [tmdb('wide-1'), null],
+                    [tmdb('refused'), null],
+                    [tmdb('refused'), null],
+                    ['https://images.example.test/wide.jpg', null],
+                    [tmdb('newer'), document.createElement('canvas')],
+                ] as const) {
+                    stills.keep(url);
+                    drawn[url]?.(answer);
+                    await settle();
+                }
+                expect([...stills.all().keys()]).toEqual([
+                    tmdb('wide-1'),
+                    tmdb('newer'),
+                ]);
+                expect(draw.mock.calls.map(([url]) => url)).toEqual(
+                    ['wide-1', 'series', 'refused', 'newer'].map(tmdb)
+                );
+            });
+
+            it('leaves the home page showing its wide images at once, drawing none for later', () => {
+                pending();
+                const draw = jest.fn();
+                TestBed.configureTestingModule({
+                    providers: [
+                        { provide: DASHBOARD_HERO_STILL_MAKER, useValue: draw },
+                    ],
+                });
+                // One title alone, its image TMDB's: the one Films would draw.
+                const backdropUrl =
+                    'https://image.tmdb.org/t/p/original/parallel.jpg';
+                addedItems.set([{ ...import1, backdrop_url: backdropUrl }]);
+                favorites.set([]);
+                recentItems.set([]);
+                const presenter = create(2560);
+                TestBed.tick();
+
+                expect(presenter.slides()).toEqual([
+                    expect.objectContaining({
+                        backdropUrl,
+                        backdropSource: 'backdrop',
+                    }),
+                ]);
+                expect(draw).not.toHaveBeenCalled();
             });
         });
 

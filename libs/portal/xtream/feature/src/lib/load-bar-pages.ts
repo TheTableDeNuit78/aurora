@@ -78,13 +78,16 @@ export async function loadBarPages(
 
 /**
  * Then the grid of Films, Series and Direct, drawn once at rest
- * (`grid-rehearsal.ts`). Never on the TV, whose rows are its own.
+ * (`grid-rehearsal.ts`), and the TV guide (`epg-guide-rehearsal.ts`). Never
+ * on the TV, whose rows are its own.
  */
 export async function drawGridAhead(injector: Injector): Promise<void> {
     if (document.documentElement.classList.contains('tv-shell')) return;
     try {
         const { rehearseGrid } = await import('./grid-rehearsal');
         await rehearseGrid(injector, nextIdle);
+        const { rehearseEpgGuide } = await import('./guide-rehearsal');
+        await rehearseEpgGuide(injector, nextIdle);
     } catch {
         // The click draws it as before.
     }

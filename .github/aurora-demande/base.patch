@@ -1,0 +1,139 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+index ffc66950..c4797197 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+@@ -1,6 +1,5 @@
+-import { ApplicationRef, Injector, signal } from '@angular/core';
++import { ApplicationRef, Injector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { SettingsStore } from '@iptvnator/services';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { rehearseGrid } from './grid-rehearsal';
+ import { drawGridAhead } from './load-bar-pages';
+@@ -128,28 +127,14 @@ describe('the grid drawn once before the first click', () => {
+         expect(cards()).toEqual([]);
+     });
+ 
+-    it('is asked for at rest on the PC and the phone, the TV guide after it, never on the TV', async () => {
+-        TestBed.overrideProvider(SettingsStore, {
+-            useValue: { resolvedEpgOffsetMinutes: signal(0) },
+-        });
+-        const guidesMade = () =>
+-            made.mock.results.filter(
+-                ({ value }) =>
+-                    (value as HTMLElement).localName ===
+-                    'cdk-virtual-scroll-viewport'
+-            ).length;
++    it('is asked for at rest on the PC and the phone, never on the TV', async () => {
+         document.documentElement.classList.add('tv-shell');
+         await drawGridAhead(TestBed.inject(Injector));
+         expect(cardsMade()).toEqual([]);
+-        expect(guidesMade()).toBe(0);
+ 
+         document.documentElement.classList.remove('tv-shell');
+         await drawGridAhead(TestBed.inject(Injector));
+         expect(cardsMade()).toHaveLength(40);
+         expect(cards()).toEqual([]);
+-        expect(guidesMade()).toBe(1);
+-        expect(
+-            document.querySelector('cdk-virtual-scroll-viewport')
+-        ).toBeNull();
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index c772cf03..24c3fe38 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -78,16 +78,13 @@ export async function loadBarPages(
+ 
+ /**
+  * Then the grid of Films, Series and Direct, drawn once at rest
+- * (`grid-rehearsal.ts`), and the TV guide (`epg-guide-rehearsal.ts`). Never
+- * on the TV, whose rows are its own.
++ * (`grid-rehearsal.ts`). Never on the TV, whose rows are its own.
+  */
+ export async function drawGridAhead(injector: Injector): Promise<void> {
+     if (document.documentElement.classList.contains('tv-shell')) return;
+     try {
+         const { rehearseGrid } = await import('./grid-rehearsal');
+         await rehearseGrid(injector, nextIdle);
+-        const { rehearseEpgGuide } = await import('./guide-rehearsal');
+-        await rehearseEpgGuide(injector, nextIdle);
+     } catch {
+         // The click draws it as before.
+     }
+diff --git a/libs/ui/epg/src/index.ts b/libs/ui/epg/src/index.ts
+index 2a037c1e..3f0dafc2 100644
+--- a/libs/ui/epg/src/index.ts
++++ b/libs/ui/epg/src/index.ts
+@@ -24,7 +24,6 @@ export * from './lib/epg-guide/epg-guide-source';
+ export * from './lib/epg-guide/epg-guide-layout.util';
+ export * from './lib/epg-guide/epg-guide-preferences';
+ export * from './lib/epg-guide/epg-guide.component';
+-export { rehearseEpgGuide } from './lib/epg-guide/epg-guide-rehearsal';
+ export * from './lib/epg-guide/epg-guide-now-playing.component';
+ 
+ export * from './lib/epg-archive-copy.service';
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+index e71b04c4..034a59d9 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+@@ -51,20 +51,6 @@ describe('EpgGuideViewState', () => {
+         expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
+     });
+ 
+-    it('writes nothing until something changes, then every change, back to the first value too', () => {
+-        state = create();
+-        TestBed.tick();
+-        expect(localStorage).toHaveLength(0);
+-
+-        state.density.set('compact');
+-        TestBed.tick();
+-        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('compact');
+-
+-        state.density.set('comfortable');
+-        TestBed.tick();
+-        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
+-    });
+-
+     // C65 A (1): the span sets the zoom, and IPTVnator's stored slider zoom is
+     // kept — written back as read, never replaced by the zoom the span makes.
+     it("keeps the slider's stored zoom while the span sets the zoom", () => {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 7865566d..3e5a5fbe 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -154,9 +154,8 @@ export class EpgGuideViewState {
+         this.onlyWithEpg = signal(
+             rememberCoverageFilter && this.preferences.onlyWithEpg
+         );
+-        let kept = this.preferences;
+-        effect(() => {
+-            const now = {
++        effect(() =>
++            persistEpgGuidePreferences({
+                 density: this.density(),
+                 // The span sets the zoom now: the slider's stored value is
+                 // written back unchanged, not the zoom the span computes.
+@@ -165,19 +164,8 @@ export class EpgGuideViewState {
+                 onlyWithEpg: rememberCoverageFilter
+                     ? this.onlyWithEpg()
+                     : this.preferences.onlyWithEpg,
+-            };
+-            // Opened, and drawn ahead (`epg-guide-rehearsal.ts`): it writes
+-            // nothing until something changes.
+-            if (
+-                now.density === kept.density &&
+-                now.span === kept.span &&
+-                now.onlyWithEpg === kept.onlyWithEpg
+-            ) {
+-                return;
+-            }
+-            kept = now;
+-            persistEpgGuidePreferences(now);
+-        });
++            })
++        );
+     }
+ 
+     /**

@@ -154,8 +154,9 @@ export class EpgGuideViewState {
         this.onlyWithEpg = signal(
             rememberCoverageFilter && this.preferences.onlyWithEpg
         );
-        effect(() =>
-            persistEpgGuidePreferences({
+        let kept = this.preferences;
+        effect(() => {
+            const now = {
                 density: this.density(),
                 // The span sets the zoom now: the slider's stored value is
                 // written back unchanged, not the zoom the span computes.
@@ -164,8 +165,19 @@ export class EpgGuideViewState {
                 onlyWithEpg: rememberCoverageFilter
                     ? this.onlyWithEpg()
                     : this.preferences.onlyWithEpg,
-            })
-        );
+            };
+            // Opened, and drawn ahead (`epg-guide-rehearsal.ts`): it writes
+            // nothing until something changes.
+            if (
+                now.density === kept.density &&
+                now.span === kept.span &&
+                now.onlyWithEpg === kept.onlyWithEpg
+            ) {
+                return;
+            }
+            kept = now;
+            persistEpgGuidePreferences(now);
+        });
     }
 
     /**

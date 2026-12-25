@@ -1,56 +1,136 @@
 {
- "source": "5c011386bcff0ebb3da14e4e317643f71637a8f4",
+ "source": "62e9b4b51c6f3c51a998784bd9efe31a0c17153e",
  "lots": [
   "commit",
-  "xtream-feature.routes.spec.ts",
-  "mesure.json"
+  "fausses.cjs"
  ],
- "base": "2cbdbe2545da54631817eedb7a9a4863707b3407",
+ "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/guide-premier-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "guide-premier-1.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/guide-premier-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "guide-premier-2.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/guide-premier-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "guide-premier-3.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/guide-premier-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "guide-premier-4.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "guide-repete-1",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "ses touches pas coupées : caché, il avale Échap"
+   },
+   {
+    "id": "guide-repete-2",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "la fiche à côté de l'image prend les lignes du Guide inventé"
+   },
+   {
+    "id": "guide-repete-3",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "un logo demandé au réseau"
+   },
+   {
+    "id": "guide-repete-4",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "la boîte se voit"
+   },
+   {
+    "id": "guide-repete-5",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "la boîte à portée du clavier"
+   },
+   {
+    "id": "guide-repete-6",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "le Guide inventé reste en mémoire et sur la page"
+   },
+   {
+    "id": "guide-repete-7",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one row, then a screen of them, out of sight and of reach, and leaves nothing",
+    "dit": "une ligne seulement, jamais un écran entier"
+   },
+   {
+    "id": "guide-repete-8",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "stops as soon as the page has a guide of its own",
+    "dit": "un vrai Guide est là, la répétition continue"
+   },
+   {
+    "id": "guide-repete-9",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts"
+    ],
+    "tombe": "drops whatever goes wrong, its box taken away",
+    "dit": "une erreur remonte, et sa boîte reste sur la page"
+   },
+   {
+    "id": "guide-repete-10",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+    ],
+    "tombe": "writes nothing until something changes, then every change, back to the first value too",
+    "dit": "les réglages s'écrivent dès l'ouverture, sans que rien ait changé"
+   },
+   {
+    "id": "guide-repete-11",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
+    ],
+    "tombe": "writes nothing until something changes, then every change, back to the first value too",
+    "dit": "revenir au premier réglage ne s'écrit plus"
+   },
+   {
+    "id": "guide-repete-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "is asked for at rest on the PC and the phone, the TV guide after it, never on the TV",
+    "dit": "l'app ne dessine jamais le Guide d'avance"
+   },
+   {
+    "id": "guide-repete-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "is asked for at rest on the PC and the phone, the TV guide after it, never on the TV",
+    "dit": "la télé le dessine aussi"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/guide-rehearsal.ts",
+   "libs/portal/xtream/feature/src/lib/load-bar-pages.ts",
+   "libs/ui/epg/src/index.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts"
+  ]
  }
 }

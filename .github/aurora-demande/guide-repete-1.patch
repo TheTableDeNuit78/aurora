@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+index e67577d4..9dc2094f 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+@@ -128,7 +128,7 @@ export async function rehearseEpgGuide(
+                         // Escape stays the page's.
+                         {
+                             provide: MatDialog,
+-                            useValue: { openDialogs: [null] },
++                            useValue: { openDialogs: [] },
+                         },
+                         // Its own: the strip beside the image replays with the
+                         // rows of the guide on screen, never with these.
