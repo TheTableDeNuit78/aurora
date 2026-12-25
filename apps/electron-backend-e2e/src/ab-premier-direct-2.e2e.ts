@@ -2,7 +2,7 @@
 import { test } from './electron-test-fixtures';
 import { compareGestures } from './ab-gestes';
 
-test('@electron the gestures « direct-comme-au-pc », before against after (2)', async ({
+test('@electron the gestures « premier-direct », before against after (2)', async ({
     dataDir,
     request,
-}) => compareGestures('direct-comme-au-pc', 2, dataDir, request));
+}) => compareGestures('premier-direct', 2, dataDir, request));

@@ -1,34 +1,28 @@
 {
- "source": "1f3a982ffb5caff6a5b71e06d7b63a74286a1cc2",
+ "source": "8744e32167e0445889bb61a6abf6875e7c869b19",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
   "ab.json"
  ],
- "base": "bed208fd9729aa162597fed053e272e21601e449",
+ "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-comme-au-pc-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-premier-direct-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
+    "ab-direct-ouvrir-souris.png",
     "ab-panne.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-comme-au-pc-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/ab-premier-direct-2.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-comme-au-pc-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
    "images": []
   }
  ],
