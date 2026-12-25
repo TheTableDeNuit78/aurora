@@ -73,14 +73,14 @@ describe('The Films showcase column’s look', () => {
             /min-height: showcase\.\$hidden-line - 4px;\s*margin: 0 26px 4px 0;/
         );
         expect(block(panel, '.context-foreign-place {')).toMatch(
-            /height: showcase\.\$hidden-line;/
+            /min-height: showcase\.\$hidden-line;/
         );
         const phone = read('workspace-context-panel-phone.scss');
         expect(block(chip, ':host-context(.context-column--showcase)')).toMatch(
             /min-height: 44px;\s*margin: 0;/
         );
-        expect(block(phone, '.context-foreign-place {')).toMatch(
-            /height: 44px;/
+        expect(block(phone, '.context-foreign-place.is-kept {')).toMatch(
+            /min-height: 44px;/
         );
     });
 

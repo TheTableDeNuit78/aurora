@@ -23,59 +23,85 @@ index 42969a1e..472b655a 100644
      color: var(--app-faint-color, var(--app-muted-color, #9494a4));
      font-size: 11.5px;
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss
-index af9ef1ef..3a822b71 100644
+index 8bce9c91..3a822b71 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel-phone.scss
-@@ -150,13 +150,4 @@
+@@ -150,17 +150,4 @@
              font-weight: 700;
          }
      }
 -
--    // As the line it stands for (`context-foreign-hidden-chip.component.scss`).
--    .context-foreign-place {
+-    // The line's row of the card, its edges too until it is there
+-    // (`context-foreign-hidden-chip.component.scss`).
+-    .context-foreign-place.is-kept {
 -        box-sizing: border-box;
--        height: 44px;
--        border: 1px solid var(--app-search-border, #24242e);
--        border-bottom: none;
+-        min-height: 44px;
 -        background: var(--app-widget-bg, #1a1a22);
+-
+-        &:empty {
+-            border: 1px solid var(--app-search-border, #24242e);
+-            border-bottom: none;
+-        }
 -    }
  }
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
-index 88b81e4c..d5b8067a 100644
+index 3591e556..d5b8067a 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
-@@ -266,12 +266,6 @@
-                     [section]="section()"
-                     (choose)="openManageCategories()"
-                 />
--            } @placeholder {
--                <!-- Its place, kept while that file is read: the list
--                     was painted without it, then pushed down. -->
--                @if (keepsForeignLine()) {
--                    <div class="context-foreign-place" aria-hidden="true"></div>
+@@ -258,21 +258,15 @@
+         } @else {
+             <!-- 4-3: under « Tout », how many "French only" keeps off the
+                  list; a click opens « Catégories à afficher ». Its own file,
+-                 as the notice above: it comes once the list is painted, its
+-                 height kept around it, or it pushes the list down. -->
+-            <div
+-                class="context-foreign-place"
+-                [class.is-kept]="keepsForeignLine()"
+-            >
+-                @defer (on immediate) {
+-                    <app-context-foreign-hidden-chip
+-                        [provider]="context().provider"
+-                        [playlistId]="context().playlistId"
+-                        [section]="section()"
+-                        (choose)="openManageCategories()"
+-                    />
 -                }
-             }
+-            </div>
++                 as the notice above. -->
++            @defer (on immediate) {
++                <app-context-foreign-hidden-chip
++                    [provider]="context().provider"
++                    [playlistId]="context().playlistId"
++                    [section]="section()"
++                    (choose)="openManageCategories()"
++                />
++            }
              <app-workspace-context-category-view
                  [columnHandoff]="presentation() === 'sidebar'"
+                 [showcase]="showcase()"
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
-index 6444d6cb..6e904914 100644
+index 4024d331..6e904914 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
-@@ -279,12 +279,6 @@ app-workspace-context-category-view {
+@@ -279,16 +279,6 @@ app-workspace-context-category-view {
      }
  }
  
--// The place of « ⊘ 12 d'une autre langue » until the line is there.
+-// Around « ⊘ 12 d'une autre langue ». Not its `@placeholder`: that one leaves
+-// a picture before the line has its words, and the list went up, then down.
 -.context-foreign-place {
 -    flex: none;
--    height: showcase.$hidden-line;
+-
+-    &.is-kept {
+-        min-height: showcase.$hidden-line;
+-    }
 -}
 -
  .context-skeleton {
      display: grid;
      gap: 8px;
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-index 7ddf5b9a..3b8e2bd4 100644
+index 31a5cc2a..3b8e2bd4 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
 @@ -37,7 +37,7 @@ import {
@@ -93,10 +119,10 @@ index 7ddf5b9a..3b8e2bd4 100644
      private readonly everyXtreamCategory = inject(EveryXtreamCategoryService);
 -    private readonly settingsStore = inject(SettingsStore);
 -    /**
--     * « ⊘ 12 d'une autre langue » is about to come: its place is kept while
--     * its file is read, the first time after a launch, and the list under it
--     * does not move (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the
--     * line itself asks: the count kept, none with "French only" off.
+-     * « ⊘ 12 d'une autre langue » is there, or about to: its height is kept
+-     * from the list's first picture, its file read after it the first time
+-     * (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the line itself
+-     * asks: the count kept, none with "French only" off.
 -     */
 -    readonly keepsForeignLine = computed(() => {
 -        const request =
@@ -113,7 +139,7 @@ index 7ddf5b9a..3b8e2bd4 100644
      private readonly xtreamCategoryTotalRequest = computed(() =>
          this.showcase() && this.isXtreamCategories() && this.xtreamDataSource
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
-index 894279b5..260c0b5b 100644
+index 1dbd447e..260c0b5b 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
 @@ -62,28 +62,6 @@ describe('The Films showcase column’s look', () => {
@@ -131,14 +157,14 @@ index 894279b5..260c0b5b 100644
 -            /min-height: showcase\.\$hidden-line - 4px;\s*margin: 0 26px 4px 0;/
 -        );
 -        expect(block(panel, '.context-foreign-place {')).toMatch(
--            /height: showcase\.\$hidden-line;/
+-            /min-height: showcase\.\$hidden-line;/
 -        );
 -        const phone = read('workspace-context-panel-phone.scss');
 -        expect(block(chip, ':host-context(.context-column--showcase)')).toMatch(
 -            /min-height: 44px;\s*margin: 0;/
 -        );
--        expect(block(phone, '.context-foreign-place {')).toMatch(
--            /height: 44px;/
+-        expect(block(phone, '.context-foreign-place.is-kept {')).toMatch(
+-            /min-height: 44px;/
 -        );
 -    });
 -
@@ -146,7 +172,7 @@ index 894279b5..260c0b5b 100644
          expect(palettes.match(/--app-category-chosen-(bg|fg):[^;]+;/g)).toEqual(
              [
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
-index 09778163..7b257bda 100644
+index f15ed080..7b257bda 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts
 @@ -10,14 +10,12 @@ import {
@@ -192,14 +218,14 @@ index 09778163..7b257bda 100644
                  { provide: StalkerStore, useValue: {} },
                  { provide: Router, useValue: { navigate: jest.fn() } },
                  { provide: MatDialog, useValue: { open: jest.fn() } },
-@@ -133,34 +124,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
+@@ -133,49 +124,6 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
          fixture.componentRef.setInput('section', 'vod');
      }
  
 -    // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
 -    // langue » came once the list was painted, and the line pushed it down.
 -    // The first test here: Angular reads that file once, for all of them.
--    it('keeps the place of the line under « Tout » until its file is read', async () => {
+-    it('keeps the place of the line under « Tout » while it comes', async () => {
 -        const list = categoryListRequest('playlist-1', 'vod');
 -        if (!list) throw new Error('no list');
 -        const every = TestBed.inject(EveryXtreamCategoryService);
@@ -212,16 +238,31 @@ index 09778163..7b257bda 100644
 -        expect(panel.keepsForeignLine()).toBe(false);
 -        frenchOnly.set(true);
 -
--        const parts = () =>
--            [
--                '.context-foreign-place',
--                'app-context-foreign-hidden-chip',
--                'app-workspace-context-category-view',
--            ].map((part) => !!fixture.nativeElement.querySelector(part));
+-        // The line reads its count again once there: the same.
+-        const keep = jest
+-            .spyOn(every, 'keepForeignHidden')
+-            .mockImplementation(() => undefined);
+-
+-        /** The place kept, and the line in it. */
+-        const seen = () => {
+-            const place = fixture.nativeElement.querySelector(
+-                '.context-foreign-place'
+-            );
+-            return [
+-                !!place?.classList.contains('is-kept'),
+-                !!place?.querySelector('app-context-foreign-hidden-chip'),
+-            ];
+-        };
 -        fixture.detectChanges();
--        expect(parts()).toEqual([true, false, true]);
+-        expect(seen()).toEqual([true, false]);
 -        await settle();
--        expect(parts()).toEqual([false, true, true]);
+-        expect(seen()).toEqual([true, true]);
+-
+-        // None hidden any more: nothing is left empty above the list.
+-        keep.mockRestore();
+-        every.keepForeignHidden(list.key, 0);
+-        fixture.detectChanges();
+-        expect(seen()).toEqual([false, true]);
 -    });
 -
      it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {

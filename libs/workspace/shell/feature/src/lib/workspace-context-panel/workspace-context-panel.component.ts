@@ -240,10 +240,10 @@ export class WorkspaceContextPanelComponent {
     private readonly everyXtreamCategory = inject(EveryXtreamCategoryService);
     private readonly settingsStore = inject(SettingsStore);
     /**
-     * « ⊘ 12 d'une autre langue » is about to come: its place is kept while
-     * its file is read, the first time after a launch, and the list under it
-     * does not move (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the
-     * line itself asks: the count kept, none with "French only" off.
+     * « ⊘ 12 d'une autre langue » is there, or about to: its height is kept
+     * from the list's first picture, its file read after it the first time
+     * (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the line itself
+     * asks: the count kept, none with "French only" off.
      */
     readonly keepsForeignLine = computed(() => {
         const request =

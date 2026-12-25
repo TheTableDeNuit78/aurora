@@ -1,13 +1,13 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
-index 6444d6c..100e26b 100644
+index 4024d33..871e51b 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.scss
-@@ -282,7 +282,7 @@ app-workspace-context-category-view {
- // The place of « ⊘ 12 d'une autre langue » until the line is there.
- .context-foreign-place {
+@@ -285,7 +285,7 @@ app-workspace-context-category-view {
      flex: none;
--    height: showcase.$hidden-line;
-+    height: 30px;
+ 
+     &.is-kept {
+-        min-height: showcase.$hidden-line;
++        min-height: 30px;
+     }
  }
  
- .context-skeleton {

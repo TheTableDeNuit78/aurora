@@ -1,5 +1,5 @@
 diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
-index 7ddf5b9..b96dd9e 100644
+index 31a5cc2..ca4b7cb 100644
 --- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
 +++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.ts
 @@ -253,7 +253,7 @@ export class WorkspaceContextPanelComponent {

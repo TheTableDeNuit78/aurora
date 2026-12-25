@@ -23,6 +23,7 @@ const {
     demande,
     servir,
 } = require('./defile-serveur.cjs');
+const chaine = require('./chaine-serveur.cjs');
 
 const ARRIVES = [3000, 9000, 15000, 21000, 27000];
 
@@ -244,6 +245,23 @@ test('servi pour de vrai : le compte, le programme, la liste ; le reste est refu
             pannes: 1,
             inconnus: 1,
         });
+    } finally {
+        s.fermer();
+    }
+});
+
+// 5-FAUX-FOURNISSEUR-LISTE-INSTANTANEE-F5 : rendue d'un coup, la liste cacherait ce que la page fait pendant qu'elle l'attend.
+test('le banc des chaînes rend une liste au temps du vrai fournisseur, jamais d’un coup', async () => {
+    const s = await chaine.servir(0);
+    try {
+        const debut = performance.now();
+        const liste = await fetch(
+            `http://127.0.0.1:${s.port}/live/a/b/12.m3u8`
+        );
+        const lignes = await liste.text();
+        const ms = performance.now() - debut;
+        assert.equal(lignes.match(/^direct-\d+\.ts$/gm).length, 6);
+        assert.ok(ms >= 149, `la liste vient en ${Math.round(ms)} ms`);
     } finally {
         s.fermer();
     }

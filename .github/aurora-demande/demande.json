@@ -1,11 +1,11 @@
 {
- "source": "6893372064e437165451965c954222acdefe8673",
+ "source": "d5d0e879c22a79919c077bc1116cf5fd1a0c7dd8",
  "lots": [
   "commit",
   "github.json",
   "colonne-remede-ecran.json"
  ],
- "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
+ "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
  "verts": [
   {
@@ -13,6 +13,17 @@
    "sorte": "electron",
    "telephone": false,
    "machine": 1
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-french-only-switch.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-categories-autre-langue.e2e.ts",
+   "sorte": "web",
+   "telephone": false
   }
  ],
  "fausses": [],
@@ -36,7 +47,7 @@
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
     ],
-    "tombe": "keeps the place of the line under « Tout » until its file is read",
+    "tombe": "keeps the place of the line under « Tout » while it comes",
     "dit": ""
    },
    {
@@ -44,7 +55,7 @@
     "specs": [
      "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
     ],
-    "tombe": "keeps the place of the line under « Tout » until its file is read",
+    "tombe": "keeps the place of the line under « Tout » while it comes",
     "dit": ""
    },
    {
@@ -53,6 +64,14 @@
      "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts"
     ],
     "tombe": "keeps for « ⊘ 12 d’une autre langue » a place of its very height",
+    "dit": ""
+   },
+   {
+    "id": "colonne-github-bouche-trou",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "keeps the place of the line under « Tout » while it comes",
     "dit": ""
    }
   ],

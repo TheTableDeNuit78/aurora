@@ -136,7 +136,7 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
     // 5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6: the file of « 122 d'une autre
     // langue » came once the list was painted, and the line pushed it down.
     // The first test here: Angular reads that file once, for all of them.
-    it('keeps the place of the line under « Tout » until its file is read', async () => {
+    it('keeps the place of the line under « Tout » while it comes', async () => {
         const list = categoryListRequest('playlist-1', 'vod');
         if (!list) throw new Error('no list');
         const every = TestBed.inject(EveryXtreamCategoryService);
@@ -149,16 +149,31 @@ describe('WorkspaceContextPanelComponent: the categories shown while some are ma
         expect(panel.keepsForeignLine()).toBe(false);
         frenchOnly.set(true);
 
-        const parts = () =>
-            [
-                '.context-foreign-place',
-                'app-context-foreign-hidden-chip',
-                'app-workspace-context-category-view',
-            ].map((part) => !!fixture.nativeElement.querySelector(part));
+        // The line reads its count again once there: the same.
+        const keep = jest
+            .spyOn(every, 'keepForeignHidden')
+            .mockImplementation(() => undefined);
+
+        /** The place kept, and the line in it. */
+        const seen = () => {
+            const place = fixture.nativeElement.querySelector(
+                '.context-foreign-place'
+            );
+            return [
+                !!place?.classList.contains('is-kept'),
+                !!place?.querySelector('app-context-foreign-hidden-chip'),
+            ];
+        };
         fixture.detectChanges();
-        expect(parts()).toEqual([true, false, true]);
+        expect(seen()).toEqual([true, false]);
         await settle();
-        expect(parts()).toEqual([false, true, true]);
+        expect(seen()).toEqual([true, true]);
+
+        // None hidden any more: nothing is left empty above the list.
+        keep.mockRestore();
+        every.keepForeignHidden(list.key, 0);
+        fixture.detectChanges();
+        expect(seen()).toEqual([false, true]);
     });
 
     it('gives the 3 shown when 5 exist, reading every film category of the account', async () => {

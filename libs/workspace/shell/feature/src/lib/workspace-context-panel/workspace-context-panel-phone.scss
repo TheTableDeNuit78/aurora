@@ -151,12 +151,16 @@
         }
     }
 
-    // As the line it stands for (`context-foreign-hidden-chip.component.scss`).
-    .context-foreign-place {
+    // The line's row of the card, its edges too until it is there
+    // (`context-foreign-hidden-chip.component.scss`).
+    .context-foreign-place.is-kept {
         box-sizing: border-box;
-        height: 44px;
-        border: 1px solid var(--app-search-border, #24242e);
-        border-bottom: none;
+        min-height: 44px;
         background: var(--app-widget-bg, #1a1a22);
+
+        &:empty {
+            border: 1px solid var(--app-search-border, #24242e);
+            border-bottom: none;
+        }
     }
 }

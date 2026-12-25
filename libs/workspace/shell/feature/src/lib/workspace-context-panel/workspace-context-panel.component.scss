@@ -279,10 +279,14 @@ app-workspace-context-category-view {
     }
 }
 
-// The place of « ⊘ 12 d'une autre langue » until the line is there.
+// Around « ⊘ 12 d'une autre langue ». Not its `@placeholder`: that one leaves
+// a picture before the line has its words, and the list went up, then down.
 .context-foreign-place {
     flex: none;
-    height: showcase.$hidden-line;
+
+    &.is-kept {
+        min-height: showcase.$hidden-line;
+    }
 }
 
 .context-skeleton {

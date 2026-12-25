@@ -258,21 +258,21 @@
         } @else {
             <!-- 4-3: under « Tout », how many "French only" keeps off the
                  list; a click opens « Catégories à afficher ». Its own file,
-                 as the notice above. -->
-            @defer (on immediate) {
-                <app-context-foreign-hidden-chip
-                    [provider]="context().provider"
-                    [playlistId]="context().playlistId"
-                    [section]="section()"
-                    (choose)="openManageCategories()"
-                />
-            } @placeholder {
-                <!-- Its place, kept while that file is read: the list
-                     was painted without it, then pushed down. -->
-                @if (keepsForeignLine()) {
-                    <div class="context-foreign-place" aria-hidden="true"></div>
+                 as the notice above: it comes once the list is painted, its
+                 height kept around it, or it pushes the list down. -->
+            <div
+                class="context-foreign-place"
+                [class.is-kept]="keepsForeignLine()"
+            >
+                @defer (on immediate) {
+                    <app-context-foreign-hidden-chip
+                        [provider]="context().provider"
+                        [playlistId]="context().playlistId"
+                        [section]="section()"
+                        (choose)="openManageCategories()"
+                    />
                 }
-            }
+            </div>
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"
                 [showcase]="showcase()"
