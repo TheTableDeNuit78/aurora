@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+index d43a78e..e60c61b 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+@@ -91,7 +91,7 @@ export class GridColumnDrag {
+         if (held && row + 1 < tops.length) {
+             // Put there, a row less tall hides less of it (`holds`).
+             const tall = tops[row + 1] - tops[row] - layout.gap;
+-            const hidden = Math.min(held.above, Math.max(0, tall - 1));
++            const hidden = tall > 0 ? held.above : 0;
+             const at = tops[row] + layout.gridOffset - scrollTop;
+             if (Math.abs(at - (this.line - hidden)) <= 1) return held;
+         }

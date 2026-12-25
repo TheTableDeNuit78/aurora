@@ -11,6 +11,7 @@ import {
     ElementRef,
     inject,
     input,
+    NgZone,
     output,
     signal,
 } from '@angular/core';
@@ -20,6 +21,7 @@ import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
 import { stripCategoryLabel } from '@iptvnator/shared/interfaces';
 import { touchPhone } from '@iptvnator/workspace/shell/util';
+import { keepListEndInWindow } from './category-list-room';
 import { groupCategoriesByPrefix } from './category-prefix-groups';
 import { WorkspaceContextErrorViewComponent } from './workspace-context-error-view.component';
 
@@ -156,6 +158,12 @@ export class WorkspaceContextCategoryViewComponent {
     );
 
     constructor() {
+        keepListEndInWindow({
+            list: this.hostEl.nativeElement,
+            zone: inject(NgZone),
+            destroyRef: inject(DestroyRef),
+        });
+
         // Keep the selected category in view, but only when it is not
         // already: a plain effect can read the DOM before the new selection
         // has rendered (so it centres the PREVIOUS category, often deep in

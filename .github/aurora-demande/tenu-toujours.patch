@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+index d43a78e..6b0217f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+@@ -93,7 +93,7 @@ export class GridColumnDrag {
+             const tall = tops[row + 1] - tops[row] - layout.gap;
+             const hidden = Math.min(held.above, Math.max(0, tall - 1));
+             const at = tops[row] + layout.gridOffset - scrollTop;
+-            if (Math.abs(at - (this.line - hidden)) <= 1) return held;
++            if (Math.abs(at - (this.line - hidden)) >= 0) return held;
+         }
+         const top = gridTitleAtTop(layout, tops, scrollTop);
+         this.title =

@@ -1,50 +1,86 @@
 {
- "source": "93b803a5bf175d6c38f2af2d4d0c811f80acb566",
+ "source": "0174f2d0b5e7c252f12b15f49789c38c9aed0243",
  "lots": [
   "commit",
-  "french-tu.spec.ts",
-  "cinq.json"
+  "tenu.json",
+  "ecran.json"
  ],
- "base": "7137cb45e15273cf82e97d8861665a4d57614f35",
+ "base": "5d6630824e56b8b097bdf4cc96a565b01f0eb98a",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 2
+   "telephone": false
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sources.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
- }
+  "fausses": [
+   {
+    "id": "tenu-en-haut-seulement",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "keeps it too when the window alone changes the columns",
+    "dit": ""
+   },
+   {
+    "id": "cache-sans-borne",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "keeps it too when the window alone changes the columns",
+    "dit": ""
+   },
+   {
+    "id": "tenu-toujours",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "keeps it too when the window alone changes the columns",
+    "dit": ""
+   },
+   {
+    "id": "bouts-de-pixel",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "keeps it too when the window alone changes the columns",
+    "dit": ""
+   }
+  ],
+  "formes": [
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+  ]
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 300,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
 }

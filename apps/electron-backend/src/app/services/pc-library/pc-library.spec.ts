@@ -79,6 +79,17 @@ describe('« Mes fichiers », on this PC', () => {
 
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+    /**
+     * What must come, however slow the disk (GitHub's took more than 20 ms);
+     * then a moment more, for what must not.
+     */
+    const until = async (come: () => boolean | Promise<boolean>) => {
+        for (let turn = 0; turn < 300 && !(await come()); turn += 1) {
+            await wait(10);
+        }
+        await wait(20);
+    };
+
     const titles = async (library: PcLibrary) =>
         (await library.contents()).files.map(({ title }) => title);
 
@@ -244,11 +255,11 @@ describe('« Mes fichiers », on this PC', () => {
         expect((await library.rescan()).files[0].durationSeconds).toBe(
             undefined
         );
-        await wait(20);
+        await until(() => read().length > 0);
         expect(read()).toEqual(['Dune']);
         changed.mockClear();
         say(9_312.4);
-        await wait(20);
+        await until(() => changed.mock.calls.length > 0);
         // A film whose number is known needs none, nor does an episode.
         expect(read()).toEqual(['Dune', 'Muet', 'Coupé']);
         expect(changed).toHaveBeenCalledTimes(1);
@@ -265,7 +276,7 @@ describe('« Mes fichiers », on this PC', () => {
         const later = start();
         expect(await lengths(later)).toEqual(known);
         await later.rescan();
-        await wait(20);
+        await until(() => read().length > 4);
         expect(read().slice(3)).toEqual(['Muet', 'Coupé']);
 
         // The list is worth more than they are: they cannot be read.
@@ -286,13 +297,15 @@ describe('« Mes fichiers », on this PC', () => {
             return 60;
         });
         const library = start();
+        const lengths = async () =>
+            (await library.contents()).files.map(
+                (file) => file.durationSeconds
+            );
         await library.addFolder(FILMS);
-        await wait(20);
+        await until(async () => (await lengths())[1] !== undefined);
 
         expect(lengthOf).toHaveBeenCalledTimes(2);
-        expect(
-            (await library.contents()).files.map((file) => file.durationSeconds)
-        ).toEqual([60, 60, undefined]);
+        expect(await lengths()).toEqual([60, 60, undefined]);
     });
 
     it('opens only a file of its list, while the disk has it', async () => {
@@ -316,7 +329,7 @@ describe('« Mes fichiers », on this PC', () => {
         expect(scan).toHaveBeenCalledTimes(1);
         // He comes back from the Explorer.
         expect((await library.contents(10)).reading).toBe(true);
-        await wait(50);
+        await until(async () => (await titles(library)).includes('Neuf'));
         expect(scan).toHaveBeenCalledTimes(2);
         expect(await titles(library)).toEqual(['Dune', 'Neuf']);
     });

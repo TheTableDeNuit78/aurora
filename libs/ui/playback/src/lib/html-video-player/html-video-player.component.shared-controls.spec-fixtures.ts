@@ -54,6 +54,7 @@ export class MockHls {
         SUBTITLE_TRACKS_CLEARED: 'subtitleTracksCleared',
         SUBTITLE_TRACK_SWITCH: 'subtitleTrackSwitch',
         MANIFEST_LOADING: 'manifestLoading',
+        FRAG_LOADING: 'hlsFragLoading',
         FRAG_BUFFERED: 'hlsFragBuffered',
         FRAG_PARSED: 'hlsFragParsed',
         FRAG_LOADED: 'hlsFragLoaded',
@@ -131,6 +132,14 @@ export class MockMpegTsPlayer {
             this.listeners.set(event, listeners);
         }
     );
+    readonly off = jest.fn(
+        (event: string, listener: (...args: unknown[]) => void) => {
+            // As mpegts.js does (`mse-player.ts`).
+            if (this.destroy.mock.calls.length)
+                throw new TypeError('off() after destroy()');
+            this.listeners.get(event)?.delete(listener);
+        }
+    );
     readonly load = jest.fn(() => lifecycle.push('mpegts:load'));
     readonly pause = jest.fn();
     readonly unload = jest.fn();
@@ -166,6 +175,7 @@ jest.unstable_mockModule('mpegts.js', () => ({
             ERROR: 'error',
             MEDIA_INFO: 'media_info',
             LOADING_COMPLETE: 'loading_complete',
+            STATISTICS_INFO: 'statistics_info',
         },
         createPlayer: mpegTsCreatePlayer,
         isSupported: mpegTsIsSupported,

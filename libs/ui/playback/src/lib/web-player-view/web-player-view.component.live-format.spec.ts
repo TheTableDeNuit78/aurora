@@ -167,6 +167,8 @@ describe('WebPlayerViewComponent live format integration', () => {
             liveAutoTsUrl: 'https://example.com/live.ts',
             headers: { 'User-Agent': 'fixture-agent' },
         });
+        const anotherVersion = () => true;
+        fixture.componentRef.setInput('anotherVersion', anotherVersion);
         await render();
         const oldBinding = currentBinding();
         component.handlePlaybackIssue(
@@ -181,6 +183,11 @@ describe('WebPlayerViewComponent live format integration', () => {
             'User-Agent': 'fixture-agent',
         });
         expect(component.selectedPlayer()).toBe(VideoPlayer.Html5Player);
+        // DEFAUT-CHAINE-MUETTE-SANS-RELEVE: its engine asks the host itself.
+        const { componentInstance: player } = fixture.debugElement.query(
+            By.directive(StubHtmlVideoPlayerComponent)
+        ) as { componentInstance: StubHtmlVideoPlayerComponent };
+        expect(player.anotherVersion()).toBe(anotherVersion);
         const tsBinding = currentBinding();
         component.handlePlaybackIssue(networkIssue(), tsBinding);
         await render();
