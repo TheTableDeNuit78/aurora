@@ -1,119 +1,48 @@
 {
- "source": "79f5b8396501aac3a599f26969ac7eaa9b5e6c0c",
+ "source": "7db01e6a8dd804f57237125ac6075d186aeb0d78",
  "lots": [
   "commit",
-  "lot.cjs"
+  "warm-player-chunk.spec.ts",
+  "a-blanc.json"
  ],
  "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/a-blanc-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "a-blanc-rate-1.png",
+    "a-blanc-rate-2.png",
+    "a-blanc-rate-3.png",
+    "a-blanc-rate-4.png",
+    "a-blanc-rate-5.png",
+    "a-blanc-rate-6.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-route-playlist.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "fiche-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/xtream-route-playlist.spec.ts"
-    ],
-    "tombe": "reboots for a newer update day only, never while the list is still behind the open account",
-    "dit": "l’ancien code : deux dates différentes vident le compte"
-   },
-   {
-    "id": "fiche-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
-    ],
-    "tombe": "asks for its film again each time the store is emptied under it, what plays left alone",
-    "dit": "l’ancien code : le film vidé ne se redemande pas"
-   },
-   {
-    "id": "fiche-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
-    ],
-    "tombe": "asks for its film again each time the store is emptied under it, what plays left alone",
-    "dit": "le film redemandé ferme ce qui joue"
-   },
-   {
-    "id": "fiche-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts"
-    ],
-    "tombe": "owns the parent identity from the route, ignores replacement playback payloads, and asks for its series again once the store is emptied under it",
-    "dit": "l’ancien code : la série vidée ne se redemande pas"
-   },
-   {
-    "id": "fiche-5",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts"
-    ],
-    "tombe": "keeps independent All movies snapshots for every status and clears them on source reset",
-    "dit": "une remise à zéro marquée une fois, pas comptée"
-   },
-   {
-    "id": "favoris-1",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts"
-    ],
-    "tombe": "stores allowed output formats from account info on the current playlist",
-    "dit": "l’ancien code : rien n’est retenu du compte"
-   },
-   {
-    "id": "favoris-2",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts"
-    ],
-    "tombe": "stores allowed output formats from account info on the current playlist",
-    "dit": "les formats d’un autre serveur servis au compte déplacé"
-   },
-   {
-    "id": "favoris-3",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts"
-    ],
-    "tombe": "returns Xtream live detail with shared EPG items, its second format and the account’s headers as Direct has them",
-    "dit": "l’ancien code : Favoris sans le second format"
-   },
-   {
-    "id": "favoris-4",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts"
-    ],
-    "tombe": "returns Xtream live detail with shared EPG items, its second format and the account’s headers as Direct has them",
-    "dit": "Favoris sans les en-têtes du compte"
-   }
-  ],
-  "formes": [
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.spec.ts",
-   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts",
-   "libs/portal/xtream/data-access/src/lib/services/index.ts",
-   "libs/portal/xtream/data-access/src/lib/services/xtream-live-formats.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection-watch-filter.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.models.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-route.service.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.harness.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-route-playlist.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-route-playlist.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
