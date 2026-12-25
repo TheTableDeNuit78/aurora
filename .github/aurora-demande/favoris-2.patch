@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-live-formats.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-live-formats.ts
+index c3a2a14b..9cc704c3 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-live-formats.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-live-formats.ts
+@@ -33,7 +33,7 @@ export function rememberedXtreamLiveFormats(
+         const kept = JSON.parse(
+             localStorage.getItem(KEY_PREFIX + playlistId) ?? 'null'
+         ) as { serverUrl?: string; formats?: string[] } | null;
+-        return kept?.serverUrl === serverUrl && Array.isArray(kept.formats)
++        return kept && serverUrl && Array.isArray(kept.formats)
+             ? kept.formats
+             : undefined;
+     } catch {

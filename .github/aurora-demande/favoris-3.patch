@@ -1,0 +1,15 @@
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+index f206f6d2..f3c445de 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+@@ -484,10 +484,6 @@ export class StreamResolverService {
+             streamUrl,
+             // As Direct does: the account's second format when the first is
+             // refused, and its own headers.
+-            liveAutoTsUrl: this.xtreamUrl.constructAutoLiveTsUrl(
+-                creds,
+-                item.xtreamId
+-            ),
+             userAgent: creds.userAgent,
+             referer: creds.referrer,
+             origin: creds.origin,

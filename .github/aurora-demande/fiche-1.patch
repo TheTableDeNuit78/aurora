@@ -1,0 +1,14 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-route-playlist.ts b/libs/portal/xtream/feature/src/lib/xtream-route-playlist.ts
+index 0477b27e..d38e6bf8 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-route-playlist.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-route-playlist.ts
+@@ -100,8 +100,7 @@ function listsNewerUpdate(
+ ): boolean {
+     const listed = routePlaylist?.updateDate ?? null;
+     const open = currentPlaylist?.updateDate ?? null;
+-    if (listed === null || listed === open) return false;
+-    return open === null || !(listed < open);
++    return listed !== open;
+ }
+ 
+ export function shouldBootstrapXtreamPlaylist(
