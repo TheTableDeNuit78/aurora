@@ -705,7 +705,10 @@ describe('EpgGuideProgramsService', () => {
                         })
                     )
             );
-            Object.assign(source, { readKnownPrograms });
+            const orderPrograms = jest.fn();
+            Object.assign(source, { readKnownPrograms, orderPrograms });
+            const ordered = () =>
+                orderPrograms.mock.calls.map(([ids]) => ids.join(''));
             const answer = { ...programFor('f'), title: 'Answered first' };
             served.set('f', [answer]);
             channels.set([...'efghijkl'].map((id) => channel(id)));
@@ -730,29 +733,37 @@ describe('EpgGuideProgramsService', () => {
                 clientHeight: 400,
                 scrollTop,
             });
+            const move = (scrollTop: number, wanted = channels()) =>
+                knownReading.moved(list(scrollTop), () => wanted);
             const isRead = (times: number) =>
                 expect(readKnownPrograms).toHaveBeenCalledTimes(times);
-            knownReading.moved(list(200));
+            move(200);
             service.ensureLoaded(at(0, 4));
             isRead(2);
+            // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: nor do the answers of
+            // those already there come before the ones on screen.
+            expect(ordered()).toEqual(['efg', 'efgh']);
             // Soon after it the wheel: nothing on the way, neither read nor
             // shown, not even that reading once it is over.
             await jest.advanceTimersByTimeAsync(199);
-            knownReading.moved(list(300));
+            move(300);
             service.ensureLoaded(at(3, 5));
             await finish[1]();
             await jest.advanceTimersByTimeAsync(199);
-            knownReading.moved(list(400));
+            move(400, [...at(5, 7), ...at(3, 4)]);
             service.ensureLoaded([...at(3, 4), ...at(5, 7)]);
             // Sideways is no step, nor is a place the guide gives its list.
             await jest.advanceTimersByTimeAsync(199);
-            knownReading.moved(list(400.4));
+            move(400.4);
             knownReading.placed(list(90));
-            knownReading.moved(list(90));
+            move(90);
             isRead(2);
+            expect(ordered()).toHaveLength(2);
             expect(shown()[3]).toEqual(['loading', []]);
             // Still again: that reading is shown, the rows there alone read.
+            // The answers awaited come for those on screen first.
             await jest.advanceTimersByTimeAsync(1);
+            expect(ordered().slice(2)).toEqual(['jkh']);
             expect(shown()[3]).toEqual(['loaded', [programFor('h')]]);
             // One reading at a time: a row that comes meanwhile waits for it.
             service.ensureLoaded(at(3, 7));
@@ -760,7 +771,7 @@ describe('EpgGuideProgramsService', () => {
             await finish[2]();
             await finish[3]();
             // One notch alone is no jump.
-            knownReading.moved(list(190));
+            move(190);
             service.ensureLoaded(at(3, 8));
             isRead(4);
             await jest.advanceTimersByTimeAsync(200);
@@ -780,18 +791,18 @@ describe('EpgGuideProgramsService', () => {
 
             // Other days, each before the last is shown: read while the
             // guide was scrolled, or read too late, it never is.
-            known.clear();
             const open = (fromMs: number) => {
+                known.clear();
                 service.setWindow(fromMs, fromMs + 3000);
                 service.ensureLoaded(channels());
             };
             open(4000);
-            knownReading.moved(list(90));
+            move(90);
             await finish[5]();
             open(7000);
             open(10_000);
             await finish[6]();
-            knownReading.moved(list(190));
+            move(190);
             await jest.advanceTimersByTimeAsync(200);
             expect(service.statusFor('e')).toBe('loading');
             await finish[7]();

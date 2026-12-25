@@ -1,5 +1,9 @@
 import type { EpgGuideChannel } from './epg-guide-source';
 
+/** THROWAWAY, never on master: which answers come first, to measure. */
+const f5saut = { facon: 'arrêt', lectures: 0 };
+Object.assign(globalThis, { __f5saut: f5saut });
+
 /** This long without a step, the guide is still again: longer than between two
  * notches of a slow wheel. */
 const STILL_MS = 200;
@@ -15,10 +19,14 @@ export interface EpgGuideRowPrograms {
 /**
  * 5-GUIDE-DEFILE-LIGNES-DU-PC-ATTENDENT-F5 — what the host has of the rows
  * asked for, one reading at a time. A jump is one step of half a screen or
- * more, from a still list (a click in the scrollbar turns a page): its rows
- * are read at once. Any other step, and the guide is being scrolled: rows
- * filled on the way cost the wheel its images, so nothing is read or shown
- * until it is still.
+ * more, from a still list: its rows are read at once. Any other step, and the
+ * guide is being scrolled: rows filled on the way cost the wheel its images,
+ * so nothing is read or shown until it is still.
+ *
+ * 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5 — the rows the host asks a provider
+ * for come in the order they were drawn: those on screen once it is still
+ * waited over two seconds behind up to twenty-two gone off it on the way. They
+ * come first from then on.
  */
 export class EpgGuideKnownReading {
     private readonly due = new Map<string, EpgGuideChannel>();
@@ -33,8 +41,17 @@ export class EpgGuideKnownReading {
 
     constructor(
         /** Whether a row is still there, and still has nothing to show. */
-        private readonly isAwaited: (channelId: string) => boolean
+        private readonly isAwaited: (channelId: string) => boolean,
+        /** Those still awaited are to come in this order. */
+        private readonly order: (channels: readonly EpgGuideChannel[]) => void
     ) {}
+
+    /** The rows just asked for, those on screen first. */
+    orderIfStill(channels: readonly EpgGuideChannel[]): void {
+        if (f5saut.facon === 'avant') return;
+        if (f5saut.facon === 'partout' || !this.isScrolling)
+            this.order(channels);
+    }
 
     /** `show` is given the rows of each reading, but for one that failed. */
     ask(
@@ -52,8 +69,14 @@ export class EpgGuideKnownReading {
         this.top = scrollTop;
     }
 
-    /** The list scrolled there; sideways, or rounded by the screen, no step. */
-    moved({ clientHeight, scrollTop }: EpgGuideList): void {
+    /**
+     * The list scrolled there; sideways, or rounded by the screen, no step.
+     * `wanted` gives its rows once it is still, those on screen first.
+     */
+    moved(
+        { clientHeight, scrollTop }: EpgGuideList,
+        wanted: () => readonly EpgGuideChannel[]
+    ): void {
         const step = Math.abs(scrollTop - this.top);
         if (step < 1) return;
         this.top = scrollTop;
@@ -62,6 +85,7 @@ export class EpgGuideKnownReading {
         this.still = setTimeout(() => {
             this.still = undefined;
             this.isScrolling = false;
+            if (f5saut.facon !== 'avant') this.order(wanted());
             this.showHeld?.();
             this.showHeld = undefined;
             this.readDue?.();
@@ -85,6 +109,7 @@ export class EpgGuideKnownReading {
         if (this.current) return;
         const rows = this.take();
         if (!rows.length) return;
+        f5saut.lectures++;
         const reading = (this.current = {});
         const isRead = await read(rows).then(
             () => true,

@@ -384,6 +384,18 @@ describe('EpgGuideViewportController', () => {
         expect(asked.at(-1)).toBe('c49');
         expect(new Set(asked).size).toBe(19 + 2 * EPG_GUIDE_ROW_BUFFER);
         expect(asked).toHaveLength(19 + 2 * EPG_GUIDE_ROW_BUFFER);
+
+        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: five rows further, drawn
+        // already: nothing is asked again. Once the list is still, the same
+        // rows are wanted, those on screen then first.
+        test.scrolled$.next(new Event('scroll'));
+        jest.mocked(test.viewport.measureScrollOffset).mockReturnValue(3300);
+        const wanted: string[] = test.moved.mock.lastCall?.[1]().map(
+            (row: { id: string }) => row.id
+        );
+        expect([wanted[0], wanted.at(-1)]).toEqual(['c55', 'c54']);
+        expect([...wanted].sort()).toEqual([...asked].sort());
+        expect(test.ensureLoaded).toHaveBeenCalledTimes(1);
     });
 
     it('mirrors the viewport scroll offset to the host', () => {
@@ -496,6 +508,7 @@ describe('EpgGuideViewportController', () => {
         test.element.scrollLeft = 900 - 800 / 3;
         test.controller.scrollToNow(900, true);
         expect(test.setScrollLeft).not.toHaveBeenCalled();
+        expect(test.placed).not.toHaveBeenCalled();
 
         test.scrollTo.mockClear();
         test.controller.scrollToNow(null, false);
@@ -516,6 +529,7 @@ describe('EpgGuideViewportController', () => {
         // Said at once: the scroll event comes an image later, and the rows
         // draw only what is near the lane.
         expect(test.setScrollLeft.mock.calls).toEqual([[900 - 800 / 3]]);
+        expect(test.placed).not.toHaveBeenCalled();
     });
 
     it('waits for the first rendered rows before the initial jump, once, and has them drawn where it lands', () => {
@@ -554,6 +568,8 @@ describe('EpgGuideViewportController', () => {
         test.renderedRange$.next({ start: 38, end: 45 });
         render();
         expect(callback).toHaveBeenCalledTimes(1);
+        // Told again: the playing channel may have come after the opening.
+        expect(test.placed).toHaveBeenCalledTimes(2);
         test.element.scrollLeft = 640;
         test.scrolled$.next(new Event('scroll'));
         expect(test.setScrollLeft).toHaveBeenLastCalledWith(640, true);
@@ -746,6 +762,8 @@ describe('EpgGuideViewportController after a scope switch', () => {
         expect(test.ensureLoaded.mock.calls[0][0]).toHaveLength(
             7 + 2 * EPG_GUIDE_ROW_BUFFER
         );
+        // Its rows may have changed since: told where it is put again.
+        expect(test.placed).toHaveBeenCalledTimes(2);
         // Row 40, three rows of margin, 60px rows, as on opening.
         expect(test.scrollTo).toHaveBeenCalledWith({
             left: 1234,
