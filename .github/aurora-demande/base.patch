@@ -1,100 +1,149 @@
-diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
-index 3f5b3cb4e..5cb5f33bf 100644
---- a/tools/aurora-speed/measure-gestes.test.cjs
-+++ b/tools/aurora-speed/measure-gestes.test.cjs
-@@ -16,7 +16,6 @@ const { missingSteps } = require('./missing-steps.cjs');
- /** Every probe whose page may hold the grid of the posters or of the channels. */
- const GRID_PROBES = {
-     gestes: gesteDansLaPage,
--    listes: gesteDansLaListe,
-     'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
-     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
-     pages: require('./measure-pages.cjs').etapeDansLaPage,
-@@ -24,8 +23,7 @@ const GRID_PROBES = {
- 
- /**
-  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
-- * `already` was in the page before the click; `comes` comes with the card; `moves` goes, 350 ms after it, from its place into another one;
-- * `noted` is the film a suite starred before.
-+ * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
-  */
- async function play(
-     top,
-@@ -34,7 +32,6 @@ async function play(
-         gone,
-         already = '',
-         comes = '',
--        moves,
-         noted,
-         probe = gesteDansLaPage,
-         ...gesture
-@@ -89,13 +86,6 @@ async function play(
-                         () => window.document.querySelector(gone).remove(),
-                         350
-                     );
--                if (moves)
--                    setTimeout(() => {
--                        const [what, into] = moves.map((part) =>
--                            window.document.querySelector(part)
--                        );
--                        into.append(what);
--                    }, 350);
-             }, 50);
-         const asked = JSON.stringify({
-             geste: 'films',
-@@ -340,33 +330,20 @@ test('a list changes by its own words, never by the showcase turning above it; i
-     assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
- });
- 
--test('the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see', async () => {
--    // Material's own message: 150 ms after it opens, its words go from one part to the other.
--    const comes =
--        '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
-+test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
-     const said = await Promise.all(
-         Object.entries(GRID_PROBES).map(async ([name, probe]) => [
-             name,
-             await play(300, { gone: '.grid-list__spacer', probe }),
-             await play(300, { gone: 'p', probe }),
--            await play(300, {
--                comes,
--                moves: ['[aria-hidden]', '[aria-live]'],
--                probe,
--            }),
--            await play(300, { comes, moves: ['p', '.card'], probe }),
-         ])
-     );
--    // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
--    for (const [name, spacer, line, words, moved] of said) {
--        const heard = `${name}: ${JSON.stringify({ spacer, line, words, moved })}`;
-+    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
-+    for (const [name, spacer, line] of said) {
-+        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
-         assert.ok(spacer.complet < spacer.cale, heard);
-         assert.ok(line.complet >= line.contenu + 300, heard);
-         assert.equal(line.cale, undefined, heard);
--        // No message opens with a page: that probe knows none.
--        if (name !== 'pages')
--            assert.ok(words.complet < words.contenu + 300, heard);
--        assert.ok(moved.complet >= moved.contenu + 300, heard);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
+index e0f4f17ba..a184f6124 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts
+@@ -135,8 +135,6 @@ describe('markScrollingBoxes', () => {
+             matches: hovers && media === '(any-hover: hover)',
+         })) as typeof globalThis.matchMedia;
+         const host = document.createElement('div');
+-        const page = document.createElement('main');
+-        host.append(page);
+         document.body.append(host);
+         const injector = createEnvironmentInjector(
+             [],
+@@ -147,7 +145,6 @@ describe('markScrollingBoxes', () => {
+         const outside = jest.spyOn(zone, 'runOutsideAngular');
+         markScrollingBoxes({
+             host,
+-            page: () => page,
+             zone,
+             destroyRef: injector.get(DestroyRef),
+         });
+@@ -155,7 +152,7 @@ describe('markScrollingBoxes', () => {
+             Array.from(document.querySelectorAll('.is-scrolling'));
+         const moved = () =>
+             Array.from(document.querySelectorAll('.has-scrolled'));
+-        return { host, page, injector, run, outside, marked, moved };
++        return { host, injector, run, outside, marked, moved };
      }
- });
  
-diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
-index c80def7b3..681c2c6d5 100644
---- a/tools/aurora-speed/measure-listes.cjs
-+++ b/tools/aurora-speed/measure-listes.cjs
-@@ -645,13 +645,6 @@ function gesteDansLaListe({
-         const ms = () => performance.now() - t0;
-         const noter = (n) => {
-             const e = n.nodeType === 1 ? n : n.parentElement;
--            // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
--            if (
--                e &&
--                e.closest('mat-snack-bar-container') &&
--                !e.matches('mat-snack-bar-container')
--            )
--                return;
-             if (e && vis(e)) {
-                 dernier = ms();
-                 r.changements++;
+     afterEach(() => {
+@@ -166,8 +163,8 @@ describe('markScrollingBoxes', () => {
+     });
+ 
+     it('marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good', () => {
+-        const { host, page, marked, moved, run, outside } = onTheMove();
+-        const grid = box(page, 2000, 600);
++        const { host, marked, moved, run, outside } = onTheMove();
++        const grid = box(host, 2000, 600);
+         const column = box(host, 900, 600);
+         expect(marked()).toEqual([]);
+         expect(moved()).toEqual([]);
+@@ -193,12 +190,6 @@ describe('markScrollingBoxes', () => {
+         scrollTo(grid, 0);
+         expect(marked()).toEqual([grid]);
+ 
+-        // The shell's own box, which the next page gets too, keeps no trace
+-        // of it (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
+-        scrollTo(page, 300);
+-        expect(marked()).toEqual([page, grid]);
+-        expect(moved()).toEqual([grid, column]);
+-
+         expect(outside).toHaveBeenCalledTimes(1);
+         expect(run).not.toHaveBeenCalled();
+     });
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+index 8a8ecad87..b0e165e26 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts
+@@ -2,7 +2,7 @@ import { DestroyRef, NgZone } from '@angular/core';
+ 
+ /** What a box wears while it scrolls: the cards' sheets read it. */
+ const SCROLLING = 'is-scrolling';
+-/** What a page's own box wears from its first scroll on, for good. */
++/** What it wears from its first scroll on, for good. */
+ const SCROLLED = 'has-scrolled';
+ /** At rest once no `scroll` came for this long: more than a slow image. */
+ export const SCROLL_REST_MS = 150;
+@@ -17,9 +17,7 @@ export const SCROLL_REST_MS = 150;
+  *
+  * A box that has scrolled keeps a second mark (`has-scrolled`): the red dots of
+  * Direct's tiles beat when the page opens, no more once its list has moved
+- * (5-MOLETTE-TUILES-DU-DIRECT-F3). Never the shell's own scroller: it stays
+- * from one page to the next, and the home page scrolled once left the dots
+- * still until the next launch (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
++ * (5-MOLETTE-TUILES-DU-DIRECT-F3).
+  *
+  * `scroll` does not bubble: it is read on its way down (capture), passive and
+  * outside Angular; the mark goes on the box itself, its cards alone restyled.
+@@ -28,8 +26,6 @@ export const SCROLL_REST_MS = 150;
+ export function markScrollingBoxes(options: {
+     /** The shell's element: every page's scroller is inside it. */
+     host: HTMLElement;
+-    /** The shell's own scroller, the same box from one page to the next. */
+-    page: () => HTMLElement | undefined;
+     zone: NgZone;
+     destroyRef: DestroyRef;
+ }): void {
+@@ -58,10 +54,7 @@ export function markScrollingBoxes(options: {
+     const onScroll = (event: Event): void => {
+         const box = event.target;
+         if (!(box instanceof Element) || !mouse.matches) return;
+-        if (!moving.has(box)) {
+-            box.classList.add(SCROLLING);
+-            if (box !== options.page()) box.classList.add(SCROLLED);
+-        }
++        if (!moving.has(box)) box.classList.add(SCROLLING, SCROLLED);
+         moving.set(box, performance.now());
+         timer ??= setTimeout(rest, SCROLL_REST_MS);
+     };
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 2cfa04c4d..c571d86a8 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -734,9 +734,9 @@ describe('WorkspaceShellComponent', () => {
+             expect(rail.overContent()).toBe(false);
+ 
+             const scroller = document.createElement('div');
+-            const content: HTMLElement =
+-                fixture.nativeElement.querySelector('.workspace-content');
+-            content.appendChild(scroller);
++            fixture.nativeElement
++                .querySelector('.workspace-content')
++                .appendChild(scroller);
+             define(scroller, 'scrollHeight', 1000);
+             define(scroller, 'clientHeight', 500);
+             const scrollTo = (top: number) => {
+@@ -749,14 +749,6 @@ describe('WorkspaceShellComponent', () => {
+             scrollTo(0);
+             expect(rail.overContent()).toBe(false);
+ 
+-            // The mark a page's box keeps never stays on the shell's own, which
+-            // the next page gets too: Direct's red dots would no longer beat
+-            // (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
+-            content.dispatchEvent(new Event('scroll'));
+-            expect(content.className).toContain('is-scrolling');
+-            expect(content.className).not.toContain('has-scrolled');
+-            expect(scroller.className).toContain('has-scrolled');
+-
+             // Scrolled, then left: the next page starts clear.
+             scrollTo(200);
+             await TestBed.inject(Router).navigateByUrl('/');
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 1eb005790..4969b2d5b 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -288,12 +288,12 @@ export class WorkspaceShellComponent {
+         );
+         const scrolls = {
+             host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+-            page: () => this.workspaceContent()?.nativeElement,
+             zone: inject(NgZone),
+             destroyRef: inject(DestroyRef),
+         };
+         watchPhonePageScroll({
+             ...scrolls,
++            page: () => this.workspaceContent()?.nativeElement,
+             phone: this.phone,
+             scrolled: this.phoneScrolled,
+         });

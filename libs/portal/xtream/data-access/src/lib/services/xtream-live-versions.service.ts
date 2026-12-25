@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { liveTwinKeyOf } from '../live-twin-channels.util';
 import { liveChannelKey, type LiveLineRow } from '../live-version-lines.util';
+import { sameSet } from '../seen-favorites';
 
 /** A list past this drops its oldest choices. */
 export const MAX_LIVE_VERSIONS_KEPT = 2000;
@@ -48,7 +49,10 @@ function readChoices(): ReadonlyMap<string, string> {
 export class XtreamLiveVersionsService {
     private readonly settings = inject(SettingsStore);
     private readonly choices = signal(readChoices());
-    private readonly stars = signal<ReadonlySet<number>>(new Set());
+    /** Direct says them at each opening: the same ones remake no line. */
+    private readonly stars = signal<ReadonlySet<number>>(new Set(), {
+        equal: sameSet,
+    });
     private readonly picks = signal(NONE);
     private word = '';
 

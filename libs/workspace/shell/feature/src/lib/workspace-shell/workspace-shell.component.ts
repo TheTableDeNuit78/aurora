@@ -288,12 +288,12 @@ export class WorkspaceShellComponent {
         );
         const scrolls = {
             host: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+            page: () => this.workspaceContent()?.nativeElement,
             zone: inject(NgZone),
             destroyRef: inject(DestroyRef),
         };
         watchPhonePageScroll({
             ...scrolls,
-            page: () => this.workspaceContent()?.nativeElement,
             phone: this.phone,
             scrolled: this.phoneScrolled,
         });

@@ -1,54 +1,50 @@
 {
- "source": "11fcff6a0c2d70061cb542f073f44fb57d735ec9",
+ "source": "b30174457def18c906fb3f928a8bd3e75b118acf",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "points-rouges.json"
  ],
- "base": "61e63caab8ac93c93094ab74b6c7c7bc4a5b0136",
+ "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "petit-mot-1",
+    "id": "points-rouges-1",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
     ],
-    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
-    "dit": "le texte déplacé du petit mot compte dans les listes"
+    "tombe": "marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good",
+    "dit": "la boîte de la coque garde la marque (la régression même)"
    },
    {
-    "id": "petit-mot-2",
+    "id": "points-rouges-2",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
     ],
-    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
-    "dit": "il compte dans les gestes, dont la règle n’avait aucun essai"
+    "tombe": "veils the bar on a phone only once the page scrolls (« 1a »)",
+    "dit": "la coque ne dit pas quelle boîte est la sienne"
    },
    {
-    "id": "petit-mot-3",
+    "id": "points-rouges-3",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
     ],
-    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
-    "dit": "dans les listes, plus rien ne compte, même hors du petit mot"
-   },
-   {
-    "id": "petit-mot-4",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "the grid giving a spacer back for rows off the screen, or a message its words to the screen readers, changes nothing to see",
-    "dit": "la cale rendue par la grille compte dans les listes"
+    "tombe": "marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good",
+    "dit": "l’Accueil en route n’est plus marqué : ses cartes se rallument sous la souris"
    }
   ],
   "formes": [
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/measure-listes.cjs"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
   ]
  }
 }
