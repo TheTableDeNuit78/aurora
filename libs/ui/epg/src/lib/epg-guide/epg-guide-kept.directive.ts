@@ -66,6 +66,8 @@ export class EpgGuideKeptDirective {
 
     private show(): void {
         if (!this.view) {
+            const compte = globalThis as { __f8neufs?: number };
+            compte.__f8neufs = (compte.__f8neufs ?? 0) + 1;
             this.view = this.place.createEmbeddedView(this.template, {
                 $implicit: true,
             });
@@ -73,18 +75,33 @@ export class EpgGuideKeptDirective {
             this.isAway = false;
             this.view.context.$implicit = true;
             const anchor: Node = this.place.element.nativeElement;
-            for (const root of this.roots())
-                anchor.parentNode?.insertBefore(root, anchor);
+            for (const root of this.roots()) {
+                if (root.classList.contains('f5-cache')) {
+                    root.classList.remove('f5-cache');
+                    root.removeAttribute('style');
+                } else anchor.parentNode?.insertBefore(root, anchor);
+            }
         }
     }
 
     private putAway(view: EmbeddedViewRef<EpgGuideKeptContext>): void {
+        const facon = (globalThis as { __f5?: number }).__f5 ?? 1;
+        if (facon === 0) {
+            this.throwAway();
+            return;
+        }
         const focused = document.activeElement;
         if (focused instanceof HTMLElement && this.holds(focused))
             focused.blur();
         this.isAway = true;
         view.context.$implicit = false;
-        for (const root of this.roots()) root.remove();
+        for (const root of this.roots()) {
+            if (facon === 2 && root instanceof HTMLElement) {
+                const { width, height } = root.getBoundingClientRect();
+                root.classList.add('f5-cache');
+                root.style.cssText = `position:fixed;left:0;top:0;box-sizing:border-box;width:${width}px;height:${height}px;content-visibility:hidden;opacity:0;pointer-events:none;z-index:-1`;
+            } else root.remove();
+        }
     }
 
     private throwAway(): void {

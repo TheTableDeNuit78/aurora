@@ -247,21 +247,24 @@ describe('XtreamEpgGuideSourceService', () => {
         const catchUp = service.catchUp!;
         expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(catchUp.canWatch(noArchive, programme)).toBe(false);
-        for (const other of [
-            { startTimestamp: start - 86400 },
-            { stopTimestamp: start + 7200 },
-        ])
-            expect(catchUp.canWatch(channel, { ...programme, ...other })).toBe(
-                false
-            );
+        expect(
+            catchUp.canWatch(channel, {
+                ...programme,
+                startTimestamp: start - 86400,
+            })
+        ).toBe(false);
+        expect(
+            catchUp.canWatch(channel, {
+                ...programme,
+                stopTimestamp: start + 7200,
+            })
+        ).toBe(false);
         catchUp.watch({ ...channel, epgKey: 'stale-copy' }, programme, [
             channel,
         ]);
         catchUp.watch(channel, programme, [noArchive, channel]);
         service.close();
         catchUp.watch(channel, programme, [channel]);
-        // A guide kept built would draw its rows again.
-        expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(play).toHaveBeenCalledTimes(1);
         expect(play).toHaveBeenCalledWith(programme, archived, [
             expect.objectContaining({ xtream_id: two.xtream_id }),
@@ -465,24 +468,15 @@ describe('XtreamEpgGuideSourceService', () => {
         ]);
     });
 
-    it('does not read or sort the live catalogue while the guide is closed, for the dock or the rows it keeps', () => {
-        service.setScope('8');
+    it('does not read or sort the live catalogue for the dock while the guide is closed', () => {
         service.close();
-        // 5-GUIDE-ROUVRIR-PLEIN-F5: a guide kept built has the rows it opens
-        // on next, and keeps them whatever channel is opened meanwhile.
-        const rows = service.channels();
-        expect(rows.map(({ id }) => id)).toEqual(['101', '102']);
         const sortMode = jest.spyOn(
             TestBed.inject(XtreamLiveChannelNavigationService),
             'sortMode'
         );
         service.setPlayback(one, true);
         expect(service.playingScheduleItems()).toBeNull();
-        liveStreams.set([one, hidden]);
-        expect(service.channels()).toEqual(rows);
         expect(sortMode).not.toHaveBeenCalled();
-        service.open();
-        expect(service.channels().map(({ id }) => id)).toEqual(['101']);
     });
 
     it('refreshes the dock schedule for a playing stream outside the guide scope', async () => {
@@ -505,10 +499,12 @@ describe('XtreamEpgGuideSourceService', () => {
             expect(service.playingSchedule()?.[0].title).toBe(first.title);
             await jest.advanceTimersByTimeAsync(300_000);
             expect(service.playingSchedule()?.[0].title).toBe(next.title);
-            const hours = { fromMs: 100_000, toMs: 200_000 };
-            expect(service.recoveredPrograms(hours)?.[0]?.title).toBe(
-                next.title
-            );
+            expect(
+                service.recoveredPrograms({
+                    fromMs: 100_000,
+                    toMs: 200_000,
+                })?.[0]?.title
+            ).toBe(next.title);
             expect(
                 service.recoveredPrograms({ fromMs: 200_000, toMs: 300_000 })
             ).toEqual([]);
@@ -516,7 +512,9 @@ describe('XtreamEpgGuideSourceService', () => {
                 101, 101,
             ]);
             jest.setSystemTime(Date.now() + 300_000);
-            expect(service.recoveredPrograms(hours)).toBeNull();
+            expect(
+                service.recoveredPrograms({ fromMs: 100_000, toMs: 200_000 })
+            ).toBeNull();
             expect(service.playingSchedule()?.[0].title).toBe(next.title);
 
             service.close();

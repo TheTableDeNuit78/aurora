@@ -1,194 +1,38 @@
 {
- "source": "c340835ec8202f95096339acd6dbe8266e39f655",
+ "source": "1e7b00e2e0231a4e6aab576819bd3a1f6bcce923",
  "lots": [
   "commit",
-  "guide-garde.json",
-  "guide-garde-ecrans.json"
+  "tonight-on-favorites.model.spec.ts",
+  "rouvrir-e2e.json"
  ],
  "base": "2b80dc327c25605ab4fd66aca2605b493a65727e",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-rouvrir-a.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "images": [
+    "rouvrir.png"
+   ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-rouvrir-b.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-epg.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
+   "images": [
+    "rouvrir.png"
+   ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts",
-   "libs/playlist/m3u/feature-player/src/lib/video-player/video-player-catchup-timeline.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
-   "libs/ui/pipes/src/lib/date-pipe-locale.guard.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "guide-garde-jete",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "le Guide fermé est encore jeté, et rebâti à chaque ouverture"
-   },
-   {
-    "id": "guide-garde-voisines",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "les dix-huit lignes voisines reviennent dans la page avec celles de l’écran"
-   },
-   {
-    "id": "guide-garde-place",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "opens again on the very rows it closed with, those on screen first",
-    "dit": "la liste rouverte n’est pas remise à sa place"
-   },
-   {
-    "id": "guide-garde-touches",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "takes no key and asks for nothing once closed, and only its own channel closes it",
-    "dit": "un Guide fermé prend encore les touches"
-   },
-   {
-    "id": "guide-garde-referme",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "takes no key and asks for nothing once closed, and only its own channel closes it",
-    "dit": "une chaîne demandée avant la fermeture referme le Guide rouvert"
-   },
-   {
-    "id": "guide-garde-logo",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "asks again for a logo that failed, as a new guide does",
-    "dit": "un logo raté reste en lettres d’une ouverture à l’autre"
-   },
-   {
-    "id": "guide-garde-menu",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "is kept for one account, and never under a menu of its own",
-    "dit": "un menu du Guide reste seul à l’écran après la fermeture"
-   },
-   {
-    "id": "guide-garde-coupee",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
-    ],
-    "tombe": "asks for nothing while the guide is closed, then for what was cut or forgotten",
-    "dit": "une ligne coupée par la fermeture n’est jamais redemandée"
-   },
-   {
-    "id": "guide-garde-import",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts"
-    ],
-    "tombe": "asks for nothing while the guide is closed, then for what was cut or forgotten",
-    "dit": "après l’import d’un guide, le Guide rouvert garde les anciens programmes"
-   },
-   {
-    "id": "guide-garde-vivantes",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
-    ],
-    "tombe": "does not read or sort the live catalogue while the guide is closed, for the dock or the rows it keeps",
-    "dit": "les lignes du Guide fermé se refont à chaque chaîne ouverte"
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts",
-   "libs/ui/epg/src/index.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.controller.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.directive.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row-activation.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-rows.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.html",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

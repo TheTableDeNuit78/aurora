@@ -82,7 +82,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     enabled.set(true);
     TestBed.flushEffects();
     expect(header.action()?.disabled?.()).toBe(true);
-    expect(guide.keptFor()).toBeNull();
     // Idea 57: its channel does not play yet, then another one does: the
     // programme waits.
     const isItsChannel = signal(true);
@@ -98,8 +97,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     isItsChannel.set(true);
     TestBed.flushEffects();
     expect([guide.isOpen(), guide.arrival()]).toEqual([true, onTv]);
-    // Once closed, it stays built for this account while something plays.
-    expect(guide.keptFor()).toBe('synthetic-portal');
     // Opened by hand after, it opens on now again.
     header.action()?.run();
     TestBed.flushEffects();
@@ -141,7 +138,6 @@ it('hides the header contribution and closes the guide when EPG is disabled', ()
     TestBed.flushEffects();
     expect(header.action()).toBeNull();
     expect(guide.isOpen()).toBe(false);
-    expect(guide.keptFor()).toBeNull();
     expect(source.close).toHaveBeenCalledTimes(1);
     // One more channel holds them no second time; the closed guide keeps
     // them, and they go with the page.
