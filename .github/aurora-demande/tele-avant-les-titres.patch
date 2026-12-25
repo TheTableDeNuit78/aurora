@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+index ea007c5..970b24c 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -154,7 +154,6 @@ export function injectSearchOnTv(
+         const excludeHidden = page.excludeHidden();
+         const search = window.electron?.dbSearchProgrammes;
+         if (!search || !playlistId || !isSearched()) return;
+-        if (page.answeredTerm() !== term) return;
+         if (!injector.get(EpgPreferencesService).enabled()) return;
+         let current = true;
+         const waited = Math.round(performance.now() - since);

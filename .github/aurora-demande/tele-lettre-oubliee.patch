@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+index ea007c5..312303d 100644
+--- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
++++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
+@@ -134,7 +134,6 @@ export function injectSearchOnTv(
+      */
+     const changedAt = computed(() => {
+         languageChanges();
+-        page.term();
+         page.playlistId();
+         page.live();
+         page.excludeHidden();

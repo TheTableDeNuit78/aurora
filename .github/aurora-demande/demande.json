@@ -1,8 +1,8 @@
 {
- "source": "e35c9a6cb659d7dcc3e9d555717debf6a2f0c36a",
+ "source": "e0b88915b7be5e4ba38d0a14df9af5f99e9b9ae3",
  "lots": [
   "commit",
-  "assez.json"
+  "tele.json"
  ],
  "base": "403eee62d46f9fc8f1558a45b4a399eb6d264f60",
  "copie": null,
@@ -10,85 +10,65 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/pass.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
   ],
   "fausses": [
    {
-    "id": "assez-milieu-seul",
+    "id": "tele-pause-apres-les-titres",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "a third pass counts only when it can still tip a lock",
+    "tombe": "says its channel and its hour under everything once the typing pauses",
     "dit": ""
    },
    {
-    "id": "assez-tombe-pour-deux-raisons",
+    "id": "tele-pause-lue-a-la-reponse",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "a third pass counts only when it can still tip a lock",
+    "tombe": "says its channel and its hour under everything once the typing pauses",
     "dit": ""
    },
    {
-    "id": "assez-temoin-oublie",
+    "id": "tele-lettre-oubliee",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "a third pass left out never changes what the judge says",
+    "tombe": "says its channel and its hour under everything once the typing pauses",
     "dit": ""
    },
    {
-    "id": "assez-cout-oublie",
+    "id": "tele-aucune-pause",
     "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "a third pass left out never changes what the judge says",
+    "tombe": "says its channel and its hour under everything once the typing pauses",
     "dit": ""
    },
    {
-    "id": "assez-trois-passages-pas-lu",
+    "id": "tele-avant-les-titres",
     "specs": [
-     "tools/aurora-speed/pass.test.cjs"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "given its ceilings, a third pass is played only",
+    "tombe": "says its channel and its hour under everything once the typing pauses",
     "dit": ""
    },
    {
-    "id": "assez-cote-pas-dit",
+    "id": "tele-filtre-oublie",
     "specs": [
-     "tools/aurora-speed/pass.test.cjs"
+     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
     ],
-    "tombe": "given its ceilings, a third pass is played only",
-    "dit": ""
-   },
-   {
-    "id": "assez-plafonds-d-une-autre",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "every part tells its passes the ceilings it is judged on",
-    "dit": ""
-   },
-   {
-    "id": "assez-partie-qui-ne-dit-rien",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "every part tells its passes the ceilings it is judged on",
+    "tombe": "keeps from letter to letter what still holds the term",
     "dit": ""
    }
   ],
   "formes": [
-   "tools/aurora-speed/check-speed-locks.mjs",
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/missing-steps.cjs",
-   "tools/aurora-speed/pass.sh",
-   "tools/aurora-speed/pass.test.cjs",
-   "tools/aurora-speed/passes-enough.mjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
+   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
   ]
  }
 }
