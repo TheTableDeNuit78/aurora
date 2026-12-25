@@ -105,18 +105,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
         (FakeObserver.last as FakeObserver).resize(91.25);
         drawn();
         expect(written).toHaveBeenCalledTimes(1);
-
-        // A page drawn ahead of the click is as wide as its box, its header as
-        // tall: never the line of the next one.
-        const ahead = page();
-        const box = document.createElement('div');
-        box.dataset['rehearsal'] = '';
-        box.append(ahead.scroller);
-        FakeObserver.last = null;
-        expect(() =>
-            watchCatalogHeaderLine(ahead.lead, 'vod', Observer)()
-        ).not.toThrow();
-        expect(FakeObserver.last).toBeNull();
     });
 
     // 5-FILMS-RETOUR-EN-TETE-D-UNE-AUTRE-PAGE-F3

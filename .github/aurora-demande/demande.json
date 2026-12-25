@@ -1,112 +1,103 @@
 {
- "source": "1eedfe68be6c4237b89792e0ea2ff245b88d77d7",
+ "source": "eea4d58829df4dc8f03e7d84ae834b2b5788e366",
  "lots": [
   "commit",
-  "lot-pile.json",
+  "check-speed-locks.test.mjs",
+  "measure-gestes.test.cjs",
+  "run-speed-locks.test.cjs",
   "fausses.cjs"
  ],
- "base": "42d76904d5a20344d8f33bae6ad1bdb0313a17d8",
+ "base": "d591653ac180e84d726443cff7a291542f4c2324",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "page-repos-1",
+    "id": "tours-1",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "la coquille change de mise en page pendant la répétition"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "SPEED_ROUNDS ignoré : deux tours quoi qu’on demande"
    },
    {
-    "id": "page-repos-2",
+    "id": "tours-2",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "la boîte ne dit pas qu’elle est une répétition"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "un nombre faux pris quand même"
    },
    {
-    "id": "page-repos-3",
+    "id": "tours-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "elle s’arrête à sa propre grille"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus jamais lus par le juge"
    },
    {
-    "id": "page-repos-4",
+    "id": "tours-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "sa page reste dans l’app"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus comptés au 1er tour, à froid"
    },
    {
-    "id": "page-repos-5",
+    "id": "tours-5",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "stops as soon as he has opened a page of titles (app-category-content-view)",
-    "dit": "une vraie page sans sa grille ne l’arrête pas"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "le 2e tour raté, remplacé en silence par les suivants"
    },
    {
-    "id": "page-repos-6",
+    "id": "tours-6",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "leaves the page as soon as he clicks, before the one he asked for",
-    "dit": "la boîte reste sous la page qu’il ouvre"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "jugé sur une ou deux valeurs sans le dire"
    },
    {
-    "id": "page-repos-7",
+    "id": "tours-7",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "leaves the page as soon as he clicks, before the one he asked for",
-    "dit": "la répétition continue après son clic"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "trop peu de valeurs, et la commande sort juste"
    },
    {
-    "id": "page-repos-8",
+    "id": "tours-8",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "leaves the page as soon as he clicks, before the one he asked for",
-    "dit": "la répétition suit encore ses clics, sa boîte gardée en mémoire (la 4, 06:04)"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu garde trois lancements quand les plafonds demandent quatre tours"
    },
    {
-    "id": "page-repos-9",
+    "id": "tours-9",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "gives the next page that line before its first layout, with nothing left to write",
-    "dit": "la vraie page part avec l’en-tête de la boîte"
-   },
-   {
-    "id": "page-repos-10",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
-    "dit": "ma faute de 05:05 : la vraie page prend la largeur de la boîte"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu ne dit pas les tours à la sonde"
    }
   ],
   "formes": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.ts"
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

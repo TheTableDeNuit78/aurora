@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-gestes.cjs b/tools/aurora-speed/measure-gestes.cjs
+index ac854611..7f130579 100644
+--- a/tools/aurora-speed/measure-gestes.cjs
++++ b/tools/aurora-speed/measure-gestes.cjs
+@@ -793,7 +793,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
+  */
+ function toursDemandes(dit = process.env.SPEED_ROUNDS) {
+     const tours = Number(dit || 2);
+-    if (!Number.isInteger(tours) || tours < 2 || tours > 6)
++    if (false)
+         throw new Error(
+             `SPEED_ROUNDS : un nombre entier de 2 à 6, pas « ${dit} »`
+         );
