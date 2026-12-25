@@ -7,12 +7,14 @@ const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
 const {
     GESTES,
     HABITUDES,
+    PARTIES,
     PLACES,
     attenduDe,
     juger,
     jugerLente,
     jugerMuette,
     memeTitre,
+    partieDe,
     rangDe,
     relancer,
     resumer,
@@ -629,6 +631,28 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
         assert.match(lu.erreur, raison);
         assert.equal(lu.contenu, undefined);
     }
+    // Les muettes jouées seules disent leur partie au juge ; chaque écran d'une partie a son plafond, le témoin est toujours dedans.
+    // « serie-premiere » (la 8) : le sien vient avec sa première mesure.
+    const { temoin, verrous } = require('./fiches-rouvertes-ceilings-f2.json');
+    assert.deepEqual(partieDe({ MESURE_MUETTES_SEULES: '1' }), {
+        nom: 'muettes',
+        ecrans: [temoin.ecran, 'film-muet', 'serie-muette'],
+    });
+    for (const nom of Object.keys(PARTIES)) {
+        const { ecrans } = partieDe({ FICHES_ROUVERTES_SUITE: nom });
+        assert.equal(ecrans[0], temoin.ecran);
+        for (const ecran of ecrans.slice(1))
+            assert.ok(
+                ecran === 'serie-premiere' ||
+                    verrous.some((v) => v.ecran === ecran),
+                `${nom} : ${ecran} n’a aucun plafond`
+            );
+    }
+    assert.equal(partieDe({}), null);
+    assert.throws(
+        () => partieDe({ FICHES_ROUVERTES_SUITE: 'lentes' }),
+        /partie inconnue/
+    );
 });
 
 test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus ; lent : toutes attendent', async () => {

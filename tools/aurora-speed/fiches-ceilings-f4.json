@@ -164,6 +164,17 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
+            "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée, la 1re fois, tout affiché",
+            "ligne": 53,
+            "ecran": "createur-ouvrir",
+            "tour": 1,
+            "mesure": "complet",
+            "coutMax": 53,
+            "reduitMax": 448,
+            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 417 (414–509), sans animations 384 (332–412) ; avant, exe edfa57931c, 2026-12-24 03:12 : sans animations 603 (467–622)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
             "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée",
             "ligne": 53,
             "ecran": "createur-ouvrir",
