@@ -38,6 +38,7 @@ interface FiledLiveChannel extends LiveChannelSearchText {
  * `category`, where a click on `line` goes, unless `word` finds none of the
  * channel's `rows` there: then one where it does, the line's own first.
  * `version`, the one chosen by then, shows in `category` wherever it is filed.
+ * Null, nowhere to go, when it finds none of them at all.
  */
 export function categoryUnderWord(
     word: string,
@@ -45,12 +46,12 @@ export function categoryUnderWord(
     category: number,
     line: FiledLiveChannel,
     version: FiledLiveChannel
-): number {
+): number | null {
     if (!word.trim()) return category;
     const found = searchLiveChannels(rows, word);
+    if (found.length === 0) return null;
     const filed = found.map((row) => Number(row.category_id));
     if (
-        filed.length === 0 ||
         filed.includes(category) ||
         found.some((row) => row.xtream_id === version.xtream_id)
     )

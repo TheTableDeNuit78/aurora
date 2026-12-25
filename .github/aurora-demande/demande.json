@@ -1,281 +1,73 @@
 {
- "source": "3903b8f6a13c54d5577f05cb91cd3b1b4f92b37b",
+ "source": "cabcaf1ebf15650ac5d12fa65b32c2ede05d54e7",
  "lots": [
   "commit",
-  "jest.json",
-  "ecran.json"
+  "jest.json"
  ],
- "base": "ea4f1283ab9e23ea74d3dc70152dbc788c4e5e32",
+ "base": "db0f3401180590b429940f72785b3fba0a4fc683",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "mes-fichiers-films.png",
-    "mes-fichiers-fiche-saga.png",
-    "mes-fichiers-sagas.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/stalker-similar.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-reference-values.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3
-  }
- ],
- "fausses": [
-  {
-   "id": "ecran-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "captures": "avant",
-   "images": [
-    "mes-fichiers-films.png",
-    "mes-fichiers-fiche-saga.png"
-   ],
-   "nom": "L'APP D'AVANT : aucune saga, ni au bas de la fiche d'un film, ni dans l'onglet",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 1148,
-    "a": 1161
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/french-tu.spec.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
    "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-collection.service.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rail-shapes.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
-   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "avant-tous-connus",
+    "id": "moitie-prise-pour-une-place",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "tombe": "doubts the film of that name or number, else every film the file may be",
     "dit": ""
    },
    {
-    "id": "film-a-lui-pas-reconnu",
+    "id": "place-prise-pour-une-moitie",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "tombe": "doubts the film of that name or number, else every film the file may be",
     "dit": ""
    },
    {
-    "id": "fichier-neuf-pas-compte",
+    "id": "place-dite-avant-la-moitie",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "tombe": "doubts the film of that name or number, else every film the file may be",
     "dit": ""
    },
    {
-    "id": "doute-numero-puis-sous-titre",
+    "id": "deuxieme-partie-pas-lue",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "tombe": "« Reliques Partie 2 » for « Reliques : 2ème partie »: same",
     "dit": ""
    },
    {
-    "id": "doute-premier-de-la-saga",
+    "id": "deuxieme-en-lettres",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "tombe": "« Dune 2 » for « Dune : Première partie »: null",
     "dit": ""
    },
    {
-    "id": "doute-nom-exact-d-abord",
+    "id": "deux-numeros-dans-un-nom",
     "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+     "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts"
     ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
-    "dit": ""
-   },
-   {
-    "id": "doute-d-une-autre-annee",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
-    "dit": ""
-   },
-   {
-    "id": "douze-au-plus",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
-    "dit": ""
-   },
-   {
-    "id": "pas-encore-sorti",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
-    "dit": ""
-   },
-   {
-    "id": "un-film-rien-a-ajouter",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
-    "dit": ""
-   },
-   {
-    "id": "affiche-du-disque-perdue",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
-    "dit": ""
-   },
-   {
-    "id": "retour-perdu",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "opens his film’s sheet, or the one of his account, and nothing for a film nobody has",
-    "dit": ""
-   },
-   {
-    "id": "masque-propose",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "proposes no film hidden by hand, and finds a saga by its name or a film",
-    "dit": ""
-   },
-   {
-    "id": "masque-sans-annee",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "proposes no film hidden by hand, and finds a saga by its name or a film",
-    "dit": ""
-   },
-   {
-    "id": "sans-compte",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "says nothing of what is missing where no account can be searched, and leaves with TMDB",
-    "dit": ""
-   },
-   {
-    "id": "film-ouvert-dans-sa-saga",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
-    ],
-    "tombe": "ends on the film’s saga: his others, and the one his account has, each opening its sheet",
-    "dit": ""
-   },
-   {
-    "id": "personne-au-bas-de-la-fiche",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
-    ],
-    "tombe": "ends on the film’s saga: his others, and the one his account has, each opening its sheet",
-    "dit": ""
-   },
-   {
-    "id": "sagas-devant-les-cartes",
-    "specs": [
-     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
-    ],
-    "tombe": "gives a film its saga, asked behind the cards drawn, and the saga whole",
-    "dit": ""
-   },
-   {
-    "id": "saga-sans-reponse",
-    "specs": [
-     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
-    ],
-    "tombe": "gives a film its saga, asked behind the cards drawn, and the saga whole",
-    "dit": ""
-   },
-   {
-    "id": "grise-qui-s-ouvre",
-    "specs": [
-     "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts"
-    ],
-    "tombe": "says where a film he has no file of is, and opens only one that is somewhere",
-    "dit": ""
-   },
-   {
-    "id": "sans-titre-d-origine",
-    "specs": [
-     "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts"
-    ],
-    "tombe": "keeps the original title of a film the app names otherwise",
+    "tombe": "« Twilight 1 » for « Twilight, chapitre 4 : 1re partie »: null",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "apps/web/src/assets/i18n/en.json",
-   "apps/web/src/assets/i18n/fr.json",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.scss",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts",
-   "libs/services/src/lib/pc-library/pc-library-sagas.service.ts",
-   "libs/services/src/lib/pc-library/pc-library-title-kin.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb-page.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb-queue.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb.service.ts",
-   "libs/services/src/pc-library.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
-   "libs/shared/tmdb/src/lib/tmdb-collection.ts",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.html",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.scss",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
-   "libs/ui/components/src/lib/detail-ui/similar-rail.component.ts"
+   "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-title-kin.ts"
   ]
  }
 }

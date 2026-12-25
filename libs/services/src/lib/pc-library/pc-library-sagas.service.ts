@@ -1,9 +1,13 @@
 import { inject, Injectable, signal } from '@angular/core';
 import type { TmdbRecommendation } from '@iptvnator/shared/interfaces';
-import { sagaNameShown, type TmdbCollectionRef } from '@iptvnator/shared/tmdb';
+import {
+    sagaNameShown,
+    type TmdbCollection,
+    type TmdbCollectionRef,
+} from '@iptvnator/shared/tmdb';
 import { contentLanguageRevision } from '../content-language-changes';
 import { CrossPortalSimilarService } from '../cross-portal-similar.service';
-import { pcLibraryMayBe } from './pc-library-title-kin';
+import { pcLibraryMayBe, type ProposedFilm } from './pc-library-title-kin';
 import type {
     PcLibraryTmdbPage,
     PcLibraryTmdbTitle,
@@ -72,16 +76,10 @@ interface Disk {
     readonly unknown: readonly PcLibraryTmdbTitle[];
 }
 
-/** What he lacks of a saga, among all its films. */
-interface Lacking {
-    readonly missing: readonly TmdbRecommendation[];
-    readonly name: string | null;
-    readonly parts: readonly TmdbRecommendation[];
-    readonly unknown: readonly PcLibraryTmdbTitle[];
-}
-
-/** `null`: no account has it. Absent: it may be on his disk. */
-type Offers = ReadonlyMap<number, PcLibrarySagaOffer | null>;
+type MayBe = ReturnType<
+    typeof pcLibraryMayBe<ProposedFilm & { readonly tmdbId: number }>
+>;
+type Offers = ReadonlyMap<number, PcLibrarySagaOffer>;
 
 const alphabet = new Intl.Collator('fr', {
     numeric: true,
@@ -96,8 +94,8 @@ const alphabet = new Intl.Collator('fr', {
  * To read while drawn, as `PcLibraryTmdbService`. A film is his by TMDB's
  * number, never by its name alone; so his accounts are searched only once
  * every film of the disk is told, or one he has would be proposed to him. And
- * TMDB cannot tell them all: the film « Godzilla 1 » may be is neither
- * proposed nor said to be missing.
+ * TMDB cannot tell them all: the film « Godzilla 1 » may be is not shown, he
+ * may have it.
  */
 @Injectable({ providedIn: 'root' })
 export class PcLibrarySagasService {
@@ -110,6 +108,7 @@ export class PcLibrarySagasService {
         string,
         { readonly at: number; readonly found: Offers }
     >();
+    private readonly doubts = new WeakMap<TmdbCollection, MayBe>();
 
     /** The sagas come from TMDB: without it, there are none to show. */
     isAvailable(): boolean {
@@ -164,8 +163,8 @@ export class PcLibrarySagasService {
         for (const title of films) {
             const page = this.tmdb.film(title);
             if (!page) {
-                told = told && !this.tmdb.waiting(title);
-                unknown.push(title);
+                if (this.tmdb.waiting(title)) told = false;
+                else unknown.push(title);
                 continue;
             }
             if (!page.saga) continue;
@@ -188,8 +187,8 @@ export class PcLibrarySagasService {
         reader: PcLibraryTmdbReader
     ): { readonly known: boolean; readonly saga: PcLibrarySaga } {
         const collection = this.tmdb.saga(ref);
-        const name = collection?.name ?? ref.name ?? null;
         const parts = collection?.parts ?? [];
+        const maybeHis = this.maybeHis(collection, unknown);
         const thisYear = new Date().getFullYear();
         // Not out yet, there is nothing to get; and where no account can be
         // searched, nobody can say what he lacks.
@@ -197,13 +196,14 @@ export class PcLibrarySagasService {
             (part) =>
                 this.accounts.isAvailable &&
                 !own.has(part.tmdbId) &&
+                !maybeHis.has(part.tmdbId) &&
                 part.year !== null &&
                 part.year <= thisYear &&
                 !isHidden(part)
         );
         const offers =
             missing.length > 0 && told
-                ? this.offersOf({ missing, name, parts, unknown }, reader)
+                ? this.offersOf(missing, reader)
                 : undefined;
         const films: PcLibrarySagaFilm[] = [];
         for (const part of parts) {
@@ -213,10 +213,11 @@ export class PcLibrarySagasService {
             if (key !== undefined) {
                 films.push({ ...film, key });
             } else if (missing.includes(part)) {
-                const offer = offers?.get(tmdbId);
-                if (!offers || offer !== undefined) {
-                    films.push({ ...film, offer });
-                }
+                films.push(
+                    offers
+                        ? { ...film, offer: offers.get(tmdbId) ?? null }
+                        : film
+                );
             }
         }
         // TMDB did not list the saga (no internet): his films, all the same.
@@ -236,26 +237,50 @@ export class PcLibrarySagasService {
             saga: {
                 films: [...films, ...others],
                 id: ref.id,
-                name: sagaNameShown(name),
+                name: sagaNameShown(collection?.name ?? ref.name),
             },
         };
     }
 
+    /** The films of a saga that those TMDB could not tell may be. */
+    private maybeHis(
+        collection: TmdbCollection | null | undefined,
+        unknown: readonly PcLibraryTmdbTitle[]
+    ): ReadonlySet<number> {
+        const films = new Set<number>();
+        if (!collection) return films;
+        const mayBe =
+            this.doubts.get(collection) ??
+            pcLibraryMayBe(
+                collection.parts.map((part) => ({
+                    original_title: part.originalTitle,
+                    release_date: String(part.year),
+                    title: part.title,
+                    tmdbId: part.tmdbId,
+                })),
+                collection.name ?? ''
+            );
+        this.doubts.set(collection, mayBe);
+        for (const file of unknown) {
+            for (const { tmdbId } of mayBe(file)) films.add(tmdbId);
+        }
+        return films;
+    }
+
     /** `undefined` until his accounts have been searched for these films. */
     private offersOf(
-        lacking: Lacking,
+        missing: readonly TmdbRecommendation[],
         reader: PcLibraryTmdbReader
     ): Offers | undefined {
         this.answers();
         const id = JSON.stringify([
             contentLanguageRevision(),
-            lacking.missing.map(({ title, tmdbId }) => [tmdbId, title]),
-            lacking.unknown.map(({ title, year }) => [title, year]),
+            ...missing.map(({ title, tmdbId }) => [tmdbId, title]),
         ]);
         const kept = this.offers.get(id);
         if (!kept || Date.now() - kept.at >= OFFERS_KEPT_MS) {
             this.queue.want(id, reader, async () => {
-                const found = await this.search(surelyMissing(lacking));
+                const found = await this.search(missing);
                 this.offers.set(id, { at: Date.now(), found });
                 this.queue.readAgain();
                 this.answers.update((count) => count + 1);
@@ -270,9 +295,7 @@ export class PcLibrarySagasService {
         const items = await this.accounts
             .matchRecommendations(missing, 'movie', { limit: missing.length })
             .catch(() => []);
-        const offers = new Map<number, PcLibrarySagaOffer | null>(
-            missing.map(({ tmdbId }) => [tmdbId, null])
-        );
+        const offers = new Map<number, PcLibrarySagaOffer>();
         for (const item of items) {
             const film = missing.find(
                 ({ title, year }) => title === item.title && year === item.year
@@ -286,26 +309,4 @@ export class PcLibrarySagasService {
         }
         return offers;
     }
-}
-
-/** Without those that one of his files TMDB could not tell may be. */
-function surelyMissing({
-    missing,
-    name,
-    parts,
-    unknown,
-}: Lacking): readonly TmdbRecommendation[] {
-    const films = parts.map(({ originalTitle, title, tmdbId, year }) => ({
-        original_title: originalTitle,
-        release_date: String(year),
-        title,
-        tmdbId,
-    }));
-    const maybeHis = new Set<number>();
-    for (const file of unknown) {
-        for (const film of pcLibraryMayBe(file, films, name ?? '')) {
-            maybeHis.add(film.tmdbId);
-        }
-    }
-    return missing.filter(({ tmdbId }) => !maybeHis.has(tmdbId));
 }

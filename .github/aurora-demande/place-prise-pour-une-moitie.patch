@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-title-kin.ts b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
+index 44e588e..594b11a 100644
+--- a/libs/services/src/lib/pc-library/pc-library-title-kin.ts
++++ b/libs/services/src/lib/pc-library/pc-library-title-kin.ts
+@@ -134,7 +134,7 @@ function isHalf(
+         numbers.length === 1 &&
+         !subtitled &&
+         HALF.test(words[last]) &&
+-        !wholes.has(words.slice(0, last).join(''))
++        !wholes.has(words.slice(0, last).join(' - '))
+     );
+ }
+ 

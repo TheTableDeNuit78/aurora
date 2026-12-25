@@ -45,7 +45,7 @@ export class GridColumnDrag {
     /** From the first pixel to the measure that follows the last. */
     on = false;
     title: GridTitleAtTop | null = null;
-    /** The line it was noted from, from the list's top. */
+    /** The line `above` was counted from, from the list's top. */
     line = 0;
     /** Where the list was put for it: anywhere else, a hand scrolled. */
     private putAt = 0;
@@ -64,7 +64,6 @@ export class GridColumnDrag {
     ): void {
         this.on = true;
         this.note(layout, tops, scrollTop);
-        this.line = layout.line;
         this.put();
     }
 
@@ -74,7 +73,10 @@ export class GridColumnDrag {
      * the last width of one may come once it is let go. In other columns the
      * title held may be the second of its row. Still in the row at the top, it
      * stays the one held: with the first instead, the columns back would leave
-     * the list a row too high.
+     * the list a row too high. The line goes with it: the header may lose a row
+     * before the next width, and the title went up by it. Within a pixel of
+     * where it was held, nobody moved it: a list scrolls by whole pixels, and
+     * what each width lost added up.
      */
     note(
         layout: GridRowsLayout,
@@ -83,11 +85,13 @@ export class GridColumnDrag {
     ): GridTitleAtTop | null {
         const top = gridTitleAtTop(layout, tops, scrollTop);
         const rowOf = (place: number) => Math.floor(place / layout.columns);
-        const kept = this.title?.place ?? -1;
-        this.title =
-            top && rowOf(kept) === rowOf(top.place)
-                ? { ...top, place: kept }
-                : top;
+        const held = this.title;
+        if (top && held && rowOf(held.place) === rowOf(top.place)) {
+            const from = layout.line - top.above;
+            if (Math.abs(from - (this.line - held.above)) <= 1) return held;
+            this.title = { ...top, place: held.place };
+        } else this.title = top;
+        this.line = layout.line;
         return this.title;
     }
 

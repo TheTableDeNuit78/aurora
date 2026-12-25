@@ -33,6 +33,8 @@ describe('PortalChannelsListComponent — its gestures', () => {
     const currentPlaylist = signal<unknown>(null);
     /** Every version of the category, which a search reads (idea 44). */
     const versionRows = signal<unknown[]>([]);
+    /** Them all, when the sidebar holds a word; null: it holds none. */
+    const rowsBeforeSearch = signal<unknown[] | null>(null);
     const liveLines = signal(eachRowItsLine());
     const categorySearchTerm = signal('');
     const liveCategories = signal<unknown[]>([]);
@@ -57,6 +59,7 @@ describe('PortalChannelsListComponent — its gestures', () => {
         testWindow.electron = { platform: 'darwin' };
         selectedChannels.set([]);
         versionRows.set([]);
+        rowsBeforeSearch.set(null);
         liveLines.set(eachRowItsLine());
         categorySearchTerm.set('');
         liveCategories.set([]);
@@ -80,6 +83,8 @@ describe('PortalChannelsListComponent — its gestures', () => {
                     useValue: {
                         selectItemsFromSelectedCategory: selectedChannels,
                         liveVersionRows: versionRows,
+                        liveRowsBeforeSearch: () =>
+                            rowsBeforeSearch() ?? versionRows(),
                         liveLines,
                         categorySearchTerm,
                         getCategoriesBySelectedType: liveCategories,
@@ -787,18 +792,33 @@ describe('PortalChannelsListComponent — its gestures', () => {
         });
 
         // A version chosen under a search shows until another word is typed:
-        // the panel tells its own, the sidebar's is the page's.
+        // the panel tells its own, the sidebar's is the page's. It looks
+        // through every channel, though « m6 » is still typed on the left
+        // (DEFAUT-CHERCHER-SUR-L-IMAGE-MOT-DE-GAUCHE); empty, it shows them.
         it.each([true, false])(
             'tells the word typed over the picture, the panel’s: %s',
             (panel) => {
                 const searchFor = jest.fn();
                 liveLines.set(eachRowItsLine({ searchFor }));
+                const m6 = { title: 'FR - M6', xtream_id: 52 };
+                selectedChannels.set([m6]);
+                versionRows.set([m6]);
+                rowsBeforeSearch.set([hd, fourK, m6]);
+                const found = () =>
+                    fixture.componentInstance
+                        .filteredChannels()
+                        .map((channel) => channel.xtream_id);
                 fixture.componentRef.setInput('fullscreenPanelCopy', panel);
-                fixture.componentRef.setInput('searchTermInput', 'canal 4k');
+                expect(found()).toEqual([52]);
+                fixture.componentRef.setInput('searchTermInput', 'canal+ 4k');
                 fixture.detectChanges();
+                expect(found()).toEqual(panel ? [51] : []);
                 expect(searchFor.mock.calls).toEqual(
-                    panel ? [['canal 4k']] : []
+                    panel ? [['canal+ 4k']] : []
                 );
+                // Another list handed in is looked through itself.
+                fixture.componentRef.setInput('channelsOverride', [hd]);
+                expect(found()).toEqual([]);
             }
         );
 

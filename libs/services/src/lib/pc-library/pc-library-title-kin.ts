@@ -8,6 +8,12 @@ interface ReadName {
     readonly episode: boolean;
 }
 
+/** A file of his disk, as its name was read. */
+interface NamedFile {
+    readonly title: string;
+    readonly year?: number;
+}
+
 /** What a film TMDB proposes is called. */
 export interface ProposedFilm {
     readonly title?: string;
@@ -18,6 +24,8 @@ export interface ProposedFilm {
 const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 /** What introduces the number of a film: one spelling has it, not all. */
 const PART = /^(?:episode|chapitre|chapter)$/;
+/** « Mockingjay - Part 1 », « La Révolte, partie 1 ». */
+const HALF = /^(?:part|partie)$/;
 /** « Fast and Furious », « Fast & Furious ». */
 const AND = /^(?:and|et)$/;
 /** What TMDB adds to a saga's name: « Star Wars - Saga ». */
@@ -35,6 +43,15 @@ function numberOf(words: readonly string[], at: number): number | null {
         word.length > 1 ||
         (at > 0 && (at === words.length - 1 || PART.test(words[at - 1])));
     return roman > 0 && placed ? roman : null;
+}
+
+/** « 1ère », « Deuxième ». */
+function rankOf(word: string): number | null {
+    if (word === 'premiere') return 1;
+    if (word === 'deuxieme' || word === 'seconde') return 2;
+    return /^\d{1,2}(?:ere?|re|e|eme|nde?)$/.test(word)
+        ? parseInt(word, 10)
+        : null;
 }
 
 function read(name: string): ReadName {
@@ -58,6 +75,13 @@ function read(name: string): ReadName {
     });
     const subtitled =
         numbers.length === 1 && before > 0 && words.length > before;
+    // « 2ème partie » is « Partie 2 », where no other number tells the film.
+    const at = words.indexOf('partie') - 1;
+    const rank = at >= 0 && numbers.length === 0 ? rankOf(words[at]) : null;
+    if (rank !== null) {
+        words.splice(at, 1);
+        numbers.push(rank);
+    }
     return { episode, numbers, subtitled, words };
 }
 
@@ -89,36 +113,45 @@ const share = (some: readonly number[], others: readonly number[]): boolean =>
 const inItsYear = ({ release_date }: ProposedFilm, year?: number): boolean =>
     !year || Math.abs(Number(release_date?.slice(0, 4)) - year) <= 1;
 
+/** The saga's own words, without those TMDB adds to them. */
+const sagaWordsOf = (saga: string): readonly string[] =>
+    read(saga).words.filter((word) => !SAGA.test(word));
+
+const isFirstOne = ({ numbers }: ReadName): boolean =>
+    numbers.length === 1 && numbers[0] === 1;
+
 /**
- * Whether a film TMDB proposes for a file's name may be that film:
- * - `same`: it bears that very name, or that of a saga's first film for its
- *   « 1 » (« Transformers 1 »);
- * - `kin`: one of the two names holds the other (« John Wick 4 », « John
- *   Wick : Chapitre 4 »). A sequel is told by its number or by a name of its
- *   own: « Godzilla 2 » is no film called « Godzilla », « Mission Impossible 4
- *   Ghost Protocol » is « Mission: Impossible - Ghost Protocol »;
- * - `null`: another film, by its name, its number or its year.
- *
- * It proves nothing alone: the length does (`PcLibraryFilmByLength`), or a
- * name said whole (`pcLibrarySaysWhole`).
+ * Whether its number is that of a half, not its place in the saga: « The Deathly
+ * Hallows: Part 1 » is no « Harry Potter 1 ». After the name of the saga, or of
+ * a film of it, it is its place: « The Godfather Part II ».
  */
-export function pcLibraryKinOf(
-    { title, year }: { readonly title: string; readonly year?: number },
-    film: ProposedFilm
+function isHalf(
+    { numbers, subtitled, words }: ReadName,
+    wholes: ReadonlySet<string>
+): boolean {
+    const last = words.length - 1;
+    return (
+        numbers.length === 1 &&
+        !subtitled &&
+        HALF.test(words[last]) &&
+        !wholes.has(words.slice(0, last).join(''))
+    );
+}
+
+/** Both write a number, and not the same. */
+const isAnotherOne = (file: ReadName, names: readonly ReadName[]): boolean =>
+    file.numbers.length > 0 &&
+    names.some(
+        ({ numbers }) => numbers.length > 0 && !share(numbers, file.numbers)
+    );
+
+function kinOf(
+    file: ReadName,
+    names: readonly ReadName[]
 ): 'kin' | 'same' | null {
-    if (!inItsYear(film, year)) return null;
-    const file = read(title);
-    const names = namesOf(film);
     const numbered = file.numbers.length > 0;
-    const isFirst = file.numbers.length === 1 && file.numbers[0] === 1;
-    if (
-        numbered &&
-        names.some(
-            ({ numbers }) => numbers.length > 0 && !share(numbers, file.numbers)
-        )
-    ) {
-        return null;
-    }
+    const isFirst = isFirstOne(file);
+    if (isAnotherOne(file, names)) return null;
     const isSame = names.some(
         (name) =>
             sameWords(name, file) &&
@@ -138,6 +171,38 @@ export function pcLibraryKinOf(
     return isKin ? 'kin' : null;
 }
 
+const saysWhole = (
+    file: ReadName,
+    names: readonly ReadName[],
+    sagaWords: readonly string[]
+): boolean =>
+    names.some((name) =>
+        name.numbers.length > 0
+            ? name.episode && name.subtitled && sameWords(name, file)
+            : sagaWords.length > 0 &&
+              sameWords({ words: [...sagaWords, ...name.words] }, file)
+    );
+
+/**
+ * Whether a film TMDB proposes for a file's name may be that film:
+ * - `same`: it bears that very name, or that of a saga's first film for its
+ *   « 1 » (« Transformers 1 »);
+ * - `kin`: one of the two names holds the other (« John Wick 4 », « John
+ *   Wick : Chapitre 4 »). A sequel is told by its number or by a name of its
+ *   own: « Godzilla 2 » is no film called « Godzilla », « Mission Impossible 4
+ *   Ghost Protocol » is « Mission: Impossible - Ghost Protocol »;
+ * - `null`: another film, by its name, its number or its year.
+ *
+ * It proves nothing alone: the length does (`PcLibraryFilmByLength`), or a
+ * name said whole (`pcLibrarySaysWhole`).
+ */
+export function pcLibraryKinOf(
+    { title, year }: NamedFile,
+    film: ProposedFilm
+): 'kin' | 'same' | null {
+    return inItsYear(film, year) ? kinOf(read(title), namesOf(film)) : null;
+}
+
 /**
  * Whether a file's name says all of a film's, its number aside: « Star Wars La
  * Menace fantôme » is « Star Wars, épisode I - La Menace fantôme », and « Star
@@ -151,14 +216,7 @@ export function pcLibrarySaysWhole(
     film: ProposedFilm,
     saga = ''
 ): boolean {
-    const file = read(title);
-    const sagaWords = read(saga).words.filter((word) => !SAGA.test(word));
-    return namesOf(film).some((name) =>
-        name.numbers.length > 0
-            ? name.episode && name.subtitled && sameWords(name, file)
-            : sagaWords.length > 0 &&
-              sameWords({ words: [...sagaWords, ...name.words] }, file)
-    );
+    return saysWhole(read(title), namesOf(film), sagaWordsOf(saga));
 }
 
 /**
@@ -180,26 +238,66 @@ export function pcLibraryAreNamesakes(
  * Those of a saga's films that a file TMDB could not tell may be. It is no
  * answer, a doubt: wider than `pcLibraryKinOf`, for « Star Wars 1 » may be
  * « Star Wars, épisode I ». Those that bear its name or its number first:
- * « Saw » is no « Saw II ».
+ * « Saw » is no « Saw II ». Else all that it may be: « Indiana Jones 1 » names
+ * the saga alone, and its first film has another title altogether. Such a file
+ * counts the saga's films: the number of a half is none of theirs.
+ *
+ * Asked at each answer of TMDB, for each such file and each saga: a name is
+ * read once, and a file's films are kept.
  */
 export function pcLibraryMayBe<T extends ProposedFilm>(
-    { title, year }: { readonly title: string; readonly year?: number },
     films: readonly T[],
     saga = ''
-): readonly T[] {
-    const file = read(title);
-    const possible = films.filter((film) => inItsYear(film, year));
-    const named = possible.filter(
-        (film) =>
-            pcLibraryKinOf({ title }, film) === 'same' ||
-            pcLibrarySaysWhole(title, film, saga) ||
-            namesOf(film).some(
-                (name) => share(name.numbers, file.numbers) && holds(name, file)
-            )
-    );
-    return named.length > 0
-        ? named
-        : possible.filter((film) => pcLibraryKinOf({ title }, film) === 'kin');
+): (file: NamedFile) => readonly T[] {
+    const named = films.map((film) => ({ film, names: namesOf(film) }));
+    const sagaWords = sagaWordsOf(saga);
+    const wholes = new Set([sagaWords.join('')]);
+    for (const { names } of named) {
+        for (const { words } of names) wholes.add(words.join(''));
+    }
+    const counted = named.map(({ film, names }) => ({
+        film,
+        names: names.map((name) =>
+            isHalf(name, wholes) ? { ...name, numbers: [] } : name
+        ),
+    }));
+    const kept = new Map<string, readonly T[]>();
+
+    const find = ({ title, year }: NamedFile): readonly T[] => {
+        const file = read(title);
+        const isSaga =
+            sagaWords.length > 0 && sameWords({ words: sagaWords }, file);
+        // TMDB writes no « 1 » in a first film's name.
+        const bare = isFirstOne(file) ? { ...file, numbers: [] } : file;
+        const kin: T[] = [];
+        const same: T[] = [];
+        for (const { film, names } of isSaga ? counted : named) {
+            if (!inItsYear(film, year)) continue;
+            if (
+                kinOf(file, names) === 'same' ||
+                saysWhole(file, names, sagaWords) ||
+                names.some(
+                    ({ numbers }, at) =>
+                        share(numbers, file.numbers) && holds(names[at], file)
+                )
+            ) {
+                same.push(film);
+            } else if (
+                !isAnotherOne(file, names) &&
+                (isSaga || kinOf(bare, names))
+            ) {
+                kin.push(film);
+            }
+        }
+        return same.length > 0 ? same : kin;
+    };
+
+    return (file) => {
+        const id = `${file.year ?? ''} ${file.title}`;
+        const known = kept.get(id) ?? find(file);
+        kept.set(id, known);
+        return known;
+    };
 }
 
 /** What TMDB is asked: a saga's first film bears no « 1 » there. */

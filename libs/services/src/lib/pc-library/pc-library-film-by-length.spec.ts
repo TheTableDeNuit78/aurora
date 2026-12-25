@@ -8,7 +8,7 @@ import {
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
 import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
 import { PcLibraryFilmByLength } from './pc-library-film-by-length';
-import { pcLibraryKinOf } from './pc-library-title-kin';
+import { pcLibraryKinOf, pcLibraryMayBe } from './pc-library-title-kin';
 
 interface Film {
     readonly id: number;
@@ -70,6 +70,14 @@ describe('pcLibraryKinOf', () => {
             "Star Wars, épisode V : L'Empire contre-attaque",
             null,
         ],
+        // A part is a number, however it is written, unless another one is there.
+        ['Reliques Partie 2', 'Reliques : 2ème partie', 'same'],
+        ['Reliques 1re partie', 'Reliques : 1ère partie', 'same'],
+        ['Reliques Partie 1', 'Reliques : 2ème partie', null],
+        ['Dune Partie 1', 'Dune : Première partie', 'same'],
+        ['Dune 2', 'Dune : Deuxième partie', 'kin'],
+        ['Dune 2', 'Dune : Première partie', null],
+        ['Twilight 1', 'Twilight, chapitre 4 : 1re partie', null],
         ['', 'Heat', null],
     ])('« %s » for « %s »: %s', (file, title, kin) => {
         expect(kinOf(file, title)).toBe(kin);
@@ -91,6 +99,110 @@ describe('pcLibraryKinOf', () => {
         expect(carrie('1976-11-03')).toBeNull();
         expect(carrie('')).toBeNull();
         expect(carrie()).toBeNull();
+    });
+});
+
+describe('pcLibraryMayBe', () => {
+    /** The years of the films a file may be, in a saga whose films are given. */
+    const saga = (
+        name: string,
+        ...films: [title: string, year: number, original?: string][]
+    ) => {
+        const mayBe = pcLibraryMayBe(
+            films.map(([title, year, original_title]) => ({
+                original_title,
+                release_date: `${year}-06-01`,
+                title,
+            })),
+            `${name} - Saga`
+        );
+        return (title: string, year?: number) =>
+            mayBe({ title, year }).map(({ release_date }) =>
+                Number(release_date.slice(0, 4))
+            );
+    };
+
+    it('doubts the film of that name or number, else every film the file may be', () => {
+        const saw = saga(
+            'Saw',
+            ['Saw', 2004],
+            ['Saw II', 2005],
+            ['Saw 3D : Chapitre final', 2010, 'Saw 3D']
+        );
+        expect(saw('Saw')).toEqual([2004]);
+        expect(saw('Saw 1')).toEqual([2004]);
+        expect(saw('Saw 2')).toEqual([2005]);
+        expect(saw('Chainsaw')).toEqual([]);
+
+        const starWars = saga(
+            'Star Wars',
+            ['La Guerre des étoiles', 1977, 'Star Wars'],
+            ["L'Empire contre-attaque", 1980, 'The Empire Strikes Back'],
+            ['Star Wars, épisode I - La Menace fantôme', 1999],
+            ["Star Wars, épisode II - L'Attaque des clones", 2002]
+        );
+        expect(starWars('Star Wars 1')).toEqual([1977, 1999]);
+        expect(starWars('Star Wars Episode II')).toEqual([2002]);
+        expect(starWars("Star Wars 5 L'Empire contre-attaque")).toEqual([1980]);
+
+        // The saga's name alone, or a part of it.
+        const jones = saga(
+            'Indiana Jones',
+            ["Les Aventuriers de l'arche perdue", 1981],
+            ['Indiana Jones et le Temple maudit', 1984]
+        );
+        expect(jones('Indiana Jones 1')).toEqual([1981, 1984]);
+        const narnia = saga(
+            'Le Monde de Narnia',
+            ['Le Monde de Narnia : Le Lion', 2005],
+            ['Le Monde de Narnia, chapitre 2 : Le Prince Caspian', 2008],
+            ["Le Monde de Narnia : L'Odyssée", 2010]
+        );
+        expect(narnia('Narnia 1')).toEqual([2005, 2010]);
+
+        // The number of a half is not its place in the saga.
+        const potter = saga(
+            'Harry Potter',
+            ["Harry Potter à l'école des sorciers", 2001],
+            [
+                'Harry Potter et les Reliques de la mort : 1ère partie',
+                2010,
+                'Harry Potter and the Deathly Hallows: Part 1',
+            ],
+            [
+                'Harry Potter et les Reliques de la mort : 2ème partie',
+                2011,
+                'Harry Potter and the Deathly Hallows: Part 2',
+            ]
+        );
+        expect(potter('Harry Potter 1')).toEqual([2001, 2010, 2011]);
+        expect(potter('Harry Potter 7')).toEqual([2001, 2010, 2011]);
+        expect(
+            potter('Harry Potter et les Reliques de la mort Partie 2')
+        ).toEqual([2011]);
+        const twilight = saga(
+            'Twilight',
+            ['Twilight, chapitre 1 : Fascination', 2008, 'Twilight'],
+            [
+                'Twilight, chapitre 4 : Révélation, 1re partie',
+                2011,
+                'The Twilight Saga: Breaking Dawn - Part 1',
+            ]
+        );
+        expect(twilight('Twilight 1')).toEqual([2008]);
+        expect(twilight('Twilight 4')).toEqual([2011]);
+        const godfather = saga(
+            'Le Parrain',
+            ['Le Parrain', 1972, 'The Godfather'],
+            ['Le Parrain, 2e partie', 1974, 'The Godfather Part II'],
+            ['Le Parrain, 3e partie', 1990, 'The Godfather Part III']
+        );
+        expect(godfather('Le Parrain 1')).toEqual([1972]);
+        expect(godfather('Le Parrain 2')).toEqual([1974]);
+
+        const bond = saga('James Bond', ['Casino Royale', 2006]);
+        expect(bond('James Bond Casino Royale')).toEqual([2006]);
+        expect(bond('James Bond Casino Royale', 1967)).toEqual([]);
     });
 });
 

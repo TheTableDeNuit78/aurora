@@ -210,6 +210,10 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly versionRows = injectHeldAside(
         () => this.xtreamStore.liveVersionRows() as XtreamChannelListItem[]
     );
+    /** Them all, whatever word the sidebar holds. */
+    private readonly rowsBeforeSearch = injectHeldAside(
+        () => this.xtreamStore.liveRowsBeforeSearch() as XtreamChannelListItem[]
+    );
     /**
      * A line stands at its first version's place, whichever it shows, as its
      * tile does (idea 44): the versions are put in order, never the lines —
@@ -238,16 +242,29 @@ export class PortalChannelsListComponent implements OnDestroy {
             this.showsStoreList() ? this.versionRows() : this.channels()
         )
     );
+    /**
+     * What a word typed here looks through. The panel's has nothing to do with
+     * the sidebar's: « m6 » left there, « tf1 » typed over the picture looked
+     * through « m6 » and found nothing (DEFAUT-CHERCHER-SUR-L-IMAGE-MOT-DE-GAUCHE,
+     * 25 Dec 2026). Its field empty, the panel shows the sidebar's rows.
+     */
+    private readonly wordRows = computed(() =>
+        this.fullscreenPanelCopy() &&
+        this.showsStoreList() &&
+        this.rowsBeforeSearch() !== this.versionRows()
+            ? this.inOrder(this.rowsBeforeSearch())
+            : this.searchedChannels()
+    );
     readonly filteredChannels = computed(() => {
         const term = this.term();
         if (!term.trim()) {
-            prepareLiveChannelSearch(this.searchedChannels);
+            prepareLiveChannelSearch(this.wordRows);
             return this.sortedChannels();
         }
         // The sorted list is folded once, not at each letter (3R-FILTRES-PLI-LENTEUR-F5).
         return this.xtreamStore
             .liveLines()
-            .linesOf(searchLiveChannels(this.searchedChannels(), term), {
+            .linesOf(searchLiveChannels(this.wordRows(), term), {
                 searched: true,
             }) as XtreamChannelListItem[];
     });

@@ -182,7 +182,7 @@ describe('Xtream live auto-open playback queue', () => {
         { category: null, query: '' },
     ])(
         'auto-opens with the destination category queue from $category',
-        ({ category, query: previousQuery }) => {
+        async ({ category, query: previousQuery }) => {
             selectedCategoryId.set(category);
             categorySearchTerm.set(previousQuery);
             query.next(convertToParamMap({ q: previousQuery }));
@@ -201,6 +201,34 @@ describe('Xtream live auto-open playback queue', () => {
             ]);
             component['handleRemoteChannelChange']('down');
             expect(store.constructStreamUrl).toHaveBeenLastCalledWith(zulu);
+
+            // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): in
+            // the full screen's list, with its own word, he picks a channel
+            // the word still typed on the left does not find. The list he
+            // searched there stays; without a word, the category opens.
+            const picked = (item: typeof target) => {
+                store.setSelectedCategory.mockClear();
+                component.onLiveTileClick(item, [alpha, target, zulu]);
+                expect(store.constructStreamUrl).toHaveBeenLastCalledWith(item);
+                return store.setSelectedCategory.mock.calls;
+            };
+            const opened = previousQuery ? [] : [[7]];
+            expect(picked(alpha)).toEqual(opened);
+            // Nor does a channel handed over, then given up in « Compte
+            // plein », leave its category to the next click on it.
+            accountFull.holds.mockReturnValue(false);
+            accountFull.confirmStart.mockResolvedValue(false);
+            window.history.replaceState(
+                { openXtreamLiveItemId: target.xtream_id },
+                ''
+            );
+            events.next(new NavigationEnd(2, '/live', '/live'));
+            fixture.detectChanges();
+            await new Promise<void>((resolve) => setTimeout(resolve));
+            expect(accountFull.confirmStart).toHaveBeenCalledTimes(1);
+            expect(store.constructStreamUrl).toHaveBeenLastCalledWith(alpha);
+            accountFull.holds.mockReturnValue(true);
+            expect(picked(target)).toEqual(opened);
         }
     );
 

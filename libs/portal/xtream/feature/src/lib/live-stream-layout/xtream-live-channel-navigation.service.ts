@@ -303,9 +303,11 @@ export class XtreamLiveChannelNavigationService {
      * finds the channel. « 4k » had found a 4K chosen before, the HD picked
      * on that line opened the HD's category, and the list went empty
      * (DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE, 25 Dec 2026). The version chosen
-     * shows in its line's category too (`filedIn`).
+     * shows in its line's category too (`filedIn`). Null when the word finds
+     * the channel nowhere: the list he searched stays
+     * (DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE).
      */
-    categoryToOpen(line: XtreamLiveChannelItem, version = line): number {
+    categoryToOpen(line: XtreamLiveChannelItem, version = line): number | null {
         const rows = this.store.liveLines().rowsOf(line);
         const category = this.categoryOf(line);
         return categoryUnderWord(this.query(), rows, category, line, version);

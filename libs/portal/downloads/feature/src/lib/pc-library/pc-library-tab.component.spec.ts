@@ -163,6 +163,7 @@ const COLLECTIONS: readonly TmdbCollection[] = [
         ...GODZILLA,
         parts: [
             part(401, 'Godzilla', 2014),
+            part(406, 'Shin Godzilla', 2016),
             part(402, 'Godzilla II Roi des monstres', 2019),
             part(403, 'Godzilla vs Kong', 2021),
             part(404, 'Godzilla, épisode I : Les Origines', 2023),
@@ -568,36 +569,47 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                 ...[102, 103, 104].map((id) => `https://image.test/${id}.jpg`),
             ]);
 
-            // Those that a film without a page may be are no longer said to
-            // be missing, nor proposed: he may have them.
-            const roi = film('f-roi', 'Godzilla 2');
+            // Those that a film without a page may be: he may have them.
+            const told = [
+                film('f-roi', 'Godzilla 2'),
+                film('f-shin', 'Shin Godzilla'),
+            ];
+            const late = film('f-tard', 'Zodiac');
             inAccounts = new Set(['Godzilla', 'Godzilla vs Kong']);
             pages.set({
                 'f-roi': page(402, GODZILLA),
+                'f-shin': page(406, GODZILLA),
                 ...Object.fromEntries(
                     UNKNOWN_FILES.map(({ id }) => [id, null])
                 ),
             });
-            await show({ ...DISK, files: [roi] });
+            await show({ ...DISK, files: told });
             await settle();
             expect(sagas()).toEqual([
                 [
                     'Godzilla',
                     'Godzilla | Dans ton IPTV',
+                    'Shin Godzilla',
                     'Godzilla II Roi des monstres',
                     'Godzilla vs Kong | Dans ton IPTV',
                     'Godzilla, épisode I : Les Origines | Pas dans ton IPTV',
                     'Le Nouvel Empire | Pas dans ton IPTV',
                 ],
             ]);
-            await show({ ...DISK, files: [roi, ...UNKNOWN_FILES] });
+            // Not shown at any time, nor before the last film is told: a card
+            // that leaves moves the others.
+            await show({ ...DISK, files: [...told, ...UNKNOWN_FILES, late] });
+            await settle();
+            const shown = [
+                'Godzilla',
+                'Shin Godzilla',
+                'Godzilla II Roi des monstres',
+            ];
+            expect(sagas()).toEqual([[...shown, 'Godzilla vs Kong']]);
+            pages.update((some) => ({ ...some, 'f-tard': page(400) }));
             await settle();
             expect(sagas()).toEqual([
-                [
-                    'Godzilla',
-                    'Godzilla II Roi des monstres',
-                    'Godzilla vs Kong | Dans ton IPTV',
-                ],
+                [...shown, 'Godzilla vs Kong | Dans ton IPTV'],
             ]);
         });
 
