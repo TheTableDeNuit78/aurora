@@ -2,9 +2,6 @@ import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
 import { MpegTsLiveRecovery } from '../web-video-support/mpegts-live-recovery';
-import { LongPause } from '../web-video-support/long-pause';
-import { PausedCut } from '../web-video-support/paused-cut';
-import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -15,30 +12,7 @@ export interface HtmlVideoMpegTsConfig {
     readonly emitPlaybackIssue: (issue: PlaybackDiagnostic) => void;
     /** A cut or closed channel starts again on the same URL (C96-2 B). */
     readonly onReconnecting?: () => void;
-    /** The question before each restart, read when a channel starts. */
-    readonly askPlace?: () => AskPlaceBeforeRestart | null;
-    /** Somebody paused what was playing ({@link PausedCut}). */
-    readonly paused: () => boolean;
-    /** Cut in pause, a channel gives its place up until « Lecture ». */
-    readonly onHeld?: () => void;
-    /** An empty answer the element will never say itself. */
-    readonly onAnsweredEmpty?: () => void;
 }
-
-/** What a stream the provider closed for good tells the panel. */
-const CLOSED_FOR_GOOD = {
-    type: 'NetworkError',
-    details: 'UnrecoverableEarlyEof',
-    info: { code: -1, msg: 'The provider closed the stream' },
-};
-
-/**
- * 5-TS-DEMANDE-DES-LE-DEPART-F5: how long the element has to say an empty
- * answer itself. Asked for at once, that answer can end before the element's
- * media source is open: mpegts.js then has nothing to end, and the element
- * waits for ever without an error. Its own error takes a few ms.
- */
-const EMPTY_ANSWER_SAID_MS = 50;
 
 /**
  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
@@ -50,10 +24,8 @@ export class HtmlVideoMpegTs {
     /** The engine playing now; null between channels. */
     player: mpegts.Player | null = null;
     private recovery: MpegTsLiveRecovery | null = null;
-    private longPause: LongPause | null = null;
     /** See {@link answeredEmpty}. */
     private endedEmpty = false;
-    private emptyTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
 
@@ -78,69 +50,42 @@ export class HtmlVideoMpegTs {
             },
             secondsPlayed: () => secondsPlayed(this.config.video()),
             onReconnecting: () => this.config.onReconnecting?.(),
-            askPlace: this.config.askPlace?.(),
-            pausedCut: new PausedCut(this.config),
         });
-        this.longPause = new LongPause(this.config.video(), () =>
-            this.recovery?.rest(
-                () => this.player?.unload(),
-                () =>
-                    emitMpegTsPlaybackError(
-                        url,
-                        CLOSED_FOR_GOOD,
-                        this.config.emitPlaybackIssue,
-                        this.player?.mediaInfo
-                    )
-            )
-        );
         this.startEngine(url, beforeLoad);
     }
 
     /** Another source, or none: the engine goes and no restart waits. */
     stop(): void {
-        this.longPause?.stop();
-        this.longPause = null;
         this.recovery?.dispose();
         this.recovery = null;
         this.destroyEngine();
     }
 
     private startEngine(url: string, beforeLoad?: () => void): void {
-        const engine = mpegts.createPlayer(
-            {
-                type: 'mpegts',
-                isLive: this.config.isLive(),
-                url: url,
-            },
-            // Asked for at once: by default, it waits until the element has
-            // opened its media source, once the page is drawn. What comes
-            // before is kept for it (5-TS-DEMANDE-DES-LE-DEPART-F5).
-            { deferLoadAfterSourceOpen: false }
-        );
+        const engine = mpegts.createPlayer({
+            type: 'mpegts',
+            isLive: this.config.isLive(),
+            url: url,
+        });
         this.player = engine;
         let parsed = false;
         engine.attachMediaElement(this.config.video());
         beforeLoad?.();
         // A replaced engine's late events are not the channel's.
         const current = () => this.player === engine;
-        const fail = (error: {
-            type: string;
-            details: string;
-            info: unknown;
-        }): void =>
-            emitMpegTsPlaybackError(
-                url,
-                error,
-                this.config.emitPlaybackIssue,
-                engine.mediaInfo
-            );
         engine.on(
             mpegts.Events.ERROR,
             (type: string, details: string, info: unknown): void => {
                 if (!current()) return;
-                const failNow = () => fail({ type, details, info });
-                if (!this.recovery?.handleError(type, details, info, failNow))
-                    failNow();
+                if (this.recovery?.handleError(type, details, info)) {
+                    return;
+                }
+                emitMpegTsPlaybackError(
+                    url,
+                    { type, details, info },
+                    this.config.emitPlaybackIssue,
+                    engine.mediaInfo
+                );
             }
         );
         engine.on(mpegts.Events.MEDIA_INFO, () => {
@@ -152,27 +97,16 @@ export class HtmlVideoMpegTs {
             if (!current()) return;
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
-            if (this.endedEmpty) this.sayIfSilent();
-            this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
+            this.recovery?.handleEnd();
         });
         engine.load();
         this.config.play();
-    }
-
-    /** Said only of an element without an error that received nothing. */
-    private sayIfSilent(): void {
-        this.emptyTimer = setTimeout(() => {
-            const video = this.config.video();
-            if (!video.error && !video.readyState)
-                this.config.onAnsweredEmpty?.();
-        }, EMPTY_ANSWER_SAID_MS);
     }
 
     private destroyEngine(): void {
         const player = this.player;
         this.player = null;
         this.endedEmpty = false;
-        clearTimeout(this.emptyTimer);
         if (!player) {
             return;
         }

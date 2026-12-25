@@ -144,8 +144,7 @@
 
     // A row (`.ctxItem`, styles.css:7177-7204): 9 px between the icon and
     // the words, 8px 10px, radius 9, 13 px words on 19.5 px — 35.5 px, as
-    // the card menu's rows, and 48 px under a finger, as theirs (3.31); under
-    // the mouse or the keyboard, the hover grey.
+    // the card menu's rows; under the mouse or the keyboard, the hover grey.
     &__item {
         display: flex;
         align-items: center;
@@ -162,10 +161,6 @@
         line-height: 1.5;
         text-align: left;
         cursor: pointer;
-
-        @media (hover: none) and (pointer: coarse) {
-            min-height: 48px;
-        }
 
         &:hover:not(:disabled),
         &:focus-visible {
@@ -265,7 +260,6 @@
         &.more-trigger--open {
             width: 100%;
             flex-direction: column;
-            justify-content: flex-start;
             gap: 6px;
             padding: 0;
             border: 0;
@@ -286,11 +280,6 @@
             font-size: 20px;
             line-height: 20px;
         }
-    }
-
-    // The word on its button stays in the middle of its row.
-    .more-trigger--labelled {
-        align-self: center;
     }
 
     .more-trigger__name {

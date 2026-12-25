@@ -208,10 +208,16 @@ export class EpgCurrentProgramsLookup {
                 this.ctx.guard(),
                 timeout(5000),
                 map((batchResult) => {
+                    const cacheTimestamp = Date.now();
                     channelsToFetch.forEach((channelId) => {
                         const program = batchResult?.[channelId] ?? null;
                         resultMap.set(channelId, program);
-                        this.ctx.cache.set(channelId, program, start);
+                        this.ctx.cache.set(
+                            channelId,
+                            program,
+                            start,
+                            cacheTimestamp
+                        );
                     });
                     return resultMap;
                 }),

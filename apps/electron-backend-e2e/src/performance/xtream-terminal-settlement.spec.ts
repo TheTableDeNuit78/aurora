@@ -86,8 +86,7 @@ describe('Xtream terminal settlement ordering', () => {
         await assertXtreamSettlementAfterTerminal({
             captureGeneration: 2,
             clock,
-            readStatus: async () =>
-                reads[readCount++] ?? settledStatus(refresh),
+            readStatus: async () => reads[readCount++] ?? settledStatus(refresh),
             scenarioId: refresh,
             terminal: Promise.resolve(),
         });
@@ -204,7 +203,7 @@ describe('Xtream terminal settlement ordering', () => {
                         activeOperations: [
                             ...status.activeOperations,
                             {
-                                operation: 'DB_END_CATALOG_SYNC_APART',
+                                operation: 'DB_SYNC_XTREAM_CATALOG',
                                 operationId: null,
                                 playlistId: 'playlist-1',
                                 progress: null,
@@ -391,13 +390,11 @@ function settledStatus(
         lateEventCount: 0,
         measurementPhase: 'measuring',
         measurementStartedEpochMs: 1_001,
-        operationOutcomes: expectedXtreamWorkerRequestInventory(scenarioId).map(
-            ({ count, operation, success }) => ({
-                count,
-                operation,
-                outcome: success ? 'success' : 'error',
-            })
-        ),
+        operationOutcomes: expectedXtreamWorkerRequestInventory(scenarioId).map(({ count, operation, success }) => ({
+            count,
+            operation,
+            outcome: success ? 'success' : 'error',
+        })),
         playlistRefreshWorkerCount: 0,
     };
 }

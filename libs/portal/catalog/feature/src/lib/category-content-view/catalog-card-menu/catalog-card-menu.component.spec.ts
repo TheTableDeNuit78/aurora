@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatMenuTrigger } from '@angular/material/menu';
@@ -13,7 +11,6 @@ import type {
     PortalCatalogGridFavorites,
     PortalCatalogHiddenTitle,
     PortalCatalogHiddenTitles,
-    PortalCatalogTitleLists,
 } from '@iptvnator/portal/shared/util';
 import { CatalogCardMenuComponent } from './catalog-card-menu.component';
 import { CatalogHiddenToastComponent } from './catalog-hidden-toast.component';
@@ -300,28 +297,6 @@ describe('CatalogCardMenuComponent', () => {
         ).toHaveLength(1);
     });
 
-    // The mobile app, 3.31. Read in the sheets: jest drops a component's own
-    // styles. The rows are those of every right-click menu (idea 34).
-    it('gives each row 48px under a finger, the old 35.5px under a mouse', () => {
-        const sheet = (path: string) =>
-            readFileSync(resolve(process.cwd(), path), 'utf8').replace(
-                /\s+/g,
-                ' '
-            );
-        const row = (minHeight: string) =>
-            `::ng-deep .cdk-overlay-pane .mat-mdc-menu-panel.#{$name} .mat-mdc-menu-item { min-height: ${minHeight};`;
-        expect(
-            sheet(
-                'libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.scss'
-            )
-        ).toContain("@include context-menu.panel('catalog-card-menu-panel');");
-        const [mouse, finger] = sheet(
-            'libs/ui/styles/_context-menu-panel.scss'
-        ).split('@media (hover: none) and (pointer: coarse) { ');
-        expect(mouse).toContain(row('0'));
-        expect(finger.startsWith(row('48px'))).toBe(true);
-    });
-
     // The toast also says where the list is (C73 B 3/3): the old one said
     // « Réglages ▸ Réseau », stale there; here it is Réglages ▸ Général.
     it('hides the card’s title, then « Annuler » shows it again', async () => {
@@ -504,41 +479,6 @@ describe('CatalogCardMenuComponent', () => {
                 'catalog-card-open',
                 'catalog-card-hide',
             ]);
-        });
-
-        // Idea 122 (Hugo, 22 Dec 2026): his own lists, on the phone too.
-        it('adds the lists of the title right after its favourite, where the page has them', async () => {
-            const listed = signal<ReadonlySet<string> | null>(new Set());
-            const titleLists = {
-                ids: listed,
-                mark: jest.fn(),
-                choose: jest.fn(),
-            } satisfies PortalCatalogTitleLists;
-            fixture.componentRef.setInput('titleLists', titleLists);
-            fixture.detectChanges();
-            await opened(request(dune));
-
-            expect(
-                rows()
-                    .slice(0, 4)
-                    .map((row) => row.dataset['testId'])
-            ).toEqual([
-                'catalog-card-open',
-                'catalog-card-favorite',
-                'catalog-card-lists',
-                'catalog-card-watched',
-            ]);
-            expect(iconOf(rowOf('lists'))).toBe('bookmark_border');
-            expect(labelOf(rowOf('lists'))).toBe('TITLE_LISTS.ADD');
-
-            listed.set(new Set(['11']));
-            fixture.detectChanges();
-            expect(labelOf(rowOf('lists'))).toBe('TITLE_LISTS.CHANGE_LISTS');
-            rowOf('lists')?.click();
-            // The menu opens the choice: only the bookmark adds at one click.
-            expect(titleLists.choose.mock.calls).toEqual([[dune]]);
-            expect(titleLists.mark).not.toHaveBeenCalled();
-            expect(favorites.toggle).not.toHaveBeenCalled();
         });
 
         it('hands each row to what the page already does, with the card', async () => {

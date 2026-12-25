@@ -125,12 +125,7 @@ describe('ControlsLayout', () => {
         globalThis.ResizeObserver =
             undefined as unknown as typeof ResizeObserver;
         const layout = new ControlsLayout();
-        const host = document.createElement('div');
-        host.getBoundingClientRect = () =>
-            ({ width: COMPACT_LAYOUT_MAX_WIDTH }) as DOMRect;
-        layout.attach(host);
-        // Asked again at the first render: compact, it could never go back.
-        layout.measure();
+        layout.attach(document.createElement('div'));
 
         expect(layout.mode()).toBe('wide');
         expect(callbacks).toHaveLength(0);

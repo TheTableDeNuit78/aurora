@@ -1,5 +1,3 @@
-@use '../../../../styles/touch-zone';
-
 // The sheet's head on a phone held upright, in a sheet of its own, loaded
 // after `content-hero.component.scss` (`styleUrls`): each sheet keeps under
 // its own 12.5 kB budget, and the skeleton takes the phone's shapes too.
@@ -142,11 +140,8 @@
     }
 
     // « Plus » / « Moins »: a light violet word close under the summary, in
-    // its own case, without its arrow; a touch leaves `:hover` on. 48 px under
-    // the finger.
+    // its own case, without its arrow; a touch leaves `:hover` on.
     .details__description-toggle {
-        @include touch-zone.zone;
-        position: relative;
         justify-self: start;
         color: #b3a1ff;
         font-size: 13px;
@@ -172,19 +167,12 @@
     // their name); the primary, and a word in the row, across it.
     .action-buttons {
         display: grid;
-        // Not centred: a name on two lines leaves every round on top.
-        align-items: stretch;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 16px 4px;
 
         ::ng-deep > [data-variant='primary'],
         ::ng-deep > [role='status'] {
             grid-column: 1 / -1;
-        }
-
-        // A download's square has no name: it stays in the middle of its row.
-        ::ng-deep > app-detail-icon-button {
-            align-self: center;
         }
     }
 

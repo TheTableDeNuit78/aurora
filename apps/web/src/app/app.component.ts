@@ -12,6 +12,7 @@ import {
 import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
+import { TranslateService } from '@ngx-translate/core';
 import {
     EpgProgressService,
     EpgRuntimeBridgeService,
@@ -31,6 +32,7 @@ import {
 } from '@iptvnator/services';
 import {
     AUTO_UPDATE_PLAYLISTS,
+    Language,
     Settings,
     STORE_KEY,
     createDevLogger,
@@ -45,7 +47,6 @@ import { HostedMirrorIncomingService } from './services/hosted-mirror-incoming.s
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { PhoneTurnBackComponent } from './phone-turn-back.component';
 import { syncDocumentLanguage } from './services/document-language';
-import { startGuideAgeChecks } from './services/guide-age-checks';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
 import { TvCastBarComponent } from './tv-cast-bar.component';
 
@@ -97,6 +98,7 @@ export class AppComponent implements OnInit {
     private epgService = inject(EpgService);
     private router = inject(Router);
     private store = inject(Store);
+    private translate = inject(TranslateService);
     private settingsService = inject(SettingsService);
     private settingsStore = inject(SettingsStore);
     private readonly epgSources = inject(EpgSourceSettingsService);
@@ -105,17 +107,17 @@ export class AppComponent implements OnInit {
     private hostedMirrorIncoming = inject(HostedMirrorIncomingService);
     private runtime = inject(RuntimeCapabilitiesService);
 
+    /**
+     * Fallback for a key not translated yet: English, the reference every
+     * key is written in first. The language shown is set in `ngOnInit`.
+     */
+    private readonly DEFAULT_LANG = Language.ENGLISH;
+
     constructor() {
         startAppMenuActions();
         startHiddenToTrayPause();
         startTvBarWatch();
         syncDocumentLanguage();
-        startGuideAgeChecks(
-            () =>
-                void this.fetchStaleEpgData(
-                    this.epgSources.getFetchableSourceUrls()
-                )
-        );
 
         // Playlist files the OS asked us to open (command line argument, file
         // association) are resolved in the main process and queued there until
@@ -143,12 +145,10 @@ export class AppComponent implements OnInit {
 
     ngOnInit() {
         this.store.dispatch(PlaylistActions.loadPlaylists());
+        this.translate.setDefaultLang(this.DEFAULT_LANG);
         // Show the remembered language (French on a first start, choice
-        // C33 A) right away while the saved settings load; their language,
-        // read next, wins if it differs. No English fallback is set here:
-        // French has every key (french-only.spec.ts), and its file (188 KB)
-        // was read at each launch, then every text on screen worked out a
-        // second time. AppDateLocaleService asks for it if a file fails.
+        // C33 A) right away instead of the English fallback while the saved
+        // settings load; their language, read next, wins if it differs.
         void this.dateLocales.use(getInitialLanguage());
 
         this.initSettings();
@@ -175,7 +175,8 @@ export class AppComponent implements OnInit {
                     // The switch re-renders every date with the new locale;
                     // its data is a lazy chunk that must be registered first.
                     void this.dateLocales.use(resolvedLang);
-                    void this.fetchStaleEpgData();
+                    if (this.epgBridge.supportsImport)
+                        void this.fetchStaleEpgData();
                 }
             });
     }
@@ -183,16 +184,10 @@ export class AppComponent implements OnInit {
     /**
      * Fetches EPG data only for URLs that have stale or missing data.
      * Data is considered fresh if updated within the last 12 hours.
-     * The playlists' own guides are read at the launch by the M3U effects.
      */
-    private async fetchStaleEpgData(
-        playlistGuides: string[] = []
-    ): Promise<void> {
-        if (!this.epgBridge.supportsImport) return;
+    private async fetchStaleEpgData(): Promise<void> {
         await this.settingsStore.loadSettings();
-        const urls = [
-            ...new Set([...this.settingsStore.epgUrl(), ...playlistGuides]),
-        ];
+        const urls = this.settingsStore.epgUrl();
         if (urls.length === 0) return;
 
         const revision = this.epgSources.revision();

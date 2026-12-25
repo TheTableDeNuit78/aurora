@@ -7,7 +7,6 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { injectTranslationTick } from '@iptvnator/services';
 import { GLOBAL_SEARCH_MIN_LENGTH } from '@iptvnator/shared/interfaces';
 import {
-    isWorkspaceActorPage,
     WorkspacePortalContext,
     WorkspaceSearchCapability,
 } from '@iptvnator/workspace/shell/util';
@@ -99,16 +98,6 @@ export class WorkspaceShellSearchService {
         pageField: boolean;
     } | null>(() => {
         const route = this.routeState.currentRoute();
-        // An actor's page (DEFAUT-ACTEUR-LOUPE): the magnifier was off there,
-        // alone of the account's pages. No list to filter, as « Nouveautés »
-        // below; a Stalker portal's too, whose bar does the same (C217 a).
-        if (
-            route.context &&
-            route.section === null &&
-            isWorkspaceActorPage(this.routeState.currentUrl())
-        ) {
-            return { context: route.context, from: null, pageField: false };
-        }
         if (route.kind === 'portal' && route.context?.provider === 'xtreams') {
             if (
                 route.section === 'vod' ||
@@ -122,17 +111,10 @@ export class WorkspaceShellSearchService {
                 : undefined;
             return page ? { context: route.context, ...page } : null;
         }
-        // « Nouveautés » too: it has no list to filter, so no field of its
-        // own, and no group of its own to put first in the results.
-        const isNewTitles = route.kind === 'new-titles';
-        if (isNewTitles || SEARCHES_ACTIVE_ACCOUNT.has(route.kind)) {
+        if (SEARCHES_ACTIVE_ACCOUNT.has(route.kind)) {
             const account = this.routeState.railContext();
             if (account?.provider === 'xtreams') {
-                return {
-                    context: account,
-                    from: isNewTitles ? null : route.kind,
-                    pageField: !isNewTitles,
-                };
+                return { context: account, from: route.kind, pageField: true };
             }
         }
         return null;
@@ -251,6 +233,10 @@ export class WorkspaceShellSearchService {
         const behavior = isDegradedStalkerLive
             ? 'degraded-loaded-only'
             : route.searchMode;
+        const remoteMinLength =
+            context?.provider === 'stalker' && section === 'search'
+                ? GLOBAL_SEARCH_MIN_LENGTH
+                : 3;
 
         return {
             enabled: true,
@@ -267,9 +253,7 @@ export class WorkspaceShellSearchService {
                 ? this.translateText(SEARCH_LOADED_ONLY_STATUS)
                 : '',
             minLength:
-                route.searchMode === 'remote-search'
-                    ? GLOBAL_SEARCH_MIN_LENGTH
-                    : 1,
+                route.searchMode === 'remote-search' ? remoteMinLength : 1,
             advancedRouteTarget: null,
         };
     });
@@ -307,9 +291,7 @@ export class WorkspaceShellSearchService {
         const wholeAccount = this.wholeAccount();
         if (wholeAccount) {
             this.accountQuery.set({ path: '', value: '' });
-            if (wholeAccount.context.provider === 'xtreams') {
-                this.xtreamStore.setSearchTerm(trimmedValue);
-            }
+            this.xtreamStore.setSearchTerm(trimmedValue);
             void this.router.navigate(
                 this.accountSearchTarget(wholeAccount.context),
                 {

@@ -129,54 +129,6 @@ function hiddenTail(title: Locator) {
     });
 }
 
-/**
- * The sheet with these words for its title and its summary, written in the
- * text nodes Angular keeps writing in; gives back the ones it had.
- */
-function sayInSheet(dock: Locator, words: string[]) {
-    return dock.evaluate(
-        (host, said) =>
-            ['title', 'desc'].map((name, index) => {
-                const text = host.querySelector(`.now-playing__${name}`)
-                    ?.firstChild as Text;
-                const before = text.data;
-                text.data = said[index];
-                return before;
-            }),
-        words
-    );
-}
-
-/**
- * The lines the title and the summary show, a part of one when they are cut
- * through it, and whether the bar under them holds above the buttons
- * (DEFAUT-GUIDE-TITRE-LONG-COUPE: a title on two lines lost the foot of its
- * second one, and the summary the half of its own).
- */
-function sheetHolds(dock: Locator) {
-    return dock.evaluate((host) => {
-        const at = (name: string) =>
-            host.querySelector(`.now-playing__${name}`) as HTMLElement;
-        const [titleLines, summaryLines] = [at('title'), at('desc')].map(
-            (part) => {
-                const style = getComputedStyle(part);
-                const room =
-                    part.clientHeight - parseFloat(style.paddingBottom);
-                return (
-                    Math.round((room * 10) / parseFloat(style.lineHeight)) / 10
-                );
-            }
-        );
-        const bar = at('progress').getBoundingClientRect();
-        const foot = at('body').getBoundingClientRect().bottom;
-        return {
-            titleLines,
-            summaryLines,
-            barAboveButtons: bar.height > 0 && bar.bottom <= foot + 0.5,
-        };
-    });
-}
-
 test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))', () => {
     test('shows a picked programme in the sheet, plays its channel from there, and keeps the dialog for the collapsed strip', async ({
         dataDir,
@@ -223,39 +175,9 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             // The tall sheet of Aurora's 288px image, which offers itself.
             await expect(dockTitle).toHaveCSS('font-size', '44px');
             await expect(dockChannel).toHaveText(playingName);
-            // On air, what is left of it said: this portal's programme starts
-            // the second it is first asked for, and the page, whose clock
-            // moves every half minute, may first show the one before it.
-            await expect(dock.locator('.now-playing__left')).toBeVisible({
-                timeout: 35_000,
-            });
             // Its letters whole: 2 to 3px of a « g » were hidden.
             await expect.poll(() => hiddenTail(dockTitle)).toBeLessThan(0.6);
             const playingTitle = (await dockTitle.textContent())?.trim() ?? '';
-            // Whole lines whatever the title takes: two of summary under one
-            // of title, as the maquette, one under two.
-            const summary = 'A curious object found at home. '.repeat(20);
-            const ownWords = await sayInSheet(dock, ['Nova Info', summary]);
-            await expect
-                .poll(() => sheetHolds(dock))
-                .toEqual({
-                    titleLines: 1,
-                    summaryLines: 2,
-                    barAboveButtons: true,
-                });
-            const longTitle = 'Nova Info of the day '.repeat(6);
-            await sayInSheet(dock, [longTitle, summary]);
-            await page.screenshot({
-                path: test.info().outputPath('guide-fiche-titre-long.png'),
-            });
-            await expect
-                .poll(() => sheetHolds(dock))
-                .toEqual({
-                    titleLines: 2,
-                    summaryLines: 1,
-                    barAboveButtons: true,
-                });
-            await sayInSheet(dock, ownWords);
 
             // The row under the playing one, in view as the guide opens (#16:
             // the first row of the DOM may sit above the view, and reaching
@@ -410,31 +332,6 @@ test.describe('Aurora: a TV guide programme opens beside the image (C65 A (4))',
             await expect(dialog).toHaveCount(0);
             await dock.getByRole('button', { name: 'Expand player' }).click();
             await expect(dockTitle).toHaveCSS('font-size', '44px');
-
-            // 5-GUIDE-ROUVRIR-PLEIN-F5: left far down its list, closed, then
-            // opened again after another channel: on that one, at now.
-            await guide
-                .locator('.epg-guide__viewport')
-                .evaluate((list) => list.scrollTo(4_000, 3_000));
-            await dock.getByRole('button', { name: /^Close guide/ }).click();
-            await expect(guide).toHaveCount(0);
-            await page
-                .locator('app-portal-channels-list')
-                .getByText(otherName, { exact: true })
-                .first()
-                .click();
-            await shortcut.click();
-            await expect(cellOf(otherName)).toHaveAttribute(
-                'aria-pressed',
-                'true'
-            );
-            await expect(cellOf(otherName)).toBeInViewport();
-            await expect(
-                guide.locator('.epg-guide__now-line')
-            ).toBeInViewport();
-            await expect(
-                other.locator('.epg-guide-row__block.is-now').first()
-            ).toBeInViewport();
         } finally {
             await closeElectronApp(app);
         }

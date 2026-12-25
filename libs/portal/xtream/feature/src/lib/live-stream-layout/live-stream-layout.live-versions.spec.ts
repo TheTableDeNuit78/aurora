@@ -1,19 +1,10 @@
-import { getDebugNode, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NetworkStatusService } from '@iptvnator/services';
 import { PlayingStreamsService } from '@iptvnator/ui/playback';
-import { injectLiveChannelVersions } from './live-channel-versions';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
-import {
-    playlist,
-    sampleChannel,
-    type StubPortalChannelsListComponent,
-    StubWebPlayerViewComponent,
-} from './live-stream-layout-stubs.spec-data';
-import { XtreamSeenQualityService } from './xtream-seen-quality.service';
+import { sampleChannel } from './live-stream-layout-stubs.spec-data';
 
 /** Lets the `.then` after `moveOn` run. */
 const settle = async () => {
@@ -26,7 +17,6 @@ const channel = (xtream_id: number, name: string, epg_channel_id?: string) => ({
     xtream_id,
     name,
     epg_channel_id,
-    category_id: 1,
 });
 // Hugo's provider's names (a copy of his base, read only, 30 Nov 2026).
 const france2 = channel(101, 'FR - FRANCE 2 FHD ◉', 'France2.fr');
@@ -50,13 +40,7 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
 
-    afterEach(() => {
-        restoreElectron();
-        xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([]);
-        xtreamStore.getCategoriesBySelectedType.set([
-            { category_id: 1, category_name: 'News' },
-        ]);
-    });
+    afterEach(restoreElectron);
 
     function open(rows: readonly unknown[]) {
         emptyList.set([...rows]);
@@ -109,54 +93,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(xtreamStore.constructStreamUrl).toHaveBeenCalledWith(france2);
         // It plays: no bar.
         expect(bar(fixture)).toEqual([]);
-
-        // Picked in the menu, the channel's own, which failed, is tried
-        // again; the version that took over, picked, is the channel now: its
-        // tile and its title say it (idea 44).
-        xtreamStore.selectedItem.set(france2);
-        component.chooseLiveVersion({ line: france2, row: france2 });
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(france2.xtream_id)
-        );
-        component.playLive(france2, true);
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(france2Hd.xtream_id)
-        );
-        component.chooseLiveVersion({ line: france2, row: france2Hd });
-        expect(component['activeGuideItem']()).toBe(france2Hd);
-        expect(component.activePlayback()).toEqual(
-            expect.objectContaining({
-                streamUrl: urlOf(france2Hd.xtream_id),
-                title: 'FR - FRANCE 2 HD',
-            })
-        );
-        localStorage.removeItem('aurora-live-versions');
-    });
-
-    // Idea 44: the menu says one version for one very same name.
-    it('goes on when the version picked is the copy that took over, under the same name', () => {
-        const twin = { ...france2, xtream_id: 102 };
-        xtreamStore.liveLines.mockReturnValue(
-            eachRowItsLine({
-                oneLine: signal(true),
-                optionsOf: () => [{ row: france2, quality: 'FHD', name: null }],
-            })
-        );
-        knownToFail(france2.xtream_id);
-        knownToPlay(twin.xtream_id);
-        const { component } = open([france2, twin, tf1]);
-        component.playLive(france2, true);
-        xtreamStore.selectedItem.set(france2);
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(twin.xtream_id)
-        );
-
-        xtreamStore.constructStreamUrl.mockClear();
-        component.chooseLiveVersion({ line: france2, row: france2 });
-        component.playVersion(france2.xtream_id);
-        expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
-        localStorage.removeItem('aurora-live-versions');
-        xtreamStore.liveLines.mockImplementation(() => eachRowItsLine());
     });
 
     it('starts France’s version on its guide for a Belgian channel that just failed, under the channel’s tile (C330 b)', () => {
@@ -177,131 +113,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(bar(fixture)).toEqual([]);
     });
 
-    // Idea 44: « FHD ▾ » on the channel's line and « Version » in the player.
-    it('plays the version he picks itself, even one that just failed, and keeps the line’s category open', () => {
-        localStorage.removeItem('aurora-live-versions');
-        const fhd = { ...france2, category_id: 1 };
-        const hd = { ...france2Hd, category_id: 2 };
-        xtreamStore.getCategoriesBySelectedType.set([
-            { category_id: 1, category_name: 'FRANCE' },
-            { category_id: 2, category_name: 'FRANCE HD' },
-        ]);
-        const browsed = signal<unknown[]>([hd, tf1]);
-        xtreamStore.selectItemsFromSelectedCategory.mockImplementation(() =>
-            browsed()
-        );
-        xtreamStore.liveLines.mockReturnValue(
-            eachRowItsLine({
-                oneLine: signal(true),
-                optionsOf: () => [
-                    { row: fhd, quality: 'FHD', name: null },
-                    { row: hd, quality: 'HD', name: null },
-                ],
-                starredOf: <T>(row: T) =>
-                    ((row as unknown) === fhd ? hd : row) as T,
-                guideLenderOf: (row) => (row === fhd ? hd : null),
-            })
-        );
-        knownToFail(hd.xtream_id);
-        knownToPlay(fhd.xtream_id);
-        const { component } = open([fhd, hd, tf1]);
-        // The header counts the guide its line shows, lent by the HD.
-        expect(component.liveHeaderChannels()).toEqual([hd, hd, tf1]);
-
-        component.chooseLiveVersion({ line: fhd, row: hd });
-        expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
-        // Filed in another category: the one of its line stays.
-        expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalledWith(2);
-        expect(localStorage.getItem('aurora-live-versions')).toBe(
-            JSON.stringify([['fr|france 2', 'fr - france 2 hd']])
-        );
-        const shown = () =>
-            component
-                .playerVersions()
-                .map(({ id, quality, selected }) => [id, quality, selected]);
-        expect(shown()).toEqual([
-            [fhd.xtream_id, 'FHD', false],
-            [hd.xtream_id, 'HD', true],
-        ]);
-
-        // The star of its line is the HD's: a click gives that one back.
-        const toggle = jest
-            .spyOn(component.liveRootFavorites, 'toggle')
-            .mockReturnValue(undefined as never);
-        component.channelVersions.toggleStar(fhd);
-        expect(toggle).toHaveBeenCalledWith(hd);
-        // The tile of the line shows that star too, no other tile does.
-        const ids = signal<ReadonlySet<string>>(new Set(['211']));
-        const { starredIds } = TestBed.runInInjectionContext(() =>
-            injectLiveChannelVersions({ ids, toggle: jest.fn() }, () => [
-                fhd,
-                tf1,
-            ])
-        );
-        expect([...(starredIds() ?? [])]).toEqual(['211', '101']);
-
-        // Another category open meanwhile: ⏮ ⏭ go on from the version picked
-        // in the player, and that list stays, as after a zap.
-        const zapped = () => component.channelNavigation.remoteChannels();
-        expect(zapped()).toEqual([hd, tf1]);
-        browsed.set([belgian]);
-        xtreamStore.setSelectedCategory.mockClear();
-        component.playVersion(fhd.xtream_id);
-        expect(zapped()).toEqual([fhd, tf1]);
-        expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(fhd.xtream_id)
-        );
-        expect(shown()[0]).toEqual([fhd.xtream_id, 'FHD', true]);
-
-        // The version playing, picked again: its stream goes on. « Version »
-        // lists the account's first row of a name, here a copy of it.
-        xtreamStore.selectedItem.set(fhd);
-        const copy = { ...fhd, xtream_id: 102 };
-        xtreamStore.liveLines.mockReturnValue(
-            eachRowItsLine({
-                oneLine: signal(true),
-                optionsOf: () => [{ row: copy, quality: 'FHD', name: null }],
-            })
-        );
-        xtreamStore.constructStreamUrl.mockClear();
-        component.playVersion(copy.xtream_id);
-        component.chooseLiveVersion({ line: fhd, row: fhd });
-        expect(xtreamStore.constructStreamUrl).not.toHaveBeenCalled();
-
-        // Picked on a line a search found, the HD not among its results: the
-        // category of that line stays, never the HD's own.
-        browsed.set([fhd, tf1]);
-        component.chooseLiveVersion({ line: fhd, row: hd });
-        expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
-        expect(xtreamStore.setSelectedCategory.mock.calls).toEqual([[1]]);
-
-        // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
-        // found, the version picked in its line, not in the category.
-        xtreamStore.selectedItem.set(hd);
-        const panel = component['fullscreenChannelPanelTemplate']();
-        const view = panel?.createEmbeddedView({
-            searchTerm: signal('france'),
-        } as never);
-        view?.detectChanges();
-        const list: StubPortalChannelsListComponent = getDebugNode(
-            view?.rootNodes.find((node) => node instanceof HTMLElement)
-        )?.componentInstance;
-        const picked = () =>
-            localStorage.getItem('aurora-live-versions')?.includes('2 fhd');
-        Object.defineProperty(list, 'filteredChannels', {
-            value: () => [tf1, picked() ? fhd : hd],
-        });
-        list.versionChosen.emit({ line: hd, row: fhd });
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(fhd.xtream_id)
-        );
-        expect(zapped()).toEqual([tf1, fhd]);
-        view?.destroy();
-        localStorage.removeItem('aurora-live-versions');
-        xtreamStore.liveLines.mockImplementation(() => eachRowItsLine());
-    });
-
     it('hands a refused Belgian channel to France’s on its guide, under its tile (C330 b)', async () => {
         const { fixture, component } = open([belgian, france2Hd]);
         component.playLive(belgian, true);
@@ -317,24 +128,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(startOf(belgian.xtream_id)).toBeNull();
     });
 
-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
-        const { fixture, component } = open([belgian, france2Hd]);
-        component.playLive(belgian, true);
-        fixture.detectChanges();
-        const player = component['inlinePlayer']();
-        if (!player) throw new Error('No player on screen.');
-        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
-
-        component.onInlinePlaybackFailed('network-error');
-        await settle();
-
-        expect(component.activePlayback()?.streamUrl).toBe(
-            urlOf(belgian.xtream_id)
-        );
-        expect(component['liveStartingFor']).toBeNull();
-    });
-
     it('gives what is read to the stream it was read on, never to the channel clicked', async () => {
         knownToFail(france2.xtream_id);
         const { fixture, component } = open([france2, france2Hd]);
@@ -345,30 +138,12 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         const playback = component.activePlayback();
         if (playback?.streamUrl !== urlOf(france2Hd.xtream_id))
             throw new Error('France 2 HD does not play.');
-        // Its name says « HD », its picture 1080p (idea 50).
-        fixture.detectChanges();
-        const video = document.createElement('video');
-        Object.defineProperties(video, {
-            videoWidth: { value: 1920 },
-            videoHeight: { value: 1080 },
-            paused: { value: false },
-        });
-        fixture.debugElement
-            .query(By.directive(StubWebPlayerViewComponent))
-            .nativeElement.append(video);
 
         component.onInlinePlaybackStarted(playback);
-        fixture.detectChanges();
 
-        const seen = TestBed.inject(XtreamSeenQualityService);
         expect(startOf(france2Hd.xtream_id)).toBe(true);
-        expect(seen.of(playlist.id, france2Hd.xtream_id)?.quality).toBe(
-            '1080p'
-        );
-        expect(component.seenQualityText(france2Hd.xtream_id)).toBe('1080p');
         // France 2 FHD's own stream never played.
         expect(startOf(france2.xtream_id)).toBe(false);
-        expect(seen.of(playlist.id, france2.xtream_id)).toBeNull();
     });
 
     it('never starts a version that is not known to play, nor another country’s', () => {
@@ -401,11 +176,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
     it('offers the other versions under the player while the stream playing is one that failed', () => {
         knownToFail(france2.xtream_id, france2Hevc.xtream_id);
         knownToPlay(belgian.xtream_id);
-        xtreamStore.selectItemsFromSelectedCategory.mockReturnValue([
-            france2,
-            france2Hd,
-            tf1,
-        ]);
         const { fixture, component } = open([
             african,
             france2,
@@ -438,13 +208,6 @@ describe('Direct plays the version that plays, for a channel that just failed', 
             urlOf(belgian.xtream_id)
         );
         expect(bar(fixture)).toEqual([]);
-
-        // ⏮ ⏭ go on from the place of the channel that failed; a version
-        // already on their list keeps its own.
-        const zapped = () => component.channelNavigation.remoteChannels();
-        expect(zapped()).toEqual([belgian, france2Hd, tf1]);
-        component.playLiveVersion(france2Hd);
-        expect(zapped()).toEqual([belgian, france2Hd, tf1]);
     });
 
     it('shows the bar once the channel has failed', () => {

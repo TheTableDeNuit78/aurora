@@ -3,7 +3,6 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { EpgItem } from '@iptvnator/shared/interfaces';
 import { XtreamApiService } from '../../services/xtream-api.service';
-import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
 import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
 import { withEpg } from './with-epg.feature';
 
@@ -49,8 +48,6 @@ interface TestStoreSetup {
     /** Portal transport present (default true, as in both runtimes). */
     providerEpg?: boolean;
     selectedItem: { xtream_id: number; epg_channel_id?: string | null };
-    /** The version whose guide the channel shows (idea 44). */
-    guideLender?: { xtream_id: number; epg_channel_id: string };
     preferUploaded?: boolean;
     epgOffsetMinutes?: number;
 }
@@ -61,7 +58,6 @@ function configureStore(setup: TestStoreSetup) {
         withState({
             currentPlaylist: { ...PLAYLIST, userAgent: setup.userAgent },
             selectedItem: setup.selectedItem,
-            liveLines: { guideLenderOf: () => setup.guideLender ?? null },
         }),
         withEpg()
     );
@@ -92,8 +88,7 @@ function configureStore(setup: TestStoreSetup) {
                 useValue: {
                     // XMLTV exists only on the desktop; the portal transport
                     // exists in both runtimes unless a test removes it.
-                    supportsEpgProgramLookup:
-                        (setup.appEnvironment ?? 'electron') !== 'pwa',
+                    supportsEpg: (setup.appEnvironment ?? 'electron') !== 'pwa',
                     supportsProviderEpg: setup.providerEpg ?? true,
                 },
             },
@@ -241,144 +236,6 @@ describe('withEpg', () => {
         );
         expect(result).toEqual(xmltvPrograms);
         expect(store.epgItems()).toEqual(xmltvPrograms);
-    });
-
-    // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: 104 ms at the provider, 1 ms here.
-    describe('while the provider answers', () => {
-        const now = Math.floor(Date.now() / 1000);
-        const here = [buildProgram('On This PC', now - 600, now + 600)];
-        const settled = () => new Promise((resolve) => setTimeout(resolve));
-
-        function prepare(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
-            const setup = configureStore({
-                selectedItem: { xtream_id: 101, epg_channel_id: 'rtl.de' },
-                epgOffsetMinutes,
-            });
-            let answer!: (items: EpgItem[]) => void;
-            setup.xtreamApiService.getFullEpg.mockImplementation(
-                () => new Promise((resolve) => (answer = resolve))
-            );
-            setup.fallbackService.getProgramsForChannel.mockResolvedValue(
-                onThisPc
-            );
-            return {
-                ...setup,
-                answer: (items: EpgItem[]) => answer(items),
-            };
-        }
-
-        function open(...given: Parameters<typeof prepare>) {
-            const setup = prepare(...given);
-            return { ...setup, loaded: setup.store.loadEpg() };
-        }
-
-        /** The same, the mouse having rested on the row of `rested` first. */
-        async function openAfterRest(
-            rested: number,
-            ...given: Parameters<typeof prepare>
-        ) {
-            const setup = prepare(...given);
-            await TestBed.inject(XtreamFullEpgService).readAhead(
-                PLAYLIST.id,
-                rested,
-                'rtl.de'
-            );
-            const loaded = setup.store.loadEpg();
-            // What the click draws: this PC's guide comes right behind it.
-            const atClick = {
-                epgItems: setup.store.epgItems(),
-                isLoadingEpg: setup.store.isLoadingEpg(),
-            };
-            return { ...setup, loaded, atClick };
-        }
-
-        it('shows the guide of this PC, then the provider’s in its place', async () => {
-            const { store, loaded, answer } = open(here);
-            expect(store.isLoadingEpg()).toBe(true);
-            await settled();
-            expect(store.epgItems()).toBe(here);
-            expect(store.isLoadingEpg()).toBe(false);
-
-            const theirs = [buildProgram('Provider Show', now - 60, now + 60)];
-            answer(theirs);
-            expect(await loaded).toBe(theirs);
-            expect(store.epgItems()).toBe(theirs);
-        });
-
-        it('keeps the guide of this PC, read once, when the provider has none', async () => {
-            const { store, loaded, answer, fallbackService } = open(here);
-            await settled();
-            answer([]);
-            expect(await loaded).toBe(here);
-            expect(store.epgItems()).toBe(here);
-            expect(fallbackService.getProgramsForChannel).toHaveBeenCalledTimes(
-                1
-            );
-        });
-
-        it('waits for the provider when this PC has nothing on air, in the provider’s clock', async () => {
-            // On air by this PC's clock, over for a guide an hour ahead.
-            const { store, loaded, answer } = open(here, 60);
-            await settled();
-            expect(store.epgItems()).toEqual([]);
-            expect(store.isLoadingEpg()).toBe(true);
-            answer([]);
-            await loaded;
-        });
-
-        it('never shows the guide of a channel already left', async () => {
-            const { store } = open(here);
-            store.clearEpg();
-            await settled();
-            expect(store.epgItems()).toEqual([]);
-        });
-
-        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
-        // the ribbon emptied, then filled, 86 ms after the click.
-        it('shows from the click what was read while the mouse was on its row, read once and drawn once', async () => {
-            const { store, atClick, loaded, answer, fallbackService } =
-                await openAfterRest(101, here);
-            expect(atClick).toEqual({ epgItems: here, isLoadingEpg: false });
-            await settled();
-            expect(store.epgItems()).toBe(here);
-            answer([]);
-            expect(await loaded).toBe(here);
-            expect(store.epgItems()).toBe(here);
-            expect(fallbackService.getProgramsForChannel).toHaveBeenCalledTimes(
-                1
-            );
-        });
-
-        it.each([
-            ['another channel was read', 102, 0],
-            ['nothing read is on air, in the provider’s clock', 101, 60],
-        ])(
-            'opens as before when %s',
-            async (_when, rested, epgOffsetMinutes) => {
-                const { atClick } = await openAfterRest(
-                    rested,
-                    here,
-                    epgOffsetMinutes
-                );
-                expect(atClick).toEqual({ epgItems: [], isLoadingEpg: true });
-            }
-        );
-    });
-
-    it('reads the guide of the version that has one, for a channel without (idea 44)', async () => {
-        const { store, xtreamApiService, fallbackService } = configureStore({
-            selectedItem: { xtream_id: 101 },
-            guideLender: { xtream_id: 202, epg_channel_id: 'rtl.de' },
-        });
-        xtreamApiService.getFullEpg.mockResolvedValue([]);
-        fallbackService.getProgramsForChannel.mockResolvedValue([]);
-
-        await store.loadEpg();
-
-        expect(xtreamApiService.getFullEpg.mock.lastCall?.[1]).toBe(202);
-        expect(fallbackService.getProgramsForChannel).toHaveBeenCalledWith(
-            'rtl.de'
-        );
     });
 
     it('returns empty when Xtream is empty and epg_channel_id is missing', async () => {

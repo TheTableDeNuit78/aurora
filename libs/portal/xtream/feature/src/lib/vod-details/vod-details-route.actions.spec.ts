@@ -5,8 +5,6 @@ import {
     output,
     signal,
     ChangeDetectionStrategy,
-    afterEveryRender,
-    Injector,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -17,7 +15,6 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     PORTAL_PLAYBACK_POSITIONS,
 } from '@iptvnator/portal/shared/util';
-import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     CrossPortalSimilarService,
@@ -33,11 +30,7 @@ import {
     XtreamVodDetails,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
-import {
-    CastCrewRowComponent,
-    TrailerDialogService,
-    VOD_SOURCE_AHEAD,
-} from '@iptvnator/ui/components';
+import { CastCrewRowComponent } from '@iptvnator/ui/components';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
@@ -73,9 +66,7 @@ class StubPortalInlinePlayerComponent {
     readonly sourcePinRequested = output<string>();
     readonly sourceCheckRequested = output<string>();
     readonly playbackFailed = output<unknown>();
-    readonly hearTime = input<
-        ((event: { currentTime: number; duration: number }) => void) | null
-    >(null);
+    readonly timeUpdate = output<unknown>();
     readonly closed = output<void>();
     readonly backClicked = output<void>();
     readonly streamUrlCopied = output<void>();
@@ -273,7 +264,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         vodCategories,
                         vodStreamsPlaylistId,
                         vodCategoriesPlaylistId,
-                        selectionResets: signal(0),
                         fetchVodDetailsWithMetadata: jest.fn(),
                         cancelDetailsRequest: jest.fn(),
                         checkFavoriteStatus: jest.fn(),
@@ -308,8 +298,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                         }),
                         revealFile,
                         playDownload,
-                        // Idea 130: a format the app does not read.
-                        openDownloadHere: async () => ({ success: false }),
                     },
                 },
                 {
@@ -367,7 +355,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     afterEach(() => {
         window.history.replaceState({}, '', window.location.href);
         fixture?.destroy();
-        localStorage.clear();
     });
     it('ignores catalog data owned by another playlist', () => {
         currentPlaylist.set({
@@ -479,78 +466,11 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(
             host.querySelector('app-portal-detail-shell')?.classList
         ).toContain('shell-host--watch');
-
-        // 5-FILM-TEMPS-REVERIFIE-LA-FICHE-F1: the sheet hears each second of
-        // its film, and is not checked for it.
-        const hears = jest.spyOn(
-            fixture.componentInstance['msUi'],
-            'handleInlineTimeUpdate'
-        );
-        const plays = async (currentTime: number) => {
-            inlinePlayer.hearTime()?.({ currentTime, duration: 5_400 });
-            await new Promise((resolve) => setTimeout(resolve, 30));
-        };
-        await plays(8);
-        let checks = 0;
-        afterEveryRender(() => checks++, {
-            injector: TestBed.inject(Injector),
-        });
-        // The counter asks for a first check itself.
-        await plays(9);
-        checks = 0;
-        await plays(10);
-        expect(hears).toHaveBeenCalledTimes(3);
-        expect(checks).toBe(0);
-    });
-    // 5-BANDE-ANNONCE-DES-LE-SURVOL-F3 (24 Dec 2026).
-    it('makes the trailer ready once the pointer rests on its button', async () => {
-        const item = richItem();
-        selectedItem.set({
-            ...item,
-            info: {
-                ...item.info,
-                name: 'Le Prénom',
-                youtube_trailer: 'dQw4w9WgXcQ',
-            },
-        } as unknown as XtreamVodDetails);
-        fixture.detectChanges();
-        const prepare = jest
-            .spyOn(TestBed.inject(TrailerDialogService), 'prepare')
-            .mockImplementation();
-        const button = (fixture.nativeElement as HTMLElement)
-            .querySelector('[data-testid="vod-trailer"]')
-            ?.closest('app-detail-action-button') as HTMLElement;
-        const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
-        const press = () =>
-            button.dispatchEvent(
-                Object.assign(new Event('pointerdown'), {
-                    button: 0,
-                    isPrimary: true,
-                    pointerType: 'mouse',
-                })
-            );
-        // Pressed at once: the modal's own player starts by itself.
-        button.dispatchEvent(new Event('pointerenter'));
-        press();
-        await rest();
-        expect(prepare).not.toHaveBeenCalled();
-        button.dispatchEvent(new Event('pointerleave'));
-
-        button.dispatchEvent(new Event('pointerenter'));
-        expect(prepare).not.toHaveBeenCalled();
-        await rest();
-        press();
-        expect(prepare).toHaveBeenCalledTimes(1);
-        expect(prepare).toHaveBeenCalledWith({
-            embedUrl: expect.stringContaining('dQw4w9WgXcQ'),
-            title: 'Le Prénom',
-        });
     });
     // The old sheet's row (fiche-film.md « La rangée des boutons »): Lire ·
     // Télécharger · ☆ · ⋯ — IPTVnator's « watched » toggle kept before ⋯.
-    // « Télécharger » is a text button; the favourite is the old star, his
-    // lists right after it (idea 122).
-    it('orders the row as the old sheet: Play, Download, star, lists, watched, more', () => {
+    // « Télécharger » is a text button; the favourite is the old star.
+    it('orders the row as the old sheet: Play, Download, star, watched, more', () => {
         selectedItem.set(sparseItem());
         downloadsAvailable.set(true);
         fixture.detectChanges();
@@ -562,7 +482,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             'vod-primary-action',
             'vod-download-start',
             'vod-favorite-toggle',
-            'vod-lists',
             'vod-watched-toggle',
             'vod-more-menu',
         ]);
@@ -570,20 +489,9 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             '[data-testid="vod-download-start"]'
         );
         expect(download?.classList).toContain('play-btn--secondary');
-        const label = () =>
-            host
-                .querySelector(
-                    '[data-testid="vod-download-start"] .play-btn__label'
-                )
-                ?.textContent?.trim();
-        expect(label()).toBe('DOWNLOADS.DOWNLOAD');
-        // Idea 133: its size too, when the provider scanned the file.
-        selectedItem.set({
-            ...sparseItem(),
-            info: { bitrate: 6251, duration: '02:09:04' },
-        } as unknown as XtreamVodDetails);
-        fixture.detectChanges();
-        expect(label()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
+        expect(
+            download?.querySelector('.play-btn__label')?.textContent?.trim()
+        ).toBeTruthy();
         expect(
             host
                 .querySelector('[data-testid="vod-favorite-toggle"] mat-icon')
@@ -607,63 +515,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
                 ?.getAttribute('data-mat-icon-name')
         ).toBe('star');
     });
-
-    // Idea 122 (Hugo, 22 Dec 2026): « un bouton marque-page sur l'affiche et
-    // la fiche ». Kept by the name and the poster of its card in Films.
-    it.each([
-        [
-            'its card in Films',
-            [{ stream_id: 650020, name: 'Card', stream_icon: 'card.jpg' }],
-            { name: 'Card', poster: 'card.jpg' },
-        ],
-        [
-            'the sheet, its list not loaded',
-            [],
-            {
-                name: 'Catalog movie',
-                poster: 'https://example.com/catalog-poster.jpg',
-            },
-        ],
-    ])(
-        'puts the film in « À voir plus tard » at the click of « Liste », named by %s',
-        (_from, rows, kept) => {
-            vodStreams.set(rows);
-            selectedItem.set(sparseItem());
-            fixture.detectChanges();
-            const button = () =>
-                (
-                    fixture.nativeElement as HTMLElement
-                ).querySelector<HTMLButtonElement>('[data-testid="vod-lists"]');
-            const icon = () =>
-                button()
-                    ?.querySelector('mat-icon')
-                    ?.getAttribute('data-mat-icon-name');
-            expect(button()?.getAttribute('aria-pressed')).toBe('false');
-            expect(icon()).toBe('bookmark_border');
-
-            button()?.click();
-            fixture.detectChanges();
-
-            expect(button()?.getAttribute('aria-pressed')).toBe('true');
-            expect(icon()).toBe('bookmark');
-            expect(TestBed.inject(TitleListsService).lists()).toEqual([
-                expect.objectContaining({
-                    id: 'later',
-                    titles: [
-                        {
-                            account: 'playlist-1',
-                            type: 'movie',
-                            id: '650020',
-                            at: expect.any(Number),
-                            ...kept,
-                        },
-                    ],
-                }),
-            ]);
-            // His favourites are another thing.
-            expect(toggleFavorite).not.toHaveBeenCalled();
-        }
-    );
 
     it('puts « Titres similaires » right under the head, before cast and crew, as on the old sheet', () => {
         selectedItem.set(richItem());
@@ -694,43 +545,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
         expect(askPersonAhead.mock.calls).toEqual([[77]]);
     });
 
-    // 5-FICHES-AUTRE-VERSION-AVANT-LE-CLIC-F4: the rows of the versions, and
-    // the button that would start a pinned one.
-    it.each([
-        ['vod-primary-action', false],
-        ['vod-play-provider', true],
-    ])(
-        'asks the version « %s » would start before its click (downloaded: %s)',
-        (testId, downloaded) => {
-            selectedItem.set(sparseItem());
-            downloadsAvailable.set(true);
-            isDownloaded.mockReturnValue(downloaded);
-            const { multiSource } = fixture.componentInstance;
-            const ask = jest
-                .spyOn(multiSource, 'askPinnedAhead')
-                .mockReturnValue(undefined);
-            fixture.detectChanges();
-            expect(fixture.debugElement.injector.get(VOD_SOURCE_AHEAD)).toBe(
-                multiSource
-            );
-
-            const press = (id: string) =>
-                (fixture.nativeElement as HTMLElement)
-                    .querySelector(`[data-testid="${id}"]`)
-                    ?.dispatchEvent(
-                        Object.assign(
-                            new Event('pointerdown', { bubbles: true }),
-                            { button: 0, isPrimary: true }
-                        )
-                    );
-            // A downloaded film plays its file: its main button asks nothing.
-            if (downloaded) press('vod-primary-action');
-            expect(ask).not.toHaveBeenCalled();
-            press(testId);
-            expect(ask).toHaveBeenCalledTimes(1);
-        }
-    );
-
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the inline player
     // gets the summary and the year the sheet reads, for its pause screen.
     it('hands the inline player the summary and the year of the film', async () => {
@@ -751,9 +565,6 @@ describe('VodDetailsRouteComponent fallback actions', () => {
     it('binds the detail heart to the displayed metadata identity', async () => {
         const item = richItem();
         if (item.info && !Array.isArray(item.info)) item.info.tmdb_id = 200;
-        // DEFAUT-ETOILE-ANNEE: the list's name, never the detail's own.
-        const listTitle = 'FR - Metadata movie (2025)';
-        if (item.movie_data) item.movie_data.name = listTitle;
         selectedItem.set(item);
         fixture.detectChanges();
         await fixture.whenStable();
@@ -766,16 +577,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             'playlist-1',
             'movie',
             undefined,
-            { tmdbId: 200, releaseYear: 2025, listTitle }
-        );
-        const store = TestBed.inject(XtreamStore) as unknown as {
-            checkFavoriteStatus: jest.Mock;
-        };
-        expect(store.checkFavoriteStatus).toHaveBeenLastCalledWith(
-            650020,
-            'playlist-1',
-            'movie',
-            { tmdbId: 200, releaseYear: 2025, listTitle }
+            expect.objectContaining({ tmdbId: 200, releaseYear: 2025 })
         );
     });
 

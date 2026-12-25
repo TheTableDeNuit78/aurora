@@ -8,7 +8,6 @@ import {
     announceContentLanguageChange,
 } from '@iptvnator/services';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { ActorPagePlaces } from '@iptvnator/ui/shared-portals';
 import { StalkerActorRouteComponent } from './stalker-actor-route.component';
 
 const person = {
@@ -46,10 +45,7 @@ const settle = async () => {
 describe('StalkerActorRouteComponent', () => {
     let matchTitles: jest.Mock;
 
-    function create(
-        details: object = person,
-        back: object | null = null
-    ): StalkerActorRouteComponent {
+    function create(details: object = person): StalkerActorRouteComponent {
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -60,7 +56,6 @@ describe('StalkerActorRouteComponent', () => {
                     },
                 },
                 { provide: Router, useValue: { navigate: jest.fn() } },
-                { provide: ActorPagePlaces, useValue: { back } },
                 {
                     provide: WorkspaceBackNavigationService,
                     useValue: { back: jest.fn() },
@@ -91,10 +86,10 @@ describe('StalkerActorRouteComponent', () => {
 
     // Hugo, 17 Nov 2026 at 20:28-20:30: a film the library holds only in
     // German shown « dans votre bibliothèque », and the change shows at once.
-    // Opened by a Back that left it on « Tous les comptes »
-    // (5-ACTEUR-RETOUR-EN-HAUT-F4), it is there without a click.
-    it('reads the library matches again when "French content only" changes, a Back’s « Tous les comptes » included', async () => {
-        const page = create(person, { scope: 'global' });
+    it('reads the library matches again when "French content only" changes', async () => {
+        const page = create();
+        await settle();
+        page.onScopeChanged('global');
         await settle();
         expect(page.items()[0].available).toBe(true);
 

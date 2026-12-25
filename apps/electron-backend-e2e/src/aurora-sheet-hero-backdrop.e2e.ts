@@ -738,12 +738,9 @@ async function serveTmdbTwin(page: Page): Promise<string[]> {
     return asked;
 }
 
-/**
- * C160 b: the sheet shows TMDB's copy of the dead poster, arrived — at the
- * size of the cards, whose picture is already there (5-AFFICHES-TAILLE-CARTE-PC-F8).
- */
+/** C160 b: the sheet shows TMDB's copy of the dead poster, arrived. */
 async function expectTmdbTwinShown(page: Page, asked: string[], file: string) {
-    const twin = `https://image.tmdb.org/t/p/w342/${file}`;
+    const twin = `https://image.tmdb.org/t/p/w500/${file}`;
     const stand = page.locator('app-content-hero .poster .poster__image');
     await expect(stand).toHaveAttribute('src', twin);
     await expect(stand).toHaveClass(/poster__image--shown/);

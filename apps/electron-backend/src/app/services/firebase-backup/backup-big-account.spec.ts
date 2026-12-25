@@ -156,7 +156,7 @@ const send = () =>
         deviceId: 'pc-1',
         readMarks: outbox.readMarks,
         readItem: outbox.readItem,
-        clearMarks: (marks) => marks.forEach(outbox.clearMark),
+        clearMark: outbox.clearMark,
     });
 
 async function restored(): Promise<RemoteBackupItem[]> {

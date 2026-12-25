@@ -266,10 +266,10 @@ describe('UnifiedHistoryDaysComponent', () => {
 
         expect(picture()?.getAttribute('src')).toBe(own);
         expect(await breakPicture()).toBe(
-            `https://image.tmdb.org/t/p/w342/${file}`
+            `https://image.tmdb.org/t/p/w500/${file}`
         );
         expect(await breakPicture()).toBe(
-            'https://image.tmdb.org/t/p/w342/named.jpg'
+            'https://image.tmdb.org/t/p/w500/named.jpg'
         );
         expect(await breakPicture()).toBeUndefined();
         expect(poster.textContent?.trim()).toBe('AE');
@@ -501,7 +501,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
             positionsByAccount[playlistId] ?? []
     );
     const askSheet = jest.fn();
-    const known = jest.fn();
 
     const ALIEN = row('Alien', 'movie', at(50), { xtreamId: 1 });
     const DARK = row('Dark', 'series', at(40), { xtreamId: 900 });
@@ -529,10 +528,7 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
         await configureBed([
             {
                 provide: PORTAL_PLAYBACK_POSITIONS,
-                useValue: {
-                    getAllPlaybackPositions: read,
-                    knownPlaybackPositions: known,
-                },
+                useValue: { getAllPlaybackPositions: read },
             },
             {
                 provide: PORTAL_SHEET_PREFETCH,
@@ -540,7 +536,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
             },
         ]);
         askSheet.mockReset();
-        known.mockReset();
     });
 
     /** Lets the positions' read end and the page draw what it brought. */
@@ -570,10 +565,7 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
     }
 
     it('draws the started titles as cards: title, bar, what is left, « Reprendre → »', async () => {
-        const masked = row(MASKED, 'movie', at(50), {
-            xtreamId: 1,
-            posterUrl: 'masked.jpg',
-        });
+        const masked = row(MASKED, 'movie', at(50), { xtreamId: 1 });
         setCardTitleTranslator((raw) => FRENCH_NAMES.get(raw));
         const host = await render({
             items: [masked, DARK, TF1, BLADE],
@@ -610,56 +602,6 @@ describe('UnifiedHistoryDaysComponent — « Reprendre »', () => {
         expect(card?.type).toBe('button');
         // The provider's whole name on hover, as in the old app.
         expect(card?.getAttribute('title')).toBe(MASKED);
-
-        // Series 5: a picture that comes, the card's or its row's, shows
-        // itself and has nothing on the page checked again.
-        const pictures = [
-            ...host.querySelectorAll<HTMLImageElement>('.hist-poster img'),
-        ];
-        await fixture.whenStable();
-        const checked = jest.spyOn(fixture.componentInstance, 'picture');
-        pictures.forEach((img) => img.dispatchEvent(new Event('load')));
-        await fixture.whenStable();
-        expect(pictures.map((img) => img.className)).toEqual([
-            'shown',
-            'shown',
-        ]);
-        expect(checked).not.toHaveBeenCalled();
-        // The spy sees a check when one is owed: a break needs it.
-        pictures[0].dispatchEvent(new Event('error'));
-        fixture.detectChanges();
-        expect(checked).toHaveBeenCalled();
-    });
-
-    it('opens on the cards and bars already known, then the storage has the last word', async () => {
-        const stored = positionsByAccount['p1'];
-        known.mockReturnValue(stored);
-        let answer: (rows: PlaybackPositionData[]) => void = () => undefined;
-        read.mockReturnValue(
-            new Promise((resolve) => {
-                answer = resolve;
-            })
-        );
-        fixture = TestBed.createComponent(UnifiedHistoryDaysComponent);
-        fixture.componentRef.setInput('items', [ALIEN, DARK]);
-        const host = fixture.nativeElement as HTMLElement;
-
-        // The first image, the storage not heard yet: nothing moves after.
-        fixture.detectChanges();
-        expect(known).toHaveBeenCalledWith('p1');
-        expect(texts(host, '.hist-resume__name')).toEqual(['Alien', 'Dark']);
-        expect(host.querySelectorAll('.hist-progress').length).toBe(2);
-
-        // Alien was finished elsewhere since: the storage says so.
-        answer([vod(1, 7000, 7200), ...stored.slice(1)]);
-        await settle();
-        expect(texts(host, '.hist-resume__name')).toEqual(['Dark']);
-        expect(host.querySelectorAll('.hist-progress').length).toBe(1);
-
-        // A failed read leaves what was known.
-        read.mockRejectedValue(new Error('base fermée'));
-        const failed = await render({ items: [ALIEN, DARK] });
-        expect(texts(failed, '.hist-resume__name')).toEqual(['Alien', 'Dark']);
     });
 
     it('shows four cards at most, the newest', async () => {

@@ -31,12 +31,10 @@ import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     GridListComponent,
-    InfiniteScrollDirective,
     LivePageHeaderComponent,
 } from '@iptvnator/portal/shared/ui';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
@@ -104,9 +102,6 @@ describe('LiveStreamLayoutComponent', () => {
         setLiveSortMode: jest.fn(),
         // C63 A: the whole account, for the header.
         liveRootContent: jest.fn((): unknown[] => []),
-        liveVersionRows: (): unknown[] =>
-            xtreamStore.selectItemsFromSelectedCategory(),
-        liveLines: jest.fn(() => eachRowItsLine()),
     };
 
     let routerEvents: Subject<unknown>;
@@ -183,7 +178,6 @@ describe('LiveStreamLayoutComponent', () => {
                     useValue: {
                         holds: () => true,
                         confirmStart: async () => true,
-                        askChannelAhead: () => false,
                     },
                 },
                 {
@@ -485,14 +479,6 @@ describe('LiveStreamLayoutComponent', () => {
         expect(grid.componentInstance.type()).toBe('live');
         // The old Aurora's live tiles (T12 D1).
         expect(grid.componentInstance.auroraTiles()).toBe(true);
-        // What the window holds first, no next page asked for meanwhile
-        // (5-DIRECT-F5).
-        expect(grid.componentInstance.firstScreenFirst()).toBe(true);
-        const scroll = grid.injector.get(InfiniteScrollDirective);
-        expect(scroll.infiniteAppending()).toBe(false);
-        grid.componentInstance.filling.set(true);
-        fixture.detectChanges();
-        expect(scroll.infiniteAppending()).toBe(true);
         // The old Direct header (T12 D2) counts the whole list, as IPTVnator's
         // « N éléments » did (3), not the grid's first window (2).
         expect(
@@ -599,113 +585,6 @@ describe('LiveStreamLayoutComponent', () => {
         ).not.toBeNull();
         expect(root.querySelector('app-web-player-view')).toBe(player);
         expect(component.activePlayback()).toBe(playback);
-    });
-
-    // DEFAUT-CHAINE-PAS-SURLIGNEE-APRES-AGRANDIR (24 Dec 2026): the page the
-    // mini-player keeps aside, out of the document, while Films empties the
-    // selection both share; « Agrandir » brings the very same page back.
-    it('comes back from Films on the channel playing, in the category and at the tiles it was left at', () => {
-        const channel = { ...sampleChannel, category_id: '1' };
-        const next = { ...channel, xtream_id: 102, name: 'Channel 102' };
-        xtreamStore.setSelectedItem.mockImplementation((item: unknown) =>
-            selectedItem.set(item)
-        );
-        xtreamStore.setSelectedCategory.mockImplementation(
-            (id: number | null) => selectedCategoryId.set(id)
-        );
-        // The phone's tiles, further down than the store starts a list at
-        // (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR).
-        const tiles = [101, 102, 103].map((id) => ({
-            ...channel,
-            xtream_id: id,
-        }));
-        xtreamStore.loadMoreContent.mockImplementation(() =>
-            paginatedContent.update((now) => tiles.slice(0, now.length + 1))
-        );
-        const toTop = jest.spyOn(
-            component as unknown as { scrollLiveTilesToTop(): void },
-            'scrollLiveTilesToTop'
-        );
-        const page: HTMLElement = fixture.nativeElement;
-        const place = page.parentElement;
-        const arrive = (url: string) => {
-            routerEvents.next(new NavigationEnd(1, url, url));
-            fixture.detectChanges();
-        };
-        const leaveForFilms = () => {
-            page.remove();
-            selectedItem.set(null);
-            selectedCategoryId.set(null);
-            fixture.detectChanges();
-            selectedContentType.set('vod');
-            selectedCategoryId.set(44);
-            paginatedContent.set([{ xtream_id: 900, name: 'A film' }]);
-            hasMoreContent.set(true);
-            selectedTypeContentLoading.set(true);
-            arrive('/workspace/xtreams/playlist-1/vod');
-            expect(component.liveRootItems()).toEqual(tiles);
-            expect(component.liveRootHasMore()).toBe(false);
-            expect(component.isSelectedTypeContentLoading()).toBe(false);
-        };
-        const enlarge = () => {
-            place?.append(page);
-            arrive('/workspace/xtreams/playlist-1/live');
-            // The route's session, after the router: Direct, no category.
-            selectedContentType.set('live');
-            selectedCategoryId.set(null);
-            paginatedContent.set(tiles.slice(0, 1));
-            selectedTypeContentLoading.set(false);
-            fixture.detectChanges();
-        };
-        try {
-            paginatedContent.set(tiles);
-            liveStreams.set([channel, next]);
-            selectedCategoryId.set(1);
-            selectedItem.set(channel);
-            component.playLive(channel, true, [channel, next]);
-            fixture.detectChanges();
-            xtreamStore.setSelectedItem.mockClear();
-            xtreamStore.setSelectedCategory.mockClear();
-
-            // Aside, it leaves Films its own film and category.
-            leaveForFilms();
-            expect(xtreamStore.setSelectedItem).not.toHaveBeenCalled();
-            expect(xtreamStore.setSelectedCategory).not.toHaveBeenCalled();
-
-            enlarge();
-            // The list's row (`selectedItem`), its category, the guide's
-            // replays and the next channel: all on the channel playing.
-            expect(selectedItem()).toEqual(channel);
-            expect(selectedCategoryId()).toBe(1);
-            expect(component.controlledArchiveDays()).toBe(3);
-            expect(component.canZap()).toBe(true);
-            expect(component.liveRootItems()).toEqual(tiles);
-
-            // « Tous les éléments », chosen in Direct, stays his choice, on
-            // the spot and through the next detour.
-            selectedCategoryId.set(null);
-            fixture.detectChanges();
-            expect(selectedCategoryId()).toBeNull();
-            toTop.mockClear();
-            leaveForFilms();
-            enlarge();
-            expect(selectedCategoryId()).toBeNull();
-            expect(selectedItem()).toEqual(channel);
-            expect(component.liveRootItems()).toEqual(tiles);
-            expect(toTop).not.toHaveBeenCalled();
-
-            // Stopped: nothing to put back.
-            component['stopInlinePlayback']();
-            paginatedContent.set(tiles);
-            fixture.detectChanges();
-            leaveForFilms();
-            enlarge();
-            expect(selectedItem()).toBeNull();
-        } finally {
-            xtreamStore.setSelectedItem.mockReset();
-            xtreamStore.setSelectedCategory.mockReset();
-            xtreamStore.loadMoreContent.mockReset();
-        }
     });
 
     it('shows embedded playback after selecting a channel from live root search results', () => {

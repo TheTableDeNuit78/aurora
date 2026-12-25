@@ -2,34 +2,26 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    collectionEpgKey,
-    UnifiedCollectionItem,
-} from '@iptvnator/portal/shared/util';
+import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     StreamResolverService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
-import { buildLiveItem, buildProgram } from './unified-live-tab.spec-data';
 
 /**
- * Focused spec for the `channelsForList` row mapping and for what each row
- * says is on now — kept separate from the main layout spec, which sits at the
- * max-lines test budget.
+ * Focused spec for the `channelsForList` row mapping — kept separate from
+ * the main layout spec, which sits at the max-lines test budget.
  */
 describe('UnifiedLiveTabComponent channelsForList', () => {
     let fixture: ComponentFixture<UnifiedLiveTabComponent>;
-    const epgOffsetMinutes = signal(0);
-    const loadEpgForItems = jest.fn();
-    const runtime = { supportsEpg: false, supportsProviderEpg: false };
 
     beforeEach(async () => {
-        epgOffsetMinutes.set(0);
-        loadEpgForItems.mockReset().mockResolvedValue(new Map());
-        runtime.supportsProviderEpg = false;
         await TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot(), UnifiedLiveTabComponent],
             providers: [
@@ -37,21 +29,26 @@ describe('UnifiedLiveTabComponent channelsForList', () => {
                     provide: StreamResolverService,
                     useValue: {
                         resolveLiveDetail: jest.fn(),
-                        loadEpgForItems,
+                        loadEpgForItems: jest
+                            .fn()
+                            .mockResolvedValue(new Map()),
                     },
                 },
                 {
                     provide: UnifiedRecentDataService,
                     useValue: { recordLivePlayback: jest.fn() },
                 },
-                { provide: RuntimeCapabilitiesService, useValue: runtime },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: { supportsEpg: false },
+                },
                 {
                     provide: SettingsStore,
                     useValue: {
                         player: signal(VideoPlayer.Html5Player),
                         stripCountryPrefix: signal(false),
                         resolvedEpgViewMode: signal('timeline'),
-                        resolvedEpgOffsetMinutes: epgOffsetMinutes,
+                        resolvedEpgOffsetMinutes: signal(0),
                     },
                 },
                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
@@ -146,42 +143,5 @@ describe('UnifiedLiveTabComponent channelsForList', () => {
         expect(
             component.fullscreenPanelChannels().map((row) => row.uid)
         ).toEqual([video.uid, radio.uid]);
-    });
-
-    // 5-FAVORIS-EMISSION-FINIE-RESTE-F8: it stayed until the page was left.
-    it('shows what follows on a row as its programme ends', async () => {
-        const ending = buildProgram('Ending');
-        const following = {
-            ...buildProgram('Following'),
-            start: ending.stop,
-            stop: '2026-03-26T13:00:00.000Z',
-        };
-        const item = buildLiveItem('xtream');
-        const key = collectionEpgKey(item) as string;
-        loadEpgForItems
-            .mockResolvedValueOnce(new Map([[key, ending]]))
-            .mockResolvedValueOnce(new Map([[key, following]]));
-        runtime.supportsProviderEpg = true;
-        // Shown an hour later: it ends an hour after the time the guide says.
-        epgOffsetMinutes.set(60);
-        jest.useFakeTimers({
-            now: Date.parse(ending.stop) + 60 * 60_000 - 42_000,
-        });
-        try {
-            fixture.destroy();
-            fixture = TestBed.createComponent(UnifiedLiveTabComponent);
-            fixture.componentRef.setInput('items', [item]);
-            fixture.componentRef.setInput('mode', 'favorites');
-            const titleAfter = async (ms: number) => {
-                fixture.detectChanges();
-                await jest.advanceTimersByTimeAsync(ms);
-                return fixture.componentInstance.epgMap().get(key)?.title;
-            };
-
-            expect(await titleAfter(41_000)).toBe('Ending');
-            expect(await titleAfter(1_000)).toBe('Following');
-        } finally {
-            jest.useRealTimers();
-        }
     });
 });

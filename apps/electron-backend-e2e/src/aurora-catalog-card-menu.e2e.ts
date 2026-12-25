@@ -196,7 +196,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                     );
                 await cards.first().click({ button: 'right' });
                 await expect(row('hide')).toBeVisible();
-                await expect(rows).toHaveCount(7);
+                await expect(rows).toHaveCount(6);
                 // The picture once it has finished coming in.
                 await expect(panel).toHaveCSS('opacity', '1');
                 await expect(panel).toHaveCSS('transform', 'none');
@@ -319,7 +319,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                         };
                     })
                 );
-                expect(looks).toHaveLength(7);
+                expect(looks).toHaveLength(6);
                 for (const look of looks) {
                     expect(look).toEqual({
                         display: 'flex center',
@@ -335,7 +335,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                 // Opened by the mouse, nothing is lit, though the first row
                 // still has the focus for the keyboard.
                 await expect(row('open')).toBeFocused();
-                await expect.poll(backgrounds).toEqual(Array(7).fill(NONE));
+                await expect.poll(backgrounds).toEqual(Array(6).fill(NONE));
                 // The keyboard lights the row it reaches.
                 await page.keyboard.press('ArrowDown');
                 await expect(row('favorite')).toBeFocused();
@@ -355,8 +355,8 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                     NONE
                 );
 
-                // Gone at once, as the old menu: its leaving takes no time,
-                // not Material's 100ms fade after 25ms (styles.scss).
+                // Gone at once, as the old menu: its leaving takes 1ms, not
+                // Material's 100ms fade after 25ms.
                 await page.evaluate(() => {
                     const el = document.querySelector(
                         '.catalog-card-menu-panel'
@@ -397,7 +397,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                                 }
                             ).leaving
                     )
-                ).toEqual(['_mat-menu-exit', '0s', '0s']);
+                ).toEqual(['_mat-menu-exit', '0.001s', '0s']);
                 await expect(rows).toHaveCount(0);
 
                 // « Refine » left (C170 a): its sort and watch status are the
@@ -479,7 +479,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                         },
                         [x, y]
                     );
-                    await expect(rows).toHaveCount(7);
+                    await expect(rows).toHaveCount(6);
                     await expect(panel).toHaveCSS('opacity', '1');
                     const place = await page.evaluate(() => {
                         const host = window as Watched;
@@ -509,7 +509,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                     corner: [1560, 860],
                     // Where the menu just fits: Material keeps it at the pointer.
                     justRight: [1385, 400],
-                    justBottom: [700, 640],
+                    justBottom: [700, 675],
                 } as const;
                 const places: Record<string, Place> = {};
                 for (const [name, [x, y]] of Object.entries(pointers)) {
@@ -554,21 +554,18 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
                         ]);
                     }
                 }
-                // Its rows still fit as the old six did (200 × 223, C80 B),
-                // one more since his lists (idea 122): 35.5px.
+                // Its six rows still fit as they did: 200 × 223 (C80 B).
                 expect([
                     places['corner'].width,
                     places['corner'].height,
-                ]).toEqual([200, 258.5]);
+                ]).toEqual([200, 223]);
             });
 
             const card = cards.first();
-            // The name written under its poster: the toasts below say it.
-            const name = (await card.locator('.title').innerText()).trim();
+            const name = (await card.getAttribute('title')) ?? '';
             expect(name).not.toBe('');
 
-            // The old menu: its six rows, its order, its words, its icons;
-            // his lists (idea 122) come after the star.
+            // The old menu: its six rows, its order, its words, its icons.
             await card.click({ button: 'right' });
             await expect(row('hide')).toBeVisible();
             expect(
@@ -586,7 +583,6 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
             ).toEqual([
                 ['catalog-card-open', 'Open details', 'chevron_right'],
                 ['catalog-card-favorite', 'Add to favorites', 'star_border'],
-                ['catalog-card-lists', 'Add to a list', 'bookmark_border'],
                 ['catalog-card-watched', 'Mark as watched', 'check'],
                 ['catalog-card-copy-link', 'Copy stream link', 'open_in_new'],
                 ['catalog-card-download', 'Download', 'download'],
@@ -594,7 +590,7 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
             ]);
             // C82 C: each icon is drawn by the registry (its lucide <svg>);
             // without it, it would stay empty, silently.
-            await expect(rows.locator('mat-icon svg')).toHaveCount(7);
+            await expect(rows.locator('mat-icon svg')).toHaveCount(6);
             // The picture once the menu has finished opening (130 ms, C80 B).
             const panel = page.locator('.mat-mdc-menu-panel');
             await expect(panel).not.toHaveClass(/mat-menu-panel-animating/);
@@ -632,8 +628,8 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
             await row('favorite').click();
             await expect(star).toHaveAttribute('aria-pressed', 'false');
 
-            // « Marquer comme vu »: the film page's toggle, the card's name
-            // in the toast, its « Vu » badge; then back again.
+            // « Marquer comme vu »: the film page's toggle, its name in the
+            // toast, the card's « Vu » badge; then back again.
             const seen = cards.first().getByTestId('grid-card-seen');
             await expect(seen).toHaveCount(0);
             await menuOn();
@@ -706,7 +702,6 @@ test.describe('Aurora: the old card menu on Films (C75 A), its look (C80 B) and 
             ).toEqual([
                 'catalog-card-open',
                 'catalog-card-favorite',
-                'catalog-card-lists',
                 'catalog-card-hide',
             ]);
         } finally {

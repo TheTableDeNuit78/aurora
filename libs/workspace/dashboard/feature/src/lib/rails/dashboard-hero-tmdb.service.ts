@@ -58,20 +58,6 @@ export class DashboardHeroTmdbService {
         string,
         Promise<DashboardHeroTmdbExtras | null>
     >();
-    private readonly answered = new Map<
-        string,
-        DashboardHeroTmdbExtras | null
-    >();
-    /** Asked before the click, with no answer: the click asks again. */
-    private readonly silentAhead = new Set<string>();
-
-    /**
-     * What TMDB answered in this session, by `keyFor`: a showcase opened
-     * again starts from it, with nothing to wait for.
-     */
-    get answers(): ReadonlyMap<string, DashboardHeroTmdbExtras | null> {
-        return this.answered;
-    }
 
     /** Reactive when read inside a computed (settings signal underneath) */
     isEnabled(): boolean {
@@ -103,36 +89,9 @@ export class DashboardHeroTmdbService {
             return cached;
         }
 
-        const pending = this.loadExtras(attempts).then((extras) => {
-            this.answered.set(key, extras);
-            return extras;
-        });
+        const pending = this.loadExtras(attempts);
         this.memo.set(key, pending);
         return pending;
-    }
-
-    /**
-     * The same, asked before a showcase is opened. « Nothing » is also what
-     * comes back with the line down: it is not kept as TMDB's answer, and is
-     * asked once only.
-     */
-    async getExtrasAhead(
-        item: DashboardHeroTmdbItem
-    ): Promise<DashboardHeroTmdbExtras | null> {
-        const key = this.keyFor(item);
-        if (this.memo.has(key) || !this.enrichment.isEnabled()) {
-            return this.getExtras(item);
-        }
-        if (this.silentAhead.has(key)) {
-            return null;
-        }
-        const extras = await this.getExtras(item);
-        if (!extras) {
-            this.silentAhead.add(key);
-            this.memo.delete(key);
-            this.answered.delete(key);
-        }
-        return extras;
     }
 
     private async loadExtras(

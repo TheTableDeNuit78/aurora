@@ -307,7 +307,6 @@ describe('UnifiedFavoritesDataService', () => {
                 poster_url: 'live.png',
                 tv_archive: 1,
                 tv_archive_duration: 7,
-                epg_channel_id: 'live-one.fr',
                 added_at: '2026-03-26T09:00:00.000Z',
                 position: 0,
             },
@@ -350,7 +349,6 @@ describe('UnifiedFavoritesDataService', () => {
                     // survive the global favorites mapping for catch-up.
                     tvArchive: 1,
                     tvArchiveDuration: 7,
-                    epgChannelId: 'live-one.fr',
                 }),
                 expect.objectContaining({
                     name: 'Movie One',
@@ -390,7 +388,6 @@ describe('UnifiedFavoritesDataService', () => {
                 type: 'movie',
                 poster_url: 'movie.png',
                 xtream_id: 202,
-                epg_channel_id: 'guide.fr',
                 added_at: '2026-05-21T12:00:00.000Z',
             },
         ]);
@@ -411,7 +408,6 @@ describe('UnifiedFavoritesDataService', () => {
                 name: 'Movie One',
                 playlistName: 'Xtream PWA',
                 posterUrl: 'movie.png',
-                epgChannelId: 'guide.fr',
             }),
         ]);
     });
@@ -912,11 +908,8 @@ describe('UnifiedFavoritesDataService', () => {
         const click = collection.toggleFavorite(item);
         answer([{ ...item, favoriteId: 5 }]);
         await click;
-        // Written at the click, the hearts still unread: a favorite saved
-        // already keeps its row (favorites-durable, « identity »).
-        expect(electronApi.dbAddFavorite).toHaveBeenCalledTimes(1);
+        expect(electronApi.dbAddFavorite).not.toHaveBeenCalled();
         expect(electronApi.dbRemoveFavorite).not.toHaveBeenCalled();
-        await collection.heartsRead();
         expect(collection.shownHearts()?.has(item.uid)).toBe(true);
 
         // The same list again: its hearts stay on screen while they are read.

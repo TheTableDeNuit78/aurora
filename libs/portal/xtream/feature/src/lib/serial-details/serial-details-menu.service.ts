@@ -16,12 +16,11 @@ import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
-import {
-    phoneSaysCopied,
-    type PlaybackPositionData,
-    type PlayerContentInfo,
-    type ResolvedPortalPlayback,
-    type XtreamCategory,
+import type {
+    PlaybackPositionData,
+    PlayerContentInfo,
+    ResolvedPortalPlayback,
+    XtreamCategory,
 } from '@iptvnator/shared/interfaces';
 import {
     buildSeasonWatchedAction,
@@ -215,7 +214,6 @@ export class SerialDetailsMenuService {
             // C262: the season's files on the disk (`?.`: fakes carry none).
             diskCount: download?.disk?.count() ?? 0,
             diskBusy: download?.disk?.running() ?? false,
-            ...download?.menuExtras?.(),
         });
     });
 
@@ -233,9 +231,6 @@ export class SerialDetailsMenuService {
                 return;
             case SERIES_MENU_ACTION.DownloadSeason:
                 await container?.downloadPresenter.enqueueSeason();
-                return;
-            case SERIES_MENU_ACTION.DownloadSeries:
-                await container?.downloadPresenter.series.start();
                 return;
             case SERIES_MENU_ACTION.SeasonRedownload:
             case SERIES_MENU_ACTION.SeasonRemoveFromDisk:
@@ -289,7 +284,7 @@ export class SerialDetailsMenuService {
         }
         try {
             await copyTextToClipboard(playback.streamUrl);
-            if (!phoneSaysCopied()) this.notify('PORTALS.STREAM_URL_COPIED');
+            this.notify('PORTALS.STREAM_URL_COPIED');
         } catch (error) {
             this.logger.warn('Copying the stream URL failed', error);
             this.notify('DOWNLOADS.URL_COPY_FAILED');

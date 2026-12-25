@@ -78,33 +78,22 @@ export async function startDownload(
     return result.id;
 }
 
-/**
- * Notes each file « Play offline » asks for (idea 130), then refuses it: no
- * player comes up over the rest of the scenario. A film really read from the
- * disk: `xtream-selection-preservation.e2e.ts`. A replay has no sheet, so no
- * player of ours: it still goes to the system's (`DOWNLOADS_PLAY_FILE`).
- */
 export async function installDownloadPlayCapture(
-    app: LaunchedElectronApp,
-    channel:
-        | 'DOWNLOADS_OPEN_FILE_HERE'
-        | 'DOWNLOADS_PLAY_FILE' = 'DOWNLOADS_OPEN_FILE_HERE'
+    app: LaunchedElectronApp
 ): Promise<void> {
-    await app.electronApp.evaluate(
-        ({ ipcMain }, { captureKey, channel }) => {
-            const globalRef = globalThis as typeof globalThis &
-                Record<string, string[] | undefined>;
-            globalRef[captureKey] = [];
-            ipcMain.removeHandler(channel);
-            ipcMain.handle(channel, async (_event, filePath: string) => {
+    await app.electronApp.evaluate(({ ipcMain }, captureKey) => {
+        const globalRef = globalThis as typeof globalThis &
+            Record<string, string[] | undefined>;
+        globalRef[captureKey] = [];
+        ipcMain.removeHandler('DOWNLOADS_PLAY_FILE');
+        ipcMain.handle(
+            'DOWNLOADS_PLAY_FILE',
+            async (_event, filePath: string) => {
                 globalRef[captureKey]?.push(filePath);
-                return channel === 'DOWNLOADS_PLAY_FILE'
-                    ? { success: true }
-                    : { error: 'Noted by the test', success: false };
-            });
-        },
-        { captureKey: downloadPlayCaptureKey, channel }
-    );
+                return { success: true };
+            }
+        );
+    }, downloadPlayCaptureKey);
 }
 
 export async function getDownloadPlayPaths(

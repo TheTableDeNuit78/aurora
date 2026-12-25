@@ -27,12 +27,6 @@ const soundTracks = {
     tracks: [{ language: 'fre', title: 'VFF' }],
     complete: false,
 };
-const programmeSearch = {
-    playlistId,
-    term: 'koh lanta',
-    nowMs: 1_766_520_000_000,
-    excludeHidden: true,
-};
 const epgUrls = ['https://example.com/guide.xml'];
 const trustOptions = {
     trustedPrivateNetworkEpgUrls: ['http://192.168.1.20/guide.xml'],
@@ -132,12 +126,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
-        method: 'dbGetAppPlaylist',
-        args: [playlistId, undefined, true],
-        channel: 'DB_GET_APP_PLAYLIST',
-        forwardedArgs: [playlistId, true],
-    },
-    {
         method: 'dbGetAppPlaylistFavoriteChannels',
         args: [playlistId],
         channel: 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
@@ -230,34 +218,16 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [playlistId],
     },
     {
-        method: 'dbGetCatalogRevision',
-        args: [],
-        channel: 'DB_GET_CATALOG_REVISION',
-        forwardedArgs: [],
-    },
-    {
         method: 'dbTitlesToldApartByCountry',
         args: [playlistId],
         channel: 'DB_TITLES_TOLD_APART_BY_COUNTRY',
         forwardedArgs: [playlistId],
     },
     {
-        method: 'dbSearchProgrammes',
-        args: [programmeSearch],
-        channel: 'DB_SEARCH_PROGRAMMES',
-        forwardedArgs: [programmeSearch],
-    },
-    {
         method: 'dbGetContent',
         args: [playlistId, 'movie'],
         channel: 'DB_GET_CONTENT',
         forwardedArgs: [playlistId, 'movie'],
-    },
-    {
-        method: 'dbGetContent',
-        args: [playlistId, 'movie', 'columns'],
-        channel: 'DB_GET_CONTENT',
-        forwardedArgs: [playlistId, 'movie', 'columns'],
     },
     {
         method: 'dbSaveContent',
@@ -295,9 +265,9 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSearchContent',
-        args: [playlistId, 'matrix', ['movie'], true, true],
+        args: [playlistId, 'matrix', ['movie'], true],
         channel: 'DB_SEARCH_CONTENT',
-        forwardedArgs: [playlistId, 'matrix', ['movie'], true, true],
+        forwardedArgs: [playlistId, 'matrix', ['movie'], true],
     },
     {
         method: 'dbGetGlobalRecentlyAdded',
@@ -400,12 +370,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [42, playlistId, 'movie', undefined, 8],
         channel: 'DB_GET_CONTENT_BY_XTREAM_ID',
         forwardedArgs: [42, playlistId, 'movie', undefined, 8],
-    },
-    {
-        method: 'dbGetContentByXtreamIds',
-        args: [[42, 7], playlistId, 'movie'],
-        channel: 'DB_GET_CONTENT_BY_XTREAM_IDS',
-        forwardedArgs: [[42, 7], playlistId, 'movie'],
     },
     {
         method: 'dbSetContentMetadataIfMissing',
@@ -593,12 +557,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         forwardedArgs: [soundTracks],
     },
     {
-        method: 'copyErrorReport',
-        args: [],
-        channel: 'ERROR_REPORT:COPY',
-        forwardedArgs: [],
-    },
-    {
         method: 'readSoundTracks',
         args: [],
         channel: 'SOUND_TRACKS_READ',
@@ -689,26 +647,6 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceRequest],
         channel: 'DB_FIND_TITLE_SOURCES',
         forwardedArgs: [vodSourceRequest],
-    },
-    {
-        method: 'dbPreviewAccountTakeover',
-        args: ['old-account', 'new-account'],
-        channel: 'DB_PREVIEW_ACCOUNT_TAKEOVER',
-        forwardedArgs: ['old-account', 'new-account'],
-    },
-    {
-        method: 'dbApplyAccountTakeover',
-        args: [
-            'old-account',
-            'new-account',
-            [{ type: 'movie', from: 11, to: 501 }],
-        ],
-        channel: 'DB_APPLY_ACCOUNT_TAKEOVER',
-        forwardedArgs: [
-            'old-account',
-            'new-account',
-            [{ type: 'movie', from: 11, to: 501 }],
-        ],
     },
     {
         method: 'dbGetVodSourcePin',

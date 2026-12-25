@@ -39,7 +39,6 @@ import {
     SeasonContainerPlaybackToggleRequest,
     SeasonContainerSeasonPlaybackToggleRequest,
     SeasonContainerSeriesPlaybackToggleRequest,
-    SheetPrefetchDirective,
     SimilarRailComponent,
     VodMoreMenuComponent,
 } from '@iptvnator/ui/components';
@@ -48,7 +47,6 @@ import {
     ResolvedPortalPlayback,
     TmdbEnrichedCastMember,
     XtreamSerieEpisode,
-    phoneSaysCopied,
     pickSeasonMarkedTitle,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -148,7 +146,6 @@ interface StalkerSeriesPlaybackRequestContext {
         MetaChipComponent,
         NextEpisodeLineComponent,
         PortalDetailShellComponent,
-        SheetPrefetchDirective,
         SimilarRailComponent,
         VodMoreMenuComponent,
         PortalInlinePlayerComponent,
@@ -1062,16 +1059,14 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         this.startingEpisodeId.set(null);
     }
 
-    /** A function of its own: the player's `hearTime` is handed it. */
-    readonly handleInlineTimeUpdate = (event: {
+    handleInlineTimeUpdate(event: {
         currentTime: number;
         duration: number;
-    }): void => {
+    }): void {
         this.positionWriter.handleTimeUpdate(event);
-    };
+    }
 
     showCopyNotification(): void {
-        if (phoneSaysCopied()) return;
         this.snackBar.open(
             this.translateService.instant('PORTALS.STREAM_URL_COPIED'),
             undefined,

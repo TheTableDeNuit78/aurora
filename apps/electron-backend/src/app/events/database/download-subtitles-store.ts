@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import * as schema from '../../database/schema';
-import { broadcastDownloadUpdate } from './download-broadcast';
 import {
     decodeDownloadSubtitles,
     encodeDownloadSubtitles,
@@ -34,9 +33,6 @@ export async function writeSubtitlesAfterFilm(
             .limit(1);
         const record = decodeDownloadSubtitles(row?.subtitles);
         if (!record.requested.length) return [];
-        // The film is complete: said before its subtitles, which may take
-        // `DOWNLOAD_SUBTITLES_BUDGET_MS` (5-TELECHARGEMENT-FINI-DIT-TARD-F8).
-        broadcastDownloadUpdate();
         const fresh = await writeDownloadSubtitles(
             filmPath,
             record.requested,

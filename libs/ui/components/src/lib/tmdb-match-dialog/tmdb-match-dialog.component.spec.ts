@@ -1,5 +1,4 @@
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
-import { Injector } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -13,7 +12,6 @@ import {
     type TmdbSearchResult,
 } from '@iptvnator/services';
 import { TmdbMatchDialogComponent } from './tmdb-match-dialog.component';
-import { askTmdbTitlesAhead, forgetTmdbTitles } from './tmdb-match-titles';
 import { forgetTmdbMakers } from './tmdb-match-makers';
 
 describe('TmdbMatchDialogComponent', () => {
@@ -123,7 +121,6 @@ describe('TmdbMatchDialogComponent', () => {
         fixture?.destroy();
         jest.useRealTimers();
         forgetTmdbMakers();
-        forgetTmdbTitles();
         (
             globalThis as { IntersectionObserver?: unknown }
         ).IntersectionObserver = realObserver;
@@ -158,11 +155,8 @@ describe('TmdbMatchDialogComponent', () => {
         row.click();
         view.detectChanges();
         expect(row.getAttribute('aria-pressed')).toBe('true');
-        // Asked as it is chosen, and checked again by « Save ».
-        expect(details.mock.calls).toEqual([['tv', result.id]]);
         await component.save();
-        expect(details).toHaveBeenCalledTimes(2);
-        expect(details).toHaveBeenLastCalledWith('tv', result.id);
+        expect(details).toHaveBeenCalledWith('tv', result.id);
         expect(save).toHaveBeenCalledWith(data.identity, {
             mode: 'manual',
             tmdbId: result.id,
@@ -201,11 +195,7 @@ describe('TmdbMatchDialogComponent', () => {
     });
 
     it('asks for two letters without saying what to do about no result', async () => {
-        search.mockResolvedValue([]);
         const view = await create();
-        expect(
-            view.nativeElement.querySelector('.match-empty').textContent
-        ).toContain('No titles found');
         view.componentInstance.setQuery('a');
         view.detectChanges();
         expect(
@@ -426,7 +416,6 @@ describe('TmdbMatchDialogComponent', () => {
         async (failure) => {
             const view = await create();
             view.componentInstance.select(result);
-            details.mockClear();
             if (failure === 'disabled') enabled = false;
             else if (failure === 'offline')
                 details.mockRejectedValueOnce(new Error('offline'));
@@ -443,14 +432,13 @@ describe('TmdbMatchDialogComponent', () => {
     it('prevents duplicate saves while details are being validated', async () => {
         const view = await create();
         let finish!: (value: TmdbSearchResult) => void;
-        view.componentInstance.select(result);
-        details.mockClear();
         details.mockImplementationOnce(
             () =>
                 new Promise((resolve) => {
                     finish = resolve;
                 })
         );
+        view.componentInstance.select(result);
         const pending = view.componentInstance.save();
         view.detectChanges();
         expect(TestBed.inject(MatDialogRef).disableClose).toBe(true);
@@ -502,203 +490,32 @@ describe('TmdbMatchDialogComponent', () => {
         expect(save).toHaveBeenCalledWith(data.identity, { mode: 'provider' });
     });
 
-    // 5-BONNE-FICHE-CHAQUE-LETTRE-F7: each letter emptied the list to grey
-    // lines, then waited 300 ms before TMDB was asked.
-    describe('asked from its menu row', () => {
-        const ahead = (title = data.title) =>
-            askTmdbTitlesAhead(TestBed.inject(Injector), { ...data, title });
-
-        it('opens on the titles asked ahead, once', async () => {
-            ahead();
-            ahead();
-            expect(search).toHaveBeenCalledTimes(1);
-            const view = await create();
-            expect(
-                view.nativeElement.querySelectorAll('.match-result')
-            ).toHaveLength(1);
-            expect(search).toHaveBeenCalledTimes(1);
-
-            // The next opening asks for itself.
-            view.destroy();
-            await create();
-            expect(search).toHaveBeenCalledTimes(2);
-        });
-
-        it.each(['another title', 'a failed answer'])(
-            'asks for itself after %s',
-            async (reason) => {
-                if (reason === 'a failed answer') {
-                    search.mockRejectedValueOnce(new Error('offline'));
-                    ahead();
-                } else ahead('Another synthetic series');
-                await new Promise((done) => setTimeout(done));
-                const view = await create();
-                expect(search).toHaveBeenCalledTimes(2);
-                expect(search.mock.calls[1][0]).toBe(
-                    'Синтетический сериал Альфа'
-                );
-                expect(
-                    view.nativeElement.querySelectorAll('.match-result')
-                ).toHaveLength(1);
-            }
+    it('debounces edits, skips short queries and cancels queued searches on close', async () => {
+        jest.useFakeTimers();
+        fixture = TestBed.createComponent(TmdbMatchDialogComponent);
+        await Promise.resolve();
+        const component = fixture.componentInstance;
+        component.setQuery('a');
+        await jest.advanceTimersByTimeAsync(300);
+        expect(search).toHaveBeenCalledTimes(1);
+        expect(component.loading()).toBe(false);
+        component.setQuery('Synthetic first');
+        await jest.advanceTimersByTimeAsync(100);
+        component.setQuery('Synthetic latest');
+        await jest.advanceTimersByTimeAsync(299);
+        expect(search).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(search).toHaveBeenLastCalledWith(
+            'Synthetic latest',
+            null,
+            'en-US',
+            'fixture-key'
         );
-
-        it('asks nothing ahead while TMDB is off, or for a single letter', () => {
-            ahead('B');
-            enabled = false;
-            ahead();
-            expect(search).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('at each letter', () => {
-        /** Answers of the searches, given by the test, in the order asked. */
-        let answers: ((rows: TmdbSearchResult[]) => void)[];
-        let component: TmdbMatchDialogComponent;
-        const named = (id: number) => ({ id, name: `Title ${id}` });
-        const asked = () => search.mock.calls.map(([query]) => query);
-        const draw = async (ms = 0) => {
-            await jest.advanceTimersByTimeAsync(ms);
-            fixture!.detectChanges();
-        };
-        const count = (selector: string) =>
-            fixture!.nativeElement.querySelectorAll(selector).length;
-        const titles = () =>
-            Array.from(
-                fixture!.nativeElement.querySelectorAll(
-                    '.match-title strong'
-                ) as NodeListOf<HTMLElement>,
-                (title) => title.textContent
-            );
-
-        beforeEach(async () => {
-            jest.useFakeTimers();
-            answers = [];
-            search.mockImplementation(
-                () => new Promise((resolve) => answers.push(resolve))
-            );
-            fixture = TestBed.createComponent(TmdbMatchDialogComponent);
-            component = fixture.componentInstance;
-            await draw();
-            // The opening: nothing to keep, the grey lines at once.
-            expect(count('.match-skeleton')).toBe(3);
-            answers[0]([named(1)]);
-            await draw();
-            expect(titles()).toEqual(['Title 1']);
-            search.mockClear();
-        });
-
-        it('asks at once, and keeps the last titles until the next answer', async () => {
-            component.setQuery('ba');
-            expect(asked()).toEqual(['ba']);
-            await draw(100);
-            component.setQuery('bat');
-            expect(asked()).toEqual(['ba', 'bat']);
-            await draw(100);
-            expect(titles()).toEqual(['Title 1']);
-            expect(count('.match-skeleton')).toBe(0);
-
-            // The answer of a word typed over never shows.
-            answers[1]([named(2)]);
-            await draw();
-            expect(titles()).toEqual(['Title 1']);
-            answers[2]([named(3)]);
-            await draw();
-            expect(titles()).toEqual(['Title 3']);
-            expect(component.loading()).toBe(false);
-        });
-
-        it('shows the grey lines once the typing has paused without an answer', async () => {
-            component.setQuery('ba');
-            await draw(299);
-            component.setQuery('bat');
-            await draw(299);
-            expect(count('.match-skeleton')).toBe(0);
-            await draw(1);
-            expect(count('.match-skeleton')).toBe(3);
-            expect(titles()).toEqual([]);
-            answers[2]([named(3)]);
-            await draw();
-            expect(titles()).toEqual(['Title 3']);
-        });
-
-        it('asks nothing for one letter, a space more or Enter on the same words', async () => {
-            component.setQuery('bat');
-            component.setQuery('bat ');
-            await component.search();
-            expect(asked()).toEqual(['bat']);
-            answers[1]([named(2)]);
-            await draw();
-            await component.search();
-            expect(asked()).toEqual(['bat']);
-
-            // Another title typed over it: the list never empties.
-            for (const typed of ['b', '', 'c']) {
-                component.setQuery(typed);
-                await draw(300);
-                expect(titles()).toEqual(['Title 2']);
-            }
-            expect(asked()).toEqual(['bat']);
-            expect(component.loading()).toBe(false);
-            component.setQuery('ca');
-            await draw(299);
-            expect(titles()).toEqual(['Title 2']);
-        });
-
-        it('keeps the list a title was chosen in, and Enter still asks', async () => {
-            component.setQuery('bat');
-            await draw();
-            fixture!.nativeElement.querySelector('.match-result').click();
-            answers[1]([named(2)]);
-            await draw(300);
-            expect(titles()).toEqual(['Title 1']);
-            expect(component.isSelected(1)).toBe(true);
-            expect(component.canSave()).toBe(true);
-            void component.search();
-            expect(asked()).toEqual(['bat', 'bat']);
-        });
-
-        it('asks who made the titles once the typing has paused, those left on screen', async () => {
-            makers.mockClear();
-            component.setQuery('ba');
-            answers[1]([named(2), named(3)]);
-            await draw(100);
-            component.setQuery('bat');
-            answers[2]([named(3), named(4)]);
-            await draw(299);
-            expect(titles()).toEqual(['Title 3', 'Title 4']);
-            expect(makers).not.toHaveBeenCalled();
-            await draw(1);
-            expect(makers.mock.calls.map(([, id]) => id)).toEqual([3, 4]);
-        });
-
-        it('drops the titles of the words before when a search fails', async () => {
-            search.mockRejectedValueOnce(new Error('offline'));
-            component.setQuery('bat');
-            await draw();
-            expect(count('[role="alert"]')).toBe(1);
-            component.setMode('provider');
-            component.setMode('manual');
-            await draw();
-            expect(titles()).toEqual([]);
-            expect(asked()).toEqual(['bat', 'bat']);
-        });
-
-        it('leaves nothing behind once closed', async () => {
-            makers.mockClear();
-            component.setQuery('ba');
-            answers[1]([named(2)]);
-            await draw();
-            await draw();
-            // On screen: who made it waits for the pause, a search is out.
-            component.setQuery('bat');
-            fixture!.destroy();
-            fixture = undefined;
-            answers[2]([named(3)]);
-            await jest.advanceTimersByTimeAsync(300);
-            expect(component.results()).toEqual([named(2)]);
-            expect(makers).not.toHaveBeenCalled();
-        });
+        component.setQuery('Synthetic closed');
+        fixture.destroy();
+        fixture = undefined;
+        await jest.advanceTimersByTimeAsync(300);
+        expect(search).toHaveBeenCalledTimes(2);
     });
 
     it.each(['resolve', 'reject'])(

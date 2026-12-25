@@ -6,17 +6,12 @@ import {
     closeElectronApp,
     createMutableTextServer,
     expect,
-    fillWorkspaceSearch,
-    openGlobalFavorites,
+    launchElectronApp,
     resetMockServers,
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
 import { startDownload } from './downloads.e2e-support';
-import {
-    holdIpcChannel,
-    launchElectronWithChannelHolds,
-} from './ipc-channel-hold';
 import { openDownloads } from './workspace-bar.helpers';
 
 // ---------------------------------------------------------------------------
@@ -27,9 +22,6 @@ import { openDownloads } from './workspace-bar.helpers';
 // downloads (a series as one card), and, opened from Téléchargements, Favoris,
 // Historique or Comptes (`?depuis=`), that page's matches first.
 // ---------------------------------------------------------------------------
-
-/** Every account's favorites, asked of the base. */
-const ALL_FAVORITES = 'DB_GET_ALL_GLOBAL_FAVORITES';
 
 /** Opens an address of the app with its query, as the router would. */
 async function openInApp(page: Page, address: string): Promise<void> {
@@ -89,9 +81,7 @@ test.describe('C200 — the account search, with the page it came from', () => {
             contentType: 'video/mp4',
             resourcePath: '/media/loupe-item.mp4',
         });
-        const app = await launchElectronWithChannelHolds(dataDir, [
-            ALL_FAVORITES,
-        ]);
+        const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
         try {
             await page.setViewportSize({ width: 1600, height: 900 });
@@ -203,29 +193,11 @@ test.describe('C200 — the account search, with the page it came from', () => {
                     .outputPath('loupe-depuis-telechargements.png'),
             });
 
-            // From Favoris, its loupe: every account's favorites first. The
-            // page has just shown them: they are there before the base
-            // answers (5-RECHERCHE-GROUPE-FAVORIS-DES-LA-1RE-IMAGE-F3).
-            await openGlobalFavorites(page);
-            await expect(
-                page
-                    .locator('app-content-card:visible')
-                    .filter({ hasText: filmTitle })
-                    .first()
-            ).toBeVisible({ timeout: 20_000 });
-            const favorites = await holdIpcChannel(app, ALL_FAVORITES);
-            await fillWorkspaceSearch(page, filmTitle, { submit: true });
-            await page.waitForURL(/\/search\?.*depuis=global-favorites/);
-            await expect
-                .poll(() => screenOrder(page), { timeout: 30_000 })
-                .toContain('catalog');
-            await favorites.waitUntilHeld();
-            await page.screenshot({
-                path: test.info().outputPath('loupe-avant-la-base.png'),
-                animations: 'disabled',
-            });
-            expect((await screenOrder(page))[0]).toBe('search-group-favorites');
-            await favorites.release();
+            // From Favoris: every account's favorites first.
+            await openInApp(
+                page,
+                `${search}?q=${term}&depuis=global-favorites`
+            );
             await expect
                 .poll(() => screenOrder(page), { timeout: 30_000 })
                 .toEqual([

@@ -152,16 +152,7 @@ export class ControlsTimelineLabel {
         if (seconds === null || this.percent() === null) {
             return null;
         }
-        // Under the pointer, the whole second a click there leaves for: the
-        // slider rounds to the nearest one, and stops at the last.
-        const said =
-            this.pointerSeconds() === null
-                ? seconds
-                : Math.min(
-                      Math.round(seconds),
-                      Math.floor(this.deps.duration())
-                  );
-        return { title: this.segmentTitle(), time: formatTime(said) };
+        return { title: this.segmentTitle(), time: formatTime(seconds) };
     });
 
     /** Bound to `pointermove` on the bar element itself (`currentTarget`). */

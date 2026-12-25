@@ -3,15 +3,12 @@ import {
     DestroyRef,
     Injectable,
     Injector,
-    computed,
     inject,
     signal,
 } from '@angular/core';
 import { NavigationEnd, RouteReuseStrategy, Router } from '@angular/router';
-import { OpenPlayerService } from '@iptvnator/services';
 import { MiniPlayerObstacles } from '@iptvnator/ui/components/mini-player-keep-clear';
 import type { Subscription } from 'rxjs';
-import { MiniPlayerBackHold } from './mini-player-back-hold';
 import {
     MiniPlayerBox,
     clampMiniBox,
@@ -28,7 +25,6 @@ import {
     takeOwnBack,
 } from './mini-player-full-entry';
 import { createMiniParking } from './mini-player-parking';
-import { tellPhoneApp } from './mini-player-phone-app';
 
 export { MINI_PARKING_CLASS } from './mini-player-parking';
 
@@ -133,7 +129,11 @@ export class MiniPlayerService {
     /** Set by `leaveInPlace`: the page on screen shows its sheet again. */
     private sheetBack: (() => boolean) | null = null;
     /** The full player's lock: back stays on it (`holdBack`). */
-    private readonly backHold = new MiniPlayerBackHold();
+    private backHold: {
+        client: MiniPlayerClient;
+        url: string;
+        blocked: () => void;
+    } | null = null;
 
     readonly state = this.stateSignal.asReadonly();
     readonly client = this.clientSignal.asReadonly();
@@ -163,11 +163,6 @@ export class MiniPlayerService {
             optional: true,
         }) as Partial<MiniPlayerHost> | null;
         host?.connectMiniPlayer?.(this);
-        // The shell's loading screen never covers it.
-        inject(OpenPlayerService).follow(
-            computed(() => this.state() !== 'off')
-        );
-        tellPhoneApp(() => this.state() === 'full' && this.page === null);
         inject(DestroyRef).onDestroy(() => {
             if (runningKeeps === ownKeeps) {
                 runningKeeps = null;
@@ -265,7 +260,7 @@ export class MiniPlayerService {
             return;
         }
         const wasFull = this.stateSignal() === 'full';
-        this.backHold.drop();
+        this.backHold = null;
         this.sheetBack = null;
         const parked = this.parkedRelease;
         this.parkedRelease = null;
@@ -406,10 +401,10 @@ export class MiniPlayerService {
      */
     holdBack(client: MiniPlayerClient, blocked: (() => void) | null): void {
         const href = this.document.defaultView?.location.href;
-        this.backHold.drop();
-        if (blocked && href && this.clientSignal() === client) {
-            this.backHold.set(client, href, blocked);
-        }
+        this.backHold =
+            blocked && href && this.clientSignal() === client
+                ? { client, url: href, blocked }
+                : null;
     }
 
     /** The route reuse strategy keeps the sheet aside (or lets it go). */
@@ -521,13 +516,14 @@ export class MiniPlayerService {
             return;
         }
         if (this.stateSignal() === 'full' && !isFullEntry(event.state)) {
-            const blocked = this.backHold.at(
-                this.clientSignal(),
-                this.document.defaultView?.location.href
-            );
-            if (blocked) {
+            const hold = this.backHold;
+            if (
+                hold &&
+                hold.client === this.clientSignal() &&
+                hold.url === this.document.defaultView?.location.href
+            ) {
                 this.pushFullEntry();
-                blocked();
+                hold.blocked();
                 return;
             }
             this.shrink(true);

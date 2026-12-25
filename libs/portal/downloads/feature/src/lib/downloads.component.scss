@@ -228,21 +228,6 @@
     max-width: 65%;
 }
 
-// Idea 132: the path gives way, never the room left.
-.downloads__folder-free {
-    flex: none;
-    white-space: nowrap;
-
-    &::before {
-        content: '·';
-        margin-right: 6px;
-    }
-
-    &.is-low {
-        color: var(--app-downloads-warn, var(--app-expiry-warn-text));
-    }
-}
-
 // The panel: across the gutter, 16 px above what follows (`.bwPanel`).
 .downloads__throughput {
     flex: none;

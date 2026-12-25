@@ -181,9 +181,8 @@ function withClosingCountries<T extends { name: string }>(
 /**
  * The channels of `liveTwinFixture: 'twins'`, two categories of four: three
  * « FR - FRANCE 2 » (two in the first category, one in the second), two
- * « FR - TF1 » (one in each), and a « CANAL+ » whose HD and 4K are not twins
- * (idea 3) but two versions, filed apart, only the 4K with a replay (idea
- * 44), as RMC STORY on Hugo's account.
+ * « FR - TF1 » (one in each), and a « CANAL+ » whose HD and 4K are two
+ * channels, not twins (idea 3).
  */
 const TWIN_CHANNELS = [
     'FR - FRANCE 2',
@@ -347,11 +346,7 @@ export function applyLiveFixture(
     items: RawLiveStream[]
 ): RawLiveStream[] {
     if (scenario.liveTwinFixture === 'twins')
-        return withClosingCountries(items, TWIN_CHANNELS).map((item) =>
-            item.name === 'FR - CANAL+ HD'
-                ? { ...item, tv_archive: 0, tv_archive_duration: 0 }
-                : item
-        );
+        return withClosingCountries(items, TWIN_CHANNELS);
     const versions = versionChannelsOf(scenario);
     if (versions) return withVersions(items, versions);
     if (scenario.liveFrameFixture === 'frames') return withFrames(items);

@@ -9,7 +9,6 @@ import {
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { copyTextToClipboard } from '@iptvnator/services/clipboard-copy';
 import {
-    phoneSaysCopied,
     type XtreamCategory,
     type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
@@ -73,7 +72,6 @@ export class VodDetailsMenuService {
                     ? { vodId, playlistId }
                     : null;
             }),
-            playsHere: true,
         });
     }
 
@@ -173,7 +171,6 @@ export class VodDetailsMenuService {
         // Picked by id, not awaited first: a reset must hold every start
         // at once, before any other microtask.
         switch (actionId) {
-            case VOD_DISK_ACTION.OpenOutside:
             case VOD_DISK_ACTION.Redownload:
             case VOD_DISK_ACTION.Remove:
                 await this.disk.run(actionId);
@@ -201,7 +198,7 @@ export class VodDetailsMenuService {
             await copyTextToClipboard(
                 this.xtreamStore.constructVodStreamUrl(item)
             );
-            if (!phoneSaysCopied()) this.notify('PORTALS.STREAM_URL_COPIED');
+            this.notify('PORTALS.STREAM_URL_COPIED');
         } catch (error) {
             this.logger.warn('Copying the stream URL failed', error);
             this.notify('DOWNLOADS.URL_COPY_FAILED');

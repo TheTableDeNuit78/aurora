@@ -28,7 +28,6 @@ type RuntimeStub = Pick<
     | 'supportsProviderEpg'
     | 'supportsStartupWindowMode'
     | 'supportsPortalConnectivityGuard'
-    | 'supportsWaitDuringGames'
 >;
 
 function setup(
@@ -55,7 +54,6 @@ function setup(
                     supportsProviderEpg: false,
                     supportsStartupWindowMode: false,
                     supportsPortalConnectivityGuard: false,
-                    supportsWaitDuringGames: false,
                     ...runtime,
                 } satisfies RuntimeStub,
             },
@@ -85,7 +83,6 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsEpgDataManagement: true,
     supportsStartupWindowMode: true,
     supportsPortalConnectivityGuard: true,
-    supportsWaitDuringGames: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -240,14 +237,6 @@ describe('SettingsSearchService', () => {
                     'import-export-data'
                 );
             }
-            // Idea 16: no sound button in a phone's player.
-            expect(ids(service.search('subtitles'))).toEqual(
-                expect.arrayContaining([
-                    'show-captions',
-                    'subtitles-after-back',
-                ])
-            );
-            expect(ids(service.search('mute'))).toEqual([]);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -282,9 +271,6 @@ describe('SettingsSearchService', () => {
             expect(ids(service.search('export'))).toContain(
                 'import-export-data'
             );
-            expect(ids(service.search('mute'))).toEqual([
-                'subtitles-when-muted',
-            ]);
             const server = service
                 .search('server')
                 .find(({ entry }) => entry.id === 'source-server');
@@ -441,7 +427,6 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
         expect(entries).not.toContain('startup-window-mode');
-        expect(entries).not.toContain('wait-during-games');
         expect(entries).toContain('cover-size');
         expect(service.search('guide')).toEqual([]);
     });
@@ -468,43 +453,11 @@ describe('SettingsSearchService', () => {
 
         expect(entries).toContain('epg-view-mode');
         expect(entries).toContain('startup-window-mode');
-        expect(entries).toContain('wait-during-games');
         expect(entries).not.toContain('vod-auto-failover');
         // The PC shares its library, it never joins another server (C572 A).
         expect(entries).toContain('hosted-server');
         expect(entries).not.toContain('source-server');
-        const inPhoneApp = SETTINGS_SEARCH_ENTRIES.filter(
-            ({ section }) => section === 'phone-app'
-        );
-        expect(inPhoneApp).toHaveLength(7);
-        expect(entries.length).toBe(
-            SETTINGS_SEARCH_ENTRIES.length - 2 - inPhoneApp.length
-        );
-    });
-
-    // APK-MOBILE.md, 3.16: « L’app » is about the phone app alone.
-    it('offers « L’app » in the phone app, never in a browser', () => {
-        const app = globalThis as { AuroraPhone?: unknown };
-        const offered = () => {
-            TestBed.resetTestingModule();
-            const { service } = setup();
-            return {
-                section: service
-                    .visibleSections()
-                    .some(({ id }) => id === 'phone-app'),
-                found: service.search('vlc').map(({ entry }) => entry.id),
-            };
-        };
-        expect(offered()).toEqual({ section: false, found: [] });
-        app.AuroraPhone = { tell: jest.fn() };
-        try {
-            expect(offered()).toEqual({
-                section: true,
-                found: ['phone-other-player', 'phone-player'],
-            });
-        } finally {
-            delete app.AuroraPhone;
-        }
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 2);
     });
 
     // C318 c (Hugo: the HTML5 player is the only built-in player): the
@@ -647,16 +600,6 @@ describe('SettingsSearchService', () => {
             const [first] = service.search(words);
             expect(first.entry.id).toBe('hidden-titles');
             expect(first.entry.section).toBe('general');
-        }
-    });
-
-    // Idea 44: by the words he says for it.
-    it('finds one line per channel by its doubles and its versions', () => {
-        const { service } = setup();
-        for (const words of ['doublon', 'version', 'hevc']) {
-            expect(
-                service.search(words).map(({ entry }) => entry.id)
-            ).toContain('one-line-per-channel');
         }
     });
 

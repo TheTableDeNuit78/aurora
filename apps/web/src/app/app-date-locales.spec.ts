@@ -1,7 +1,7 @@
 import { formatDate } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { of, Subject, throwError } from 'rxjs';
+import { Subject, throwError } from 'rxjs';
 import { normalizeDateLocale } from '@iptvnator/pipes';
 import { Language } from '@iptvnator/shared/interfaces';
 import { PREFERRED_LANGUAGE_STORAGE_KEY } from './app-language-preference';
@@ -102,9 +102,7 @@ describe('AppDateLocaleService', () => {
     afterEach(() => localStorage.removeItem(PREFERRED_LANGUAGE_STORAGE_KEY));
 
     beforeEach(() => {
-        // Like the real one, `use` answers with the translations: without
-        // them, the service would take it for a file that failed to load.
-        translate = { use: jest.fn(() => of({})) };
+        translate = { use: jest.fn() };
         TestBed.configureTestingModule({
             providers: [{ provide: TranslateService, useValue: translate }],
         });
@@ -157,17 +155,9 @@ describe('AppDateLocaleService', () => {
 describe('AppDateLocaleService switch completion', () => {
     afterEach(() => localStorage.removeItem(PREFERRED_LANGUAGE_STORAGE_KEY));
 
-    const setDefaultLang = jest.fn();
-
     function serviceWith(use: jest.Mock): AppDateLocaleService {
-        setDefaultLang.mockClear();
         TestBed.configureTestingModule({
-            providers: [
-                {
-                    provide: TranslateService,
-                    useValue: { use, setDefaultLang },
-                },
-            ],
+            providers: [{ provide: TranslateService, useValue: { use } }],
         });
         return TestBed.inject(AppDateLocaleService);
     }
@@ -195,8 +185,6 @@ describe('AppDateLocaleService switch completion', () => {
         translations.next({});
         await switching;
         expect(switched).toBe(true);
-        // Nothing failed: no second file is read.
-        expect(setDefaultLang).not.toHaveBeenCalled();
     });
 
     it('still resolves when the translation file fails to load', async () => {
@@ -205,17 +193,5 @@ describe('AppDateLocaleService switch completion', () => {
 
         await expect(service.use(Language.FRENCH)).resolves.toBeUndefined();
         expect(use).toHaveBeenCalledWith(Language.FRENCH);
-        // English instead of raw keys.
-        expect(setDefaultLang).toHaveBeenCalledWith(Language.ENGLISH);
-    });
-
-    it('asks for no fallback when English itself fails to load', async () => {
-        const service = serviceWith(
-            jest.fn(() => throwError(() => new Error('404 en.json')))
-        );
-
-        await service.use(Language.ENGLISH);
-
-        expect(setDefaultLang).not.toHaveBeenCalled();
     });
 });

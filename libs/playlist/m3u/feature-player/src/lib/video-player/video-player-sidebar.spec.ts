@@ -220,9 +220,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
                     provide: EpgService,
                     useValue: {
                         currentEpgPrograms$: epgPrograms$.asObservable(),
-                        currentEpgProgramsAwaited$: of(false),
                         getChannelMetadataForChannels: () => of(new Map()),
-                        lastChannelLogos: () => new Map(),
                     },
                 },
                 {

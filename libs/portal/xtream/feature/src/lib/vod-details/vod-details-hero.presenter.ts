@@ -31,7 +31,6 @@ import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import {
     castMembersFromNames,
     splitPeopleNames,
-    type TrailerDialogData,
     TrailerDialogService,
     type DetailActionButtonState,
     type SimilarRailItem,
@@ -206,11 +205,6 @@ export class VodDetailsHeroPresenter {
             readProviderRating(info?.rating_imdb) ?? info?.rating
         );
     });
-
-    /** Kinopoisk's own, written as the « ★ » is: never « 7.455 ». */
-    readonly kinopoiskRating = computed(() =>
-        ratingChipLabel(this.info()?.rating_kinopoisk)
-    );
 
     /**
      * Idea 5: the file's real quality, from the provider's scan — « 4K »,
@@ -428,24 +422,12 @@ export class VodDetailsHeroPresenter {
             : null
     );
 
-    /**
-     * The pointer rests on the trailer's button (5-BANDE-ANNONCE-DES-LE-SURVOL-F3).
-     * Pressed at once, nothing is prepared: the modal's own player starts by itself.
-     */
-    prepareTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.prepare(trailer);
-    }
-
     openTrailer(): void {
-        const trailer = this.trailer();
-        if (trailer) this.trailerDialog.open(trailer);
-    }
-
-    private trailer(): TrailerDialogData | null {
         const embedUrl = this.trailerEmbedUrl();
-        if (!embedUrl) return null;
-        return { embedUrl, title: this.info()?.name ?? '' };
+        const title = this.info()?.name;
+        if (embedUrl) {
+            this.trailerDialog.open({ embedUrl, title: title ?? '' });
+        }
     }
 
     openSimilarRailItem(item: SimilarRailItem): void {

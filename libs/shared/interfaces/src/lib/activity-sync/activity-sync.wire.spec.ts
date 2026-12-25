@@ -21,26 +21,6 @@ const base = {
 
 describe('activity wire boundary', () => {
     it.each([
-        ['ac3', { audioCodec: 'ac3' }],
-        ['http://synthetic.invalid/private', {}],
-        [7, {}],
-    ])(
-        '5-TEL-FILM-SON-RETENU: the sound %j is kept only as a codec’s name, the position always',
-        (audioCodec, kept) => {
-            const operation = {
-                ...base,
-                kind: 'reset',
-                expectedRevision: 3,
-                positionMetadata: { contentXtreamId: 42, audioCodec },
-            };
-            expect(parseActivityOperation(operation).positionMetadata).toEqual({
-                contentXtreamId: 42,
-                ...kept,
-            });
-        }
-    );
-
-    it.each([
         address.content,
         { provider: 'xtream', kind: 'episode', id: '42', seriesId: '7' },
         {

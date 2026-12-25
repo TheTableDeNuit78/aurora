@@ -1,7 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MockStore } from '@ngrx/store/testing';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     XtreamHiddenTitlesService,
     XtreamStore,
@@ -12,14 +10,9 @@ import {
 } from '@iptvnator/services';
 import {
     normalizeTitleKeys,
-    PlaylistMeta,
     TmdbRecommendation,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import {
-    provideXtreamAccounts,
-    xtreamAccount,
-} from '../other-accounts-similar.testing';
 import {
     SimilarLeaveOut,
     VodDetailsSimilarService,
@@ -64,7 +57,6 @@ describe('VodDetailsSimilarService', () => {
         options: {
             crossPortal?: CrossPortalSimilarItem[];
             leaveOut?: SimilarLeaveOut;
-            accounts?: string[];
         } = {}
     ) => {
         /** The other accounts answer for what they are asked only. */
@@ -77,9 +69,6 @@ describe('VodDetailsSimilarService', () => {
         TestBed.configureTestingModule({
             providers: [
                 VodDetailsSimilarService,
-                provideXtreamAccounts(
-                    ...(options.accounts ?? ['pl-1', 'pl-2'])
-                ),
                 {
                     provide: XtreamStore,
                     useValue: {
@@ -140,55 +129,6 @@ describe('VodDetailsSimilarService', () => {
         const { service } = setUp({ crossPortal: [inPortal('Dune', 9)] });
         await settle();
         expect(service.similarItems().map((item) => item.id)).toEqual([2, 3]);
-        expect(
-            service.similarInPortals().map((item) => item.match.xtreamId)
-        ).toEqual([9]);
-    });
-
-    // 5-FICHES-AUTRES-COMPTES-POUR-RIEN-F4: with one account, each sheet
-    // searched the whole library for its titles, then threw every answer away.
-    it('asks no other account when this one is the only one, until another is added', async () => {
-        const { service, matchRecommendations } = setUp({
-            accounts: ['pl-1'],
-            crossPortal: [inPortal('Dune', 9)],
-        });
-        const list = async (...accounts: PlaylistMeta[]) => {
-            const store = TestBed.inject(MockStore);
-            store.overrideSelector(selectAllPlaylistsMeta, accounts);
-            store.refreshState();
-            await settle();
-        };
-        const elsewhere = () =>
-            service.similarInPortals().map((item) => item.match.xtreamId);
-        await settle();
-        // Neither a Stalker portal nor an M3U list holds Xtream titles.
-        await list(
-            xtreamAccount('pl-1'),
-            { ...xtreamAccount('stalker'), macAddress: '00:1A:79:00:00:01' },
-            { _id: 'm3u', title: 'm3u' } as PlaylistMeta
-        );
-        expect(matchRecommendations).not.toHaveBeenCalled();
-        expect(service.similarItems().map((item) => item.id)).toEqual([2, 3]);
-
-        await list(xtreamAccount('pl-1'), xtreamAccount('pl-2'));
-        expect(elsewhere()).toEqual([9]);
-        // An account's new name asks nothing again.
-        await list(xtreamAccount('pl-1'), {
-            ...xtreamAccount('pl-2'),
-            title: 'Renamed',
-        });
-        expect(matchRecommendations).toHaveBeenCalledTimes(1);
-
-        await list(xtreamAccount('pl-1'));
-        expect(elsewhere()).toEqual([]);
-    });
-
-    it('asks as before while the accounts are not read yet', async () => {
-        const { service } = setUp({
-            accounts: [],
-            crossPortal: [inPortal('Dune', 9)],
-        });
-        await settle();
         expect(
             service.similarInPortals().map((item) => item.match.xtreamId)
         ).toEqual([9]);

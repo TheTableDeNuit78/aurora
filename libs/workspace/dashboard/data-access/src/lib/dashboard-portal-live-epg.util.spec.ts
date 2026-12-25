@@ -25,11 +25,7 @@ const baseItem = (overrides: Partial<PortalActivityItem>): PortalActivityItem =>
 describe('buildDashboardPortalLiveEpgEntry', () => {
     it('builds an Xtream live entry keyed by the collection uid with the stream id as tvgId', () => {
         const entry = buildDashboardPortalLiveEpgEntry(
-            baseItem({
-                source: 'xtream',
-                xtream_id: 42,
-                epg_channel_id: 'news24.fr',
-            })
+            baseItem({ source: 'xtream', xtream_id: 42 })
         );
 
         expect(entry?.key).toBe('xtream::playlist-1::42');
@@ -42,7 +38,6 @@ describe('buildDashboardPortalLiveEpgEntry', () => {
             playlistName: 'My portal',
             logo: 'https://example.com/logo.png',
             xtreamId: 42,
-            epgChannelId: 'news24.fr',
             tvgId: '42',
             categoryId: '7',
         });

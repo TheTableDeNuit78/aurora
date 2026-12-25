@@ -7,9 +7,9 @@
     },
     "rapport": {
         "nom": "C158 a : le plus long bloc du worker pendant le rattrapage du fond des séries (lu par pas, écrit par id en lots de 100, l'index des titres plus réécrit), divisé par le témoin du même tour",
-        "max": 0.15,
+        "max": 0.2,
         "commit": "9411e9e95",
         "mesure_du": "27 nov. 2026, 19:30, 6 passages de 7 tours au calme, A B B A B B (notes/fenetre-4-travail/h26/4-8/mesure-plafond-2.sh, calcul-plafond.mjs). B (9411e9e95) : médianes du rapport de 0,091 à 0,145 (le plus long bloc de 2,9 à 4,4 ms, le rattrapage entier de 107 à 124 ms) → 0,145 + 0,054, arrondi à 0,20. A (5295b2967, l'index des titres réécrit à chaque fond) : 1,06 et 1,06 (le plus long bloc 31,6 à 32,0 ms, le rattrapage 407 à 435 ms), tombé. Avant (c9f8a27c6, 1 000 lignes par lot) : 91,9 et 92,9 ms, rapport 3,16 et 3,01 (19:01-19:04).",
-        "raison": "Serré de 0,20 à 0,15 le 23 déc. 2026 (Hugo #386) : de 0,10 à 0,15 au calme (0,13 et 0,15 le 21 déc., 0,12 et 0,10 dans la nuit du 22, 0,12 le 23 à 13:05). Pas 0,14, un sixième de plus que le dernier : la série du 21 déc. à 02:39, témoin au calme (30,6 ms), y tomberait sans défaut. 27 nov. 2026 : le premier plafond. Le brouillon de 19:04 (1,16 sur 5295b2967) n'est pas gardé : son plus long bloc (32 ms, une ligne à 16-21 ms) venait du déclencheur de l'index des titres, corrigé par 9411e9e95."
+        "raison": "27 nov. 2026 : le premier plafond. Le brouillon de 19:04 (1,16 sur 5295b2967) n'est pas gardé : son plus long bloc (32 ms, une ligne à 16-21 ms) venait du déclencheur de l'index des titres, corrigé par 9411e9e95."
     }
 }

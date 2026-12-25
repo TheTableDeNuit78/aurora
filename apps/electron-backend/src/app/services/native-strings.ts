@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces/language';
+import { DEFAULT_APP_LANGUAGE } from '@iptvnator/shared/interfaces';
 import { appTranslationDirectory } from './app-icon';
 
 /**
@@ -13,9 +13,6 @@ import { appTranslationDirectory } from './app-icon';
  */
 export interface NativeStrings {
     selectDownloadFolder: string;
-    /** Idea 145: the folder the films go to, then the lost file (`{{name}}`). */
-    moveDownloads: string;
-    findDownload: string;
     playlistFiles: string;
     allFiles: string;
     localEpgTitle: string;
@@ -53,13 +50,6 @@ export interface NativeStrings {
     databaseOwnSources: string;
     databaseOwnDownloads: string;
     databaseOwnSettings: string;
-    /** Idea 200: the window that stopped, or no longer answers. */
-    windowUnresponsiveMessage: string;
-    windowUnresponsiveDetail: string;
-    windowWait: string;
-    windowFallenMessage: string;
-    windowFallenDetail: string;
-    windowRestart: string;
     ok: string;
     quit: string;
 }
@@ -67,8 +57,6 @@ export interface NativeStrings {
 /** The texts IPTVnator wrote in the code: the fallback of a missing key. */
 export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     selectDownloadFolder: 'Select Download Folder',
-    moveDownloads: 'Move to which folder?',
-    findDownload: 'Find “{{name}}”',
     playlistFiles: 'Playlists',
     allFiles: 'All Files',
     localEpgTitle: 'Allow local EPG file?',
@@ -104,14 +92,6 @@ export const ENGLISH_NATIVE_STRINGS: NativeStrings = {
     databaseOwnSources: 'your sources',
     databaseOwnDownloads: 'your downloads',
     databaseOwnSettings: 'your settings',
-    windowUnresponsiveMessage: 'Aurora is not responding',
-    windowUnresponsiveDetail:
-        'You can wait for it, or restart it: it comes back to the same page.',
-    windowWait: 'Wait',
-    windowFallenMessage: 'Aurora cannot reopen its window',
-    windowFallenDetail:
-        'It stopped several times in a row. Restart Aurora: your data is kept.',
-    windowRestart: 'Restart',
     ok: 'OK',
     quit: 'Quit',
 };

@@ -43,19 +43,8 @@ export interface CatalogScrollState {
     mergeDuplicates: boolean;
     /** Direct sorted by name (C64 A); absent in the provider's order. */
     liveSortMode?: Exclude<XtreamLiveSortMode, 'server'>;
-    /** The platform chosen (idea 65), by its key; absent without one. */
-    platform?: string;
     visibleCount: number;
     scrollTop: number;
-}
-
-/**
- * Idea 65: the titles of one platform (« Netflix »), by their `xtream_id`,
- * each with its place in the platform's own order, the most popular first.
- */
-export interface XtreamPlatformFilter {
-    readonly key: string;
-    readonly ranks: ReadonlyMap<number, number>;
 }
 
 /** The old « Sans doublons », on or off for Films and Series apart. */
@@ -83,7 +72,6 @@ export interface SelectionState {
     categorySearchTerm: string;
     watchStateFilter: PortalWatchStateFilter;
     mergeDuplicates: XtreamMergeDuplicates;
-    platformFilter: XtreamPlatformFilter | null;
     isLoadingDetails: boolean;
     detailsError: string | null;
     /**
@@ -93,12 +81,6 @@ export interface SelectionState {
      */
     detailsErrorStatus: number | null;
     detailsErrorCode: string | null;
-    /**
-     * How many times the selection was emptied with its account (`resetStore`):
-     * an open sheet then lost its detail, and asks for it again
-     * (DEFAUT-FICHE-CHARGE-SANS-FIN).
-     */
-    selectionResets: number;
 }
 
 /**
@@ -115,19 +97,11 @@ export const initialSelectionState: SelectionState = {
     categorySearchTerm: '',
     watchStateFilter: null,
     mergeDuplicates: { vod: false, series: false },
-    platformFilter: null,
     isLoadingDetails: false,
     detailsError: null,
     detailsErrorStatus: null,
     detailsErrorCode: null,
-    selectionResets: 0,
 };
-
-/** Back to the start, and counted. */
-export const emptiedSelection = (state: SelectionState): SelectionState => ({
-    ...initialSelectionState,
-    selectionResets: state.selectionResets + 1,
-});
 
 export const matchesCurrentSelection = (
     snapshot: CatalogScrollState,
@@ -139,8 +113,7 @@ export const matchesCurrentSelection = (
     snapshot.sortMode === current.sortMode &&
     snapshot.watchStateFilter === current.watchStateFilter &&
     snapshot.mergeDuplicates === current.mergeDuplicates &&
-    snapshot.liveSortMode === current.liveSortMode &&
-    snapshot.platform === current.platform;
+    snapshot.liveSortMode === current.liveSortMode;
 
 export interface XtreamSelectionCategory {
     readonly [key: string]: unknown;

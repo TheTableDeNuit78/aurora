@@ -8,7 +8,7 @@ import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OnTouchPipe } from '@iptvnator/pipes';
 import { MockPipe } from 'ng-mocks';
-import { of, Subject } from 'rxjs';
+import { of } from 'rxjs';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
@@ -35,7 +35,6 @@ import {
     activeEpgProgram,
     buildAiringProgram,
     activePlaybackUrl,
-    activePlaylist,
     channels,
     channels$,
     activeChannel$,
@@ -44,7 +43,6 @@ import {
     currentEpgProgram$,
     dataServiceMock,
     epgPrograms$,
-    epgProgramsAwaited$,
     epgServiceMock,
     epgUrlSetting,
     epgViewMode,
@@ -481,45 +479,6 @@ describe('VideoPlayerComponent', () => {
         expect(onAir()).toBeNull();
     });
 
-    // The lock of 5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4.
-    it('shows the logo the guide gave last until it answers, never the previous channel’s', () => {
-        const answer = new Subject<Map<string, { iconUrl: string } | null>>();
-        jest.spyOn(
-            epgServiceMock,
-            'getChannelMetadataForChannels'
-        ).mockReturnValue(answer);
-        const last = jest
-            .spyOn(epgServiceMock, 'lastChannelLogos')
-            .mockReturnValue(new Map([['news', 'last.png']]));
-        activePlaylist.set({ epgUrls: ['http://guide.test/liste'] });
-        const logo = () => component.timelineChannelLogo();
-        const play = (id: string) => {
-            activeChannel.set({
-                ...sampleChannel,
-                tvg: { ...sampleChannel.tvg, id, logo: '' },
-            });
-            fixture.detectChanges();
-        };
-
-        play('news');
-        expect(logo()).toBe('last.png');
-        expect(last).toHaveBeenLastCalledWith({
-            sourceUrls: ['http://guide.test/liste'],
-        });
-        answer.next(new Map([['news', { iconUrl: ' new.png ' }]]));
-        expect(logo()).toBe('new.png');
-
-        play('sport');
-        expect(logo()).toBe('');
-
-        // The Settings' guides, asked here, may lack what its own guide gave.
-        play('news');
-        answer.next(new Map([['news', null]]));
-        expect(logo()).toBe('last.png');
-        activePlaylist.set(null);
-        jest.restoreAllMocks();
-    });
-
     it('disables the guide header action while nothing can host the guide', () => {
         syncStoreState(null);
         fixture.detectChanges();
@@ -871,49 +830,23 @@ describe('VideoPlayerComponent', () => {
         );
     });
 
-    it('sums up the programme on air of the open channel, never the previous one, and waits for its guide', () => {
+    it('renders the current EPG program summary for the inline panel', () => {
         syncStoreState(sampleChannel);
         player.set(VideoPlayer.Html5Player);
-        // The store keeps the previous channel's across a switch.
-        currentEpgProgram.set(buildAiringProgram('Retained Show'));
-        epgPrograms$.next([buildAiringProgram('Current Show')]);
-        fixture.detectChanges();
-        const panel = fixture.debugElement.query(
-            By.directive(StubEpgTimelineComponent)
-        ).componentInstance as StubEpgTimelineComponent;
+        currentEpgProgram.set(buildProgram('Current Show'));
+        currentEpgProgram$.next(buildProgram('Current Show'));
 
-        expect(panel.summary()).toEqual(
+        fixture.detectChanges();
+
+        const timeline = fixture.debugElement.query(
+            By.directive(StubEpgTimelineComponent)
+        );
+        expect(timeline.componentInstance.summary()).toEqual(
             expect.objectContaining({ title: 'Current Show' })
         );
-        expect(panel.summaryLabelKey()).toBe('EPG.CURRENT_PROGRAM');
-        expect(panel.loading()).toBe(false);
-
-        epgPrograms$.next([]);
-        epgProgramsAwaited$.next(true);
-        fixture.detectChanges();
-        expect(panel.summary()).toBeNull();
-        // No guide anywhere: nothing to wait for, the panel says so at once.
-        expect(panel.loading()).toBe(false);
-        epgUrlSetting.set(['https://example.org/guide.xml']);
-        fixture.detectChanges();
-        expect(panel.loading()).toBe(true);
-        epgViewMode.set('list');
-        fixture.detectChanges();
-        const list = fixture.debugElement.query(
-            By.directive(StubEpgTimelineComponent)
+        expect(timeline.componentInstance.summaryLabelKey()).toBe(
+            'EPG.CURRENT_PROGRAM'
         );
-        expect(list.name).toBe('app-epg-list-view');
-        expect(list.componentInstance.loading()).toBe(true);
-        epgViewMode.set('timeline');
-
-        component.openGuide();
-        fixture.detectChanges();
-        const strip = fixture.debugElement.query(
-            By.directive(StubEpgGuideNowPlayingComponent)
-        ).componentInstance as StubEpgGuideNowPlayingComponent;
-        expect(strip.loading()).toBe(true);
-        epgProgramsAwaited$.next(false);
-        epgUrlSetting.set([]);
     });
 
     it('uses the active playback override url when archive playback is active', () => {

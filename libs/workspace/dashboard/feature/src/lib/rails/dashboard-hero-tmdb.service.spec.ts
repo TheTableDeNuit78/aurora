@@ -251,33 +251,10 @@ describe('DashboardHeroTmdbService', () => {
     it('memoizes results per lookup identity', async () => {
         const service = createService();
 
-        const boys = { title: 'The Boys', type: 'series' } as const;
-        const asked = service.getExtras(boys);
-        expect(service.answers.size).toBe(0);
-        const extras = await asked;
-        await service.getExtras(boys);
+        await service.getExtras({ title: 'The Boys', type: 'series' });
+        await service.getExtras({ title: 'The Boys', type: 'series' });
 
         expect(enrichTv).toHaveBeenCalledTimes(1);
-        // What a showcase opened again starts from.
-        expect([...service.answers]).toEqual([[service.keyFor(boys), extras]]);
-    });
-
-    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, TMDB's
-    // answer is « nothing » too.
-    it('leaves « nothing » heard before the click for the click to ask again', async () => {
-        enrichTv.mockResolvedValueOnce(null);
-        const service = createService();
-        const boys = { title: 'The Boys', type: 'series' } as const;
-
-        await expect(service.getExtrasAhead(boys)).resolves.toBeNull();
-        await expect(service.getExtrasAhead(boys)).resolves.toBeNull();
-        expect(enrichTv).toHaveBeenCalledTimes(1);
-        expect(service.answers.size).toBe(0);
-
-        const extras = await service.getExtras(boys);
-        expect(extras?.rating).toBe('7.4');
-        await expect(service.getExtrasAhead(boys)).resolves.toBe(extras);
-        expect(enrichTv).toHaveBeenCalledTimes(2);
     });
 
     describe('stalker items', () => {

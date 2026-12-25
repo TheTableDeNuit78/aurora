@@ -119,10 +119,8 @@ describe('Direct’s channels on a phone held upright (T-TEL-CHAINES)', () => {
         const outside = sheet.children
             .filter((block) => block.selector !== PHONE)
             .map((block) => block.selector);
-        // The shared partials it reads write nothing by themselves.
-        const own = sheet.own.replace(/@use [^;]+;/g, '').trim();
-        if (own !== '') {
-            outside.push(own);
+        if (sheet.own.trim() !== '') {
+            outside.push(sheet.own.trim());
         }
         expect(outside).toEqual([]);
         expect(phone).toHaveLength(1);
@@ -244,15 +242,13 @@ describe('Direct’s channels on a phone held upright (T-TEL-CHAINES)', () => {
         const lit = rule('&.is-on', ['.grid-card-fav']);
         expect(lit).toContain('color: #f5b941;');
         expect(lit).toContain('border-color: rgba(245, 185, 65, 0.5);');
-        // 48px under the finger, its 28px inside the frame included.
-        expect(star).toContain(
-            '@include touch-zone.sides(-10px -14px -10px -6px);'
+        // 44px under the finger.
+        expect(rule('&::after', ['.grid-card-fav'])).toContain(
+            'inset: -7px -7px -7px -6px;'
         );
         expect(rule('.channel-tile-catchup + .grid-card-fav')).toBe(
             'margin-left: 22px;'
         );
-        // The versions' button too (idea 44): the row cuts its box above.
-        expect(rule('.channel-version::after')).toBe('bottom: -17px;');
     });
 
     it('puts the « ⚠ » after the name, at the text’s size', () => {

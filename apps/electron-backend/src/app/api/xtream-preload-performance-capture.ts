@@ -6,7 +6,7 @@ import {
     type XtreamPreloadPerformanceMarker,
     type XtreamPreloadPerformanceMethod,
     type XtreamPreloadPerformanceOutcome,
-} from '@iptvnator/shared/interfaces/xtream-performance-marker';
+} from '@iptvnator/shared/interfaces';
 import {
     extractXtreamPreloadPerformanceMetadata,
     type XtreamPreloadMarkerMetadata,

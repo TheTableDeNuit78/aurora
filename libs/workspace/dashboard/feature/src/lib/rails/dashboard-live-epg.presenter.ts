@@ -4,13 +4,11 @@ import {
     Injectable,
     signal,
     type Signal,
-    untracked,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
     catchError,
     combineLatest,
-    concat,
     defaultIfEmpty,
     distinctUntilChanged,
     filter,
@@ -19,7 +17,6 @@ import {
     merge,
     of,
     skip,
-    startWith,
     switchMap,
     tap,
 } from 'rxjs';
@@ -35,7 +32,6 @@ import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import type { DashboardRailCard } from './dashboard-rail.component';
-import { DashboardKeptGuideService } from './dashboard-kept-guide.service';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
 import {
@@ -94,7 +90,6 @@ export class DashboardLiveEpgPresenter {
     /** Xtream/Stalker cards are answered by their portal, not by XMLTV. */
     private readonly portal = inject(DashboardPortalLiveEpgPresenter);
     private readonly clock = inject(DashboardLiveEpgClock);
-    private readonly keptGuide = inject(DashboardKeptGuideService);
 
     private readonly cards = signal<Signal<
         readonly DashboardRailCard[]
@@ -150,8 +145,6 @@ export class DashboardLiveEpgPresenter {
     // programme ended, a key is still without one, or the answer is older
     // than LIVE_EPG_MAX_ANSWER_AGE_MS. An unchanged answer is not
     // re-emitted, so the rails rebuild on a tick only for the progress bars.
-    // The page opens on what the guide said at its last visit and is still on
-    // (5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4).
     private readonly programs = toSignal(
         combineLatest([
             toObservable(this.lookupGroups),
@@ -164,7 +157,7 @@ export class DashboardLiveEpgPresenter {
                 let answers: ReadonlyMap<string, EpgProgram | null> | null =
                     null;
                 let answeredAt = 0;
-                const asked = merge(
+                return merge(
                     this.now$,
                     this.guideChanged$.pipe(tap(() => (answers = null)))
                 ).pipe(
@@ -177,26 +170,20 @@ export class DashboardLiveEpgPresenter {
                                 epgProviderClockMs(nowMs, offsetMinutes)
                             )
                     ),
-                    switchMap(() => {
-                        const keep = this.keptGuide.keeper();
-                        return forkJoin(
+                    switchMap(() =>
+                        forkJoin(
                             groups.map((group) => this.askScope(group))
-                        ).pipe(
-                            map((scopes) => mergeAnswers(scopes)),
-                            tap(keep)
-                        );
-                    }),
+                        ).pipe(map((scopes) => mergeAnswers(scopes)))
+                    ),
                     tap((merged) => {
                         answers = merged;
                         answeredAt = Date.now();
-                    })
+                    }),
+                    distinctUntilChanged(sameLiveEpgAnswers)
                 );
-                return concat(of(this.keptAnswers()), asked);
-            }),
-            startWith(this.keptAnswers()),
-            distinctUntilChanged(sameLiveEpgAnswers)
+            })
         ),
-        { requireSync: true }
+        { initialValue: new Map<string, EpgProgram | null>() }
     );
 
     // The Xtream/Stalker live rows behind the two live rails. Their
@@ -290,13 +277,6 @@ export class DashboardLiveEpgPresenter {
         return (
             this.portal.programFor(card.liveEpgSourceKey) === undefined &&
             this.portal.isPending(card.liveEpgSourceKey)
-        );
-    }
-
-    /** What the guide said last and is still on, at the provider's clock. */
-    private keptAnswers(): ReadonlyMap<string, EpgProgram | null> {
-        return this.keptGuide.onAir(
-            epgProviderClockMs(Date.now(), untracked(this.offsetMinutes))
         );
     }
 

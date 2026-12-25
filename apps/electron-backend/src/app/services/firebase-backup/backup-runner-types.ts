@@ -9,9 +9,7 @@ import type {
     RemoteBackupItem,
 } from '@iptvnator/shared/database';
 import type { BackupConfig } from './backup-config';
-import type { HeardReadBackReply } from './backup-heard-apart';
 import type { BackupRestoreErrorCode } from './backup-restore';
-import type { BackupTies } from './backup-restore-children';
 import type { BackupSendErrorCode } from './backup-sender';
 import type { BackupRemotePlaces } from './backup-verify';
 import type {
@@ -22,8 +20,7 @@ import type {
 import type { BackupListenClient } from './firebase-stream-client';
 
 type Awaitable<T> = T | Promise<T>;
-export type BackupClient = Pick<FirebaseRestClient, 'read' | 'update'> &
-    Partial<Pick<FirebaseRestClient, 'readBytes'>>;
+export type BackupClient = Pick<FirebaseRestClient, 'read' | 'update'>;
 
 export type BackupRunnerState =
     /** Not configured, or stopped. */
@@ -58,7 +55,7 @@ export interface BackupRunnerDeps {
     readonly readItem: (
         mark: BackupMark
     ) => Awaitable<Record<string, unknown> | null>;
-    readonly clearMarks: (marks: readonly BackupMark[]) => Awaitable<unknown>;
+    readonly clearMark: (mark: BackupMark) => Awaitable<boolean>;
     readonly localAccountIds: () => readonly string[];
     /** A `sealed` kind's keys on this PC (`readBackupKeys`). */
     readonly localKeys?: (kind: string) => readonly string[];
@@ -88,17 +85,6 @@ export interface BackupRunnerDeps {
         places: BackupRemotePlaces,
         skipped: readonly string[]
     ) => number;
-    /**
-     * 5-RELECTURE-TITRES-ECOUTES-F3: the titles heard of a read-back, applied,
-     * checked and dated in one go, away from this process
-     * (`backup-heard-apart.ts`). Absent: with the rest, by `apply` then
-     * `verify`.
-     */
-    readonly readBackHeard?: (
-        json: Uint8Array,
-        ties: BackupTies,
-        localClockOffsetMs: number
-    ) => Promise<HeardReadBackReply>;
     /**
      * The branches not due this time (C298 b, `backupKindsNotDue`): neither
      * read back nor checked. A failure here: every branch is read.

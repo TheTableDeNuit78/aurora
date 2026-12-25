@@ -2,7 +2,6 @@ import { registerUnavailableFavoriteEpgTests } from './stream-resolver-favorites
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import {
-    rememberXtreamLiveFormats,
     XtreamApiService,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -29,10 +28,7 @@ describe('StreamResolverService', () => {
     let playlistsService: { getPlaylistById: jest.Mock };
     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
     let epgOffsetMinutes = 0;
-    let xtreamUrl: {
-        constructLiveUrl: jest.Mock;
-        constructAutoLiveTsUrl: jest.Mock;
-    };
+    let xtreamUrl: { constructLiveUrl: jest.Mock };
     let dataService: { sendIpcEvent: jest.Mock };
     let stalkerSession: {
         getCachedToken: jest.Mock;
@@ -56,7 +52,6 @@ describe('StreamResolverService', () => {
         };
         xtreamUrl = {
             constructLiveUrl: jest.fn(),
-            constructAutoLiveTsUrl: jest.fn(),
         };
         dataService = {
             sendIpcEvent: jest.fn(),
@@ -252,29 +247,17 @@ describe('StreamResolverService', () => {
         });
     });
 
-    it('returns Xtream live detail with shared EPG items, its second format and the account’s headers as Direct has them', async () => {
-        const serverUrl = 'https://xtream.example.com';
+    it('returns Xtream live detail with shared EPG items', async () => {
         playlistsService.getPlaylistById.mockReturnValue(
             of({
                 _id: 'xtream-1',
-                serverUrl,
+                serverUrl: 'https://xtream.example.com',
                 username: 'user',
                 password: 'pass',
-                userAgent: 'Player/1',
-                referrer: 'https://referrer.example',
-                origin: 'https://origin.example',
             } satisfies Partial<Playlist>)
         );
         xtreamUrl.constructLiveUrl.mockReturnValue(
             'https://xtream.example.com/live/1'
-        );
-        // What the account answered the last time it was opened.
-        rememberXtreamLiveFormats('xtream-1', serverUrl, ['m3u8', 'ts']);
-        xtreamUrl.constructAutoLiveTsUrl.mockImplementation(
-            (account: { allowedOutputFormats?: string[] }, id: number) =>
-                account.allowedOutputFormats?.includes('ts')
-                    ? `${serverUrl}/live/${id}.ts`
-                    : undefined
         );
         xtreamApi.getShortEpg.mockResolvedValue([
             {
@@ -307,20 +290,13 @@ describe('StreamResolverService', () => {
         expect(detail.playback.streamUrl).toBe(
             'https://xtream.example.com/live/1'
         );
-        rememberXtreamLiveFormats('xtream-1', serverUrl, undefined);
-        expect(detail.playback).toMatchObject({
-            liveAutoTsUrl: 'https://xtream.example.com/live/1.ts',
-            userAgent: 'Player/1',
-            referer: 'https://referrer.example',
-            origin: 'https://origin.example',
-        });
         expect(detail.epgItems).toHaveLength(1);
         expect(xtreamApi.getShortEpg).toHaveBeenCalledWith(
-            expect.objectContaining({
+            {
                 serverUrl: 'https://xtream.example.com',
                 username: 'user',
                 password: 'pass',
-            }),
+            },
             1,
             50,
             {
@@ -486,15 +462,15 @@ describe('StreamResolverService', () => {
         epgBridge.getEpgMappingsBatch = jest.fn().mockResolvedValue({
             'xtream:xtream-1:7': 'mapped.channel.id',
         });
-        epgBridge.getCurrentProgramsBatch = jest.fn().mockResolvedValue({
-            'mapped.channel.id': {
+        epgBridge.getChannelPrograms = jest.fn().mockResolvedValue([
+            {
                 channel: 'mapped.channel.id',
                 title: 'Mapped Program',
                 desc: 'From uploaded XMLTV',
                 start: new Date(nowMs - 60_000).toISOString(),
                 stop: new Date(nowMs + 60_000).toISOString(),
             },
-        });
+        ]);
 
         const epgMap = await service.loadEpgForItems([
             {
@@ -512,8 +488,6 @@ describe('StreamResolverService', () => {
         expect(epgBridge.getEpgMappingsBatch).toHaveBeenCalledWith(
             expect.arrayContaining(['xtream:xtream-1:7', 'Mapped Channel'])
         );
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
         // The mapping resolved via XMLTV, so no provider EPG call is needed.
         expect(xtreamApi.getShortEpg).not.toHaveBeenCalled();
         expect(
@@ -537,15 +511,15 @@ describe('StreamResolverService', () => {
         epgBridge.getEpgMappingsBatch = jest.fn().mockResolvedValue({
             'stalker:stalker-1:77': 'mapped.channel.id',
         });
-        epgBridge.getCurrentProgramsBatch = jest.fn().mockResolvedValue({
-            'mapped.channel.id': {
+        epgBridge.getChannelPrograms = jest.fn().mockResolvedValue([
+            {
                 channel: 'mapped.channel.id',
                 title: 'Mapped Stalker Program',
                 desc: 'From uploaded XMLTV',
                 start: new Date(nowMs - 60_000).toISOString(),
                 stop: new Date(nowMs + 60_000).toISOString(),
             },
-        });
+        ]);
 
         const epgMap = await service.loadEpgForItems([
             {
@@ -567,8 +541,6 @@ describe('StreamResolverService', () => {
         ).toMatchObject({
             title: 'Mapped Stalker Program',
         });
-        expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
-        expect(epgBridge.getChannelPrograms).not.toHaveBeenCalled();
         // The mapped channel resolves from uploaded XMLTV — the portal
         // short-EPG request must be skipped entirely.
         expect(dataService.sendIpcEvent).not.toHaveBeenCalled();

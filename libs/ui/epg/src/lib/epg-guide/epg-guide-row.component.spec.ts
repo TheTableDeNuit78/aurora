@@ -5,8 +5,8 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { NEVER, of } from 'rxjs';
 import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
+import { EpgGuideRowStatus } from './epg-guide-programs.service';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
-import type { EpgGuideRowStatus } from './epg-guide-rows';
 import { EpgGuideChannel } from './epg-guide-source';
 
 const MINUTE_MS = 60_000;
@@ -129,8 +129,6 @@ describe('EpgGuideRowComponent', () => {
         const channel = fixture.nativeElement.querySelector(
             '.epg-guide-row__channel'
         ) as HTMLElement;
-        // What Direct reads as the button goes down (`askListAhead`).
-        expect(channel.dataset['liveChannel']).toBe(CHANNEL.id);
         const click = (detail: number) =>
             channel.dispatchEvent(
                 new MouseEvent('click', { detail, bubbles: true })
@@ -343,27 +341,13 @@ describe('EpgGuideRowComponent', () => {
             expect(slot().textContent?.trim()).toBe('DA1');
         });
 
-        // 5-GUIDE-LETTRES-AVANT-LOGO-F5: the style hides the letters that
-        // come right after a painted logo.
-        it('shows the letters until the logo has painted, then the logo alone', () => {
+        it('shows the logo alone when the channel has one', () => {
             showChannel({ name: 'TF1', logoUrl: 'https://logo.test/tf1.png' });
-            const logo = slot().querySelector('img') as HTMLImageElement;
-            const letters = slot().querySelector('.epg-guide-row__initials');
 
-            expect(logo.getAttribute('src')).toBe('https://logo.test/tf1.png');
-            expect(letters?.getAttribute('data-initials')).toBe('TF1');
-            expect(logo.matches('.is-loaded')).toBe(false);
-
-            logo.dispatchEvent(new Event('load'));
-            expect(slot().querySelector('img.is-loaded + .is-waiting')).toBe(
-                letters
+            expect(slot().querySelector('img')?.getAttribute('src')).toBe(
+                'https://logo.test/tf1.png'
             );
-
-            // The guide reuses the row: not this logo under the next name.
-            showChannel({ name: 'C8', logoUrl: 'https://logo.test/c8.png' });
-            expect(slot().querySelectorAll('img')).toHaveLength(1);
-            expect(slot().querySelector('img')).not.toBe(logo);
-            expect(slot().querySelector('img.is-loaded')).toBeNull();
+            expect(slot().querySelector('.epg-guide-row__initials')).toBeNull();
         });
 
         it('shows the letters when the logo fails to load, and the next channel its own logo', () => {
@@ -450,50 +434,6 @@ describe('EpgGuideRowComponent', () => {
             visibleEnd.set(later.leftPx + later.widthPx);
             fixture.detectChanges();
             expect(cut()).toEqual([]);
-        });
-
-        // 5-GUIDE-ROUVERT-LIGNES-VIDES-F5: every row drew its whole day in
-        // the one image that opens the guide. 4 px a minute, now at 2880 px.
-        it('draws the programmes near the visible lane, those a scroll reaches, and the one that holds the keyboard', () => {
-            const day = [
-                program('dawn', -600, -540),
-                program('before', -120, -60),
-                program('on now', 0, 60),
-                program('after', 120, 180),
-                program('night', 600, 660),
-            ];
-            const drawn = () =>
-                Array.from(
-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
-                        '.epg-guide-row__block'
-                    )
-                ).map((element) => element.getAttribute('aria-label'));
-            const visibleStart = signal(0);
-            const visibleEnd = signal(0);
-            fixture.componentRef.setInput('visibleStart', visibleStart);
-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
-            render(day);
-            // The lane is not measured yet: nothing is left out.
-            expect(drawn()).toEqual(day.map(({ title }) => title));
-
-            visibleStart.set(2800);
-            visibleEnd.set(3400);
-            fixture.detectChanges();
-            expect(drawn()).toEqual(['before', 'on now', 'after']);
-
-            visibleStart.set(5000);
-            visibleEnd.set(5600);
-            fixture.detectChanges();
-            expect(drawn()).toEqual(['night']);
-
-            render(day, { rowFocused: true, focusedBlock: 1 });
-            expect(drawn()).toEqual(['before', 'night']);
-            const focused: (number | null)[] = [];
-            component.focusRequested.subscribe((block) => focused.push(block));
-            fixture.debugElement
-                .queryAll(By.css('.epg-guide-row__block'))
-                .forEach(({ nativeElement }) => nativeElement.click());
-            expect(focused).toEqual([1, 4]);
         });
 
         it('keeps the same answer while the scroll stays inside one programme', () => {

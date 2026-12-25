@@ -3,7 +3,7 @@ import type {
     ElectronDownloadFileDeletionResult,
     ElectronDownloadFileKeptReason,
 } from '@iptvnator/shared/interfaces';
-import { inArray } from 'drizzle-orm';
+import { and, inArray, ne, sql } from 'drizzle-orm';
 import { lstat, unlink } from 'node:fs/promises';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
@@ -11,10 +11,7 @@ import {
     readArchiveFinalizations,
     verifiedArchiveSize,
 } from './download-catchup-journal';
-import { askDisk, filesOfDownload } from './download-disk-asleep';
 import { isDownloadMediaFile } from './download-media-file';
-import { isPathClaimed } from './download-path-claimed';
-import { isFileOnTheWay } from './download-relocate-journal';
 import { removeDownloadRequest } from './download-removal-requests';
 import {
     decodeDownloadSubtitles,
@@ -275,18 +272,36 @@ export async function readDeletableRows(
                   })
                   .from(schema.downloads)
                   .where(inArray(schema.downloads.id, [...wanted]));
-    const archives = found.filter((row) => row.contentType === 'catchup');
-    // Their size is asked in one go below (`verifiedArchiveSize`).
-    await askDisk(archives.flatMap((row) => filesOfDownload(row.filePath)));
     const proofs = await readArchiveFinalizations(
         db,
-        archives.map((row) => row.id)
+        found.filter((row) => row.contentType === 'catchup').map((r) => r.id)
     );
     const rows = new Map<number, DeletableDownload>();
     for (const row of found) {
-        const shared = row.filePath
-            ? await isPathClaimed(row.filePath, row.id)
-            : false;
+        let shared = false;
+        if (row.filePath) {
+            // Both sides through SQLite's lower(): it folds ASCII only, so
+            // a JS toLowerCase() on one side would miss « É » == « É ».
+            const path = row.filePath;
+            const [otherDownload] = await db
+                .select({ id: schema.downloads.id })
+                .from(schema.downloads)
+                .where(
+                    and(
+                        sql`lower(${schema.downloads.filePath}) = lower(${path})`,
+                        ne(schema.downloads.id, row.id)
+                    )
+                )
+                .limit(1);
+            const [recording] = await db
+                .select({ id: schema.recordings.id })
+                .from(schema.recordings)
+                .where(
+                    sql`lower(${schema.recordings.filePath}) = lower(${path})`
+                )
+                .limit(1);
+            shared = Boolean(otherDownload || recording);
+        }
         rows.set(row.id, {
             id: row.id,
             status: row.status,
@@ -298,10 +313,7 @@ export async function readDeletableRows(
                     : (positiveOrNull(row.bytesDownloaded) ??
                       positiveOrNull(row.totalBytes)),
             shared,
-            busy:
-                hasRuntimeDownload(row.id) ||
-                isDownloadCommitting(row.id) ||
-                isFileOnTheWay(row.id),
+            busy: hasRuntimeDownload(row.id) || isDownloadCommitting(row.id),
             subtitles: decodeDownloadSubtitles(row.subtitles).written,
         });
     }

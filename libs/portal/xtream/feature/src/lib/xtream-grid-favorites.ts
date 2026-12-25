@@ -13,9 +13,6 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
-    sameXtreamFavorites,
-    type XtreamFavoriteIds,
-    XtreamSeenFavorites,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { firstValueFrom } from 'rxjs';
@@ -32,6 +29,12 @@ export function xtreamGridFavoriteType(
     return null;
 }
 
+interface FavoriteIdsRead {
+    readonly playlistId: string;
+    readonly type: XtreamGridFavoriteType;
+    readonly ids: ReadonlySet<string>;
+}
+
 /**
  * The old Aurora's star on each card (C68 A, Hugo, 18 Nov 2026 at 14:00:
  * « pour chaque vignette la mettre en favori […] en bas à gauche de chaque
@@ -44,8 +47,7 @@ export function xtreamGridFavoriteType(
  * (`iptvnator-favorites-changed`, as the dashboard's own toggle does).
  *
  * Read once the section's content is loaded, a turn after the first page
- * (R1, R6). Until then the stars are those of the last visit
- * (`XtreamSeenFavorites`), and none is drawn on the first one.
+ * (R1, R6): until then no star is drawn — a favourite's lights up then.
  */
 export function injectXtreamGridFavorites(
     type: () => XtreamGridFavoriteType | null
@@ -54,12 +56,7 @@ export function injectXtreamGridFavorites(
     const store = inject(XtreamStore);
     const marks = inject(XtreamFavoriteMarksService);
     const destroyRef = inject(DestroyRef);
-    const seen = inject(XtreamSeenFavorites);
-    const read = signal<XtreamFavoriteIds | null>(
-        untracked(() => seen.of(store.currentPlaylist()?.id, type())),
-        // The same ones wake no card.
-        { equal: sameXtreamFavorites }
-    );
+    const read = signal<FavoriteIdsRead | null>(null);
     const revision = signal(0);
     const clicked = new ClickedStars();
     const starPrefix = (playlistId: string, kind: XtreamGridFavoriteType) =>
@@ -96,7 +93,7 @@ export function injectXtreamGridFavorites(
         const ids = new Set(current.ids);
         if (isFavorite) ids.add(id);
         else ids.delete(id);
-        read.set({ ...current, ids });
+        read.set({ playlistId, type: kind, ids });
         return true;
     };
 
@@ -115,26 +112,24 @@ export function injectXtreamGridFavorites(
         const playlistId = accountId();
         const kind = type();
         revision();
-        if (!playlistId || !kind) return;
-        const shown = untracked(read);
-        if (shown?.playlistId !== playlistId || shown.type !== kind) {
-            // Films to Series: the store says which once the page is there.
-            const kept = seen.of(playlistId, kind);
-            if (kept) read.set(kept);
+        if (!playlistId || !kind || !store.selectedTypeContentReady()) {
+            return;
         }
-        if (!store.selectedTypeContentReady()) return;
         let current = true;
-        const later = setTimeout(() => {
-            const stamp = seen.stamp();
+        const later = setTimeout(() =>
             firstValueFrom(service.getFavorites(playlistId, false)).then(
                 (items) => {
                     if (!current) return;
-                    read.set(seen.keepRead(playlistId, items, stamp)[kind]);
+                    const ids = new Set<string>();
+                    for (const item of items)
+                        if (item.type === kind && item.xtream_id != null)
+                            ids.add(String(item.xtream_id));
+                    read.set({ playlistId, type: kind, ids });
                 },
                 // Unread, the grid keeps what it had (or no star at all).
                 () => undefined
-            );
-        });
+            )
+        );
         onCleanup(() => {
             current = false;
             clearTimeout(later);
@@ -170,20 +165,14 @@ export function injectXtreamGridFavorites(
             const id = String(xtreamId);
             // No star is drawn before the favourites are read: none to turn.
             const shown = ids();
-            const starred = shown ? !shown.has(id) : undefined;
-            const over =
-                starred === undefined
-                    ? () => undefined
-                    : clicked.click(starPrefix(playlistId, kind) + id, starred);
+            const over = shown
+                ? clicked.click(
+                      starPrefix(playlistId, kind) + id,
+                      !shown.has(id)
+                  )
+                : () => undefined;
             void store
-                .toggleFavorite(
-                    xtreamId,
-                    playlistId,
-                    kind,
-                    undefined,
-                    undefined,
-                    starred
-                )
+                .toggleFavorite(xtreamId, playlistId, kind)
                 .then(
                     (isFavorite) => {
                         if (!mark(playlistId, kind, id, isFavorite)) return;
@@ -200,8 +189,6 @@ export function injectXtreamGridFavorites(
                         } finally {
                             telling = false;
                         }
-                        const now = untracked(read);
-                        if (now) seen.keep(now);
                     },
                     () => undefined
                 )

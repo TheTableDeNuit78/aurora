@@ -11,16 +11,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationStart, Router } from '@angular/router';
 import { LiveChannelPlaybackQueue } from '@iptvnator/portal/shared/data-access';
 import {
-    CATALOG_LIST_SEARCH,
-    injectListSearchTerm,
     LiveLayoutSidebarStateService,
     PortalChannelSortMode,
+    queryParamSignal,
     sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import {
     injectLiveSectionTitlesShown,
     liveChannelShownName,
-    sameLiveLines,
     sinkStreamingPlatformChannels,
     withoutLiveSectionTitles,
     XtreamStore,
@@ -123,11 +121,7 @@ export class XtreamLiveChannelNavigationService {
         item: XtreamLiveChannelItem;
     } | null>(null);
     readonly sortMode = signal<PortalChannelSortMode>('server');
-    private readonly listSearch = inject(CATALOG_LIST_SEARCH);
-    // What is typed: the store's list already follows each letter, and the
-    // address, written 0.3 s later, held back a word erased or replaced
-    // (5-DIRECT-MOT-EFFACE-ATTEND-F3).
-    private readonly query = injectListSearchTerm(this.route);
+    private readonly query = queryParamSignal(this.route, 'q', (q) => q ?? '');
     private readonly owner = computed(() =>
         this.store.selectedContentType() === 'live'
             ? `${this.store.currentPlaylist()?.id ?? ''}:live`
@@ -140,36 +134,25 @@ export class XtreamLiveChannelNavigationService {
     // The list's order, platforms last (C84 A): the zapping follows it.
     // A-Z reads the name as written, frames off (idea 7). Apart from the
     // search, so that the search folds the list once, not at each letter
-    // (3R-FILTRES-PLI-LENTEUR-F5). A line stands at its first version's
-    // place, whichever it shows, as its tile does (idea 44): the versions are
-    // put in order, never the lines — the 4K chosen would go last.
-    private readonly orderedChannels = computed(
-        (): readonly XtreamLiveChannelItem[] => {
-            const { oneLine, linesOf } = this.store.liveLines();
-            const channels =
-                this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[];
-            if (!oneLine()) return this.inOrder(channels);
-            return this.sortMode() === 'server'
-                ? channels
-                : linesOf(this.orderedVersions());
-        },
-        { equal: sameLiveLines }
-    );
-    /** Every version of them: « canal 4k » finds the 4K under its line (idea 44). */
-    private readonly orderedVersions = computed(() =>
-        this.inOrder(this.store.liveVersionRows() as XtreamLiveChannelItem[])
+    // (3R-FILTRES-PLI-LENTEUR-F5).
+    private readonly orderedChannels = computed(() =>
+        sinkStreamingPlatformChannels(
+            sortPortalChannelItems(
+                this.store.selectItemsFromSelectedCategory() as XtreamLiveChannelItem[],
+                this.sortMode(),
+                liveChannelShownName
+            ),
+            this.store.getCategoriesBySelectedType()
+        )
     );
     readonly displayedChannels = computed(() => {
         const term = this.query();
+        const channels = this.orderedChannels();
         if (!term.trim()) {
-            prepareLiveChannelSearch(this.orderedVersions);
-            return this.orderedChannels();
+            prepareLiveChannelSearch(channels);
+            return channels;
         }
-        return this.store
-            .liveLines()
-            .linesOf(searchLiveChannels(this.orderedVersions(), term), {
-                searched: true,
-            });
+        return searchLiveChannels(channels, term) as typeof channels;
     });
     private readonly accessibleChannels = computed(() => {
         const categories = new Set(
@@ -184,20 +167,13 @@ export class XtreamLiveChannelNavigationService {
             (item) => categories.has(Number(item.category_id))
         );
     });
-    // Apart from the queue, so that a channel change looks its channels up
-    // without indexing the whole account again
-    // (5-DIRECT-TABLE-DES-CHAINES-REFAITE-F3).
-    private readonly accessibleByCopy = computed(
-        () =>
-            new Map(
-                this.accessibleChannels().map((item) => [
-                    channelCopyKey(item),
-                    item,
-                ])
-            )
-    );
     readonly remoteChannels = computed(() => {
-        const available = this.accessibleByCopy();
+        const available = new Map(
+            this.accessibleChannels().map((item) => [
+                channelCopyKey(item),
+                item,
+            ])
+        );
         return this.queue
             .items(this.owner())
             .map((item) => available.get(channelCopyKey(item)))
@@ -237,20 +213,18 @@ export class XtreamLiveChannelNavigationService {
     private navigationGeneration = 0;
 
     constructor() {
+        let previousOwner = this.owner();
         effect(() => {
             const owner = this.owner();
-            // No owner: Films or Series is open, and the page waits aside with
-            // its player. It finds its queue again; meanwhile nobody reads it
-            // (`items` asks for its owner). Judged on the account the queue
-            // was captured for: one captured just before this runs is kept.
-            untracked(() => {
-                const queued = this.playing()?.owner;
-                if (!owner || !queued || queued === owner) return;
-                this.queue.clear();
-                this.playing.set(null);
-                this.pendingReveal.set(null);
-                this.requestSequence++;
-            });
+            if (owner !== previousOwner) {
+                previousOwner = owner;
+                untracked(() => {
+                    this.queue.clear();
+                    this.playing.set(null);
+                    this.pendingReveal.set(null);
+                    this.requestSequence++;
+                });
+            }
         });
         this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
             if (event instanceof NavigationStart) {
@@ -268,7 +242,7 @@ export class XtreamLiveChannelNavigationService {
     channelsForAutoOpen(
         item: XtreamLiveChannelItem
     ): readonly XtreamLiveChannelItem[] {
-        const channels = sortPortalChannelItems(
+        return sortPortalChannelItems(
             withoutLiveSectionTitles(
                 this.accessibleChannels().filter(
                     (channel) =>
@@ -279,18 +253,6 @@ export class XtreamLiveChannelNavigationService {
             this.sortMode(),
             liveChannelShownName
         );
-        // One line per channel here too, this one's being `item` (idea 44).
-        const { oneLine, linesOf } = this.store.liveLines();
-        return oneLine()
-            ? linesOf(channels, { open: item.xtream_id })
-            : channels;
-    }
-
-    private inOrder(rows: XtreamLiveChannelItem[]): XtreamLiveChannelItem[] {
-        return sinkStreamingPlatformChannels(
-            sortPortalChannelItems(rows, this.sortMode(), liveChannelShownName),
-            this.store.getCategoriesBySelectedType()
-        ) as XtreamLiveChannelItem[];
     }
 
     capture(
@@ -319,25 +281,6 @@ export class XtreamLiveChannelNavigationService {
     replacePlayingCopy(item: XtreamLiveChannelItem): void {
         const saved = this.queue.items(this.owner());
         this.capture(item, replaceXtreamQueuedCopy(saved, item), 'replace');
-    }
-
-    /**
-     * What ⏮ ⏭ follow, `row` in the place of `line`: a version picked in
-     * the player goes on from there, whatever list is open meanwhile
-     * (idea 44). A row already on it keeps its own place.
-     */
-    queueWithVersion(
-        line: XtreamLiveChannelItem,
-        row: XtreamLiveChannelItem
-    ): readonly XtreamLiveChannelItem[] | undefined {
-        const queue = this.remoteChannels();
-        const place = [row, line].find(({ xtream_id }) =>
-            queue.some((own) => own.xtream_id === xtream_id)
-        );
-        return (
-            place &&
-            queue.map((own) => (own.xtream_id === place.xtream_id ? row : own))
-        );
     }
 
     queueFor(
@@ -377,13 +320,9 @@ export class XtreamLiveChannelNavigationService {
         const previousCategory = this.store.selectedCategoryId();
         const generation = this.navigationGeneration;
         const routeCategoryId = this.route.snapshot.params?.['categoryId'];
-        const termInAddress = this.route.snapshot.queryParamMap.has('q');
-        // Typed a moment ago, the word is not in the address yet: no
-        // navigation would take it off.
-        if (!termInAddress) this.listSearch?.input('');
         const needsNavigation =
             this.query() ||
-            termInAddress ||
+            this.route.snapshot.queryParamMap.has('q') ||
             (routeCategoryId && Number(routeCategoryId) !== categoryId);
         // Root category browsing is store-only: Angular reports a same-URL
         // navigation as false, even though there is nothing to cancel.

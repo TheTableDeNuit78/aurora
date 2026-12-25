@@ -11,7 +11,6 @@ import {
     WORKSPACE_KEEP_SCROLL_ON_BACK,
     WORKSPACE_SCROLL_HOLD_MS,
     WORKSPACE_SCROLL_KEY_ATTRIBUTE,
-    WORKSPACE_SCROLL_REOPEN_MS,
     WORKSPACE_SCROLL_RESTORE_MS,
     WorkspaceScrollMemoryService,
 } from './workspace-scroll-memory.service';
@@ -53,9 +52,6 @@ describe('WorkspaceScrollMemoryService', () => {
     let page: Size;
     let row: Size;
     let nextId: number;
-    /** The shell's scroller, not drawn yet while null. */
-    let shown: HTMLElement | null;
-    let attach: () => void;
 
     const home = { [WORKSPACE_KEEP_SCROLL_ON_BACK]: true };
 
@@ -98,7 +94,6 @@ describe('WorkspaceScrollMemoryService', () => {
         container = document.createElement('main');
         scrollable(container, 'top', page);
         document.body.appendChild(container);
-        shown = container;
         const callbacks: (() => void)[] = [];
         destroy = () => callbacks.forEach((callback) => callback());
         TestBed.configureTestingModule({
@@ -110,12 +105,7 @@ describe('WorkspaceScrollMemoryService', () => {
                         get routerState() {
                             return {
                                 snapshot: {
-                                    root: {
-                                        firstChild: {
-                                            data: leafData,
-                                            firstChild: null,
-                                        },
-                                    },
+                                    root: { firstChild: { data: leafData, firstChild: null } },
                                 },
                             };
                         },
@@ -123,11 +113,10 @@ describe('WorkspaceScrollMemoryService', () => {
                 },
             ],
         });
-        attach = () =>
-            TestBed.inject(WorkspaceScrollMemoryService).attach(() => shown, {
-                onDestroy: (callback: () => void) => callbacks.push(callback),
-            } as unknown as DestroyRef);
-        attach();
+        TestBed.inject(WorkspaceScrollMemoryService).attach(
+            () => container,
+            { onDestroy: (callback: () => void) => callbacks.push(callback) } as unknown as DestroyRef
+        );
     });
 
     afterEach(() => {
@@ -191,45 +180,6 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(1200);
     });
 
-    // DEFAUT-RECHERCHE-PLACE: a page that scrolls in a box of its own (the
-    // search's results) opened at its top on every Back.
-    it('puts the box a page scrolls in back where it was, each entry its own, whatever empties it on the way', () => {
-        const size = { content: 9000, view: 800 };
-        const addBox = (): HTMLElement => {
-            const box = document.createElement('div');
-            box.setAttribute(WORKSPACE_SCROLL_KEY_ATTRIBUTE, 'search-results');
-            scrollable(box, 'top', size);
-            container.replaceChildren(box);
-            return box;
-        };
-        navigate(home);
-        addBox().scrollTop = 5000;
-        navigate({});
-        container.replaceChildren();
-
-        // Back: the box is born at its top, then its list is read again.
-        navigate(home, 1);
-        const box = addBox();
-        expect(box.scrollTop).toBe(0);
-        frames(1);
-        expect(box.scrollTop).toBe(5000);
-        size.content = 800;
-        frames(2);
-        expect(box.scrollTop).toBe(0);
-        size.content = 9000;
-        frames(1);
-        expect(box.scrollTop).toBe(5000);
-
-        // Left at its top, it opens there.
-        jest.advanceTimersByTime(WORKSPACE_SCROLL_HOLD_MS + 50);
-        box.scrollTop = 0;
-        navigate({});
-        navigate(home, 3);
-        const top = addBox();
-        frames(5);
-        expect(top.scrollTop).toBe(0);
-    });
-
     // A rail whose cards changed went to its start, shown there for a frame
     // before the next one put it back: it asks first.
     it('holds a rail at its place while the Back lasts, a second more each time its cards change', () => {
@@ -253,32 +203,6 @@ describe('WorkspaceScrollMemoryService', () => {
 
         window.dispatchEvent(new Event('wheel'));
         expect(memory.holdsRail('recently-added')).toBe(false);
-    });
-
-    // 5-ACCUEIL-RANGEES-SOUS-L-ECRAN-F4: home builds first what its window
-    // will show, so it asks before anything is laid out.
-    it('tells from the start of a navigation how far down the page will open', () => {
-        const memory = TestBed.inject(WorkspaceScrollMemoryService);
-        const start = (restoredId: number | null) =>
-            events.next(
-                new NavigationStart(
-                    nextId++,
-                    '/home',
-                    restoredId === null ? 'imperative' : 'popstate',
-                    restoredId === null ? null : { navigationId: restoredId }
-                )
-            );
-        container.scrollTop = 300;
-        leaveHomeForDetail();
-        expect(memory.openingTop()).toBe(0);
-
-        start(1);
-        expect(memory.openingTop()).toBe(1200);
-        // An entry whose place is no longer kept, then a new visit.
-        start(99);
-        expect(memory.openingTop()).toBe(0);
-        start(null);
-        expect(memory.openingTop()).toBe(0);
     });
 
     it('opens home at the top on a new visit, wherever another page left the scroller', () => {
@@ -352,137 +276,6 @@ describe('WorkspaceScrollMemoryService', () => {
         expect(container.scrollTop).toBe(1700);
     });
 
-    // Idea 106: the tab of the screen already open, clicked again.
-    it('brings the page to its top, the box it scrolls in too, its rails left where they are', () => {
-        const memory = TestBed.inject(WorkspaceScrollMemoryService);
-        navigate(home);
-        const track = addRow();
-        const grid = document.createElement('div');
-        scrollable(grid, 'top', { content: 9000, view: 800 });
-        track.appendChild(grid);
-        container.scrollTop = 1200;
-        grid.scrollTop = 5000;
-        track.scrollLeft = 450;
-
-        memory.toTop();
-        expect(container.scrollTop).toBe(0);
-        expect(grid.scrollTop).toBe(0);
-        expect(track.scrollLeft).toBe(450);
-    });
-
-    it('brings the page to its top for good while a Back still holds it', () => {
-        leaveHomeForDetail();
-        page.content = 3000;
-        navigate(home, 1);
-        addRow();
-        frames(1);
-        expect(container.scrollTop).toBe(1200);
-
-        TestBed.inject(WorkspaceScrollMemoryService).toTop();
-        frames(5);
-        expect(container.scrollTop).toBe(0);
-    });
-
-    describe('in the phone app, whose page can be closed at any time', () => {
-        const phone = globalThis as { AuroraPhone?: unknown };
-
-        /** A scroll of the user's, ended. */
-        function scrollHome(top: number, left: number): void {
-            const track = container.firstElementChild ?? addRow();
-            container.scrollTop = top;
-            track.scrollLeft = left;
-            track.dispatchEvent(new Event('scrollend'));
-        }
-
-        /** A Back, or the entries Android hands back: the state is the entry's. */
-        function backTo(state: Record<string, unknown>): void {
-            const id = nextId++;
-            history.replaceState(state, '');
-            events.next(
-                new NavigationStart(id, '/page', 'popstate', {
-                    navigationId: 1,
-                    ...state,
-                })
-            );
-            leafData = home;
-            events.next(new NavigationEnd(id, '/page', '/page'));
-        }
-
-        beforeEach(() => {
-            destroy();
-            phone.AuroraPhone = { tell: jest.fn() };
-            history.replaceState({ navigationId: 1 }, '');
-            attach();
-        });
-
-        afterEach(() => {
-            delete phone.AuroraPhone;
-            history.replaceState(null, '');
-        });
-
-        it('keeps the place with the entry each time a scroll ends, home only', () => {
-            navigate(home);
-            scrollHome(1200, 450);
-            expect(history.state).toEqual({
-                navigationId: 1,
-                auroraPlace: {
-                    shell: {
-                        top: 1200,
-                        sideways: { 'recently-added': 450 },
-                        down: {},
-                    },
-                },
-            });
-
-            const kept = history.state;
-            navigate({});
-            scrollHome(300, 0);
-            expect(history.state).toEqual(kept);
-        });
-
-        it('keeps it as home is left too, a scroll still going', () => {
-            navigate(home);
-            container.scrollTop = 700;
-            navigate({});
-            expect(history.state.auroraPlace.shell.top).toBe(700);
-        });
-
-        it('goes by the entry on a Back, never by a navigation id of another page', () => {
-            // This page's own navigation 1 was at 1200; the entry's, at 500.
-            leaveHomeForDetail();
-            page.content = 3000;
-            backTo({ auroraPlace: { shell: { top: 500, sideways: {} } } });
-            frames(1);
-            expect(container.scrollTop).toBe(500);
-        });
-
-        it('puts a page opened again where it was, as slow as the shell is to come', () => {
-            destroy();
-            const place = { shell: { top: 1200, sideways: {} } };
-            history.replaceState({ navigationId: 7, auroraPlace: place }, '');
-            shown = null;
-            attach();
-            leafData = home;
-            events.next(new NavigationEnd(nextId++, '/page', '/page'));
-            jest.advanceTimersByTime(WORKSPACE_SCROLL_RESTORE_MS + 1000);
-            shown = container;
-            page.content = 900;
-            frames(1);
-            // Its own scrolls on the way are not where the user was.
-            container.dispatchEvent(new Event('scrollend'));
-            expect(history.state.auroraPlace).toEqual(place);
-            page.content = 3000;
-            frames(2);
-            expect(container.scrollTop).toBe(1200);
-
-            // The next page is not that one.
-            jest.advanceTimersByTime(WORKSPACE_SCROLL_REOPEN_MS);
-            navigate(home);
-            frames(2);
-            expect(container.scrollTop).toBe(0);
-        });
-    });
-
     it('stops listening once the shell is gone', () => {
         leaveHomeForDetail();
         destroy();
@@ -490,9 +283,5 @@ describe('WorkspaceScrollMemoryService', () => {
         navigate(home, 1);
         frames(5);
         expect(container.scrollTop).toBe(0);
-
-        container.scrollTop = 300;
-        TestBed.inject(WorkspaceScrollMemoryService).toTop();
-        expect(container.scrollTop).toBe(300);
     });
 });

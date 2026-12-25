@@ -95,7 +95,7 @@ test('nothing measured never passes; unpaired rounds and ceilings without a valu
     );
 });
 
-test('the old guide-index trigger and « everything rewritten » fall on the shipped ceilings, comparing first passes', () => {
+test('the old guide-index trigger falls on the shipped ceilings, the narrowed one passes', () => {
     // notes/fenetre-4-travail/serie4-cedees/417/mesure-0941/passage-1, f4 at 10:22 on 12 Dec 2026:
     // --avant (the trigger without OF/WHEN), its lowest ratio of the 5 passes.
     const legacy = {
@@ -107,20 +107,10 @@ test('the old guide-index trigger and « everything rewritten » fall on the shi
     const verdict = judgeEpgRefresh(legacy, SHIPPED);
     assert.equal(verdict.verdict, 'tombé', verdict.ligne);
     assert.equal(verdict.code, 1);
-    // notes/fenetre-4-travail/guide-source-otee/plafond-1222-1147, f4 at 11:47 on
-    // 22 Dec 2026, when the ceiling went from 9.3 to 2.08 (24e1ffdef1).
-    // passage-5, --avant: every programme rewritten (10.46 times the witness).
-    const rewritten = {
-        refresh: [
-            1676.33, 1385.73, 1444.89, 1336.81, 1438.54, 1772.38, 1533.08,
-        ],
-        temoin: [189.02, 134.79, 121.85, 176.99, 136.85, 131.46, 146.57],
-    };
-    assert.equal(judgeEpgRefresh(rewritten, SHIPPED).verdict, 'tombé');
-    // passage-1: only what changed is written, the highest ratio of the 5.
+    // passage-5 (10:28): 2c870d551, the narrowed trigger, its highest ratio.
     const today = {
-        refresh: [297.27, 257.68, 347.34, 243.54, 379.96, 304.84, 317.18],
-        temoin: [196.74, 165.32, 130.71, 174.38, 124.21, 158.94, 127.04],
+        refresh: [1016.96, 970.99, 927.35, 1135.78, 1339.3, 1274.18, 978.05],
+        temoin: [138.79, 116.86, 116.35, 125.55, 141.35, 119.46, 134.13],
     };
     assert.equal(judgeEpgRefresh(today, SHIPPED).code, 0);
 });

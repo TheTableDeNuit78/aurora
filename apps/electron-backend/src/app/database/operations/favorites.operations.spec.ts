@@ -117,8 +117,6 @@ describe('favorites.operations', () => {
             expect.objectContaining({
                 tv_archive: schema.content.tvArchive,
                 tv_archive_duration: schema.content.tvArchiveDuration,
-                // The guide of this PC is read by it, before the provider.
-                epg_channel_id: schema.content.epgChannelId,
             })
         );
     });
@@ -134,7 +132,6 @@ describe('favorites.operations', () => {
                 expect.objectContaining({
                     tv_archive: schema.content.tvArchive,
                     tv_archive_duration: schema.content.tvArchiveDuration,
-                    epg_channel_id: schema.content.epgChannelId,
                 })
             );
         }

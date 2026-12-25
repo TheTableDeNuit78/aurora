@@ -13,11 +13,17 @@ import {
     frenchContentSql,
     heardFrenchTitles,
 } from '../content-language-filter';
+import { selectContentFields } from './content-fields';
 import { enabledXtreamCatalogCondition } from './xtream-content-selection';
-import { namesWithoutMarks, readFrenchNamesOf } from './tmdb-card-french-names';
 import {
-    lookupKeysUnder,
+    hasWordJoiner,
+    normalizeGluedSearchText,
+    normalizeSearchMatchText,
+    scoreNormalizedSearchText,
+} from './content-search.util';
+import {
     matchesWithoutOriginal,
+    searchedNameRows,
     withItsOriginalSql,
     writeCardOriginals,
 } from './tmdb-card-originals.operations';
@@ -26,17 +32,6 @@ import {
     RECENT_UNNAMED_TTL_MS,
     recentTitleSql,
 } from './tmdb-card-titles-recent';
-
-// The searches' names, written here (`setTmdbCardTitles`) and read there.
-export {
-    forgetFrenchNames,
-    NAMES_REST_MS,
-    providerTitlesNamedLike,
-    providerTitlesNear,
-    readFrenchNamesAgain,
-    readFrenchNamesOnce,
-    selectContentNamedInFrench,
-} from './tmdb-card-french-names';
 
 /**
  * C144 a (Hugo, 25 Nov 2026 at 16:01 and 16:22): TMDB's name of each film and
@@ -84,10 +79,37 @@ export const CARD_TITLE_MISSES_STALE_BEFORE = '2026-12-20T02:40:00.000Z';
  * or https (`tmdbPosterFile` then reads the file out of it).
  */
 const TMDB_POSTER_URL_PATTERN = 'http%://image.tmdb.org/t/p/%';
+/** The most provider names a search adds through their French one. */
+export const FRENCH_NAME_SEARCH_LIMIT = 200;
 
 function mediaTypeOf(type: 'movie' | 'series'): 'movie' | 'tv' {
     return type === 'movie' ? 'movie' : 'tv';
 }
+
+/**
+ * 3B-TITRES-TMDB-INVISIBLE: the names read, without their direction marks —
+ * the base keeps those written before; one made only of them is no name.
+ */
+function namesWithoutMarks(
+    rows: readonly { title: string; name: string }[]
+): Array<[string, string]> {
+    const names: Array<[string, string]> = [];
+    for (const row of rows) {
+        const name = withoutDirectionMarks(row.name);
+        if (name) names.push([row.title, name]);
+    }
+    return names;
+}
+
+/**
+ * 5-LANCEMENT-F4: the names' key range, written out as the index
+ * `tmdb_metadata_card_titles` has it (connection.ts): SQLite reads that partial
+ * index only for a query that says its condition; `LIKE` walked the table.
+ */
+const CARD_TITLE_KEYS = sql.raw(
+    `lookup_key >= '${CARD_TITLE_LOOKUP_PREFIX}' AND ` +
+        `lookup_key < '${CARD_TITLE_LOOKUP_PREFIX.slice(0, -1)};'`
+);
 
 /** Every name to wear, as [provider's name, TMDB's]; a film's wins a series'. */
 export async function getTmdbCardTitles(
@@ -98,7 +120,7 @@ export async function getTmdbCardTitles(
         SELECT substr(lookup_key, ${CARD_TITLE_LOOKUP_PREFIX.length + 1}) AS title,
                payload AS name
         FROM tmdb_metadata
-        WHERE ${lookupKeysUnder(CARD_TITLE_LOOKUP_PREFIX)}
+        WHERE ${CARD_TITLE_KEYS}
           AND language = ${language}
           AND payload IS NOT NULL
         ORDER BY media_type DESC
@@ -293,10 +315,7 @@ export async function setTmdbCardTitles(
             });
     }
     await writeCardOriginals(db, language, kept, fetchedAt);
-    await readFrenchNamesOf(
-        db,
-        kept.map(({ title }) => title)
-    );
+    await readFrenchNamesAgain(db);
     return { success: true, saved: kept.length };
 }
 
@@ -362,4 +381,133 @@ export async function getTmdbCardPosters(
               }
             : { path: null, askId: match.tmdbId, judged: true };
     });
+}
+
+interface FrenchName {
+    readonly title: string;
+    readonly folded: string;
+    /** Its glued form (`normalizeGluedSearchText`), when it differs. */
+    readonly glued: string | null;
+}
+
+/**
+ * The names the searches read, folded once, in the worker's memory: read at
+ * its first request (`readFrenchNamesOnce`), again after each write and after
+ * « Vider le cache TMDB » — never by a search, which only awaits a read in
+ * flight. None until then.
+ */
+let frenchNames: Promise<readonly FrenchName[]> = Promise.resolve([]);
+let frenchNamesRead = false;
+
+/** The worker's first request starts the read, outside any search. */
+export function readFrenchNamesOnce(db: AppDatabase): void {
+    if (!frenchNamesRead) void readFrenchNamesAgain(db);
+}
+
+/** After a write or « Vider le cache TMDB »; a failed read is tried again. */
+export function readFrenchNamesAgain(db: AppDatabase): Promise<unknown> {
+    frenchNamesRead = true;
+    frenchNames = readFrenchNames(db).catch((error) => {
+        console.warn('[S1-7] French names unread:', error);
+        frenchNamesRead = false;
+        return [];
+    });
+    return frenchNames;
+}
+
+/** « Vider le cache TMDB » begins: its names go with its rows. */
+export function forgetFrenchNames(): void {
+    frenchNames = Promise.resolve([]);
+}
+
+/**
+ * The provider's names whose French name the search finds, with that score
+ * (lower is better), at most `FRENCH_NAME_SEARCH_LIMIT`: their rows join the
+ * search's own. Read in memory, never per row in SQL (the trap of S1-6), never
+ * a query of the search's own. Every language's rows count: a name is a name,
+ * whatever the app's language.
+ */
+export async function providerTitlesNamedLike(
+    searchTerm: string
+): Promise<Map<string, number>> {
+    const searchText = normalizeSearchMatchText(searchTerm);
+    const found = new Map<string, number>();
+    if (!searchText) return found;
+    // Every match holds each word searched (each branch of the score does):
+    // a name without the longest one is passed over before being split into
+    // words — the same names found, 13-24 ms down to 1-3.6 for 18 615 names
+    // (the bench of 25 Nov 2026 at 19:47, both ways in turn, 3 passes).
+    const longestOf = (text: string) =>
+        text
+            .split(' ')
+            .reduce(
+                (kept, word) => (word.length > kept.length ? word : kept),
+                ''
+            );
+    const longest = longestOf(searchText);
+    // 3R-RECHERCHE-SANS-ACCENTS-F5: a name missed as written is compared
+    // glued too (« lhomme » → « L'Homme… »), like the provider's names.
+    const gluedSearch = normalizeGluedSearchText(searchTerm);
+    const gluedLongest = longestOf(gluedSearch);
+    for (const name of await frenchNames) {
+        let score = name.folded.includes(longest)
+            ? scoreNormalizedSearchText(name.folded, searchText)
+            : null;
+        if (
+            score === null &&
+            (name.glued !== null || gluedSearch !== searchText)
+        ) {
+            const glued = name.glued ?? name.folded;
+            score = glued.includes(gluedLongest)
+                ? scoreNormalizedSearchText(glued, gluedSearch)
+                : null;
+        }
+        if (score === null) continue;
+        const known = found.get(name.title);
+        if (known === undefined || score < known) found.set(name.title, score);
+    }
+    if (found.size <= FRENCH_NAME_SEARCH_LIMIT) return found;
+    return new Map(
+        [...found]
+            .sort((a, b) => a[1] - b[1])
+            .slice(0, FRENCH_NAME_SEARCH_LIMIT)
+    );
+}
+
+/** C320 b: with the matches' original titles (`tmdb-card-originals.operations.ts`). */
+async function readFrenchNames(db: AppDatabase): Promise<FrenchName[]> {
+    const rows = await searchedNameRows(db);
+    return namesWithoutMarks(rows).map(([title, name]) => {
+        const folded = normalizeSearchMatchText(name);
+        const glued = hasWordJoiner(name)
+            ? normalizeGluedSearchText(name)
+            : folded;
+        return { title, folded, glued: glued === folded ? null : glued };
+    });
+}
+
+/**
+ * An account's search (`searchContent`): its rows under those provider's
+ * names, through the same account, types and filters (`conditions`).
+ */
+export async function selectContentNamedInFrench(
+    db: AppDatabase,
+    titles: ReadonlyMap<string, number>,
+    conditions: SQL[]
+) {
+    if (titles.size === 0) return [];
+    return db
+        .select(selectContentFields())
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
+        .where(
+            and(
+                ...conditions,
+                inArray(schema.content.title, [...titles.keys()])
+            )
+        )
+        .limit(FRENCH_NAME_SEARCH_LIMIT);
 }

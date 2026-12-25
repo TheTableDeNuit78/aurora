@@ -59,7 +59,6 @@ import { createCatalogPhoneSheets } from './catalog-phone-sheets';
 import { type CategoryContentItem } from './category-content-item';
 import { createCatalogListPlace } from './catalog-list-place';
 import { createCatalogListBack } from './catalog-list-back';
-import { keepCatalogPlaceUnderNotice } from './catalog-notice-place';
 
 @Component({
     selector: 'app-category-content-view',
@@ -238,7 +237,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             this.searchTerm(),
             this.contentSortMode() ?? '',
             this.watchFilter.value() ?? '',
-            this.catalog.platforms?.chosen()?.key ?? '',
         ].join('|');
     });
     /** The list on show, on its account: what outlives the page is kept by it. */
@@ -256,8 +254,7 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     /** The title at the top, past the page (4-12-RETOUR-REGLAGES-F4). */
     private readonly topTitles = createCatalogTopTitleReturn(
         () => this.gridList(),
-        this.listKey,
-        this.catalog
+        this.listKey
     );
     private readonly routeCategory = signal<{ id: string | null } | null>(null);
     private initializedRoute: {
@@ -267,7 +264,6 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     } | null = null;
 
     constructor() {
-        keepCatalogPlaceUnderNotice(() => this.gridList());
         effect(() => {
             const category = this.routeCategory();
             if (!category || this.catalog.routeReady?.() === false) {

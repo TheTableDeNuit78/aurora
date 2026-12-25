@@ -156,35 +156,6 @@ describe('a base of a newer Aurora (4-24 b)', () => {
     }, 35_000);
 });
 
-describe('a base whose schema is whole (5-LANCEMENT-SCHEMA-REJOUE-F4)', () => {
-    it('is left alone by the next start, and set up again when anything moved', () => {
-        const left = false;
-        const again = true;
-        expect(run('whole')).toEqual({
-            seen: {
-                fresh: again,
-                second: left,
-                withRows: left,
-                rowsTidied: {
-                    taken: [],
-                    moved: ['back:7'],
-                    shown: ['aurora:heard-french:back'],
-                },
-                withoutTrigger: again,
-                triggerBack: ['heard_french_keep'],
-                afterTrigger: left,
-                otherMark: again,
-                failed: again,
-                stillFailing: again,
-                mended: again,
-                afterMended: left,
-                setAsideFolders: 0,
-            },
-            logged: [],
-        });
-    }, 35_000);
-});
-
 describe('the schema generation guard (4-24 b)', () => {
     it('the schema a fresh base gets is the one of SCHEMA_GENERATION', () => {
         const { fingerprint } = run('fingerprint').seen as {

@@ -4,7 +4,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
-    DestroyRef,
     effect,
     ElementRef,
     inject,
@@ -17,16 +16,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-    phoneUpright,
-    PosterTwins,
-    SheetPrefetchDirective,
-} from '@iptvnator/ui/components';
+import { phoneUpright, SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { map } from 'rxjs';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
 import { SheetUnderBarService } from '@iptvnator/portal/shared/util';
 import { ActorFilmographyCredit, ActorProfile } from '@iptvnator/services';
-import { ActorPagePlaces } from './actor-page-place';
 import {
     ActorCardBadge,
     ActorKindFilter,
@@ -68,8 +62,6 @@ export interface ActorCard {
     mediaType: ActorViewItem['mediaType'];
     key: string;
     subline: ActorViewText[];
-    /** Its poster at the size the grids' cards ask (`PosterTwins`), or null */
-    poster: string | null;
     /** Which of the mock-up's drawn posters stands in for a missing one */
     tone: number;
     /** « Sur le disque » or « Nouveau » on the poster */
@@ -102,16 +94,10 @@ const POSTER_TONES = 6;
 })
 export class ActorViewComponent {
     private readonly translate = inject(TranslateService);
-    private readonly twins = inject(PosterTwins);
-    private readonly places = inject(ActorPagePlaces);
-    /** Where a Back finds the page; null: a new visit, at its top. */
-    private readonly place = this.places.back;
 
     readonly profile = input<ActorProfile | null>(null);
     readonly items = input<ActorViewItem[]>([]);
     readonly isLoading = input(false);
-    /** The person did not come; the page asks again by itself */
-    readonly failed = input(false);
     /** Cross-playlist matching in flight (All-portals scope) */
     readonly isMatching = input(false);
     /**
@@ -199,7 +185,6 @@ export class ActorViewComponent {
             mediaType: item.mediaType,
             key: `${item.mediaType}-${item.tmdbId}`,
             subline: cardSubline(item),
-            poster: this.twins.cardAddresses(item.posterUrl)[0] ?? null,
             tone: Math.abs(item.tmdbId) % POSTER_TONES,
             badge: cardBadge(item, isActorOrigin(item, origin)),
             progress: cardProgress(item),
@@ -219,10 +204,15 @@ export class ActorViewComponent {
         filmographyCounts(this.iptvCards().map((card) => card.item))
     );
 
-    private readonly personId = computed(() => this.profile()?.tmdbId);
     /** Each row's pill; back to « Tout » for another person. */
-    readonly allKind = this.pill(this.place?.allKind);
-    readonly iptvKind = this.pill(this.place?.iptvKind);
+    readonly allKind = linkedSignal<ActorProfile | null, ActorKindFilter>({
+        source: this.profile,
+        computation: () => 'all',
+    });
+    readonly iptvKind = linkedSignal<ActorProfile | null, ActorKindFilter>({
+        source: this.profile,
+        computation: () => 'all',
+    });
 
     readonly allVisible = computed(() =>
         filterByKind(this.cards(), this.allKind())
@@ -249,7 +239,7 @@ export class ActorViewComponent {
     );
 
     /** The biography is cut at three lines until it is opened. */
-    readonly bioOpen = signal(this.place?.bioOpen ?? false);
+    readonly bioOpen = signal(false);
     /** Whether three lines hide some of it (the « read it all » shows). */
     readonly bioCut = signal(false);
     private readonly bio = viewChild<ElementRef<HTMLElement>>('bio');
@@ -257,12 +247,8 @@ export class ActorViewComponent {
     private readonly barMark =
         viewChild.required<ElementRef<HTMLElement>>('barMark');
     private readonly phone = phoneUpright();
-    /** The box that scrolls, and « Dans ton IPTV » inside. */
-    private readonly page = viewChild.required<ElementRef<HTMLElement>>('page');
-    private readonly rail = viewChild<ElementRef<HTMLElement>>('rail');
 
     constructor() {
-        this.keepPlace();
         registerWorkspaceBack({ run: () => this.backClicked.emit() });
         // 3R-TEL-FICHE-ACTEUR-F5: on a phone held upright the page runs under
         // the bar, laid on the image of the sheet the viewer came from (the
@@ -288,41 +274,5 @@ export class ActorViewComponent {
 
     toggleBio(): void {
         this.bioOpen.update((open) => !open);
-    }
-
-    /** `left`: the pill a Back finds on the first person shown. */
-    private pill(left?: ActorKindFilter) {
-        return linkedSignal<number | undefined, ActorKindFilter>({
-            source: this.personId,
-            computation: (person, before) =>
-                (before?.source === undefined ? left : null) ?? 'all',
-        });
-    }
-
-    /** Its place is noted as it is left, and given back before it is painted. */
-    private keepPlace(): void {
-        const waits = () =>
-            !this.profile() || this.isLoading() || this.matchingVisible();
-        const stop = this.places.watch(() =>
-            waits()
-                ? null
-                : {
-                      scope: this.scope(),
-                      allKind: this.allKind(),
-                      iptvKind: this.iptvKind(),
-                      bioOpen: this.bioOpen(),
-                      top: this.page().nativeElement.scrollTop,
-                      rail: this.rail()?.nativeElement.scrollLeft ?? 0,
-                  }
-        );
-        inject(DestroyRef).onDestroy(stop);
-        let { place } = this;
-        afterRenderEffect(() => {
-            if (!place || waits()) return;
-            this.page().nativeElement.scrollTop = place.top;
-            const rail = this.rail()?.nativeElement;
-            if (rail) rail.scrollLeft = place.rail;
-            place = null;
-        });
     }
 }

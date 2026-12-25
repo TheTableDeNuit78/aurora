@@ -17,6 +17,7 @@ import {
     TmdbApiService,
     TmdbRuntimeService,
     TmdbEnrichmentService,
+    tmdbSearchLanguageForTitle,
     tmdbPosterUrl,
     toTmdbLanguage,
     type TmdbMatchChoice,
@@ -24,11 +25,11 @@ import {
     type TmdbSearchResult,
 } from '@iptvnator/services';
 import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+import { cleanTitleForSearch } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '../dialog-shell/dialog-shell.component';
 import { DialogFooterDirective } from '../dialog-shell/dialog-shell.directives';
 import { provideFormFieldDefaults } from '../form-field-defaults/form-field-defaults';
 import { ShownOnceDirective, askTmdbMakers } from './tmdb-match-makers';
-import { askTmdbTitles, firstTmdbWords } from './tmdb-match-titles';
 
 const DisplayNames = (
     Intl as unknown as {
@@ -40,9 +41,6 @@ const DisplayNames = (
 ).DisplayNames;
 
 type Mode = 'auto' | 'manual' | 'provider';
-
-/** No letter for this long: the typing pauses. */
-const TYPING_PAUSE_MS = 300;
 
 @Component({
     selector: 'app-tmdb-match-dialog',
@@ -73,22 +71,12 @@ export class TmdbMatchDialogComponent {
     readonly previous = this.matches.read(this.data.identity);
     readonly mode = signal<Mode>('manual');
     readonly selection = signal<TmdbMatchChoice | null>(this.previous);
-    readonly query = signal(firstTmdbWords(this.data));
+    readonly query = signal(cleanTitleForSearch(this.data.title));
     readonly results = signal<TmdbSearchResult[]>([]);
     readonly loading = signal(false);
     readonly saving = signal(false);
     readonly error = signal<'search' | 'save' | null>(null);
-    /** The titles on screen answer a search, this one or the one before. */
     readonly searched = signal(false);
-    private readonly paused = signal(true);
-    /**
-     * The grey lines: nothing to show yet, or an answer later than the pause.
-     * Each letter emptied the list to them, then waited 300 ms before asking
-     * (5-BONNE-FICHE-CHAQUE-LETTRE-F7): the last answer stays instead.
-     */
-    readonly waits = computed(
-        () => this.loading() && (!this.searched() || this.paused())
-    );
     readonly failedPosters = signal<ReadonlySet<number>>(new Set());
     /** C204 d: who made each title, once its row was shown (« a, b »). */
     readonly makers = signal<ReadonlyMap<number, string>>(new Map());
@@ -116,15 +104,11 @@ export class TmdbMatchDialogComponent {
             : this.data.title;
     readonly poster = tmdbPosterUrl;
     private request = 0;
-    /** The words the list answers, or waits for; null: to be asked again. */
-    private asked: string | null = null;
     private timer?: ReturnType<typeof setTimeout>;
-    /** Rows shown while the typing goes on: who made them is asked after. */
-    private shownTyping: TmdbSearchResult[] = [];
 
     constructor() {
         inject(DestroyRef).onDestroy(() => {
-            this.letGo();
+            ++this.request;
             clearTimeout(this.timer);
         });
         void this.search();
@@ -140,60 +124,52 @@ export class TmdbMatchDialogComponent {
     setQuery(value: string): void {
         this.query.set(value);
         this.selection.set(null);
-        this.paused.set(false);
-        clearTimeout(this.timer);
-        this.timer = setTimeout(() => this.typingPaused(), TYPING_PAUSE_MS);
-        void this.search();
-    }
-
-    private typingPaused(): void {
-        this.paused.set(true);
-        const onScreen = new Set(this.results().map(({ id }) => id));
-        for (const row of this.shownTyping.splice(0)) {
-            if (onScreen.has(row.id)) this.rowShown(row);
-        }
-    }
-
-    /** The search on its way, if any, no longer changes the list. */
-    private letGo(): void {
         ++this.request;
-        this.asked = null;
-        this.loading.set(false);
+        clearTimeout(this.timer);
+        this.results.set([]);
+        this.error.set(null);
+        this.searched.set(false);
+        this.loading.set(value.trim().length >= 2);
+        this.timer = setTimeout(() => void this.search(), 300);
     }
 
     async search(): Promise<void> {
+        clearTimeout(this.timer);
         const query = this.query().trim();
-        // Enter, or a space more: the same words, asked already.
-        if (query === this.asked) return;
-        this.letGo();
-        this.error.set(null);
+        const request = ++this.request;
         if (query.length < 2) {
-            // Too short to ask: the last titles stay, as between two letters
-            // (typing over them emptied the list for 0.3 s).
-            if (!this.results().length) this.searched.set(false);
+            this.loading.set(false);
             return;
         }
-        const request = this.request;
-        this.asked = query;
         this.loading.set(true);
+        this.error.set(null);
         try {
             if (!this.runtime.isEnabled()) throw new Error('TMDB unavailable');
-            const rows = await askTmdbTitles(
-                this.api,
-                this.runtime,
-                this.data.identity.mediaType,
-                query
+            const language = tmdbSearchLanguageForTitle(
+                query,
+                this.runtime.appLanguage()
             );
+            const rows =
+                this.data.identity.mediaType === 'tv'
+                    ? await this.api.searchTv(
+                          query,
+                          null,
+                          language,
+                          this.runtime.apiKey()
+                      )
+                    : await this.api.searchMovie(
+                          query,
+                          null,
+                          language,
+                          this.runtime.apiKey()
+                      );
             if (request !== this.request) return;
             this.results.set(rows);
             this.searched.set(true);
-            this.loading.set(false);
         } catch {
-            if (request !== this.request) return;
-            this.letGo();
-            this.results.set([]);
-            this.searched.set(false);
-            this.error.set('search');
+            if (request === this.request) this.error.set('search');
+        } finally {
+            if (request === this.request) this.loading.set(false);
         }
     }
 
@@ -240,31 +216,16 @@ export class TmdbMatchDialogComponent {
     }
 
     select(row: TmdbSearchResult): void {
-        // Chosen in the list on screen: a later answer never takes it away.
-        if (this.loading()) this.letGo();
         this.selection.set({
             mode: 'manual',
             tmdbId: row.id,
             title: this.title(row),
         });
         this.error.set(null);
-        // « Save » checks this sheet, then the page draws it: both find it
-        // asked already (5-BONNE-FICHE-AVANT-LE-CLIC-F7).
-        void this.enrichment.getDetailsForMatch(
-            this.data.identity.mediaType,
-            row.id
-        );
     }
 
-    /**
-     * A row came on screen: who made it, asked once per title, and never at
-     * each letter — one request a row, for lists that only pass.
-     */
+    /** A row came on screen: who made it, asked once per title. */
     rowShown(row: TmdbSearchResult): void {
-        if (!this.paused()) {
-            this.shownTyping.push(row);
-            return;
-        }
         const id = row.id;
         if (this.makers().has(id) || !this.runtime.isEnabled()) return;
         const type = this.data.identity.mediaType === 'tv' ? 'tv' : 'movie';

@@ -22,10 +22,6 @@ import {
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
 import { DownloadsService, SettingsStore } from '@iptvnator/services';
-import {
-    PcDownloadsService,
-    PcFilmsService,
-} from '@iptvnator/services/pc-films';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';
@@ -50,7 +46,6 @@ describe('VodDetailsRouteComponent', () => {
     const vodCategories = signal<Partial<XtreamCategory>[]>([]);
     const vodStreamsPlaylistId = signal<string | null>(null);
     const vodCategoriesPlaylistId = signal<string | null>(null);
-    const selectionResets = signal(0);
     const fetchVodDetailsWithMetadata = jest.fn();
     const cancelDetailsRequest = jest.fn();
     const checkFavoriteStatus = jest.fn();
@@ -100,7 +95,6 @@ describe('VodDetailsRouteComponent', () => {
         vodCategories.set([]);
         vodStreamsPlaylistId.set(null);
         vodCategoriesPlaylistId.set(null);
-        selectionResets.set(0);
         fetchVodDetailsWithMetadata.mockClear();
         cancelDetailsRequest.mockClear();
         checkFavoriteStatus.mockClear();
@@ -157,7 +151,6 @@ describe('VodDetailsRouteComponent', () => {
                         vodCategories,
                         vodStreamsPlaylistId,
                         vodCategoriesPlaylistId,
-                        selectionResets,
                         fetchVodDetailsWithMetadata,
                         cancelDetailsRequest,
                         checkFavoriteStatus,
@@ -186,8 +179,6 @@ describe('VodDetailsRouteComponent', () => {
                         downloads,
                         isDownloaded: jest.fn().mockReturnValue(false),
                         isDownloading: jest.fn().mockReturnValue(false),
-                        isPaused: jest.fn().mockReturnValue(false),
-                        getDownloadByContent: jest.fn(),
                         startDownload: jest.fn(),
                         getDownloadedFilePath: jest.fn(),
                         playDownload: jest.fn(),
@@ -272,33 +263,6 @@ describe('VodDetailsRouteComponent', () => {
         expect([...opened.openedIds('source-a', 'movie')]).toEqual(['650020']);
         expect(opened.openedIds('source-b', 'movie').size).toBe(0);
         expect(opened.openedIds('source-a', 'series').size).toBe(0);
-    });
-
-    it('asks for its film again each time the store is emptied under it, what plays left alone', () => {
-        currentPlaylist.set({ id: 'source-a' });
-        fixture.detectChanges();
-        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(1);
-        const close = jest.spyOn(
-            fixture.componentInstance['playback'],
-            'closeInlinePlayer'
-        );
-
-        for (const resets of [1, 2]) {
-            selectionResets.set(resets);
-            currentPlaylist.set({ id: 'source-a' });
-            fixture.detectChanges();
-            expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(
-                1 + resets
-            );
-        }
-        expect(fetchVodDetailsWithMetadata).toHaveBeenLastCalledWith(
-            expect.objectContaining({ vodId: '650020' })
-        );
-        // The account's row read again is no reset: nothing more is asked.
-        currentPlaylist.set({ id: 'source-a' });
-        fixture.detectChanges();
-        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(3);
-        expect(close).not.toHaveBeenCalled();
     });
 
     it('keeps the fallback visible and exposes actions when catalog playback fields are usable', () => {
@@ -608,133 +572,6 @@ describe('VodDetailsRouteComponent', () => {
         }
     });
 
-    // Idea 143: the phone has no disk of its own, its « Télécharger » is the PC's.
-    it('on the phone, has its PC download the film, pause it and go on, and says how far it is', async () => {
-        const pc = TestBed.inject(PcDownloadsService);
-        jest.spyOn(pc, 'available').mockReturnValue(true);
-        const start = jest
-            .spyOn(pc, 'start')
-            .mockResolvedValueOnce(null)
-            .mockResolvedValue({ success: true });
-        const pause = jest
-            .spyOn(pc, 'pause')
-            .mockResolvedValue({ success: true });
-        const resume = jest
-            .spyOn(pc, 'resume')
-            .mockResolvedValueOnce(null)
-            .mockResolvedValue({ success: false });
-        const say = TestBed.inject(MatSnackBar).open as jest.Mock;
-        say.mockClear();
-        currentPlaylist.set({ id: 'source-a' });
-        // Its size is known (idea 133): the PC's button stays short, without it.
-        selectedItem.set({
-            info: { name: 'Movie', bitrate: 3594, duration: '01:40:00' },
-            stream_id: 650020,
-            name: 'Movie',
-            container_extension: 'mp4',
-        } as unknown as XtreamVodDetails);
-        const host = fixture.nativeElement as HTMLElement;
-        const button = (testId: string) =>
-            host.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
-        const press = async (testId: string) => {
-            fixture.detectChanges();
-            button(testId)?.click();
-            await fixture.whenStable();
-            fixture.detectChanges();
-        };
-        const chip = () =>
-            host
-                .querySelector('[data-test-id="detail-to-pc"]')
-                ?.textContent?.trim();
-        const comes = (
-            status: 'queued' | 'downloading' | 'paused' | 'failed',
-            percent: number | null = null
-        ) => {
-            pc['list'].set([
-                {
-                    id: 18,
-                    playlistId: 'source-a',
-                    contentType: 'vod',
-                    xtreamId: 650020,
-                    status,
-                    percent,
-                },
-            ]);
-            fixture.detectChanges();
-        };
-
-        fixture.detectChanges();
-        // Its name whole under its round: the long one is its tooltip.
-        expect(button('vod-download-start')?.textContent?.trim()).toBe(
-            'DOWNLOADS.TO_PC_SHORT'
-        );
-        await press('vod-download-start');
-        await press('vod-download-start');
-        expect(start).toHaveBeenLastCalledWith(
-            expect.objectContaining({
-                playlistId: 'source-a',
-                xtreamId: 650020,
-                contentType: 'vod',
-                url: 'http://example.com/movie/650020.mp4',
-            })
-        );
-
-        comes('queued');
-        expect(chip()).toBe('DOWNLOADS.PC_QUEUED');
-        comes('downloading');
-        expect(chip()).toBe('DOWNLOADS.PC_STARTED');
-        comes('downloading', 43);
-        expect(chip()).toBe('DOWNLOADS.PC_DOWNLOADING');
-        expect(button('vod-download-start')).toBeNull();
-        // A round with its name, as the row's others; no ring of its own.
-        const named = () =>
-            button('vod-download-progress')?.textContent?.trim();
-        expect(host.querySelector('.download-ring')).toBeNull();
-        expect(named()).toBe('DOWNLOADS.PAUSE');
-        await press('vod-download-progress');
-        expect(pause.mock.calls).toEqual([[18]]);
-        comes('paused', 43);
-        expect(chip()).toBe('DOWNLOADS.PC_PAUSED');
-        // Never « Reprendre »: the big button beside it may say it already.
-        expect(named()).toBe('DOWNLOADS.TO_PC_SHORT');
-        await press('vod-download-progress');
-        // Failed: the button is back, and goes on from where it stopped.
-        comes('failed', 43);
-        expect(chip()).toBe('DOWNLOADS.PC_FAILED');
-        expect(button('vod-download-start')?.textContent).toContain(
-            'DOWNLOADS.RETRY'
-        );
-        await press('vod-download-start');
-        expect(resume.mock.calls).toEqual([[18], [18]]);
-        expect(start).toHaveBeenCalledTimes(2);
-        expect(say.mock.calls.map(([text]) => text)).toEqual([
-            'DOWNLOADS.PC_SILENT',
-            'DOWNLOADS.PC_ADDED',
-            'DOWNLOADS.PC_SILENT',
-            'DOWNLOADS.ACTION_FAILED',
-        ]);
-
-        // On the PC: its chip says it, nothing is left to ask.
-        pc['list'].set([]);
-        TestBed.inject(PcFilmsService)['list'].set([
-            {
-                id: 18,
-                playlistId: 'source-a',
-                contentType: 'vod',
-                xtreamId: 650020,
-                categoryId: 235,
-                title: 'Movie',
-            },
-        ]);
-        fixture.detectChanges();
-        expect(
-            host.querySelector('[data-test-id="detail-on-pc"]')
-        ).not.toBeNull();
-        expect(chip()).toBeUndefined();
-        expect(button('vod-download-start')).toBeNull();
-        expect(button('vod-download-progress')).toBeNull();
-    });
-
     it('keeps the fallback visible for a minimal info object', () => {
         selectedItem.set({
             info: {
@@ -884,10 +721,6 @@ describe('VodDetailsRouteComponent', () => {
             '6.3 Mb/s',
             '.mkv',
         ]);
-        // Kinopoisk's, under the buttons, is written as the « ★ » is.
-        expect(
-            host.querySelector('.details__meta-item .value')?.textContent
-        ).toBe('7.5');
     });
 
     // Window 4's « Tu regardes » (idea 24, c938a8c80): the pause screen

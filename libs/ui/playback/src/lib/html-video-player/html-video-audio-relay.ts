@@ -14,15 +14,10 @@ import { RelayCutStream } from './html-video-audio-relay-cut';
 import * as relayElement from './html-video-audio-relay-element';
 import { AudioRelayStream } from './html-video-audio-relay-jumps';
 import {
-    openedRelay,
     relayBeforeLoad,
     relaySoundTrack,
 } from './html-video-audio-relay-start';
-import {
-    filmPayload,
-    ownSoundTracks,
-    RelayFilmAudio,
-} from './html-video-audio-relay-tracks';
+import { filmPayload, RelayFilmAudio } from './html-video-audio-relay-tracks';
 import * as noPicture from './html-video-no-picture';
 import type {
     ActiveRelay,
@@ -86,7 +81,7 @@ export class HtmlVideoAudioRelay {
     readonly stream: AudioRelayStream;
     private attached = false;
     /** The subtitles of the relayed film, in the element's subtitle menu. */
-    readonly filmSubtitles: WebVideoFilmSubtitles;
+    private readonly filmSubtitles: WebVideoFilmSubtitles;
     /** C301 step 2: the menu asked for the film's subtitles. */
     private subtitlesAsked = false;
     /** That ask's relay is opening. */
@@ -107,14 +102,11 @@ export class HtmlVideoAudioRelay {
     private readonly cut = new RelayCutStream();
     /**
      * At the element's `ended`: true when the relay's stream was cut short
-     * of the film and restarts where it was, at once or once the account has
-     * a place ({@link resumeCut}) — the film did not end
+     * of the film and restarts where it was — the film did not end
      * ({@link RelayCutStream.restart}).
      */
     readonly restartCutStream = (): boolean =>
-        this.cut.restart(this, this.config, this.source?.url);
-    /** The cut told by `onCut`, restarted; false: nothing to restart. */
-    readonly resumeCut = (): boolean => this.cut.resume(this);
+        this.cut.restart(this, this.config.video);
 
     private readonly listeners: ReadonlyArray<
         readonly [event: string, listener: EventListener]
@@ -196,7 +188,6 @@ export class HtmlVideoAudioRelay {
             bridge,
             start: Math.max(0, this.config.getStartTime() || 0),
             durationSeconds: 0,
-            near: true,
             ...why,
         });
         return true;
@@ -245,7 +236,7 @@ export class HtmlVideoAudioRelay {
         return this.active !== null;
     }
 
-    timeline(): relayElement.RelayTimeline | null {
+    timeline(): { offsetSeconds: number; durationSeconds: number } | null {
         return relayElement.relayTimeline(this.active);
     }
 
@@ -325,14 +316,8 @@ export class HtmlVideoAudioRelay {
      * kept, C2; the next ones find the element let go, paused:
      * AudioRelayStream.jump); true at a cut stream's restart, the element
      * then paused at its end (3R-TEL-REPRISE-1MIN-F4, {@link RelayCutStream}).
-     * `pointed`: a place chosen on the bar; far enough, it may start on the
-     * keyframe before it (C658 B). Every other restart is exact.
      */
-    seek(
-        seconds: number,
-        resume = !this.config.video.paused,
-        pointed = false
-    ): boolean {
+    seek(seconds: number, resume = !this.config.video.paused): boolean {
         const active = this.active;
         if (!active) return false;
         if (!Number.isFinite(seconds)) return true;
@@ -340,39 +325,23 @@ export class HtmlVideoAudioRelay {
             seconds,
             active.durationSeconds
         );
-        active.near =
-            pointed &&
-            relayElement.jumpsNear(this.config.video, active, target);
-        this.startsAt(active, target);
+        active.offsetSeconds = target;
+        this.filmSubtitles.setOffset(target);
         this.stream.jump(active, resume);
         this.config.onChange();
         return true;
     }
 
-    /** The film's second at the element's 0: its clock, its subtitles. */
-    private startsAt(active: ActiveRelay, second: number): void {
-        active.offsetSeconds = second;
-        this.filmSubtitles.setOffset(second);
-    }
-
-    /**
-     * C658 B: a stream asked near a second says where it starts, with its
-     * metadata — before its first picture, and any time told of it.
-     */
-    private readStart(active: ActiveRelay): void {
-        const said = relayElement.relayStartSaid(this.config.video, active);
-        if (said === null) return;
-        this.startsAt(active, said);
-        this.config.onChange();
-    }
-
     private handleLoadedMetadata(): void {
-        if (this.active) this.readStart(this.active);
         if (!this.source || this.active || this.attempted) return;
-        const sounds = ownSoundTracks(this.config.video);
-        if (sounds === 0) this.takeOverSoundless();
-        if (sounds === null)
-            this.silenceCheckFrom = this.config.video.currentTime;
+        const tracks = (
+            this.config.video as { audioTracks?: { length?: number } }
+        ).audioTracks;
+        if (tracks && typeof tracks.length === 'number') {
+            if (tracks.length === 0) this.takeOverSoundless();
+            return;
+        }
+        this.silenceCheckFrom = this.config.video.currentTime;
     }
 
     /**
@@ -395,7 +364,6 @@ export class HtmlVideoAudioRelay {
             bridge,
             start: Math.max(place.start, this.config.getStartTime() || 0),
             durationSeconds: place.durationSeconds,
-            near: true,
         });
     }
 
@@ -435,11 +403,21 @@ export class HtmlVideoAudioRelay {
     }
 
     private handleTimeUpdate(): void {
-        const from = this.silenceCheckFrom;
-        if (from === null || !this.source || this.active || this.attempted)
+        if (
+            this.silenceCheckFrom === null ||
+            !this.source ||
+            this.active ||
+            this.attempted
+        ) {
             return;
+        }
         const video = this.config.video;
-        if (video.currentTime - from < AUDIO_RELAY_SILENCE_SECONDS) return;
+        if (
+            video.currentTime - this.silenceCheckFrom <
+            AUDIO_RELAY_SILENCE_SECONDS
+        ) {
+            return;
+        }
         this.silenceCheckFrom = null;
         if (decodedPictureWithoutSound(video)) {
             // Its next start goes to the relay first, as at the metadata.
@@ -546,21 +524,35 @@ export class HtmlVideoAudioRelay {
         }
 
         const video = this.config.video;
-        const active = openedRelay(source, video, bridge, result, {
-            emptied,
-            rewrapVideo,
-            track,
-        });
-        const start = active.offsetSeconds;
+        const place = emptied ?? relayElement.elementPlace(this.config.video);
+        const start = place.start;
+        const active: ActiveRelay = {
+            token: result.token,
+            url: result.url,
+            bridge,
+            durationSeconds: relayElement.relayLength(
+                place.durationSeconds,
+                result.durationSeconds,
+                source.knownDurationSeconds
+            ),
+            offsetSeconds: start,
+            convertVideo: emptied?.convertVideo,
+            ...(rewrapVideo ? { rewrapVideo: true } : {}),
+            // C416 A: the sound chosen on the phone, alone; C423 B: else the
+            // one wanted for the film, from its first frame.
+            ...(track > 0 ? { audioTrack: track } : {}),
+        };
         // Read before load(), which pauses the element.
         const play = !ask || !video.paused;
         // Whatever opened it, the relay lists the film's subtitles below.
         this.subtitlesAskOpening = false;
         this.opening = false;
         this.active = active;
-        const read = bridge.readAudioRelaySubtitles?.bind(bridge);
-        if (read) {
-            this.filmSubtitles.start(result.token, start, read, result.url);
+        const readSubtitles = bridge.readAudioRelaySubtitles;
+        if (typeof readSubtitles === 'function') {
+            this.filmSubtitles.start(result.token, start, (token, after) =>
+                readSubtitles.call(bridge, token, after)
+            );
         }
         this.stream.load(active, start, play);
         this.config.onChange();

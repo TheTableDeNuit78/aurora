@@ -1,6 +1,4 @@
-import { describeForReport } from '@iptvnator/shared/logging/describe-for-report';
 import type { DownloadDirectoryAuthorizer } from './download-directory-authorization';
-import { DOWNLOAD_MEDIA_EXTENSIONS } from './download-media-file';
 
 describe('stored download media boundaries', () => {
     it.each(['resume', 'retry'] as const)(
@@ -45,29 +43,6 @@ describe('stored download media boundaries', () => {
             );
             expect(db.update).not.toHaveBeenCalled();
             expect(enqueueDownload).not.toHaveBeenCalled();
-        }
-    );
-
-    // IDEE-199: each sentence of a download that names its file.
-    it.each([
-        'Error downloading {}:',
-        'Error finalizing {}:',
-        'Unhandled error for {}:',
-        '{}: something plays on its account, waits',
-        'socket hang up; reconnecting {} at 1200 bytes',
-        'Restarting {} from the beginning (resume request answered with HTTP 200)',
-        'Subtitles of {}: out of time, the rest skipped',
-        'Subtitle skipped for {}:',
-    ])(
-        'tells the journal of errors no title, whatever its file: %s',
-        (sentence) => {
-            const told = [...DOWNLOAD_MEDIA_EXTENSIONS].filter((end) =>
-                describeForReport([
-                    `[Downloads] ${sentence.replace('{}', `Les Évadés (1994).${end}`)}`,
-                    new Error('HTTP 404'),
-                ]).includes('Évadés')
-            );
-            expect(told).toEqual([]);
         }
     );
 });

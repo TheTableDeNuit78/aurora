@@ -156,11 +156,11 @@ export class PlaylistEffects {
             map((action) => {
                 const { channel } = action;
 
-                // A channel without any key is told too: the previous one's
-                // programmes leave with it.
-                this.epgService.getChannelPrograms(
-                    resolveChannelEpgLookupKey(channel)
-                );
+                // Use modern EPG service to get channel programs
+                const channelId = resolveChannelEpgLookupKey(channel);
+                if (channelId) {
+                    this.epgService.getChannelPrograms(channelId);
+                }
 
                 void window.electron
                     ?.setUserAgent(

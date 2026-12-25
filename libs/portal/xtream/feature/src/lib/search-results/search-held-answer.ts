@@ -5,16 +5,6 @@ import type { SearchFilters } from '@iptvnator/portal/xtream/data-access';
 export const SEARCH_HOLD_MS = 400;
 
 /**
- * 5-RECHERCHE-TELE-ET-PERSONNE-TARD-F3: the typing pauses this long, from
- * its last letter, before TMDB is asked for a person and the guide on the PC
- * for a programme (300 before). Never at each letter: a face would change
- * under the typing, and the next letter's titles wait for the guide — the
- * database answers one request at a time, 8 to 14 ms for most names, 104 for
- * « the ».
- */
-export const SEARCH_PAUSE_MS = 150;
-
-/**
  * A type unticked leaves the held answer at the click; the database is asked
  * again for the places it frees. Every row when none would stay: never
  * « Aucun résultat » before the answer says so.
@@ -47,9 +37,9 @@ export interface HeldAnswer {
  * 5-RECHERCHE-FILTRES-F3: each search used to empty the page to a spinner,
  * then draw the new list. At one search a letter, that blinks under the
  * typing. The last answer stays instead — a list, « Aucun résultat » for the
- * term it was found for, or the page's start while the term was too short or
- * its two letters found nothing (idea 117) — until the next one lands. A
- * search that lasts says so: past `SEARCH_HOLD_MS`, the spinner.
+ * term it was found for, or the page's start while the term was too short —
+ * until the next one lands. A search that lasts says so: past
+ * `SEARCH_HOLD_MS`, the spinner.
  *
  * Nothing answered yet, a failed search, or an empty catalog still loading
  * (`waitsForCatalog`): nothing to hold, the spinner at once.

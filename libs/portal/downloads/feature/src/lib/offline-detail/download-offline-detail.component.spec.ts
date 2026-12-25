@@ -20,19 +20,10 @@ import type {
 } from '../download-actions';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
-import {
-    deferred,
-    download as finishedDownload,
-} from '../testing/download-item.fixture';
-import {
-    OFFLINE_PLAYER_STUB,
-    registerOfflinePlaybackCases,
-} from '../testing/offline-playback.cases';
 import { DownloadOfflineDetailComponent } from './download-offline-detail.component';
 import { DownloadOfflineFileCoordinatorService } from './download-offline-file-coordinator.service';
 import { DownloadOfflineMetadataResolutionService } from './download-offline-metadata-resolution.service';
 import { DownloadOfflineMetadataService } from './download-offline-metadata.service';
-import { DownloadOfflinePlaybackService } from './download-offline-playback.service';
 import { DownloadOfflineProviderCoordinatorService } from './download-offline-provider-coordinator.service';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
 import { DownloadOfflineRouteNavigationService } from './download-offline-route-navigation.service';
@@ -63,12 +54,7 @@ const TRANSLATIONS = {
             UNIT: { B: 'B', KB: 'KB', MB: 'MB', GB: 'GB', TB: 'TB' },
         },
     },
-    PORTALS: {
-        DETAIL: {
-            DURATION_CHIP_HOURS_MINUTES: '{{hours}} h {{minutes}}',
-            EPISODE_NUMBER: 'Episode {{episode}}',
-        },
-    },
+    PORTALS: { DETAIL: { EPISODE_NUMBER: 'Episode {{episode}}' } },
     XTREAM: {
         ACTORS: 'Cast',
         DIRECTOR: 'Creators',
@@ -77,6 +63,11 @@ const TRANSLATIONS = {
     SHOW_LESS: 'Show less',
     SHOW_MORE: 'Show more',
 } as const;
+
+interface Deferred<T> {
+    readonly promise: Promise<T>;
+    readonly resolve: (value: T) => void;
+}
 
 interface DownloadsFake {
     readonly downloads: ReturnType<typeof signal<DownloadItem[]>>;
@@ -93,6 +84,14 @@ interface ActionsFake {
         [DownloadItemAction]
     >;
     readonly showActionError: jest.Mock<void, []>;
+}
+
+function deferred<T>(): Deferred<T> {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => {
+        resolve = done;
+    });
+    return { promise, resolve };
 }
 
 function snapshot(
@@ -113,23 +112,24 @@ function download(
     id: number,
     overrides: Partial<DownloadItem> = {}
 ): DownloadItem {
-    return finishedDownload(id, { totalBytes: 1_024, ...overrides });
+    return {
+        id,
+        playlistId: 'playlist-a',
+        xtreamId: 1_000 + id,
+        contentType: 'vod',
+        title: `Download ${id}`,
+        url: `https://media.example.test/${id}`,
+        filePath: `/downloads/${id}.mp4`,
+        fileAvailability: 'available',
+        status: 'completed',
+        totalBytes: 1_024,
+        ...overrides,
+    };
 }
 
 const PROVIDER_TARGET: WorkspaceNavigationTarget = {
     link: ['/workspace', 'xtreams', 'playlist-a', 'vod', '7', '1017'],
 };
-
-/** The first episode of a season of one series: what the season tabs need. */
-function seasonEpisode(id: number, seasonNumber: number): DownloadItem {
-    return download(id, {
-        contentType: 'episode',
-        episodeNumber: 1,
-        seasonNumber,
-        seriesXtreamId: 77,
-        title: `Northwind season ${seasonNumber}`,
-    });
-}
 
 describe('DownloadOfflineDetailComponent', () => {
     let fixture: ComponentFixture<DownloadOfflineDetailComponent>;
@@ -137,7 +137,6 @@ describe('DownloadOfflineDetailComponent', () => {
     let downloads: DownloadsFake;
     let actions: ActionsFake;
     let navigation: {
-        askAhead: jest.Mock;
         resolveProviderTarget: jest.Mock<
             Promise<WorkspaceNavigationTarget | null>,
             [DownloadItem]
@@ -175,7 +174,6 @@ describe('DownloadOfflineDetailComponent', () => {
             showActionError: jest.fn(),
         };
         navigation = {
-            askAhead: jest.fn(),
             resolveProviderTarget: jest.fn().mockResolvedValue(PROVIDER_TARGET),
             navigateResolvedTarget: jest.fn().mockResolvedValue(true),
         };
@@ -256,17 +254,12 @@ describe('DownloadOfflineDetailComponent', () => {
                         },
                         DownloadOfflineFileCoordinatorService,
                         DownloadOfflineMetadataResolutionService,
-                        DownloadOfflinePlaybackService,
                         DownloadOfflineProviderCoordinatorService,
                         DownloadOfflineRouteNavigationService,
                         DownloadOfflineSeasonSelectionService,
                     ],
                 },
             })
-            .overrideComponent(
-                DownloadOfflineDetailComponent,
-                OFFLINE_PLAYER_STUB
-            )
             .compileComponents();
 
         const translate = TestBed.inject(TranslateService);
@@ -286,12 +279,6 @@ describe('DownloadOfflineDetailComponent', () => {
         return (fixture.nativeElement as HTMLElement).textContent ?? '';
     }
 
-    function all(selector: string): HTMLElement[] {
-        return Array.from(
-            (fixture.nativeElement as HTMLElement).querySelectorAll(selector)
-        );
-    }
-
     function button(testId: string): HTMLButtonElement {
         // The shared « ⋯ » marks its rows `data-test-id`.
         const selector = `[data-testid="${testId}"], [data-test-id="${testId}"]`;
@@ -302,16 +289,6 @@ describe('DownloadOfflineDetailComponent', () => {
         return element as HTMLButtonElement;
     }
 
-    registerOfflinePlaybackCases(() => ({
-        actions,
-        button,
-        downloads,
-        fixture,
-        navigation,
-        render,
-        router,
-    }));
-
     it('loads downloads on entry and renders the focused loading state', async () => {
         downloads.hasLoadedDownloads.set(false);
         downloads.isLoadingDownloads.set(true);
@@ -319,7 +296,11 @@ describe('DownloadOfflineDetailComponent', () => {
         await render();
 
         expect(downloads.loadDownloads).toHaveBeenCalledTimes(1);
-        expect(all('[data-test-id="hero-skeleton"]')).not.toHaveLength(0);
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-test-id="hero-skeleton"]'
+            )
+        ).toBeTruthy();
         expect(text()).not.toContain('Download not found');
     });
 
@@ -332,7 +313,7 @@ describe('DownloadOfflineDetailComponent', () => {
                 year: 2026,
                 durationMinutes: 112,
                 genres: ['Drama', 'Mystery'],
-                rating: 8.438,
+                rating: 8.4,
                 status: 'Released',
                 cast: [{ name: 'Ada Actor', role: 'Mara' }],
                 creators: [{ name: 'Cora Creator' }],
@@ -345,9 +326,7 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('A local-first mystery.');
         expect(text()).toContain('Available offline');
         expect(text()).toContain('2026');
-        // Written as its own sheet writes them.
-        expect(text()).toContain('1 h 52');
-        expect(text()).not.toContain('8.438');
+        expect(text()).toContain('112 min');
         expect(text()).toContain('Drama');
         expect(text()).toContain('8.4');
         // A word of TMDB's Aurora has no name for, as on the film's sheet.
@@ -355,17 +334,21 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(text()).toContain('Ada Actor');
         expect(text()).toContain('Cora Creator');
         // No actor page offline: the shared cast row renders plain entries.
-        const person = all('app-cast-crew-row .person')[0];
-        expect(person).toBeDefined();
-        expect(person.getAttribute('role')).toBeNull();
+        const person = (fixture.nativeElement as HTMLElement).querySelector(
+            'app-cast-crew-row .person'
+        );
+        expect(person).not.toBeNull();
+        expect(person?.getAttribute('role')).toBeNull();
         expect(text()).toContain('2\u00a0KB');
         expect(text()).not.toContain('{{size}}');
         // Défaut croisé #19: the size follows the language shown, no longer
         // the service's fixed English « 2 KB ».
         expect(downloads.formatBytes).not.toHaveBeenCalled();
         expect(
-            all('img[src="https://images.example.test/fallback.jpg"]')
-        ).not.toHaveLength(0);
+            (fixture.nativeElement as HTMLElement).querySelector(
+                'img[src="https://images.example.test/fallback.jpg"]'
+            )
+        ).toBeTruthy();
         expect(button('offline-play').textContent).toContain('Play offline');
         expect(button('view-in-portal').textContent).toContain(
             'View in portal'
@@ -476,8 +459,16 @@ describe('DownloadOfflineDetailComponent', () => {
 
         expect(text()).toContain('Northwind');
         expect(button('view-in-portal')).toBeTruthy();
-        expect(all('[data-testid="offline-play"]')).toHaveLength(0);
-        const seasons = all('[data-testid^="offline-season-"]');
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-testid="offline-play"]'
+            )
+        ).toBeNull();
+        const seasons = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                '[data-testid^="offline-season-"]'
+            )
+        ) as HTMLButtonElement[];
         expect(seasons).toHaveLength(2);
         expect(seasons[0].getAttribute('aria-selected')).toBe('true');
         expect(seasons[0].tabIndex).toBe(0);
@@ -496,7 +487,11 @@ describe('DownloadOfflineDetailComponent', () => {
         // 00:42 dans l'exe, sur la page hors ligne de Tulsa King).
         expect(seasons[1].textContent).toContain('1 downloaded episode');
         expect(seasons[1].textContent).not.toContain('1 downloaded episodes');
-        const firstSeasonEpisodes = all('[data-testid^="offline-episode-"]');
+        const firstSeasonEpisodes = Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll(
+                '[data-testid^="offline-episode-"]'
+            )
+        ) as HTMLElement[];
         expect(
             firstSeasonEpisodes.map(({ dataset }) => dataset['testid'])
         ).toEqual(['offline-episode-19', 'offline-episode-18']);
@@ -522,13 +517,21 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(seasons[1].getAttribute('aria-selected')).toBe('true');
         expect(text()).toContain('S02E01');
         expect(text()).not.toContain('Missing');
-        const panel = all('[role="tabpanel"]')[0];
-        expect(panel.getAttribute('aria-labelledby')).toBe(
+        const panel = (fixture.nativeElement as HTMLElement).querySelector(
+            '[role="tabpanel"]'
+        );
+        expect(panel?.getAttribute('aria-labelledby')).toBe(
             'offline-season-2-tab'
         );
     });
 
     describe('drawn as the sheet it stands for (Hugo, 19 Dec 2026 at 01:12)', () => {
+        const all = (selector: string) =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    selector
+                )
+            ) as HTMLElement[];
         const episode = (
             id: number,
             episodeNumber: number,
@@ -612,47 +615,14 @@ describe('DownloadOfflineDetailComponent', () => {
             ]);
         });
 
-        // Idea 138 (Hugo's pick, 23 Dec 2026): « hors ligne, tes films
-        // téléchargés gardent leur affiche au lieu d'une case vide ».
-        it('wears the poster and the backdrop kept on this PC', async () => {
-            const posterUrl = 'https://images.example.test/poster.jpg';
-            const backdropUrl = 'https://images.example.test/backdrop.jpg';
-            await render([
-                download(17, {
-                    metadataSnapshot: snapshot('movie', 'Moonrise', {
-                        posterUrl,
-                        backdropUrl,
-                    }),
-                    keptImages: {
-                        [posterUrl]: 'file:///kept/poster',
-                        [backdropUrl]: 'file:///kept/backdrop',
-                    },
-                }),
-            ]);
-
-            expect(fixture.componentInstance.posterUrl()).toBe(
-                'file:///kept/poster'
-            );
-            expect(fixture.componentInstance.backdropUrl()).toBe(
-                'file:///kept/backdrop'
-            );
-        });
-
         it('falls back to the poster, then to the number, without Internet', async () => {
-            const stillUrl = 'https://images.example.test/still.jpg';
             await render([
-                {
-                    ...episode(17, 4, 'Arrival', { stillUrl }),
-                    keptImages: { [stillUrl]: 'file:///kept/still' },
-                },
+                episode(17, 4, 'Arrival', {
+                    stillUrl: 'https://images.example.test/still.jpg',
+                }),
             ]);
             const still = () => all('.offline-detail__thumb img')[0];
 
-            // Kept on this PC first (idea 138).
-            expect(still().getAttribute('src')).toBe('file:///kept/still');
-            still().dispatchEvent(new Event('error'));
-            await fixture.whenStable();
-            expect(still().getAttribute('src')).toBe(stillUrl);
             still().dispatchEvent(new Event('error'));
             await fixture.whenStable();
             expect(still().getAttribute('src')).toBe(
@@ -750,8 +720,21 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('moves season selection and focus with tablist keyboard controls', async () => {
-        await render([seasonEpisode(17, 1), seasonEpisode(18, 2)]);
-        const tabs = () => all('[role="tab"]');
+        const episode = (id: number, seasonNumber: number) =>
+            download(id, {
+                contentType: 'episode',
+                episodeNumber: 1,
+                seasonNumber,
+                seriesXtreamId: 77,
+                title: `Northwind season ${seasonNumber}`,
+            });
+        await render([episode(17, 1), episode(18, 2)]);
+        const tabs = () =>
+            Array.from(
+                (fixture.nativeElement as HTMLElement).querySelectorAll(
+                    '[role="tab"]'
+                )
+            ) as HTMLButtonElement[];
 
         for (const [key, expected] of [
             ['ArrowRight', 1],
@@ -781,8 +764,16 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('persists the first-season fallback when a selected season disappears and later returns', async () => {
-        const first = seasonEpisode(17, 1);
-        const second = seasonEpisode(18, 2);
+        const episode = (id: number, seasonNumber: number) =>
+            download(id, {
+                contentType: 'episode',
+                episodeNumber: 1,
+                seasonNumber,
+                seriesXtreamId: 77,
+                title: `Northwind season ${seasonNumber}`,
+            });
+        const first = episode(17, 1);
+        const second = episode(18, 2);
         await render([first, second]);
         button('offline-season-2').click();
         await fixture.whenStable();
@@ -807,7 +798,15 @@ describe('DownloadOfflineDetailComponent', () => {
     });
 
     it('normalizes season selection when the route is reused within one series', async () => {
-        await render([seasonEpisode(17, 1), seasonEpisode(18, 2)]);
+        const episode = (id: number, seasonNumber: number) =>
+            download(id, {
+                contentType: 'episode',
+                episodeNumber: 1,
+                seasonNumber,
+                seriesXtreamId: 77,
+                title: `Northwind season ${seasonNumber}`,
+            });
+        await render([episode(17, 1), episode(18, 2)]);
         button('offline-season-2').click();
         await fixture.whenStable();
 
@@ -1172,12 +1171,6 @@ describe('DownloadOfflineDetailComponent', () => {
         navigation.navigateResolvedTarget.mockResolvedValueOnce(false);
         await render([download(17)]);
 
-        // The button goes down: the sheet is asked before the click.
-        const down = new MouseEvent('pointerdown', { bubbles: true });
-        Object.assign(down, { isPrimary: true });
-        button('view-in-portal').dispatchEvent(down);
-        const [asked, urgent] = navigation.askAhead.mock.calls[0];
-        expect([asked.id, urgent]).toEqual([17, true]);
         button('view-in-portal').click();
         await fixture.whenStable();
 
@@ -1299,9 +1292,8 @@ describe('DownloadOfflineDetailComponent', () => {
             '/workspace/stalker/playlist-a/downloads?q=signal&filter=in-progress',
             '/workspace/stalker/playlist-a/downloads/17',
         ],
-        ['Home’s', '/workspace/dashboard', '/workspace/downloads/17'],
     ])(
-        'uses browser Back for a validated %s return URL',
+        'uses browser Back for a validated %s manager return URL',
         async (_scope, returnUrl, detailUrl) => {
             historyState = {
                 navigationId: 9,

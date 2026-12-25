@@ -1,25 +1,17 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-    FIREBASE_BACKUP_STATUS,
-    FIREBASE_BACKUP_STATUS_CHANGED,
-    HOSTED_SERVER_CONTROL,
-    type FirebaseBackupFileConnection,
-    type FirebaseBackupStatus,
-    type PlaylistBackupManifestV1,
+import type {
+    FirebaseBackupFileConnection,
+    PlaylistBackupManifestV1,
 } from '@iptvnator/shared/interfaces';
 import {
     closeElectronApp,
     expect,
+    launchElectronApp,
     openSettings,
     openSettingsSection,
-    saveSettings,
     test,
 } from './electron-test-fixtures';
-import {
-    holdIpcChannel,
-    launchElectronWithChannelHolds,
-} from './ipc-channel-hold';
 
 /**
  * 3R-FIREBASE-COMPTE-ENVOI-AUTO-F1 (C549 A, Hugo, 15 Dec 2026 at 10:12:
@@ -31,15 +23,6 @@ import {
  * chain: the card, the section's import, the restore, Electron's check of the
  * connection and its sealed store. Nothing leaves the machine: the database
  * address is a closed local port, the session is fresh (no renewal).
- *
- * Idea 166 (Hugo, 22 Dec 2026 at 17:40): the account asks for its password
- * again, and the backup stops. Another page says it: a dot on Settings, which
- * leads to the card, and one message. jest holds its rules
- * (`firebase-restore-reload.spec.ts`); here, the real bridge and the screen.
- *
- * 5-REGLAGES-SAUVEGARDE-ET-TELEPHONE-VIDES-D-ABORD-F3: left and opened again,
- * the backup's page and the phone's are on what they said last before the
- * main process has answered: no sign-in field once connected, no empty page.
  */
 
 const OFFER =
@@ -66,7 +49,6 @@ function backupFile(
 test('@settings @electron a PC not connected to Firebase yet: the card offers the backup file, says when it has no connection, and connects with one', async ({
     dataDir,
 }, testInfo) => {
-    test.setTimeout(120_000);
     const without = backupFile(join(dataDir, 'sans-connexion.json'));
     const withConnection = backupFile(join(dataDir, 'avec-connexion.json'), {
         apiKey: 'AIza-e2e',
@@ -82,10 +64,7 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         },
         key: Buffer.alloc(32, 7).toString('base64'),
     });
-    const app = await launchElectronWithChannelHolds(dataDir, [
-        FIREBASE_BACKUP_STATUS,
-        HOSTED_SERVER_CONTROL,
-    ]);
+    const app = await launchElectronApp(dataDir);
     try {
         const page = app.mainWindow;
         await openSettings(page);
@@ -146,103 +125,6 @@ test('@settings @electron a PC not connected to Firebase yet: the card offers th
         await card.screenshot({
             path: testInfo.outputPath('firebase-branche.png'),
         });
-
-        // 4. Idea 166, in French and on another page: the state the engine
-        //    pushes when its password is asked for again.
-        await openSettingsSection(page, 'general');
-        await page.getByTestId('select-language').click();
-        await page.getByTestId('fr').click();
-        await saveSettings(page);
-        // The « saved » toast goes first: the stop's message takes its place.
-        const toast = page.locator('mat-snack-bar-container');
-        await expect(toast).toHaveCount(0, { timeout: 10_000 });
-
-        // 4a. Both pages opened again, the main process not heard yet. Both
-        //     pictures first: the code before them shows the fields, then
-        //     nothing.
-        await expect(card).toHaveCount(0);
-        const backupAsked = await holdIpcChannel(app, FIREBASE_BACKUP_STATUS);
-        const serverAsked = await holdIpcChannel(app, HOSTED_SERVER_CONTROL);
-        await openSettingsSection(page, 'backup');
-        await backupAsked.waitUntilHeld();
-        await page.screenshot({
-            path: testInfo.outputPath('sauvegarde-avant-la-reponse.png'),
-        });
-        const account = await card.locator('[data-test="email"]').count();
-        const fields = await card.locator('[data-test="password"]').count();
-        await openSettingsSection(page, 'server');
-        await serverAsked.waitUntilHeld();
-        await page.screenshot({
-            path: testInfo.outputPath('telephone-avant-la-reponse.png'),
-        });
-        const server = await page.getByTestId('hosted-server-status').count();
-        await backupAsked.release();
-        await serverAsked.release();
-        expect({ account, fields, server }).toEqual({
-            account: 1,
-            fields: 0,
-            server: 1,
-        });
-
-        await page.getByTestId('bar-tab-downloads').click();
-        await page.waitForURL(/\/workspace\/downloads/);
-        await page.mouse.move(1, 1);
-        const wheel = page.getByTestId('bar-settings');
-        const dot = page.getByTestId('bar-settings-dot');
-        const stopped: FirebaseBackupStatus = {
-            configured: true,
-            state: 'needs-sign-in',
-            lastSuccessAt: null,
-            lastError: null,
-            apiKey: 'AIza-e2e',
-            databaseUrl: 'http://127.0.0.1:9',
-            email: 'essai@example.test',
-        };
-        // Pushed again until the page listens, 10 s after its launch.
-        const said = await expect
-            .poll(
-                async () => {
-                    await app.electronApp.evaluate(
-                        ({ BrowserWindow }, { channel, status }) => {
-                            for (const window of BrowserWindow.getAllWindows())
-                                window.webContents.send(channel, status);
-                        },
-                        {
-                            channel: FIREBASE_BACKUP_STATUS_CHANGED,
-                            status: stopped,
-                        }
-                    );
-                    return (await dot.count()) + (await toast.count());
-                },
-                { timeout: 20_000 }
-            )
-            .toBe(2)
-            .then(
-                () => true,
-                () => false
-            );
-        // The picture first: the code before it shows a plain wheel here.
-        const pictures = process.env['CAPTURE_DIR'];
-        if (pictures) {
-            const tag = process.env['CAPTURE_TAG'] ?? 'apres';
-            await page.screenshot({
-                path: join(pictures, `IDEE-166-sauvegarde-arretee-${tag}.png`),
-            });
-        }
-        expect(said, 'the stopped backup is said').toBe(true);
-        await expect(toast).toContainText(
-            "Ta sauvegarde Firebase s'est arrêtée : elle attend ton mot de passe."
-        );
-        await expect(wheel).toHaveAccessibleName(
-            'Réglages : ta sauvegarde Firebase est arrêtée'
-        );
-
-        // The wheel leads to the card, which ends the message, not the dot.
-        await wheel.click();
-        await page.waitForURL(/\/workspace\/settings\/backup$/);
-        await expect(card).toBeVisible();
-        await expect(toast).toHaveCount(0);
-        await expect(dot).toBeVisible();
     } finally {
         await closeElectronApp(app);
     }

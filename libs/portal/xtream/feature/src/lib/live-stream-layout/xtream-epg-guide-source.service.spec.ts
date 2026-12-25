@@ -1,8 +1,4 @@
-import {
-    createEnvironmentInjector,
-    EnvironmentInjector,
-    signal,
-} from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
@@ -26,9 +22,7 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
-import { eachRowItsLine } from './live-lines.test-fixture';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
-import { XtreamGuideScheduleMemory } from './xtream-guide-schedule-memory';
 import {
     XtreamLiveChannelItem,
     XtreamLiveChannelNavigationService,
@@ -61,17 +55,28 @@ const hidden = {
     category_id: 9,
     title: 'Synthetic Hidden',
 };
-const category = (id: number, name: string, hidden = false) => ({
-    id,
-    category_id: String(id),
-    xtream_id: id * 10,
-    category_name: name,
-    hidden,
-});
 const categories = [
-    category(7, 'Synthetic Group A'),
-    category(8, 'Synthetic Group B'),
-    category(9, 'Synthetic Hidden Group', true),
+    {
+        id: 7,
+        category_id: '7',
+        xtream_id: 70,
+        category_name: 'Synthetic Group A',
+        hidden: false,
+    },
+    {
+        id: 8,
+        category_id: '8',
+        xtream_id: 80,
+        category_name: 'Synthetic Group B',
+        hidden: false,
+    },
+    {
+        id: 9,
+        category_id: '9',
+        xtream_id: 90,
+        category_name: 'Synthetic Hidden Group',
+        hidden: true,
+    },
 ];
 /** The row kept for a live channel marked as a favorite. */
 function favoriteOf({ id, xtream_id, category_id }: typeof two) {
@@ -104,7 +109,6 @@ describe('XtreamEpgGuideSourceService', () => {
     const showLiveSectionTitles = signal(false);
     const epgOffsetMinutes = signal(0);
     const liveStreams = signal<XtreamLiveChannelItem[]>([]);
-    const liveLines = signal(eachRowItsLine());
     const runtime = {
         supportsXtreamSqliteDataSource: true,
         supportsProviderCatchUp: true,
@@ -129,13 +133,6 @@ describe('XtreamEpgGuideSourceService', () => {
     );
     let service: XtreamEpgGuideSourceService;
 
-    /** Every channel the guide shows, over the span of `program(…)`. */
-    const everyRow = () => ({
-        channels: service.channels(),
-        fromMs: 100000,
-        toMs: 200000,
-    });
-
     async function settleFavorites(): Promise<void> {
         TestBed.flushEffects();
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -152,7 +149,6 @@ describe('XtreamEpgGuideSourceService', () => {
         showLiveSectionTitles.set(false);
         runtime.supportsXtreamSqliteDataSource = true;
         liveStreams.set([one, two, hidden]);
-        liveLines.set(eachRowItsLine());
         favorites = [
             {
                 content_id: one.id,
@@ -177,7 +173,6 @@ describe('XtreamEpgGuideSourceService', () => {
                         selectedCategoryId: signal<number | null>(null),
                         getCategoriesBySelectedType: visibleCategories,
                         liveStreams,
-                        liveLines,
                     },
                 },
                 {
@@ -247,21 +242,24 @@ describe('XtreamEpgGuideSourceService', () => {
         const catchUp = service.catchUp!;
         expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(catchUp.canWatch(noArchive, programme)).toBe(false);
-        for (const other of [
-            { startTimestamp: start - 86400 },
-            { stopTimestamp: start + 7200 },
-        ])
-            expect(catchUp.canWatch(channel, { ...programme, ...other })).toBe(
-                false
-            );
+        expect(
+            catchUp.canWatch(channel, {
+                ...programme,
+                startTimestamp: start - 86400,
+            })
+        ).toBe(false);
+        expect(
+            catchUp.canWatch(channel, {
+                ...programme,
+                stopTimestamp: start + 7200,
+            })
+        ).toBe(false);
         catchUp.watch({ ...channel, epgKey: 'stale-copy' }, programme, [
             channel,
         ]);
         catchUp.watch(channel, programme, [noArchive, channel]);
         service.close();
         catchUp.watch(channel, programme, [channel]);
-        // A guide kept built would draw its rows again.
-        expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(play).toHaveBeenCalledTimes(1);
         expect(play).toHaveBeenCalledWith(programme, archived, [
             expect.objectContaining({ xtream_id: two.xtream_id }),
@@ -465,24 +463,15 @@ describe('XtreamEpgGuideSourceService', () => {
         ]);
     });
 
-    it('does not read or sort the live catalogue while the guide is closed, for the dock or the rows it keeps', () => {
-        service.setScope('8');
+    it('does not read or sort the live catalogue for the dock while the guide is closed', () => {
         service.close();
-        // 5-GUIDE-ROUVRIR-PLEIN-F5: a guide kept built has the rows it opens
-        // on next, and keeps them whatever channel is opened meanwhile.
-        const rows = service.channels();
-        expect(rows.map(({ id }) => id)).toEqual(['101', '102']);
         const sortMode = jest.spyOn(
             TestBed.inject(XtreamLiveChannelNavigationService),
             'sortMode'
         );
         service.setPlayback(one, true);
         expect(service.playingScheduleItems()).toBeNull();
-        liveStreams.set([one, hidden]);
-        expect(service.channels()).toEqual(rows);
         expect(sortMode).not.toHaveBeenCalled();
-        service.open();
-        expect(service.channels().map(({ id }) => id)).toEqual(['101']);
     });
 
     it('refreshes the dock schedule for a playing stream outside the guide scope', async () => {
@@ -505,10 +494,12 @@ describe('XtreamEpgGuideSourceService', () => {
             expect(service.playingSchedule()?.[0].title).toBe(first.title);
             await jest.advanceTimersByTimeAsync(300_000);
             expect(service.playingSchedule()?.[0].title).toBe(next.title);
-            const hours = { fromMs: 100_000, toMs: 200_000 };
-            expect(service.recoveredPrograms(hours)?.[0]?.title).toBe(
-                next.title
-            );
+            expect(
+                service.recoveredPrograms({
+                    fromMs: 100_000,
+                    toMs: 200_000,
+                })?.[0]?.title
+            ).toBe(next.title);
             expect(
                 service.recoveredPrograms({ fromMs: 200_000, toMs: 300_000 })
             ).toEqual([]);
@@ -516,7 +507,9 @@ describe('XtreamEpgGuideSourceService', () => {
                 101, 101,
             ]);
             jest.setSystemTime(Date.now() + 300_000);
-            expect(service.recoveredPrograms(hours)).toBeNull();
+            expect(
+                service.recoveredPrograms({ fromMs: 100_000, toMs: 200_000 })
+            ).toBeNull();
             expect(service.playingSchedule()?.[0].title).toBe(next.title);
 
             service.close();
@@ -536,7 +529,11 @@ describe('XtreamEpgGuideSourceService', () => {
         load.mockImplementationOnce(
             () => new Promise((resolve) => (finish = resolve))
         );
-        const rows = service.loadPrograms(everyRow());
+        const rows = service.loadPrograms({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
         const playing = service.playbackSchedule(one);
         const raw = [program(101)];
         expect(load).toHaveBeenCalledTimes(1);
@@ -553,62 +550,33 @@ describe('XtreamEpgGuideSourceService', () => {
         load.mockImplementation(async (_playlist, id) =>
             id === 101 ? [program(101)] : []
         );
-        const hours = { fromMs: 100_000, toMs: 200_000 };
-        const titles = (id: string, window = hours) =>
-            service.knownPrograms(id, window)?.map(({ title }) => title);
-        // What the rows are drawn with, then what is asked.
-        const openings: unknown[] = [];
-        const open = async () => {
+        const asked = async () => {
             service.close();
             service.open();
             load.mockClear();
             const rows = service.channels();
-            const drawn = rows.map(({ id }) => titles(id));
             for (const channel of rows)
-                await service.loadPrograms({ channels: [channel], ...hours });
-            openings.push([drawn, load.mock.calls.map(([, id]) => id)]);
+                await service.loadPrograms({
+                    channels: [channel],
+                    fromMs: 100_000,
+                    toMs: 200_000,
+                });
+            return load.mock.calls.map(([, id]) => id);
         };
-        const leave = jest.spyOn(XtreamGuideScheduleMemory.prototype, 'leave');
-        // Direct, left below: the guide's source is another one afterwards.
-        const next = service;
-        const direct = createEnvironmentInjector(
-            [XtreamEpgGuideSourceService],
-            TestBed.inject(EnvironmentInjector)
-        );
-        service = direct.get(XtreamEpgGuideSourceService);
 
-        await open();
-        await open();
+        const first = await asked();
+        const again = await asked();
         imported$.next('https://example.com/guide.xml');
-        await open();
-        await open();
+        const afterImport = await asked();
+        const againAfterImport = await asked();
         edited$.next();
-        await open();
-        direct.destroy();
-        service = next;
-        await open();
-        // Another catalogue: what came from the last one is not drawn.
-        liveStreams.set([one, two, hidden]);
-        await open();
+        const afterEdit = await asked();
 
-        const nothing = [Array(2).fill(undefined), [101, 102]];
-        const turn = [nothing, [[['Synthetic Programme'], []], [102]]];
-        expect(openings).toEqual([...turn, ...turn, ...turn, nothing]);
-        expect(leave).toHaveBeenCalledTimes(1);
-
-        // Another day: « nothing » is believed while the answer is recent.
-        const later = { fromMs: 300_000, toMs: 400_000 };
-        expect(titles('101', later)).toEqual([]);
-        const clock = jest
-            .spyOn(Date, 'now')
-            .mockReturnValue(Date.now() + 300_001);
-        try {
-            expect(titles('101')).toEqual(['Synthetic Programme']);
-            expect(titles('101', later)).toBeUndefined();
-            expect(titles('102', later)).toEqual([]);
-        } finally {
-            clock.mockRestore();
-        }
+        expect(first).toEqual([101, 102]);
+        expect(again).toEqual([102]);
+        expect(afterImport).toEqual([101, 102]);
+        expect(againAfterImport).toEqual([102]);
+        expect(afterEdit).toEqual([101, 102]);
     });
 
     it('refreshes the playing copy when a catalogue recheck changes its EPG ID', async () => {
@@ -653,7 +621,11 @@ describe('XtreamEpgGuideSourceService', () => {
         TestBed.flushEffects();
         for (const scope of ['8', '7']) {
             service.setScope(scope);
-            const rows = await service.loadPrograms(everyRow());
+            const rows = await service.loadPrograms({
+                channels: service.channels(),
+                fromMs: 100000,
+                toMs: 200000,
+            });
             if (scope === '7')
                 expect(rows.get('101')?.[0].title).toBe(
                     'Synthetic Original Programme'
@@ -692,7 +664,16 @@ describe('XtreamEpgGuideSourceService', () => {
             num: 1,
             title: 'Aaa Synthetic Platform Channel',
         };
-        visibleCategories.set([...categories, category(10, 'NETFLIX FR')]);
+        visibleCategories.set([
+            ...categories,
+            {
+                id: 10,
+                category_id: '10',
+                xtream_id: 100,
+                category_name: 'NETFLIX FR',
+                hidden: false,
+            },
+        ]);
         liveStreams.set([platform, one, two]);
         const sortMode = TestBed.inject(XtreamLiveChannelNavigationService)
             .sortMode as ReturnType<typeof signal<string>>;
@@ -753,10 +734,17 @@ describe('XtreamEpgGuideSourceService', () => {
     // PPV came 6th and NETFLIX 24/7 24th, where Direct's column (C84 A) puts
     // the platforms' categories last, each side in its order.
     it('lists the streaming platforms last among the scopes, as Direct does', () => {
+        const platform = (id: number, name: string) => ({
+            id,
+            category_id: String(id),
+            xtream_id: id * 10,
+            category_name: name,
+            hidden: false,
+        });
         visibleCategories.set([
-            category(10, 'DISNEY+ PPV'),
+            platform(10, 'DISNEY+ PPV'),
             categories[0],
-            category(11, 'NETFLIX 24/7'),
+            platform(11, 'NETFLIX 24/7'),
             categories[1],
         ]);
 
@@ -908,7 +896,11 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(service.channels()).toEqual([
             expect.objectContaining({ name: favorite.title }),
         ]);
-        await service.loadPrograms(everyRow());
+        await service.loadPrograms({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
         expect(load).toHaveBeenCalledWith(
             playlist,
             one.xtream_id,
@@ -1063,7 +1055,11 @@ describe('XtreamEpgGuideSourceService', () => {
             program(101, 100, 200),
             program(101, 200, 300),
         ]);
-        const result = await service.loadPrograms(everyRow());
+        const result = await service.loadPrograms({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
         expect(result.get('101')).toHaveLength(1);
         expect(load).toHaveBeenCalledWith(
             playlist,
@@ -1072,7 +1068,10 @@ describe('XtreamEpgGuideSourceService', () => {
             expect.objectContaining({ signal: expect.any(AbortSignal) })
         );
         const report = jest.fn();
-        const coverage = await service.loadCoverage(everyRow(), report);
+        const coverage = await service.loadCoverage(
+            { channels: service.channels(), fromMs: 100000, toMs: 200000 },
+            report
+        );
         expect([...coverage]).toEqual(['101']);
         expect(report).toHaveBeenCalledWith('101', result.get('101'));
         expect(load).toHaveBeenCalledTimes(1);
@@ -1088,56 +1087,17 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(load).toHaveBeenCalledTimes(1);
     });
 
-    it('reads the guide of its sister for a row without one, under its own number', async () => {
-        liveStreams.set([two, hidden]);
-        liveLines.set(
-            eachRowItsLine({
-                oneLine: signal(true),
-                guideLenderOf: (row) =>
-                    row.xtream_id === two.xtream_id ? one : null,
-            })
-        );
-        await service.loadCoverage(everyRow());
-        expect(answeredHere).toHaveBeenCalledWith(['sample.a']);
-        expect(load).toHaveBeenCalledTimes(1);
-        expect(load).toHaveBeenCalledWith(
-            playlist,
-            102,
-            'sample.a',
-            expect.objectContaining({ guideStreamId: 101 })
-        );
-
-        // « Une seule ligne par chaîne » turned off: nothing is lent any more.
-        liveLines.set(eachRowItsLine());
-        await service.loadCoverage(everyRow());
-        expect(load).toHaveBeenCalledTimes(2);
-        expect(load.mock.lastCall?.[3]).not.toHaveProperty('guideStreamId');
-    });
-
     it('searches eligible channels outside the current scope and never queries hidden channels', async () => {
         service.setScope('7');
         load.mockImplementation(async (_playlist, id) =>
             id === 102 ? [program(102)] : []
         );
-        // Idea 57: the guide on this PC, asked at the provider's clock. While
-        // the letters are typed, one search at a time, and the provider asked
-        // nothing (first here: a search over, its pause would hide a request).
-        const asked = jest.fn().mockResolvedValue([]);
-        Object.assign(window, { electron: { dbSearchProgrammes: asked } });
-        epgOffsetMinutes.set(60);
-        const typed = new Promise<void>(() => undefined);
-        void service.searchPrograms('else', undefined, undefined, typed);
-        void service.searchPrograms('elsewhere', undefined, undefined, typed);
-        expect(asked).toHaveBeenCalledTimes(1);
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(load).not.toHaveBeenCalled();
-        Reflect.deleteProperty(window, 'electron');
-        const [{ ahead, nowMs }] = asked.mock.calls[0];
-        expect(ahead).toEqual([101]);
-        expect(Math.round((Date.now() - nowMs) / 60_000)).toBe(60);
-
-        expect(await service.searchPrograms('programme')).toMatchObject([
-            { channelId: '102', channelName: two.title },
+        const result = await service.searchPrograms('programme');
+        expect(result).toEqual([
+            expect.objectContaining({
+                channelId: '102',
+                channelName: two.title,
+            }),
         ]);
         expect(load.mock.calls.map((call) => call[1])).toEqual([101, 102]);
     });
@@ -1159,7 +1119,11 @@ describe('XtreamEpgGuideSourceService', () => {
 
         sourceRevision.update((value) => value + 1);
         load.mockClear();
-        const coverage = await service.loadCoverage(everyRow());
+        const coverage = await service.loadCoverage({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
         expect(load.mock.calls.map(([, id]) => id)).toEqual([102, 101]);
         expect([...coverage]).toEqual(['102']);
 
@@ -1259,7 +1223,10 @@ describe('XtreamEpgGuideSourceService', () => {
             return id === 104 ? [program(104)] : [];
         });
         const report = jest.fn();
-        const coverage = await service.loadCoverage(everyRow(), report);
+        const coverage = await service.loadCoverage(
+            { channels: service.channels(), fromMs: 100000, toMs: 200000 },
+            report
+        );
         expect([...coverage]).toEqual(['101', '104']);
         expect(report).toHaveBeenCalledWith('101', null);
         expect(report).toHaveBeenCalledWith('102', []);
@@ -1283,10 +1250,18 @@ describe('XtreamEpgGuideSourceService', () => {
         expect(load).toHaveBeenCalledTimes(1);
         load.mockResolvedValue([program(101)]);
         service.open();
-        await service.loadPrograms(everyRow());
+        await service.loadPrograms({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
         sourceRevision.update((value) => value + 1);
-        // The player neither: not what the last guide said.
-        await service.playbackSchedule(one);
+        const next = service.loadPrograms({
+            channels: service.channels(),
+            fromMs: 100000,
+            toMs: 200000,
+        });
+        await next;
         expect(load).toHaveBeenCalledTimes(3);
     });
 

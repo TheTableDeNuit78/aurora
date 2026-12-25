@@ -1,6 +1,5 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import {
     ChannelScrollFocusDirective,
     focusLiveChannels,
@@ -271,70 +270,6 @@ describe('Channel scroll focus', () => {
             expect(document.activeElement).toBe(category);
         } finally {
             grid.remove();
-        }
-    });
-
-    // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 Dec 2026): the page the
-    // mini-player keeps aside is taken out of the document, then put back:
-    // the same elements, their scroll lost, told to a `ResizeObserver` alone.
-    it('is back where it was left when its page comes back, or where it is asked to be meanwhile', () => {
-        let report: (() => void)[] = [];
-        Reflect.set(
-            globalThis,
-            'ResizeObserver',
-            class {
-                constructor(private readonly callback: () => void) {}
-                observe = () => report.push(this.callback);
-                disconnect = () =>
-                    (report = report.filter((each) => each !== this.callback));
-            }
-        );
-        const list = TestBed.createComponent(Host);
-        const page: HTMLElement = list.nativeElement;
-        const place = page.parentElement;
-        const owner = page.querySelector('#live-channels') as HTMLElement;
-        const move = (away: boolean) => {
-            if (away) page.remove();
-            else place?.append(page);
-            owner.scrollTop = 0;
-        };
-        const tell = () => report.forEach((callback) => callback());
-        const { detour } = list.debugElement
-            .query(By.directive(ChannelScrollFocusDirective))
-            .injector.get(ChannelScrollFocusDirective);
-        try {
-            TestBed.tick();
-            list.detectChanges();
-            owner.scrollTop = 680;
-            owner.dispatchEvent(new Event('scroll'));
-            // A resize inside the page is no return.
-            owner.scrollTop = 700;
-            tell();
-            expect(owner.scrollTop).toBe(700);
-            expect(detour.asideTop()).toBeNull();
-            owner.scrollTop = 680;
-
-            move(true);
-            expect(detour.asideTop()).toBe(680);
-            owner.dispatchEvent(new Event('scroll'));
-            tell();
-            move(false);
-            expect(detour.asideTop()).toBe(680);
-            tell();
-            expect(owner.scrollTop).toBe(680);
-            expect(detour.asideTop()).toBeNull();
-
-            move(true);
-            tell();
-            detour.comeBackAt(1360);
-            move(false);
-            tell();
-            expect(owner.scrollTop).toBe(1360);
-
-            list.destroy();
-            expect(report).toHaveLength(0);
-        } finally {
-            Reflect.deleteProperty(globalThis, 'ResizeObserver');
         }
     });
 

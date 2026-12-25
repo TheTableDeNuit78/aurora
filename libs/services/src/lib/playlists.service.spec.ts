@@ -1,8 +1,4 @@
 import { EMPTY, firstValueFrom, from, of } from 'rxjs';
-import {
-    buildPlaylistRow,
-    parseAppPlaylist,
-} from '@iptvnator/shared/database/app-playlist-codec';
 import { DbStores, Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { reservePlaylistAuthority } from './playlist-cross-context-lock';
 import { PlaylistWriteConflict } from './playlist-storage-backend';
@@ -386,63 +382,6 @@ describe('PlaylistsService', () => {
                 url: 'https://example.com/list.m3u',
             })
         );
-    });
-
-    it('reads its own base’s row as stored, never the channels one by one, and gives the same playlist (5-M3U-OUVRIR-LISTE-RECOPIEE-F1)', async () => {
-        const document = {
-            _id: 'm3u-1',
-            title: 'Family',
-            url: 'https://example.test/list.m3u',
-            count: 2,
-            importDate: '2026-10-01T00:00:00.000Z',
-            lastUsage: '2026-10-02T00:00:00.000Z',
-            favorites: ['https://example.test/b'],
-            recentlyViewed: [],
-            autoRefresh: true,
-            hiddenGroupTitles: ['Adult'],
-            playlist: {
-                header: { raw: '#EXTM3U' },
-                items: ['a', 'b'].map((id) => ({
-                    id,
-                    name: `Chaîne ${id}`,
-                    url: `https://example.test/${id}`,
-                    group: { title: 'Info' },
-                })),
-            },
-        };
-        const row = {
-            dateCreated: '2026-10-01 00:00:00',
-            ...buildPlaylistRow(document),
-        } as Parameters<typeof parseAppPlaylist>[0];
-        const readFrom = async (
-            kind: 'electron' | 'server',
-            dbGetAppPlaylist: jest.Mock
-        ) => {
-            const service = createService();
-            Object.assign(service as object, {
-                electronMigrationPromise: Promise.resolve(),
-                storageBackend: {
-                    kind: () => kind,
-                    documentStore: () => ({ dbGetAppPlaylist }),
-                },
-            });
-            return firstValueFrom(service.getPlaylistById('m3u-1'));
-        };
-        const ownBase = jest.fn(async () => row);
-        const server = jest.fn(async () => parseAppPlaylist(row));
-
-        const playlist = await readFrom('electron', ownBase);
-
-        // Without `true`, the 10,000 channels of a list are copied object by
-        // object from the worker to the main process, then to the page.
-        expect(ownBase.mock.calls).toEqual([['m3u-1', undefined, true]]);
-        expect(playlist).toEqual(expect.objectContaining(document));
-        expect(playlist).not.toHaveProperty('payload');
-        expect(await readFrom('server', server)).toEqual(playlist);
-        expect(server.mock.calls).toEqual([['m3u-1']]);
-        await expect(
-            readFrom('electron', jest.fn().mockResolvedValue(null))
-        ).resolves.toBeUndefined();
     });
 
     it('loads resolved M3U favorite channels from Electron without fetching the full playlist payload', async () => {
@@ -2553,9 +2492,7 @@ describe('PlaylistsService', () => {
             try {
                 await firstValueFrom(service.getPlaylist('catalog-other'));
                 expect(electron.dbGetAppPlaylist).toHaveBeenCalledWith(
-                    'catalog-other',
-                    undefined,
-                    true
+                    'catalog-other'
                 );
             } finally {
                 release();

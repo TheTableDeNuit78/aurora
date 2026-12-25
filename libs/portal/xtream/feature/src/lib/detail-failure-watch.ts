@@ -7,7 +7,6 @@ import {
     signal,
     type Signal,
 } from '@angular/core';
-import { internetWorks, lacksInternet } from '@iptvnator/shared/interfaces';
 import {
     DETAIL_FAILURE_KEY,
     detailFailureCause,
@@ -17,19 +16,6 @@ import type { VodDetailRetry } from './vod-details/vod-details-retry';
 
 /** A sheet that did not come, offline or unanswered, is asked again this often. */
 export const DETAIL_RETRY_EVERY_MS = 15_000;
-
-/**
- * `ask`, at once when the device says the network is back and every
- * {@link DETAIL_RETRY_EVERY_MS}; what it returns ends it.
- */
-export function askUntilBack(ask: () => void): () => void {
-    window.addEventListener('online', ask);
-    const timer = setInterval(ask, DETAIL_RETRY_EVERY_MS);
-    return () => {
-        window.removeEventListener('online', ask);
-        clearInterval(timer);
-    };
-}
 
 /** What the store keeps of a sheet's failure. */
 export interface DetailFailureStore {
@@ -94,30 +80,31 @@ export function watchDetailFailure(
         computation: (failure, previous) => {
             if (failure.message === null) return null;
             if (failure.asking && previous?.value) return previous.value;
-            return detailFailureCause(failure, !lacksInternet());
+            return detailFailureCause(failure, navigator.onLine);
         },
     });
 
     effect((onCleanup) => {
         const now = cause();
         if (now === null || now === 'failed') return;
-        onCleanup(
-            askUntilBack(() => {
-                // Quiet: no toast every 15 s — the sheet's line says why.
-                if (!retry.pending())
-                    void retry.retry({ quiet: true }).catch(() => undefined);
-            })
-        );
+        const askAgain = () => {
+            // Quiet: no toast every 15 s — the sheet's line says why.
+            if (!retry.pending())
+                void retry.retry({ quiet: true }).catch(() => undefined);
+        };
+        window.addEventListener('online', askAgain);
+        const timer = setInterval(askAgain, DETAIL_RETRY_EVERY_MS);
+        onCleanup(() => {
+            window.removeEventListener('online', askAgain);
+            clearInterval(timer);
+        });
     });
 
     return {
         cause,
         key: computed(() => {
             const now = cause();
-            if (now === null) return null;
-            return now === 'provider' && internetWorks()
-                ? 'PORTALS.DETAIL.FAILED_PROVIDER_ONLY'
-                : DETAIL_FAILURE_KEY[now];
+            return now === null ? null : DETAIL_FAILURE_KEY[now];
         }),
     };
 }

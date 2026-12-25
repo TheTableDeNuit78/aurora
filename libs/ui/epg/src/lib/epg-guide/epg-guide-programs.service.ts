@@ -16,12 +16,6 @@ import {
     type CoverageScan,
 } from './epg-guide-coverage-refresh';
 import {
-    type EpgGuideRowEntry,
-    EpgGuideRows,
-    type EpgGuideRowStatus,
-    hasEpgKey,
-} from './epg-guide-rows';
-import {
     EPG_GUIDE_SOURCE,
     EpgGuideChannel,
     EpgGuideWindow,
@@ -37,9 +31,22 @@ export const EPG_GUIDE_LOAD_CHUNK = 100;
  */
 export const EPG_GUIDE_COVERAGE_CHUNK = 1000;
 
+export type EpgGuideRowStatus =
+    'idle' | 'loading' | 'loaded' | 'none' | 'error';
+type RowScheduleStatus = EpgGuideRowStatus | 'stale';
+
+const EMPTY: readonly EpgProgram[] = [];
 const COVERAGE_BATCH_MS = 200;
+const ROW_RETRY_MS = 30_000;
 
 const debugEpgGuidePrograms = createDevLogger('EpgGuideProgramsService');
+
+/** A channel is only ever requested when it carries a real, non-blank key. */
+function hasEpgKey(channel: EpgGuideChannel): boolean {
+    return (
+        typeof channel.epgKey === 'string' && channel.epgKey.trim().length > 0
+    );
+}
 
 /**
  * Per-day programme cache for the guide. Programmes load lazily for the rows
@@ -50,8 +57,11 @@ const debugEpgGuidePrograms = createDevLogger('EpgGuideProgramsService');
 export class EpgGuideProgramsService {
     private readonly source = inject(EPG_GUIDE_SOURCE);
 
-    private readonly rows = new EpgGuideRows((id) =>
-        this.source.programsExpireAt?.(id)
+    private readonly programs = signal<
+        ReadonlyMap<string, readonly EpgProgram[]>
+    >(new Map());
+    private readonly statuses = signal<ReadonlyMap<string, RowScheduleStatus>>(
+        new Map()
     );
     private readonly coverage = signal<ReadonlyMap<
         string,
@@ -69,9 +79,8 @@ export class EpgGuideProgramsService {
     private readonly coverageRefresh = createCoverageRefreshBudget(
         this.failedCoverage
     );
+    private readonly rowExpiry = new Map<string, number>();
     private visibleRows = new Set<string>();
-    /** The guide is closed and kept built: nothing is asked for it. */
-    private isResting = false;
     /** Last channel reference seen by the constructor effect (see below). */
     private seenChannels: readonly EpgGuideChannel[] | null = null;
     private seenRevision: unknown;
@@ -135,15 +144,21 @@ export class EpgGuideProgramsService {
     }
 
     programsFor(channelId: string): readonly EpgProgram[] {
-        return this.rows.programsFor(channelId);
+        return this.programs().get(channelId) ?? EMPTY;
     }
 
     statusFor(channelId: string): EpgGuideRowStatus {
-        return this.rows.statusFor(channelId);
+        const status = this.statuses().get(channelId);
+        return status === 'stale' ? 'loaded' : (status ?? 'idle');
     }
 
     private canRecover(id: string | null): boolean {
-        return !!id && this.rows.hasFailed(id) && this.visibleRows.has(id);
+        const status = this.statuses().get(id ?? '');
+        return (
+            !!id &&
+            (status === 'error' || status === 'stale') &&
+            this.visibleRows.has(id)
+        );
     }
 
     /** Unknown (coverage not loaded yet, or a chunk failed) counts as covered
@@ -160,23 +175,10 @@ export class EpgGuideProgramsService {
         if (expired.length) this.requestCoverage(expired);
     }
 
-    rest(): void {
-        this.isResting = true;
-        this.cancelProgramRequests();
-        // The host stopped reading before the guide knew: some rows may have
-        // failed for it already.
-        this.rows.interrupt();
-    }
-
-    resume(): void {
-        this.isResting = false;
-        this.rows.refreshExpiry();
-    }
-
     /** Request programmes for rows that are idle, discarding obsolete per-stream work. */
     ensureLoaded(channels: readonly EpgGuideChannel[]): void {
         const range = this.range;
-        if (!range || this.isResting) return;
+        if (!range) return;
         const previousRows = this.visibleRows;
         const visible = new Set(channels.map((channel) => channel.id));
         this.visibleRows = visible;
@@ -186,17 +188,32 @@ export class EpgGuideProgramsService {
                 request.abort();
                 this.programRequests.delete(request);
             }
-            this.rows.forget(
-                [...previousRows].filter((id) => !visible.has(id))
-            );
+            const departed = [...previousRows].filter((id) => !visible.has(id));
+            if (departed.length) {
+                const programs = new Map(this.programs());
+                const statuses = new Map(this.statuses());
+                for (const id of departed) {
+                    programs.delete(id);
+                    if (statuses.get(id) !== 'none') statuses.delete(id);
+                    this.rowExpiry.delete(id);
+                }
+                this.programs.set(programs);
+                this.statuses.set(statuses);
+            }
         }
         const now = Date.now();
-        const isDue = (channel: EpgGuideChannel) =>
-            this.rows.isDue(channel, now, !previousRows.has(channel.id));
-        this.showKnown(channels.filter(isDue), range, now);
-        const pending = channels.filter(isDue);
+        const pending = channels.filter((channel) => {
+            const status = this.statusFor(channel.id);
+            return (
+                hasEpgKey(channel) &&
+                (status === 'idle' ||
+                    (status === 'loaded' &&
+                        (this.rowExpiry.get(channel.id) ?? Infinity) <= now) ||
+                    (status === 'error' && !previousRows.has(channel.id)))
+            );
+        });
         if (!pending.length) return;
-        this.rows.reading(pending.map(({ id }) => id));
+        this.patchStatuses(pending.map((channel) => [channel.id, 'loading']));
         const batchSize = this.source.programBatchSize ?? EPG_GUIDE_LOAD_CHUNK;
         for (let start = 0; start < pending.length; start += batchSize) {
             const chunk = pending.slice(start, start + batchSize);
@@ -207,32 +224,6 @@ export class EpgGuideProgramsService {
                 request
             );
         }
-    }
-
-    /**
-     * 5-GUIDE-ROUVERT-LIGNES-VIDES-F5 — the rows whose programmes the host
-     * already read are full from the first image: the guide opened again, a
-     * row back on screen, another day. An old answer says nothing of the
-     * coverage: the one that replaces it does.
-     */
-    private showKnown(
-        channels: readonly EpgGuideChannel[],
-        range: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>,
-        now: number
-    ): void {
-        const known: EpgGuideRowEntry[] = [];
-        for (const { id } of channels) {
-            if (this.statusFor(id) === 'loaded') continue;
-            const programs = this.source.knownPrograms?.(id, range);
-            if (programs) known.push([id, programs]);
-        }
-        if (!known.length) return;
-        const isCurrent = (id: string) =>
-            (this.source.programsExpireAt?.(id) ?? Infinity) > now;
-        this.storePrograms(
-            known,
-            known.filter(([id]) => isCurrent(id))
-        );
     }
 
     private loadChunk(
@@ -269,10 +260,26 @@ export class EpgGuideProgramsService {
     }
 
     private storePrograms(
-        entries: readonly EpgGuideRowEntry[],
-        coverageEntries: Iterable<EpgGuideRowEntry> = entries
+        entries: ReadonlyArray<
+            readonly [string, readonly EpgProgram[] | undefined]
+        >,
+        coverageEntries: Iterable<
+            readonly [string, readonly EpgProgram[] | undefined]
+        > = entries
     ): void {
-        this.rows.store(entries);
+        const next = new Map(this.programs());
+        const statuses = new Map(this.statuses());
+        for (const [id, programs] of entries) {
+            if (programs) next.set(id, programs);
+            const retry = !programs && this.rowExpiry.has(id);
+            const expiresAt = retry
+                ? Date.now() + ROW_RETRY_MS
+                : programs && this.source.programsExpireAt?.(id);
+            if (expiresAt !== undefined) this.rowExpiry.set(id, expiresAt);
+            statuses.set(id, programs ? 'loaded' : retry ? 'stale' : 'error');
+        }
+        this.programs.set(next);
+        this.statuses.set(statuses);
         if (!this.source.deferredCoverage) return;
         const checks = this.coverage();
         const scan = this.coverageRequest;
@@ -403,10 +410,19 @@ export class EpgGuideProgramsService {
 
     private invalidate(): void {
         this.cancelProgramRequests();
+        this.rowExpiry.clear();
         this.visibleRows.clear();
         this.cancelCoverageRequest();
         this.coverageStatus.set('idle');
-        this.rows.reset(this.source.channels());
+        this.programs.set(new Map());
+        this.statuses.set(
+            new Map(
+                this.source
+                    .channels()
+                    .filter((channel) => !hasEpgKey(channel))
+                    .map((channel) => [channel.id, 'none' as const])
+            )
+        );
         this.coverage.set(null);
     }
 
@@ -421,5 +437,11 @@ export class EpgGuideProgramsService {
     private cancelProgramRequests(): void {
         this.programRequests.forEach((_rows, controller) => controller.abort());
         this.programRequests.clear();
+    }
+
+    private patchStatuses(entries: Array<[string, EpgGuideRowStatus]>): void {
+        const next = new Map(this.statuses());
+        for (const [id, status] of entries) next.set(id, status);
+        this.statuses.set(next);
     }
 }

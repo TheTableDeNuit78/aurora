@@ -1,6 +1,3 @@
-import type { AuroraOthersSeenAgo } from './aurora-others-seen';
-import type { AuroraPlayingFilm, AuroraPhoneFilm } from './aurora-playing-film';
-
 /**
  * T3, step 5 (« le téléphone lit »): Hugo's plan has one place, and a phone's
  * video goes to the provider without passing by the PC's server — so the PC
@@ -29,23 +26,6 @@ export const AURORA_PLAYING_STOPPED_MS = 6 * 60_000;
 export interface AuroraPlayingReport {
     device: string;
     urls: string[];
-    /**
-     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1 (the 1st window, 22 Dec 2026, after
-     * his film was cut by a parent on the same account): of `urls`, those
-     * that hold no place there — the provider cut them for somebody else, or
-     * refused them. Absent: each holds one, or an older phone.
-     */
-    lost?: string[];
-    /**
-     * The accounts this device saw somebody else on this evening, itself
-     * (`aurora-others-seen.ts`). Absent: nobody, or an older phone.
-     */
-    seen?: AuroraOthersSeenAgo[];
-    /**
-     * Idea 174, the other way: the film or episode its player holds open,
-     * read or not, for its PC's Home. Absent: none, or an older phone.
-     */
-    film?: AuroraPlayingFilm;
 }
 
 /** A stream a device said it stopped, this long ago (the server's clock). */
@@ -60,11 +40,6 @@ export interface AuroraPlayingState {
     /** Milliseconds until the first report runs out; null: none kept. */
     expiresInMs: number | null;
     /**
-     * 3R-TEL-PLACE-PERDUE-DITE-AU-PC-F1: of `urls`, those no device holds a
-     * place with. Absent: none, or an older server.
-     */
-    lost?: string[];
-    /**
      * C407 D: the streams a device said it stopped (never one whose report
      * ran out), `AURORA_PLAYING_STOPPED_MS` at most. Absent: an older server.
      */
@@ -76,31 +51,6 @@ export interface AuroraPlayingState {
      * Absent: the PC reads nothing, or an older server.
      */
     pc?: string[];
-    /**
-     * 3R-TEL-IGNORE-PLACE-PERDUE-DU-PC-F1: the places the provider took back a
-     * moment ago from the PC's films and downloads, as its page gave them: the
-     * phone's own stops from before hide whoever took them. Never to the PC
-     * itself. Absent: none, or an older server.
-     */
-    pcLost?: AuroraPlayingStop[];
-    /**
-     * The accounts somebody else was seen on this evening, by a phone or, for
-     * a phone, by the PC (`aurora-others-seen.ts`). Absent: nobody, or an
-     * older server.
-     */
-    othersSeen?: AuroraOthersSeenAgo[];
-    /**
-     * Idea 174: the film or episode the PC plays now, for its phone's Home
-     * (« Sur ton PC »); never to the PC itself. Absent: none, or an older
-     * server.
-     */
-    pcFilm?: AuroraPlayingFilm;
-    /**
-     * Idea 174, the other way: the film a phone plays, the last one started
-     * of several, for the PC's Home (« Sur ton téléphone »); to the PC alone
-     * (`?except=pc`). Absent: none, or an older server.
-     */
-    phoneFilm?: AuroraPhoneFilm;
 }
 
 /**
@@ -111,10 +61,6 @@ export const AURORA_ELSEWHERE_PLAYING_EVENT = 'aurora-elsewhere-playing';
 export const AURORA_ELSEWHERE_PLAYING_GLOBAL = '__auroraElsewherePlaying';
 /** C407 D: the phone's said stops, `{ url, at }` (the PC's clock), same event. */
 export const AURORA_ELSEWHERE_STOPPED_GLOBAL = '__auroraElsewhereStopped';
-/** Of what the phone reads, what holds no place (`lost`), same event. */
-export const AURORA_ELSEWHERE_LOST_GLOBAL = '__auroraElsewhereLost';
-/** Who the phone saw on an account, `{ username, at }` (the PC's clock), same event. */
-export const AURORA_ELSEWHERE_SEEN_GLOBAL = '__auroraElsewhereSeen';
 
 /** A stop as the page keeps it: when, on the PC's clock. */
 export interface AuroraElsewhereStop {

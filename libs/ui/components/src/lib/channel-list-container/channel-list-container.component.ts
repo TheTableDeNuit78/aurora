@@ -34,6 +34,7 @@ import {
     combineLatest,
     debounceTime,
     filter,
+    forkJoin,
     firstValueFrom,
     map,
     Subscription,
@@ -54,7 +55,6 @@ import {
     PlaylistMeta,
     PlaylistRecentlyViewedItem,
 } from '@iptvnator/shared/interfaces';
-import { onWallClock } from '@iptvnator/shared/epg';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
 import { FavoritesViewComponent } from './favorites-view/favorites-view.component';
@@ -127,14 +127,16 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     readonly channelEpgMap = signal(new Map<string, EpgProgram | null>());
     readonly channelIconMap = signal(new Map<string, string>());
 
-    /** What stops the EPG refresh and the progress updates. */
-    private readonly stopClocks: Array<() => void> = [];
+    /** Interval for refreshing EPG data */
+    private epgRefreshInterval?: number;
     /** The EPG fetch in flight; a newer fetch cancels it so a stale map never lands. */
     private epgFetchSubscription?: Subscription;
 
     /** Global progress tick signal - triggers re-computation of progress percentages */
     readonly progressTick = signal(0);
 
+    /** Interval for global progress updates */
+    private progressInterval?: number;
     private epgAvailabilitySubscription?: Subscription;
 
     /** Whether to show EPG data in channel items */
@@ -254,7 +256,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         }
 
         untracked(() => {
-            this.fetchEpgForChannels(this._channelList, true);
+            this.fetchEpgForChannels(this._channelList);
         });
     });
     private appliedEpgOffsetMinutes: number | null = null;
@@ -290,7 +292,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this._channelList = safeValue;
         this.channelListSignal.set(safeValue);
         this.channelList$.next(safeValue);
-        this.fetchEpgForChannels(safeValue, true);
+        this.fetchEpgForChannels(safeValue);
     }
 
     readonly hiddenGroupTitles = computed(() => {
@@ -423,13 +425,15 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 this.fetchEpgForChannels(this._channelList);
             });
 
-        // The EPG on each whole minute, the progress bars twice as often.
-        this.stopClocks.push(
-            onWallClock(60_000, () =>
-                this.fetchEpgForChannels(this._channelList)
-            ),
-            onWallClock(30_000, () => this.progressTick.update((v) => v + 1))
-        );
+        // Set up EPG refresh interval (every 60 seconds)
+        this.epgRefreshInterval = window.setInterval(() => {
+            this.fetchEpgForChannels(this._channelList);
+        }, 60000);
+
+        // Set up global progress update interval (every 30 seconds)
+        this.progressInterval = window.setInterval(() => {
+            this.progressTick.update((v) => v + 1);
+        }, 30000);
     }
 
     ngOnDestroy(): void {
@@ -437,20 +441,23 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
             this.store.dispatch(ChannelActions.resetActiveChannel());
         }
 
-        this.stopClocks.forEach((stop) => stop());
+        if (this.epgRefreshInterval) {
+            clearInterval(this.epgRefreshInterval);
+        }
+
+        if (this.progressInterval) {
+            clearInterval(this.progressInterval);
+        }
+
         this.epgAvailabilitySubscription?.unsubscribe();
         this.epgFetchSubscription?.unsubscribe();
         this.channelList$.complete();
     }
 
     /**
-     * Fetches EPG data for all channels. A list just opened, or read in
-     * another guide, shows meanwhile what that guide said last: its rows came
-     * without their programme nor their logo, then filled
-     * (5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4, 5-DIRECT-M3U-REVENU-
-     * LOGOS-DU-GUIDE-F4).
+     * Fetches EPG data for all channels
      */
-    private fetchEpgForChannels(channels: Channel[], opening = false): void {
+    private fetchEpgForChannels(channels: Channel[]): void {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgFetchSubscription?.unsubscribe();
@@ -470,46 +477,29 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         const epgLookupOptions = this.getPlaylistEpgLookupOptions();
 
-        if (opening) {
-            const last = this.epgService.lastProgramsForChannels(
+        this.epgFetchSubscription = forkJoin({
+            epgMap: this.epgService.getCurrentProgramsForChannels(
                 channelIds,
                 epgLookupOptions
-            );
-            this.channelEpgMap.update((shown) => new Map([...shown, ...last]));
-            const logos = this.epgService.lastChannelLogos(epgLookupOptions);
-            this.channelIconMap.update(
-                (shown) => new Map([...shown, ...logos])
-            );
-        }
-
-        // Each as it comes: the programmes never wait for the logos, nor end
-        // their request. Added to the programmes' own subscription, it was
-        // dropped as soon as they had answered
-        // (5-DIRECT-M3U-LOGOS-PERDUS-F3).
-        const asked = new Subscription();
-        this.epgFetchSubscription = asked;
-        asked.add(
-            this.epgService
-                .getCurrentProgramsForChannels(channelIds, epgLookupOptions)
-                .subscribe((epgMap) => this.channelEpgMap.set(epgMap))
-        );
-        asked.add(
-            this.epgService
-                .getChannelMetadataForChannels(channelIds, epgLookupOptions)
-                .subscribe((metadataMap) =>
-                    this.channelIconMap.set(
-                        new Map(
-                            Array.from(
-                                metadataMap.entries(),
-                                ([channelId, metadata]) => [
-                                    channelId,
-                                    metadata?.iconUrl?.trim() || '',
-                                ]
-                            )
-                        )
+            ),
+            metadataMap: this.epgService.getChannelMetadataForChannels(
+                channelIds,
+                epgLookupOptions
+            ),
+        }).subscribe(({ epgMap, metadataMap }) => {
+            this.channelEpgMap.set(epgMap);
+            this.channelIconMap.set(
+                new Map(
+                    Array.from(
+                        metadataMap.entries(),
+                        ([channelId, metadata]) => [
+                            channelId,
+                            metadata?.iconUrl?.trim() || '',
+                        ]
                     )
                 )
-        );
+            );
+        });
     }
 
     private getPlaylistEpgLookupOptions():

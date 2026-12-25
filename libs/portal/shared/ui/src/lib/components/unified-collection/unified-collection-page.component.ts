@@ -6,6 +6,7 @@ import {
     Component,
     computed,
     contentChild,
+    DestroyRef,
     ElementRef,
     HostListener,
     inject,
@@ -22,7 +23,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     ChannelListSkeletonComponent,
-    keepPictures,
     ListSearchFieldComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -43,7 +43,6 @@ import {
 import {
     CollectionLoadRequest,
     CollectionMode,
-    createCollectionSources,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
 import { EmptyStateComponent } from '@iptvnator/playlist/shared/ui';
@@ -67,8 +66,10 @@ import {
     setupCollectionViewStateSync,
 } from './unified-collection-history';
 import { createCollectionModeLabels } from './unified-collection-labels';
-import { createCollectionListPlace } from './unified-collection-list-place';
-import { setupCollectionLoad } from './unified-collection-load';
+import {
+    createCollectionSources,
+    setupCollectionLoad,
+} from './unified-collection-load';
 import { setupHistoryClearPhoneAction } from './unified-collection-phone-bar';
 import { createCollectionRowActions } from './unified-collection-row-actions';
 import { createCollectionScopeState } from './unified-collection-scope';
@@ -84,22 +85,16 @@ export { loadedCatalogSizes } from './unified-collection-favorites-empty';
 @Component({
     selector: 'app-unified-collection-page',
     templateUrl: './unified-collection-page.component.html',
-    // Four sheets: the build's per-sheet budget (15 kB); the phone's last.
+    // Three sheets: the build's per-sheet budget (15 kB); the phone's last.
     styleUrls: [
         './unified-collection-page.history-bar.scss',
-        './unified-collection-page-lists.scss',
         './unified-collection-page.component.scss',
         './unified-collection-page-phone.scss',
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     // Favourites read, with nothing in them: the phone's sheet hides the
     // field and the pills (`favoris-vide.html:9-11`).
-    host: {
-        '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()',
-        // His own lists beside the favourites (idea 122), no title open.
-        '[class.has-title-lists]':
-            '!detailContext() && !isDetailPending() && favorites.titleLists.shown()',
-    },
+    host: { '[class.is-fav-empty]': '!isLoading() && favorites.isEmpty()' },
     providers: [UnifiedCollectionDataService],
     imports: [
         ChannelListSkeletonComponent,
@@ -135,6 +130,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly data = inject(UnifiedCollectionDataService);
     private readonly liveSidebar = inject(LiveLayoutSidebarStateService);
@@ -244,8 +240,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         searchTerm: this.workspaceSearchTerm,
         catalogSizes: this.catalogSizes,
         hasScope: this.showScopeToggle,
-        scope: this.effectiveScope,
-        isLoading: this.isLoading,
         items: this.visibleItems,
         selectedContentType: this.selectedContentType,
         autoOpenLiveItem: this.pendingAutoOpenLiveItem,
@@ -274,7 +268,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
             this.showScopeToggle() ? this.scope() : undefined
         ),
         showAll: this.favorites.historyShowAll,
-        list: this.favorites.titleLists,
     });
     private readonly clearAction = createClearCollectionAction({
         mode: this.mode,
@@ -299,35 +292,31 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         detailTemplate: this.detailTemplate,
         onOpen: (contentType) => this.selectedContentType.set(contentType),
         onClear: () => this.autoSelectContentType(),
-        onCover: () => this.listPlace.note(),
         page: this.hostElement.nativeElement,
     });
     readonly selectedDetailItem = this.detailState.item;
     readonly detailContext = this.detailState.context;
     readonly detailSheets = this.detailState.sheets;
     readonly isDetailPending = this.detailState.isPending;
-    private readonly listPlace = createCollectionListPlace({
-        page: this.hostElement.nativeElement,
-        // A list of his own is there before the favourites are read.
-        isLoading: computed(
-            () => this.isLoading() && !this.favorites.titleLists.opened()
-        ),
-        detail: this.detailState,
-    });
 
     constructor() {
-        // Back on Favourites or the history, its pictures draw in the first
-        // frame.
-        keepPictures(() => this.mode());
         // The phone's « Tout vider » in the bar.
         setupHistoryClearPhoneAction(this.favorites, this.visibleItems);
-        setupListOnSameTab(this.detailState, {
-            isOnScreen: () => this.isOnScreen(),
-            restoreView: () => {
-                this.viewStateSync.restore();
-                this.listPlace.arrive();
-            },
-        });
+        const isOnScreen = () => this.isOnScreen();
+        const restoreView = () => this.viewStateSync.restore();
+        setupListOnSameTab(this.detailState, { isOnScreen, restoreView });
+
+        if (typeof window !== 'undefined') {
+            const onPopState = () => {
+                if (!isOnScreen()) return;
+                restoreView();
+                this.detailState.syncFromHistory();
+            };
+            window.addEventListener('popstate', onPopState);
+            this.destroyRef.onDestroy(() => {
+                window.removeEventListener('popstate', onPopState);
+            });
+        }
     }
 
     ngAfterContentInit(): void {

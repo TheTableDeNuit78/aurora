@@ -18,7 +18,6 @@ describe('gridChannelTile', () => {
             name: 'GOLF+',
             initials: 'GO',
             ultraHd: false,
-            version: null,
         });
         expect(
             gridChannelTile({ name: '|NL| TELE CURACAO HD', num: '6591' }, '')
@@ -33,7 +32,6 @@ describe('gridChannelTile', () => {
             name: 'SALAM TV HD',
             initials: 'SA',
             ultraHd: false,
-            version: null,
         });
     });
 
@@ -46,7 +44,6 @@ describe('gridChannelTile', () => {
             name: 'NEWS 18 LIVE',
             initials: 'NE18',
             ultraHd: false,
-            version: null,
         });
         expect(gridChannelTile({ title: 'Sky - Sports F1' }, '')).toMatchObject(
             { prefix: null, name: 'Sky - Sports F1' }
@@ -68,7 +65,6 @@ describe('gridChannelTile', () => {
             name: 'Sans titre',
             initials: 'TV',
             ultraHd: false,
-            version: null,
         });
         // The tag alone is a name, not a tag.
         expect(gridChannelTile({ title: '[FR]' }, 'Sans titre').name).toBe(
@@ -85,7 +81,6 @@ describe('gridChannelTile', () => {
             name: 'Noovo',
             initials: 'NO',
             ultraHd: false,
-            version: null,
         });
         expect(gridChannelTile({ title: 'FR - TVA QC', num: 8 }, '')).toEqual({
             prefix: 'FR',
@@ -93,7 +88,6 @@ describe('gridChannelTile', () => {
             name: 'TVA (Québec)',
             initials: 'TVA',
             ultraHd: false,
-            version: null,
         });
         expect(gridChannelTile({ title: '[QC] Télé-Québec' }, '').prefix).toBe(
             'Québec'
@@ -119,7 +113,6 @@ describe('gridChannelTile', () => {
             name: 'LCN HD',
             initials: 'LCN',
             ultraHd: false,
-            version: null,
         });
         expect(gridChannelTile({ title: 'CAFR - Les Boys VFQ' }, '').name).toBe(
             'Les Boys'
@@ -130,7 +123,6 @@ describe('gridChannelTile', () => {
             name: 'Disney Junior',
             initials: 'DI',
             ultraHd: false,
-            version: null,
         });
         expect(gridChannelTile({ title: 'GOBX -Sport 1' }, '')).toMatchObject({
             prefix: 'GOBX',
@@ -282,30 +274,6 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         expect(
             cards[2].nativeElement.querySelector('.channel-tile-number')
         ).toBeNull();
-    });
-
-    it('says what a channel really sent, before its programme, once it was watched (idea 50)', () => {
-        const cards = render(true, {
-            tilePrograms: new Map([
-                ['3', { program: { title: 'Noticias' }, progress: 40 }],
-            ]),
-            seenQuality: (id: number) => (id === 3 ? '1080p · 50 i/s' : null),
-        }).map((card) => card.nativeElement as HTMLElement);
-        const line = cards[2].querySelector('.channel-tile-now');
-        expect(
-            Array.from(line?.children ?? []).map((part) => [
-                part.className,
-                part.textContent?.trim(),
-            ])
-        ).toEqual([
-            ['channel-tile-seen', '1080p · 50 i/s'],
-            ['channel-tile-now-title', 'Noticias'],
-            ['channel-tile-live-dot', ''],
-        ]);
-        expect(cards[2].getAttribute('aria-label')).toBe(
-            'BOLIVIA 1080p · 50 i/s, Noticias'
-        );
-        expect(cards[0].querySelector('.channel-tile-seen')).toBeNull();
     });
 
     it('shows the logo, or the initials — never a TV icon', () => {
@@ -512,47 +480,6 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         );
         expect(cards[1].nativeElement.querySelector(row)).toBeNull();
         expect(cards[2].nativeElement.querySelector(row)).toBeNull();
-    });
-
-    // Idea 44: one tile per channel, its versions behind a button.
-    it('asks for the versions of a channel from its tile and its row, without opening it', () => {
-        const several = [
-            { stream_id: 5, title: 'FR: TF1 FHD', num: 1 },
-            { stream_id: 6, title: 'FR: ARTE HD', num: 2 },
-        ];
-        const channelVersion = (item: { title?: unknown }) =>
-            item.title === 'FR: TF1 FHD' ? 'FHD' : null;
-        const asked = jest.fn();
-        const opened = jest.fn();
-        fixture.componentInstance.versionMenuRequested.subscribe(asked);
-        fixture.componentInstance.itemClicked.subscribe(opened);
-        const version = '[data-test-id="channel-version"]';
-
-        for (const listRows of [false, true]) {
-            const cards = render(true, {
-                items: several,
-                channelVersion,
-                listRows,
-            });
-            const button = cards[0].nativeElement.querySelector(
-                version
-            ) as HTMLElement;
-            expect(button.textContent?.trim()).toBe('FHD');
-            // The name leaves its quality to the button: written once.
-            expect(
-                cards[0].nativeElement.textContent.match(/FHD/g)
-            ).toHaveLength(1);
-            expect(cards[1].nativeElement.querySelector(version)).toBeNull();
-            expect(cards[1].nativeElement.textContent).toContain('ARTE HD');
-
-            button.click();
-            expect(asked).toHaveBeenLastCalledWith({
-                item: several[0],
-                button,
-            });
-        }
-        expect(asked).toHaveBeenCalledTimes(2);
-        expect(opened).not.toHaveBeenCalled();
     });
 
     it('writes the programme on air, its dot and its bar, only where one is known', () => {

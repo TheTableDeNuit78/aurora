@@ -17,30 +17,6 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 
-// The total, the widest time of a film, keeps its place unseen on each side
-// of the bar: under a drag, 59:59 becomes 1:00:00 and the bar stays where it
-// was pressed (DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC). Its real text, not a count
-// of `ch`: a colon is narrower than a digit.
-.player-controls__time[data-widest] {
-    display: grid;
-
-    &::after {
-        content: attr(data-widest);
-        height: 0;
-        overflow: hidden;
-        visibility: hidden;
-    }
-}
-
-// The time left keeps to « fini à », its spare room to the bar.
-.player-controls__time--end {
-    text-align: end;
-}
-
-.player-controls__time--unseen {
-    visibility: hidden;
-}
-
 // « fini à 21:32 » (idea 25): beside the time left, quieter than it, as
 // the old player's `.phFin` was beside its duration.
 .player-controls__time--ends-at {
@@ -109,28 +85,10 @@
     background: var(--pc-timeline-separator);
 }
 
-// Idea 131: under the fill, the part of the film already on the disk.
-.player-controls__timeline-arrived {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    background: var(--pc-timeline-arrived);
-}
-
 .player-controls__timeline-fill {
-    position: relative;
     height: 100%;
     background: var(--pc-progress);
     border-radius: inherit;
-}
-
-// Idea 43: what the broadcast has sent since the picture one went back to.
-.player-controls__timeline-ahead {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.4);
 }
 
 // Cut in programmes, the bar is one violet: each piece has its own fill, and
@@ -182,8 +140,7 @@
     left: clamp(28px, var(--anchor-x), calc(100% - 28px));
     transform: translateX(-50%);
     display: flex;
-    flex-direction: column;
-    align-items: center;
+    align-items: baseline;
     box-sizing: border-box;
     width: max-content;
     // The player's width less `TIMELINE_LABEL_EDGE_PX` on each side.
@@ -197,21 +154,6 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
-}
-
-// Idea 36: the film at that moment, above its time.
-.player-controls__timeline-picture {
-    flex: none;
-    margin: 0 -3px 5px;
-    overflow: hidden;
-    background: #000000;
-    border-radius: 4px;
-}
-
-.player-controls__timeline-label-text {
-    display: flex;
-    align-items: baseline;
-    max-width: 100%;
 }
 
 .player-controls__timeline-label-title {
@@ -249,9 +191,7 @@
     height: 6px;
     border-radius: 50%;
     background: currentColor;
-    // Three beats, then lit and still: the hidden controls are only
-    // transparent, a dot without end beat under a whole match.
-    animation: player-controls-live-pulse 1.6s ease-in-out 3;
+    animation: player-controls-live-pulse 1.6s ease-in-out infinite;
 }
 
 // Behind the broadcast (idea 10): the badge goes grey and still — no longer
@@ -299,20 +239,6 @@
     appearance: none;
     -webkit-appearance: none;
     cursor: pointer;
-}
-
-// Nor does its unseen thumb keep any room: 16px wide by default, it took half
-// of that off each end of the bar, and away from the middle a click left for
-// another time than the label's (35 s at the end of an hour).
-.player-controls__slider--timeline::-webkit-slider-thumb {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 0;
-}
-
-.player-controls__slider--timeline::-moz-range-thumb {
-    width: 0;
-    border: 0;
 }
 
 .player-controls__slider--timeline:disabled {

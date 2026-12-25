@@ -29,9 +29,6 @@ interface Out {
     accountGone: Row;
     malformed: Row;
     unknownKind: Row;
-    /** Statements prepared to read forty favorites, then forty positions. */
-    prepared: number;
-    readAgain: number;
 }
 
 function runOnSqlite<T>(body: string): T {
@@ -134,20 +131,6 @@ const BODY = `
 
     out.malformed = read(sqlite, 'favorite', key('p1', 'movie'));
     out.unknownKind = read(sqlite, 'setting', 'x');
-
-    const other = open();
-    other.exec("INSERT INTO playlists (id, name, type) VALUES ('p1', 'Compte 1', 'xtream')");
-    const liked = other.prepare("INSERT INTO favorites (playlist_id, xtream_id, type, title) VALUES ('p1', ?, 'movie', ?)");
-    const watched = other.prepare("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds) VALUES ('p1', ?, 'vod', ?)");
-    for (let id = 1; id <= 40; id += 1) { liked.run(id, 'Titre ' + id); watched.run(id, id); }
-    const prepare = other.prepare.bind(other);
-    out.prepared = 0;
-    other.prepare = (sql) => { out.prepared += 1; return prepare(sql); };
-    out.readAgain = 0;
-    for (let id = 1; id <= 40; id += 1) {
-        if (read(other, 'favorite', key('p1', 'movie', String(id)))?.title === 'Titre ' + id) out.readAgain += 1;
-        if (read(other, 'position', key('p1', 'vod', String(id)))?.position_seconds === id) out.readAgain += 1;
-    }
 `;
 
 describe('readBackupItem (3R-FIREBASE)', () => {
@@ -156,13 +139,6 @@ describe('readBackupItem (3R-FIREBASE)', () => {
     beforeAll(() => {
         out = runOnSqlite<Out>(BODY);
     }, 120_000);
-
-    // Prepared again for each, 500 of them held the process that answers the
-    // clicks for 24 ms (5-SAUVEGARDE-ENVOI-UN-PAR-UN-F1).
-    it('prepares one request a kind, however many it reads', () => {
-        expect(out.readAgain).toBe(80);
-        expect(out.prepared).toBe(2);
-    });
 
     it("reads an account's own columns only, never its counters or dates", () => {
         expect(Object.keys(out.account ?? {}).sort()).toEqual(

@@ -4,7 +4,6 @@ import {
     computed,
     DestroyRef,
     effect,
-    ElementRef,
     inject,
     input,
     output,
@@ -132,16 +131,6 @@ export function historyEmptyView(options: {
         sectionKey: hasSection ? SEE[filter] : null,
         clearSearch: false,
     };
-}
-
-/**
- * A picture fades in once read; initials until then, or for none. Heard by
- * one native listener on the page, on the way down (`load` does not
- * bubble): the app is zoneless, and a template `(load)` had the whole page
- * checked again at every picture that came, for a class no binding reads.
- */
-function showLoadedPicture({ target }: Event): void {
-    if (target instanceof HTMLImageElement) target.classList.add('shown');
 }
 
 /**
@@ -279,11 +268,8 @@ export class UnifiedHistoryDaysComponent {
     });
 
     constructor() {
-        const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-        page.addEventListener('load', showLoadedPicture, true);
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
-            page.removeEventListener('load', showLoadedPicture, true);
         });
         effect(() => {
             const accounts = historyResumeAccounts([
@@ -426,11 +412,6 @@ export class UnifiedHistoryDaysComponent {
         for (const playlistId of accounts) {
             if (this.askedAccounts.has(playlistId)) continue;
             this.askedAccounts.add(playlistId);
-            // The home read them at launch: « Reprendre » is there with the
-            // list, instead of pushing it down once the storage answers
-            // (5-HISTORIQUE-REPRENDRE-DES-LA-1RE-IMAGE-F3).
-            const known = playback.knownPlaybackPositions?.(playlistId);
-            if (known) this.showPositions(playlistId, known);
             void this.readAccount(playback, playlistId);
         }
     }
@@ -443,20 +424,19 @@ export class UnifiedHistoryDaysComponent {
         try {
             positions = await playback.getAllPlaybackPositions(playlistId);
         } catch {
-            // A failed read leaves this account's cards and bars as they
-            // are, none if none were known; the history itself stays too.
+            // A failed read leaves this account without cards or bars; the
+            // history itself stays as it is.
             return;
         }
-        if (!this.destroyed) this.showPositions(playlistId, positions);
-    }
-
-    private showPositions(
-        playlistId: string,
-        positions: readonly PlaybackPositionData[]
-    ): void {
+        if (this.destroyed) return;
         const index = indexHistoryPositions(positions);
         this.positionIndexes.update((indexes) =>
             new Map(indexes).set(playlistId, index)
         );
+    }
+
+    /** The picture fades in once read; initials until then, or for none. */
+    onPictureLoaded(event: Event): void {
+        (event.target as HTMLElement).classList.add('shown');
     }
 }

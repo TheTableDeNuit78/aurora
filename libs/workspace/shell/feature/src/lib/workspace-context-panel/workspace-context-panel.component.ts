@@ -31,13 +31,14 @@ import {
     sortPortalCategoryItems,
 } from '@iptvnator/portal/shared/util';
 import {
+    DbCategoryType,
     XTREAM_DATA_SOURCE,
     XtreamStore,
     isSunkLiveCategoryName,
     mostlySunkLiveCategoryIds,
     sinkStreamingPlatforms,
 } from '@iptvnator/portal/xtream/data-access';
-import { injectTranslationTick, SettingsStore } from '@iptvnator/services';
+import { injectTranslationTick } from '@iptvnator/services';
 import {
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
@@ -47,10 +48,6 @@ import { ContextForeignHiddenChipComponent } from './components/context-foreign-
 import { ContextFrenchHiddenNoticeComponent } from './components/context-french-hidden-notice.component';
 import { WorkspaceContextCategoryViewComponent } from './components/workspace-context-category-view.component';
 import { WorkspaceContextErrorViewComponent } from './components/workspace-context-error-view.component';
-import {
-    categoryListRequest,
-    EveryXtreamCategoryService,
-} from './every-xtream-category.service';
 import { WORKSPACE_CATEGORY_SORT_OPTIONS } from './workspace-context-category-sort-options';
 import {
     clearCategoryScope,
@@ -237,42 +234,29 @@ export class WorkspaceContextPanelComponent {
     private readonly xtreamDataSource = inject(XTREAM_DATA_SOURCE, {
         optional: true,
     });
-    private readonly everyXtreamCategory = inject(EveryXtreamCategoryService);
-    private readonly settingsStore = inject(SettingsStore);
-    /**
-     * « ⊘ 12 d'une autre langue » is there, or about to: its height is kept
-     * from the list's first picture, its file read after it the first time
-     * (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). Asked as the line itself
-     * asks: the count kept, none with "French only" off.
-     */
-    readonly keepsForeignLine = computed(() => {
-        const request =
-            this.isXtreamCategories() &&
-            this.xtreamDataSource &&
-            this.settingsStore.showFrenchContentOnly?.() !== false
-                ? categoryListRequest(this.context().playlistId, this.section())
-                : null;
-        return (
-            !!request && this.everyXtreamCategory.foreignHidden(request.key) > 0
-        );
-    });
     /** The showcase's read of every category, the masked ones too. */
-    private readonly xtreamCategoryTotalRequest = computed(() =>
-        this.showcase() && this.isXtreamCategories() && this.xtreamDataSource
-            ? categoryListRequest(this.context().playlistId, this.section())
-            : null
-    );
-    /**
-     * What it gave last: the button counts them, and the manage dialog opens
-     * on them (5-CATEGORIES-OUVRE-SUR-LA-LISTE-DEJA-LUE-F3) while the column
-     * still shows the list they were read with, `shown`.
-     */
-    private readonly xtreamEveryCategory = computed(() => {
-        const request = this.xtreamCategoryTotalRequest();
-        return request && this.everyXtreamCategory.known(request.key);
+    private readonly xtreamCategoryTotalRequest = computed(() => {
+        if (
+            !this.showcase() ||
+            !this.isXtreamCategories() ||
+            !this.xtreamDataSource
+        ) {
+            return null;
+        }
+        const playlistId = this.context().playlistId;
+        const section = this.section();
+        const type: DbCategoryType =
+            section === 'vod'
+                ? 'movies'
+                : section === 'live'
+                  ? 'live'
+                  : 'series';
+        return { key: `${playlistId}\n${type}`, playlistId, type };
     });
-    /** The list this column has read itself: its total stays meanwhile. */
-    private readonly xtreamListRead = signal<string | null>(null);
+    private readonly xtreamCategoryTotal = signal<{
+        readonly key: string;
+        readonly total: number;
+    } | null>(null);
     /**
      * The old « Catégories (N) » (C69 A, Hugo 18 Nov 2026 at 14:00;
      * films.md § 2.2, item 4): the categories shown while some are masked —
@@ -280,21 +264,15 @@ export class WorkspaceContextPanelComponent {
      * only" is on — and `null` while none is, or before the total is known.
      */
     readonly xtreamShownCategoryCount = computed(() => {
-        const every = this.xtreamEveryCategory();
-        const list = this.xtreamCategories();
-        // Kept from another visit: only beside the list it was read with.
-        if (
-            !every ||
-            (every.shown !== list &&
-                this.xtreamListRead() !==
-                    this.xtreamCategoryTotalRequest()?.key)
-        ) {
+        const request = this.xtreamCategoryTotalRequest();
+        const total = this.xtreamCategoryTotal();
+        if (!request || total?.key !== request.key) {
             return null;
         }
-        const shown = list.filter(
+        const shown = this.xtreamCategories().filter(
             (category) => !this.isAllCategory(category)
         ).length;
-        return every.categories.length > shown ? shown : null;
+        return total.total > shown ? shown : null;
     });
     readonly xtreamStatusText = computed(() => {
         this.languageTick();
@@ -576,9 +554,11 @@ export class WorkspaceContextPanelComponent {
         // one; the button lights a turn later.
         effect((onCleanup) => {
             const request = this.xtreamCategoryTotalRequest();
-            const shown = this.xtreamCategories();
+            this.xtreamCategories();
+            const dataSource = this.xtreamDataSource;
             if (
                 !request ||
+                !dataSource ||
                 this.xtreamStore.isLoadingCategories() ||
                 !this.xtreamSelectedTypeContentReady()
             ) {
@@ -586,13 +566,20 @@ export class WorkspaceContextPanelComponent {
             }
             let current = true;
             const later = setTimeout(() =>
-                this.everyXtreamCategory.read(request, shown).then(
-                    () => {
-                        if (current) this.xtreamListRead.set(request.key);
-                    },
-                    // Unread, the button stays as it was, unlit.
-                    () => undefined
-                )
+                dataSource
+                    .getAllCategories(request.playlistId, request.type)
+                    .then(
+                        (every) => {
+                            if (current) {
+                                this.xtreamCategoryTotal.set({
+                                    key: request.key,
+                                    total: every.length,
+                                });
+                            }
+                        },
+                        // Unread, the button stays as it was, unlit.
+                        () => undefined
+                    )
             );
             onCleanup(() => {
                 current = false;
@@ -654,21 +641,6 @@ export class WorkspaceContextPanelComponent {
             (module) => module.CategoryManagementDialogComponent
         );
 
-    /** What the manage dialog draws at once; null, and it reads first. */
-    private knownXtreamCategories() {
-        const every = this.xtreamEveryCategory();
-        const shown = this.xtreamCategories();
-        if (!every || every.shown !== shown) return null;
-        return {
-            categories: every.categories,
-            shown: new Set(
-                shown.map((category) =>
-                    Number(category.category_id ?? category.id)
-                )
-            ),
-        };
-    }
-
     async openManageCategories(): Promise<void> {
         if (!this.canManageXtreamCategories()) {
             return;
@@ -678,7 +650,6 @@ export class WorkspaceContextPanelComponent {
         // opened for, which must still be the one on screen.
         const context = this.context();
         const section = this.section();
-        const list = this.xtreamCategoryTotalRequest();
         const unchanged = (): boolean =>
             this.context().playlistId === context.playlistId &&
             this.context().provider === context.provider &&
@@ -700,7 +671,6 @@ export class WorkspaceContextPanelComponent {
                 playlistId: context.playlistId,
                 contentType,
                 itemCounts: this.xtreamStore.getCategoryItemCounts(),
-                known: this.knownXtreamCategories(),
             },
             // The old `.modalBox` (films.md § 5.5).
             width: '480px',
@@ -713,8 +683,6 @@ export class WorkspaceContextPanelComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((result) => {
                 if (result) {
-                    // Saved: the list kept is the one before.
-                    if (list) this.everyXtreamCategory.changed(list.key);
                     this.xtreamStore.reloadCategories();
                 }
             });

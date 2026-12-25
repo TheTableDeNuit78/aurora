@@ -17,23 +17,16 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
-import { registerMediaRedemandGate } from './app/services/media-redemand-gate';
 import { registerStaticHeaderShims } from './app/services/request-header-overrides.service';
-import {
-    keptMovedSites,
-    redirectMovedPictures,
-} from './app/services/moved-pictures';
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
 import { bootstrapCloseToTray } from './app/services/close-to-tray.service';
-import { reviveFallenWindow } from './app/services/fallen-window';
 import { applyAppUserModelId } from './app/services/app-user-model-id';
 import {
     createDeferredBootstrap,
     type DeferredBootstrap,
 } from './app/startup/deferred-bootstrap';
 import type { DeferredEventsModule } from './app/startup/deferred-events';
-import { installErrorJournal } from './app/services/error-journal-install';
 import { acquireSingleInstanceLock } from './app/services/single-instance';
 import { holdQuitUntilSettled } from './app/services/quit-hold';
 import {
@@ -41,6 +34,12 @@ import {
     extractPlaylistOpenRequestsFromArgv,
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
+import { HOSTED_SERVER_ENABLED, store } from './app/services/store.service';
+import {
+    registerHostedServerEvents,
+    restoreHostedServer,
+    stopHostedServerOnQuit,
+} from './app/services/hosted-server.service';
 
 app.setName('iptvnator');
 // Before the first window: Windows drops a notification from an app id it
@@ -102,14 +101,13 @@ export default class Main {
             installApplicationMenu(window);
             // After the menu: set on a window, a menu draws its bar again.
             hideNativeMenuBar(window);
-            // After the close guard: it forgets the page that is gone first.
-            reviveFallenWindow(window);
         });
         registerStaticHeaderShims();
-        registerMediaRedemandGate(() => App.mainWindow);
-        redirectMovedPictures(keptMovedSites());
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
+        registerHostedServerEvents(() => App.mainWindow);
+        if (store.get(HOSTED_SERVER_ENABLED, false))
+            await restoreHostedServer();
 
         const deferred = createDeferredBootstrap<DeferredEventsModule, void>({
             load: () =>
@@ -203,10 +201,6 @@ function startApp(): void {
         return;
     }
 
-    // IDEE-199: what fails from here on is kept on this PC, by the instance
-    // that owns the profile alone.
-    installErrorJournal(app);
-
     // bootstrap app
     Main.bootstrapApp();
 
@@ -232,6 +226,7 @@ function startApp(): void {
             deferredEvents?.module?.beforeQuitDeferredServices() ?? null,
         tearDown: () => {
             // Nothing to tear down when the deferred group never loaded.
+            stopHostedServerOnQuit();
             deferredEvents?.module?.shutdownDeferredServices();
         },
         onWindowCreated: (listener) =>

@@ -29,7 +29,7 @@ const segment = readFileSync(
 const SEGMENT_SECONDS = 6;
 const banner = '[data-test-id="playback-diagnostic-banner"]';
 
-type Answer = 'stream' | 'cut' | 'refuse' | 'endless';
+type Answer = 'stream' | 'cut' | 'refuse';
 
 interface MediaCounters {
     __failurePanelSeen?: boolean;
@@ -49,11 +49,10 @@ test.skip(
 /**
  * A live `.ts` channel sent at the pace it plays (the six seconds of the
  * fixture over six seconds). `answer(n)` says what the n-th request gets: the
- * stream, the stream cut after five of its six seconds, a 403, or the six
- * seconds again and again — as fast as they are read once `flood` is set.
+ * stream, the stream cut after five of its six seconds, or a 403.
  */
 async function startTsServer(answer: (request: number) => Answer) {
-    const state = { requests: 0, open: 0, flood: false };
+    const state = { requests: 0 };
     const sockets = new Set<Socket>();
     const cors = {
         'Access-Control-Allow-Origin': '*',
@@ -81,25 +80,12 @@ async function startTsServer(answer: (request: number) => Answer) {
             segment.length / ((SEGMENT_SECONDS * 1000) / tick)
         );
         let offset = 0;
-        state.open += 1;
-        const flood = () => {
-            if (response.destroyed) return;
-            response.once('drain', flood);
-            response.write(segment);
-        };
         const timer = setInterval(() => {
             if (kind === 'cut' && offset >= (segment.length * 5) / 6) {
                 clearInterval(timer);
                 request.socket.destroy();
                 return;
             }
-            if (kind === 'endless' && state.flood) {
-                clearInterval(timer);
-                response.write(segment.subarray(offset));
-                flood();
-                return;
-            }
-            if (kind === 'endless' && offset >= segment.length) offset = 0;
             if (offset >= segment.length) {
                 clearInterval(timer);
                 response.end();
@@ -108,10 +94,7 @@ async function startTsServer(answer: (request: number) => Answer) {
             response.write(segment.subarray(offset, offset + step));
             offset += step;
         }, tick);
-        response.on('close', () => {
-            state.open -= 1;
-            clearInterval(timer);
-        });
+        response.on('close', () => clearInterval(timer));
     });
     server.on('connection', (socket) => {
         sockets.add(socket);
@@ -227,41 +210,6 @@ async function expectComesBack(
     });
 }
 
-/** How far two pictures of the player are, 0 to 255, away from its edges. */
-const farApart = async (page: Page, one: Buffer, other: Buffer) =>
-    page.evaluate(
-        async (sources) => {
-            const [a, b] = await Promise.all(
-                sources.map(async (source) => {
-                    const picture = new Image();
-                    picture.src = `data:image/png;base64,${source}`;
-                    await picture.decode();
-                    const canvas = document.createElement('canvas');
-                    canvas.width = canvas.height = 32;
-                    const context = canvas.getContext('2d');
-                    if (!context) throw new Error('no canvas');
-                    const { width, height } = picture;
-                    context.drawImage(
-                        picture,
-                        width / 4,
-                        height / 4,
-                        width / 2,
-                        height / 2,
-                        0,
-                        0,
-                        32,
-                        32
-                    );
-                    return context.getImageData(0, 0, 32, 32).data;
-                })
-            );
-            let apart = 0;
-            a.forEach((value, i) => (apart += Math.abs(value - b[i])));
-            return apart / a.length;
-        },
-        [one, other].map((picture) => picture.toString('base64'))
-    );
-
 /** The one line of the subtitle file loaded by hand. */
 const LATE_LINE = 'Late line of the file';
 
@@ -335,7 +283,7 @@ const emptiedSinceMark = (page: Page) =>
                 .__emptiedSinceMark ?? 0
     );
 
-test('@web a live .ts channel: cut or closed while it plays it comes back, a long pause gives its connection back until « Play », refused before it ever played it shows the failure panel, and a subtitle file leaves no line on screen over a restart', async ({
+test('@web a live .ts channel: cut or closed while it plays it comes back, refused before it ever played it shows the failure panel, and a subtitle file leaves no line on screen over a restart', async ({
     page,
 }) => {
     test.setTimeout(300_000);
@@ -368,52 +316,6 @@ test('@web a live .ts channel: cut or closed while it plays it comes back, a lon
                 server,
                 'mpegts-live-closed.png'
             );
-        });
-
-        /**
-         * 5-DIRECT-PAUSE-LONGUE-IMAGE-FIGEE-F4: in pause mpegts.js goes on
-         * loading until Chromium keeps no more (12 MiB of sound, 150 MiB of
-         * picture), then closes its connection. « Play » used up the rest and
-         * froze, without a word: the next request never came.
-         */
-        await test.step('left in pause until the browser keeps no more, it gives its connection back, and « Play » tunes it again', async () => {
-            const video = await replay(() => 'endless');
-            await expect
-                .poll(() => currentTime(video), { timeout: 30_000 })
-                .toBeGreaterThan(1);
-            expect(server.state).toMatchObject({ requests: 1, open: 1 });
-            await video.evaluate((v: HTMLVideoElement) => v.pause());
-
-            server.state.flood = true;
-            await expect
-                .poll(() => server.state.open, { timeout: 120_000 })
-                .toBe(0);
-            server.state.flood = false;
-            expect(server.state.requests).toBe(1);
-            expect((await counters(page)).failurePanelSeen).toBe(false);
-
-            await page.evaluate(() => {
-                (window as unknown as MediaCounters).__playingAfterEmptied = 0;
-            });
-            await video.evaluate((v: HTMLVideoElement) => v.play());
-            await expect
-                .poll(() => server.state.requests, { timeout: 30_000 })
-                .toBe(2);
-            await expect
-                .poll(async () => (await counters(page)).playingAfterEmptied, {
-                    timeout: 30_000,
-                })
-                .toBe(1);
-            const resumedAt = await currentTime(video);
-            await expect
-                .poll(() => currentTime(video), { timeout: 15_000 })
-                .toBeGreaterThan(resumedAt + 1.5);
-            expect(server.state).toMatchObject({ requests: 2, open: 1 });
-            expect((await counters(page)).failurePanelSeen).toBe(false);
-            await page.screenshot({
-                animations: 'disabled',
-                path: test.info().outputPath('mpegts-live-full-buffer.png'),
-            });
         });
 
         await test.step('refused before it ever played, it still shows the failure panel', async () => {
@@ -544,43 +446,6 @@ test('@web a live .ts channel: cut or closed while it plays it comes back, a lon
                     { timeout: 15_000 }
                 )
                 .toBe(true);
-            expect((await counters(page)).failurePanelSeen).toBe(false);
-        });
-
-        // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6 (Hugo, C690). jest holds its
-        // rules; here, the connection, and the picture mpegts.js leaves on
-        // screen once it dropped what it held. Last: its clock stays.
-        await test.step('left in pause for three minutes, it closes its connection, its picture still there, and « Play » tunes it again', async () => {
-            await page.clock.install();
-            const video = await replay(() => 'endless');
-            await expect
-                .poll(() => currentTime(video), { timeout: 30_000 })
-                .toBeGreaterThan(1);
-            await video.evaluate((v: HTMLVideoElement) => v.pause());
-            // The controls and the pause's own screen settled.
-            await page.clock.fastForward(20_000);
-            const before = await video.screenshot({
-                path: test.info().outputPath('mpegts-live-paused.png'),
-            });
-            expect(server.state).toMatchObject({ requests: 1, open: 1 });
-
-            await page.clock.fastForward(160_000);
-            await expect
-                .poll(() => server.state.open, { timeout: 15_000 })
-                .toBe(0);
-            const after = await video.screenshot({
-                path: test.info().outputPath('mpegts-live-at-rest.png'),
-            });
-            expect(await farApart(page, before, after)).toBeLessThan(4);
-            expect(server.state.requests).toBe(1);
-
-            await video.evaluate((v: HTMLVideoElement) => v.play());
-            await expect
-                .poll(() => server.state, { timeout: 30_000 })
-                .toMatchObject({ requests: 2, open: 1 });
-            await expect
-                .poll(() => currentTime(video), { timeout: 30_000 })
-                .toBeGreaterThan(1.5);
             expect((await counters(page)).failurePanelSeen).toBe(false);
         });
     } finally {

@@ -87,38 +87,6 @@ async function toucherLaVue(page: Page, x = 0.5, y = 0.5): Promise<void> {
     }
 }
 
-/** Un vrai glissement du doigt sur l'image, de `de` à `a` (fractions de sa
- * largeur) ; `avantDeLacher` se vérifie le doigt encore posé. */
-async function glisser(
-    page: Page,
-    de: number,
-    a: number,
-    avantDeLacher?: () => Promise<void>
-): Promise<void> {
-    const b = await video(page).boundingBox();
-    expect(b).not.toBeNull();
-    if (!b) return;
-    const doigt = await page.context().newCDPSession(page);
-    const envoyer = (type: 'touchStart' | 'touchMove', part: number) =>
-        doigt.send('Input.dispatchTouchEvent', {
-            type,
-            touchPoints: [
-                {
-                    x: b.x + b.width * (de + (a - de) * part),
-                    y: b.y + b.height * 0.3,
-                },
-            ],
-        });
-    await envoyer('touchStart', 0);
-    for (const part of [0.1, 0.4, 0.7, 1]) await envoyer('touchMove', part);
-    await avantDeLacher?.();
-    await doigt.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
-        touchPoints: [],
-    });
-    await doigt.detach();
-}
-
 /** Le film repris à son début, entre deux parties : il ne dure que 30 s. */
 const reprendreAuDebut = (page: Page) =>
     video(page).evaluate((v: HTMLVideoElement) => {
@@ -224,12 +192,10 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
             /player-controls__bar--visible/
         );
 
-        // Deux touchers rapides, puis le doigt glissé (il avancerait de 11 s) :
-        // ni plein écran, ni saut dans le film.
+        // Deux touchers rapides : ni plein écran, ni saut dans le film.
         const avantDouble = await temps(page);
         await toucherLaVue(page, 0.8);
         await toucherLaVue(page, 0.8);
-        await glisser(page, 0.2, 0.8);
         expect(await enPause(page)).toBe(false);
         expect(
             await page.evaluate(() => document.fullscreenElement === null)
@@ -347,81 +313,6 @@ test.describe('@telephone le cadenas du lecteur au téléphone', () => {
             )
         ).toBe(true);
         await expect(cadenas(page)).toHaveCount(1);
-
-        // Idée 173 (Hugo, 22 déc. 2026 : « le double tap, soit à gauche, soit
-        // à droite de l'écran, à avance ou au recul du 10 secondes, mais
-        // n'enlève plus le mode plein écran ») : les commandes restent
-        // cachées ; au milieu, deux touchers ne quittent rien non plus. Refait
-        // si la machine, chargée, a séparé les deux de plus de 300 ms. Une
-        // sortie, même brève, se lirait plus bas (appelsOrientation).
-        await expect(dock(page)).not.toHaveClass(
-            /player-controls__bar--visible/,
-            { timeout: 10_000 }
-        );
-        for (const [x, depart, arrivee] of [
-            [0.85, 5, 15],
-            [0.15, 20, 10],
-        ]) {
-            await expect(async () => {
-                await video(page).evaluate((v, t) => {
-                    (v as HTMLVideoElement).currentTime = t;
-                }, depart);
-                await toucherLaVue(page, x, 0.3);
-                await toucherLaVue(page, x, 0.3);
-                expect(Math.abs((await temps(page)) - arrivee)).toBeLessThan(3);
-            }).toPass({ timeout: 15_000 });
-            await expect(dock(page)).not.toHaveClass(
-                /player-controls__bar--visible/
-            );
-            await page.screenshot({
-                path: test.info().outputPath(`deux-touchers-${arrivee}.png`),
-            });
-        }
-        await toucherLaVue(page, 0.5, 0.3);
-        await toucherLaVue(page, 0.5, 0.3);
-        await expect.poll(() => enPause(page)).toBe(false);
-        await expect
-            .poll(() => page.evaluate(() => !!document.fullscreenElement))
-            .toBe(true);
-
-        // Idée 180 (« tu glisses le doigt vers la droite ou la gauche, n'importe
-        // où sur l'image ; l'heure visée s'affiche en grand, et le film y va
-        // quand tu lâches ») : un seul saut, au lâcher ; les commandes restent
-        // cachées. 60 % de la largeur, au carré, d'un film de 30 s : 11 s.
-        await expect(dock(page)).not.toHaveClass(
-            /player-controls__bar--visible/,
-            { timeout: 10_000 }
-        );
-        await video(page).evaluate(async (v) => {
-            const film = v as HTMLVideoElement;
-            film.currentTime = 5;
-            await new Promise((fini) =>
-                film.addEventListener('seeked', fini, { once: true })
-            );
-            film.dataset['sauts'] = '0';
-            film.addEventListener('seeking', () => {
-                film.dataset['sauts'] = String(
-                    Number(film.dataset['sauts']) + 1
-                );
-            });
-        });
-        await glisser(page, 0.2, 0.8, async () => {
-            await expect(
-                page.locator('.player-controls__feedback small')
-            ).toHaveText('+0:11');
-            await page.screenshot({
-                path: test.info().outputPath('glisser-le-doigt.png'),
-            });
-            await expect(video(page)).toHaveAttribute('data-sauts', '0');
-        });
-        await expect
-            .poll(async () => Math.abs((await temps(page)) - 17))
-            .toBeLessThan(3);
-        await expect(video(page)).toHaveAttribute('data-sauts', '1');
-        await expect(dock(page)).not.toHaveClass(
-            /player-controls__bar--visible/
-        );
-        await reprendreAuDebut(page);
 
         await toucherEnHaut(page, cadenas(page));
         await expect(lecteur(page)).toHaveClass(/player-shell--locked/);

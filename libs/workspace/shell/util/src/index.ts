@@ -9,6 +9,3 @@ export * from './lib/startup-intro-state.service';
 export * from './lib/startup-bar';
 export * from './lib/workspace-scroll-memory.service';
 export * from './lib/touch-phone';
-export * from './lib/backup-stopped';
-export * from './lib/bar-page-ahead';
-export * from './lib/once-drawn';

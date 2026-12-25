@@ -21,14 +21,13 @@ import {
     SelectionState,
     XtreamCategorySortMode,
     XtreamLiveSortMode,
+    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
-    emptiedSelection,
     initialSelectionState,
     matchesCurrentSelection,
 } from './with-selection.models';
 import {
-    inPlatformOrder,
     keptByType,
     readsShownNames,
     sortByMode,
@@ -37,22 +36,16 @@ import {
     prepareSearchOf,
     buildCountMap,
     categoriesOfType,
-    categoryById,
-    toPlatform,
 } from './with-selection-content.util';
 import { injectShownCatalog } from './with-selection-french-only';
 import {
     catalogSelectionIdentity,
     rememberCatalogScroll,
 } from './with-selection-scroll.util';
-import {
-    createWatchStateKeeper,
-    foundElsewhere,
-} from './with-selection-elsewhere.util';
+import { foundElsewhere, inWatchState } from './with-selection-elsewhere.util';
 import { shownTitles } from './with-hidden-titles.feature';
 import { livePlatformsLast } from './with-selection-live-order.util';
-import { injectLiveLines } from './with-selection-live-lines.util';
-import { injectLiveList } from './with-selection-live-list';
+import { groupLiveTwins } from '../../live-twin-channels.util';
 import { injectWithoutLiveSectionTitles } from '../../live-section-titles.util';
 export {
     CATALOG_INITIAL_WINDOW,
@@ -110,9 +103,6 @@ export function withSelection() {
                 withoutSections(contentType, shown.streams(contentType))
             );
 
-            // One line per channel, its versions in a menu (idea 44).
-            const live = injectLiveLines(store, () => liveInProviderOrder());
-
             /** Titles of one type, in the order its screen asks for. */
             const inOrder = (
                 content: XtreamSelectionItem[],
@@ -122,9 +112,6 @@ export function withSelection() {
                 if (contentType === 'live') {
                     return sortLiveByMode(content, store.liveSortMode());
                 }
-                // A platform's titles keep its own order (idea 65).
-                const platform = store.platformFilter();
-                if (platform) return inPlatformOrder(content, platform.ranks);
                 const sortMode = store.contentSortMode();
                 if (readsShownNames(sortMode)) cardNames.version();
                 return sortByMode(content, sortMode, contentType);
@@ -138,10 +125,9 @@ export function withSelection() {
                 livePlatformsLast(parent, getVisibleContentForType('live'))
             );
 
-            // Each type's sorted list, kept while another type is on screen:
-            // Films, Séries, then Films again sorts nothing a second time
-            // (5-FILMS-RETOUR-TRI-GARDE-F1).
-            const inItsOrder = keptByType((type) => {
+            // Memoized sorted content - only recalculates when visible content/type changes
+            const sortedContent = computed(() => {
+                const type = store.selectedContentType();
                 if (type === 'live' && store.liveSortMode() === 'server')
                     return liveInProviderOrder();
                 const sorted = inOrder(getVisibleContentForType(type), type);
@@ -149,27 +135,28 @@ export function withSelection() {
                     ? livePlatformsLast(parent, sorted)
                     : sorted;
             });
-            const sortedContent = computed(() =>
-                inItsOrder(store.selectedContentType())
-            );
 
             // ---------------------------------------------------------------------------
             // Per-type category item-count maps.
             // Each computed only recomputes when ITS streams array changes —
             // switching content tabs no longer triggers an O(n) full scan.
             // ---------------------------------------------------------------------------
-            // A channel counts once in its category, as its tiles show it
-            // (ideas 3 and 44); a section title hidden from Direct, not at
-            // all (idea 7).
-            const liveList = injectLiveList(live, {
-                streams: () => parent.liveStreams?.() ?? [],
-                counted: () => withoutSections('live', shown.counted('live')),
-                inProviderOrder: liveInProviderOrder,
-            });
-            const itemCounts = keptByType((type) =>
-                type === 'live'
-                    ? liveList.itemCounts()
-                    : buildCountMap(shown.counted(type))
+            // A channel sent twice under the same name counts once in its
+            // category, as its tiles show it once (idea 3); a section title
+            // hidden from Direct, not at all (idea 7).
+            const liveItemCounts = computed(() =>
+                buildCountMap(
+                    groupLiveTwins(
+                        withoutSections('live', shown.counted('live')),
+                        (item) => String(Number(item.category_id))
+                    ) as XtreamSelectionItem[]
+                )
+            );
+            const vodItemCounts = computed(() =>
+                buildCountMap(shown.counted('vod'))
+            );
+            const seriesItemCounts = computed(() =>
+                buildCountMap(shown.counted('series'))
             );
             const selectedTypeContentState = computed(() => {
                 const selectedType = store.selectedContentType();
@@ -182,6 +169,9 @@ export function withSelection() {
             );
             const selectedTypeContentReady = computed(
                 () => selectedTypeContentState() === 'ready'
+            );
+            const selectedTypeCountsReady = computed(() =>
+                selectedTypeContentReady()
             );
 
             // ---------------------------------------------------------------------------
@@ -202,30 +192,27 @@ export function withSelection() {
                 if (!categoryId) {
                     return sortedContent();
                 }
-                const rows = getVisibleContentForType(categoryType);
-                return inOrder(live.filedIn(rows, categoryId), categoryType);
+                return inOrder(
+                    getVisibleContentForType(categoryType).filter(
+                        (item) => Number(item.category_id) === categoryId
+                    ),
+                    categoryType
+                );
             });
             // 3R-LISTE-CHERCHE-TITRE-MONTRE-F1: a film answers to the name
             // its card shows too, and the search folds a list once: a new
             // array at each tick, folded again with the names learnt since.
-            const asSearched = (
-                sorted: XtreamSelectionItem[],
-                contentType: ContentType
-            ) => {
-                if (contentType === 'live') return sorted;
+            const asSearched = (sorted: XtreamSelectionItem[]) => {
+                if (store.selectedContentType() === 'live') return sorted;
                 cardNames.version();
                 return [...sorted];
             };
-            // Kept by type too: its titles are folded once for both visits.
-            const searchedOfType = keptByType((type) =>
-                asSearched(inItsOrder(type), type)
-            );
             const searchedWholeType = computed(() =>
-                searchedOfType(store.selectedContentType())
+                asSearched(sortedContent())
             );
             const searchedRows = computed(() =>
                 store.selectedCategoryId()
-                    ? asSearched(searchedContent(), store.selectedContentType())
+                    ? asSearched(searchedContent())
                     : searchedWholeType()
             );
             // The list « elsewhere » searches (`foundElsewhere`), read only
@@ -262,29 +249,20 @@ export function withSelection() {
             // then « Sans doublons » (C61 2 B): each title's first copy that
             // is kept, in the sorted list, before the watch filter and the
             // render window.
-            const keptContent = computed(() =>
+            const mergedContent = computed(() =>
                 shownTitles(store, filteredAndSortedContent())
             );
-            const mergedContent = live.contentOf(keptContent);
 
-            const inWatchState = createWatchStateKeeper(store);
             const watchFilteredContent = computed(() =>
-                inWatchState(mergedContent())
+                inWatchState(store, mergedContent())
             );
 
             // The old D635: a category's search that finds nothing looks
             // through the whole type, as « Tout » would show it.
             const searchElsewhere = computed(() =>
                 selectedTypeContentReady() && !watchFilteredContent().length
-                    ? foundElsewhere(
-                          store,
-                          inWatchState,
-                          searchedWholeType,
-                          () =>
-                              categoriesOfType(
-                                  parent,
-                                  store.selectedContentType()
-                              )
+                    ? foundElsewhere(store, searchedWholeType, () =>
+                          categoriesOfType(parent, store.selectedContentType())
                       )
                     : null
             );
@@ -297,10 +275,25 @@ export function withSelection() {
                     const categoryId = store.selectedCategoryId();
                     // Every item: the view supplies the translated title.
                     if (!categoryId) {
-                        const type = store.selectedContentType();
-                        return { id: 0, name: '', type };
+                        return {
+                            id: 0,
+                            name: '',
+                            type: store.selectedContentType(),
+                        };
                     }
-                    return categoryById(parent, categoryId);
+
+                    // Access parent store categories (from withContent)
+                    const allCategories: XtreamSelectionCategory[] = [
+                        ...categoriesOfType(parent, 'vod'),
+                        ...categoriesOfType(parent, 'live'),
+                        ...categoriesOfType(parent, 'series'),
+                    ];
+
+                    return allCategories.find(
+                        (c) =>
+                            c.id === categoryId ||
+                            c.category_id === String(categoryId)
+                    );
                 }),
 
                 /**
@@ -338,18 +331,9 @@ export function withSelection() {
                  */
                 liveRootContent: computed(() =>
                     store.selectedContentType() === 'live'
-                        ? liveList.root()
+                        ? shownTitles(store, liveInProviderOrder())
                         : []
                 ),
-
-                /** Direct's lines, a channel each, and their menus (idea 44). */
-                liveLines: computed(() => live.lines),
-
-                /**
-                 * The category's channels, every version: a search looks
-                 * through them before it makes its lines.
-                 */
-                liveVersionRows: keptContent,
 
                 /**
                  * Whether the filtered list extends beyond the current render
@@ -376,16 +360,21 @@ export function withSelection() {
 
                 selectedTypeContentReady,
 
-                selectedTypeCountsReady: selectedTypeContentReady,
+                selectedTypeCountsReady,
 
                 /**
                  * Memoized category item counts map.
                  * Selects from per-type pre-computed maps so switching content tabs
                  * is O(1) — no full array scan on every tab switch.
                  */
-                getCategoryItemCounts: computed(() =>
-                    itemCounts(store.selectedContentType())
-                ),
+                getCategoryItemCounts: computed(() => {
+                    const type = store.selectedContentType();
+                    return type === 'live'
+                        ? liveItemCounts()
+                        : type === 'vod'
+                          ? vodItemCounts()
+                          : seriesItemCounts();
+                }),
 
                 /**
                  * Get categories for the currently selected content type
@@ -401,12 +390,13 @@ export function withSelection() {
              * Set the content type (live, vod, series)
              */
             setSelectedContentType(type: ContentType): void {
-                if (store.selectedContentType() === type) return;
+                if (store.selectedContentType() === type) {
+                    return;
+                }
 
                 patchState(store, {
                     selectedContentType: type,
                     watchStateFilter: null,
-                    platformFilter: null,
                     selectedCategoryId: null,
                     visibleCount: CATALOG_INITIAL_WINDOW,
                     categorySearchTerm: '',
@@ -538,7 +528,9 @@ export function withSelection() {
              * Set category content sort mode
              */
             setContentSortMode(mode: XtreamCategorySortMode): void {
-                if (store.contentSortMode() === mode) return;
+                if (store.contentSortMode() === mode) {
+                    return;
+                }
                 patchState(store, {
                     contentSortMode: mode,
                     visibleCount: CATALOG_INITIAL_WINDOW,
@@ -550,7 +542,9 @@ export function withSelection() {
              * grid starts over from its first rows when it changes.
              */
             setLiveSortMode(mode: XtreamLiveSortMode): void {
-                if (store.liveSortMode() === mode) return;
+                if (store.liveSortMode() === mode) {
+                    return;
+                }
                 patchState(store, {
                     liveSortMode: mode,
                     visibleCount: CATALOG_INITIAL_WINDOW,
@@ -568,11 +562,6 @@ export function withSelection() {
                     mergeDuplicates: { ...merge, [type]: value },
                     visibleCount: CATALOG_INITIAL_WINDOW,
                 });
-            },
-
-            /** Idea 65: one platform's titles, or every title. */
-            setPlatformFilter(filter: SelectionState['platformFilter']): void {
-                patchState(store, toPlatform(filter));
             },
 
             /**
@@ -595,9 +584,10 @@ export function withSelection() {
              * Set selected category search term
              */
             setCategorySearchTerm(term: string): void {
-                if (store.categorySearchTerm() === term) return;
+                if (store.categorySearchTerm() === term) {
+                    return;
+                }
 
-                store.liveLines().searchFor(term);
                 patchState(store, {
                     categorySearchTerm: term,
                     visibleCount: CATALOG_INITIAL_WINDOW,
@@ -608,7 +598,7 @@ export function withSelection() {
              * Reset selection state
              */
             resetSelection(): void {
-                patchState(store, emptiedSelection);
+                patchState(store, initialSelectionState);
             },
         }))
     );

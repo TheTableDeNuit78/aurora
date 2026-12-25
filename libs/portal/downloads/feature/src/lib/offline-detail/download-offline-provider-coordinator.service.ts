@@ -99,12 +99,6 @@ export class DownloadOfflineProviderCoordinatorService {
         );
     }
 
-    /** C145 d2: its button rested on, or pressed (`urgent`). */
-    askAhead(item: OfflineDetailItem | undefined, urgent: boolean): void {
-        if (item && this.targetState().status === 'available')
-            this.navigation.askAhead(item as DownloadItem, urgent);
-    }
-
     async open(
         route: OfflineDetailRouteContext,
         item: OfflineDetailItem | undefined

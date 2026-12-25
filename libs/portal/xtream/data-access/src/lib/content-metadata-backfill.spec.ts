@@ -26,18 +26,13 @@ describe('detail metadata favorite status ordering', () => {
                 xtreamId: () => 42,
                 contentType: 'movie',
                 info: () => ({ tmdb_id: 200 }),
-                listTitle: () => 'FR - Alpha',
             })
         );
         TestBed.tick();
         expect(status).not.toHaveBeenCalled();
         finish();
         await new Promise((resolve) => setTimeout(resolve, 0));
-        // DEFAUT-ETOILE-ANNEE: the star knows the film by its list's name too.
-        expect(status).toHaveBeenCalledWith(42, 'p1', 'movie', {
-            tmdbId: 200,
-            listTitle: 'FR - Alpha',
-        });
+        expect(status).toHaveBeenCalledWith(42, 'p1', 'movie', { tmdbId: 200 });
     });
 
     it('refreshes identity after leaving and returning to the same detail', async () => {
@@ -54,7 +49,6 @@ describe('detail metadata favorite status ordering', () => {
                 xtreamId: () => 42,
                 contentType: 'movie',
                 info,
-                listTitle: () => null,
             })
         );
         TestBed.tick();
@@ -87,7 +81,6 @@ describe('detail metadata favorite status ordering', () => {
                 xtreamId: id,
                 contentType: 'movie',
                 info: () => ({ tmdb_id: 200 }),
-                listTitle: () => null,
             })
         );
         TestBed.tick();

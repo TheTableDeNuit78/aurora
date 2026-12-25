@@ -1,12 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { ReservedPartialDownloadFile } from './download-file-path';
-import { bringFilmEnd } from './download-film-end';
-import {
-    failedWithPlace,
-    isStopped,
-    tellPlaceLost,
-    waitForHisFilm,
-    waitUnlessStopped,
-} from './download-place';
 import type {
     DownloadsDatabase,
     DownloadTask,
@@ -38,13 +31,10 @@ const MAX_STALLED_RECONNECTS = 3;
  */
 const MAX_TOLERATED_RESTARTS = 2;
 const RECONNECT_DELAY_MS = 1000;
-/**
- * After a cut by the provider, or its refusal: the time for it to free the
- * connection cut, and for Hugo's phone to say it reads — its film may be what
- * cut the download. Two devices that take the place back from each other do
- * not hammer the provider either.
- */
-const TAKEN_DELAY_MS = 5000;
+/** After a refusal: the time for the provider to free the connection cut. */
+const REFUSED_DELAY_MS = 5000;
+/** A pause or a cancel asked during the wait is heard within this. */
+const WAIT_STEP_MS = 250;
 
 export interface ReconnectDeps {
     delayMs?: number;
@@ -58,9 +48,6 @@ export interface ReconnectDeps {
  * anti-download throttling — otherwise force the user to click Retry a dozen
  * times per movie. Reconnects continue as long as attempts make real
  * progress; the stall budget surfaces the last interruption once they stop.
- *
- * Cut in the middle, somebody may just have taken the account's place: it takes
- * it back, unless that is what Hugo watches (`waitForHisFilm`).
  */
 export async function transferWithReconnects(
     db: DownloadsDatabase,
@@ -82,13 +69,11 @@ export async function transferWithReconnects(
 
     for (;;) {
         try {
-            await bringFilmEnd(task, reservation);
             return await transfer(db, task, reservation);
         } catch (error) {
-            if (isStopped(task)) {
+            if (task.cancelRequested || task.pauseRequested) {
                 throw error;
             }
-            failedWithPlace(task, error);
             const interruption = classifyReconnectableError(
                 error,
                 reservation,
@@ -124,23 +109,27 @@ export async function transferWithReconnects(
             console.warn(
                 `[Downloads] ${describeError(interruption)}; reconnecting ${task.fileName} at ${attemptBytes} bytes`
             );
-            // A clean short answer is the server's own cap, and this app
-            // relaunches what is slow itself: nobody took the place.
-            const taken =
-                refused ||
-                (interruption instanceof InterruptedTransferError &&
-                    !interruption.letGo);
-            if (taken) await tellPlaceLost(db, task);
             await waitUnlessStopped(
                 task,
-                deps.delayMs ?? (taken ? TAKEN_DELAY_MS : RECONNECT_DELAY_MS)
+                deps.delayMs ??
+                    (refused ? REFUSED_DELAY_MS : RECONNECT_DELAY_MS)
             );
-            await waitForHisFilm(db, task);
-            if (isStopped(task)) {
+            if (task.cancelRequested || task.pauseRequested) {
                 throw interruption;
             }
         }
     }
+}
+
+async function waitUnlessStopped(
+    task: DownloadTask,
+    delayMs: number
+): Promise<void> {
+    let left = delayMs;
+    do {
+        await sleep(Math.min(left, WAIT_STEP_MS));
+        left -= WAIT_STEP_MS;
+    } while (left > 0 && !task.cancelRequested && !task.pauseRequested);
 }
 
 function classifyReconnectableError(

@@ -69,14 +69,10 @@ export class MockGridListComponent {
     readonly searchTerm = input<string>('');
     readonly type = input<string>('');
     readonly auroraCards = input(false);
-    /** The rows near the screen only (5-FICHE-QUITTEE-LISTE-REVIENT-F3). */
-    readonly nearRows = input(false);
     /** The list view (C61 2 B). */
     readonly listRows = input(false);
     /** The cards' stars (C68 A). */
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
-    /** The titles in one of his lists, their bookmark lit (idea 122). */
-    readonly listedIds = input<ReadonlySet<string> | null>(null);
     /** The account the cards' closing country is compared with (D798). */
     readonly countryScope = input<readonly object[] | null>(null);
     readonly countryLanguage = input('en');

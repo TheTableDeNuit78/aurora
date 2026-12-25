@@ -1,6 +1,3 @@
-import type { ListRange } from '@angular/cdk/collections';
-import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
-
 /**
  * Pure scroll geometry for the guide viewport, extracted from the shell so the
  * component stays small and the maths can be unit-tested without a DOM.
@@ -100,30 +97,6 @@ export function guideBlockRevealScrollLeft(
         return null;
     }
     return Math.max(0, block.leftPx - REVEAL_PADDING_PX);
-}
-
-/** The offset nearest to `wanted`, and the rows on screen there. */
-export function guideListAt(
-    list: { rows(): readonly unknown[]; rowHeightPx(): number },
-    wanted: number,
-    clientHeight: number
-): { top: number; range: ListRange } {
-    const rowHeight = list.rowHeightPx();
-    const count = list.rows().length;
-    const top = Math.max(0, Math.min(wanted, count * rowHeight - clientHeight));
-    const start = Math.floor(top / rowHeight);
-    const end = Math.min(count, Math.ceil((top + clientHeight) / rowHeight));
-    return { top, range: { start, end } };
-}
-
-/** Draws these rows and no other, at their place in the list. */
-export function drawGuideRows(
-    viewport: CdkVirtualScrollViewport,
-    range: ListRange,
-    rowHeightPx: number
-): void {
-    viewport.setRenderedRange(range);
-    viewport.setRenderedContentOffset(range.start * rowHeightPx);
 }
 
 /** A scroll target; an omitted `top` leaves the vertical offset alone. */

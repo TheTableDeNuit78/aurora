@@ -15,9 +15,7 @@ import {
     SettingsStore,
 } from '@iptvnator/services';
 import { PC_CATALOG_FRENCH } from '@iptvnator/shared/interfaces';
-import { FOREIGN_HIDDEN_KEY } from '../every-xtream-category.service';
 import { ContextForeignHiddenChipComponent } from './context-foreign-hidden-chip.component';
-import { ContextFrenchHiddenNoticeComponent } from './context-french-hidden-notice.component';
 
 type Store = InstanceType<typeof XtreamStore>;
 type Settings = InstanceType<typeof SettingsStore>;
@@ -99,8 +97,6 @@ describe('ContextForeignHiddenChipComponent (4-3)', () => {
             readonly saved?: string | null;
             readonly pcList?: readonly XtreamPcCategory[] | null;
             readonly loading?: boolean;
-            /** The base answers nothing yet. */
-            readonly held?: boolean;
         } = {}
     ): Promise<void> {
         stored = base();
@@ -108,7 +104,6 @@ describe('ContextForeignHiddenChipComponent (4-3)', () => {
             Promise<XtreamCategoryFromDb[]>,
             Parameters<IXtreamDataSource['getAllCategories']>
         >(async () => stored.map((category) => ({ ...category })));
-        if (options.held) holdBase();
         getAppState = jest.fn<Promise<string | null>, [string]>(async () =>
             options.saved === undefined
                 ? shownByHand({ categoryType: 'live', xtreamId: 203 })
@@ -174,40 +169,17 @@ describe('ContextForeignHiddenChipComponent (4-3)', () => {
             ],
         }).compileComponents();
 
-        open(options);
+        fixture = TestBed.createComponent(ContextForeignHiddenChipComponent);
+        fixture.componentRef.setInput(
+            'provider',
+            options.provider ?? 'xtreams'
+        );
+        fixture.componentRef.setInput('playlistId', 'p1');
+        fixture.componentRef.setInput('section', options.section ?? 'live');
         await settle();
     }
 
-    function open({
-        provider = 'xtreams',
-        playlistId = 'p1',
-        section = 'live',
-    }: {
-        readonly provider?: string;
-        readonly playlistId?: string;
-        readonly section?: string;
-    } = {}): void {
-        fixture = TestBed.createComponent(ContextForeignHiddenChipComponent);
-        fixture.componentRef.setInput('provider', provider);
-        fixture.componentRef.setInput('playlistId', playlistId);
-        fixture.componentRef.setInput('section', section);
-    }
-
-    const holdBase = () =>
-        getAllCategories.mockReturnValue(new Promise(() => undefined));
-
-    /** Left, then opened again: what its first image says. */
-    function reopen(options?: Parameters<typeof open>[0]): string {
-        fixture.destroy();
-        open(options);
-        fixture.detectChanges();
-        return chipText();
-    }
-
-    afterEach(() => {
-        TestBed.resetTestingModule();
-        localStorage.clear();
-    });
+    afterEach(() => TestBed.resetTestingModule());
 
     it('says how many of another language the option keeps off the Direct', async () => {
         await setup();
@@ -299,77 +271,6 @@ describe('ContextForeignHiddenChipComponent (4-3)', () => {
         expect(chosen).toHaveBeenCalledTimes(1);
     });
 
-    // 5-CATEGORIES-LIGNE-AUTRE-LANGUE-TARD-F3: the line came after the list
-    // at every visit, and pushed the categories down under the pointer.
-    describe('there from the first image', () => {
-        it('says its last count when the page opens again, the base unheard', async () => {
-            await setup();
-            holdBase();
-            expect(reopen()).toBe(`${CHIP}:{"count":2}`);
-            // Its own list only: never the count of another one.
-            expect(reopen({ section: 'vod' })).toBe('');
-            expect(reopen({ playlistId: 'p2' })).toBe('');
-        });
-
-        it('says it from the start of the next launch too', async () => {
-            await setup();
-            TestBed.resetTestingModule();
-            await setup({ held: true });
-            expect(getAllCategories).toHaveBeenCalledTimes(1);
-            expect(chipText()).toBe(`${CHIP}:{"count":2}`);
-        });
-
-        it('leaves the last word to the base, none included', async () => {
-            await setup();
-            stored = stored.slice(0, 2);
-            expect(reopen()).toBe(`${CHIP}:{"count":2}`);
-            await settle();
-            expect(chipText()).toBe(`${CHIP}:{"count":1}`);
-
-            stored = stored.slice(0, 1);
-            reopen();
-            await settle();
-            expect(chip()).toBeNull();
-            TestBed.resetTestingModule();
-            await setup({ held: true });
-            expect(chip()).toBeNull();
-        });
-
-        it.each([
-            '{',
-            'null',
-            '[]',
-            '{"p1\\nlive":"12"}',
-            '{"p1\\nlive":-3}',
-            '{"p1\\nlive":1.5}',
-        ])(
-            'is as on a first launch when what is kept reads %s',
-            async (kept) => {
-                localStorage.setItem(FOREIGN_HIDDEN_KEY, kept);
-                await setup({ held: true });
-                expect(chip()).toBeNull();
-            }
-        );
-
-        it('reads the base once with the notice above it', async () => {
-            await setup({ section: 'vod' });
-            fixture.destroy();
-            getAllCategories.mockClear();
-            // The real base takes longer than the turn between the two.
-            holdBase();
-            const notice = TestBed.createComponent(
-                ContextFrenchHiddenNoticeComponent
-            );
-            notice.componentRef.setInput('provider', 'xtreams');
-            notice.componentRef.setInput('playlistId', 'p1');
-            notice.componentRef.setInput('section', 'vod');
-            notice.detectChanges();
-            open({ section: 'vod' });
-            await settle();
-            expect(getAllCategories.mock.calls).toEqual([['p1', 'movies']]);
-        });
-    });
-
     describe('on a phone its PC feeds', () => {
         const pcList: XtreamPcCategory[] = [
             { xtreamId: 201, name: 'FR | Info', hidden: false },
@@ -399,14 +300,6 @@ describe('ContextForeignHiddenChipComponent (4-3)', () => {
         it('says nothing fed by the provider alone (no PC list)', async () => {
             await setup({ sqlite: false, pcList: null });
             expect(pcRead).toHaveBeenCalled();
-            expect(chip()).toBeNull();
-        });
-
-        it('forgets the PC’s count once the provider feeds it', async () => {
-            await setup({ sqlite: false, pcList });
-            pcRead.mockResolvedValue(null);
-            expect(reopen()).toBe(`${CHIP}:{"count":1}`);
-            await settle();
             expect(chip()).toBeNull();
         });
     });

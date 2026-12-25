@@ -2,7 +2,7 @@ import { signal, untracked, type WritableSignal } from '@angular/core';
 import type { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import type { EpgGuideFocus } from './epg-guide-keyboard.controller';
 import { findGuideProgramme } from './epg-guide-layout.util';
-import type { EpgGuideRowStatus } from './epg-guide-rows';
+import type { EpgGuideRowStatus } from './epg-guide-programs.service';
 import type { EpgGuideChannel } from './epg-guide-source';
 
 interface FocusHost {

@@ -5,10 +5,12 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockComponent, MockPipe } from 'ng-mocks';
 import { SettingsStore } from '@iptvnator/services';
-import { PicturesKept } from '@iptvnator/ui/components';
 import { drawnIcon, iconDrawing } from '@iptvnator/ui/icons/testing';
-import { formatGridRating, resolveGridRating } from './grid-card-rating';
-import { GridListComponent } from './grid-list.component';
+import {
+    formatGridRating,
+    GridListComponent,
+    resolveGridRating,
+} from './grid-list.component';
 import { PlaylistErrorViewComponent } from '../playlist-error-view/playlist-error-view.component';
 
 describe('grid list rating helpers', () => {
@@ -274,25 +276,6 @@ describe('GridListComponent', () => {
         expect(drawnIcon(placeholderIcon.nativeElement)).toEqual(
             iconDrawing('live_tv')
         );
-    });
-
-    // 5-GRILLES-IMAGES-GARDEES-RETOUR-F8: a picture nothing holds goes with
-    // the next garbage collection; back here, it came from the disk again.
-    it('keeps the posters it drew once the grid is gone, for its own screen', () => {
-        const url = 'https://posters.example/dark.jpg';
-        fixture.componentRef.setInput('type', 'series');
-        fixture.componentRef.setInput('items', [
-            { xtream_id: 1, title: 'Dark', poster_url: url },
-        ]);
-        fixture.detectChanges();
-        (fixture.nativeElement as HTMLElement)
-            .querySelector(`img[src="${url}"]`)
-            ?.dispatchEvent(new Event('load'));
-        const kept = TestBed.inject(PicturesKept);
-        fixture.destroy();
-
-        expect(kept.of('series').has(url)).toBe(true);
-        expect(kept.of('vod').size).toBe(0);
     });
 
     it('shows the catch-up badge on live cards with a playable archive', () => {

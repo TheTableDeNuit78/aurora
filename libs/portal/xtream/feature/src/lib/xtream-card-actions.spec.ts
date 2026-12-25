@@ -29,8 +29,6 @@ describe('createXtreamCardActions', () => {
         password: 'p',
     });
     const positions = signal(new Map<string, PlaybackPositionData>());
-    /** The account's films, as its cards read them. */
-    const films = signal<readonly object[]>([]);
     const positionsLoadState = signal('ready');
     const positionsPlaylistId = signal<string | null>('account-1');
     /** As the store: the film's row, on the account the rows are of. */
@@ -97,7 +95,6 @@ describe('createXtreamCardActions', () => {
             password: 'p',
         });
         positions.set(new Map());
-        films.set([]);
         positionsLoadState.set('ready');
         positionsPlaylistId.set('account-1');
         isAvailable.set(true);
@@ -125,9 +122,6 @@ describe('createXtreamCardActions', () => {
                     useValue: {
                         currentPlaylist: playlist,
                         playbackPositions: positions,
-                        vodStreams: films,
-                        vodStreamsPlaylistId: signal('account-1'),
-                        serialStreams: signal([]),
                         positionsLoadState,
                         positionsPlaylistId,
                         showFilmPosition,
@@ -148,7 +142,6 @@ describe('createXtreamCardActions', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        currentLang: 'fr',
                         instant: (key: string, params?: object) =>
                             params ? `${key} ${JSON.stringify(params)}` : key,
                     },
@@ -205,7 +198,7 @@ describe('createXtreamCardActions', () => {
         expect(actions.canToggleWatched({ title: 'no id' })).toBe(false);
     });
 
-    it('marks a film watched at the click as its page does, then names it as its card does and refreshes the cards', async () => {
+    it('marks a film watched at the click as its page does, then names it and refreshes the cards', async () => {
         let written: () => void = () => undefined;
         savePlaybackPositionOrThrow.mockReturnValueOnce(
             new Promise((resolve) => {
@@ -213,7 +206,7 @@ describe('createXtreamCardActions', () => {
             })
         );
         const actions = create();
-        const dune = { xtream_id: 11, title: 'FR - Dune (2021)' };
+        const dune = { xtream_id: 11, title: 'Dune' };
         const marking = actions.toggleWatched(dune);
         expect(actions.isWatched(dune)).toBe(true);
         expect(open).not.toHaveBeenCalled();
@@ -235,7 +228,7 @@ describe('createXtreamCardActions', () => {
             })
         );
         expect(open).toHaveBeenCalledWith(
-            'WORKSPACE.CARD_MENU.MARKED_WATCHED {"name":"Dune (2021)"}',
+            'WORKSPACE.CARD_MENU.MARKED_WATCHED {"name":"Dune"}',
             undefined,
             { duration: 5000, panelClass: 'app-toast' }
         );
@@ -259,13 +252,10 @@ describe('createXtreamCardActions', () => {
         );
     });
 
-    it('unmarks a watched film, forgetting its row, with the country that tells it apart', async () => {
-        // The same year: only the country tells them apart, as on the cards.
-        const american = { xtream_id: 11, title: 'FR - Dune (US) (2021)' };
-        films.set([american, { title: 'FR - Dune (GB) (2021)' }]);
+    it('unmarks a watched film, forgetting its row', async () => {
         positions.set(new Map([['vod_11', watchedRow(11)]]));
         const actions = create();
-        await actions.toggleWatched(american);
+        await actions.toggleWatched({ xtream_id: 11, title: 'Dune' });
 
         expect(clearPlaybackPositionOrThrow).toHaveBeenCalledWith(
             'account-1',
@@ -274,7 +264,7 @@ describe('createXtreamCardActions', () => {
         );
         expect(savePlaybackPositionOrThrow).not.toHaveBeenCalled();
         expect(open).toHaveBeenCalledWith(
-            'WORKSPACE.CARD_MENU.MARKED_UNWATCHED {"name":"Dune (États-Unis) (2021)"}',
+            'WORKSPACE.CARD_MENU.MARKED_UNWATCHED {"name":"Dune"}',
             undefined,
             { duration: 5000, panelClass: 'app-toast' }
         );
@@ -371,19 +361,6 @@ describe('createXtreamCardActions', () => {
             undefined,
             { duration: 3000, panelClass: 'app-toast' }
         );
-
-        // In the phone's app, Android says it: ours would lie under its words.
-        open.mockClear();
-        const page = globalThis as { AuroraPhone?: unknown };
-        page.AuroraPhone = { tell: jest.fn(), android: 36 };
-        try {
-            await expect(
-                actions.copyLink({ xtream_id: 12, title: 'Heat' })
-            ).resolves.toBe(true);
-        } finally {
-            delete page.AuroraPhone;
-        }
-        expect(open).not.toHaveBeenCalled();
     });
 
     it('asks for the link as the menu opens, and nothing more at the click', async () => {

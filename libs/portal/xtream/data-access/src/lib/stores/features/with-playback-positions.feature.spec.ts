@@ -124,11 +124,9 @@ describe('withPlaybackPositions', () => {
                 );
             } else {
                 expect(store.positionsPlaylistId()).toBe('a');
-                // Dated, or it would rank as the oldest of its series.
-                expect(store.playbackPositions().get('episode_11')).toEqual({
-                    ...row,
-                    updatedAt: expect.any(String),
-                });
+                expect(store.playbackPositions().get('episode_11')).toEqual(
+                    row
+                );
             }
         }
     );
@@ -200,7 +198,7 @@ describe('withPlaybackPositions', () => {
         await store.savePosition('a', saved);
         resolveBatch([{ ...saved, positionSeconds: 30 }]);
         await batch;
-        expect(store.playbackPositions().get('vod_11')).toMatchObject(saved);
+        expect(store.playbackPositions().get('vod_11')).toEqual(saved);
     });
 
     it('ignores late writes and errors from the previous owner', async () => {
@@ -241,57 +239,23 @@ describe('withPlaybackPositions', () => {
         expect(store.seriesPositions().size).toBe(0);
     });
 
-    it('loads positions into the store maps, and leaves these alone when the next read says the same (5-RETOUR-POSITIONS-PAREILLES-F3)', async () => {
-        const read = async (...rows: PlaybackPositionData[]) => {
-            getAllPlaybackPositions.mockResolvedValueOnce(rows);
-            await store.loadAllPositions('playlist-a');
-            expect(store.positionsLoadState()).toBe('ready');
-            return [
-                store.playbackPositions(),
-                store.seriesPositions(),
-            ] as const;
-        };
-        const row = position(11, 'playlist-a');
+    it('loads positions into the store maps', async () => {
+        getAllPlaybackPositions.mockResolvedValue([position(11, 'playlist-a')]);
         const store = createStore();
 
-        const [films, series] = await read({ ...row });
-        expect(films.get('episode_11')).toEqual(row);
+        await store.loadAllPositions('playlist-a');
+
+        expect(store.playbackPositions().get('episode_11')).toBeDefined();
         expect(store.hasSeriesProgress(7)).toBe(true);
-
-        // A sheet left without playing: nothing on the page has to move.
-        const again = await read({ ...row });
-        expect(again[0]).toBe(films);
-        expect(again[1]).toBe(series);
-
-        // Played further, then one more title, then all of it forgotten.
-        const further = { ...row, positionSeconds: 60 };
-        await read({ ...further });
-        expect(store.playbackPositions().get('episode_11')).toEqual(further);
-        await read({ ...further }, position(12, 'playlist-a'));
-        expect(store.seriesPositions().get(7)).toHaveLength(2);
-        await read();
-        expect(store.playbackPositions().size).toBe(0);
-        expect(store.hasSeriesProgress(7)).toBe(false);
     });
 
-    it("gives a series' rows from memory, at once when they are read, else by one read of its playlist, else none (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
+    it("gives a series' rows from memory, else by one read of its playlist, else none (5-FICHES-SAISON-OUVERTE-AVANT-F4)", async () => {
         const own = position(11, 'playlist-a');
         const other = position(22, 'playlist-b');
         getAllPlaybackPositions.mockResolvedValue([own]);
         getSeriesPlaybackPositions.mockResolvedValueOnce([other]);
         const store = createStore();
-        expect(store.seriesRowsKnown('playlist-a', 7)).toBeUndefined();
-        const reading = store.loadAllPositions('playlist-a');
-        expect(store.seriesRowsKnown('playlist-a', 7)).toBeUndefined();
-        await reading;
-
-        expect(store.seriesRowsKnown('playlist-a', 7)).toEqual([own]);
-        expect(store.seriesRowsKnown('playlist-a', 8)).toEqual([]);
-        expect(store.seriesRowsKnown('playlist-b', 7)).toBeUndefined();
-        // Read again, as each time the catalog shows: still there meanwhile.
-        const again = store.loadAllPositions('playlist-a');
-        expect(store.seriesRowsKnown('playlist-a', 7)).toEqual([own]);
-        await again;
+        await store.loadAllPositions('playlist-a');
 
         expect(await store.seriesRowsAhead('playlist-a', 7)).toEqual([own]);
         expect(await store.seriesRowsAhead('playlist-a', 8)).toEqual([]);
@@ -304,24 +268,6 @@ describe('withPlaybackPositions', () => {
         getSeriesPlaybackPositions.mockRejectedValueOnce(new Error('ipc down'));
         expect(await store.seriesRowsAhead('playlist-b', 7)).toEqual([]);
         expect(store.positionsPlaylistId()).toBe('playlist-a');
-    });
-
-    it('shows an episode as the player leaves it, on its own playlist, dated as the newest (5-FICHE-SERIE-JOUE-ICI-REPRENDRE-TARD-F3)', async () => {
-        const read = position(11, 'a');
-        getAllPlaybackPositions.mockResolvedValue([read]);
-        const store = createStore();
-        await store.loadAllPositions('a');
-
-        store.showEpisodePosition(position(12, 'b'));
-        store.showEpisodePosition({ ...position(12, 'a'), contentType: 'vod' });
-        expect(store.playbackPositions().size).toBe(1);
-
-        store.showEpisodePosition(position(12, 'a'));
-        expect(store.seriesRowsKnown('a', 7)).toEqual([
-            read,
-            { ...position(12, 'a'), updatedAt: expect.any(String) },
-        ]);
-        expect(savePlaybackPosition).not.toHaveBeenCalled();
     });
 
     it("shows a film's row at the click on its card, on its own playlist, until the next read (5-VU-AU-CLIC-F4)", async () => {
@@ -344,26 +290,18 @@ describe('withPlaybackPositions', () => {
         expect(savePlaybackPosition).not.toHaveBeenCalled();
     });
 
-    it('keeps the cached maps while they are read again, and when that read fails', async () => {
+    it('keeps the cached maps when a refresh read fails', async () => {
         getAllPlaybackPositions.mockResolvedValueOnce([
             position(11, 'playlist-a'),
         ]);
         const store = createStore();
         await store.loadAllPositions('playlist-a');
 
-        // Twice at once (« Vu », then back to the grid): never « loading ».
-        getAllPlaybackPositions
-            .mockResolvedValueOnce([position(11, 'playlist-a')])
-            .mockRejectedValueOnce(new Error('ipc down'));
-        const first = store.loadAllPositions('playlist-a');
-        expect(store.positionsLoadState()).toBe('refreshing');
-        const second = store.loadAllPositions('playlist-a');
-        expect(store.positionsLoadState()).toBe('refreshing');
-        expect(store.playbackPositions().get('episode_11')).toBeDefined();
-        await expect(second).rejects.toThrow('ipc down');
-        await first;
+        getAllPlaybackPositions.mockRejectedValueOnce(new Error('ipc down'));
+        await expect(store.loadAllPositions('playlist-a')).rejects.toThrow(
+            'ipc down'
+        );
 
-        expect(store.positionsLoadState()).toBe('error');
         expect(store.playbackPositions().get('episode_11')).toBeDefined();
         expect(store.hasSeriesProgress(7)).toBe(true);
     });

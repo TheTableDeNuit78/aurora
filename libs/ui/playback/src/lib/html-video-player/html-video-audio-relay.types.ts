@@ -54,11 +54,6 @@ export interface HtmlVideoAudioRelayConfig {
      */
     readonly sourceUnreachable?: (url: string) => Promise<boolean>;
     readonly onSourceUnreachable?: (url: string) => void;
-    /**
-     * 3R-RELAIS-COUPE-RELANCE-SANS-COMPTE-F1: the stream of a film read on
-     * an account was cut; nothing restarts before `resumeCut`.
-     */
-    readonly onCut?: (url: string) => void;
 }
 
 export interface ActiveRelay {
@@ -67,15 +62,11 @@ export interface ActiveRelay {
     readonly bridge: AudioRelayBridge;
     readonly durationSeconds: number;
     offsetSeconds: number;
-    /** C658 B: its next stream may start on the keyframe before that second. */
-    near?: boolean;
     readonly convertVideo?: boolean;
     /** 3R-DBZ-NAL-3-OCTETS: its picture re-wrapped. */
     readonly rewrapVideo?: boolean;
     /** C416 A: the one sound the phone chose (`-map 0:a:N`). */
     audioTrack?: number;
-    /** The sound its resume row keeps (`soundToKeep`). */
-    readonly audioCodec?: string;
 }
 
 /**
@@ -88,8 +79,6 @@ export interface EmptiedStart {
     readonly start: number;
     /** The film's length the element read; 0: the relay's own. */
     readonly durationSeconds: number;
-    /** C658 B: a film that starts, not one restarted where it plays. */
-    readonly near?: boolean;
     /** C367 C: its picture converted too. */
     readonly convertVideo?: boolean;
     /**

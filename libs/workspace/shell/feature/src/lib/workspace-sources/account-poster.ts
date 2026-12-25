@@ -31,10 +31,7 @@ export const ACCOUNT_URGENT_DAYS = 14;
 /** What the provider answered for one account, or that it is being read. */
 export interface AccountFacts {
     readonly reach: 'checking' | 'ok' | 'unreachable';
-    /**
-     * Unix seconds; null when the provider gives no date. While `checking`,
-     * the date read last time, if any.
-     */
+    /** Unix seconds; null when the provider gives no date. */
     readonly expiresAtSeconds: number | null;
     /** The provider says expired (with or without a date). */
     readonly reportedExpired: boolean;
@@ -122,34 +119,16 @@ export function accountTimeLeft(
     facts: AccountFacts,
     nowMs: number
 ): AccountTimeLeft {
+    if (facts.reach === 'checking') return { kind: 'checking' };
     if (facts.reach === 'unreachable') return { kind: 'unreachable' };
     if (facts.disabled) return { kind: 'disabled' };
     const at = facts.expiresAtSeconds;
     const ends = at !== null && at > 0 ? new Date(at * 1000) : null;
-    if (facts.reach === 'checking') {
-        // The date read last time. One gone by since says nothing: the
-        // account may have been renewed.
-        const kept = at === null ? 0 : accountDaysLeft(at, nowMs);
-        return ends && kept > 0
-            ? { kind: 'active', days: kept, ends }
-            : { kind: 'checking' };
-    }
     if (facts.reportedExpired) return { kind: 'expired', since: ends };
     if (!ends || at === null) return { kind: 'no-date' };
     const days = accountDaysLeft(at, nowMs);
     if (days <= 0) return { kind: 'expired', since: ends };
     return { kind: 'active', days, ends };
-}
-
-/**
- * What the pill says: a date read last time shows at once, « Actif » waits
- * for the provider's answer.
- */
-export function accountPill(
-    facts: AccountFacts,
-    left: AccountTimeLeft
-): AccountTimeLeft {
-    return facts.reach === 'checking' ? { kind: 'checking' } : left;
 }
 
 export type AccountState = 'ok' | 'ko' | 'neutral';

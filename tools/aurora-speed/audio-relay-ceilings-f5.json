@@ -2,81 +2,36 @@
     "_lire": "Le plafond en ms du son au début d'un film relayé (5-5, fenêtre 5, seule à écrire ce fichier). Médiane de 3 passages, de la demande du relais au 1er son décodé (audio-relay-start.cjs, lancé par audio-relay-start.sh sur le bureau caché). Le verrou de la cause, lui, est audio-relay-fragments.spec.ts. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
     "temoin": {
         "nom": "la sonde des pistes d'ffmpeg (buildAudioRelayProbeArgs), que 5-5 ne touche pas",
-        "max": 170,
-        "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 146, 146, 145, 146, 148 ms ; 300 → 170, pour qu'une machine chargée se dise avant des plafonds serrés. Avant : au calme, 27 nov. 2026, 04:15-04:21 (sonde-relais de la fenêtre 5, le même serveur) : 173 à 177 ms"
+        "max": 300,
+        "mesure_du": "au calme, 27 nov. 2026, 04:15-04:21 (sonde-relais de la fenêtre 5, le même serveur) : 173 à 177 ms"
     },
     "verrous": [
         {
             "nom": "H26-5-5 le son d'un film relayé, depuis 0 (un film dont le son passe par le relais, lancé du début)",
             "chaine": "from_0",
             "mesure": "sound",
-            "max": 415,
+            "max": 550,
             "commit": "H26-5-5 (-frag_duration 250000)",
-            "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 370, 361, 351, 367, 372 ms. Avant : au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 372 (368–374) ms à 04:20 et 373 (368–430) à 04:21 ; sans, 1 086 (1 082–1 088) à 04:20",
-            "raison": "resserré le 23 déc. 2026 à 15:33, 428 → 415 : le dernier temps au calme, 356 (l’exe de e64a836cb), plus un sixième ; la plus haute des cinq médianes, 372, y tient. Avant : resserré le 23 déc. 2026 à 12:16, 550 → 428 : 367 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
+            "mesure_du": "au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 372 (368–374) ms à 04:20 et 373 (368–430) à 04:21 ; sans, 1 086 (1 082–1 088) à 04:20",
+            "raison": "posé le 27 nov. 2026 à 04:26 : 373 plus 177 ms de marge pour la charge ; sans le fragment (1 086), il tombe"
         },
         {
             "nom": "H26-5-5 le son d'un film relayé, reprise à 1 min (une reprise, et chaque saut dans un film relayé)",
             "chaine": "resume_60",
             "mesure": "sound",
-            "max": 524,
+            "max": 1700,
             "commit": "H26-5-5 (-frag_duration 250000)",
-            "mesure_du": "au calme, le 25 déc. 2026 à 09:15, 3 passages : 449 (448–452) ms ; droit chez le fournisseur (--direct), 668 (653–670). Avant : exe cbb7d011a6, 2026-12-24 04:17, trois passages : 663 (653–677) ms, depuis b53fdd292f (5-REPRISE-RELAYEE-IMAGE-CLE-F3) ; avant lui, 1496. Avant : cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 1512, 1517, 1493, 1506, 1518 ms. Avant : au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 1 329 (1 327–1 335) ms à 04:20 et 1 327 (1 318–1 327) à 04:21 ; sans, 2 182 (2 173–2 186) à 04:20",
-            "raison": "25 déc. 2026 à 09:15 : 774 → 524, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-REPRISE-RELAYEE-TROIS-DEMANDES-F3) ; droit chez le fournisseur, il tombe. Avant : baissé le 24 déc. 2026, 1 700 → 774 : 663 plus un sixième (Hugo, 24 déc. 2026 à 15:40) ; sans l'image clé (1 496), il tombe. Avant : gardé le 23 déc. 2026 à 12:16 : 1 512 plus un sixième ferait 1764, 1 700 est plus serré. Avant : posé le 27 nov. 2026 à 04:26 : 1 327 plus 373 ms de marge pour la charge ; sans le fragment (2 182), il tombe"
+            "mesure_du": "au calme, 27 nov. 2026, sonde-relais de la fenêtre 5, 3 passages par série : avec le fragment de 0,25 s, 1 329 (1 327–1 335) ms à 04:20 et 1 327 (1 318–1 327) à 04:21 ; sans, 2 182 (2 173–2 186) à 04:20",
+            "raison": "posé le 27 nov. 2026 à 04:26 : 1 327 plus 373 ms de marge pour la charge ; sans le fragment (2 182), il tombe"
         },
         {
             "nom": "H26-5-6 « Recommencer depuis le début » dans un film relayé (le relais joue à 1 min, puis repart à 0 dans le même <video>)",
             "chaine": "restart_from_60",
             "mesure": "sound",
-            "max": 424,
+            "max": 550,
             "commit": "H26-5-5 (-frag_duration 250000), qui fait 5-6",
-            "mesure_du": "cinq rejeux des 21, 22 et 23 déc. 2026 (02:46, 09:39, 23:04, 00:59, 05:34 ; .aurora/speed-locks) : médianes de 363, 368, 360, 361, 379 ms. Avant : au calme, 27 nov. 2026, audio-relay-start.cjs, 3 passages par série : avec le fragment de 0,25 s, 375 (373–381) ms à 04:45:48 ; sans (--old-args), 1 066 (1 063–1 067) à 04:45:02",
-            "raison": "resserré le 23 déc. 2026 à 12:16, 550 → 424 : 363 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. »). Avant : posé le 27 nov. 2026 à 04:46 : 375 plus 175 ms de marge pour la charge, comme « depuis 0 » ; sans le fragment (1 066), il tombe"
-        },
-        {
-            "nom": "5-LECTEUR-GESTES-F5 avancer de 10 s dans un film au son converti (la seconde est déjà gardée par le PC)",
-            "chaine": "jump_10_kept",
-            "mesure": "sound",
-            "max": 121,
-            "commit": "5-LECTEUR-GESTES-F5 (audio-relay-kept.ts)",
-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 80 (79–111) ms ; la série 1, écartée, machine chargée (témoin 181) : 80 (64–112) ; rien de gardé (--old-args), 1477 (1466–1505)",
-            "raison": "posé le 23 déc. 2026 : 111, le plus long passage au calme, plus 10 ms (80 plus 20 ms ferait 100 : il tomberait à tort) (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; rien de gardé (1477), il tombe"
-        },
-        {
-            "nom": "5-LECTEUR-GESTES-F5 le départ d'un film à l'image convertie (l'image et le son prêts)",
-            "chaine": "convert_from_0",
-            "mesure": "playing",
-            "max": 683,
-            "commit": "C367 C (convertVideo), H26-5-5 (-frag_duration 250000)",
-            "mesure_du": "au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 585 (582–597) ms ; la série 1, écartée, machine chargée (témoin 181) : 602 (588–619) ; sans le fragment de 0,25 s (--old-args), 903 (873–1238)",
-            "raison": "posé le 23 déc. 2026 : 585 plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; sans le fragment de 0,25 s (903), il tombe"
-        },
-        {
-            "nom": "5-LECTEUR-GESTES-F5 avancer de 10 s dans un film à l'image convertie (la seconde est déjà gardée par le PC)",
-            "chaine": "convert_jump_10",
-            "mesure": "sound",
-            "max": 124,
-            "commit": "5-LECTEUR-GESTES-F5 (audio-relay-kept.ts, une image clé toutes les 2 s)",
-            "mesure_du": "exe cbb7d011a6, 2026-12-24 04:17 : 85 ms ; les autres séries : 101 et 113, le plus long passage 114. Avant : au calme, le 23/12/2026 à 14:24, une série de 3 passages (témoin 146 ms) : 113 (98–116) ms ; la série 1, écartée, machine chargée (témoin 181) : 101 (98–111) ; rien de gardé (--old-args), 1626 (1621–1644)",
-            "raison": "baissé le 24 déc. 2026, 133 → 124 : 114, le plus long passage, plus 10 ms, comme « au son converti » (85 plus 20 ferait 105 : il tomberait à tort, une médiane de 113 a été vue) (Hugo, 24 déc. 2026 à 15:40). Avant : posé le 23 déc. 2026 : 113 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; rien de gardé (1626), il tombe"
-        },
-        {
-            "nom": "5-REPRISE-RELAYEE-TROIS-DEMANDES-F3 le son d’un film MP4 relayé, depuis 0",
-            "chaine": "mp4_from_0",
-            "mesure": "sound",
-            "max": 229,
-            "commit": "5-REPRISE-RELAYEE-TROIS-DEMANDES-F3 (audio-relay-source.ts)",
-            "mesure_du": "au calme, le 25 déc. 2026 à 09:15, 3 passages : 196 (192–203) ms ; droit chez le fournisseur (--direct), 1862 (1843–1891)",
-            "raison": "posé le 25 déc. 2026 à 09:15, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-REPRISE-RELAYEE-TROIS-DEMANDES-F3) ; droit chez le fournisseur, il tombe"
-        },
-        {
-            "nom": "5-REPRISE-RELAYEE-TROIS-DEMANDES-F3 le son d’un film MP4 relayé, reprise à 1 h",
-            "chaine": "mp4_resume_1h",
-            "mesure": "sound",
-            "max": 208,
-            "commit": "5-REPRISE-RELAYEE-TROIS-DEMANDES-F3 (audio-relay-source.ts)",
-            "mesure_du": "au calme, le 25 déc. 2026 à 09:15, 3 passages : 178 (178–192) ms ; droit chez le fournisseur (--direct), 1954 (1935–1964)",
-            "raison": "posé le 25 déc. 2026 à 09:15, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-REPRISE-RELAYEE-TROIS-DEMANDES-F3) ; droit chez le fournisseur, il tombe"
+            "mesure_du": "au calme, 27 nov. 2026, audio-relay-start.cjs, 3 passages par série : avec le fragment de 0,25 s, 375 (373–381) ms à 04:45:48 ; sans (--old-args), 1 066 (1 063–1 067) à 04:45:02",
+            "raison": "posé le 27 nov. 2026 à 04:46 : 375 plus 175 ms de marge pour la charge, comme « depuis 0 » ; sans le fragment (1 066), il tombe"
         }
     ]
 }

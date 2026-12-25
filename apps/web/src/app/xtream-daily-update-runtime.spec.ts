@@ -120,7 +120,7 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
 
     beforeAll(async () => {
         ({ PlayingAnywhereService: playingToken } =
-            await import('@iptvnator/ui/playback/playing-anywhere'));
+            await import('@iptvnator/ui/playback/playing-streams'));
         // Loaded once here: the runtime's own import() then resolves at once.
         await import('./xtream-new-titles-toast.component');
     });
@@ -912,35 +912,6 @@ describe('runXtreamDailyUpdate (R5, C207 b)', () => {
                 await pass(XTREAM_UPDATE_IDLE_SETTLE_MS - 1);
                 expect(refresh.updateAccount).not.toHaveBeenCalled();
                 await pass(1);
-                expect(ids()).toEqual(['a', 'b']);
-            });
-
-            it('nothing starts during a game (idea 148), nor over the film that plays at its end', async () => {
-                setUp(true);
-                refresh.updateAccount.mockResolvedValue(done(5));
-                let over: (waited: boolean) => void = () => undefined;
-                const whenGameOver = jest.fn(
-                    () => new Promise<boolean>((resolve) => (over = resolve))
-                );
-                host.electron = {
-                    xtreamUpdateCatalog: jest.fn(),
-                    whenGameOver,
-                };
-
-                startXtreamDailyUpdate(TestBed.inject(EnvironmentInjector));
-                await pass(10 * 60 * 1000);
-                expect(refresh.updateAccount).not.toHaveBeenCalled();
-
-                playing.playingNow.set([film]);
-                tick();
-                whenGameOver.mockResolvedValue(false);
-                over(true);
-                await pass(10 * 60 * 1000);
-                expect(refresh.updateAccount).not.toHaveBeenCalled();
-
-                playing.playingNow.set([]);
-                tick();
-                await pass(XTREAM_UPDATE_IDLE_SETTLE_MS);
                 expect(ids()).toEqual(['a', 'b']);
             });
 

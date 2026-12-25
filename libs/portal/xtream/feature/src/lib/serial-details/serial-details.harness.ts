@@ -104,8 +104,6 @@ export function createSerialDetailsStubs() {
         detailsErrorStatus: signal<number | null>(null),
         detailsErrorCode: signal<string | null>(null),
         currentPlaylist: signal(initialPlaylist),
-        /** How many times the store was emptied under the sheet. */
-        selectionResets: signal(0),
         /** The catalog and its playlist: the head drawn from the list (C141 a). */
         serialStreams: signal<readonly object[]>([]),
         serialStreamsPlaylistId: signal<string | null>(null),
@@ -120,10 +118,7 @@ export function createSerialDetailsStubs() {
         savePlaybackPositionsBatch: jest.fn(),
         clearPlaybackPositionsBatch: jest.fn(),
         loadAllPositions: jest.fn(),
-        showEpisodePosition: jest.fn(),
         getSeriesPlaybackPositions: jest.fn().mockResolvedValue([]),
-        /** The catalog's rows of a series: none read unless a test says so. */
-        seriesRowsKnown: jest.fn(),
         seriesResumeTarget: signal<SeriesResumeTarget | null>(null),
         routeParams: new BehaviorSubject({
             categoryId: '3',
@@ -147,7 +142,6 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.detailsErrorStatus.set(null);
     stubs.detailsErrorCode.set(null);
     stubs.currentPlaylist.set(initialPlaylist);
-    stubs.selectionResets.set(0);
     stubs.serialStreams.set([]);
     stubs.serialStreamsPlaylistId.set(null);
     stubs.fetchSerialDetailsWithMetadata.mockClear();
@@ -174,7 +168,6 @@ export function resetSerialDetailsStubs(stubs: SerialDetailsStubs): void {
     stubs.positionUpdates.callback = null;
     stubs.getSeriesPlaybackPositions.mockClear();
     stubs.getSeriesPlaybackPositions.mockResolvedValue([]);
-    stubs.seriesRowsKnown.mockReset();
     stubs.seriesResumeTarget.set(null);
     stubs.routeParams.next({ categoryId: '3', serialId: '103' });
 }
@@ -213,7 +206,6 @@ export async function configureSerialDetailsTestBed(
                     detailsErrorStatus: stubs.detailsErrorStatus,
                     detailsErrorCode: stubs.detailsErrorCode,
                     currentPlaylist: stubs.currentPlaylist,
-                    selectionResets: stubs.selectionResets,
                     fetchSerialDetailsWithMetadata:
                         stubs.fetchSerialDetailsWithMetadata,
                     cancelDetailsRequest: stubs.cancelDetailsRequest,
@@ -224,10 +216,8 @@ export async function configureSerialDetailsTestBed(
                     toggleFavorite: jest.fn(),
                     constructEpisodeStreamUrl: stubs.constructEpisodeStreamUrl,
                     addRecentItem: stubs.addRecentItem,
-                    showEpisodePosition: stubs.showEpisodePosition,
                     backfillContentMetadata: jest.fn(),
                     loadAllPositions: stubs.loadAllPositions,
-                    seriesRowsKnown: stubs.seriesRowsKnown,
                     recentItems: signal([]),
                     // The account's series the sheet's title is compared
                     // with (D798): none read here, the name as written.
@@ -248,10 +238,7 @@ export async function configureSerialDetailsTestBed(
             },
             {
                 provide: DownloadsService,
-                useValue: {
-                    getDownloadByContent: () => undefined,
-                    isAvailable: signal(false),
-                },
+                useValue: { isAvailable: signal(false) },
             },
             {
                 provide: PORTAL_EXTERNAL_PLAYBACK,

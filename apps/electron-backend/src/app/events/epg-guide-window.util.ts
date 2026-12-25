@@ -2,7 +2,7 @@
 export const EPG_GUIDE_MAX_CHANNELS_PER_REQUEST = 100;
 
 /**
- * Coverage checks are cheap (the first programme found answers for a channel)
+ * Coverage checks are cheap (`selectDistinct` over an already-scoped id set)
  * and portal hosts may probe many more keys than a single guide screen shows
  * at once, so this cap is intentionally much larger than the programme cap.
  */
@@ -77,20 +77,6 @@ function slackIso(ms: number): string {
     return new Date(clamped).toISOString();
 }
 
-/**
- * The `GUIDE_WINDOW_SLACK_MS`-widened bounds of a window (or of one instant)
- * to compare with the stored strings beside the exact `datetime()` test.
- */
-export function slackBounds(
-    fromMs: number,
-    toMs: number
-): Pick<NormalizedGuideWindow, 'fromSlackIso' | 'toSlackIso'> {
-    return {
-        fromSlackIso: slackIso(fromMs - GUIDE_WINDOW_SLACK_MS),
-        toSlackIso: slackIso(toMs + GUIDE_WINDOW_SLACK_MS),
-    };
-}
-
 /** Trims, drops blanks, de-duplicates (first-occurrence order) and caps. */
 export function uniqueTrimmedStrings(values: unknown, max: number): string[] {
     if (!Array.isArray(values)) {
@@ -131,7 +117,8 @@ export function normalizeGuideWindow(
         channelIds,
         fromIso: new Date(request.fromMs).toISOString(),
         toIso: new Date(request.toMs).toISOString(),
-        ...slackBounds(request.fromMs, request.toMs),
+        fromSlackIso: slackIso(request.fromMs - GUIDE_WINDOW_SLACK_MS),
+        toSlackIso: slackIso(request.toMs + GUIDE_WINDOW_SLACK_MS),
         sourceUrls,
     };
 }

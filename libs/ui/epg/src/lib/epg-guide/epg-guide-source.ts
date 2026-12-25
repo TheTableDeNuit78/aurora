@@ -94,14 +94,6 @@ export interface EpgGuideSource {
     setScope(id: string): void;
     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
-    /**
-     * What the host already read of a row, there without waiting: drawn with
-     * the row itself, and read again behind once `programsExpireAt` is past.
-     */
-    knownPrograms?(
-        channelId: string,
-        window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
-    ): readonly EpgProgram[] | undefined;
     /** An already fetched schedule for the active row when its own read failed. */
     recoveredPrograms?(
         window: Pick<EpgGuideWindow, 'fromMs' | 'toMs'>
@@ -144,16 +136,11 @@ export interface EpgGuideSource {
     ): void;
     /** Results identify catalogue entries independently of the selected scope. */
     readonly searchAcrossScopes?: boolean;
-    /**
-     * Optional programme search; the toolbar hides its field when absent.
-     * Asked at each letter: `typed` resolves once the typing pauses, and is
-     * waited for before anything long or asked of a provider.
-     */
+    /** Optional programme search; the toolbar hides its field when absent. */
     searchPrograms?(
         query: string,
         signal?: AbortSignal,
-        report?: (update: EpgGuideSearchUpdate) => void,
-        typed?: Promise<void>
+        report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]>;
     readonly catchUp?: EpgGuideCatchUp;
 }

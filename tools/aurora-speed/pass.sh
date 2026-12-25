@@ -1,25 +1,17 @@
 #!/usr/bin/env bash
 # One pass of measure.cjs inside an exe, on the hidden desktop (window 1, 27 Nov 2026).
-# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] [SPEED_PROBE=measure-gestes.cjs] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
-# SPEED_PROBE: another probe of this folder in measure.cjs's place (window 1, 22 Dec 2026: the gestures); same arguments, same passage-N.json.
-# SPEED_PROVIDER_PORT: the copy of the profile is plugged on a provider of this PC, at that port, before the exe opens (window 5, 22 Dec 2026:
-# the player's gestures play a film; Hugo's provider has one place, it stays his). Refused: exit 4, nothing opens.
-# SPEED_BEFORE_EXE: a script of this folder, given the pass's copy of the profile just before the exe opens (window 4, 22 Dec 2026: the downloads go
-# into that copy). Refused: exit 4, nothing opens.
-# SPEED_INTRO=1: the app's intro is played before every probe, as before (window 7, 25 Dec 2026; « The app's intro », below).
+# Usage: [SANS_ANIMATIONS=1] [GARDER_PROFIL=1] [PASS_ANCIEN=1] bash tools/aurora-speed/pass.sh <n> <out dir> <exe dir>
 # Needs, in the main folder (main-folder.sh: AURORA_MAIN, else the folder whose .git this copy shares): `.aurora/profil-copie` (a copy
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
 # if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
 # (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
-# `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie; SPEED_COPY names another (below).
 # Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
 # in a 24 s pass: `joue` 4.2 s before and 4.2 s after, the copy 1.2 s, the wait for the exe up to 1 s):
 #   - the profile comes back by mirror-profile.cjs (0.5 s): byte-identical to profil-copie, only what the previous pass changed rewritten;
 #   - the closing exe is looked at every 0.1 s instead of every second.
-# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened):
-# between two passes in a row, the read after the first, 5 s old at most, is the read before the second (hugo-joue.sh; window 7, 25 Dec 2026).
+# `joue` is still read before and after every pass (Hugo's rule: every pass reads mode-jeu just before; window 1 at 20:51: not loosened).
 # PASS_ANCIEN=1: the old way for both (whole copy, 1 s steps) — to compare, or if a doubt comes back.
 set -u
 N=${1:?pass number}
@@ -36,154 +28,48 @@ MAIN=$(aurora_main_folder "$ROOT")
 # Each window its own profile, desktop and port (SPEED_WINDOW=f4 or f5 in theirs): never the same files.
 WIN=${SPEED_WINDOW:-$(basename "$ROOT" | sed -n 's/^nouvelle-aurora-//p')}
 WIN=${WIN:-main}
-# Told to the probe too: it refuses a copy plugged on Hugo's online backup, and must look at this pass's copy (window 8, 23 Dec 2026: launched
-# without it — the replay after an exe — the probes looked at window 2's copy, whatever the pass had opened).
-export SPEED_WINDOW=$WIN
 case "$WIN" in f4) PORT=9344 ;; f5) PORT=9345 ;; f1) PORT=9342 ;; *) PORT=9340 ;; esac
 PROFIL=$MAIN/.aurora/profil-mesure-speed-$WIN
 ANCIEN=${PASS_ANCIEN:-0}
 mkdir -p "$OUT"
 [ -f "$E" ] || { echo "aucun Aurora.exe dans $3"; exit 2; }
 [ -d "$MAIN/.aurora/profil-copie" ] || { echo "pas de copie du profil ($MAIN/.aurora/profil-copie)"; exit 2; }
-# SPEED_CEILINGS=<the ceilings files the series will be judged on, a,b — or all>, given by run-speed-locks.sh: the third pass is played only when it
-# can still change what a lock says (passes-enough.mjs; window 6, 25 Dec 2026). Not given — a measure that SETS a ceiling — or at the least doubt:
-# it is played. TROIS_PASSAGES=1: always.
-if [ "$N" = 3 ] && [ -n "${SPEED_CEILINGS:-}" ] && [ -z "${TROIS_PASSAGES:-}" ]; then
-    if ASSEZ=$(node "$HERE/passes-enough.mjs" "$OUT" "$SPEED_CEILINGS" "${SANS_ANIMATIONS:-0}" 2>/dev/null) && [ -n "$ASSEZ" ]; then
-        echo "passage 3 : pas joué — $ASSEZ"
-        exit 0
-    fi
-fi
 if tasklist //FI "IMAGENAME eq Aurora.exe" //NH 2>/dev/null | grep -qi aurora.exe; then
     echo "un Aurora.exe tourne déjà : pas de mesure"; exit 3
 fi
-# A step that failed in the first pass fails in the next ones (window 2, 23 Dec 2026, 5-MESURE-ETAPE-MANQUANTE-ARRET-F2; Hugo at 14:27: « fait tout
-# les trucs que tu peux pour regler nos freins »): of the 61 measures of three days, 13 had one, 12 of them to the last pass, none done at the
-# second — 58 min of tables with a hole that same day. The next passes do not start (8), and the step is said. PASS_MALGRE=1: they do, for who
-# wants the other steps (run-speed-locks.sh).
-# The first pass of its twin stops it too, pass 1 included (window 7, 25 Dec 2026, 5-MESURE-JUMEAU-D-UN-PASSAGE-RATE-F7; Hugo at 00:33: « pour les
-# freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the same gestures with or without animations, in the folder
-# beside, « …normal » and « …reduit ». In the night of the 24th they went all the same after a first pass that had failed: about 29 min of the 109
-# lost to failed measures. Only the twin of this very measure: missing-steps.cjs reads when it began, in the heavy lock.
-if [ -z "${PASS_MALGRE:-}" ]; then
-    MANQUE=""
-    OU="au passage 1"
-    if [ "$N" != 1 ] && [ -f "$OUT/passage-1.json" ]; then
-        MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
-    fi
-    case "$OUT" in
-        *normal) JUMEAU=${OUT%normal}reduit ;;
-        *reduit) JUMEAU=${OUT%reduit}normal ;;
-        *avec-animations) JUMEAU=${OUT%avec-animations}sans-animations ;;
-        *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
-        *) JUMEAU="" ;;
-    esac
-    if [ -z "$MANQUE" ] && [ -n "$JUMEAU" ] && [ -f "$JUMEAU/passage-1.json" ]; then
-        MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/passage-1.json" "$MAIN/.aurora/lourd.json" 2>/dev/null)
-        OU="au passage 1 de « ${JUMEAU##*/} »"
-    fi
-    if [ -n "$MANQUE" ]; then
-        echo "passage $N : pas parti — $OU, il manque : $MANQUE. À corriger d'abord (PASS_MALGRE=1 : mesurer quand même le reste)"
-        exit 8
-    fi
-fi
-# joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
-# would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
-. "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue_avant; then echo "Hugo joue : pas de mesure"; exit 5; fi
-# The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
-# every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
-COPIE_DE=$MAIN/.aurora/profil-copie
-DITE=""
-COMMIT_EXE=$(cat "$E_DIR/resources/aurora-commit.txt" 2>/dev/null | tr -d '\r\n ')
-if [ -n "$COMMIT_EXE" ]; then
-    GEN_EXE=$(git -C "$MAIN" show "$COMMIT_EXE:libs/shared/database/src/lib/schema-generation.ts" 2>/dev/null | sed -n 's/^export const SCHEMA_GENERATION = \([0-9][0-9]*\).*/\1/p')
-    if [ -n "$GEN_EXE" ] && [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE" 2>/dev/null)" != "$GEN_EXE" ] &&
-        [ "$(node "$HERE/schema-generation.cjs" "$COPIE_DE-gen$GEN_EXE" 2>/dev/null)" = "$GEN_EXE" ]; then
-        COPIE_DE=$COPIE_DE-gen$GEN_EXE
-        DITE=" de profil-copie-gen$GEN_EXE"
-    fi
-fi
-# SPEED_COPY=<profil-copie-…, a folder of .aurora>: that copy in place of profil-copie (window 1, 24 Dec 2026,
-# 5-MESURES-BASE-PLUS-LEGERE-QUE-LA-SIENNE-F1: the base of profil-copie weighs 83 MB, Hugo's 935). Refused, exit 4, nothing opens: any other
-# folder, a copy plugged on his online backup (the exe would write there), a copy at another generation than the exe's.
-if [ -n "${SPEED_COPY:-}" ]; then
-    case "$SPEED_COPY" in
-        */* | *\\* | *..*) echo "SPEED_COPY : un nom de dossier de .aurora, pas un chemin ($SPEED_COPY)"; exit 4 ;;
-        profil-copie*) ;;
-        *) echo "SPEED_COPY : seulement une copie « profil-copie… » ($SPEED_COPY)"; exit 4 ;;
-    esac
-    COPIE_DE=$MAIN/.aurora/$SPEED_COPY
-    [ -d "$COPIE_DE" ] || { echo "SPEED_COPY : aucun dossier $COPIE_DE"; exit 4; }
-    [ -f "$COPIE_DE/firebase-backup.json" ] && { echo "SPEED_COPY : $SPEED_COPY est branchée sur la sauvegarde en ligne"; exit 4; }
-    GEN_COPIE=$(node "$HERE/schema-generation.cjs" "$COPIE_DE" 2>/dev/null)
-    if [ -n "${GEN_EXE:-}" ] && [ "$GEN_COPIE" != "$GEN_EXE" ]; then
-        echo "SPEED_COPY : $SPEED_COPY est à la génération ${GEN_COPIE:-inconnue}, l'exe à la $GEN_EXE"; exit 4
-    fi
-    DITE=" de $SPEED_COPY"
-fi
+# joue: past the full-power note and an incomplete read (hugo-joue.sh). Without it, `if joue` would be false and the pass would measure
+# (window 4, 27 Nov 2026 at 18:05): no measure.
+. "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
+if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
 # GARDER_PROFIL=1: reuse the previous pass's profile, its image cache warm with what that pass showed (to tell a cold cache from a
 # slower app: the copy's cache holds what Hugo last saw, so a new order of a list starts cold there).
 if [ "${GARDER_PROFIL:-0}" = 1 ] && [ -d "$PROFIL" ]; then
     COPIE="gardé"
 elif [ "$ANCIEN" = 1 ]; then
-    rm -rf "$PROFIL" && cp -r "$COPIE_DE" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
-    COPIE="copié (copie entière)$DITE"
+    rm -rf "$PROFIL" && cp -r "$MAIN/.aurora/profil-copie" "$PROFIL" || { echo "copie du profil ratée"; exit 4; }
+    COPIE="copié (copie entière)"
 else
-    M=$(node "$HERE/mirror-profile.cjs" "$COPIE_DE" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
+    M=$(node "$HERE/mirror-profile.cjs" "$MAIN/.aurora/profil-copie" "$PROFIL" 2>&1) || { echo "copie du profil ratée : $M"; exit 4; }
     echo "$M" > "$OUT/miroir-$N.json"
-    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)$DITE"
+    COPIE="copié (miroir $(echo "$M" | sed -n 's/.*"ms":\([0-9]*\).*/\1/p') ms)"
 fi
 rm -f "$PROFIL"/user-data/DevToolsActivePort
 # 3R-VERROUS-MIGRATION-MESUREE-SANS-ALERTE-F2 (window 2, 21 Dec 2026): the base's schema generation before the exe, read again after.
 GEN_AVANT=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 echo "passage $N : profil $COPIE $(date +%T) ; charge : $(tasklist //NH 2>/dev/null | grep -ciE '^(node|electron)\.exe') node/electron en route"
-LOCAL=""
-if [ -n "${SPEED_PROVIDER_PORT:-}" ]; then
-    node "$HERE/lecteur-brancher.cjs" "$PROFIL" "$SPEED_PROVIDER_PORT" || exit 4
-    LOCAL="set IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS=1&& "
-fi
 PW=$(cygpath -w "$PROFIL")
-if [ -n "${SPEED_BEFORE_EXE:-}" ]; then
-    node "$HERE/$SPEED_BEFORE_EXE" "$PROFIL" || exit 4
-fi
-# The app's intro (window 7, 25 Dec 2026, 5-MESURE-INTRO-SAUTEE-F7; Hugo at 00:33: « pour les freins actuel et ceux que vous trouvez si vous avez
-# des solutions ect code les »): these probes wait for its end, then 4 s more, and time none of it: about 2.6 s a launch for nothing. The switch
-# makes navigator.webdriver true, read in one place of the app: the gate of its intro (intro-gate.ts). Never for what times the start itself
-# (measure.cjs, the first loading, Movies' big picture, the first click), nor for a probe that is not named here: they keep it.
-INTRO=""
-if [ "${SPEED_INTRO:-0}" != 1 ]; then
-    case "${SPEED_PROBE:-}" in
-        measure-gestes.cjs | measure-direct-guide.cjs | measure-listes.cjs | measure-m3u.cjs | measure-chaine.cjs | measure-lecteur.cjs | \
-            measure-programmes.cjs | measure-defile.cjs | measure-fiches-rouvertes.cjs | gestures-f4/*.cjs | gestures-f6/*.cjs)
-            INTRO=" --enable-automation"
-            echo "passage $N : sans l'intro de l'app (SPEED_INTRO=1 : la garder)"
-            ;;
-    esac
-fi
 EW=$(cygpath -w "$E")
-# The exe at the priority of Hugo's own (window 1, 25 Dec 2026, 5-MESURES-APP-EN-PRIORITE-BASSE-F1): every command of a window goes below normal
-# (priorite-basse.sh) and its children inherit it, the exe's main process with them — the base, the answers to the page —, on a par with the small
-# commands of eight windows; Chromium raises only the page and the GPU. Double-clicked, his is at normal. PASS_BASSE=1: the old way, to compare.
-CLASSE=()
-BASSE=$(nice 2>/dev/null)
-if [ "${PASS_BASSE:-0}" != 1 ] && [[ $BASSE =~ ^[1-9][0-9]*$ ]]; then CLASSE=(nice -n "-$BASSE"); fi
 (
-    "${CLASSE[@]}" powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
+    powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
         -File "$MAIN/notes/mesures-hooks/bureau-cache.ps1" \
         -Bureau aurora-mesure-speed-$WIN -Dossier "$(dirname "$EW")" \
-        -Ligne "${LOCAL}set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio$INTRO"
+        -Ligne "set IPTVNATOR_E2E_DATA_DIR=$PW&& \"$EW\" --remote-debugging-port=$PORT --mute-audio"
     echo "code $?"
 ) > "$OUT/exe-$N.txt" 2>&1 &
 EXE=$!
 OPTION=""
 [ "${SANS_ANIMATIONS:-0}" = 1 ] && OPTION=--sans-animations
-if [ -n "${SPEED_PROBE:-}" ]; then
-    node "$HERE/$SPEED_PROBE" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
-else
-# The next line keeps its text and its place at the start of the line: the windows' own measures put their probe there with sed.
 node "$HERE/measure.cjs" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
-fi
 code=$?
 if [ "$ANCIEN" = 1 ]; then
     for i in $(seq 1 60); do kill -0 $EXE 2>/dev/null || break; sleep 1; done
@@ -191,14 +77,14 @@ else
     for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
 fi
 kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
-if joue_apres; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
+if joue; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
 # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
 GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
 case "$GEN_AVANT/$GEN_APRES" in
     [0-9]*/[0-9]*)
         if [ "$GEN_APRES" -gt "$GEN_AVANT" ]; then
-            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; mettre une .aurora/profil-copie-gen$GEN_APRES, au schéma de cet exe, avant de mesurer"
+            echo "passage $N : MIGRATION MESURÉE — l'exe a monté la base du profil de la génération $GEN_AVANT à $GEN_APRES pendant le passage : jeté ; remettre .aurora/profil-copie au schéma de cet exe avant de mesurer"
             rm -f "$OUT/passage-$N.json"
             exit 7
         fi

@@ -18,9 +18,7 @@ import {
     parseWorkspaceShellRoute,
     readStartupBar,
     WorkspacePortalContext,
-    WorkspaceScrollMemoryService,
 } from '@iptvnator/workspace/shell/util';
-import type { WorkspaceBarTabKey } from './helpers/workspace-bar-tabs';
 import { WorkspaceBarService } from './workspace-bar.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
@@ -43,7 +41,6 @@ describe('WorkspaceBarService', () => {
     let service: WorkspaceBarService;
     let router: Router;
     let navigate: jest.SpyInstance;
-    let toTop: jest.SpyInstance;
     const url = signal('/workspace/dashboard');
     const context = signal<WorkspacePortalContext | null>(XTREAM);
     const primary = signal<PortalRailLink[]>([]);
@@ -55,12 +52,6 @@ describe('WorkspaceBarService', () => {
     const restoresLastView = signal(false);
     const runtime = { supportsDownloads: true, isElectron: false };
     let sourcesView: SourcesViewStateService;
-
-    /** A click on a tab, its light drawn: its page starts to open. */
-    function open(key: WorkspaceBarTabKey): void {
-        service.open(key);
-        jest.advanceTimersByTime(50);
-    }
 
     function guideAction(active: boolean, disabled = false) {
         const run = jest.fn();
@@ -76,10 +67,7 @@ describe('WorkspaceBarService', () => {
         return run;
     }
 
-    afterEach(() => jest.useRealTimers());
-
     beforeEach(() => {
-        jest.useFakeTimers();
         localStorage.clear();
         url.set('/workspace/dashboard');
         context.set(XTREAM);
@@ -129,9 +117,6 @@ describe('WorkspaceBarService', () => {
         router = TestBed.inject(Router);
         sourcesView = TestBed.inject(SourcesViewStateService);
         navigate = jest.spyOn(router, 'navigate').mockResolvedValue(true);
-        toTop = jest
-            .spyOn(TestBed.inject(WorkspaceScrollMemoryService), 'toTop')
-            .mockImplementation();
     });
 
     // « Guide TV » is gone from the bar: the guide has no screen of its own
@@ -280,150 +265,15 @@ describe('WorkspaceBarService', () => {
     });
 
     it('opens a screen by its path and query', () => {
-        open('downloads');
+        service.open('downloads');
         expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
             queryParams: undefined,
         });
-        open('movies');
+        service.open('movies');
         expect(navigate).toHaveBeenLastCalledWith(
             ['/workspace', 'xtreams', 'p1', 'vod'],
             { queryParams: undefined }
         );
-    });
-
-    // 5-ONGLET-S-ALLUME-AU-CLIC-F1: a page is built in one go, up to 100 ms,
-    // and the tab lit with it, in the same frame.
-    describe('lights the tab clicked before its page is built', () => {
-        /** Where the page of each navigation stands: ended by the test. */
-        let ends: ((done: boolean) => void)[];
-
-        beforeEach(() => {
-            ends = [];
-            navigate.mockImplementation(
-                () => new Promise<boolean>((resolve) => ends.push(resolve))
-            );
-        });
-
-        /** The page of the n-th navigation is there, or refused. */
-        async function end(index: number, done = true): Promise<void> {
-            ends[index](done);
-            await Promise.resolve();
-            await Promise.resolve();
-            await Promise.resolve();
-        }
-
-        it('at once, and opens the page only once that is drawn', async () => {
-            const drawn: string[] = [];
-            window.requestAnimationFrame(() => {
-                drawn.push(`frame, ${navigate.mock.calls.length} page`);
-            });
-            service.open('movies');
-            expect(service.openingTab()).toBe('movies');
-            expect(service.activeTab()).toBe('home');
-            expect(navigate).not.toHaveBeenCalled();
-
-            jest.advanceTimersByTime(50);
-            expect(drawn).toEqual(['frame, 0 page']);
-            expect(navigate).toHaveBeenCalledTimes(1);
-            expect(service.openingTab()).toBe('movies');
-
-            url.set('/workspace/xtreams/p1/vod');
-            await end(0);
-            expect(service.openingTab()).toBeNull();
-            expect(service.activeTab()).toBe('movies');
-        });
-
-        it('never inside the frame itself, which would hold its drawing', () => {
-            const frames: FrameRequestCallback[] = [];
-            const request = jest
-                .spyOn(window, 'requestAnimationFrame')
-                .mockImplementation((run) => frames.push(run));
-            service.open('movies');
-            frames[0](0);
-            expect(navigate).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
-            expect(navigate).toHaveBeenCalledTimes(1);
-            // The late way out is off: one page, not two.
-            jest.advanceTimersByTime(500);
-            expect(navigate).toHaveBeenCalledTimes(1);
-            request.mockRestore();
-        });
-
-        it('opens the page all the same when no frame is ever drawn', () => {
-            const request = jest
-                .spyOn(window, 'requestAnimationFrame')
-                .mockImplementation(() => 1);
-            service.open('movies');
-            jest.advanceTimersByTime(99);
-            expect(navigate).not.toHaveBeenCalled();
-            jest.advanceTimersByTime(1);
-            expect(navigate).toHaveBeenCalledTimes(1);
-            request.mockRestore();
-        });
-
-        it('gives the light back when the page never comes', async () => {
-            open('movies');
-            await end(0, false);
-            expect(service.openingTab()).toBeNull();
-            expect(service.activeTab()).toBe('home');
-        });
-
-        it('keeps the light on the last tab clicked', async () => {
-            service.open('movies');
-            open('series');
-            // Films had not started: it never does.
-            expect(navigate).toHaveBeenCalledTimes(1);
-            expect(navigate.mock.calls[0][0]).toContain('series');
-
-            // Séries under way, Direct clicked: Séries ending takes nothing.
-            open('live');
-            await end(0, false);
-            expect(service.openingTab()).toBe('live');
-            await end(1);
-            expect(service.openingTab()).toBeNull();
-        });
-
-        it('waits for nothing on the tab already open', () => {
-            url.set('/workspace/xtreams/p1/vod/12');
-            service.open('movies');
-            expect(service.openingTab()).toBeNull();
-            expect(navigate).toHaveBeenCalledTimes(1);
-        });
-
-        it('opens nothing once the bar is gone', () => {
-            service.open('movies');
-            TestBed.resetTestingModule();
-            jest.advanceTimersByTime(500);
-            expect(navigate).not.toHaveBeenCalled();
-        });
-    });
-
-    // Idea 106: « tu es loin dans la liste des films, tu recliques sur
-    // « Films » : la page remonte tout en haut ».
-    it.each<[string, string, WorkspaceBarTabKey, boolean]>([
-        ['Films already open', '/workspace/xtreams/p1/vod', 'movies', true],
-        ['the home', '/workspace/dashboard', 'home', true],
-        ['Comptes', '/workspace/sources', 'accounts', true],
-        ['another screen', '/workspace/xtreams/p1/vod', 'series', false],
-        ['a category', '/workspace/xtreams/p1/vod/12', 'movies', false],
-        ['a typed word', '/workspace/downloads?q=neo', 'downloads', false],
-        // Direct keeps its own click (the guide).
-        ['Direct', '/workspace/xtreams/p1/live', 'live', false],
-    ])('brings the page of its own tab to the top: %s', (_, path, key, top) => {
-        url.set(path);
-        back.set(backTarget(true));
-        open(key);
-        expect(toTop).toHaveBeenCalledTimes(top ? 1 : 0);
-        // The router still hears each click (`setupListOnSameTab`).
-        expect(navigate).toHaveBeenCalledTimes(1);
-    });
-
-    it('leaves the list where it was under a title opened in its place', () => {
-        url.set('/workspace/global-recent');
-        back.set(backTarget(false));
-        open('history');
-        expect(toTop).not.toHaveBeenCalled();
-        expect(navigate).toHaveBeenCalledTimes(1);
     });
 
     // 3B-BIENVENUE-MAQUETTE: with no account, the greyed tabs lead nowhere;
@@ -438,13 +288,13 @@ describe('WorkspaceBarService', () => {
             'live',
             'downloads',
         ]);
-        open('home');
-        open('movies');
-        open('live');
-        open('accounts');
-        open('m3u');
+        service.open('home');
+        service.open('movies');
+        service.open('live');
+        service.open('accounts');
+        service.open('m3u');
         expect(navigate).not.toHaveBeenCalled();
-        open('downloads');
+        service.open('downloads');
         expect(navigate).toHaveBeenCalledTimes(1);
         expect(navigate).toHaveBeenCalledWith(['/workspace/downloads'], {
             queryParams: undefined,
@@ -453,12 +303,12 @@ describe('WorkspaceBarService', () => {
 
     it('takes the guide away with the live tab, and leaves a closed one', () => {
         url.set('/workspace/xtreams/p1/live');
-        const shown = guideAction(true);
-        open('live');
-        expect(shown).toHaveBeenCalledTimes(1);
+        const open = guideAction(true);
+        service.open('live');
+        expect(open).toHaveBeenCalledTimes(1);
 
         const closed = guideAction(false);
-        open('live');
+        service.open('live');
         expect(closed).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();
     });
@@ -466,7 +316,7 @@ describe('WorkspaceBarService', () => {
     it('never runs a disabled guide', () => {
         url.set('/workspace/xtreams/p1/live');
         const run = guideAction(true, true);
-        open('live');
+        service.open('live');
         expect(run).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();
     });
@@ -474,7 +324,7 @@ describe('WorkspaceBarService', () => {
     it('opens the live page from elsewhere with the live tab', () => {
         url.set('/workspace/xtreams/p1/vod');
         guideAction(false);
-        open('live');
+        service.open('live');
         expect(navigate).toHaveBeenCalledWith(
             ['/workspace', 'xtreams', 'p1', 'live'],
             { queryParams: undefined }
@@ -482,9 +332,9 @@ describe('WorkspaceBarService', () => {
     });
 
     it('sets the Sources type for "Playlists M3U", and clears it for "Comptes"', () => {
-        open('m3u');
+        service.open('m3u');
         expect(sourcesView.type()).toBe('m3u');
-        open('accounts');
+        service.open('accounts');
         expect(sourcesView.type()).toBe('all');
         expect(navigate).toHaveBeenCalledTimes(2);
     });

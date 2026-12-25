@@ -2,12 +2,10 @@
  * Row codec for the `playlists` table. The whole renderer `Playlist`
  * document is stored as JSON in `payload`; the fields that metadata reads
  * need are projected into columns. The Electron database worker and the
- * self-hosted web backend both use this module, so both write the same rows;
- * the desktop page decodes with it the row it receives as stored, so nothing
- * here may load the database's own code (the schema: its types only).
+ * self-hosted web backend both use this module, so both write the same rows.
  */
 import { PlaylistUpdateState } from '@iptvnator/shared/interfaces';
-import type * as schema from './schema';
+import * as schema from './schema';
 
 export const PLAYLIST_TYPES = {
     XTREAM: 'xtream',

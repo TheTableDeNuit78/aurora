@@ -23,8 +23,6 @@ import {
  */
 
 const COMPTE = { username: 'marketing', password: 'marketing' };
-/** Une catégorie de 60 chaînes : plus que les 50 qu'une liste dessine d'abord. */
-const LONGUE = { username: 'longue', password: 'longue' };
 const LANGUE = 'iptvnator:preferred-language';
 const DEBOUT = { width: 390, height: 844 };
 const COUCHE = { width: 844, height: 390 };
@@ -48,8 +46,8 @@ async function boite(locator: Locator) {
 }
 
 /** Le compte, l'app en français, les chaînes du Direct. */
-async function leDirect(page: Page, compte = COMPTE): Promise<void> {
-    await addXtreamPortal(page, compte);
+async function leDirect(page: Page): Promise<void> {
+    await addXtreamPortal(page, COMPTE);
     await page.evaluate((cle) => localStorage.setItem(cle, 'fr'), LANGUE);
     await page.goto(page.url().replace(/\/vod.*$/, '/live'));
     await expect(page.locator('html')).toHaveAttribute('lang', /^fr/);
@@ -89,27 +87,6 @@ async function reduire(page: Page): Promise<void> {
             );
         }
         await retour(page).click({ timeout: 1_500 });
-    }).toPass({ timeout: 15_000 });
-}
-
-/** ⏮ ou ⏭ touché ; la barre, si elle s'est cachée, ramenée d'abord. */
-async function changerDeChaine(
-    page: Page,
-    sens: 'before' | 'after'
-): Promise<void> {
-    await expect(async () => {
-        const barre = lecteur(page).locator('.player-controls__bar');
-        const classes = (await barre.getAttribute('class')) ?? '';
-        if (!classes.includes('player-controls__bar--visible')) {
-            const b = await boite(lecteur(page).locator('video'));
-            await page.touchscreen.tap(
-                b.x + b.width / 2,
-                b.y + b.height * 0.15
-            );
-        }
-        await lecteur(page)
-            .getByTestId(`player-controls-channel-${sens}`)
-            .click({ timeout: 1_500 });
     }).toPass({ timeout: 15_000 });
 }
 
@@ -332,16 +309,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                 page.locator('.live-player-phone__title')
             ).not.toHaveText(premier);
 
-            // De chaque côté de Lecture : la chaîne d'après dans la liste,
-            // puis celle d'avant, sans repasser par les chaînes (3.35).
-            const jouee = await nom.innerText();
-            await changerDeChaine(page, 'after');
-            await expect(nom).not.toHaveText(jouee);
-            await toutLEcran(page, DEBOUT);
-            await expect(page.locator('video')).toHaveCount(1);
-            await changerDeChaine(page, 'before');
-            await expect(nom).toHaveText(jouee);
-
             // Couché : tout l'écran, ‹ et le nom sur une seule ligne. Couchées,
             // les chaînes disent « Tourne ton téléphone » : la chaîne s'est
             // touchée debout, puis le téléphone se couche avec elle.
@@ -358,84 +325,6 @@ test.describe('@telephone le lecteur du Direct au téléphone', () => {
                         (bCouche.y + bCouche.height / 2)
                 )
             ).toBeLessThan(4);
-
-            // L'émission et « Ensuite » à la suite du nom, sur sa ligne (3.35).
-            const haut = page.locator('.live-player-phone__top');
-            await expect(async () => {
-                const classes = (await haut.getAttribute('class')) ?? '';
-                if (classes.includes('live-player-phone__top--hidden')) {
-                    await page.touchscreen.tap(
-                        COUCHE.width / 2,
-                        COUCHE.height * 0.3
-                    );
-                }
-                await expect(haut).not.toHaveClass(/__top--hidden/, {
-                    timeout: 1_000,
-                });
-            }).toPass({ timeout: 15_000 });
-            const emissions = page.locator(
-                '[data-testid="live-player-phone-guide"]'
-            );
-            await expect(emissions).toBeVisible({ timeout: 10_000 });
-            const suite = await boite(emissions);
-            expect(suite.x).toBeGreaterThan(nCouche.x + nCouche.width);
-            await page.screenshot({
-                path: test.info().outputPath('direct-couche-emission.png'),
-            });
-        });
-
-        // DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR (24 déc. 2026) : les chaînes
-        // revenaient en haut ; et Films ne rendait que les 50 premières.
-        test('une longue catégorie de chaînes, la dernière joue en petit ; un tour à l’Accueil, puis dans Films, « en grand » : les chaînes sont là où on les a laissées', async ({
-            page,
-        }, testInfo) => {
-            test.setTimeout(90_000);
-            await chainesQuiJouent(page);
-            await leDirect(page, LONGUE);
-            await page.getByTestId('context-drawer-toggle').tap();
-            const categorie = page
-                .locator('.context-panel .category-item')
-                .last();
-            await expect(categorie).toBeVisible({ timeout: 10_000 });
-            await categorie.tap();
-            await expect(categorie).toHaveAttribute('aria-current', 'true');
-
-            const chaines = page.locator('app-grid-list#live-channel-tiles');
-            const place = () =>
-                chaines.evaluate((grille) => Math.round(grille.scrollTop));
-            await expect(async () => {
-                await chaines.evaluate((grille) =>
-                    grille.scrollTo({ top: grille.scrollHeight })
-                );
-                expect(await tuiles(page).count()).toBe(60);
-            }).toPass({ timeout: 15_000 });
-            await jouer(page, 59);
-            await reduire(page);
-            await expect(mini(page)).toBeVisible();
-            await expect(tuiles(page).last()).toBeInViewport();
-            const laissees = await place();
-
-            for (const [par, onglet, adresse] of [
-                ['accueil', 'bottom-tab-home', /\/workspace\/dashboard/],
-                ['films', 'bottom-tab-movies', /\/vod/],
-            ] as const) {
-                await page.getByTestId(onglet).tap();
-                await expect(page).toHaveURL(adresse);
-                await expect(chaines).toHaveCount(0);
-                await (await boutonDuMini(page, 'mini-expand')).click();
-                await toutLEcran(page, DEBOUT);
-                await expect(
-                    page.locator('video[data-marque="chaine-59"]')
-                ).toHaveCount(1);
-                await reduire(page);
-                await expect(mini(page)).toBeVisible();
-                await expect(tuiles(page).first()).toBeAttached();
-                await page.screenshot({
-                    path: testInfo.outputPath(`chaines-retour-${par}.png`),
-                });
-                expect(await place(), par).toBe(laissees);
-                await expect(tuiles(page), par).toHaveCount(60);
-            }
         });
 
         test('une chaîne tombée : le mini le dit en une ligne, sans pause, jusqu’au plus petit ; en grand, la carte entière', async ({

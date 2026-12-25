@@ -21,7 +21,6 @@ import type {
     PortalCatalogCardActions,
     PortalCatalogGridFavorites,
     PortalCatalogHiddenTitles,
-    PortalCatalogTitleLists,
 } from '@iptvnator/portal/shared/util';
 import {
     CatalogHiddenToastComponent,
@@ -95,26 +94,9 @@ export const CARD_MENU_EDGE_PX = 8;
                     >
                         <mat-icon svgIcon="star_border" />
                         <span>{{
-                            (isIn(stars, card)
+                            (isFavorite(stars, card)
                                 ? 'WORKSPACE.CARD_MENU.REMOVE_FAVORITE'
                                 : 'WORKSPACE.CARD_MENU.ADD_FAVORITE'
-                            ) | translate
-                        }}</span>
-                    </button>
-                }
-                @if (titleLists(); as lists) {
-                    <!-- Idea 122: the choice of its lists, a box each. -->
-                    <button
-                        mat-menu-item
-                        type="button"
-                        data-test-id="catalog-card-lists"
-                        (click)="lists.choose(card)"
-                    >
-                        <mat-icon svgIcon="bookmark_border" />
-                        <span>{{
-                            (isIn(lists, card)
-                                ? 'TITLE_LISTS.CHANGE_LISTS'
-                                : 'TITLE_LISTS.ADD'
                             ) | translate
                         }}</span>
                     </button>
@@ -179,15 +161,130 @@ export const CARD_MENU_EDGE_PX = 8;
             </button>
         </mat-menu>
     `,
-    styleUrl: './catalog-card-menu.component.scss',
+    styles: `
+        :host {
+            display: contents;
+        }
+
+        /* A zero-size point the menu opens from, placed at the pointer. */
+        .catalog-card-menu-anchor {
+            position: fixed;
+            width: 0;
+            height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /*
+         * C80 B (Hugo, 19 Nov 2026 at 16:25): the old .ctxMenu
+         * (notes/ecrans-ancien/fiche-film.md:98-108, bibliotheque.md:390-398),
+         * on this menu's panel only: every other menu keeps the app's
+         * (styles.scss, controls.menu-panel). The Aurora roles: the raised
+         * surface #15151c, the line and the hover #24242e, the text #eeeef2.
+         */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel {
+            --mat-menu-container-color: var(--app-content-bg, #15151c);
+            --mat-menu-container-shape: 9px;
+            --mat-menu-item-label-text-color: var(--app-heading-color, #eeeef2);
+            --mat-menu-item-label-text-size: 13px;
+            --mat-menu-item-label-text-line-height: 1.5;
+            /* The old icon took the colour of its words. */
+            --mat-menu-item-icon-color: currentColor;
+            --mat-menu-item-icon-size: 15px;
+            --mat-menu-item-spacing: 9px;
+            --mat-menu-item-hover-state-layer-color: var(
+                --app-card-hover-bg,
+                #24242e
+            );
+            /*
+             * The old menu focused nothing as it opened: the row Material
+             * focuses then stays unlit; the keyboard's focus is lit below.
+             */
+            --mat-menu-item-focus-state-layer-color: transparent;
+            min-width: 200px;
+            border: 1px solid var(--app-separator, #24242e);
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-content {
+            padding: 4px;
+        }
+
+        /* 8px 10px around 19.5px of words: 35.5px, as the old rows. */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item {
+            min-height: 0;
+            padding: 8px 10px;
+            border-radius: 9px;
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item
+            .mat-icon {
+            font-size: 15px;
+            line-height: 15px;
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item:not([disabled]):focus-visible {
+            background-color: var(--app-card-hover-bg, #24242e);
+        }
+
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel
+            .mat-mdc-menu-item[disabled] {
+            opacity: 0.45;
+        }
+
+        /*
+         * In: the old fadeUp, 130ms on its ease. Material only follows its
+         * own animations, so this one never holds the panel's clicks.
+         */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel:not(
+                .mat-menu-panel-exit-animation
+            ):not(.mat-menu-panel-animations-disabled) {
+            animation: catalog-card-menu-fade-up 130ms
+                cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+        }
+
+        /*
+         * Out: the old menu went at once. Material's own leaving, cut to
+         * 1ms, still tells it to take the panel away.
+         */
+        ::ng-deep
+            .cdk-overlay-pane
+            .mat-mdc-menu-panel.catalog-card-menu-panel.mat-menu-panel-exit-animation {
+            animation-duration: 1ms;
+            animation-delay: 0s;
+        }
+
+        @keyframes catalog-card-menu-fade-up {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+        }
+    `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogCardMenuComponent {
     readonly hiddenTitles = input<PortalCatalogHiddenTitles | undefined>();
     /** The page's star (C68 A), where its cards show one. */
     readonly favorites = input<PortalCatalogGridFavorites | null>(null);
-    /** The page's bookmark (idea 122), where its cards show one. */
-    readonly titleLists = input<PortalCatalogTitleLists | null>(null);
     /** The film rows (C75 A), where the facade has them. */
     readonly actions = input<PortalCatalogCardActions | null>(null);
     /** « Ouvrir la fiche »: the page opens the card as a click does. */
@@ -281,16 +378,13 @@ export class CatalogCardMenuComponent {
         trigger.updatePosition();
     }
 
-    /**
-     * Whether the card is a favourite, or in one of his lists: the grid's own
-     * rule, its id, `String(xtream_id)`.
-     */
-    protected isIn(
-        marked: Pick<PortalCatalogGridFavorites, 'ids'>,
+    /** The grid's own rule for a favourite: its id, `String(xtream_id)`. */
+    protected isFavorite(
+        stars: PortalCatalogGridFavorites,
         card: Record<string, unknown>
     ): boolean {
         const id = card['xtream_id'];
-        return id != null && id !== '' && !!marked.ids()?.has(String(id));
+        return id != null && id !== '' && !!stars.ids()?.has(String(id));
     }
 
     protected toggleWatched(

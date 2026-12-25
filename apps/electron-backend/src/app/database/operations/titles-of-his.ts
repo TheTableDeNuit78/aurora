@@ -53,16 +53,15 @@ export async function hasCatalogTitles(
         db,
         `xtream-import-status:${playlistId}:${type}`
     );
-    // CROSS JOIN keeps this order: the account's categories, each looked up by
-    // its titles' index. Left to choose, SQLite read every account's titles of
-    // that type, and took 44 ms to say that one holds none.
     const rows = await db
         .select({ id: schema.content.id })
-        .from(schema.categories)
-        .crossJoin(schema.content)
+        .from(schema.content)
+        .innerJoin(
+            schema.categories,
+            eq(schema.content.categoryId, schema.categories.id)
+        )
         .where(
             and(
-                eq(schema.content.categoryId, schema.categories.id),
                 eq(schema.categories.playlistId, playlistId),
                 eq(schema.content.type, type),
                 status === 'completed' ? undefined : isNotTitleOfHis()

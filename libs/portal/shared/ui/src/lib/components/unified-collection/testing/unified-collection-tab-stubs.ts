@@ -39,8 +39,7 @@ export class StubUnifiedLiveTabComponent {
 
 @Component({
     selector: 'app-unified-grid-tab',
-    // The box its cards scroll in, which the page finds by this name.
-    template: '<div data-collection-list></div>',
+    template: '',
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StubUnifiedGridTabComponent {
