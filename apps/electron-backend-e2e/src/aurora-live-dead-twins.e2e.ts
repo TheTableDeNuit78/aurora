@@ -182,6 +182,21 @@ test.describe('Aurora: a channel that keeps the player waiting (DEFAUT-CHAINE-MU
                 await page.keyboard.press('Alt+ArrowLeft');
             }
 
+            // A second click: straight to the version that played, the silent
+            // one is not asked again.
+            const before = await streamsAsked(request, 'muettes');
+            await expect(tile(page, 'ARTE').first()).toBeVisible({
+                timeout: 30_000,
+            });
+            await tile(page, 'ARTE').first().click();
+            await expectLiveFormatPlaying(page, 'html5');
+            const again = (await streamsAsked(request, 'muettes')).slice(
+                before.length
+            );
+            expect(again).toContain(10007);
+            expect(again).not.toContain(10006);
+            await page.keyboard.press('Alt+ArrowLeft');
+
             // Nothing to try instead: the player says so, later.
             await expect(tile(page, 'CANAL+').first()).toBeVisible({
                 timeout: 60_000,

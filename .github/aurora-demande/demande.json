@@ -1,11 +1,11 @@
 {
- "source": "f8fec09e2f9a2112654668f4ea03aeb405701d45",
+ "source": "de924371da77d79289870946f5085169f0f65fb0",
  "lots": [
   "commit",
-  "serveur.json",
-  "garde.json"
+  "live-versions-fixture.spec.ts",
+  "garde7.json"
  ],
- "base": "a8f765827cc1e331a052659066971ea7b41a3bd2",
+ "base": "b3fb7e577c3d591d3c5188cd28332500b46fefe9",
  "copie": null,
  "verts": [
   {
@@ -18,29 +18,39 @@
    ]
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "muette-redemandee",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "nom": "la version muette est redemandée au second clic",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+    "de": 192,
+    "a": 198
+   }
+  },
+  {
+   "id": "muette-tard",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "nom": "la page ne dit plus qu’une autre version peut suivre : la relève vient à 25 s",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+    "de": 172,
+    "a": 173
+   }
+  }
+ ],
  "petits": {
   "verts": [
    "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "muettes-fermee",
-    "specs": [
-     "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
-    ],
-    "tombe": "leaves the muettes channels silent, each at its own step, and says what was asked",
-    "dit": ""
-   },
-   {
-    "id": "muettes-sans-redirection",
-    "specs": [
-     "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
-    ],
-    "tombe": "leaves the muettes channels silent, each at its own step, and says what was asked",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts"
   ]

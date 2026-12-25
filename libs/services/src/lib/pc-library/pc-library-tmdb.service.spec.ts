@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TmdbCacheService } from '../tmdb/tmdb-cache.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
+import { PcLibraryFilmByLength } from './pc-library-film-by-length';
 import { pcLibraryTitleForms } from './pc-library-title-forms';
 import type { PcLibraryTmdbTitle } from './pc-library-tmdb-page';
 import {
@@ -37,6 +38,7 @@ describe('PcLibraryTmdbService', () => {
     const enrichMovie = jest.fn();
     const enrichTv = jest.fn();
     const getSeason = jest.fn();
+    const findByLength = jest.fn();
     let service: PcLibraryTmdbService;
 
     /** Everything asked is answered, told and drawn. */
@@ -51,6 +53,7 @@ describe('PcLibraryTmdbService', () => {
         enrichMovie.mockReset().mockResolvedValue(null);
         enrichTv.mockReset().mockResolvedValue(null);
         getSeason.mockReset().mockResolvedValue(null);
+        findByLength.mockReset().mockResolvedValue(null);
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -64,6 +67,10 @@ describe('PcLibraryTmdbService', () => {
                     },
                 },
                 { provide: TmdbCacheService, useValue: { clears } },
+                {
+                    provide: PcLibraryFilmByLength,
+                    useValue: { find: findByLength },
+                },
             ],
         });
         service = TestBed.inject(PcLibraryTmdbService);
@@ -117,6 +124,38 @@ describe('PcLibraryTmdbService', () => {
             [{ title: 'Zodiac' }],
             [{ title: 'Fast & Furious 5', year: 2011 }],
         ]);
+    });
+
+    it('tells a film its name did not by its length, and takes no poster away when the length comes later', async () => {
+        const five = film('Transformers 5');
+        const measured = { ...five, durationSeconds: 8_940 };
+        service.poster(five);
+        await settle();
+        expect(service.waiting(five)).toBe(false);
+        expect(findByLength).not.toHaveBeenCalled();
+
+        findByLength.mockResolvedValue(DUNE_PAGE);
+        // Its sheet keeps the place of what may still come.
+        expect(service.waiting(measured)).toBe(true);
+        expect(service.poster(measured)).toBeNull();
+        await settle();
+        expect(findByLength.mock.calls).toEqual([
+            [{ durationSeconds: 8_940, title: 'Transformers 5' }],
+        ]);
+        expect(service.waiting(measured)).toBe(false);
+        expect(service.poster(measured)).toBe(`${IMAGES}/w500/dune.jpg`);
+
+        enrichMovie.mockReset().mockResolvedValue(DUNE_PAGE);
+        service.poster(DUNE);
+        // Known by its name: its length is never asked.
+        service.poster(film('Brazil', { durationSeconds: 8_580 }));
+        await settle();
+        const longer = { ...DUNE, durationSeconds: 9_300 };
+        expect(service.poster(longer)).toBe(`${IMAGES}/w500/dune.jpg`);
+        expect(service.waiting(longer)).toBe(false);
+        await settle();
+        expect(enrichMovie).toHaveBeenCalledTimes(2);
+        expect(findByLength).toHaveBeenCalledTimes(1);
     });
 
     it.each<[string, number | undefined, string[]]>([

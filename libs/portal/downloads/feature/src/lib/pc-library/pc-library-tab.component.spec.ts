@@ -67,7 +67,11 @@ const place = (positionSeconds: number, at: number) => ({
     positionSeconds,
 });
 
-const DUNE = film('f-dune', 'Dune', { place: place(3000, 50), year: 2021 });
+const DUNE = film('f-dune', 'Dune', {
+    durationSeconds: 9_312,
+    place: place(3000, 50),
+    year: 2021,
+});
 const AMELIE = film('f-amelie', 'Amélie', { place: place(6000, 60) });
 const ELEPHANT = film('f-elephant', 'Éléphant blanc', {
     posterUrl: 'http://127.0.0.1:1/elephant.jpg',
@@ -215,7 +219,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         expect(titles()).toEqual(['Le Bureau | À SUIVRE', 'Atypique | Vu']);
     });
 
-    it('asks TMDB for the drawn films without a picture of their own, by title and year', async () => {
+    it('asks TMDB for the drawn films without a picture of their own, by title, year and length', async () => {
         poster.mockImplementation(({ key }: { key: string }) =>
             key === 'f-dune' ? 'https://image.test/dune.jpg' : null
         );
@@ -235,6 +239,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             'http://127.0.0.1:1/elephant.jpg',
         ]);
         expect(poster).toHaveBeenCalledWith({
+            durationSeconds: 9_312,
             key: 'f-dune',
             kind: 'film',
             title: 'Dune',

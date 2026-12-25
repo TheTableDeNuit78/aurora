@@ -19,8 +19,8 @@ import { navigateWithinWorkspace } from './workspace-route.e2e-support';
 // network: « Watch without internet » heads the home page with the finished
 // downloads whose file is there, the newest first; one click plays the file
 // in the app's own player, on its offline sheet (idea 130: the main process's
-// DOWNLOADS_OPEN_FILE_HERE), and « Back » comes home; the network back, the
-// rail goes.
+// DOWNLOADS_OPEN_FILE_HERE), « Back » closes it, then comes home; the network
+// back, the rail goes.
 // ---------------------------------------------------------------------------
 
 const film: ElectronDownloadItem = {
@@ -175,15 +175,24 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
 
         const url = page.url();
         const player = page.locator('app-portal-inline-player');
+        // One level at a time, as on a film's own sheet: « Back » closes the
+        // player and keeps the sheet, then comes home.
+        const comeHome = async (sheet: string) => {
+            const back = page.getByTestId('workspace-header-back');
+            await back.click();
+            await expect(player).toHaveCount(0);
+            expect(page.url()).toContain(sheet);
+            await back.click();
+            await expect(cards).toHaveCount(2);
+            expect(page.url()).toBe(url);
+        };
         await cards.nth(0).click();
         await expect(player).toBeVisible();
         expect(page.url()).toContain('/workspace/downloads/2');
         await expect
             .poll(() => playedFiles(app))
             .toEqual(['/fictional/downloads/city-lights.mp4']);
-        await page.getByTestId('workspace-header-back').click();
-        await expect(cards).toHaveCount(2);
-        expect(page.url()).toBe(url);
+        await comeHome('/workspace/downloads/2');
         // The keyboard too.
         await cards.nth(1).focus();
         await page.keyboard.press('Enter');
@@ -194,8 +203,7 @@ test('Aurora offline: the home page heads with what is downloaded, one click pla
                 '/fictional/downloads/city-lights.mp4',
                 '/fictional/downloads/observatory.mp4',
             ]);
-        await page.getByTestId('workspace-header-back').click();
-        await expect(cards).toHaveCount(2);
+        await comeHome('/workspace/downloads/1');
 
         await setNetwork(page, true);
         await expect(offline).toHaveCount(0, { timeout: 30_000 });

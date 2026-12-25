@@ -245,7 +245,12 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
             },
             // Watched to its end: it does not come back to the front.
             file('Brazil', 5, left(90, 99)),
-            file('Dune', 1, { ...left(40, 50), year: 2021, tmdbId: 438631 }),
+            file('Dune', 1, {
+                ...left(40, 50),
+                durationSeconds: 9300,
+                tmdbId: 438631,
+                year: 2021,
+            }),
             file('e1', 20, {
                 kind: 'episode',
                 seriesTitle: 'Dark',
@@ -304,6 +309,8 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
             title: 'Dune',
             year: 2021,
             tmdbId: 438631,
+            // The film's own, not the one of the place he left it at.
+            durationSeconds: 9300,
         });
         sorted.mockClear();
         found.set('https://image.tmdb.org/t/p/w500/dune.jpg');

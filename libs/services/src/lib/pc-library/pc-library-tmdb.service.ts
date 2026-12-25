@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { TmdbCacheService } from '../tmdb/tmdb-cache.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
+import { PcLibraryFilmByLength } from './pc-library-film-by-length';
 import { pcLibraryTitleForms } from './pc-library-title-forms';
 import {
     type PcLibraryTmdb,
@@ -35,8 +36,9 @@ interface Kept<T> {
 /**
  * The posters and the summaries of « Mes fichiers » (Hugo, 25 Dec 2026 at
  * 16:08), from TMDB: by the number of the `.nfo`, else by the title and the
- * year. A title TMDB cannot tell from another has none: no picture is better
- * than another film's.
+ * year, else, for a film, by its length ({@link PcLibraryFilmByLength}). A
+ * title TMDB cannot tell from another has none: no picture is better than
+ * another film's.
  *
  * Read while drawn, `poster` and `detail` ask behind, a few at a time and
  * only for what is still drawn ({@link PcLibraryTmdbQueue}), and their reader
@@ -47,6 +49,7 @@ interface Kept<T> {
 export class PcLibraryTmdbService {
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly cache = inject(TmdbCacheService);
+    private readonly byLength = inject(PcLibraryFilmByLength);
     private readonly queue = new PcLibraryTmdbQueue();
     /** One more at each answer: what is drawn is read again. */
     private readonly answers = signal(0);
@@ -77,8 +80,12 @@ export class PcLibraryTmdbService {
      */
     waiting(title: PcLibraryTmdbTitle): boolean {
         this.answers();
+        if (!this.tmdb.isEnabled()) return false;
+        const named = this.pages.get(this.idOf(pageOf(title)));
+        const measured = measuredOf(title);
         return (
-            this.tmdb.isEnabled() && !this.pages.has(this.idOf(pageOf(title)))
+            !named ||
+            (!named.value && !!measured && !this.pages.has(this.idOf(measured)))
         );
     }
 
@@ -108,6 +115,31 @@ export class PcLibraryTmdbService {
     }
 
     private page(
+        title: PcLibraryTmdbTitle,
+        urgent: boolean
+    ): PcLibraryTmdbPage | null {
+        const named = this.named(title, urgent);
+        const measured = measuredOf(title);
+        const { durationSeconds, title: name, year } = title;
+        if (
+            named ||
+            !measured ||
+            !durationSeconds ||
+            !this.pages.has(this.idOf(pageOf(title)))
+        ) {
+            return named;
+        }
+        return this.read(this.pages, measured, urgent, async () => {
+            const details = await this.byLength.find({
+                durationSeconds,
+                title: name,
+                year,
+            });
+            return details && pcLibraryTmdbPage('film', details);
+        });
+    }
+
+    private named(
         title: PcLibraryTmdbTitle,
         urgent: boolean
     ): PcLibraryTmdbPage | null {
@@ -193,6 +225,16 @@ function pageOf({
     year,
 }: PcLibraryTmdbTitle): readonly unknown[] {
     return [kind, title, year, tmdbId];
+}
+
+/**
+ * Another question, asked once the name has found nothing: a length that
+ * comes later takes no poster away.
+ */
+function measuredOf(title: PcLibraryTmdbTitle): readonly unknown[] | null {
+    return title.kind === 'film' && title.durationSeconds
+        ? [...pageOf(title), title.durationSeconds]
+        : null;
 }
 
 /**

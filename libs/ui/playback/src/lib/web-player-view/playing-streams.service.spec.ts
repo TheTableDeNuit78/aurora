@@ -587,14 +587,18 @@ describe('PlayingStreamsService (compte plein)', () => {
 
     // 3R-WARN-DES-ECHEC: the view tells its failure in the same turn as it
     // sets it; the page that hears it reads the answer before any effect.
-    it('gives back the note, which writes a 2xx failure at once — and never a 407', () => {
+    it('gives back the note, which writes a 2xx failure or a wait given up at once — and never a 407', () => {
         const streams = TestBed.inject(PlayingStreamsService);
         const url = signal('http://x/live/u/p/2.ts');
         const diagnostic = signal<PlaybackDiagnostic | null>(null);
+        let started = false;
         const note = TestBed.runInInjectionContext(() =>
-            notePlayingStream(url, diagnostic, () => false)
+            notePlayingStream(url, diagnostic, () => started)
         );
-        const failed = (httpStatus: number) =>
+        const failed = (
+            httpStatus?: number,
+            extra: Partial<PlaybackDiagnostic> = {}
+        ) =>
             diagnostic.set({
                 code: 'network-error',
                 source: 'native',
@@ -602,7 +606,8 @@ describe('PlayingStreamsService (compte plein)', () => {
                 container: 'ts',
                 audioCodecs: [],
                 videoCodecs: [],
-                httpStatus,
+                ...(httpStatus === undefined ? {} : { httpStatus }),
+                ...extra,
             });
 
         failed(407);
@@ -615,6 +620,33 @@ describe('PlayingStreamsService (compte plein)', () => {
         expect(streams.answeredWithin(60_000, Date.now())).toEqual([
             'http://x/live/u/p/2.ts',
         ]);
+
+        // DEFAUT-CHAINE-MUETTE-SANS-RELEVE: a stream that sent nothing until
+        // its engine gave up — neither an answer nor a refusal.
+        const late = (engine: 'hls' | 'mpegTs') =>
+            ({
+                [engine]: { failure: 'timeout', stage: 'loader' },
+            }) as unknown as Partial<PlaybackDiagnostic>;
+        for (const engine of ['hls', 'mpegTs'] as const) {
+            url.set(`http://x/live/u/p/${engine}`);
+            failed(undefined, { [engine]: { failure: 'network' } });
+            note();
+            expect(streams.silences.at(url())).toBeUndefined();
+            failed(undefined, late(engine));
+            note();
+            expect(streams.silences.at(url())).toBeGreaterThan(0);
+            expect(streams.answeredAt(url())).toBeUndefined();
+        }
+        // Only the last one: it is read as the failure is told.
+        expect(streams.silences.at('http://x/live/u/p/hls')).toBeUndefined();
+        // Refused, or cut once its picture came: not silent.
+        url.set('http://x/live/u/p/9.ts');
+        failed(407, late('mpegTs'));
+        note();
+        started = true;
+        failed(undefined, late('mpegTs'));
+        note();
+        expect(streams.silences.at(url())).toBeUndefined();
     });
 });
 

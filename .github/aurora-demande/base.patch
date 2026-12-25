@@ -1,5 +1,5 @@
 diff --git a/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts
-index 771a825a1..110fea872 100644
+index bd22b8870..110fea872 100644
 --- a/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts
 +++ b/apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts
 @@ -1,4 +1,4 @@
@@ -44,7 +44,7 @@ index 771a825a1..110fea872 100644
  test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MORTES-WARN)', () => {
      test('tries each version once, then says it; a second click never asks the dead twin again', async ({
          dataDir,
-@@ -114,90 +96,3 @@ test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MO
+@@ -114,105 +96,3 @@ test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MO
          }
      });
  });
@@ -115,6 +115,21 @@ index 771a825a1..110fea872 100644
 -                    .toEqual([]);
 -                await page.keyboard.press('Alt+ArrowLeft');
 -            }
+-
+-            // A second click: straight to the version that played, the silent
+-            // one is not asked again.
+-            const before = await streamsAsked(request, 'muettes');
+-            await expect(tile(page, 'ARTE').first()).toBeVisible({
+-                timeout: 30_000,
+-            });
+-            await tile(page, 'ARTE').first().click();
+-            await expectLiveFormatPlaying(page, 'html5');
+-            const again = (await streamsAsked(request, 'muettes')).slice(
+-                before.length
+-            );
+-            expect(again).toContain(10007);
+-            expect(again).not.toContain(10006);
+-            await page.keyboard.press('Alt+ArrowLeft');
 -
 -            // Nothing to try instead: the player says so, later.
 -            await expect(tile(page, 'CANAL+').first()).toBeVisible({
