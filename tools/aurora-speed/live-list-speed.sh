@@ -76,7 +76,7 @@ essay() {
 verdict() {
     [ "$2" = 0 ] || return 1
     grep -q '"verdict": "machine chargée"' "$1" && return 3
-    grep -q '"verdict": "Hugo joue"' "$1" && { echo "Hugo a joué pendant la mesure : jetée"; return 6; }
+    grep -q '"verdict": "Hugo joue"' "$1" && { echo "Hugo a joué pendant la mesure, ou personne ne pouvait le dire : jetée"; return 6; }
     return 0
 }
 # The last line told is a « verdict : » one, whatever is measured: the alert after a new exe reads that line alone
