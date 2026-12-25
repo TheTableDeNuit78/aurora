@@ -641,6 +641,7 @@ function gesteDansLaListe({
         };
         const attente = egal ? 2000 : 8000;
         let dernier = 0;
+        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
@@ -652,10 +653,9 @@ function gesteDansLaListe({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            if (e && vis(e)) {
-                dernier = ms();
-                r.changements++;
-            }
+            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+            if (e && r.contenu !== null) bouges.push([e, ms()]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -675,6 +675,12 @@ function gesteDansLaListe({
         if (retrouve) r.place = null;
         const tour = () => {
             const t = ms();
+            for (const [e, quand] of bouges.splice(0))
+                if (vis(e)) {
+                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                    dernier = quand + ms() - t;
+                    r.changements++;
+                }
             if (retrouve) {
                 const c = carte(retrouve, quittee.cle);
                 r.ecart =
@@ -689,6 +695,7 @@ function gesteDansLaListe({
             }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
+                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -727,18 +734,20 @@ function gesteDansLaListe({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        guet.observe(document.body, {
-            subtree: true,
-            childList: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: [
-                'aria-pressed',
-                'aria-checked',
-                'aria-expanded',
-                'aria-current',
-            ],
-        });
+        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+        const suivre = () =>
+            guet.observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: [
+                    'aria-pressed',
+                    'aria-checked',
+                    'aria-expanded',
+                    'aria-current',
+                ],
+            });
         document.addEventListener('load', image, true);
         // Le bouton de la souris qui s'enfonce donne le focus à ce qu'il touche, ou l'ôte ; click() seul ne le fait pas. Sans lui la fiche ne
         // prend pas le focus : Échap n'y fait rien (17:07), et la carte quittée n'est pas retrouvée au retour (catalog-return-focus.ts).

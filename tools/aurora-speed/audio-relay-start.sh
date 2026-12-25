@@ -20,7 +20,7 @@ mkdir -p "$OUT"
 # `joue` (window 1, 27 Nov 2026): a game guarded less than 60 s ago, or no two reads in full that say "jeu":false (a full-power note
 # and an incomplete read tell nothing) → he plays.
 . "$HERE/hugo-joue.sh" || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue; then echo "Hugo joue : pas de mesure"; exit 5; fi
+if joue; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
 NAME=result${OPTION#-}
 ELECTRON=$(cygpath -w "$ROOT/node_modules/electron/dist/electron.exe")
 SCRIPT=$(cygpath -w "$HERE/audio-relay-start.cjs")
@@ -32,6 +32,6 @@ powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass \
     -Bureau aurora-audio-relay-$WIN -Dossier "$(cygpath -w "$HERE")" \
     -Ligne "cmd /c \"\"$ELECTRON\" \"$SCRIPT\" \"$JSON\" 3 $OPTION > \"$LOG\" 2>&1\""
 code=$?
-if joue; then echo "Hugo a joué pendant la mesure : jetée"; rm -f "$OUT/$NAME.json"; exit 6; fi
+if joue; then echo "$(joue_dit "a joué") pendant la mesure : jetée"; rm -f "$OUT/$NAME.json"; exit 6; fi
 grep -vE '^\{' "$OUT/$NAME.txt" 2>/dev/null
 exit $code
