@@ -149,8 +149,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
-    /** The phone app hid, or a paused channel was cut: its place may go. */
-    @Output() connectionLetGo = new EventEmitter<void>();
+    /** Hidden on the phone, cut in pause, or silent: its place may go. */
+    @Output() connectionLetGo = new EventEmitter<'silent' | void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
@@ -182,7 +182,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         askPlace: () => this.askPlace(),
         anotherVersion: () => this.anotherVersion()?.() ?? false,
         paused: () => this.getVideoSession().pausedByHand(),
-        onHeld: () => this.connectionLetGo.emit(),
+        onHeld: (why) => this.connectionLetGo.emit(why),
         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */

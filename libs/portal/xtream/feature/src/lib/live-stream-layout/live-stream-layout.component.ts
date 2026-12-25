@@ -1550,12 +1550,16 @@ export class LiveStreamLayoutComponent
     /**
      * No other version starts by itself: under a programme replayed, nor
      * with the PC locked or asleep, its window hidden — it would speak on
-     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
+     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8) —, nor once somebody else
+     * has the account's place: opened without a question, it would cut them
+     * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
      */
     private nothingTakesOver(): boolean {
+        const player = this.inlinePlayer();
         return (
             !!this.panelCatchupProgram() ||
-            !!this.inlinePlayer()?.pausedByAurora()
+            !!player?.pausedByAurora() ||
+            !!player?.accountFull()
         );
     }
 

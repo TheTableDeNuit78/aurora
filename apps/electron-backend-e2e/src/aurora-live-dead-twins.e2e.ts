@@ -39,11 +39,36 @@ interface SilentAsk {
     readonly heldMs: number | null;
 }
 
-const silentAsked = async (request: APIRequestContext, id: number) => {
-    const response = await request.get(`${xtreamMockServer}/silent-live/asked`);
-    const { asked } = (await response.json()) as { asked: SilentAsk[] };
-    return asked.filter((ask) => ask.id === id);
-};
+/**
+ * The silent channel kept the player waiting for `never`, and holds none of
+ * the account's places any more. Within 3 s: left alone, hls.js lets go of a
+ * silent piece every ten, and asks for the next one.
+ */
+const expectLetGo = (
+    request: APIRequestContext,
+    id: number,
+    never: SilentAsk['what']
+) =>
+    expect
+        .poll(
+            async () => {
+                const response = await request.get(
+                    `${xtreamMockServer}/silent-live/asked`
+                );
+                const { asked } = (await response.json()) as {
+                    asked: SilentAsk[];
+                };
+                const own = asked.filter((ask) => ask.id === id);
+                return {
+                    waited: own.some(
+                        (ask) => ask.what === never && ask.heldMs !== 0
+                    ),
+                    open: own.filter((ask) => ask.heldMs === null),
+                };
+            },
+            { message: `${id} let go of`, timeout: 3_000 }
+        )
+        .toEqual({ waited: true, open: [] });
 
 test.describe('Aurora: a channel whose versions all send nothing (3R-JUMELLES-MORTES-WARN)', () => {
     test('tries each version once, then says it; a second click never asks the dead twin again', async ({
@@ -144,11 +169,11 @@ test.describe('Aurora: a channel that keeps the player waiting (DEFAUT-CHAINE-MU
             await waitForXtreamWorkspaceReady(page);
             await page.getByTestId('bar-tab-live').click();
 
-            for (const [word, silent, other] of [
-                ['TF1', 10000, 10001],
-                ['FRANCE 2', 10002, 10003],
-                ['M6', 10004, 10005],
-                ['ARTE', 10006, 10007],
+            for (const [word, silent, never, other] of [
+                ['TF1', 10000, 'segment', 10001],
+                ['FRANCE 2', 10002, 'segment', 10003],
+                ['M6', 10004, 'playlist', 10005],
+                ['ARTE', 10006, 'stream', 10007],
             ] as const) {
                 await expect(tile(page, word).first()).toBeVisible({
                     timeout: 60_000,
@@ -171,14 +196,8 @@ test.describe('Aurora: a channel that keeps the player waiting (DEFAUT-CHAINE-MU
                 expect(seconds, `${word} gave way`).toBeGreaterThan(11.5);
                 expect(seconds, `${word} gave way`).toBeLessThan(20);
                 await expectLiveFormatPlaying(page, 'html5');
-                // The silent one let go of the account's place.
-                await expect
-                    .poll(async () =>
-                        (await silentAsked(request, silent)).filter(
-                            (ask) => ask.heldMs === null
-                        )
-                    )
-                    .toEqual([]);
+                await expect(failure, `${word} said to fail`).toHaveCount(0);
+                await expectLetGo(request, silent, never);
                 await page.keyboard.press('Alt+ArrowLeft');
             }
 
@@ -207,6 +226,8 @@ test.describe('Aurora: a channel that keeps the player waiting (DEFAUT-CHAINE-MU
             const seconds = (Date.now() - clicked) / 1000;
             expect(seconds, 'CANAL+ said to fail').toBeGreaterThan(24.5);
             expect(seconds, 'CANAL+ said to fail').toBeLessThan(33);
+            // No other engine comes here to close its connection.
+            await expectLetGo(request, 10008, 'segment');
             await page.mouse.move(0, 0);
             await page.screenshot({
                 path: testInfo.outputPath('direct-chaine-muette.png'),

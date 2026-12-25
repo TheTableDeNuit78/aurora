@@ -1,4 +1,5 @@
-import { LIVE_STREAM_ID_BASE } from './generators/live.generator.js';
+// Data alone: the scenario table reads it, and a generator imported here would
+// bring `faker`, which jest cannot load, to every spec that reads the table.
 import type { ScenarioConfig } from './scenarios.js';
 
 /**
@@ -56,14 +57,6 @@ export const SILENT_VERSION_CHANNELS: readonly {
         silent: 'segment',
     },
 ];
-
-/** What the channel `streamId` never sends; null when it plays. */
-export function silentStepOf(streamId: string): SilentStep | null {
-    return /^\d+$/u.test(streamId)
-        ? (SILENT_VERSION_CHANNELS[Number(streamId) - LIVE_STREAM_ID_BASE]
-              ?.silent ?? null)
-        : null;
-}
 
 /** The account that sends them. */
 export const SILENT_SCENARIOS: Record<string, ScenarioConfig> = {

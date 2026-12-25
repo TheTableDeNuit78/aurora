@@ -1,9 +1,9 @@
 import Hls, {
     type ErrorData,
     type Fragment,
+    type FragLoadedData,
     type FragLoadingData,
 } from 'hls.js';
-import mpegts from 'mpegts.js';
 
 /**
  * DEFAUT-CHAINE-MUETTE-SANS-RELEVE (Hugo, 25 Dec 2026): a channel whose server
@@ -15,115 +15,128 @@ import mpegts from 'mpegts.js';
  * With another version to try: the slowest list of his provider took 7.7 s, its
  * living channels start within 2 to 6.5 s.
  */
-export const SILENT_WITH_ANOTHER_S = 12;
-/** Without one, leaving gains nothing: the patience of C361 A. */
-export const SILENT_ALONE_S = 25;
+export const SILENT_SOON_S = 12;
+/**
+ * Without one, leaving gains nothing: the patience of C361 A. Longer too than
+ * any piece of his channels (8 to 17 s), after which the next one is due.
+ */
+export const SILENT_S = 25;
+
+/** `HTMLMediaElement.HAVE_FUTURE_DATA`: below it, nothing more to show. */
+const HAVE_FUTURE_DATA = 3;
 
 export interface SilentStreamOptions {
-    /** The element in pause waits for nothing: that does not count. */
-    readonly paused: () => boolean;
-    /** Another version may follow; asked from {@link SILENT_WITH_ANOTHER_S}. */
-    readonly another: () => boolean;
-    /** Nothing came for too long; said once. */
+    readonly video: HTMLVideoElement;
+    /**
+     * What has come so far, whatever the unit. It may fall back (a piece asked
+     * again): only a rise is a sign of life.
+     */
+    readonly received: () => number;
+    /**
+     * {@link SILENT_SOON_S} without a picture are enough: another version may
+     * follow, or it played and starts again. Asked from then on only.
+     */
+    readonly soon: () => boolean;
+    /** Nothing came for too long; again after as long, until `stop`. */
     readonly silent: () => void;
 }
 
 /**
- * What an engine has received, whatever the unit. It may fall back to zero (a
- * piece asked again): only a rise is a sign of life.
- */
-export interface StreamReceived {
-    readonly amount: () => number;
-    readonly stop: () => void;
-}
-
-/**
- * Watches a channel that opens, until its first picture. It counts its own
- * ticks, never the clock: a computer asleep has not waited.
+ * Watches a live channel from its opening to its end. What it holds ahead is
+ * shown first: a picture that moves is never cut, however silent its server
+ * (DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: one that played, then received
+ * nothing any more, stayed frozen for ever, without a word).
+ *
+ * It counts its own ticks, never the clock: a computer asleep has not waited.
  */
 export class SilentStream {
-    private seconds = 0;
+    /** Seconds since something came. */
+    private quiet = 0;
+    /** The last of them, without a picture to show. */
+    private starved = 0;
     private amount = 0;
-    private over = false;
     private readonly timer: ReturnType<typeof setInterval>;
 
-    constructor(
-        private readonly received: StreamReceived,
-        private readonly options: SilentStreamOptions
-    ) {
+    constructor(private readonly options: SilentStreamOptions) {
         this.timer = setInterval(() => this.tick(), 1_000);
     }
 
-    /** Once: mpegts.js throws when a destroyed engine is let go of. */
+    /** For how long nothing has come. */
+    get quietMs(): number {
+        return this.quiet * 1_000;
+    }
+
     stop(): void {
-        if (this.over) return;
-        this.over = true;
         clearInterval(this.timer);
-        this.received.stop();
     }
 
     private tick(): void {
+        const { video, received, soon, silent } = this.options;
         const before = this.amount;
-        this.amount = this.received.amount();
-        if (this.amount > before || this.options.paused()) {
-            this.seconds = 0;
+        this.amount = received();
+        // In pause, it waits for nothing.
+        if (this.amount > before || video.paused) {
+            this.quiet = this.starved = 0;
             return;
         }
-        this.seconds += 1;
-        if (this.seconds < SILENT_WITH_ANOTHER_S) return;
-        if (this.seconds < SILENT_ALONE_S && !this.options.another()) return;
-        this.stop();
-        this.options.silent();
+        this.quiet += 1;
+        this.starved =
+            video.readyState < HAVE_FUTURE_DATA ? this.starved + 1 : 0;
+        if (!this.starved) return;
+        if (this.quiet < SILENT_S && (this.starved < SILENT_SOON_S || !soon()))
+            return;
+        silent();
+        this.quiet = this.starved = 0;
     }
 }
 
 /**
  * The bytes of the pieces as they come, and each answer: the channel's lists,
- * never their readings again (they move on while the pieces stay silent), and
- * a refusal, whose tries are hls.js's to count.
+ * and a refusal, whose tries are hls.js's to count.
+ *
+ * A list read again is one only while no piece is awaited. It moves on while
+ * the pieces stay silent; but when it names nothing new, the channel is late:
+ * loaded again, it would show its last seconds once more.
  */
-export function hlsReceived(hls: Hls): StreamReceived {
-    const pieces = new Set<Fragment>();
-    let answers = 0;
-    const parsed = (): void => {
-        answers += 1;
+export function hlsReceived(hls: Hls): () => number {
+    /** One piece of the picture at a time, one of the sound. */
+    const awaited = new Map<string, Fragment>();
+    let received = 0;
+    let listed = false;
+    let started = false;
+    /** Its bytes kept, the piece let go of: hours of them would add up. */
+    const over = (type: string): void => {
+        received += awaited.get(type)?.stats.loaded ?? 0;
+        awaited.delete(type);
     };
-    const listed = (): void => {
-        hls.off(Hls.Events.LEVEL_UPDATED, listed);
-        answers += 1;
-    };
-    const asked = (_event: string, { frag }: FragLoadingData): void => {
-        pieces.add(frag);
-    };
-    const refused = (_event: string, { response }: ErrorData): void => {
-        if (response?.code) answers += 1;
-    };
-    hls.on(Hls.Events.MANIFEST_PARSED, parsed);
-    hls.on(Hls.Events.LEVEL_UPDATED, listed);
-    hls.on(Hls.Events.FRAG_LOADING, asked);
-    hls.on(Hls.Events.ERROR, refused);
-    return {
-        // hls.js hands a piece new counters at each try: read from the piece.
-        amount: () =>
-            [...pieces].reduce((sum, { stats }) => sum + stats.loaded, answers),
-        stop: () => {
-            hls.off(Hls.Events.MANIFEST_PARSED, parsed);
-            hls.off(Hls.Events.LEVEL_UPDATED, listed);
-            hls.off(Hls.Events.FRAG_LOADING, asked);
-            hls.off(Hls.Events.ERROR, refused);
-        },
-    };
-}
-
-/** mpegts.js tells its speed every 600 ms, 0 once nothing comes any more. */
-export function mpegTsReceived(engine: mpegts.Player): StreamReceived {
-    let amount = 0;
-    const told = ({ speed }: { speed?: number }): void => {
-        amount += speed ?? 0;
-    };
-    engine.on(mpegts.Events.STATISTICS_INFO, told);
-    return {
-        amount: () => amount,
-        stop: () => engine.off(mpegts.Events.STATISTICS_INFO, told),
-    };
+    hls.on(Hls.Events.MANIFEST_LOADING, () => {
+        [...awaited.keys()].forEach(over);
+        // Loaded again, it has all its time again.
+        if (received) received += 1;
+        listed = started = false;
+    });
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        received += 1;
+    });
+    hls.on(Hls.Events.LEVEL_UPDATED, () => {
+        if (!listed || (started && !awaited.size)) received += 1;
+        listed = true;
+    });
+    hls.on(Hls.Events.FRAG_LOADING, (_event, { frag }: FragLoadingData) => {
+        over(frag.type);
+        awaited.set(frag.type, frag);
+    });
+    hls.on(Hls.Events.FRAG_LOADED, (_event, { frag }: FragLoadedData) => {
+        over(frag.type);
+        started = true;
+    });
+    hls.on(Hls.Events.ERROR, (_event, { response }: ErrorData) => {
+        if (response?.code) received += 1;
+    });
+    // hls.js hands a piece new counters at each try: read from the piece.
+    return () =>
+        [...awaited.values()].reduce(
+            (sum, { stats }) => sum + stats.loaded,
+            received
+        );
 }

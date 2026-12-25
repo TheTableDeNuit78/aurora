@@ -108,6 +108,7 @@ export class StubWebPlayerViewComponent {
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
     readonly pausedByAurora = jest.fn(() => false);
+    readonly accountFull = jest.fn(() => false);
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

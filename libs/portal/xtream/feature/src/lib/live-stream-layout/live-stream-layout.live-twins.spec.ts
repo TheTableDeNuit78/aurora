@@ -212,6 +212,9 @@ describe('Direct hands a stopped channel to its twin', () => {
         player.pausedByAurora.mockReturnValue(true);
         expect(follows?.()).toBe(false);
         player.pausedByAurora.mockReturnValue(false);
+        player.accountFull.mockReturnValue(true);
+        expect(follows?.()).toBe(false);
+        player.accountFull.mockReturnValue(false);
         component['panelCatchupProgram'].set({
             title: 'Journal',
         } as EpgProgram);

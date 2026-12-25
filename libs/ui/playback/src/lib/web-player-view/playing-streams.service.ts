@@ -398,11 +398,14 @@ export class PlayingStreamsService {
      * still shows. It holds no place any more — the next start asks for one —,
      * and its stop counts from now as any other. {@link placeBack}: the player
      * opens it again.
+     *
+     * `silent`: the channel sent nothing any more, and its engine opens it
+     * again; its last such stop only is kept ({@link LastSilence.add}).
      */
-    letGo(url: string, nowMs: number = Date.now()): void {
+    letGo(url: string, nowMs: number = Date.now(), silent = false): void {
         this.markPlace(url, (id) => {
             if (!this.holdsPlace(id)) return;
-            this.stopped.push({ url, at: nowMs });
+            this.stopped = this.silences.add(this.stopped, url, nowMs, silent);
             this.lostIds.add(id);
         });
     }

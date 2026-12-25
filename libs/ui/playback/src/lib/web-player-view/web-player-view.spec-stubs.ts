@@ -51,8 +51,8 @@ export class StubHtmlVideoPlayerComponent {
     readonly playbackIssue = output<PlaybackDiagnostic | null>();
     readonly playbackStarted = output<void>();
     readonly playbackReconnecting = output<void>();
-    /** APK-MOBILE.md, 3.19: the phone app, hidden, closed the channel. */
-    readonly connectionLetGo = output<void>();
+    /** The phone app, hidden, closed the channel (3.19); or it is silent. */
+    readonly connectionLetGo = output<'silent' | void>();
     readonly playbackEnded = output<void>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();

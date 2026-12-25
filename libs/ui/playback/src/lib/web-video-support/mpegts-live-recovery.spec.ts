@@ -157,14 +157,19 @@ async function settle(): Promise<void> {
 describe('MpegTsLiveRecovery', () => {
     function setup(isLive = true, askPlace?: AskPlaceBeforeRestart) {
         const timers: Array<{ callback: () => void; delayMs: number }> = [];
-        const restart = jest.fn();
-        const onReconnecting = jest.fn();
         let now = 0;
         let secondsPlayed = 0;
+        let quietMs = 0;
+        const restart = jest.fn(() => {
+            // One watch per engine: the new one has not been silent yet.
+            quietMs = 0;
+        });
+        const onReconnecting = jest.fn();
         const recovery = new MpegTsLiveRecovery({
             isLive: () => isLive,
             restart,
             secondsPlayed: () => secondsPlayed,
+            quietMs: () => quietMs,
             onReconnecting,
             askPlace,
             now: () => now,
@@ -189,6 +194,11 @@ describe('MpegTsLiveRecovery', () => {
             runTimers,
             advance: (ms: number) => (now += ms),
             play: (seconds: number) => (secondsPlayed = seconds),
+            /** Its connection stays open, and nothing comes. */
+            staysSilent: (ms: number) => {
+                now += ms;
+                quietMs = ms;
+            },
         };
     }
 
@@ -248,41 +258,71 @@ describe('MpegTsLiveRecovery', () => {
         ).toBe(false);
     });
 
-    it('counts tries from zero again once the stream held ten seconds', () => {
-        const { recovery, runTimers, timers, advance } = setup();
-        recovery.markPlaying();
-        for (let i = 0; i < 5; i++) {
-            recovery.handleError(
-                'NetworkError',
-                'UnrecoverableEarlyEof',
-                cutInfo
-            );
-            runTimers();
+    it.each([
+        ['was cut', 0],
+        // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE.
+        ['sent nothing more', 12_000],
+    ])(
+        'counts tries from zero again once the stream held ten seconds, then %s',
+        (_what, silence) => {
+            const { recovery, runTimers, timers, advance, staysSilent } =
+                setup();
             recovery.markPlaying();
+            for (let i = 0; i < 5; i++) {
+                recovery.handleError(
+                    'NetworkError',
+                    'UnrecoverableEarlyEof',
+                    cutInfo
+                );
+                runTimers();
+                recovery.markPlaying();
+            }
+            advance(MPEGTS_STABLE_PLAYBACK_MS);
+            staysSilent(silence);
+            expect(
+                recovery.handleError(
+                    'NetworkError',
+                    'UnrecoverableEarlyEof',
+                    cutInfo
+                )
+            ).toBe(true);
+            expect(timers[0].delayMs).toBe(hlsReloadDelayMs(1, false));
         }
-        advance(MPEGTS_STABLE_PLAYBACK_MS);
-        expect(
-            recovery.handleError(
-                'NetworkError',
-                'UnrecoverableEarlyEof',
-                cutInfo
-            )
-        ).toBe(true);
-        expect(timers[0].delayMs).toBe(hlsReloadDelayMs(1, false));
-    });
+    );
 
-    it('keeps counting a stream that comes back only for a moment, then gives up', () => {
-        const { recovery, restart, runTimers, timers, advance } = setup();
+    it.each([
+        // A short « unavailable » clip: it plays a moment, then ends.
+        [
+            'a stream that comes back only for a moment',
+            2_000,
+            0,
+            (recovery: MpegTsLiveRecovery) => recovery.handleEnd(),
+        ],
+        // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: its silence is not
+        // time it held.
+        [
+            'one that sends a little, then nothing',
+            MPEGTS_STABLE_PLAYBACK_MS - 1,
+            12_000,
+            (recovery: MpegTsLiveRecovery) =>
+                recovery.handleError('NetworkError', 'ConnectingTimeout', {
+                    code: -1,
+                    msg: 'Nothing received',
+                }),
+        ],
+    ])('keeps counting %s, then gives up', (_what, sent, silence, lost) => {
+        const { recovery, restart, runTimers, timers, advance, staysSilent } =
+            setup();
         recovery.markPlaying();
         const delays: number[] = [];
         for (let i = 0; i < LIVE_MAX_NETWORK_ATTEMPTS; i++) {
-            // A short « unavailable » clip: it plays a moment, then ends.
-            expect(recovery.handleEnd()).toBe(true);
+            expect(lost(recovery)).toBe(true);
             delays.push(timers[0].delayMs);
             advance(timers[0].delayMs);
             runTimers();
             recovery.markPlaying();
-            advance(2_000);
+            advance(sent);
+            staysSilent(silence);
         }
         expect(restart).toHaveBeenCalledTimes(LIVE_MAX_NETWORK_ATTEMPTS);
         expect(delays.slice(0, 3)).toEqual([
@@ -290,7 +330,7 @@ describe('MpegTsLiveRecovery', () => {
             hlsReloadDelayMs(2, false),
             hlsReloadDelayMs(3, false),
         ]);
-        expect(recovery.handleEnd()).toBe(false);
+        expect(lost(recovery)).toBe(false);
     });
 
     it('takes a second event in charge while a restart waits, without a second timer', () => {

@@ -16,6 +16,7 @@ import {
     PC_STOPS_SEND_MS,
     PlayingStreamsService,
 } from './playing-streams.service';
+import { STOPPED_STREAMS_KEY } from './stopped-streams-storage';
 
 // C319 b: the service keeps its stops on disk; each test starts and ends
 // with an empty store, or one would read another's stops.
@@ -462,6 +463,50 @@ describe('PlayingStreamsService (compte plein)', () => {
             channel,
             channel,
         ]);
+    });
+
+    // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: closed and opened again at
+    // each silence, a channel counts as one stop, not one per try.
+    it('keeps the last stop only of a channel closed at each silence, and every other stop', () => {
+        jest.useFakeTimers({ now: 100_000 });
+        try {
+            const streams = TestBed.inject(PlayingStreamsService);
+            const channel = 'http://x/live/u/p/3.ts';
+            const other = 'http://x/live/u/p/4.ts';
+            const silence = (url: string, at: number) => {
+                streams.letGo(url, at, true);
+                streams.placeBack(url);
+            };
+            // Closed by him, then by the phone hidden, both before.
+            streams.begin(channel, () => 10_000)();
+            streams.begin(channel);
+            streams.begin(other);
+            streams.letGo(channel, 20_000);
+            streams.placeBack(channel);
+
+            silence(channel, 30_000);
+            silence(other, 40_000);
+            silence(channel, 50_000);
+            streams.letGo(channel, 70_000, true);
+            const kept = [
+                { url: channel, at: 10_000 },
+                { url: channel, at: 20_000 },
+                { url: other, at: 40_000 },
+                { url: channel, at: 70_000 },
+            ];
+            // What the checks take off, what the PC tells its server…
+            expect(streams.stoppedWithin(600_000, 100_000)).toEqual(
+                kept.map(({ url }) => url)
+            );
+            expect(streams.stopsWithin(600_000, 100_000)).toEqual(kept);
+            // … and what the next run reads: the other one still plays.
+            expect(
+                JSON.parse(localStorage.getItem(STOPPED_STREAMS_KEY) ?? '')
+            ).toEqual([...kept, { url: other, at: 100_000 }]);
+        } finally {
+            TestBed.resetTestingModule();
+            jest.useRealTimers();
+        }
     });
 
     it('notes a refusal at the first request only — a 4xx or 5xx on the address or its own playlist, or no answer at all, nothing shown', () => {
