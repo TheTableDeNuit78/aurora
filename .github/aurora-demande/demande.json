@@ -1,62 +1,45 @@
 {
- "source": "717d11678fa7eef13ecb0027d2f8c50388b2dec6",
+ "source": "c04d7cb0c90b8e39559b08fcaf4c4b47565c843c",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "nouveautes.json"
+  "nouv-bornee.json",
+  "bornee-e2e.json"
  ],
- "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
+ "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-new-titles-page.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/a-blanc-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "a-blanc-rate-1.png",
-    "a-blanc-rate-2.png",
-    "a-blanc-rate-3.png",
-    "a-blanc-rate-4.png",
-    "a-blanc-rate-5.png",
-    "a-blanc-rate-6.png"
-   ]
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "nouv-bornee-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "knows the sizes the sheets give the page and its cards",
+    "dit": "la page ne borne plus sa mise en page (la cause)"
+   },
+   {
+    "id": "nouv-bornee-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+    ],
+    "tombe": "knows the sizes the sheets give the page and its cards",
+    "dit": "la page bornée sans hauteur : elle s’écrase, plus rien à l’écran"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts"
+  ]
  }
 }

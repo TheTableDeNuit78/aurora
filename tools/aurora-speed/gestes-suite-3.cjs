@@ -25,6 +25,7 @@ const EN_ATTENTE = T('settings-unsaved-bar');
 /** Aller à une page des Réglages, sans la mesurer (son ouverture l'est déjà, suites 1 et 2). */
 const page = (id, repere) => ({
     va: T(`settings-section-${id}`),
+    defiler: true,
     jusqua: repere,
 });
 /** Défaire les choix en attente : la barre du bas est toujours à l'écran (sauf sur Apparence, où c'est l'essai). */
@@ -163,7 +164,7 @@ const SUITE = [
     {
         geste: 'film-garde-ouvrir',
         ligne: 127,
-        sur: `${CARTES} .download-library__artwork-button`,
+        sur: `${CARTES}:not(.download-library__card--row) .download-library__artwork-button`,
         defiler: true,
         vu: T('offline-file-size'),
     },
@@ -380,27 +381,32 @@ const SUITE = [
     },
 
     // EN DERNIER : démarré, le serveur recopie les comptes en fond. Jamais partagé sur le réseau : sans adresse, il n'écoute que ce PC
-    // (hosted-server.service.ts, start) ; « :not(:has(…)) » refuse le départ si le partage est coché.
-    page('server', T('hosted-server-start')),
+    // (hosted-server.service.ts, start) ; « :not(:has(…)) » refuse le départ si le partage est coché. « neuf » : jamais joués justes, et la page est
+    // vide dans une app sans les fichiers du serveur (hosted-server-status.ts) — ratés, ils se disent sans jeter le passage des autres.
+    { ...page('server', T('hosted-server-start')), neuf: true },
     {
         geste: 'serveur-partager',
+        neuf: true,
         ligne: 152,
         sur: `${T('hosted-server-share-lan')} input:not(:checked)`,
         defiler: true,
         compte: '.hosted-warning',
     },
     {
+        neuf: true,
         va: `${T('hosted-server-share-lan')} input:checked`,
         jusqua: T('hosted-server-start'),
     },
     {
         geste: 'serveur-demarrer',
+        neuf: true,
         ligne: 152,
         sur: `.hosted-controls:not(:has(.hosted-warning)) ${T('hosted-server-start')}`,
         vu: T('hosted-server-stop'),
     },
     {
         geste: 'serveur-arreter',
+        neuf: true,
         ligne: 152,
         sur: T('hosted-server-stop'),
         vu: T('hosted-server-start'),

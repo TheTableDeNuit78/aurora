@@ -1,10 +1,14 @@
 // 3R-NOUVEAUTES-ECRAN: the mock-up Hugo validated (5 Dec 2026 at 20:59),
 // `notes/fenetre-5-3r/nouveautes-ecran/nouveautes.html` — its sizes, its
 // chips' gradient, its empty page; the posters are Films' own.
+// `contain`: as tall as its window whatever it holds, so a card the wheel
+// shows or skips lays this page out, never the whole app
+// (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
 :host {
     display: block;
     height: 100%;
     overflow-y: auto;
+    contain: strict;
 }
 
 .new-titles {

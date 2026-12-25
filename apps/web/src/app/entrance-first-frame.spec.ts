@@ -1,5 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
+import { encapsulateStyle } from '@angular/compiler';
 
 /*
  * What enters after a click shows in its first frame (Hugo, 22 Dec 2026 at
@@ -26,7 +28,6 @@ const FRAME_MS = 16;
 /** Late or slow on purpose: none of them answers a click. */
 const ON_PURPOSE: Record<string, string> = {
     'poster-letters': 'the letters wait 300 ms for the poster they stand for',
-    'grid-poster-letters': 'the same, on the cards',
     'hero-second-in-a': 'the second film comes by itself, half a turn later',
     'hero-second-in-b': 'the same, every other film',
     'hero-second-image-in': 'its picture comes by itself, once decoded',
@@ -397,4 +398,132 @@ describe('what blurs the page behind it', () => {
         // It did read them, and no exception outlives its blur.
         expect([...met].sort()).toEqual(Object.keys(MAY_BLUR).sort());
     });
+});
+
+/*
+ * The mouse stays where it is over a list on the move: each card that passed
+ * under it lifted its poster, then put it back, over 220 ms, the wide shadow
+ * painted at every image — at the wheel, Films lost 195 ms for 1,000 px on
+ * cards already seen, 35 without the motions. The box that scrolls wears
+ * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once.
+ */
+describe('what the mouse lights on a card', () => {
+    const GRID = 'libs/portal/shared/ui/src/lib/components/grid-list/';
+    const CARD = 'libs/portal/shared/ui/src/lib/components/content-card/';
+    const ROWS = 'libs/workspace/dashboard/feature/src/lib/rails/';
+    /** Each card's sheets, in the order its component loads them. */
+    const CARDS: Record<string, readonly string[]> = {
+        'Films, Series, Direct': [
+            `${GRID}grid-list.component.scss`,
+            `${GRID}grid-list-aurora.scss`,
+            `${GRID}grid-list-tiles.scss`,
+            `${GRID}grid-list-rows.scss`,
+        ],
+        'Favourites, search': [
+            `${CARD}content-card.component.scss`,
+            `${CARD}content-card-aurora.scss`,
+        ],
+        'the home page': [
+            `${ROWS}dashboard-rail.component.scss`,
+            `${ROWS}dashboard-rail-star.scss`,
+        ],
+    };
+    /**
+     * What comes on a card by itself. Each poster that faded in had a layer of
+     * its own, and the list was laid out in layers again at both ends of the
+     * fade: Films' first way down cost a seventh more for it
+     * (5-MOLETTE-AFFICHES-SANS-FONDU-EN-ROUTE-F8).
+     */
+    const COMES: Record<string, readonly string[]> = {
+        'Films, Series, Direct': ['stream-icon', 'grid-poster-initials'],
+    };
+    /** A row of the home page slides in its card's own sheet, too. */
+    const SLIDES = 'the home page';
+    const HOVERED =
+        /(?:mat-card|\.content-card|\.rail__(?:card|viewport))[^ ]*:hover/;
+
+    const { compile } = createRequire(
+        resolve(root, 'node_modules/@angular/build/package.json')
+    )('sass') as {
+        compile(
+            path: string,
+            options: { loadPaths: string[]; quietDeps: boolean }
+        ): { css: string };
+    };
+    /** Every selector of a card and what it declares, as the app gets them. */
+    const rulesOf = (sheets: readonly string[]) =>
+        sheets
+            .flatMap((sheet) => [
+                ...encapsulateStyle(
+                    compile(join(root, sheet), {
+                        loadPaths: [root, join(root, 'node_modules')],
+                        quietDeps: true,
+                    }).css,
+                    'c0'
+                ).matchAll(/([^{}]+)\{([^{}]*)\}/g),
+            ])
+            .flatMap(([, selectors, body], at) =>
+                eachOf(selectors).map((selector) => ({ selector, body, at }))
+            );
+    /** The part a selector is for: its tag, else its class, unmodified. */
+    const partOf = (selector: string): string => {
+        const last = selector.split(' ').pop() ?? '';
+        const [, name] =
+            /^\.?([\w-]+?)(?:--[\w-]+)?(?=[.:[]|$)/.exec(last) ?? [];
+        return `${name}${/::[\w-]+$/.exec(last)?.[0] ?? ''}`;
+    };
+    /** How much a selector weighs: its classes, then its tags. */
+    const weightOf = (selector: string): number => {
+        const count = (what: RegExp) => (selector.match(what) ?? []).length;
+        return (
+            1000 * count(/\.[\w-]+|\[[^\]]+\]|(?<!:):(?!not|is|has|:)[\w-]+/g) +
+            count(/(?<=^|[\s>(])[a-z][\w-]*|::[\w-]+/g)
+        );
+    };
+
+    it.each(Object.entries(CARDS))(
+        'lights at once while its list scrolls: %s',
+        (page, sheets) => {
+            const rules = rulesOf(sheets);
+            const lit = new Set([
+                ...(COMES[page] ?? []),
+                ...rules
+                    .filter(({ selector }) => HOVERED.test(selector))
+                    .map(({ selector }) => partOf(selector)),
+            ]);
+            const moves = rules.filter(
+                ({ selector, body }) =>
+                    lit.has(partOf(selector)) &&
+                    /(?<![\w-])transition:(?!\s*none)/.test(body)
+            );
+            const stops = rules.filter(
+                ({ selector, body }) =>
+                    selector.includes('.is-scrolling') &&
+                    /(?<![\w-])transition:\s*none/.test(body)
+            );
+            // The box around the card's component; the row inside it.
+            const boxes = ['.is-scrolling '];
+            if (page === SLIDES) boxes.push('.is-scrolling[_ngcontent-c0] ');
+            const still = ({ selector, at }: (typeof rules)[number]) =>
+                boxes.every((box) =>
+                    stops.some((stop) => {
+                        const more =
+                            weightOf(stop.selector) - weightOf(selector);
+                        return (
+                            stop.selector.startsWith(box) &&
+                            partOf(stop.selector) === partOf(selector) &&
+                            (more > 0 || (more === 0 && stop.at > at))
+                        );
+                    })
+                );
+
+            expect(
+                moves
+                    .filter((move) => !still(move))
+                    .map(({ selector }) => selector)
+            ).toEqual([]);
+            // It did read them.
+            expect(moves.length).toBeGreaterThan(3);
+        }
+    );
 });

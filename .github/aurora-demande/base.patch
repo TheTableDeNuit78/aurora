@@ -1,0 +1,35 @@
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
+index 50249b5a..ae9f6652 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.scss
+@@ -1,14 +1,10 @@
+ // 3R-NOUVEAUTES-ECRAN: the mock-up Hugo validated (5 Dec 2026 at 20:59),
+ // `notes/fenetre-5-3r/nouveautes-ecran/nouveautes.html` — its sizes, its
+ // chips' gradient, its empty page; the posters are Films' own.
+-// `contain`: as tall as its window whatever it holds, so a card the wheel
+-// shows or skips lays this page out, never the whole app
+-// (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
+ :host {
+     display: block;
+     height: 100%;
+     overflow-y: auto;
+-    contain: strict;
+ }
+ 
+ .new-titles {
+diff --git a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+index 593b78ac..a3c9c9f2 100644
+--- a/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts
+@@ -938,11 +938,6 @@ describe('XtreamNewTitlesPageComponent (3R-NOUVEAUTES-ECRAN)', () => {
+             const phone = sheet(`${grid}/grid-list-phone.scss`);
+             const sizes = NEW_TITLES_SIZES;
+ 
+-            // Its own height, never its cards': the wheel lays out this page
+-            // alone (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3).
+-            expect(page).toContain(
+-                ':host { display: block; height: 100%; overflow-y: auto; contain: strict; }'
+-            );
+             expect(page).toContain('.new-titles { padding: 20px 40px 40px;');
+             expect(page).toContain('h1 { margin: 0; font-size: 28px;');
+             expect(page).toContain('margin: 24px 0 13px;');
