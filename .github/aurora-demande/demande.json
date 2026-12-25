@@ -1,8 +1,8 @@
 {
- "source": "e0b88915b7be5e4ba38d0a14df9af5f99e9b9ae3",
+ "source": "d1b9f093a83591b14144dfed13aba053eb7f2098",
  "lots": [
   "commit",
-  "tele.json"
+  "inconnu.json"
  ],
  "base": "403eee62d46f9fc8f1558a45b4a399eb6d264f60",
  "copie": null,
@@ -10,65 +10,45 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results.groups.spec.ts"
+   "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
   ],
   "fausses": [
    {
-    "id": "tele-pause-apres-les-titres",
+    "id": "inconnu-inconnu-400",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
     ],
-    "tombe": "says its channel and its hour under everything once the typing pauses",
+    "tombe": "asks a silent server again, twice at most, and keeps the first answer",
     "dit": ""
    },
    {
-    "id": "tele-pause-lue-a-la-reponse",
+    "id": "inconnu-trois-reponses-d-abord",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
     ],
-    "tombe": "says its channel and its hour under everything once the typing pauses",
+    "tombe": "waits three times the usual silence of that server, 150 ms at least",
     "dit": ""
    },
    {
-    "id": "tele-lettre-oubliee",
+    "id": "inconnu-la-plus-lente",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
     ],
-    "tombe": "says its channel and its hour under everything once the typing pauses",
+    "tombe": "waits three times the usual silence of that server, 150 ms at least",
     "dit": ""
    },
    {
-    "id": "tele-aucune-pause",
+    "id": "inconnu-sans-plafond",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+     "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
     ],
-    "tombe": "says its channel and its hour under everything once the typing pauses",
-    "dit": ""
-   },
-   {
-    "id": "tele-avant-les-titres",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "says its channel and its hour under everything once the typing pauses",
-    "dit": ""
-   },
-   {
-    "id": "tele-filtre-oublie",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
-    ],
-    "tombe": "keeps from letter to letter what still holds the term",
+    "tombe": "waits three times the usual silence of that server, 150 ms at least",
     "dit": ""
    }
   ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts",
-   "libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts"
+   "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts",
+   "apps/electron-backend/src/app/util/ask-again-while-silent.ts"
   ]
  }
 }

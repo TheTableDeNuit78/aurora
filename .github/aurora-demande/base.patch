@@ -1,118 +1,92 @@
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
-index 0bd1de43..5d58c99a 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-held-answer.ts
-@@ -5,12 +5,11 @@ import type { SearchFilters } from '@iptvnator/portal/xtream/data-access';
- export const SEARCH_HOLD_MS = 400;
+diff --git a/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts b/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts
+index 4f443875..fbd96456 100644
+--- a/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts
++++ b/apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts
+@@ -76,11 +76,11 @@ describe('askAgainWhileSilent', () => {
  
- /**
-- * 5-RECHERCHE-TELE-ET-PERSONNE-TARD-F3: the typing pauses this long, from
-- * its last letter, before TMDB is asked for a person and the guide on the PC
-- * for a programme (300 before). Never at each letter: a face would change
-- * under the typing, and the next letter's titles wait for the guide — the
-- * database answers one request at a time, 8 to 14 ms for most names, 104 for
-- * « the ».
-+ * 5-RECHERCHE-TELE-ET-PERSONNE-TARD-F3: the typing pauses this long before
-+ * TMDB is asked for a person and the guide on the PC for a programme (300
-+ * before). Never at each letter: a face would change under the typing, and
-+ * the next letter's titles wait for the guide — the database answers one
-+ * request at a time, 8 to 14 ms for most names, 104 for « the ».
+     it('asks a silent server again, twice at most, and keeps the first answer', async () => {
+         const { sent, outcome } = byHand(newServer());
+-        await jest.advanceTimersByTimeAsync(249);
++        await jest.advanceTimersByTimeAsync(399);
+         expect(sent).toHaveLength(1);
+         await jest.advanceTimersByTimeAsync(1);
+         expect(sent).toHaveLength(2);
+-        await jest.advanceTimersByTimeAsync(250);
++        await jest.advanceTimersByTimeAsync(400);
+         expect(sent).toHaveLength(3);
+         await jest.advanceTimersByTimeAsync(10_000);
+         expect(sent).toHaveLength(3);
+@@ -101,29 +101,6 @@ describe('askAgainWhileSilent', () => {
+         doubled.sent[1].answer(200);
+         await doubled.outcome;
+ 
+-        // Known by one answer already, whatever silence came before it…
+-        const barelyKnown = newServer();
+-        await usuallyAnswersIn(barelyKnown, 1_600, 1);
+-        await usuallyAnswersIn(barelyKnown, 60, 1);
+-        const third = byHand(barelyKnown);
+-        await jest.advanceTimersByTimeAsync(179);
+-        expect(third.sent).toHaveLength(1);
+-        await jest.advanceTimersByTimeAsync(1);
+-        expect(third.sent).toHaveLength(2);
+-        third.sent[1].answer(200);
+-        await third.outcome;
+-
+-        // … but a silence alone tells nothing: the wait of an unknown server.
+-        const silentOnce = newServer();
+-        await usuallyAnswersIn(silentOnce, 1_600, 1);
+-        const second = byHand(silentOnce);
+-        await jest.advanceTimersByTimeAsync(249);
+-        expect(second.sent).toHaveLength(1);
+-        await jest.advanceTimersByTimeAsync(1);
+-        expect(second.sent).toHaveLength(2);
+-        second.sent[1].answer(200);
+-        await second.outcome;
+-
+         // Always slow, never twice for nothing — even past a second.
+         const slow = newServer();
+         await usuallyAnswersIn(slow, 390);
+diff --git a/apps/electron-backend/src/app/util/ask-again-while-silent.ts b/apps/electron-backend/src/app/util/ask-again-while-silent.ts
+index 640559da..5ad2a9b0 100644
+--- a/apps/electron-backend/src/app/util/ask-again-while-silent.ts
++++ b/apps/electron-backend/src/app/util/ask-again-while-silent.ts
+@@ -12,17 +12,11 @@ import type { ValidatedAxiosRequestConfig } from './validated-axios';
+  * The wait has no upper bound: a server that is always slow would otherwise get
+  * every request twice for nothing. An answer that has begun is never doubled
+  * either, however long it takes to arrive.
+- *
+- * The habits start anew at each launch. Until three answers tell them, the
+- * quickest one does — the first also opens the connection, and one may have come
+- * out of a silence — and never past a quarter of a second: at worst a slow server
+- * gets a few of its first sheets asked twice
+- * (5-FICHE-FOURNISSEUR-MUET-PREMIERES-FICHES-F6: 400 ms each time before).
   */
- export const SEARCH_PAUSE_MS = 150;
+ const MOST_REQUESTS = 3;
+ const SILENCES_KEPT = 20;
+ const SILENCES_NEEDED = 3;
+-const UNKNOWN_SERVER_WAIT_MS = 250;
++const UNKNOWN_SERVER_WAIT_MS = 400;
+ const SHORTEST_WAIT_MS = 150;
+ /** A server that refuses to be asked twice is asked once, for this long. */
+ const ASKED_ONCE_MS = 60_000;
+@@ -45,15 +39,12 @@ function habitsOf(server: string): ServerHabits {
+ }
  
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
-index ea007c5f..e8fa81d3 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-on-tv.ts
-@@ -127,27 +127,12 @@ export function injectSearchOnTv(
-             : null;
-     });
+ function waitBeforeAskingAgain({ silences }: ServerHabits): number {
+-    const threeTimes = (silence: number) =>
+-        Math.max(SHORTEST_WAIT_MS, 3 * silence);
+-    if (silences.length < SILENCES_NEEDED)
+-        return Math.min(
+-            UNKNOWN_SERVER_WAIT_MS,
+-            threeTimes(Math.min(...silences))
+-        );
++    if (silences.length < SILENCES_NEEDED) return UNKNOWN_SERVER_WAIT_MS;
+     const sorted = [...silences].sort((a, b) => a - b);
+-    return threeTimes(sorted[Math.floor(sorted.length / 2)]);
++    return Math.max(
++        SHORTEST_WAIT_MS,
++        3 * sorted[Math.floor(sorted.length / 2)]
++    );
+ }
  
--    /**
--     * 5-RECHERCHE-TELE-ATTENTE-APRES-LES-TITRES-F6: when what is searched last
--     * changed, a letter most often. The pause runs from there, while the
--     * titles are read; counted from their answer, it came after their time.
--     */
--    const changedAt = computed(() => {
--        languageChanges();
--        page.term();
--        page.playlistId();
--        page.live();
--        page.excludeHidden();
--        return performance.now();
--    });
--
-     // Back from the channel: the page opens on titles found before, and the
-     // guide is read at once. Never a term being typed: read at its third
-     // letter, the guide was read twice.
-     let foundBefore: string | null | undefined;
-     effect((onCleanup) => {
--        // Read before anything is left out: at the letter, not at the answer.
--        const since = changedAt();
-+        languageChanges();
-         const term = page.term();
-         if (foundBefore === undefined) foundBefore = page.answeredTerm();
-         const playlistId = page.playlistId();
-@@ -157,9 +142,7 @@ export function injectSearchOnTv(
-         if (page.answeredTerm() !== term) return;
-         if (!injector.get(EpgPreferencesService).enabled()) return;
-         let current = true;
--        const waited = Math.round(performance.now() - since);
--        const pause =
--            term === foundBefore ? 0 : Math.max(0, SEARCH_PAUSE_MS - waited);
-+        const pause = term === foundBefore ? 0 : SEARCH_PAUSE_MS;
-         const timer = setTimeout(async () => {
-             foundBefore = null;
-             try {
-diff --git a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-index aa2458c8..466fe594 100644
---- a/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/search-results/search-results-slots.spec.ts
-@@ -602,28 +602,15 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
-                     page.querySelector('[data-test-id="search-on-tv"]')
-                 ).toBeNull();
- 
--                // Then never at each letter, and never before the titles: once
--                // they answer, at once when the typing has paused meanwhile.
-+                // Then never at each letter, and never before the titles.
-                 type(page, 'koh lanta');
-                 await pause(page);
-                 expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
-                 answer(page, []);
--                expect(await pause(page, 0)).toEqual(KOH_LANTA);
--                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
--
--                // 5-RECHERCHE-TELE-ATTENTE-APRES-LES-TITRES-F6: the pause runs
--                // from the last letter. Counted from the titles' answer, the
--                // group came after their time and then the pause.
--                type(page, 'koh');
--                answer(page, []);
-                 await pause(page, TYPING_PAUSE_MS - 1);
--                type(page, 'koh l');
--                await pause(page, 100);
--                answer(page, []);
--                await pause(page, TYPING_PAUSE_MS - 101);
--                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
-+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(1);
-                 expect(await pause(page, 1)).toEqual(KOH_LANTA);
--                expect(dbSearchProgrammes).toHaveBeenCalledTimes(3);
-+                expect(dbSearchProgrammes).toHaveBeenCalledTimes(2);
- 
-                 // An answer come after the next letters' is no longer theirs.
-                 let late: (hits: unknown[]) => void = () => undefined;
-@@ -737,14 +724,9 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
- 
-                 type(page, 'koh');
-                 answer(page, []);
--                await pause(page);
--                dbSearchProgrammes.mockClear();
-                 fixture.componentInstance.excludeHidden.set(true);
-                 fixture.detectChanges();
--                // Its titles are asked again too, and go first.
--                await pause(page, TYPING_PAUSE_MS - 1);
--                expect(dbSearchProgrammes).not.toHaveBeenCalled();
--                await pause(page, 1);
-+                await pause(page);
-                 expect(dbSearchProgrammes).toHaveBeenLastCalledWith(
-                     expect.objectContaining({
-                         term: 'koh',
+ export interface AskedAgainConfig extends ValidatedAxiosRequestConfig {
