@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+index ece3af682..795057169 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+@@ -185,7 +185,7 @@ export class PcLibraryTabComponent {
+             hasAuthoritativeDownloadList: () => read,
+             loadDownloads: async () => {
+                 read = await this.library.rescan();
+-                this.failed.set(!read);
++                read = true;
+             },
+         });
+     }

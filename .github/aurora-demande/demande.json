@@ -1,93 +1,246 @@
 {
- "source": "f33d96672ff7e9280d26f354fe0fddb3e1c46a12",
+ "source": "8e7444ef435caf84077a108bd41a44bb996a65e0",
  "lots": [
   "commit",
-  "pc-library.spec.ts",
-  "deferred-events.spec.ts",
-  "branche-fausses.cjs"
+  "pc-library-tab.component.spec.ts",
+  "downloads.component.spec.ts",
+  "grid-poster-artwork.spec.ts",
+  "onglet-fausses.cjs",
+  "onglet-e2e.json"
  ],
- "base": "34d49b4aff3bb42dbecc11ed5db4796a37d40c57",
+ "base": "3ffffa4309718194054344daa21c98d5f854b497",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "telechargements-deux-onglets.png",
+    "mes-fichiers-vide.png",
+    "mes-fichiers.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts"
   ],
   "fausses": [
    {
-    "id": "mes-fichiers-branche-1",
+    "id": "mes-fichiers-onglet-1",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "is the app’s own on a real folder, without the downloads of Aurora",
-    "dit": "un téléchargement d’Aurora se montre aussi là"
+    "tombe": "draws the disk’s films as in Films, the started one first, then its series",
+    "dit": "un film vu ne le dit plus"
    },
    {
-    "id": "mes-fichiers-branche-2",
+    "id": "mes-fichiers-onglet-2",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "is the app’s own on a real folder, without the downloads of Aurora",
-    "dit": "un téléchargement écrit dans une autre casse se montre"
+    "tombe": "draws the disk’s films as in Films, the started one first, then its series",
+    "dit": "une série pas finie se dit vue"
    },
    {
-    "id": "mes-fichiers-branche-3",
+    "id": "mes-fichiers-onglet-3",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "is the app’s own on a real folder, without the downloads of Aurora",
-    "dit": "un fichier parti garde une adresse"
+    "tombe": "asks TMDB for the drawn films without a picture of their own, by title and year",
+    "dit": "une carte prend l’affiche d’un autre film du même nom"
    },
    {
-    "id": "mes-fichiers-branche-4",
+    "id": "mes-fichiers-onglet-4",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "leaves out what is not of its shape in what it kept, and that alone",
-    "dit": "une place abîmée est gardée"
+    "tombe": "asks TMDB for the drawn films without a picture of their own, by title and year",
+    "dit": "l’affiche du disque est oubliée"
    },
    {
-    "id": "mes-fichiers-branche-5",
+    "id": "mes-fichiers-onglet-5",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "leaves out what is not of its shape in what it kept, and that alone",
-    "dit": "un fichier sans forme est gardé"
+    "tombe": "finds a title without its accents, in both kinds, and says when nothing has that name",
+    "dit": "la recherche tient aux accents"
    },
    {
-    "id": "mes-fichiers-branche-6",
+    "id": "mes-fichiers-onglet-6",
     "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "leaves out what is not of its shape in what it kept, and that alone",
-    "dit": "un dossier abîmé est gardé"
+    "tombe": "finds a title without its accents, in both kinds, and says when nothing has that name",
+    "dit": "Échap n’efface plus la recherche"
    },
    {
-    "id": "mes-fichiers-branche-7",
+    "id": "mes-fichiers-onglet-7",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "binds the downloads’ news, their taskbar icon (idea 197) and « Mes fichiers » to each main window made",
-    "dit": "la page n’est jamais prévenue"
+    "tombe": "opens on the series when the disk has no film",
+    "dit": "un disque sans film s’ouvre vide"
    },
    {
-    "id": "mes-fichiers-branche-8",
+    "id": "mes-fichiers-onglet-8",
     "specs": [
-     "apps/electron-backend/src/app/startup/deferred-events.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "never loads the updater, and still registers every other group",
-    "dit": "les commandes de « Mes fichiers » manquent"
+    "tombe": "opens a card’s own sheet, with the way back",
+    "dit": "la fiche ne sait plus d’où elle vient"
+   },
+   {
+    "id": "mes-fichiers-onglet-9",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "is found again as it was left by a Back, and new at a new visit",
+    "dit": "le retour perd la recherche"
+   },
+   {
+    "id": "mes-fichiers-onglet-10",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "is found again as it was left by a Back, and new at a new visit",
+    "dit": "le retour perd la sorte choisie"
+   },
+   {
+    "id": "mes-fichiers-onglet-11",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "reads the disk again when he comes back to the window, until it is left",
+    "dit": "le disque n’est plus relu au retour de l’Explorateur"
+   },
+   {
+    "id": "mes-fichiers-onglet-12",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "explains itself with no folder, and adds the one he chooses, once",
+    "dit": "deux fenêtres de Windows à la fois"
+   },
+   {
+    "id": "mes-fichiers-onglet-13",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "lists his folders, says the unplugged one, and removes one from the list",
+    "dit": "un dossier refusé ne le dit pas"
+   },
+   {
+    "id": "mes-fichiers-onglet-14",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "lists his folders, says the unplugged one, and removes one from the list",
+    "dit": "le chemin et « introuvable » collés"
+   },
+   {
+    "id": "mes-fichiers-onglet-15",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "rescans the disk, and says it was checked only when it was",
+    "dit": "une relecture ratée dit « Fichiers vérifiés »"
+   },
+   {
+    "id": "mes-fichiers-onglet-16",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "says it when every disk is unplugged",
+    "dit": "le disque débranché passe pour vide"
+   },
+   {
+    "id": "mes-fichiers-onglet-17",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "shows its phone the same titles, and nothing to choose there",
+    "dit": "le téléphone propose d’ajouter un dossier"
+   },
+   {
+    "id": "mes-fichiers-onglet-18",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "comes third, counts its titles once they are read, and wakes no disk before",
+    "dit": "l’onglet compte les épisodes"
+   },
+   {
+    "id": "mes-fichiers-onglet-19",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "opens by its address, without the folder of the downloads",
+    "dit": "l’adresse ouvre un onglet qui n’existe pas"
+   },
+   {
+    "id": "mes-fichiers-onglet-20",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "opens by its address, without the folder of the downloads",
+    "dit": "le dossier des téléchargements reste affiché"
+   },
+   {
+    "id": "mes-fichiers-onglet-21",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "goes from a tab to the one beside it with ← and →, round again at the end",
+    "dit": "les flèches s’arrêtent au dernier onglet"
+   },
+   {
+    "id": "mes-fichiers-onglet-22",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "goes from a tab to the one beside it with ← and →, round again at the end",
+    "dit": "le clavier reste sur l’ancien onglet"
+   },
+   {
+    "id": "mes-fichiers-onglet-23",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+    ],
+    "tombe": "is the whole page of a phone, which downloads nothing by itself",
+    "dit": "le téléphone s’ouvre sur « En cours »"
+   },
+   {
+    "id": "mes-fichiers-onglet-24",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts"
+    ],
+    "tombe": "never asks for a channel, an unknown grid, nor a card that asks itself",
+    "dit": "la grille cherche l’affiche par le nom seul"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/services/pc-library/pc-library-kept.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.instance.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.spec.ts",
-   "apps/electron-backend/src/app/startup/deferred-events.ts"
+   "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/lib/downloads-list-refresh.ts",
+   "libs/portal/downloads/feature/src/lib/downloads-tabs.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.html",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.scss",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts",
+   "libs/portal/downloads/feature/src/lib/testing/downloads-files-tab.cases.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-item.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts"
   ]
  }
 }

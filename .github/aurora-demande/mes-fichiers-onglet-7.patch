@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+index ece3af682..2dd5a495b 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+@@ -117,7 +117,7 @@ export class PcLibraryTabComponent {
+         const { films, series } = this.titles();
+         return (
+             this.chosenKind() ??
+-            (films.length === 0 && series.length > 0 ? 'series' : 'films')
++            'films'
+         );
+     });
+     protected readonly pills = computed(() => [

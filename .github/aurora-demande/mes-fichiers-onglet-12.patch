@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+index ece3af682..218bb07db 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts
+@@ -192,7 +192,7 @@ export class PcLibraryTabComponent {
+ 
+     /** `false` is also his « Annuler »: nothing to say. */
+     protected async addFolder(): Promise<void> {
+-        if (this.adding()) return;
++        
+         this.adding.set(true);
+         try {
+             if (await this.library.addFolder()) this.failed.set(false);

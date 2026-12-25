@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
+index 4346ba297..a84a08e36 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
+@@ -27,7 +27,7 @@ export function pcLibraryCard(title: PcLibraryTitle): GridListItem {
+ 
+ function filmState({ file }: PcLibraryFilm): Partial<GridListItem> {
+     const position = pcLibraryPosition(file.place);
+-    if (isPortalPlaybackWatched(position)) return { watchState: 'watched' };
++    
+     return isPortalPlaybackInProgress(position)
+         ? {
+               progress: getPortalPlaybackProgressPercent(position),

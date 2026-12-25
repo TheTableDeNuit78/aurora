@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html
+index 5e263702a..40ce49f7b 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html
+@@ -34,7 +34,7 @@
+                 "
+                 [attr.aria-label]="'DOWNLOADS.LIBRARY.FILTER_LABEL' | translate"
+                 (input)="setQuery($event)"
+-                (keydown.escape)="query.set('')"
++                
+             />
+         </label>
+         <span

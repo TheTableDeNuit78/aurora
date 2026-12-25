@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/downloads-tabs.ts b/libs/portal/downloads/feature/src/lib/downloads-tabs.ts
+index 9403313db..b748707ca 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads-tabs.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads-tabs.ts
+@@ -80,7 +80,7 @@ export class DownloadsTabs {
+         this.tab = computed<DownloadsTab>(() => {
+             const asked = this.viewParam();
+             if (library.available()) {
+-                if (asked === 'files' || !downloads()) return 'files';
++                if (asked === 'files') return 'files';
+             } else if (asked === 'files') return this.firstTab() ?? 'active';
+             return asked ?? this.firstTab() ?? 'active';
+         });

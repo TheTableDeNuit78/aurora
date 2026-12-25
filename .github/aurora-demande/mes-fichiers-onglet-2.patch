@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
+index 4346ba297..c771b3d48 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts
+@@ -54,7 +54,7 @@ function seriesState({ seasons }: PcLibrarySeries): Partial<GridListItem> {
+             }
+         }
+         // An episode kept twice is watched once.
+-        whole = whole && episodes.every(({ episode }) => seen.has(episode));
++        whole = whole && seen.size > 0;
+     }
+     if (whole) return { watchState: 'watched' };
+     const seriesBadge = portalSeriesBadge(played);

@@ -1,284 +1,614 @@
-diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
-index 7aceda459..3c6f9cdb5 100644
---- a/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
-+++ b/apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts
-@@ -1,26 +1,13 @@
--import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
- import { tmpdir } from 'node:os';
- import { join, resolve } from 'node:path';
- import { KeptJson } from './kept-json';
--import { PcLibrary } from './pc-library';
--import { keptPcLibrary } from './pc-library-kept';
--import type { DiskReading, FileOnDisk } from './pc-library-scan';
+diff --git a/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts b/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts
+index 3cda613d9..253b04737 100644
+--- a/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts
+@@ -1,11 +1,5 @@
+-import {
+-    existsSync,
+-    mkdirSync,
+-    truncateSync,
+-    unlinkSync,
+-    writeFileSync,
+-} from 'fs';
+-import { dirname, join } from 'path';
++import { existsSync, mkdirSync, unlinkSync } from 'fs';
++import { join } from 'path';
+ import type { Page } from '@playwright/test';
+ import {
+     addXtreamPortal,
+@@ -33,9 +27,6 @@ import { openTitleFurtherDown, placeOnceBack } from './list-place.helpers';
+  * says where the files are; a file deleted outside the app leaves the disk
+  * tab as soon as the tab changes (the defect of 20 Nov 2026: it stayed
+  * « Lire »); « Effacer les échoués » never takes a file on the disk.
+- *
+- * « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08) is the third: the films and
+- * series that were on his disks before Aurora, in the folders he chooses.
+  */
+ 
+ async function getPlaylistId(page: Page, title: string): Promise<string> {
+@@ -222,74 +213,6 @@ test('@downloads @electron the two tabs: where the files are, read again, and «
+             path: test.info().outputPath('telechargements-deux-onglets.png'),
+         });
+ 
+-        const own = join(dataDir, 'e2e-mes-fichiers');
+-        const videos = [
+-            'Dune (2021)/Dune (2021).mkv',
+-            'Amelie.2001.1080p.mkv',
+-            'Le Bureau/Saison 1/Le Bureau S01E01.mkv',
+-            'Le Bureau/Saison 1/Le Bureau S01E02.mkv',
+-        ].map((name) => join(own, name));
+-        for (const video of videos) {
+-            mkdirSync(dirname(video), { recursive: true });
+-            // Any smaller, a video that says no episode is not a film.
+-            writeFileSync(video, '');
+-            truncateSync(video, 11 * 1024 * 1024);
+-        }
+-        // Any picture does for the poster beside a film.
+-        await page.screenshot({
+-            path: join(own, 'Dune (2021)', 'poster.png'),
+-            clip: { x: 0, y: 0, width: 300, height: 450 },
+-        });
+-        await page.getByTestId('downloads-tab-files').click();
+-        await page.waitForURL(/[?&]view=files(?:&|$)/);
+-        const noFolder = page.getByTestId('downloads-files-no-folder');
+-        await expect(noFolder).toBeVisible();
+-        await page.screenshot({
+-            path: test.info().outputPath('mes-fichiers-vide.png'),
+-            animations: 'disabled',
+-        });
+-        await app.electronApp.evaluate(({ dialog }, folder) => {
+-            dialog.showOpenDialog = async () =>
+-                ({
+-                    canceled: false,
+-                    filePaths: [folder],
+-                }) as Awaited<ReturnType<typeof dialog.showOpenDialog>>;
+-        }, own);
+-        await noFolder.getByTestId('downloads-files-add').click();
+-        const files = page.getByTestId('downloads-files');
+-        const cards = files.locator('mat-card');
+-        await expect(cards).toHaveText([/Amelie/, /Dune/], {
+-            timeout: 20_000,
+-        });
+-        // Two films and one series, its episodes together.
+-        await expect(
+-            page
+-                .getByTestId('downloads-tab-files')
+-                .locator('.downloads__tab-count')
+-        ).toHaveText('3');
+-        await expect
+-            .poll(() =>
+-                cards
+-                    .nth(1)
+-                    .locator('img')
+-                    .evaluate((image: HTMLImageElement) => image.naturalWidth)
+-            )
+-            .toBe(300);
+-        await page.screenshot({
+-            path: test.info().outputPath('mes-fichiers.png'),
+-            animations: 'disabled',
+-        });
+-        await page.getByTestId('downloads-files-kind-series').click();
+-        await expect(cards).toHaveText([/Le Bureau/]);
 -
--let mockData = '';
--let mockDownloads: string[] = [];
--jest.mock('electron', () => ({ app: { getPath: () => mockData } }));
--jest.mock('../../events/pc-library.events', () => ({
--    tellPcLibraryChanged: jest.fn(),
--}));
--jest.mock('../../database/connection', () => ({
--    getDatabase: async () => ({
--        select: () => ({
--            from: () => ({
--                where: async () => mockDownloads.map((path) => ({ path })),
--            }),
--        }),
--    }),
--}));
-+import {
-+    PcLibrary,
-+    type DiskReading,
-+    type FileOnDisk,
-+    type KeptPlaces,
-+} from './pc-library';
+-        // Off the list, and still on the disk.
+-        await page
+-            .getByTestId('downloads-files-folders')
+-            .getByRole('button')
+-            .click();
+-        await expect(noFolder).toBeVisible();
+-        expect(videos.filter((video) => !existsSync(video))).toEqual([]);
+-
+         // DEFAUT-FAVORIS-HISTORIQUE-TELECHARGEMENTS-PLACE (24 Dec 2026): back
+         // from a film's sheet, the page opened again at its top, on « Tout »,
+         // what was typed gone.
+diff --git a/apps/web/src/assets/i18n/en.json b/apps/web/src/assets/i18n/en.json
+index ae779bcd0..6bd30d11a 100644
+--- a/apps/web/src/assets/i18n/en.json
++++ b/apps/web/src/assets/i18n/en.json
+@@ -1854,25 +1854,9 @@
+             "LABEL": "Downloads view",
+             "ACTIVE": "In progress",
+             "DISK": "On disk",
+-            "FILES": "My files",
+             "ACTIVE_EMPTY": "Nothing in progress. Your downloaded files are in the On disk tab.",
+             "OPEN_DISK": "See what is on disk"
+         },
+-        "PC_FILES": {
+-            "ADD_FOLDER": "Add a folder",
+-            "FOLDERS_LABEL": "Your folders",
+-            "FOLDER_MISSING": "not found (disk unplugged?)",
+-            "REMOVE_FOLDER": "Remove {{path}} from the list",
+-            "REMOVE_FOLDER_HINT": "Remove from the list: nothing is deleted from your disk",
+-            "EMPTY_TITLE": "The films and series already on your PC",
+-            "EMPTY_BODY": "Choose a folder: Aurora finds your films and series in it, and remembers where you left off. It changes no file.",
+-            "READING": "Aurora is reading your folders…",
+-            "NOTHING": "No film or series in your folders.",
+-            "ALL_MISSING": "Your folders cannot be found. Plug your disk back in, then press “Rescan”.",
+-            "FAILED": "Aurora could not read your folders.",
+-            "PHONE_EMPTY": "Nothing to watch here yet. On your PC, open Downloads, “My files”, and add a folder.",
+-            "SEEN_SERIES": "You have watched this series"
+-        },
+         "OFFLINE": "Offline",
+         "ON_PC": "On your PC",
+         "TO_PC": "Download to the PC",
+diff --git a/apps/web/src/assets/i18n/fr.json b/apps/web/src/assets/i18n/fr.json
+index dfab3c1d5..0bc59f1c6 100644
+--- a/apps/web/src/assets/i18n/fr.json
++++ b/apps/web/src/assets/i18n/fr.json
+@@ -1854,25 +1854,9 @@
+             "LABEL": "Vue des téléchargements",
+             "ACTIVE": "En cours",
+             "DISK": "Sur le disque",
+-            "FILES": "Mes fichiers",
+             "ACTIVE_EMPTY": "Rien en cours. Tes fichiers téléchargés sont dans l’onglet Sur le disque.",
+             "OPEN_DISK": "Voir ce qui est sur le disque"
+         },
+-        "PC_FILES": {
+-            "ADD_FOLDER": "Ajouter un dossier",
+-            "FOLDERS_LABEL": "Tes dossiers",
+-            "FOLDER_MISSING": "introuvable (disque débranché ?)",
+-            "REMOVE_FOLDER": "Ôter {{path}} de la liste",
+-            "REMOVE_FOLDER_HINT": "Ôter de la liste : rien n’est effacé de ton disque",
+-            "EMPTY_TITLE": "Les films et séries déjà sur ton PC",
+-            "EMPTY_BODY": "Choisis un dossier : Aurora y trouve tes films et tes séries, et retient où tu en es. Elle ne change aucun fichier.",
+-            "READING": "Aurora lit tes dossiers…",
+-            "NOTHING": "Aucun film ni aucune série dans tes dossiers.",
+-            "ALL_MISSING": "Tes dossiers sont introuvables. Rebranche ton disque, puis touche « Rescanner ».",
+-            "FAILED": "Aurora n’a pas pu lire tes dossiers.",
+-            "PHONE_EMPTY": "Rien à regarder ici pour l’instant. Sur ton PC, ouvre Téléchargements, « Mes fichiers », et ajoute un dossier.",
+-            "SEEN_SERIES": "Tu as vu cette série"
+-        },
+         "OFFLINE": "Hors ligne",
+         "ON_PC": "Sur ton PC",
+         "TO_PC": "Télécharger sur le PC",
+diff --git a/libs/portal/downloads/feature/src/lib/downloads-list-refresh.ts b/libs/portal/downloads/feature/src/lib/downloads-list-refresh.ts
+index 1c8635023..f43f8d006 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads-list-refresh.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads-list-refresh.ts
+@@ -9,13 +9,13 @@ import {
+     type Observable,
+ } from 'rxjs';
+ 
+-type DownloadsTab = 'disk' | 'active' | 'files' | 'downloads';
++type DownloadsTab = 'disk' | 'active' | 'downloads';
+ 
+ function tabOf(params: ParamMap): DownloadsTab {
+     const view = params.get('view');
+     // `library`, the gone Library page's address, opens « Sur le disque ».
+     if (view === 'disk' || view === 'library') return 'disk';
+-    if (view === 'active' || view === 'files') return view;
++    if (view === 'active') return 'active';
+     return 'downloads';
+ }
+ 
+diff --git a/libs/portal/downloads/feature/src/lib/downloads-tabs.ts b/libs/portal/downloads/feature/src/lib/downloads-tabs.ts
+index 9403313db..34a55ea53 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads-tabs.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads-tabs.ts
+@@ -1,30 +1,15 @@
+ import {
+     computed,
+     effect,
+-    inject,
+     signal,
+     untracked,
+     type Signal,
+ } from '@angular/core';
+ import type { ActivatedRoute, Router } from '@angular/router';
+-import {
+-    pcLibraryTitles,
+-    queryParamSignal,
+-} from '@iptvnator/portal/shared/util';
+-import { PcLibraryService } from '@iptvnator/services/pc-library';
+-
+-/**
+- * The page's tabs: « En cours » and « Sur le disque » (C205 b), then « Mes
+- * fichiers », the films that were on his disks before Aurora.
+- */
+-export type DownloadsTab = 'active' | 'disk' | 'files';
++import { queryParamSignal } from '@iptvnator/portal/shared/util';
+ 
+-export interface DownloadsTabButton {
+-    readonly tab: DownloadsTab;
+-    readonly labelKey: string;
+-    /** `null`: not read yet, and no disk is woken up to know it. */
+-    readonly count: number | null;
+-}
++/** The page's two tabs (C205 b): « En cours » and « Sur le disque ». */
++export type DownloadsTab = 'active' | 'disk';
+ 
+ /** How many items each tab lists, as the read lists say. */
+ export interface DownloadsTabContents {
+@@ -44,15 +29,15 @@ export interface DownloadsTabContents {
+  * something: « En cours » while something is running or needs a look, else
+  * « Sur le disque » — then it never moves by itself as downloads finish.
+  *
+- * On its phone, which downloads nothing by itself, « Mes fichiers » is alone.
+- *
+  * Its signals and effects need an injection context: build it in a field.
+  */
+ export class DownloadsTabs {
+     private readonly viewParam: Signal<DownloadsTab | null>;
+     private readonly firstTab = signal<DownloadsTab | null>(null);
+     readonly tab: Signal<DownloadsTab>;
+-    readonly buttons: Signal<readonly DownloadsTabButton[]>;
++    readonly diskTab: Signal<boolean>;
++    /** « En cours (N) »: its downloads. */
++    readonly activeCount: Signal<number>;
+     /** What « En cours » can list: the files on the disk are in their tab. */
+     readonly hasActive: Signal<boolean>;
+ 
+@@ -60,16 +45,13 @@ export class DownloadsTabs {
+         private readonly route: ActivatedRoute,
+         private readonly router: Router,
+         contents: () => DownloadsTabContents,
+-        loaded: () => boolean,
+-        /** Whether this Aurora downloads: its phone does not. */
+-        downloads: () => boolean
++        loaded: () => boolean
+     ) {
+-        const library = inject(PcLibraryService);
+         this.viewParam = queryParamSignal(route, 'view', (value) =>
+             value === 'disk' || value === 'library'
+                 ? ('disk' as const)
+-                : value === 'active' || value === 'files'
+-                  ? value
++                : value === 'active'
++                  ? ('active' as const)
+                   : null
+         );
+         const legacyLibraryView = queryParamSignal(
+@@ -77,46 +59,12 @@ export class DownloadsTabs {
+             'view',
+             (value) => value === 'library'
+         );
+-        this.tab = computed<DownloadsTab>(() => {
+-            const asked = this.viewParam();
+-            if (library.available()) {
+-                if (asked === 'files' || !downloads()) return 'files';
+-            } else if (asked === 'files') return this.firstTab() ?? 'active';
+-            return asked ?? this.firstTab() ?? 'active';
+-        });
+-        const filesCount = computed(() => {
+-            const known = library.contents();
+-            if (!known) return null;
+-            const { films, series } = pcLibraryTitles(known.files);
+-            return films.length + series.length;
+-        });
+-        this.buttons = computed(() => {
+-            const buttons: DownloadsTabButton[] = [];
+-            if (downloads()) {
+-                const { active, disk } = contents();
+-                buttons.push(
+-                    {
+-                        count: active,
+-                        labelKey: 'DOWNLOADS.TABS.ACTIVE',
+-                        tab: 'active',
+-                    },
+-                    {
+-                        count: disk,
+-                        labelKey: 'DOWNLOADS.TABS.DISK',
+-                        tab: 'disk',
+-                    }
+-                );
+-            }
+-            if (library.available()) {
+-                buttons.push({
+-                    count: filesCount(),
+-                    labelKey: 'DOWNLOADS.TABS.FILES',
+-                    tab: 'files',
+-                });
+-            }
+-            return buttons;
+-        });
+-        this.hasActive = computed(() => contents().active > 0);
++        this.tab = computed<DownloadsTab>(
++            () => this.viewParam() ?? this.firstTab() ?? 'active'
++        );
++        this.diskTab = computed(() => this.tab() === 'disk');
++        this.activeCount = computed(() => contents().active);
++        this.hasActive = computed(() => this.activeCount() > 0);
+         // Picked once the list has been read and holds something (an empty
+         // list says « En cours », and waits).
+         effect(() => {
+@@ -134,16 +82,6 @@ export class DownloadsTabs {
+         });
+     }
+ 
+-    /** ← and →: from one tab to the one beside it, round again at the end. */
+-    move(event: Event, step: 1 | -1): void {
+-        const buttons = this.buttons();
+-        const at = buttons.findIndex(({ tab }) => tab === this.tab());
+-        const to = (at + step + buttons.length) % buttons.length;
+-        this.choose(buttons[to].tab);
+-        const list = (event.currentTarget as HTMLElement).parentElement;
+-        list?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+-    }
+-
+     /** A tab clicked: kept in the address, so a reload or Back keeps it. */
+     choose(tab: DownloadsTab): void {
+         void this.router.navigate([], {
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.html b/libs/portal/downloads/feature/src/lib/downloads.component.html
+index 94a63ef46..9a74195d5 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.html
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.html
+@@ -2,24 +2,15 @@
+     <!-- The old Aurora's `PageHeader`: the title alone on the left. -->
+     <header class="downloads__header" data-test-id="downloads-header">
+         <h1 id="downloads-title" class="downloads__title">
+-            {{
+-                (!isAvailable() && tab() === 'files'
+-                    ? 'DOWNLOADS.TABS.FILES'
+-                    : 'DOWNLOADS.TITLE'
+-                ) | translate
+-            }}
++            {{ 'DOWNLOADS.TITLE' | translate }}
+         </h1>
+ 
+-        <!-- The downloads' folder: « Mes fichiers » has its own. -->
+-        @if (isAvailable() && tab() !== 'files') {
++        @if (isAvailable()) {
+             <div class="downloads__header-actions">
+                 <!-- C200 b: the page's own field while the bar's
+                      magnifier looks through the whole account; « Sur le
+                      disque » has its own title filter. -->
+-                @if (
+-                    tab() === 'active' && showPageSearch() && listSearch;
+-                    as list
+-                ) {
++                @if (!diskTab() && showPageSearch() && listSearch; as list) {
+                     <app-list-search-field
+                         class="downloads__search"
+                         [value]="list.query()"
+@@ -81,7 +72,7 @@
+                 </button>
+                 <!-- « Effacer les échoués » (C214 a): what failed, was
+                      canceled or left the disk — never a file on the disk. -->
+-                @if (tab() === 'active' && model().hasClearable) {
++                @if (!diskTab() && model().hasClearable) {
+                     <button
+                         type="button"
+                         class="downloads__btn"
+@@ -96,38 +87,57 @@
+         }
+     </header>
+ 
+-    @if (tabs.buttons().length > 1) {
+-        <!-- C205 b: one « Téléchargements » and its tabs; the Library page
+-             is « Sur le disque » now (C215 a). -->
++    @if (isAvailable()) {
++        <!-- C205 b: one « Téléchargements », two tabs; the Library page is
++             « Sur le disque » now (C215 a). -->
+         <div
+             class="downloads__tabs"
+             role="tablist"
+             data-test-id="downloads-tabs"
+             [attr.aria-label]="'DOWNLOADS.TABS.LABEL' | translate"
+         >
+-            @for (button of tabs.buttons(); track button.tab) {
+-                <button
+-                    type="button"
+-                    role="tab"
+-                    class="downloads__tab"
+-                    [id]="'downloads-tab-' + button.tab"
+-                    [attr.data-test-id]="'downloads-tab-' + button.tab"
+-                    [attr.aria-controls]="'downloads-panel-' + button.tab"
+-                    [class.is-selected]="tab() === button.tab"
+-                    [attr.aria-selected]="tab() === button.tab"
+-                    [attr.tabindex]="tab() === button.tab ? 0 : -1"
+-                    (click)="chooseTab(button.tab)"
+-                    (keydown.arrowRight)="tabs.move($event, 1)"
+-                    (keydown.arrowLeft)="tabs.move($event, -1)"
+-                >
+-                    {{ button.labelKey | translate }}
+-                    @if (button.count !== null) {
+-                        <span class="downloads__tab-count">{{
+-                            button.count
+-                        }}</span>
+-                    }
+-                </button>
+-            }
++            <button
++                #activeTabButton
++                type="button"
++                role="tab"
++                id="downloads-tab-active"
++                class="downloads__tab"
++                data-test-id="downloads-tab-active"
++                aria-controls="downloads-panel-active"
++                [class.is-selected]="!diskTab()"
++                [attr.aria-selected]="!diskTab()"
++                [attr.tabindex]="diskTab() ? -1 : 0"
++                (click)="chooseTab('active')"
++                (keydown.arrowRight)="chooseTab('disk'); diskTabButton.focus()"
++                (keydown.arrowLeft)="chooseTab('disk'); diskTabButton.focus()"
++            >
++                {{ 'DOWNLOADS.TABS.ACTIVE' | translate }}
++                <span class="downloads__tab-count">{{ activeTabCount() }}</span>
++            </button>
++            <button
++                #diskTabButton
++                type="button"
++                role="tab"
++                id="downloads-tab-disk"
++                class="downloads__tab"
++                data-test-id="downloads-tab-disk"
++                aria-controls="downloads-panel-disk"
++                [class.is-selected]="diskTab()"
++                [attr.aria-selected]="diskTab()"
++                [attr.tabindex]="diskTab() ? 0 : -1"
++                (click)="chooseTab('disk')"
++                (keydown.arrowRight)="
++                    chooseTab('active'); activeTabButton.focus()
++                "
++                (keydown.arrowLeft)="
++                    chooseTab('active'); activeTabButton.focus()
++                "
++            >
++                {{ 'DOWNLOADS.TABS.DISK' | translate }}
++                <span class="downloads__tab-count">{{
++                    model().tabCounts.disk
++                }}</span>
++            </button>
+         </div>
+     }
+ 
+@@ -140,9 +150,7 @@
+         />
+     }
+ 
+-    @if (tab() === 'files') {
+-        <app-pc-library-tab />
+-    } @else if (tab() === 'disk' && isAvailable()) {
++    @if (diskTab() && isAvailable()) {
+         <app-download-disk-tab
+             [entities]="model().disk"
+             [loaded]="libraryLoaded()"
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+index b1cb83cf8..04d49c549 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+@@ -43,7 +43,6 @@ import type { DownloadSeriesCardViewModel } from './download-manager.viewmodel';
+ import { DownloadsComponent } from './downloads.component';
+ import { LIBRARY_RESCAN_MIN_MS } from './library/library-rescan';
+ import { deferred, download } from './testing/download-item.fixture';
+-import { registerFilesTabCases } from './testing/downloads-files-tab.cases';
+ import { registerOpeningCases } from './testing/downloads-opening.cases';
+ import { registerRelocationCases } from './testing/downloads-relocation.cases';
+ import type { ThroughputPanelData } from './throughput/download-throughput-panel.component';
+@@ -1246,7 +1245,6 @@ describe('DownloadsComponent', () => {
+     });
+     registerOpeningCases(suite);
+     registerRelocationCases(suite);
+-    registerFilesTabCases(suite);
+ 
+     it('renders one scroll owner with fixed controls and the two lists of rows', () => {
+         downloads.set([download(14, { status: 'downloading' }), download(15)]);
+@@ -1258,7 +1256,9 @@ describe('DownloadsComponent', () => {
+         const named =
+             '.downloads__content[data-workspace-scroll-key="downloads-active"]';
+         expect(root.querySelector(named)).not.toBeNull();
+-        expect(byTestId('downloads-filters')).toBeTruthy();
++        expect(
++            root.querySelector('[data-test-id="downloads-filters"]')
++        ).toBeTruthy();
+         expect(root.querySelector('app-download-queue')).toBeTruthy();
+         // The old Aurora: « En cours (N) » then « Historique », no posters.
+         const section = (name: string) =>
+@@ -1268,7 +1268,10 @@ describe('DownloadsComponent', () => {
+         // The finished file is in « Sur le disque », counted on its tab.
+         expect(section('history') ?? '').not.toContain('Download 15');
+         expect(root.querySelector('app-download-library')).toBeNull();
+-        expect(byTestId('downloads-tab-disk')?.textContent).toContain('1');
++        expect(
++            root.querySelector('[data-test-id="downloads-tab-disk"]')
++                ?.textContent
++        ).toContain('1');
+     });
+ 
+     /*
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index bbe2bab9a..c6bb739ef 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -61,7 +61,6 @@ import {
+     normalizeDownloadFilter,
+ } from './download-manager.viewmodel';
+ import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
+-import { PcLibraryTabComponent } from './pc-library/pc-library-tab.component';
+ import { DownloadRelocationBarComponent } from './library/download-relocation-bar.component';
+ import {
+     type LibraryRescanState,
+@@ -104,7 +103,6 @@ const FILTER_KEYS = {
+         MatDialogModule,
+         MatIcon,
+         MatTooltip,
+-        PcLibraryTabComponent,
+         TranslatePipe,
+     ],
+ })
+@@ -176,15 +174,16 @@ export class DownloadsComponent {
+     readonly routeFilter = queryParamSignal(this.route, 'filter', (value) =>
+         normalizeDownloadFilter(value)
+     );
+-    /** Its tabs (C205 b): `downloads-tabs.ts`. */
+-    protected readonly tabs = new DownloadsTabs(
++    /** « En cours » and « Sur le disque » (C205 b): `downloads-tabs.ts`. */
++    private readonly tabs = new DownloadsTabs(
+         this.route,
+         this.router,
+         () => this.model().tabCounts,
+-        () => this.libraryLoaded(),
+-        () => this.isAvailable()
++        () => this.libraryLoaded()
+     );
+     readonly tab = this.tabs.tab;
++    readonly diskTab = this.tabs.diskTab;
++    readonly activeTabCount = this.tabs.activeCount;
+     readonly hasScopedActive = this.tabs.hasActive;
+     /** The disk tab waits for the downloads and the sources. */
+     readonly libraryLoaded = computed(
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-item.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-item.ts
+index 06d475fc5..7d16f8298 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-item.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list-item.ts
+@@ -12,8 +12,6 @@ export interface GridListItem {
+     stream_id?: number | string;
+     category_id?: number | string;
+     poster_url?: string;
+-    /** No poster TMDB gives its name alone: it may be another film's. */
+-    ownPosterOnly?: boolean;
+     cover?: string;
+     stream_icon?: string;
+     title?: string;
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts
+index 020f876ef..600581f59 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts
+@@ -41,11 +41,8 @@ describe('tmdbPosterOf', () => {
+         ]);
+     });
+ 
+-    it('never asks for a channel, an unknown grid, nor a card that asks itself', () => {
++    it('never asks for a channel, nor for an unknown grid', () => {
+         const p = posters();
+-        expect(
+-            tmdbPosterOf(p, { ownPosterOnly: true, title: 'Dune' }, 'vod')
+-        ).toBeUndefined();
+         expect(tmdbPosterOf(p, { name: 'TF1' }, 'live')).toBeUndefined();
+         expect(tmdbPosterOf(p, { name: 'TF1' }, '')).toBeUndefined();
+         expect(p.posterOf).not.toHaveBeenCalled();
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
+index f9a5617bc..6328266bc 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.ts
+@@ -4,18 +4,12 @@ import type { PosterTwins } from '@iptvnator/ui/components';
  
  /**
-  * « Mes fichiers » (Hugo, 25 Dec 2026 at 16:08): the folders he chose, what
-@@ -36,7 +23,6 @@ const film = (name: string, folder = FILMS): FileOnDisk => ({
-     modifiedAt: 1,
-     path: join(folder, `${name}.mkv`),
-     sizeBytes: 1_000,
--    subtitles: [],
-     title: name,
- });
- 
-@@ -47,16 +33,28 @@ describe('« Mes fichiers », on this PC', () => {
-     let changed: jest.Mock;
-     let scan: jest.Mock;
- 
--    const start = () =>
--        new PcLibrary({
--            ...keptPcLibrary(() => folder),
-+    const start = () => {
-+        const file = (name: string) => () => join(folder, name);
-+        return new PcLibrary({
-             address: async (path) => `http://127.0.0.1:1/film/${path.length}`,
-             changed,
-+            folders: new KeptJson<readonly string[]>(
-+                file('folders.json'),
-+                (value) => (value as string[]) ?? []
-+            ),
-+            lastReading: new KeptJson<DiskReading>(
-+                file('last.json'),
-+                (value) =>
-+                    (value as DiskReading) ?? { files: [], missingRoots: [] }
-+            ),
-+            places: new KeptJson<KeptPlaces>(
-+                file('places.json'),
-+                (value) => (value as KeptPlaces) ?? {}
-+            ),
-             scan,
-             there: async (path) => !gone.includes(path),
-         });
--
--    const fileOf = (kept: string) => join(folder, `pc-library-${kept}.json`);
-+    };
- 
-     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
- 
-@@ -81,9 +79,7 @@ describe('« Mes fichiers », on this PC', () => {
-         scan.mockResolvedValueOnce({ files: [], missingRoots: [] });
-         expect((await library.rescan()).files).toEqual([]);
- 
--        const beside = {
--            subtitles: [{ forced: false, path: join(FILMS, 'Dune.fr.srt') }],
--        };
-+        const beside = { subtitles: [{ path: join(FILMS, 'Dune.fr.srt') }] };
-         disk = {
-             files: [{ ...film('Dune'), ...beside }, film('Alien')],
-             missingRoots: [],
-@@ -179,7 +175,9 @@ describe('« Mes fichiers », on this PC', () => {
-             { at: 6, durationSeconds: 7200, positionSeconds: 60 },
-         ]);
-         expect(
--            Object.keys(JSON.parse(await readFile(fileOf('places'), 'utf-8')))
-+            Object.keys(
-+                JSON.parse(await readFile(join(folder, 'places.json'), 'utf-8'))
-+            )
-         ).toEqual(['dune', 'alien']);
-     });
- 
-@@ -227,49 +225,6 @@ describe('« Mes fichiers », on this PC', () => {
-         expect(last).toMatchObject({ reading: false });
-     });
- 
--    it('leaves out what is not of its shape in what it kept, and that alone', async () => {
--        const place = { at: 6, durationSeconds: 7200, positionSeconds: 60 };
--        const kept = {
--            folders: [3, FILMS],
--            places: { alien: place, dune: { at: 'hier' } },
--            reading: {
--                files: [null, { id: 'nu' }, film('Dune'), film('Alien')],
--                missingRoots: 'E:',
--            },
--        };
--        for (const [name, value] of Object.entries(kept)) {
--            await writeFile(fileOf(name), JSON.stringify(value));
--        }
--
--        const { files, folders } = await start().contents();
--        expect(folders).toEqual([{ missing: false, path: FILMS }]);
--        expect(files.map(({ id, place }) => [id, place])).toEqual([
--            ['dune', undefined],
--            ['alien', place],
--        ]);
--    });
--
--    it('is the app’s own on a real folder, without the downloads of Aurora', async () => {
--        const series = join(folder, 'Séries');
--        await mkdir(series);
--        for (const name of ['Dark.S01E01.mkv', 'Dark.S01E02.mkv']) {
--            await writeFile(join(series, name), 'film');
--        }
--        mockData = folder;
--        // Windows gives one name in any case.
--        mockDownloads = [join(series, 'dark.s01e02.MKV')];
--        const { pcLibrary } = await import('./pc-library.instance');
--
--        const { files, folders } = await pcLibrary.addFolder(series);
--        expect(folders).toEqual([{ missing: false, path: series }]);
--        expect(files.map(({ episode }) => episode)).toEqual([1]);
--
--        const file = join(series, 'Dark.S01E01.mkv');
--        expect(await pcLibrary.pathOf(files[0].id)).toBe(file);
--        await rm(file);
--        expect(await pcLibrary.pathOf(files[0].id)).toBeNull();
--    });
--
-     it('asks a disk that refuses, or is slow, once: the page asks again at its end', async () => {
-         jest.spyOn(console, 'error').mockImplementation(() => undefined);
-         const library = start();
-diff --git a/apps/electron-backend/src/app/services/pc-library/pc-library.ts b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
-index c6c6b6c01..b717dddd8 100644
---- a/apps/electron-backend/src/app/services/pc-library/pc-library.ts
-+++ b/apps/electron-backend/src/app/services/pc-library/pc-library.ts
-@@ -6,7 +6,28 @@ import {
-     type PcLibraryPlace,
- } from '@iptvnator/shared/interfaces';
- import type { KeptJson } from './kept-json';
--import type { DiskReading, FileOnDisk } from './pc-library-scan';
-+
-+/** A file as the reading of the disk gives it, its place on it included. */
-+export interface FileOnDisk {
-+    readonly id: string;
-+    readonly path: string;
-+    readonly kind: 'film' | 'episode';
-+    readonly title: string;
-+    readonly year?: number;
-+    readonly seriesTitle?: string;
-+    readonly season?: number;
-+    readonly episode?: number;
-+    readonly tmdbId?: number;
-+    readonly sizeBytes: number;
-+    readonly modifiedAt: number;
-+    readonly posterPath?: string;
-+}
-+
-+export interface DiskReading {
-+    readonly files: readonly FileOnDisk[];
-+    /** Unplugged, or gone: what they held is not known to be lost. */
-+    readonly missingRoots: readonly string[];
-+}
- 
- export type KeptPlaces = Readonly<Record<string, PcLibraryPlace>>;
- 
-diff --git a/apps/electron-backend/src/app/startup/deferred-events.spec.ts b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-index 649422253..6b5f23ef4 100644
---- a/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-+++ b/apps/electron-backend/src/app/startup/deferred-events.spec.ts
-@@ -96,13 +96,6 @@ jest.mock('../events/connectivity-guard.events', () => ({
- jest.mock('../events/error-report.events', () => ({
-     registerErrorReportHandlers: jest.fn(),
- }));
--jest.mock('../events/pc-library.events', () => ({
--    registerPcLibraryEvents: jest.fn(),
--    setPcLibraryWindow: jest.fn(),
--}));
--jest.mock('../services/pc-library/pc-library.instance', () => ({
--    pcLibrary: { of: 'the app' },
--}));
- jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
- jest.mock('../services/database-worker-client', () => ({
-     databaseWorkerClient: {
-@@ -217,13 +210,6 @@ describe('deferred startup without automatic updates', () => {
-             // eslint-disable-next-line @typescript-eslint/no-require-imports
-         } = require('../events/error-report.events');
-         expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
--        const {
--            registerPcLibraryEvents,
--            // eslint-disable-next-line @typescript-eslint/no-require-imports
--        } = require('../events/pc-library.events');
--        expect(registerPcLibraryEvents.mock.calls).toEqual([
--            [{ of: 'the app' }],
--        ]);
-     });
- 
-     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
-@@ -244,11 +230,10 @@ describe('deferred startup without automatic updates', () => {
-         delete App.mainWindow;
-     });
- 
--    it('binds the downloads’ news, their taskbar icon (idea 197) and « Mes fichiers » to each main window made', () => {
-+    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
-         const deferred = require('./deferred-events');
-         const downloads = require('../events/database/downloads.events');
-         const icon = require('../events/database/download-icon');
--        const files = require('../events/pc-library.events');
-         const App = require('../app').default;
- 
-         deferred.bootstrapDeferredEvents();
-@@ -257,11 +242,7 @@ describe('deferred startup without automatic updates', () => {
-             App.onMainWindowCreated.mock.calls.map(
-                 ([listener]: [unknown]) => listener
-             )
--        ).toEqual([
--            downloads.setMainWindow,
--            icon.showDownloadsOnIcon,
--            files.setPcLibraryWindow,
--        ]);
-+        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
-     });
- 
-     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
-diff --git a/apps/electron-backend/src/app/startup/deferred-events.ts b/apps/electron-backend/src/app/startup/deferred-events.ts
-index 1ebffa64e..1040f746a 100644
---- a/apps/electron-backend/src/app/startup/deferred-events.ts
-+++ b/apps/electron-backend/src/app/startup/deferred-events.ts
-@@ -64,10 +64,6 @@ import {
- } from '../events/cast.events';
- import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.events';
- import { registerErrorReportHandlers } from '../events/error-report.events';
--import {
--    registerPcLibraryEvents,
--    setPcLibraryWindow,
--} from '../events/pc-library.events';
- import { openConnectionsAhead } from '../services/connections-ahead';
- import { traceStartupPhase } from '../services/debug-trace';
- import { databaseWorkerClient } from '../services/database-worker-client';
-@@ -85,7 +81,6 @@ import {
-     restoreHostedServer,
-     stopHostedServerOnQuit,
- } from '../services/hosted-server.service';
--import { pcLibrary } from '../services/pc-library/pc-library.instance';
- import { HOSTED_SERVER_ENABLED, store } from '../services/store.service';
- import {
-     registerFirebaseBackupEvents,
-@@ -150,8 +145,6 @@ export function bootstrapDeferredEvents(): void {
-     registerM3uSourceProbe();
-     registerSourceProbeCancellation();
-     registerConnectivityGuardHandlers();
--    // « Mes fichiers »: no disk is read before a page asks for the list.
--    registerPcLibraryEvents(pcLibrary);
-     // IDEE-199: « Copier le rapport » of the settings.
-     registerErrorReportHandlers();
-     // Idea 172: the connection a fiche's film starts on, open before its click.
-@@ -176,7 +169,6 @@ export function bootstrapDeferredEvents(): void {
-     App.onMainWindowCreated(setDownloadsMainWindow);
-     // Idea 197: how far the downloads are, on that window's taskbar icon.
-     App.onMainWindowCreated(showDownloadsOnIcon);
--    App.onMainWindowCreated(setPcLibraryWindow);
- 
-     // Beside the page, never ahead of it: waited for, the phone's server
-     // kept the window hidden until its process answered (20 s at most).
+  * C161 c: a film's or a series' TMDB poster, by its provider's name; none in
+- * a channels' grid, nor for a card that asks TMDB itself (`ownPosterOnly`,
+- * « Mes fichiers »). Out of the component, whose lines are counted (eslint
++ * a channels' grid. Out of the component, whose lines are counted (eslint
+  * max-lines, 400).
+  */
+ export function tmdbPosterOf(
+     posters: Pick<TmdbCardPostersService, 'posterOf'>,
+-    item: {
+-        title?: string;
+-        o_name?: string;
+-        name?: string;
+-        ownPosterOnly?: boolean;
+-    },
++    item: { title?: string; o_name?: string; name?: string },
+     type: string
+ ): string | undefined {
+     const kind =
+@@ -24,7 +18,7 @@ export function tmdbPosterOf(
+             : type === 'vod' || type === 'movie'
+               ? 'movie'
+               : undefined;
+-    return kind && !item.ownPosterOnly
++    return kind
+         ? posters.posterOf(item.title ?? item.o_name ?? item.name, kind)
+         : undefined;
+ }
