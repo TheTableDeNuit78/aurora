@@ -1,9 +1,24 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EpgSourceSettingsService } from '@iptvnator/services';
-import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { EMPTY } from 'rxjs';
+import { TranslateModule } from '@ngx-translate/core';
+import {
+    FavoritesService,
+    XtreamApiService,
+    XtreamFullEpgService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
+import {
+    EpgSourceSettingsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
+import { EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
+import { EMPTY, of } from 'rxjs';
+import { eachRowItsLine } from './live-lines.test-fixture';
+import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 import { XtreamGuideScheduleCache } from './xtream-guide-schedule-cache';
 import { XtreamGuideScheduleMemory } from './xtream-guide-schedule-memory';
+import { XtreamLiveChannelNavigationService } from './xtream-live-channel-navigation.service';
 
 function deferredSchedules() {
     const finish: Array<(programs: EpgProgram[]) => void> = [];
@@ -31,6 +46,27 @@ describe('XtreamGuideScheduleCache', () => {
             expect(cache.last('1')).toEqual([]);
             await cache.load('1', () => undefined, fetch);
             expect(fetch).toHaveBeenCalledTimes(2);
+
+            // Foreseen, it is shown and asked all the same: never in place of
+            // a recent answer, nor of its own once it came, however old.
+            const guess = [{ title: 'Foreseen' } as EpgProgram];
+            const last = () => ['1', '2', '3'].map((id) => cache.last(id));
+            cache.foresee(
+                ['1', '2', '3'],
+                new Map(['1', '2', '3'].map((id) => [id, guess]))
+            );
+            expect(last()).toEqual([[], guess, guess]);
+            expect([cache.peek('2'), cache.expiresAt('2')]).toEqual([
+                undefined,
+                0,
+            ]);
+            await cache.load('2', () => undefined, fetch);
+            expect(fetch).toHaveBeenCalledTimes(3);
+            clock.mockReturnValue(900_000);
+            expect(last()).toEqual([guess, [], guess]);
+            // Those still wanted stay, the others go.
+            cache.foresee(['3', '4'], new Map());
+            expect(last()).toEqual([[], [], guess]);
         } finally {
             clock.mockRestore();
         }
@@ -246,6 +282,162 @@ describe('XtreamGuideScheduleCache', () => {
         memory.leave();
         memory.leave();
         expect(known(6, 7, 70)).toEqual([false, true, true]);
+    });
+
+    it('opens the guide on what this PC has of the rows around the channel, read before, the provider never asked for it', async () => {
+        const rows = Array.from({ length: 60 }, (_, index) => ({
+            id: index,
+            xtream_id: 1000 + index,
+            category_id: 8,
+            title: `Synthetic Row ${1000 + index}`,
+            epg_channel_id: `guide.${1000 + index}`,
+        }));
+        const ids = rows.map(({ xtream_id }) => xtream_id);
+        const liveStreams = signal(rows);
+        // Idea 44: 1031 shows the guide of its sister.
+        const lines = eachRowItsLine({
+            guideLenderOf: (row) => (row.xtream_id === 1031 ? rows[30] : null),
+        });
+        const linesOf = jest.spyOn(lines, 'linesOf');
+        const schedulesHere = jest.fn<
+            Promise<ReadonlyMap<number, EpgItem[]>>,
+            Parameters<XtreamFullEpgService['schedulesHere']>
+        >(async () => new Map());
+        const load = jest.fn(async () => []);
+        TestBed.configureTestingModule({
+            imports: [TranslateModule.forRoot()],
+            providers: [
+                XtreamEpgGuideSourceService,
+                {
+                    provide: XtreamStore,
+                    useValue: {
+                        currentPlaylist: signal({ id: 'synthetic-portal' }),
+                        selectedContentType: signal('live'),
+                        selectedCategoryId: signal(8),
+                        getCategoriesBySelectedType: signal([
+                            {
+                                id: 8,
+                                category_id: '8',
+                                xtream_id: 80,
+                                category_name: 'Synthetic Group',
+                            },
+                        ]),
+                        liveStreams,
+                        liveLines: signal(lines),
+                    },
+                },
+                {
+                    provide: XtreamLiveChannelNavigationService,
+                    useValue: { sortMode: signal('server') },
+                },
+                {
+                    provide: EpgSourceSettingsService,
+                    useValue: {
+                        revision: signal(0),
+                        imported$: EMPTY,
+                        edited$: EMPTY,
+                    },
+                },
+                {
+                    provide: RuntimeCapabilitiesService,
+                    useValue: {
+                        supportsXtreamSqliteDataSource: true,
+                        supportsEpgGuide: true,
+                    },
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: { resolvedEpgOffsetMinutes: signal(0) },
+                },
+                {
+                    provide: XtreamFullEpgService,
+                    useValue: { schedulesHere, load },
+                },
+                {
+                    provide: XtreamApiService,
+                    useValue: { cancelSession: jest.fn() },
+                },
+                {
+                    provide: FavoritesService,
+                    useValue: { getFavorites: () => of([]) },
+                },
+            ],
+        });
+        const service = TestBed.inject(XtreamEpgGuideSourceService);
+        const now = Math.floor(Date.now() / 1000);
+        const hours = { fromMs: (now - 60) * 1000, toMs: (now + 60) * 1000 };
+        const onNow = {
+            title: 'Known here',
+            description: '',
+            start: new Date(hours.fromMs).toISOString(),
+            stop: new Date(hours.toMs).toISOString(),
+            start_timestamp: String(now - 60),
+            stop_timestamp: String(now + 60),
+        } as EpgItem;
+        const here = new Map([[1030, [onNow]]]);
+        const asked = () =>
+            schedulesHere.mock.calls.map(([channels]) =>
+                channels.map(({ streamId }) => streamId)
+            );
+        const drawn = () =>
+            ['1030', '1031'].map((id) =>
+                service.knownPrograms(id, hours)?.map(({ title }) => title)
+            );
+
+        // Open, the guide reads for itself.
+        service.open();
+        service.setPlayback(rows[30], false);
+        await service.readAhead();
+        expect(asked()).toEqual([]);
+
+        service.close();
+        schedulesHere.mockResolvedValueOnce(here);
+        await service.readAhead();
+        expect(asked()).toEqual([ids.slice(20)]);
+        const [[channels, day]] = schedulesHere.mock.calls;
+        expect(channels[11]).toEqual({
+            streamId: 1031,
+            epgChannelId: 'guide.1030',
+            playlistId: 'synthetic-portal',
+        });
+        expect(day.fromMs).toBeLessThanOrEqual(now * 1000);
+        expect(day.toMs).toBeGreaterThan(now * 1000);
+        // The locks on both causes: its rows are worked out already, and drawn
+        // with what is known. Each is asked all the same: none is recent.
+        const workedOut = linesOf.mock.calls.length;
+        service.open();
+        expect(service.channels()).toHaveLength(60);
+        expect(linesOf).toHaveBeenCalledTimes(workedOut);
+        expect(drawn()).toEqual([['Known here'], undefined]);
+        expect(service.programsExpireAt('1030')).toBe(0);
+
+        // The next channel: what is known of its rows is not read again.
+        service.close();
+        service.setPlayback(rows[31], false);
+        await service.readAhead();
+        expect(asked()[1]).toEqual(ids.slice(21).filter((id) => id !== 1030));
+        service.open();
+        expect(drawn()).toEqual([['Known here'], undefined]);
+        expect(load).not.toHaveBeenCalled();
+
+        // The guide opens on another catalogue while they are read.
+        service.close();
+        let finish!: (items: typeof here) => void;
+        schedulesHere.mockReturnValueOnce(
+            new Promise((resolve) => (finish = resolve))
+        );
+        liveStreams.set([...rows]);
+        const reading = service.readAhead();
+        liveStreams.set([...rows]);
+        service.open();
+        await service.loadPrograms({
+            channels: service.channels().slice(0, 1),
+            ...hours,
+        });
+        finish(here);
+        await reading;
+        expect(drawn()).toEqual([undefined, undefined]);
+        service.close();
     });
 
     it('aborts transport after the last consumer leaves and frees the slot on settlement', async () => {

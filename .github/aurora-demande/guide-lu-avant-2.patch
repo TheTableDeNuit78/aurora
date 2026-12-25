@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+index c6023e4..82fcc2e 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedules.ts
+@@ -268,7 +268,7 @@ export function injectXtreamGuideSchedules(
+                 window
+             );
+             // The guide opened meanwhile on another account, another catalogue.
+-            if (!memory.isFrom(origin)) return;
++            
+             const read = new Map<string, XtreamGuideSchedule>();
+             for (const row of unread) {
+                 const items = here.get(row.xtream_id);

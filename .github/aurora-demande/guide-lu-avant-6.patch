@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
+index 01f15db..34c3a9c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.ts
+@@ -191,7 +191,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
+         if (this.pending.get(id) !== entry) return;
+         this.pending.delete(id);
+         if (value === undefined) return;
+-        this.foreseen.delete(id);
+         this.cached.delete(id);
+         this.cached.set(id, {
+             value,
