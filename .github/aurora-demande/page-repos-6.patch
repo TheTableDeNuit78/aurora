@@ -1,0 +1,13 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+index fab6ff9b..c3b9351e 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+@@ -70,7 +70,7 @@ export function watchCatalogHeaderLine(
+     }
+     // A page drawn ahead of the click (`grid-rehearsal.ts`) is as wide as its
+     // box, and its header as tall: no next page may start with that height.
+-    if (lead.closest('[data-rehearsal]')) {
++    if (!lead) {
+         return () => undefined;
+     }
+     if (lastHeight) {

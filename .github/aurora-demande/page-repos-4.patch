@@ -1,0 +1,10 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 57487b70..11000052 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -196,5 +196,4 @@ export async function rehearseGrid(
+         // Nobody waits for it.
+     }
+     // Its page goes with it, and the box leaves with its page.
+-    environmentInjector.destroy();
+ }

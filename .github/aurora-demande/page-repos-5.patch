@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 57487b70..78af4dae 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -167,7 +167,7 @@ export async function rehearseGrid(
+     /** His own page of titles, its grid there or still to come. */
+     const realPage = () =>
+         Array.from(
+-            page.querySelectorAll('app-category-content-view, app-grid-list')
++            page.querySelectorAll('app-grid-list')
+         ).some((part) => !box.contains(part));
+     try {
+         const { CategoryContentViewComponent } =

@@ -1,0 +1,454 @@
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+index d0439f0e..b3d008b6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts
+@@ -105,18 +105,6 @@ describe('the line the cards scroll under: the header’s real bottom (4-12)', (
+         (FakeObserver.last as FakeObserver).resize(91.25);
+         drawn();
+         expect(written).toHaveBeenCalledTimes(1);
+-
+-        // A page drawn ahead of the click is as wide as its box, its header as
+-        // tall: never the line of the next one.
+-        const ahead = page();
+-        const box = document.createElement('div');
+-        box.dataset['rehearsal'] = '';
+-        box.append(ahead.scroller);
+-        FakeObserver.last = null;
+-        expect(() =>
+-            watchCatalogHeaderLine(ahead.lead, Observer)()
+-        ).not.toThrow();
+-        expect(FakeObserver.last).toBeNull();
+     });
+ 
+     it('waits for the browser’s idle moment, half a second at most', () => {
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+index fab6ff9b..54cc8716 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts
+@@ -68,11 +68,6 @@ export function watchCatalogHeaderLine(
+     if (!scroller || !header || !Observer) {
+         return () => undefined;
+     }
+-    // A page drawn ahead of the click (`grid-rehearsal.ts`) is as wide as its
+-    // box, and its header as tall: no next page may start with that height.
+-    if (lead.closest('[data-rehearsal]')) {
+-        return () => undefined;
+-    }
+     if (lastHeight) {
+         writeLine(scroller, lastHeight);
+     }
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 6650d152..27e22104 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -221,18 +221,10 @@ describe('GridListComponent, the rows near the screen', () => {
+         await render();
+     }
+     /** The page left, then made anew with the same list, `back` run as the page does. */
+-    async function comeBack(
+-        items: object[],
+-        back: () => void,
+-        box?: HTMLElement
+-    ): Promise<void> {
++    async function comeBack(items: object[], back: () => void): Promise<void> {
+         fixture.destroy();
+         TestBed.resetTestingModule();
+         await create(items);
+-        if (box) {
+-            host.replaceWith(box);
+-            box.append(host);
+-        }
+         TestBed.runInInjectionContext(() => afterNextRender(back));
+         TestBed.tick();
+     }
+@@ -557,19 +549,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         expect(host.scrollTop).toBe(left);
+         expect(topOf(160)).toBe(shown);
+         expect(total()).toBe(trueTop(300) - GAP);
+-
+-        // Drawn ahead of the click in a box of its own width, a grid is no
+-        // page: the next one learns its own columns, from one card.
+-        const ahead = document.createElement('div');
+-        ahead.dataset['rehearsal'] = '';
+-        layout.columns = 2;
+-        await comeBack(list, () => undefined, ahead);
+-        await render();
+-        layout.columns = 4;
+-        laidOut = [];
+-        await comeBack(list, () => undefined);
+-        ahead.remove();
+-        expect(Math.min(...laidOut)).toBe(1);
+     });
+ 
+     it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 898c0f80..9fa6306f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -351,19 +351,17 @@ export class LastGridLayout {
+     }
+ 
+     /**
+-     * What the columns come from, read without laying the page out. A grid
+-     * drawn ahead of the click (`grid-rehearsal.ts`) is no page: its box has
+-     * its own width.
++     * What the columns come from, read without laying the page out. A grid out
++     * of reach (inert) is no page: its box has its own width.
+      */
+-    private of(host: HTMLElement): string {
+-        const { ownerDocument, classList } = host;
++    private of({ ownerDocument, classList, inert }: HTMLElement): string {
+         const view = ownerDocument.defaultView;
+         return [
+             view?.outerWidth,
+             view?.outerHeight,
+             view?.devicePixelRatio,
+             ownerDocument.documentElement.dataset['coverSize'],
+-            !!host.closest('[data-rehearsal]'),
++            inert,
+             ...LOOK_CLASSES.filter((name) => classList.contains(name)),
+         ].join('|');
+     }
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+index fa229f2c..c4797197 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+@@ -1,17 +1,14 @@
+ import { ApplicationRef, Injector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { CatalogShowcaseLayoutService } from '@iptvnator/portal/shared/util';
+-import { SettingsStore } from '@iptvnator/services';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { rehearseGrid } from './grid-rehearsal';
+ import { drawGridAhead } from './load-bar-pages';
+ 
+-// 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first page of titles of a session
+-// took twice the time of the next ones. It is drawn once at rest instead:
+-// nobody may see it, hear it, reach it or wait for it, and nothing of it is
+-// left.
++// 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first grid of a session took
++// twice the time of the next ones. It is drawn once at rest instead: nobody
++// may see it, hear it, reach it or wait for it, and nothing of it is left.
+ 
+-describe("Films' page drawn once before the first click", () => {
++describe('the grid drawn once before the first click', () => {
+     const cards = () =>
+         Array.from(document.querySelectorAll<HTMLElement>('mat-card'));
+     /** Which made-up title a card shows. */
+@@ -32,7 +29,6 @@ describe("Films' page drawn once before the first click", () => {
+     beforeEach(() => {
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+-            providers: [{ provide: SettingsStore, useValue: {} }],
+         });
+         made = jest.spyOn(document, 'createElement');
+     });
+@@ -40,9 +36,7 @@ describe("Films' page drawn once before the first click", () => {
+     afterEach(() => {
+         jest.restoreAllMocks();
+         document.documentElement.classList.remove('tv-shell');
+-        document
+-            .querySelector('app-category-content-view, app-grid-list')
+-            ?.remove();
++        document.querySelector('app-grid-list')?.remove();
+     });
+ 
+     it('draws one card, a whole list, then another, out of sight and of reach, and leaves nothing', async () => {
+@@ -50,8 +44,6 @@ describe("Films' page drawn once before the first click", () => {
+         const app = TestBed.inject(ApplicationRef);
+         const views = app.viewCount;
+         const attached = jest.spyOn(app, 'attachView');
+-        // The shell's: a page there lays the categories out beside it.
+-        const shell = TestBed.inject(CatalogShowcaseLayoutService);
+         // Kept here and checked after: whatever throws in a step is dropped.
+         const steps: {
+             cards: number;
+@@ -59,8 +51,6 @@ describe("Films' page drawn once before the first click", () => {
+             boxes: (HTMLElement | null)[];
+             onThePage: boolean;
+             pictures: string[];
+-            toolbar: boolean;
+-            shellMoved: boolean;
+         }[] = [];
+ 
+         await rehearseGrid(TestBed.inject(Injector), async () => {
+@@ -81,19 +71,11 @@ describe("Films' page drawn once before the first click", () => {
+                     document.querySelectorAll('mat-card img'),
+                     (picture) => picture.getAttribute('src') ?? ''
+                 ),
+-                toolbar: !!document.querySelector(
+-                    '[data-rehearsal] .catalog-showcase-header .catalog-list-search'
+-                ),
+-                shellMoved: shell.active(),
+             });
+         });
+ 
+         expect(steps.map((step) => step.cards)).toEqual([0, 1, 40]);
+-        for (const step of steps.slice(1)) {
+-            const { first, boxes, onThePage, pictures } = step;
+-            // The whole page, its toolbar with its cards; the shell unmoved.
+-            expect(step.toolbar).toBe(true);
+-            expect(step.shellMoved).toBe(false);
++        for (const { first, boxes, onThePage, pictures } of steps.slice(1)) {
+             expect(first).toBe('Aurora 0');
+             expect(boxes).toHaveLength(1);
+             expect(onThePage).toBe(true);
+@@ -101,9 +83,8 @@ describe("Films' page drawn once before the first click", () => {
+             expect(box?.inert).toBe(true);
+             expect(box?.style.visibility).toBe('hidden');
+             expect(box?.style.position).toBe('fixed');
+-            // What tells the grid and the header that it is no page of his.
+-            expect(box?.dataset['rehearsal']).toBe('');
+-            expect(box?.localName).not.toBe('app-category-content-view');
++            // Never the page's own grid, for whoever looks for it.
++            expect(box?.localName).not.toBe('app-grid-list');
+             // No picture is asked of anyone.
+             expect(pictures.length).toBeGreaterThan(0);
+             expect(pictures.filter((src) => !/^data:/.test(src))).toEqual([]);
+@@ -120,22 +101,19 @@ describe("Films' page drawn once before the first click", () => {
+         ]);
+     });
+ 
+-    it.each(['app-grid-list', 'app-category-content-view'])(
+-        'stops as soon as he has opened a page of titles (%s)',
+-        async (part) => {
+-            let moments = 0;
+-            await rehearseGrid(TestBed.inject(Injector), async () => {
+-                moments += 1;
+-                if (moments === 2) {
+-                    document.body.append(document.createElement(part));
+-                }
+-            });
++    it('stops as soon as the page has a grid of its own', async () => {
++        let moments = 0;
++        await rehearseGrid(TestBed.inject(Injector), async () => {
++            moments += 1;
++            if (moments === 2) {
++                document.body.append(document.createElement('app-grid-list'));
++            }
++        });
+ 
+-            expect(moments).toBe(2);
+-            expect(cardsMade()).toHaveLength(1);
+-            expect(cards()).toEqual([]);
+-        }
+-    );
++        expect(moments).toBe(2);
++        expect(cardsMade()).toHaveLength(1);
++        expect(cards()).toEqual([]);
++    });
+ 
+     it('drops whatever goes wrong, its box taken away', async () => {
+         let moments = 0;
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 57487b70..94e51977 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -1,26 +1,15 @@
+ import { DOCUMENT } from '@angular/common';
+ import {
+     ApplicationRef,
+-    computed,
++    type ComponentRef,
+     createComponent,
+-    createEnvironmentInjector,
+     EnvironmentInjector,
+     type Injector,
+-    type Provider,
+-    signal,
+-    type Signal,
+ } from '@angular/core';
+-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+-import type { GridListItem } from '@iptvnator/portal/shared/ui';
+ import {
+-    CATALOG_LIST_SEARCH,
+-    CATALOG_SHOWCASE,
+-    CatalogShowcaseLayoutService,
+-    PORTAL_CATALOG_DETAIL_COMPONENT,
+-    PORTAL_CATALOG_FACADE,
+-    type PortalCatalogFacade,
+-} from '@iptvnator/portal/shared/util';
+-import { of } from 'rxjs';
++    GridListComponent,
++    type GridListItem,
++} from '@iptvnator/portal/shared/ui';
+ 
+ /** One transparent pixel, in the address itself: nothing is asked for. */
+ const NO_PICTURE =
+@@ -57,95 +46,16 @@ function madeUpTitles(from: number): GridListItem[] {
+     });
+ }
+ 
+-const nothing = () => undefined;
+-
+-/**
+- * An account of its own for the page drawn ahead: made-up titles, no store,
+- * no address, nothing asked of anyone. Whatever the page would change for the
+- * others (the shell's layout) is its own copy.
+- */
+-function madeUpAccount(titles: Signal<readonly GridListItem[]>): Provider[] {
+-    const marked = (id: string) => () => ({
+-        ids: signal(new Set([id])),
+-        toggle: nothing,
+-        mark: nothing,
+-        choose: nothing,
+-    });
+-    const catalog: PortalCatalogFacade<unknown, GridListItem> = {
+-        provider: 'xtream',
+-        contentType: signal('vod'),
+-        playlist: signal({ id: 'rehearsal' }),
+-        selectedCategory: signal({ id: 'rehearsal' }),
+-        selectedCategoryTitle: signal(null),
+-        selectedItem: signal(null),
+-        paginatedContent: titles,
+-        categoryItemCount: computed(() => titles().length),
+-        isPaginatedContentLoading: signal(false),
+-        hasMore: signal(false),
+-        isAppending: signal(false),
+-        appendError: signal(false),
+-        searchQuery: signal(''),
+-        contentSortMode: signal('date-desc'),
+-        supportsRatingSort: true,
+-        supportsWatchStateFilter: true,
+-        watchStateFilter: signal(null),
+-        watchFilterLoadState: signal('ready'),
+-        setWatchStateFilter: nothing,
+-        mergeDuplicates: {
+-            supported: signal(true),
+-            enabled: signal(false),
+-            setEnabled: nothing,
+-        },
+-        createGridFavorites: marked('rehearsal-1'),
+-        createTitleLists: marked('rehearsal-2'),
+-        getItemProgress: ({ progress, watchState }) => ({
+-            progress,
+-            watchState,
+-        }),
+-        initialize: nothing,
+-        loadMore: nothing,
+-        retryAppend: nothing,
+-        clearSelectedItem: nothing,
+-        setContentSortMode: nothing,
+-        selectItem: () => null,
+-    };
+-    const noParameters = of(convertToParamMap({}));
+-    return [
+-        CatalogShowcaseLayoutService,
+-        { provide: PORTAL_CATALOG_FACADE, useValue: catalog },
+-        { provide: PORTAL_CATALOG_DETAIL_COMPONENT, useValue: null },
+-        {
+-            provide: CATALOG_LIST_SEARCH,
+-            useValue: { query: signal(''), input: nothing },
+-        },
+-        // Its place only: the home page's showcase, drawn already, reads the
+-        // account's titles.
+-        {
+-            provide: CATALOG_SHOWCASE,
+-            useValue: () => new Promise<never>(nothing),
+-        },
+-        {
+-            provide: ActivatedRoute,
+-            useValue: {
+-                paramMap: noParameters,
+-                queryParamMap: noParameters,
+-                routeConfig: { path: 'vod' },
+-                parent: null,
+-            },
+-        },
+-    ];
+-}
+-
+ /**
+  * 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3 (Hugo, 22 Dec 2026: every answer of
+- * the app as short as it can be): the first page of titles of a session took
+- * twice the time of the next ones. Its code was there already, but none of it
+- * had run, and its styles were read after the click.
++ * the app as short as it can be): the first grid of a session took twice the
++ * time of the next ones. Its code was there already, but none of it had run,
++ * and its styles were read after the click.
+  *
+- * So Films' own page, with made-up titles, is drawn once while nobody waits,
+- * in a box laid out with the app but never shown, one idle moment per step. A
+- * real page of titles there: nothing is left to prepare. Whatever goes wrong
+- * here is dropped: the click draws the page as before.
++ * So a grid of made-up titles is drawn once while nobody waits, in a box laid
++ * out with the page but never shown, one idle moment per step. A real grid on
++ * the page: there is nothing left to prepare. Whatever goes wrong here is
++ * dropped: the click draws the grid as before.
+  */
+ export async function rehearseGrid(
+     injector: Injector,
+@@ -153,48 +63,43 @@ export async function rehearseGrid(
+ ): Promise<void> {
+     const app = injector.get(ApplicationRef);
+     const page = injector.get(DOCUMENT);
+-    const titles = signal<readonly GridListItem[]>(madeUpTitles(0).slice(0, 1));
+-    const environmentInjector = createEnvironmentInjector(
+-        madeUpAccount(titles),
+-        injector.get(EnvironmentInjector)
+-    );
++    const environmentInjector = injector.get(EnvironmentInjector);
++    // Not an `app-grid-list`: whoever looks for the page's grid finds it only.
+     const box = page.createElement('div');
+     box.style.cssText = BOX;
+     box.inert = true;
+-    box.dataset['rehearsal'] = '';
+     box.setAttribute('aria-hidden', 'true');
+ 
+-    /** His own page of titles, its grid there or still to come. */
+-    const realPage = () =>
+-        Array.from(
+-            page.querySelectorAll('app-category-content-view, app-grid-list')
+-        ).some((part) => !box.contains(part));
++    let grid: ComponentRef<GridListComponent> | undefined;
++    const steps = [
++        () => {
++            grid = createComponent(GridListComponent, {
++                environmentInjector,
++                hostElement: box,
++            });
++            grid.setInput('type', 'vod');
++            grid.setInput('auroraCards', true);
++            grid.setInput('nearRows', true);
++            grid.setInput('favoriteIds', new Set(['rehearsal-1']));
++            grid.setInput('listedIds', new Set(['rehearsal-2']));
++            grid.setInput('items', madeUpTitles(0).slice(0, 1));
++            page.body.append(box);
++            app.attachView(grid.hostView);
++        },
++        () => grid?.setInput('items', madeUpTitles(0)),
++        // Other titles in the cards already there, as a new list or a sort.
++        () => grid?.setInput('items', madeUpTitles(TITLES)),
++    ];
+     try {
+-        const { CategoryContentViewComponent } =
+-            await import('@iptvnator/portal/catalog/feature');
+-        const steps = [
+-            () => {
+-                const films = createComponent(CategoryContentViewComponent, {
+-                    environmentInjector,
+-                    hostElement: box,
+-                });
+-                environmentInjector.onDestroy(() => films.destroy());
+-                page.body.append(box);
+-                app.attachView(films.hostView);
+-            },
+-            () => titles.set(madeUpTitles(0)),
+-            // Other titles in the cards already there, as a new list or a sort.
+-            () => titles.set(madeUpTitles(TITLES)),
+-        ];
+         for (const step of steps) {
+             await idle();
+-            if (realPage()) break;
++            if (page.querySelector('app-grid-list')) break;
+             step();
+             app.tick();
+         }
+     } catch {
+         // Nobody waits for it.
+     }
+-    // Its page goes with it, and the box leaves with its page.
+-    environmentInjector.destroy();
++    // Its box leaves the page with it.
++    grid?.destroy();
+ }

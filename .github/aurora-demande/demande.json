@@ -1,44 +1,144 @@
 {
- "source": "10738b3de0ef99040d7eed95c8388bad4cfe942a",
+ "source": "85a663b30d1a09b3e972b9345256b4fd87620055",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "lot.json",
+  "fausses.cjs"
  ],
  "base": "b5fce6a7e6b08438f499b0df94a2c2feafc8810a",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-ouvrir-souris.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-survol-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-cover-sizes.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-empty-list.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-empty-list/catalog-search-elsewhere.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-featured/catalog-featured.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-list-place.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-new-list-scroll.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-page-entrance.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-place.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-phone-sheets.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-return-focus.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-top-title-memory.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-view-options.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-return.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-countries.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-phone.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.eager-logos.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.favorites.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.poster-twins.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.sort-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.tmdb-posters.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.unavailable.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.window-edges.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-artwork.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-flight.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-poster-initials.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-above.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-load.spec.ts",
+   "libs/portal/xtream/feature/src/lib/new-titles/xtream-new-titles-page.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "page-repos-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "la coquille change de mise en page pendant la répétition"
+   },
+   {
+    "id": "page-repos-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "la boîte ne dit pas qu’elle est une répétition"
+   },
+   {
+    "id": "page-repos-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "elle s’arrête à sa propre grille"
+   },
+   {
+    "id": "page-repos-4",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
+    "dit": "sa page reste dans l’app"
+   },
+   {
+    "id": "page-repos-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
+    ],
+    "tombe": "stops as soon as he has opened a page of titles (app-category-content-view)",
+    "dit": "une vraie page sans sa grille ne l’arrête pas"
+   },
+   {
+    "id": "page-repos-6",
+    "specs": [
+     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts"
+    ],
+    "tombe": "gives the next page that line before its first layout, with nothing left to write",
+    "dit": "la vraie page part avec l’en-tête de la boîte"
+   },
+   {
+    "id": "page-repos-7",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
+    "dit": "ma faute de 05:05 : la vraie page prend la largeur de la boîte"
+   }
+  ],
+  "formes": [
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
+   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
+   "libs/portal/xtream/feature/src/lib/grid-rehearsal.ts"
+  ]
  }
 }
