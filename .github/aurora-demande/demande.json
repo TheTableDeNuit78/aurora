@@ -1,15 +1,15 @@
 {
- "source": "9cb958fa0907cf03bf1bc72e08670ed34970f08b",
+ "source": "edee3f17a480b97212c1e0a1d340ebcac6e61809",
  "lots": [
   "commit",
-  "catalog-read-ahead.spec.ts",
-  "tri-clic-ecran.json"
+  "github.json",
+  "colonne-remede-ecran.json"
  ],
  "base": "b21ab79327eeb25657a55d5608bd27d6008fd537",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f6-tri-clic.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
@@ -18,13 +18,37 @@
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-read-ahead.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/context-foreign-hidden-chip.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.category-page.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.pills.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "colonne-github-tard",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "has the line under « Tout » in the very picture of its list, the first time too",
+    "dit": ""
+   },
+   {
+    "id": "colonne-github-reste",
+    "specs": [
+     "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
+    ],
+    "tombe": "has the line under « Tout » in the very picture of its list, the first time too",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/f6-tri-clic.e2e.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/catalog-rows-ahead.ts",
-   "libs/portal/xtream/data-access/src/lib/streaming-platforms.util.ts"
+   "apps/electron-backend-e2e/src/f6-colonne-ligne.e2e.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html",
+   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.shown-count.spec.ts"
   ]
  }
 }

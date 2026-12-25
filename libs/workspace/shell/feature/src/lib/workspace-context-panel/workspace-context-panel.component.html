@@ -255,11 +255,14 @@
                     </div>
                 }
             </div>
-        } @else {
-            <!-- 4-3: under « Tout », how many "French only" keeps off the
-                 list; a click opens « Catégories à afficher ». Its own file,
-                 as the notice above. -->
-            @defer (on immediate) {
+        }
+        <!-- 4-3: under « Tout », how many "French only" keeps off the list; a
+             click opens « Catégories à afficher ». Its own file, read as soon
+             as the column opens: asked for with the list, the first time
+             after a launch, it came once the list was painted, and pushed it
+             down (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). -->
+        @defer (when !isXtreamCategoryLoading(); prefetch on immediate) {
+            @if (!isXtreamCategoryLoading()) {
                 <app-context-foreign-hidden-chip
                     [provider]="context().provider"
                     [playlistId]="context().playlistId"
@@ -267,6 +270,8 @@
                     (choose)="openManageCategories()"
                 />
             }
+        }
+        @if (!isXtreamCategoryLoading()) {
             <app-workspace-context-category-view
                 [columnHandoff]="presentation() === 'sidebar'"
                 [showcase]="showcase()"

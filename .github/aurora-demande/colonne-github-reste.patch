@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+index 0d5f38e..20c3980 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.html
+@@ -262,7 +262,7 @@
+              after a launch, it came once the list was painted, and pushed it
+              down (5-FILMS-1RE-OUVERTURE-LIGNE-PREVUE-F6). -->
+         @defer (when !isXtreamCategoryLoading(); prefetch on immediate) {
+-            @if (!isXtreamCategoryLoading()) {
++            @if (isXtreamCategories()) {
+                 <app-context-foreign-hidden-chip
+                     [provider]="context().provider"
+                     [playlistId]="context().playlistId"
