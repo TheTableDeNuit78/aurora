@@ -17,6 +17,10 @@ module.exports = (config) => {
     // Async chunks keep their webpackChunkName instead of a numeric id, so
     // packaging and the layout check can list them by name.
     config.output = { ...config.output, chunkFilename: '[name].js' };
+    // One file for each: webpack would otherwise move the packages of a chunk
+    // loaded later into a file of their own, which the packaging does not take
+    // (project.json, `files`). The installed app would not open.
+    config.optimization = { ...config.optimization, splitChunks: false };
     config.resolve = {
         ...config.resolve,
         extensionAlias: {

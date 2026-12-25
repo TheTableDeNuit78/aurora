@@ -318,6 +318,7 @@ function gesteDansLaPage({
             changements: 0,
         };
         let dernier = 0;
+        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
@@ -329,10 +330,9 @@ function gesteDansLaPage({
                 !e.matches('mat-snack-bar-container')
             )
                 return;
-            if (e && vis(e)) {
-                dernier = ms();
-                r.changements++;
-            }
+            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+            if (e && r.contenu !== null) bouges.push([e, ms()]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -346,8 +346,15 @@ function gesteDansLaPage({
         });
         const tour = () => {
             const t = ms();
+            for (const [e, quand] of bouges.splice(0))
+                if (vis(e)) {
+                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                    dernier = quand + ms() - t;
+                    r.changements++;
+                }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
+                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -376,18 +383,20 @@ function gesteDansLaPage({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        guet.observe(document.body, {
-            subtree: true,
-            childList: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: [
-                'aria-pressed',
-                'aria-checked',
-                'aria-expanded',
-                'aria-selected',
-            ],
-        });
+        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+        const suivre = () =>
+            guet.observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: [
+                    'aria-pressed',
+                    'aria-checked',
+                    'aria-expanded',
+                    'aria-selected',
+                ],
+            });
         if (appui) {
             // Comme à la main : la souris sur le bouton, enfoncé, puis relâché. L'app demande la liste ou lit le programme à l'appui ; le temps part du clic.
             for (const nom of ['pointerover', 'pointerdown'])
@@ -738,12 +747,10 @@ async function mesurer(port, sortie, sansAnimations) {
                     });
                 continue;
             }
-            const r = await page
-                .evaluate(gesteDansLaPage, e)
-                .catch((x) => ({
-                    ecran: e.geste,
-                    erreur: String(x.message).split('\n')[0].slice(0, 200),
-                }));
+            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                ecran: e.geste,
+                erreur: String(x.message).split('\n')[0].slice(0, 200),
+            }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';

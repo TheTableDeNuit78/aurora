@@ -194,7 +194,17 @@ available after restart and after the source archive expires.
   retain it (the row keeps `filePath` so a later retry can finish without
   re-downloading); pause and restart recovery keep partials. A retry resumes
   through If-Range when a validator was stored and through overlap
-  verification otherwise.
+  verification otherwise. An answer that does not confirm the validator (the
+  file from its beginning, or a rest of another size) decides nothing: it is
+  closed, and the film is asked again without the validator, so that the
+  overlap is compared (`doubtsResumeValidator`). Two servers of one provider may
+  date the same film differently: it goes on. Once the film's size is known, a
+  file of another size, or that says none, whose bytes do not match or cannot
+  be compared, never rewrites the `.part` (`refuseAnotherFile`): the row fails
+  with `DOWNLOAD_ANOTHER_FILE` and keeps its bytes, until the right file comes
+  back or the row is removed. Only a bigger file of which the `.part` would hold
+  less than a tenth starts over. A `206` that starts elsewhere than asked, and
+  not at zero, fails the row with its `.part` kept.
   Re-downloading such a failed row from a detail page
   (`DOWNLOADS_START`) deletes the retained `.part` before the row is reset.
 - **Derived file readiness and recovery**

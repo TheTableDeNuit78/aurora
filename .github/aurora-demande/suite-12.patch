@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer.ts b/apps/electron-backend/src/app/events/database/download-transfer.ts
+index fbb77cf7b0..2df19aedb6 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer.ts
+@@ -206,7 +206,7 @@ export async function transferToPartialFile(
+         }
+     } catch (error) {
+         abandonAnswer(readable);
+-        throw refused(error);
++        throw error;
+     }
+     task.hasPlace = true;
+ 

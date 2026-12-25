@@ -45,8 +45,8 @@ export function getTransferHeaders(
 /**
  * Validates the response to a resume request. Returns the offset the transfer
  * may append from: the requested offset for a correct `206`, or zero when the
- * server ignored `Range` (or `If-Range` detected a changed entity) and the
- * transfer must restart over the same `.part`.
+ * answer starts there: the server ignored `Range`, or `If-Range` detected a
+ * changed entity.
  */
 export function validateResumeResponse(
     reservation: ReservedPartialDownloadFile,
@@ -58,25 +58,37 @@ export function validateResumeResponse(
         return 0;
     }
 
-    if (status !== 206) {
-        // Either the server ignored Range or If-Range detected that the
-        // remote entity changed. The retained partial is unusable either way,
-        // so restart from byte zero instead of failing the download.
-        console.warn(
-            `[Downloads] Restarting ${reservation.filename} from the beginning (resume request answered with HTTP ${status})`
-        );
-        return 0;
-    }
-
     const contentRange = getHeaderValue(
         headers as Record<string, unknown>,
         'content-range'
     );
     const start = contentRange?.match(/^bytes\s+(\d+)-/i)?.[1];
+    if (status !== 206 || Number(start) === 0) {
+        console.warn(
+            `[Downloads] ${reservation.filename}: the resume request got the file from its beginning (HTTP ${status})`
+        );
+        return 0;
+    }
     if (start === undefined || Number(start) !== resumeOffset) {
         throw new Error('Server returned an invalid resume range');
     }
     return resumeOffset;
+}
+
+/**
+ * `If-Range` was to say whether the film is still the one begun. A file sent
+ * from its beginning says no; so does another size, from a server that did not
+ * look at it. Neither proves it: two servers of one provider may date the same
+ * film differently, and a clip may have come before the film. The bytes tell.
+ */
+export function doubtsResumeValidator(
+    task: DownloadTask,
+    startsAt: number,
+    totalBytes: number | null
+): boolean {
+    if (!task.resumeValidator) return false;
+    const known = task.totalBytes ?? totalBytes;
+    return startsAt === 0 || (totalBytes !== null && totalBytes !== known);
 }
 
 export function getResponseValidator(headers: unknown): string | null {

@@ -118,6 +118,19 @@ describe('what Aurora loads before its window', () => {
         }
     );
 
+    it('keeps them in the two files the installed app is made of', () => {
+        // Moved by webpack into a third file, they would be missing there: the
+        // packaging takes main.app.js and deferred-events.js alone, while every
+        // test runs beside the whole build.
+        const configure = jest.requireActual<
+            (config: object) => { optimization: object }
+        >(join(ROOT, 'apps/electron-backend/webpack.config.cjs'));
+
+        expect(
+            configure({ optimization: { minimize: false } }).optimization
+        ).toEqual({ minimize: false, splitChunks: false });
+    });
+
     it('takes its few names where they are written, not the whole shared library', () => {
         // Its index alone brings 148 files, for a name or two each time.
         const { files } = loadedAtOnceBy('main.ts');

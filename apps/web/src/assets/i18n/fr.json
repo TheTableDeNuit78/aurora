@@ -2115,6 +2115,7 @@
             "REFUSED": "Ton fournisseur refuse ce téléchargement pour l’instant. Réessaie dans un moment.",
             "NOT_FOUND": "Ton fournisseur ne trouve pas ce fichier. Réessaie plus tard.",
             "NOT_A_FILM": "Ton fournisseur a envoyé un message au lieu de la vidéo. Vérifie ton compte, puis réessaie.",
+            "ANOTHER_FILE": "Ton fournisseur envoie un autre fichier. Ce que tu as déjà est gardé : réessaie plus tard, ou retire-le de la liste pour repartir de zéro.",
             "UNREACHABLE": "Ton fournisseur ne répond pas. Vérifie ta connexion, puis réessaie.",
             "GAME_RUNNING": "Tu joues : il partira à la fin de ta partie.",
             "ACCOUNT_IN_USE": "Tu regardes quelque chose sur ton compte : il partira tout seul après.",

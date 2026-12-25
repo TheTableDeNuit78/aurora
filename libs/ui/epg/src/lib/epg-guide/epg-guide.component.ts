@@ -210,7 +210,7 @@ export class EpgGuideComponent implements OnInit, OnDestroy {
         arrivalRow: () => this.dialogs.rowOf(this.arrival()),
         openingLeftPx: () => this.openingLeftPx(),
         ensureLoaded: (channels) => this.programsService.ensureLoaded(channels),
-        setScrollLeft: (left) => this.view.scrollLeft.set(left),
+        setScrollLeft: (left, sliding) => this.view.putLane(left, sliding),
         setLaneWidth: (px) =>
             this.changeZoom(() => this.view.laneWidthPx.set(px)),
         drawNearRows: (drawn) => this.nearRows.set(drawn),

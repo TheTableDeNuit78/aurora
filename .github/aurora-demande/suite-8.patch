@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-not-a-film.ts b/apps/electron-backend/src/app/events/database/download-not-a-film.ts
+index a3b2c4a89a..c3ba5cb420 100644
+--- a/apps/electron-backend/src/app/events/database/download-not-a-film.ts
++++ b/apps/electron-backend/src/app/events/database/download-not-a-film.ts
+@@ -59,7 +59,7 @@ export function refuseAnotherFile(
+     answer?: Readable
+ ): void {
+     const known = task.totalBytes ?? null;
+-    if (known === null || answeredBytes === known) return;
++    if (known === null) return;
+     if ((answeredBytes ?? 0) > Math.max(known, retainedBytes * 10)) return;
+     const refusal = toRefusedTransfer(
+         new Error(

@@ -8,11 +8,13 @@ import {
     EPG_GUIDE_SPANS,
     EPG_GUIDE_ZOOM_DEFAULT,
     EPG_GUIDE_ZOOM_MIN,
+    guideBlocksCutLeft,
     guideBlocksCutRight,
     guideNowBadgeCentrePx,
     guideNowBadgeCoversTick,
     guideNowLeftPx,
     guideTrackWidthPx,
+    guideWordsHeld,
     guideXForMs,
     guideZoomForSpan,
 } from './epg-guide-layout.util';
@@ -251,6 +253,28 @@ describe('guideBlocksCutRight', () => {
 
     it('names none while the lane is not measured', () => {
         expect(guideBlocksCutRight(row, 0)).toEqual([]);
+    });
+
+    // guide-tv.html:289, « ‹ 20:00 – 20:45 »: the same on the left.
+    it('at the left edge: the one begun before it, never one that starts there or is over', () => {
+        expect(guideBlocksCutLeft(row, 200, 900)).toEqual(['cut']);
+        expect(guideBlocksCutLeft(row, 102, 900)).toEqual([]);
+        expect(guideBlocksCutLeft(row, 298, 900)).toEqual([]);
+        expect(guideBlocksCutLeft(row, 200, 0)).toEqual([]);
+    });
+
+    // Its words: 12px in the lane, from the chip's start (102) or, centred,
+    // from its middle (200).
+    it('holds the words of that one 12px in the lane, and of no other', () => {
+        const held = (start: number, density: 'comfortable' | 'compact') => [
+            ...guideWordsHeld(row, start, density),
+        ];
+        expect(held(200, 'comfortable')).toEqual([['cut', 110]]);
+        expect(held(200, 'compact')).toEqual([['cut', 12]]);
+        // Barely begun: its words start at 112, and go 8px further.
+        expect(held(108, 'comfortable')).toEqual([['cut', 18]]);
+        expect(held(298, 'comfortable')).toEqual([['after', 8]]);
+        expect(held(90, 'comfortable')).toEqual([['before', 100]]);
     });
 });
 

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-resume-validation.ts b/apps/electron-backend/src/app/events/database/download-resume-validation.ts
+index 7888b3e518..a07ecee9ce 100644
+--- a/apps/electron-backend/src/app/events/database/download-resume-validation.ts
++++ b/apps/electron-backend/src/app/events/database/download-resume-validation.ts
+@@ -63,7 +63,7 @@ export function validateResumeResponse(
+         'content-range'
+     );
+     const start = contentRange?.match(/^bytes\s+(\d+)-/i)?.[1];
+-    if (status !== 206 || Number(start) === 0) {
++    if (status !== 206) {
+         console.warn(
+             `[Downloads] ${reservation.filename}: the resume request got the file from its beginning (HTTP ${status})`
+         );

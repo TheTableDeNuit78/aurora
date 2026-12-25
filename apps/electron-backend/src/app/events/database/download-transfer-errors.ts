@@ -3,7 +3,7 @@ import {
     type ReservedPartialDownloadFile,
 } from './download-file-path';
 import { SlowConnectionError } from './download-slow-relaunch';
-import type { TransferProgress } from './download-task';
+import type { DownloadTask, TransferProgress } from './download-task';
 
 /**
  * Log transfer failures by message only: a raw AxiosError dumps its request
@@ -149,6 +149,22 @@ export function toRefusedTransfer(
         },
         error
     );
+}
+
+/**
+ * The answer settles nothing: the film is asked again, the bytes on the disk
+ * kept. Its size stays known, or any other file could take its place; never
+ * N/N, which would pass for a whole film.
+ */
+export function toAskAgain(
+    task: DownloadTask,
+    retainedBytes: number
+): TruncatedTransferError {
+    if (task.totalBytes === retainedBytes) task.totalBytes = null;
+    return new TruncatedTransferError({
+        bytesDownloaded: retainedBytes,
+        totalBytes: task.totalBytes ?? null,
+    });
 }
 
 export type RangeNotSatisfiableAction = 'complete' | 'restart' | 'retain';

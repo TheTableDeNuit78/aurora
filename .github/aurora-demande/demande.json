@@ -1,111 +1,192 @@
 {
- "source": "da85ae4566cf2f076da65e66ecf55581c3213127",
+ "source": "a99698ecb182c86734c760b21fcaf253efec8b9c",
  "lots": [
   "commit",
-  "main.spec.ts",
-  "moteur.json"
+  "suite.json"
  ],
- "base": "8c08cf1a0148f1d8b62ad99bff776f3dafa3629a",
+ "base": "7188bd7031b64864529bd310b209ab017a17f2fb",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/moteur-ab-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/moteur-ab-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/smoke.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/providers.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/m3u-epg-import.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/source-tls-recovery.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/downloads.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/settings-connectivity-guard.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/hosted-server.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/portal-request-logging.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/database-damaged.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-intro.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/main.spec.ts"
+   "apps/electron-backend/src/app/events/database/download-finalize.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-media-boundary.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-queue-yield.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-reconnect.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-runtime.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-startup-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-idle.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-slow.spec.ts",
+   "apps/web/src/app/french-tu.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-queue.component.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "suite-1",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a shorter file, from its beginning, comes in its place",
+    "dit": "la réponse 200 d’un autre fichier vide le film"
+   },
+   {
+    "id": "suite-2",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a file that ends before it comes in its place",
+    "dit": "le 416 d’un fichier plus court vide le film"
+   },
+   {
+    "id": "suite-3",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a file of other bytes comes in its place",
+    "dit": "des octets différents vident le film"
+   },
+   {
+    "id": "suite-4",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a whole shorter file, then a reset, comes in its place",
+    "dit": "un fichier plus court, coupé après sa fin, vide le film"
+   },
+   {
+    "id": "suite-5",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a file cut from the same bytes comes in its place",
+    "dit": "un fichier raccourci vide le film"
+   },
+   {
+    "id": "suite-6",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a file of an unsaid size comes in its place",
+    "dit": "une réponse qui ne dit pas sa taille vide le film (cas 3)"
+   },
+   {
+    "id": "suite-7",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
+    ],
+    "tombe": "restarts from scratch when the resume range is beyond the shrunken entity (416)",
+    "dit": "un film dont la taille n’est pas connue est refusé à tort"
+   },
+   {
+    "id": "suite-8",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
+    ],
+    "tombe": "discards the partial and restarts when the overlap does not match",
+    "dit": "le bon film, un bout abîmé, est refusé à tort"
+   },
+   {
+    "id": "suite-9",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "restarts when a resume request does not confirm the validator, the clip begun before it",
+    "dit": "le clip venu d’abord : le vrai film est refusé à chaque clic"
+   },
+   {
+    "id": "suite-10",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a shorter file comes in its place",
+    "dit": "un film à peine commencé est remplacé par le clip"
+   },
+   {
+    "id": "suite-11",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when a shorter file, from its beginning, comes in its place",
+    "dit": "la réponse refusée garde la place du compte"
+   },
+   {
+    "id": "suite-12",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "fails the transfer, the partial kept, when the 206 response starts at the wrong offset",
+    "dit": "un 206 qui part d’ailleurs supprime le film (cas 1)"
+   },
+   {
+    "id": "suite-13",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
+    ],
+    "tombe": "retains a validator-backed partial whose EOF resume collects a length-less 416",
+    "dit": "un 416 sans taille fait oublier celle du film (cas 2)"
+   },
+   {
+    "id": "suite-14",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts"
+    ],
+    "tombe": "keeps a film begun earlier when the rest of a longer file comes in its place",
+    "dit": "la fin d’un autre fichier est collée au film (cas 4)"
+   },
+   {
+    "id": "suite-15",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "goes on when a resume request does not confirm the validator, another server dating it",
+    "dit": "le même film, daté autrement par un autre serveur, est vidé"
+   },
+   {
+    "id": "suite-16",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts"
+    ],
+    "tombe": "resumes without a validator by verifying the overlap window",
+    "dit": "un film qui a grandi depuis n’est jamais fini"
+   },
+   {
+    "id": "suite-17",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "restarts when a resume request does not confirm the validator, the server calling it a part",
+    "dit": "un 206 qui repart toujours du début est refusé à chaque clic"
+   },
+   {
+    "id": "suite-18",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "goes on when a resume request does not confirm the validator, another size said of its rest",
+    "dit": "redemandé avec le même validateur, le film ne reprend jamais"
+   },
+   {
+    "id": "suite-19",
+    "specs": [
+     "apps/electron-backend/src/app/events/database/download-resume.spec.ts"
+    ],
+    "tombe": "goes on when a resume request does not confirm the validator, another server dating it",
+    "dit": "la réponse mise de côté garde la place du compte"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend/src/app/events/database/download-not-a-film.ts",
+   "apps/electron-backend/src/app/events/database/download-overlap-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-resume-validation.ts",
+   "apps/electron-backend/src/app/events/database/download-resume.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-retained-partial.spec.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer-errors.ts",
+   "apps/electron-backend/src/app/events/database/download-transfer.ts"
+  ]
  }
 }

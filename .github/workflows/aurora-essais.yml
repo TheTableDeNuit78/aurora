@@ -618,6 +618,8 @@ jobs:
 
             # La suite pilote Electron par _electron de Playwright : aucun navigateur à installer.
             - name: Run Electron E2E Tests
+              # bash : sous PowerShell, le raccourci .ps1 de corepack coupe « --reporter=list,github,json » (essai-conditions.cjs le refuse)
+              shell: bash
               id: e2e
               env:
                   # en entier : la cible e2e tourne dans apps/electron-backend-e2e, un chemin relatif y écrirait, hors de l'artefact
@@ -1079,6 +1081,8 @@ jobs:
               run: node .github/scripts/aurora-app-construite.mjs
 
             - name: Run Web E2E Tests
+              # bash : sous PowerShell, le raccourci .ps1 de corepack coupe « --reporter=list,github,json » (essai-conditions.cjs le refuse)
+              shell: bash
               id: e2e
               env:
                   # en entier : la cible e2e tourne dans apps/web-e2e, un chemin relatif y écrirait, hors de l'artefact
@@ -1186,6 +1190,8 @@ jobs:
               run: pnpm exec playwright install chromium
 
             - name: Run source-sync E2E
+              # bash : sous PowerShell, le raccourci .ps1 de corepack coupe « --reporter=list,github,json » (essai-conditions.cjs le refuse)
+              shell: bash
               id: e2e
               env:
                   PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/dist/test-results/electron-backend-e2e/results.json

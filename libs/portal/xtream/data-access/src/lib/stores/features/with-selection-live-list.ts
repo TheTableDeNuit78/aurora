@@ -1,5 +1,8 @@
 import { computed, effect, type Signal, untracked } from '@angular/core';
-import { accountCountriesApart } from '@iptvnator/shared/m3u-utils';
+import {
+    accountCountriesApart,
+    channelsOfAccount,
+} from '@iptvnator/shared/m3u-utils';
 import { channelNamesAreRead, whenIdle } from '../../streaming-platforms.util';
 import type { injectLiveLines } from './with-selection-live-lines.util';
 import type { XtreamSelectionItem } from './with-selection.models';
@@ -17,8 +20,9 @@ export interface LiveList {
  * count and the names a country tells apart took 10 ms of its first opening,
  * for Hugo's 21 735 channels. Both are worked out in idle moments of their
  * own, once every name of the list is read there (`readChannelNamesAhead`);
- * opened before that, Direct works them out itself, as before. `live` makes
- * its lines. Call it in an injection context.
+ * opened before that, Direct works them out itself, the countries from the few
+ * names picked as the home read them. `live` makes its lines. Call it in an
+ * injection context.
  */
 export function injectLiveList(
     live: ReturnType<typeof injectLiveLines>,
@@ -34,7 +38,8 @@ export function injectLiveList(
     const itemCounts = computed(() => live.counts(sources.counted()));
     // Never `shownTitles` here: it reads which page is open, so a list made
     // ahead from Films was made as one of Films, and again for Direct.
-    const root = live.shown(sources.inProviderOrder);
+    const lines = live.shown(sources.inProviderOrder);
+    const root = computed(() => channelsOfAccount(lines(), sources.streams()));
     const ahead = [itemCounts, () => accountCountriesApart(root())];
     effect(() => {
         const streams = sources.streams();

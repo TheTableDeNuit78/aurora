@@ -641,6 +641,8 @@ describe('EpgGuideProgramsService', () => {
             TestBed.flushEffects();
             loadCoverage.mockReturnValue(new Promise(() => undefined));
             const answers = new Map<string, () => void>();
+            // The others fail.
+            const served = new Map<string, EpgProgram[]>([['c', []]]);
             loadPrograms.mockImplementation(
                 (window) =>
                     new Promise((resolve) => {
@@ -648,9 +650,10 @@ describe('EpgGuideProgramsService', () => {
                             window as { channels: EpgGuideChannel[] }
                         ).channels;
                         answers.set(id, () => {
-                            if (id !== 'c') return resolve(new Map());
+                            const programs = served.get(id);
+                            if (!programs) return resolve(new Map());
                             expiry.set(id, 60_000);
-                            resolve(new Map([[id, []]]));
+                            resolve(new Map([[id, programs]]));
                         });
                     })
             );
@@ -685,6 +688,58 @@ describe('EpgGuideProgramsService', () => {
             expect(service.isCovered('c')).toBe(false);
             // Its reading failed: the old programmes stay.
             expect(shown()).toEqual([...full, ['error', []]]);
+
+            // 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5: another list,
+            // none of it read yet. What the host has fills its rows in one
+            // reading, ahead of their answers, each asked for once all the
+            // same; one answered meanwhile keeps its own.
+            const finish: Array<() => Promise<void>> = [];
+            const readKnownPrograms = jest.fn(
+                () =>
+                    new Promise<void>((resolve) =>
+                        finish.push(() => {
+                            for (const id of ['e', 'f'])
+                                known.set(id, [programFor(id)]);
+                            resolve();
+                            return flush();
+                        })
+                    )
+            );
+            Object.assign(source, { readKnownPrograms });
+            const answer = { ...programFor('f'), title: 'Answered first' };
+            served.set('f', [answer]);
+            channels.set(['e', 'f', 'g', 'h'].map((id) => channel(id)));
+            TestBed.flushEffects();
+            loadPrograms.mockClear();
+            const onScreen = channels().slice(0, 3);
+            service.ensureLoaded(onScreen);
+            answers.get('f')?.();
+            await flush();
+            await finish[0]();
+            expect(shown()).toEqual([
+                ['loaded', [programFor('e')]],
+                ['loaded', [answer]],
+                ['loading', []],
+                ['idle', []],
+            ]);
+            // One more scrolled in: asked for, and nothing else.
+            service.ensureLoaded(channels());
+            expect(loadPrograms).toHaveBeenCalledTimes(4);
+            expect(readKnownPrograms.mock.calls).toEqual([
+                [onScreen, { fromMs: 1000, toMs: 4000 }],
+            ]);
+
+            // Another day, and one more before the first is read: that one
+            // is never shown there.
+            known.clear();
+            for (const day of [4000, 7000]) {
+                service.setWindow(day, day + 3000);
+                service.ensureLoaded(channels());
+            }
+            await finish[1]();
+            expect(service.statusFor('e')).toBe('loading');
+            await finish[2]();
+            expect(service.programsFor('e')).toEqual([programFor('e')]);
         } finally {
             jest.useRealTimers();
         }

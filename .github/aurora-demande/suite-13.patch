@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+index c10e4d991e..7249b53d68 100644
+--- a/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
++++ b/apps/electron-backend/src/app/events/database/download-transfer-errors.ts
+@@ -160,7 +160,7 @@ export function toAskAgain(
+     task: DownloadTask,
+     retainedBytes: number
+ ): TruncatedTransferError {
+-    if (task.totalBytes === retainedBytes) task.totalBytes = null;
++    task.totalBytes = null;
+     return new TruncatedTransferError({
+         bytesDownloaded: retainedBytes,
+         totalBytes: task.totalBytes ?? null,
