@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-own-films.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-own-films.ts
+index 26b531e..5438c9b 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-own-films.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-own-films.ts
+@@ -54,7 +54,7 @@ export function injectPcLibraryOwnFilms(files: () => readonly PcLibraryFilm[]) {
+     const pcAnswered = signal(false);
+     if (!downloads.isAvailable()) {
+         const read = () =>
+-            void pcFilms.refresh().then(() => pcAnswered.set(true));
++            void pcFilms.refresh();
+         // Opened before its PC's server is checked, the page has nothing yet.
+         inject(DestroyRef).onDestroy(pcFilms.onChecked(read));
+         read();

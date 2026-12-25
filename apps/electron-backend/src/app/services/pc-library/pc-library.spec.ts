@@ -12,6 +12,7 @@ import { hostedPcLibrary } from './hosted-pc-library';
 import { KeptJson } from './kept-json';
 import { PcLibrary } from './pc-library';
 import { keptPcLibrary } from './pc-library-kept';
+import type { PcLibraryMeasured } from './pc-library-measures';
 import type { DiskReading, FileOnDisk } from './pc-library-scan';
 
 let mockData = '';
@@ -19,9 +20,13 @@ let mockDownloads: string[] = [];
 jest.mock('electron', () => ({ app: { getPath: () => mockData } }));
 jest.mock('../../events/audio-relay.events', () => ({
     audioRelay: {
-        inspectDetails: async ({ url }: { url: string }) => ({
-            durationSeconds: url.endsWith('Dune (2021).mkv') ? 9_312.4 : null,
-        }),
+        inspectDetails: async ({ url }: { url: string }) =>
+            url.endsWith('Dune (2021).mkv')
+                ? {
+                      durationSeconds: 9_312.4,
+                      videoSize: { height: 1600, width: 3840 },
+                  }
+                : { durationSeconds: null },
     },
 }));
 jest.mock('../../events/pc-library.events', () => ({
@@ -45,6 +50,9 @@ jest.mock('../../database/connection', () => ({
 const FILMS = resolve('/disque/Films');
 const SERIES = resolve('/disque/Séries');
 
+const HD = { height: 800, width: 1920 };
+const ULTRA_HD = { height: 1600, width: 3840 };
+
 const film = (name: string, folder = FILMS): FileOnDisk => ({
     id: name.toLowerCase(),
     kind: 'film',
@@ -59,7 +67,7 @@ describe('« Mes fichiers », on this PC', () => {
     let folder: string;
     let disk: DiskReading;
     let gone: string[];
-    let lengthOf: jest.Mock;
+    let measure: jest.Mock;
     let playing: boolean;
     let changed: jest.Mock;
     let scan: jest.Mock;
@@ -69,7 +77,7 @@ describe('« Mes fichiers », on this PC', () => {
             ...keptPcLibrary(() => folder),
             address: async (path) => `http://127.0.0.1:1/film/${path.length}`,
             changed,
-            lengthOf,
+            measure,
             playing: () => playing,
             scan,
             there: async (path) => !gone.includes(path),
@@ -98,7 +106,7 @@ describe('« Mes fichiers », on this PC', () => {
         disk = { files: [film('Dune'), film('Alien')], missingRoots: [] };
         gone = [];
         playing = false;
-        lengthOf = jest.fn(async () => null);
+        measure = jest.fn(async () => ({ durationSeconds: null }));
         changed = jest.fn();
         scan = jest.fn(async () => disk);
     });
@@ -221,28 +229,40 @@ describe('« Mes fichiers », on this PC', () => {
         ).toEqual(['dune', 'alien']);
     });
 
-    it('reads how long a film lasts behind the list, once for good, and nothing while something plays', async () => {
+    it('reads how long a film lasts and the size of its picture behind the list, once for good, and nothing while something plays', async () => {
         disk = {
             files: [
                 film('Dune'),
                 { ...film('Alien'), tmdbId: 348 },
                 { ...film('Dark S01E01'), kind: 'episode' },
+                film('Gravity'),
                 film('Muet'),
                 film('Coupé'),
             ],
             missingRoots: [],
         };
-        let say: (seconds: number) => void = () => undefined;
-        lengthOf.mockImplementation((path: string) => {
-            if (path.endsWith('Coupé.mkv')) return Promise.reject(new Error());
-            return path.endsWith('Dune.mkv')
-                ? new Promise((done) => (say = done))
-                : Promise.resolve(null);
+        // Before the sizes were read, the app kept the lengths alone.
+        await writeFile(fileOf('lengths'), JSON.stringify({ gravity: 5_460 }));
+        let say: (measured: PcLibraryMeasured) => void = () => undefined;
+        measure.mockImplementation(async (path: string) => {
+            switch (basename(path, '.mkv')) {
+                case 'Dune':
+                    return new Promise((done) => (say = done));
+                case 'Coupé':
+                    throw new Error();
+                case 'Muet':
+                    return { durationSeconds: null };
+                default:
+                    return { durationSeconds: null, videoSize: HD };
+            }
         });
         const read = () =>
-            lengthOf.mock.calls.map(([path]) => basename(path, '.mkv'));
-        const lengths = async (of: Pick<PcLibrary, 'contents'>) =>
-            (await of.contents()).files.map((file) => file.durationSeconds);
+            measure.mock.calls.map(([path]) => basename(path, '.mkv'));
+        const measures = async (of: Pick<PcLibrary, 'contents'>) =>
+            (await of.contents()).files.map((file) => [
+                file.durationSeconds,
+                file.videoSize,
+            ]);
 
         const library = start();
         playing = true;
@@ -258,32 +278,47 @@ describe('« Mes fichiers », on this PC', () => {
         await until(() => read().length > 0);
         expect(read()).toEqual(['Dune']);
         changed.mockClear();
-        say(9_312.4);
+        say({ durationSeconds: 9_312.4, videoSize: ULTRA_HD });
         await until(() => changed.mock.calls.length > 0);
-        // A film whose number is known needs none, nor does an episode.
-        expect(read()).toEqual(['Dune', 'Muet', 'Coupé']);
+        // An episode needs none.
+        const films = ['Dune', 'Alien', 'Gravity', 'Muet', 'Coupé'];
+        expect(read()).toEqual(films);
         expect(changed).toHaveBeenCalledTimes(1);
-        const known = [9_312, undefined, undefined, undefined, undefined];
-        expect(await lengths(library)).toEqual(known);
-        // Its phone finds the same posters.
+        const nothing = [undefined, undefined];
+        const known = [
+            [9_312, ULTRA_HD],
+            [undefined, HD],
+            nothing,
+            [5_460, HD],
+            nothing,
+            nothing,
+        ];
+        expect(await measures(library)).toEqual(known);
+        // Its phone finds the same posters, and says the same quality.
         const phone = hostedPcLibrary(library, { open: jest.fn() });
-        expect((await phone.contents()).files[0].durationSeconds).toBe(9_312);
+        expect((await phone.contents()).files[0]).toMatchObject({
+            durationSeconds: 9_312,
+            videoSize: ULTRA_HD,
+        });
 
         await library.rescan();
         await wait(20);
-        expect(read()).toHaveLength(3);
-        // Those that said nothing are asked again at the next start.
+        expect(read()).toHaveLength(films.length);
+        // Those that said nothing are asked again at the next start; Alien,
+        // whose number is known, needs no length.
         const later = start();
-        expect(await lengths(later)).toEqual(known);
+        expect(await measures(later)).toEqual(known);
         await later.rescan();
-        await until(() => read().length > 4);
-        expect(read().slice(3)).toEqual(['Muet', 'Coupé']);
+        await until(() => read().length > films.length + 1);
+        expect(read().slice(films.length)).toEqual(['Muet', 'Coupé']);
 
         // The list is worth more than they are: they cannot be read.
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
-        await rm(fileOf('lengths'));
-        await mkdir(fileOf('lengths'));
-        expect(await lengths(start())).toEqual(known.map(() => undefined));
+        for (const name of ['lengths', 'video-sizes']) {
+            await rm(fileOf(name));
+            await mkdir(fileOf(name));
+        }
+        expect(await measures(start())).toEqual(known.map(() => nothing));
         await wait(20);
     });
 
@@ -292,9 +327,9 @@ describe('« Mes fichiers », on this PC', () => {
             files: ['A', 'B', 'C'].map((name) => film(name)),
             missingRoots: [],
         };
-        lengthOf.mockImplementation(async () => {
-            playing = lengthOf.mock.calls.length === 2;
-            return 60;
+        measure.mockImplementation(async () => {
+            playing = measure.mock.calls.length === 2;
+            return { durationSeconds: 60, videoSize: HD };
         });
         const library = start();
         const lengths = async () =>
@@ -304,7 +339,7 @@ describe('« Mes fichiers », on this PC', () => {
         await library.addFolder(FILMS);
         await until(async () => (await lengths())[1] !== undefined);
 
-        expect(lengthOf).toHaveBeenCalledTimes(2);
+        expect(measure).toHaveBeenCalledTimes(2);
         expect(await lengths()).toEqual([60, 60, undefined]);
     });
 
@@ -362,6 +397,7 @@ describe('« Mes fichiers », on this PC', () => {
                 files: [null, { id: 'nu' }, film('Dune'), film('Alien')],
                 missingRoots: 'E:',
             },
+            'video-sizes': { alien: HD, dune: { height: '1600', width: 3840 } },
         };
         for (const [name, value] of Object.entries(kept)) {
             await writeFile(fileOf(name), JSON.stringify(value));
@@ -370,14 +406,15 @@ describe('« Mes fichiers », on this PC', () => {
         const { files, folders } = await start().contents();
         expect(folders).toEqual([{ missing: false, path: FILMS }]);
         expect(
-            files.map(({ durationSeconds, id, place }) => [
+            files.map(({ durationSeconds, id, place, videoSize }) => [
                 id,
                 place,
                 durationSeconds,
+                videoSize,
             ])
         ).toEqual([
-            ['dune', undefined, undefined],
-            ['alien', place, 7_020],
+            ['dune', undefined, undefined, undefined],
+            ['alien', place, 7_020, HD],
         ]);
     });
 
@@ -401,18 +438,20 @@ describe('« Mes fichiers », on this PC', () => {
         const [dark, ...others] = files.filter(({ kind }) => kind !== 'film');
         expect(dark.episode).toBe(1);
         expect(others).toEqual([]);
-        // Its length, by the app's own ffmpeg.
+        // Its length and its picture, by the app's own ffmpeg.
         const film = async () =>
             (await pcLibrary.contents()).files.find(
                 ({ kind }) => kind === 'film'
             );
         for (let turn = 0; turn < 100; turn += 1) {
-            if ((await film())?.durationSeconds) break;
+            const { durationSeconds, videoSize } = (await film()) ?? {};
+            if (durationSeconds && videoSize) break;
             await wait(10);
         }
         expect(await film()).toMatchObject({
             durationSeconds: 9_312,
             title: 'Dune',
+            videoSize: ULTRA_HD,
         });
 
         const file = join(series, 'Dark.S01E01.mkv');

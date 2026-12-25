@@ -37,8 +37,7 @@ export const pcLibrary = new PcLibrary({
     ...keptPcLibrary(() => app.getPath('userData')),
     address: (path) => localFilms.open(path),
     changed: tellPcLibraryChanged,
-    lengthOf: async (path) =>
-        (await audioRelay.inspectDetails({ url: path })).durationSeconds,
+    measure: (path) => audioRelay.inspectDetails({ url: path }),
     playing: isPlaybackKeptAwake,
     scan,
     there: (path) =>

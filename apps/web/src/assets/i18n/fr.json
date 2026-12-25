@@ -1874,7 +1874,8 @@
             "SEEN_SERIES": "Tu as vu cette série",
             "SAGAS": "Sagas",
             "SAGAS_SORTING": "Aurora range tes films par saga…",
-            "SAGAS_NONE": "Aucun de tes films ne fait partie d’une saga à compléter."
+            "SAGAS_NONE": "Aucun de tes films ne fait partie d’une saga à compléter.",
+            "BETTER_BADGE": "{{quality}} dispo"
         },
         "OFFLINE": "Hors ligne",
         "ON_PC": "Sur ton PC",
@@ -2092,7 +2093,10 @@
             "WATCHED": "Vu",
             "NOT_FOUND_TITLE": "Fichier introuvable",
             "NOT_FOUND_BODY": "Il n’est plus sur ton disque, ou son disque est débranché.",
-            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier."
+            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier.",
+            "BETTER_STATED": "En {{quality}} chez ton fournisseur",
+            "BETTER_ANNOUNCED": "Annoncé en {{quality}} chez ton fournisseur",
+            "BETTER_HINT": "Ton fichier est en {{file}}. Ouvre la fiche de ton fournisseur, pour le lire ou le télécharger."
         },
         "OFFLINE_DETAIL": {
             "AVAILABLE": "Disponible hors ligne",

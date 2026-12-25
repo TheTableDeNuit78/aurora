@@ -1874,7 +1874,8 @@
             "SEEN_SERIES": "You have watched this series",
             "SAGAS": "Collections",
             "SAGAS_SORTING": "Sorting your films by collection…",
-            "SAGAS_NONE": "None of your films is part of a collection to complete."
+            "SAGAS_NONE": "None of your films is part of a collection to complete.",
+            "BETTER_BADGE": "{{quality}} available"
         },
         "OFFLINE": "Offline",
         "ON_PC": "On your PC",
@@ -2092,7 +2093,10 @@
             "WATCHED": "Watched",
             "NOT_FOUND_TITLE": "File not found",
             "NOT_FOUND_BODY": "It is no longer on your disk, or its disk is unplugged.",
-            "NOT_OPENED": "Aurora could not open this file."
+            "NOT_OPENED": "Aurora could not open this file.",
+            "BETTER_STATED": "In {{quality}} from your provider",
+            "BETTER_ANNOUNCED": "Listed in {{quality}} by your provider",
+            "BETTER_HINT": "Your file is in {{file}}. Opens your provider’s page, to play or download it."
         },
         "OFFLINE_DETAIL": {
             "AVAILABLE": "Available offline",
