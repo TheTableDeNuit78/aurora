@@ -1,45 +1,65 @@
 {
- "source": "142f82d6e16e0701654d54345dec0349939b2344",
+ "source": "448c111122ecd73e09fdbe553c04385e5b90cc1d",
  "lots": [
   "commit",
-  "fausses-telephone-affiches.cjs"
+  "xtream-feature.routes.spec.ts",
+  "lancement.json"
  ],
  "base": "ce783766bbc265033bd52968b6d8a3ef75721f1d",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "lancement-seul-1.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "lancement-seul-2.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "lancement-seul-3.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "lancement-seul-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/lancement-seul-5.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "lancement-seul-5.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
+   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "vitrine-telephone-affiches-1",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "drawing none for later; nor does a phone held upright, nor a showcase of posters",
-    "dit": "au téléphone tenu debout, la grande image téléchargée une fois de plus, pour rien"
-   },
-   {
-    "id": "vitrine-telephone-affiches-2",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "drawing none for later; nor does a phone held upright, nor a showcase of posters",
-    "dit": "une affiche debout gardée, puis étalée sur tout l'écran à la visite suivante"
-   },
-   {
-    "id": "vitrine-telephone-affiches-3",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-    ],
-    "tombe": "drawing none for later; nor does a phone held upright, nor a showcase of posters",
-    "dit": "l'Accueil garde aussi ses images, pour rien"
-   }
-  ],
-  "formes": [
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
