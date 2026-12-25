@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+index 140a1f5c53..84086616da 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-title-lists.ts
+@@ -148,7 +148,7 @@ export function createSheetTitleLists(
+             const kept = title();
+             if (!kept) return;
+             const { cardName } = titleDisplay(kept.name, countries());
+-            gestures.mark(kept, cardName || kept.name);
++            gestures.mark(kept, kept.name);
+         },
+     };
+ }

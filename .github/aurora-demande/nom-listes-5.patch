@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-card-name.ts b/libs/portal/xtream/feature/src/lib/xtream-card-name.ts
+index 24a8fb47e7..00289c0b03 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-card-name.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-card-name.ts
+@@ -31,6 +31,6 @@ export function injectXtreamCardName(
+                 translate.currentLang || translate.defaultLang
+             ),
+         };
+-        return titleDisplay(title, countries).cardName || title;
++        return titleDisplay(title).cardName || title;
+     };
+ }

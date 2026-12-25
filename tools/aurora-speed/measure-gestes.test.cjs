@@ -22,6 +22,8 @@ const GRID_PROBES = {
     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
     pages: require('./measure-pages.cjs').etapeDansLaPage,
 };
+/** Those that say what moved last, too. */
+const NAMING = ['gestes', 'direct-guide'];
 /** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
 const PROBES = {
     ...GRID_PROBES,
@@ -403,6 +405,15 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
                 }),
             },
             GRID_PROBES[name] && {
+                many:
+                    NAMING.includes(name) &&
+                    (await play(300, {
+                        later: Array.from(
+                            { length: 14 },
+                            (_, i) => `<i class="c${i} n"></i>`
+                        ).join(''),
+                        probe,
+                    })),
                 spacer: await play(300, { gone: '.grid-list__spacer', probe }),
                 words: await play(300, {
                     comes,
@@ -424,6 +435,22 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
         assert.ok(line.complet >= line.came + 29, heard);
         assert.equal(line.cale, undefined, heard);
         assert.equal(below.complet, below.contenu, heard);
+        if (NAMING.includes(name)) {
+            // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
+            // Node's own list: the page's, equal word for word, is of another world for a strict comparison.
+            const named = ({ derniers }) =>
+                Array.from(derniers, (one) => one.replace(/^\d+ ms : /, ''));
+            assert.deepEqual(named(line), ['− p dans body'], heard);
+            assert.deepEqual(named(below), [], heard);
+            assert.deepEqual(
+                named(grid.moved),
+                ['− p dans body', '+ p dans div.card'],
+                heard
+            );
+            const last = named(grid.many);
+            assert.equal(last.length, 12, heard);
+            assert.equal(last.at(-1), '+ i.c13.n dans body', heard);
+        }
         if (grid) {
             // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
             assert.ok(grid.spacer.complet < grid.spacer.cale, heard);
@@ -437,7 +464,7 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
         for (const { early, forced } of [
             line,
             below,
-            ...Object.values(grid ?? {}),
+            ...Object.values(grid ?? {}).filter(Boolean),
         ])
             assert.deepEqual(
                 { early, forced },

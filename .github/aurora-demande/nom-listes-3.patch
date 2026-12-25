@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+index 8df218377e..fc2abd3f73 100644
+--- a/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
++++ b/libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts
+@@ -71,7 +71,7 @@ export class TitleListGesturesService {
+             );
+         } else {
+             // In a list already, no list left, or no room: the choice says it.
+-            this.choose(title, shown);
++            this.choose(title);
+         }
+     }
+ 

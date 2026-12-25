@@ -1,50 +1,119 @@
 {
- "source": "b30174457def18c906fb3f928a8bd3e75b118acf",
+ "source": "1758c8ad7df1b0f1cf2d4b39e77b83957790ad42",
  "lots": [
   "commit",
-  "points-rouges.json"
+  "nom-listes.json",
+  "nom-listes-e2e.json"
  ],
- "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
+ "base": "4eb8a77bcb61585ba830039d5d5e64d003e72804",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "listes-choix.png"
+   ],
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "id": "nom-listes-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "listes-choix.png"
+   ],
+   "machine": 2,
+   "nom": "« Dans quelles listes ? » : le nom brut (l’ancien code)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+    "de": 230,
+    "a": 233
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.row-extras.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-catalog-facade.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
   ],
   "fausses": [
    {
-    "id": "points-rouges-1",
+    "id": "nom-listes-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
     ],
-    "tombe": "marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good",
-    "dit": "la boîte de la coque garde la marque (la régression même)"
+    "tombe": "« Changer » opens the choice, named as its card",
+    "dit": "la fenêtre écrit le nom gardé (le défaut même)"
    },
    {
-    "id": "points-rouges-2",
+    "id": "nom-listes-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
     ],
-    "tombe": "veils the bar on a phone only once the page scrolls (« 1a »)",
-    "dit": "la coque ne dit pas quelle boîte est la sienne"
+    "tombe": "« Changer » opens the choice, named as its card",
+    "dit": "« Changer » oublie le nom de l’affiche"
    },
    {
-    "id": "points-rouges-3",
+    "id": "nom-listes-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
     ],
-    "tombe": "marks the box that scrolls, and it alone, until it rests; that it has scrolled, for good",
-    "dit": "l’Accueil en route n’est plus marqué : ses cartes se rallument sous la souris"
+    "tombe": "opens the choice at the second click: a title never leaves a list by it",
+    "dit": "le 2e clic oublie le nom de l’affiche"
+   },
+   {
+    "id": "nom-listes-4",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts"
+    ],
+    "tombe": "« Changer » opens the choice, named as its card",
+    "dit": "le nom gardé dans la liste change"
+   },
+   {
+    "id": "nom-listes-5",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
+    ],
+    "tombe": "hands the title over by its name, its poster and the name on its card",
+    "dit": "la carte sans les pays du compte"
+   },
+   {
+    "id": "nom-listes-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
+    ],
+    "tombe": "(Series read)",
+    "dit": "la fiche passe le nom brut"
+   },
+   {
+    "id": "nom-listes-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts"
+    ],
+    "tombe": "(opened from the home page)",
+    "dit": "la fiche ouverte depuis l’Accueil sans les pays du compte"
    }
   ],
   "formes": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/scrolling-boxes.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "apps/electron-backend-e2e/src/aurora-card-favorites.e2e.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.html",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-choice.component.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-list-gestures.service.ts",
+   "libs/portal/shared/ui/src/lib/title-lists/title-lists.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-actions.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-card-name.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-title-lists.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-title-lists.ts"
   ]
  }
 }

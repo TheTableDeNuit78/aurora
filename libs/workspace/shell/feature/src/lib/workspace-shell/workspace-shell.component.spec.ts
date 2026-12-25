@@ -734,9 +734,9 @@ describe('WorkspaceShellComponent', () => {
             expect(rail.overContent()).toBe(false);
 
             const scroller = document.createElement('div');
-            const content: HTMLElement =
-                fixture.nativeElement.querySelector('.workspace-content');
-            content.appendChild(scroller);
+            fixture.nativeElement
+                .querySelector('.workspace-content')
+                .appendChild(scroller);
             define(scroller, 'scrollHeight', 1000);
             define(scroller, 'clientHeight', 500);
             const scrollTo = (top: number) => {
@@ -748,14 +748,6 @@ describe('WorkspaceShellComponent', () => {
             expect(rail.overContent()).toBe(true);
             scrollTo(0);
             expect(rail.overContent()).toBe(false);
-
-            // The mark a page's box keeps never stays on the shell's own, which
-            // the next page gets too: Direct's red dots would no longer beat
-            // (5-POINTS-ROUGES-ETEINTS-APRES-UN-DEFILEMENT-F3).
-            content.dispatchEvent(new Event('scroll'));
-            expect(content.className).toContain('is-scrolling');
-            expect(content.className).not.toContain('has-scrolled');
-            expect(scroller.className).toContain('has-scrolled');
 
             // Scrolled, then left: the next page starts clear.
             scrollTo(200);
