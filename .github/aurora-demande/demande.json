@@ -1,71 +1,38 @@
 {
- "source": "dfca5efadf7fcd9d53d6858c046c7cc2e13903ec",
+ "source": "0697c178b1f2aa7da0e8ad2e729bd7f52a982d8a",
  "lots": [
   "commit",
-  "measure-gestes.test.cjs",
-  "fausses.cjs"
+  "phone-page-scroll.spec.ts",
+  "guide-ferme-mesure.json"
  ],
- "base": "8f2cd1e0cda952589a666adc6e0cccf09b4d85ad",
+ "base": "43a809ce21fa85d196f5e990ef99300d85e02dca",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-ferme-a.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "guide.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-guide-ferme-b.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "guide.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "sonde-nommer-1",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "les gestes ne nomment plus rien"
-   },
-   {
-    "id": "sonde-nommer-2",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "le Guide ne nomme plus rien"
-   },
-   {
-    "id": "sonde-nommer-3",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "ce qui ne se voit pas est nommé"
-   },
-   {
-    "id": "sonde-nommer-4",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "les premiers gardés au lieu des derniers"
-   },
-   {
-    "id": "sonde-nommer-5",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "no place is asked for while the page works",
-    "dit": "ce qui part n’est plus nommé"
-   }
-  ],
-  "formes": [
-   "tools/aurora-speed/gestures-f4/gestes-fiche/measure-fiches.cjs",
-   "tools/aurora-speed/gestures-f6/measure-suite-4.cjs",
-   "tools/aurora-speed/gestures-f6/measure-suite-5.cjs",
-   "tools/aurora-speed/measure-chaine.cjs",
-   "tools/aurora-speed/measure-direct-guide.cjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/measure-listes.cjs",
-   "tools/aurora-speed/measure-m3u.cjs",
-   "tools/aurora-speed/measure-pages.cjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

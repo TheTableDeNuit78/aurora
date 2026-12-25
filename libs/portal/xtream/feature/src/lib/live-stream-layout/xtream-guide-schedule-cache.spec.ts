@@ -452,6 +452,20 @@ describe('XtreamGuideScheduleCache', () => {
         finish(here);
         await reading;
         expect(drawn()).toEqual([undefined, undefined]);
+
+        // 5-GUIDE-LIGNES-DU-PC-DERRIERE-LE-FOURNISSEUR-F5: another list chosen
+        // there. What this PC has of its rows comes in one reading too, but
+        // for the first, just answered.
+        schedulesHere.mockResolvedValueOnce(here);
+        await service.readKnownPrograms(service.channels().slice(0, 40), hours);
+        expect(schedulesHere.mock.lastCall?.[1]).toEqual(hours);
+        expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
+        expect(drawn()).toEqual([['Known here'], undefined]);
+        // Nothing here of the next ones: what was read of the others stays.
+        await service.readKnownPrograms(service.channels().slice(40), hours);
+        expect(asked().slice(-1)).toEqual([ids.slice(40)]);
+        expect(drawn()).toEqual([['Known here'], undefined]);
+        expect(load).toHaveBeenCalledTimes(1);
         service.close();
 
         // Another category: it would open on that one.

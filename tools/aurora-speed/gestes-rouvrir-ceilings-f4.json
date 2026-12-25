@@ -1,0 +1,157 @@
+{
+    "_lire": "Les plafonds en ms des pages qu'on rouvre (5-SONDE-PAGES-ROUVERTES-F4 ; la fenêtre 4 seule écrit ce fichier). Médiane de 3 passages, du clic à ce que la page montre (measure-gestes.cjs, la série « rouvrir », ses données : gestes-rouvrir-semer.cjs). Jugés par run-speed-locks.sh, partie « gestes-rouvrir » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que cette série ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 2,
+        "mesure": "contenu",
+        "reduitMax": 50,
+        "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 27 (21–30), sans animations 30 (25–31)"
+    },
+    "verrous": [
+        {
+            "nom": "Nouveautés, y revenir, les affiches",
+            "ligne": 44,
+            "ecran": "nouveautes-retour",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 27,
+            "reduitMax": 46,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 33 (28–36), sans animations 26 (25–34) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 64 et 53 ms, pour 73 au plus : rien ne dit que ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Films, y revenir, la grande image du haut",
+            "ligne": 28,
+            "ecran": "films-retour-vitrine",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 70,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 49 (47–66), sans animations 50 (41–63) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 150 et 127 ms, pour 90 au plus : ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Séries, y revenir, la grande image du haut",
+            "ligne": 28,
+            "ecran": "series-retour-vitrine-image",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 21,
+            "reduitMax": 72,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 53 (47–54), sans animations 52 (48–54) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 139 et 130 ms, pour 93 au plus : ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-FILMS-REVENU-GRANDE-IMAGE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Téléchargements, y revenir, la place libre",
+            "ligne": 124,
+            "ecran": "telechargements-place-libre",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 22,
+            "reduitMax": 54,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 36 (31–38), sans animations 34 (32–38) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 39 et 43 ms, pour 76 au plus : rien ne dit que ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-TELECHARGEMENTS-PLACE-LIBRE-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Sur le disque, y revenir, « Où tu en es »",
+            "ligne": 124,
+            "ecran": "disque-ou-tu-en-es",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 56,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 30 (28–39), sans animations 36 (31–40) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 67 et 62 ms, pour 76 au plus : rien ne dit que ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-TELECHARGEMENTS-DISQUE-PROGRESSION-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Favoris, y revenir, l’émission en cours",
+            "ligne": 121,
+            "ecran": "favoris-retour-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 25,
+            "reduitMax": 55,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 40 (31–42), sans animations 35 (34–37) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 31 et 40 ms, pour 80 au plus : rien ne dit que ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-FAVORIS-DIRECT-EN-COURS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Direct, y revenir, l’émission en cours",
+            "ligne": 69,
+            "ecran": "direct-retour-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 22,
+            "reduitMax": 78,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 60 (58–81), sans animations 58 (55–59) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 82 et 89 ms, pour 100 au plus : rien ne dit que ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-DIRECT-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Accueil d’une source M3U, y revenir, l’émission en cours",
+            "ligne": 24,
+            "ecran": "accueil-retour-emission-m3u",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 20,
+            "reduitMax": 135,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 112 (109–114), sans animations 115 (98–128) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 115 ms, raté dans l’autre, pour 155 au plus : rien ne dit que ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-ACCUEIL-M3U-EN-COURS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Recherche rouverte, jusqu’à « Ce soir à la télé »",
+            "ligne": 62,
+            "ecran": "recherche-rouvrir-ce-soir",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 27,
+            "reduitMax": 50,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 37 (35–40), sans animations 30 (26–40) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a) n'a aucun temps au PC pour ce geste (son geste a été écrit après) : rien ne dit si ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-RECHERCHE-CE-SOIR-REVENUE-VIDE-F3"
+        },
+        {
+            "nom": "Guide TV, Direct quitté puis revenu, jusqu’à ses lignes remplies",
+            "ligne": 84,
+            "ecran": "guide-revenu",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 30,
+            "reduitMax": 62,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 52 (42–59), sans animations 42 (34–52) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a) n'a aucun temps au PC pour ce geste (son geste a été écrit après, et cette app-là avait déjà sa correction, bf4c509341) : rien ne dit si ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-GUIDE-REVENU-AU-DIRECT-REMPLI-F4"
+        },
+        {
+            "nom": "Direct d’une source M3U, y revenir, l’émission en cours",
+            "ligne": 80,
+            "ecran": "m3u-retour-emission",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 32,
+            "reduitMax": 105,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 97 (83–129), sans animations 85 (72–86) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 257 ms, raté dans l’autre, pour 137 au plus : ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-DIRECT-M3U-REVENU-EMISSIONS-DES-LA-1RE-IMAGE-F4"
+        },
+        {
+            "nom": "Direct d’une source M3U, y revenir, les logos du guide",
+            "ligne": 80,
+            "ecran": "m3u-retour-logo",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 55,
+            "reduitMax": 87,
+            "mesure_du": "l'exe a07e6c1ec6 du 25 déc. 2026, la série de 11:37 (rouvrir-apres) : normal 102 (96–107), sans animations 67 (65–90) ; sans « avant » au PC (Hugo #2910), la cause est tenue par ses essais ; l'app d'avant (cbb7d011a, 24 déc. 2026, un passage par série, avec animations) : 287 ms, raté dans l’autre, pour 142 au plus : ce plafond la ferait tomber",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
+            "commit": "5-DIRECT-M3U-REVENU-LOGOS-DU-GUIDE-F4"
+        }
+    ]
+}

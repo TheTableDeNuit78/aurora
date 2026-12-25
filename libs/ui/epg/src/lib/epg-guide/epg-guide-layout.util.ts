@@ -235,6 +235,53 @@ export function guideBlocksNear(
 }
 
 /**
+ * The maquette's « ‹ 20:00 – 20:45 » (`guide-tv.html:289`): the programmes
+ * begun before the visible lane and still on it, by key. None while the lane is
+ * not measured (`visibleEndPx` 0).
+ */
+export function guideBlocksCutLeft(
+    blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
+    visibleStartPx: number,
+    visibleEndPx: number
+): readonly string[] {
+    if (visibleEndPx <= 0) return [];
+    return blocks
+        .filter(
+            ({ leftPx, widthPx }) =>
+                leftPx < visibleStartPx && leftPx + widthPx > visibleStartPx
+        )
+        .map(({ key }) => key);
+}
+
+/** The words of a programme begun before the visible lane: 12px in it. */
+const GUIDE_HELD_WORDS_PX = 12;
+
+/**
+ * 5-GUIDE-MOLETTE-PAS-MESUREE-F4 — how far those words go to stay beside the
+ * channel column, by key: from their chip's start, or from its middle in
+ * compact rows, which centre them. The row's sheet takes the chip's padding
+ * or half the words off, and never moves them back (below 0).
+ */
+export function guideWordsHeld(
+    blocks: readonly Pick<TimelineRenderBlock, 'key' | 'leftPx' | 'widthPx'>[],
+    laneStartPx: number,
+    density: EpgGuideDensity
+): ReadonlyMap<string, number> {
+    const heldPx = laneStartPx + GUIDE_HELD_WORDS_PX;
+    return new Map(
+        blocks
+            .filter(
+                ({ leftPx, widthPx }) =>
+                    leftPx < heldPx && leftPx + widthPx > laneStartPx
+            )
+            .map(({ key, leftPx, widthPx }) => [
+                key,
+                heldPx - leftPx - (density === 'compact' ? widthPx / 2 : 0),
+            ])
+    );
+}
+
+/**
  * The maquette's « 22:40 – 23:05 › » (`guide-tv.html:292`): the programmes
  * drawn across the visible lane's right edge, by key. None while the lane is
  * not measured (`visibleEndPx` 0).
