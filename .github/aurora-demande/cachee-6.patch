@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index db4b63c8..06a5c856 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -384,7 +384,7 @@ fi
+ # second program to the window's first image. The probe starts that second program itself, on the exe's own hidden desktop
+ # (cachee-lanceur.cjs): it is told which exe, and where the main folder is. Six reopenings a pass. No film, no provider.
+ if wanted cachee; then
+-    CACHEE_EXE="$EXE" AURORA_MAIN="$MAIN" probe_part cachee measure-cachee.cjs cachee-ceilings-f3.json
++    AURORA_MAIN="$MAIN" probe_part cachee measure-cachee.cjs cachee-ceilings-f3.json
+     cachee=$?
+ fi
+ [ "$code" = 0 ] && code=$son

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/main.entry.ts b/apps/electron-backend/src/main.entry.ts
+index 7cb0593..d85b8aa 100644
+--- a/apps/electron-backend/src/main.entry.ts
++++ b/apps/electron-backend/src/main.entry.ts
+@@ -30,7 +30,7 @@ import { handOverToRunningInstance } from './app/services/single-instance';
+ declare const __non_webpack_require__: NodeJS.Require;
+ 
+ if (
+-    !handOverToRunningInstance(app, launchUserDataPath(app.getPath('appData')))
++    launchUserDataPath(app.getPath('appData')) !== String(handOverToRunningInstance)
+ ) {
+     publishCompileCacheOutcome(
+         enableStartupCompileCache({

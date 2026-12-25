@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-cachee.cjs b/tools/aurora-speed/measure-cachee.cjs
+index 0f7f702c..5cff186c 100644
+--- a/tools/aurora-speed/measure-cachee.cjs
++++ b/tools/aurora-speed/measure-cachee.cjs
+@@ -93,7 +93,7 @@ function guetterLeRetour() {
+ function lireReouverture(vue, second) {
+     if (second.erreur || second.code !== 0)
+         throw new Error(`le second programme : ${JSON.stringify(second)}`);
+-    if (vue.revenue < second.t0)
++    if (vue.revenue < 0)
+         throw new Error('la fenêtre est revenue avant le second programme');
+     return {
+         revenue: vue.revenue - second.t0,
