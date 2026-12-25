@@ -49,7 +49,7 @@ const IMAGES_VITRINE = [
 const FILTRE_ALLUME = `body:has(${T('catalog-watch-select')}.is-on)`;
 const MENU_VU = T('catalog-card-watched');
 
-// { va, jusqua } : y aller, pas mesuré ({ semer } : la liste du jour de Nouveautés semée, puis cette adresse ; { mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
+// { va, jusqua } : y aller, pas mesuré ({ mot } : l'écrire dans le champ, puis Entrée ; haut : remonter la page, jusqu'à voir cet élément ; masquer : masquer la 1re carte, jusqu'à voir cet élément ;
 //   regler : choisir ce filtre, puis descendre ; marquer : sans aller nulle part, le menu d'une carte, sa clé retenue). Sinon un geste :
 //   sur ; par : rien (un clic), 'Escape', 'Enter' (dans le champ, sans rien taper), 'choisir' (la valeur d'un select), 'ecrire' (la valeur d'un champ), 'defiler' (tout en bas) ;
 //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
@@ -265,21 +265,6 @@ const FILMS_SEULS = [
 const dans = (ecran, gestes) =>
     gestes.map(({ nom, ...g }) => ({ ...g, geste: `${ecran}-${nom}` }));
 const FILTRE = `${RESULTATS.split(' ')[0]} .type-filters mat-checkbox input`;
-const LIGNE_CATEGORIE = '.category-management .category-item';
-/** La molette ailleurs que dans une grille d'affiches : une distance, sans compter de cartes. */
-const roue = (ecran, ligne, sur, glisse) =>
-    dans(
-        ecran,
-        [1, -1].map((sens) => ({
-            nom: sens > 0 ? 'molette-descente' : 'molette-remontee',
-            ligne,
-            sur,
-            par: 'molette',
-            sens,
-            px: 5000,
-            glisse,
-        }))
-    );
 const TOUT = [
     { va: onglet('movies'), jusqua: CARTE },
     ...dans('films', [
@@ -289,31 +274,6 @@ const TOUT = [
     ]),
     { va: onglet('series'), jusqua: CARTE },
     ...dans('series', DES_DEUX),
-    // Nouveautés, ses deux grilles dans une seule page qui défile, jusqu'à sa fin (5-MOLETTE-NOUVEAUTES-GRILLE-ENTIERE-F3). « glisse » dès l'aller :
-    // sans molette demandée, on n'y va pas
-    {
-        semer: 'workspace/new-titles',
-        jusqua: `${T('new-titles-page')} mat-card`,
-        glisse: CARTE,
-    },
-    ...dans(
-        'nouveautes',
-        DES_DEUX.filter(({ nom }) =>
-            /^molette-(descente|remontee)$/.test(nom)
-        ).map((e) => ({ ...e, suit: false }))
-    ),
-    // L'Accueil, les tuiles du Direct et sa fenêtre des catégories (5-MOLETTE-ACCUEIL-F3, 5-MOLETTE-TUILES-DU-DIRECT-F3, 5-MOLETTE-CATEGORIES-F8) : 5 000 px,
-    // ou jusqu'à la fin. Aucune chaîne touchée. La fenêtre en dernier : elle reste ouverte
-    { va: T('bar-brand'), jusqua: '.rails-page img', glisse: 'mat-card' },
-    ...roue('accueil', 22, '.rails-page', 'mat-card'),
-    { va: onglet('live'), jusqua: '.channel-tile-name', glisse: 'mat-card' },
-    ...roue('direct-tuiles', 74, GRILLE, 'mat-card'),
-    {
-        va: `${T('live-manage-categories')}:not([disabled])`,
-        jusqua: LIGNE_CATEGORIE,
-        glisse: LIGNE_CATEGORIE,
-    },
-    ...roue('direct-categories', 76, LIGNE_CATEGORIE, LIGNE_CATEGORIE),
     // La Recherche sans rien taper (« Avant même de taper ») : à froid, puis une 2e fois, son code déjà chargé
     { va: onglet('movies'), jusqua: CARTE },
     ...dans('recherche', [
@@ -777,7 +737,7 @@ function gesteDansLaListe({
  * Avant de défiler : le guet des images part, et 30 images au repos disent le rythme normal. Rend où poser la souris, et de combien aller.
  * Dans la page, comme le geste au-dessus.
  */
-function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
+function suivreImages({ geste, sur, glisse, sens, cartes, par, suit }) {
     const element = [...document.querySelectorAll(sur)].find(
         (e) => e.getBoundingClientRect().height > 0
     );
@@ -801,7 +761,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
     );
     const colonnes = hauts.filter((h) => Math.abs(h - hauts[0]) < 8).length;
     const rangee = hauts[colonnes] - hauts[0];
-    if (!px && !(rangee > 0))
+    if (!(rangee > 0))
         return Promise.resolve({
             ecran: geste,
             erreur: 'moins de deux rangées de cartes',
@@ -874,7 +834,7 @@ function suivreImages({ geste, sur, glisse, sens, cartes, px, par, suit }) {
                     par === 'barre'
                         ? y / 2
                         : Math.min(
-                              px ?? (cartes / colonnes) * rangee,
+                              (cartes / colonnes) * rangee,
                               // « suit » : la liste s'allonge en route, sa fin d'à présent ne borne rien
                               sens < 0 ? y : suit ? Infinity : reste - y
                           );
@@ -1055,27 +1015,9 @@ function ouvrirMenu([sur, cle]) {
 /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
 async function aller(
     page,
-    { va, mot, jusqua, haut, masquer, regler, marquer, semer },
-    profil
+    { va, mot, jusqua, haut, masquer, regler, marquer }
 ) {
-    if (semer) {
-        await page.evaluate(
-            ([liste, adresse]) => {
-                localStorage.setItem(
-                    'xtream-new-titles-list',
-                    JSON.stringify(liste)
-                );
-                dispatchEvent(new Event('xtream-new-titles-list'));
-                history.pushState(
-                    null,
-                    '',
-                    location.href.replace(/workspace\/.*$/, adresse)
-                );
-                dispatchEvent(new PopStateEvent('popstate', { state: null }));
-            },
-            [require('./measure-gestes.cjs').listeNouveautes(profil), semer]
-        );
-    } else if (mot !== undefined) {
+    if (mot !== undefined) {
         const champ = page.locator(CHAMP);
         await champ.focus();
         await champ.fill(mot);
@@ -1151,7 +1093,7 @@ async function aller(
     }
 }
 
-async function mesurer(port, sortie, sansAnimations, profil) {
+async function mesurer(port, sortie, sansAnimations) {
     const { chromium } = require('@playwright/test');
     let nav = null;
     for (let i = 0; i < 240 && !nav; i++)
@@ -1220,12 +1162,12 @@ async function mesurer(port, sortie, sansAnimations, profil) {
     for (const tour of [1])
         for (const e of SUITE) {
             if (!e.geste) {
-                const rate = await aller(page, e, profil).then(
+                const rate = await aller(page, e).then(
                     () => null,
                     (x) => String(x.message).split('\n')[0].slice(0, 200)
                 );
                 if (rate) {
-                    const ou = `aller ${(e.va ?? e.semer ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
+                    const ou = `aller ${(e.va ?? (e.mot === undefined ? 'au menu d’une carte' : `« ${e.mot} »`)).slice(0, 50)}`;
                     console.log(`tour ${tour}, ${ou} : ${rate}`);
                     resultat.etapes.push(
                         e.facultatif
@@ -1343,7 +1285,7 @@ if (require.main === module) {
             );
             process.exit(4);
         }
-        mesurer(port, sortie, option === '--sans-animations', profil).catch(
+        mesurer(port, sortie, option === '--sans-animations').catch(
             async (e) => {
                 console.error('ERREUR', e.message);
                 process.exitCode = 1;

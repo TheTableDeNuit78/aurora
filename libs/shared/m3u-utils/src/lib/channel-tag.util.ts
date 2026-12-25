@@ -1,7 +1,6 @@
 import {
     channelNameWithoutFrames,
     channelsToldApartByCountry,
-    createCountryComparison,
 } from '@iptvnator/shared/interfaces';
 import { splitCountryPrefix } from './strip-country-prefix.util';
 
@@ -85,67 +84,21 @@ export function channelTagAndName(item: ChannelNameSource): {
 
 /** One answer per list: a store keeps its list until it changes. */
 const APART = new WeakMap<object, ReadonlySet<string>>();
-/** The rows of an account whose names a country may tell apart. */
-const COMPARED = new WeakMap<object, ReadonlySet<object>>();
-/** The account a list is a part of. */
-const ACCOUNT_OF = new WeakMap<object, object>();
-
-/**
- * Picks an account's few channels whose names a country may tell apart, as
- * its rows are read ahead: `add` each of them, then `done`. Direct opened
- * first of all pages had none of its lines made ahead, and compared every
- * name of the account before its first picture
- * (5-DIRECT-OUVERT-EN-PREMIER-206-MS-F7).
- */
-export function pickAccountCountries(account: readonly object[]): {
-    add(row: object): void;
-    done(): void;
-} {
-    if (COMPARED.has(account)) {
-        return { add: () => undefined, done: () => undefined };
-    }
-    const comparison = createCountryComparison<
-        ReturnType<typeof channelTagAndName> & { readonly row: object }
-    >();
-    return {
-        add: (row) =>
-            comparison.add({
-                ...channelTagAndName(row as ChannelNameSource),
-                row,
-            }),
-        done: () => {
-            const rows = comparison.compared().map(({ row }) => row);
-            COMPARED.set(account, new Set(rows));
-        },
-    };
-}
-
-/** `part`, known to be made of the very rows of `account`, some left out. */
-export function channelsOfAccount<T extends readonly object[]>(
-    part: T,
-    account: readonly object[]
-): T {
-    ACCOUNT_OF.set(part, account);
-    return part;
-}
 
 /**
  * {@link channelsToldApartByCountry} over an account's channels, worked out
  * once per list (5-DIRECT-F5): reading 21 735 names took 5 ms before
  * Direct's first picture, again at each of its openings. Xtream's store asks
- * for it in an idle moment, before Direct is opened; opened before that, only
- * the names `pickAccountCountries` picked are read.
+ * for it in an idle moment, before Direct is opened.
  */
 export function accountCountriesApart(
     channels: readonly object[]
 ): ReadonlySet<string> {
     let apart = APART.get(channels);
     if (!apart) {
-        const few = COMPARED.get(ACCOUNT_OF.get(channels) ?? channels);
-        const rows = few ? channels.filter((row) => few.has(row)) : channels;
         apart = channelsToldApartByCountry(
             (function* () {
-                for (const item of rows) {
+                for (const item of channels) {
                     yield channelTagAndName(item as ChannelNameSource);
                 }
             })()

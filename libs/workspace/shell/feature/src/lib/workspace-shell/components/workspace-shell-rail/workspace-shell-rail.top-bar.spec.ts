@@ -774,6 +774,7 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
         expect(veil).toMatch(
             /rgba\(6, 6, 10, 0\.72\),\s*rgba\(6, 6, 10, 0\.62\) 60%,\s*transparent/
         );
+        expect(veil).toMatch(/transition: opacity 220ms/);
     });
 
     it('drops its background and writes in white with a shadow', () => {
