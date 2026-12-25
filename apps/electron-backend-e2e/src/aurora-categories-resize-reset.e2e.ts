@@ -76,8 +76,8 @@ test.describe('Aurora categories column: double-click to reset', () => {
         try {
             const page = app.mainWindow;
             await page.setViewportSize({ width: 1440, height: 900 });
-            await suivre(page); await addXtreamPortal(page);
-            throw new Error(await dire(page, await openBarTab(page, 'Live TV', { timeout: 12_000 }).then(() => 'VERT', () => 'ROUGE')));
+            await addXtreamPortal(page);
+            await openWorkspaceSection(page, 'Live TV');
             await waitForXtreamWorkspaceReady(page);
             // A category keeps Direct's tiles, and its column, until a
             // channel plays (C63 A): its first tile is played for the list.
@@ -149,65 +149,3 @@ test.describe('Aurora categories column: double-click to reset', () => {
         }
     });
 });
-
-import { openBarTab } from './workspace-bar.helpers';
-
-async function suivre(page: Page): Promise<void> {
-    await page.evaluate(() => {
-        const l: [number, string][] = [];
-        (window as unknown as { __releve: unknown }).__releve = l;
-        const note = (m: string) => l.push([performance.now(), m]);
-        const fin = (u: string) => u.split(/[?]/)[0].split('/').pop() ?? '';
-        const qui = (x: Element) =>
-            x.closest?.('[data-rail-key]')?.getAttribute('data-rail-key') ??
-            x.closest?.('[data-test-id]')?.getAttribute('data-test-id') ??
-            (String(x.className || '') || x.tagName).slice(0, 30);
-        for (const type of ['pointerdown', 'pointerup', 'click'])
-            window.addEventListener(
-                type,
-                (e) =>
-                    note(
-                        type.replace('pointer', '') +
-                            ':' +
-                            qui(e.target as Element) +
-                            '(retard ' +
-                            Math.round(performance.now() - e.timeStamp) +
-                            ')'
-                    ),
-                true
-            );
-        let etat = 'rien';
-        const voir = () => {
-            const n = document.querySelector('[data-test-id="aurora-loading-screen"]')
-                ? 'ECRAN'
-                : document.querySelector('.aurora-loading-placeholder')
-                  ? 'CACHE'
-                  : 'rien';
-            if (n !== etat) note('couvre=' + (etat = n));
-        };
-        new MutationObserver(voir).observe(document, { childList: true, subtree: true });
-        (window as unknown as { navigation: EventTarget }).navigation.addEventListener(
-            'navigate',
-            (e) => note('va=' + fin((e as unknown as { destination: { url: string } }).destination.url))
-        );
-    });
-}
-
-async function dire(page: Page, couleur: string): Promise<string> {
-    const r = await page.evaluate(() => {
-        const l = (window as unknown as { __releve: [number, string][] }).__releve;
-        const zero = l.filter(([, m]) => m.startsWith('down:live')).pop()?.[0] ?? performance.now();
-        const vod = l.findIndex(([, m]) => m === 'va=vod');
-        return (
-            l
-                .slice(Math.max(0, vod))
-                .map(([h, m]) => Math.round((h - zero) * 10) / 10 + ' ' + m)
-                .join(' ; ') +
-            ' ; fin : ' +
-            location.href.split(/[?]/)[0].split('/').pop() +
-            ', allumé : ' +
-            document.querySelector('a.bar-tab[aria-current="page"]')?.getAttribute('data-rail-key')
-        );
-    });
-    return 'RELEVE ' + couleur + ' ' + r;
-}

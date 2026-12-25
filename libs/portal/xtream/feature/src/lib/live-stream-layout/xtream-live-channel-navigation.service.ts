@@ -370,14 +370,13 @@ export class XtreamLiveChannelNavigationService {
     /**
      * What ⏮ ⏭ follow, `row` in the place of `line`: a version picked in
      * the player goes on from there, whatever list is open meanwhile
-     * (idea 44). A row already on it keeps its own place. `queue`: the list
-     * the version was picked in, when it is another.
+     * (idea 44). A row already on it keeps its own place.
      */
     queueWithVersion(
         line: XtreamLiveChannelItem,
-        row: XtreamLiveChannelItem,
-        queue: readonly XtreamLiveChannelItem[] = this.remoteChannels()
+        row: XtreamLiveChannelItem
     ): readonly XtreamLiveChannelItem[] | undefined {
+        const queue = this.remoteChannels();
         const place = [row, line].find(({ xtream_id }) =>
             queue.some((own) => own.xtream_id === xtream_id)
         );

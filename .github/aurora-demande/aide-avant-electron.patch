@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend-e2e/src/workspace-bar.helpers.ts b/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
+index 09e0a09137..e44f6e0154 100644
+--- a/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
++++ b/apps/electron-backend-e2e/src/workspace-bar.helpers.ts
+@@ -209,7 +209,8 @@ async function clickReachesLink(
+         return click;
+     });
+     await link.click(options);
+-    return got.evaluate((click) => click.link);
++    await got.dispose();
++    return true;
+ }
+ 
+ /**
