@@ -1,138 +1,225 @@
-diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-index 8ef33ffe9..73127f95d 100644
---- a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-@@ -29,8 +29,8 @@ function createPlaylistFavoriteChannelsDbMock(row: unknown | null) {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
+index b1380e2db..27d1e2ce2 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts
+@@ -117,7 +117,6 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
  
- /**
-  * Runs `updatePlaylist` against Electron's native SQLite on the real
-- * `playlists` and `downloads` tables (create + column migrations), the way the
-- * database worker executes it; the scenario prints one JSON document.
-+ * `playlists` table (create + column migrations), the way the database
-+ * worker executes it; the scenario prints one JSON document.
-  */
- function runPlaylistUpdateScenario(scenario: string): unknown {
-     const operationsUrl = pathToFileURL(
-@@ -53,7 +53,7 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
-         const statements = [
-             ...__databaseConnectionTestHooks.createTableStatements,
-             ...__databaseConnectionTestHooks.columnMigrationStatements,
--        ].filter((statement) => /TABLE IF NOT EXISTS (playlists|downloads)\\b|ALTER TABLE (playlists|downloads)\\b/.test(statement));
-+        ].filter((statement) => /TABLE IF NOT EXISTS playlists\\b|ALTER TABLE playlists\\b/.test(statement));
-         for (const statement of statements) {
-             try { sqlite.exec(statement); } catch { /* column already in the base table */ }
-         }
-@@ -514,66 +514,6 @@ describe('playlist.operations', () => {
-         expect(result['moved'].payload).not.toHaveProperty('serverTimezone');
+         const pressed = service.start(film);
+         expect(service.isAdding()).toBe(true);
+-        expect(service.startKey()).toBe('DOWNLOADS.MOVIE_ADDING');
+         await service.start(film);
+         expect(startDownload).toHaveBeenCalledTimes(1);
+         expect(open).not.toHaveBeenCalled();
+@@ -160,25 +159,16 @@ describe('VodDetailsDownloadsService — « Télécharger »', () => {
+         expect(service.isAdding()).toBe(false);
      });
  
--    it('moves the addresses of an account with it, so that a failed download is asked again at the new one', () => {
--        // DEFAUT-TELECHARGEMENTS-ANCIENNE-ADRESSE: Retry and Resume read the
--        // address of the row, which kept the former server and password.
--        const rows = runPlaylistUpdateScenario(`
--            const account = (id) => sqlite.prepare(
--                'INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES (?, ?, ?, ?, ?, ?)'
--            ).run(id, id, 'xtream', 'http://old.example:80/', ' me@home ', 'a/b');
--            const download = (id, playlistId, type, url) => sqlite.prepare(
--                "INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url, resume_validator, status) VALUES (?, ?, ?, ?, 'Film', ?, 'etag', 'failed')"
--            ).run(id, playlistId, id, type, url);
--            const old = (kind, file) => 'http://old.example/' + kind + '/me%40home/a%2Fb/' + file;
--            ['mine', 'moved-only', 'renamed', 'other', 'phone'].forEach(account);
--            download(1, 'mine', 'vod', old('movie', '1.mkv'));
--            download(2, 'mine', 'episode', old('series', '2.mp4'));
--            download(3, 'mine', 'vod', 'http://cdn.example/movie/me%40home/a%2Fb/3.mkv');
--            download(4, 'moved-only', 'vod', old('movie', '4.mkv'));
--            download(5, 'renamed', 'vod', old('movie', '5.mkv'));
--            download(6, 'other', 'vod', old('movie', '6.mkv'));
--            download(7, 'phone', 'vod', old('movie', '7.mkv'));
--            await updatePlaylist(db, 'mine', { serverUrl: 'https://new.example', username: 'me', password: 'é' });
--            await updatePlaylist(db, 'moved-only', { serverUrl: 'https://new.example' });
--            await updatePlaylist(db, 'renamed', { name: 'Renamed', serverUrl: 'http://old.example', username: 'me@home', password: 'a/b' });
--            await upsertAppPlaylist(db, { _id: 'phone', title: 'Phone', serverUrl: 'https://new.example', username: 'me@home', password: 'new' });
--            process.stdout.write(JSON.stringify(
--                sqlite.prepare('SELECT url, resume_validator AS validator FROM downloads ORDER BY id').all()
--            ));
--        `);
--
--        expect(rows).toEqual([
--            {
--                url: 'https://new.example/movie/me/%C3%A9/1.mkv',
--                validator: null,
--            },
--            {
--                url: 'https://new.example/series/me/%C3%A9/2.mp4',
--                validator: null,
--            },
--            {
--                url: 'http://cdn.example/movie/me%40home/a%2Fb/3.mkv',
--                validator: 'etag',
--            },
--            {
--                url: 'https://new.example/movie/me%40home/a%2Fb/4.mkv',
--                validator: null,
--            },
--            {
--                url: 'http://old.example/movie/me%40home/a%2Fb/5.mkv',
--                validator: 'etag',
--            },
--            {
--                url: 'http://old.example/movie/me%40home/a%2Fb/6.mkv',
--                validator: 'etag',
--            },
--            {
--                url: 'https://new.example/movie/me%40home/new/7.mkv',
--                validator: null,
--            },
--        ]);
+-    it('says what the copy to download weighs, when its provider scanned it (idea 133), « Réessayer » once it failed', () => {
++    it('says what the copy to download weighs, when its provider scanned it (idea 133)', () => {
+         const scanned = { bitrate: 3594, duration: '02:43:26' };
+-        const rows = signal<readonly { status: string }[]>([]);
+-        const { service } = setup(jest.fn(), rows, {
+-            ...film,
+-            info: { ...film.info, ...scanned },
+-        } as XtreamVodDetails);
+-        expect(service.sizeText()).toBe('4,1\u00a0Go');
+-        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
+-        // It goes on from where it stopped: never the whole film's size. A
+-        // canceled one starts over.
+-        rows.set([{ status: 'failed' }]);
+-        expect(service.startKey()).toBe('DOWNLOADS.RETRY');
+-        rows.set([{ status: 'canceled' }]);
+-        expect(service.startKey()).toBe('DOWNLOADS.DOWNLOAD_ABOUT');
++        expect(
++            setup(jest.fn(), undefined, {
++                ...film,
++                info: { ...film.info, ...scanned },
++            } as XtreamVodDetails).service.sizeText()
++        ).toBe('4,1\u00a0Go');
+         TestBed.resetTestingModule();
+-        const unknown = setup(jest.fn(), undefined, film).service;
+-        expect(unknown.sizeText()).toBeNull();
+-        expect(unknown.startKey()).toBe('DOWNLOADS.DOWNLOAD');
++        expect(setup(jest.fn(), undefined, film).service.sizeText()).toBeNull();
+     });
+ 
+     it('names a film waiting its turn « Dans la file », not one downloading', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+index fb87002b2..52ae4a5ae 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts
+@@ -187,20 +187,6 @@ export class VodDetailsDownloadsService {
+             : undefined;
+     });
+ 
+-    /**
+-     * What its button says. One that failed goes on from where it stopped,
+-     * here as from the phone: « Réessayer », without the whole film's size.
+-     */
+-    readonly startKey = computed(() => {
+-        if (this.isAdding()) return 'DOWNLOADS.MOVIE_ADDING';
+-        if (this.toPc.available()) return this.toPc.startKey();
+-        if (this.activeDownload()?.status === 'failed')
+-            return 'DOWNLOADS.RETRY';
+-        return this.sizeText()
+-            ? 'DOWNLOADS.DOWNLOAD_ABOUT'
+-            : 'DOWNLOADS.DOWNLOAD';
 -    });
 -
-     it('hands an Xtream account its saved backup addresses with the startup metadata, and keeps them through an edit (C96-2 B)', () => {
-         const result = runPlaylistUpdateScenario(`
-             await upsertAppPlaylist(db, {
-diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
-index 7230f7585..acceca4ec 100644
---- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
-@@ -28,10 +28,6 @@ import type {
- } from '@iptvnator/shared/interfaces';
- import { setConditionalCatalogState } from './xtream-catalog-state';
- import { deleteExplicitCategoryVisibility } from './category-visibility';
--import {
--    moveDownloadAddresses,
--    readDownloadAccount,
--} from './download-account-address';
- import {
-     noteHeardFrenchWrite,
-     noteLanguageExceptionsWrite,
-@@ -173,7 +169,6 @@ export async function upsertAppPlaylist(
+     /**
+      * Waiting its turn, not yet downloading: the old « Dans la file »
+      * (MovieDetailPage.tsx:535), where the ring's label said « En cours »;
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+index 96b05522b..015d11326 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html
+@@ -185,7 +185,12 @@
+                     variant="secondary"
+                     icon="download"
+                     [label]="
+-                        downloadKey() | translate: { size: downloadSize() }
++                        (isAddingDownload()
++                            ? 'DOWNLOADS.MOVIE_ADDING'
++                            : downloadSize() && !toPc.available()
++                              ? 'DOWNLOADS.DOWNLOAD_ABOUT'
++                              : toPc.startKey()
++                        ) | translate: { size: downloadSize() }
+                     "
+                     [tooltip]="
+                         toPc.available()
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+index 4cd2bd8b9..34f60aa95 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts
+@@ -312,7 +312,6 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
+     readonly isQueuedDownload = this.downloads.isQueued;
+     readonly isAddingDownload = this.downloads.isAdding;
+     readonly downloadSize = this.downloads.sizeText;
+-    readonly downloadKey = this.downloads.startKey;
+     readonly downloadPercent = this.downloads.downloadPercent;
+     readonly isOfflinePrimary = this.isDownloaded;
+ 
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts
+index ccaeec747..2f5e77337 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts
+@@ -41,9 +41,10 @@ export class VodPcDownload {
+         return row !== undefined && row.status !== 'failed';
+     });
+ 
+-    readonly startKey = computed(() =>
+-        this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT'
+-    );
++    readonly startKey = computed(() => {
++        if (!this.available()) return 'DOWNLOADS.DOWNLOAD';
++        return this.row() ? 'DOWNLOADS.RETRY' : 'DOWNLOADS.TO_PC_SHORT';
++    });
+ 
+     available(): boolean {
+         return this.downloads.available();
+diff --git a/libs/ui/components/src/lib/season-container/episode-download-presentation.ts b/libs/ui/components/src/lib/season-container/episode-download-presentation.ts
+index 221083f56..d872517bd 100644
+--- a/libs/ui/components/src/lib/season-container/episode-download-presentation.ts
++++ b/libs/ui/components/src/lib/season-container/episode-download-presentation.ts
+@@ -4,7 +4,6 @@ export const EPISODE_DOWNLOAD_ACTIONS = {
+     Pending: 'pending',
+     Play: 'play',
+     Resume: 'resume',
+-    Retry: 'retry',
+ } as const;
+ 
+ type EpisodeDownloadAction =
+@@ -51,12 +50,4 @@ export const EPISODE_DOWNLOAD_STATES: Record<
+         disabled: false,
+         icon: 'play_arrow',
+     },
+-    // It failed: a press goes on from where it stopped. The film's arrow
+-    // too, never the round one, which plays an episode from its beginning.
+-    retry: {
+-        action: EPISODE_DOWNLOAD_ACTIONS.Retry,
+-        ariaKey: 'DOWNLOADS.ARIA.RETRY',
+-        disabled: false,
+-        icon: 'download',
+-    },
+ };
+diff --git a/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts b/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
+index 0dc60892f..45cb9e8c7 100644
+--- a/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/episode-item.component.spec.ts
+@@ -147,12 +147,10 @@ describe('EpisodeItemComponent', () => {
+             'DOWNLOADS.DOWNLOAD'
+         );
+ 
+-        for (const action of ['resume', 'retry']) {
+-            downloadAction = action;
+-            fixture.componentRef.setInput('episode', episode(scanned));
+-            fixture.detectChanges();
+-            expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
+-        }
++        downloadAction = 'resume';
++        fixture.componentRef.setInput('episode', episode(scanned));
++        fixture.detectChanges();
++        expect(tip()).toBe('DOWNLOADS.DOWNLOAD');
+     });
+ 
+     it('says nothing more where downloads are off', () => {
+diff --git a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+index f267729c9..f5372a5b9 100644
+--- a/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
++++ b/libs/ui/components/src/lib/season-container/season-container.component.spec.ts
+@@ -812,7 +812,7 @@ describe('SeasonContainerComponent', () => {
+         expect(downloadsServiceStub.startDownload).not.toHaveBeenCalled();
+     });
+ 
+-    it('keeps a failed canonical legacy row with null coordinates downloadable', async () => {
++    it('keeps a failed canonical legacy row with null coordinates downloadable', () => {
+         const episode = createEpisode();
+         const legacy = {
+             ...createDownload(episode, { status: 'failed' }),
+@@ -833,11 +833,6 @@ describe('SeasonContainerComponent', () => {
+         ).toBe('download');
+         expect(seasonDownload().seasonDisabled()).toBe(false);
+         expect(seasonDownload().eligibleEpisodeCount()).toBe(1);
+-
+-        // « Réessayer » asks for it again.
+-        action.click();
+-        await fixture.whenStable();
+-        expect(downloadsServiceStub.startDownload).toHaveBeenCalledTimes(1);
+     });
+ 
+     it('gives the grid and list view radios localized accessible names, and turns the episodes within the click', () => {
+@@ -1049,7 +1044,7 @@ describe('SeasonContainerComponent', () => {
+                 [105, false, 'Play Local: Local', 'folder_open'],
+                 [106, true, 'Download Unknown', 'block'],
+                 [107, true, 'Download N/A', 'block'],
+-                [108, false, 'Retry Failed', 'download'],
++                [108, false, 'Download Failed', 'download'],
+                 [109, false, 'Download Canceled', 'download'],
+                 [110, false, 'Download Missing', 'download'],
+                 [111, false, 'Download New', 'download'],
+diff --git a/libs/ui/components/src/lib/season-container/season-download-presenter.ts b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+index de1675eb1..f2bb0ec48 100644
+--- a/libs/ui/components/src/lib/season-container/season-download-presenter.ts
++++ b/libs/ui/components/src/lib/season-container/season-download-presenter.ts
+@@ -297,8 +297,9 @@ export class SeasonDownloadPresenter {
+             void this.resume(row);
+         } else if (row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Play) {
+             void this.play(row);
+-        } else {
+-            // Asks for it, or again for one that failed.
++        } else if (
++            row.presentation.action === EPISODE_DOWNLOAD_ACTIONS.Download
++        ) {
+             void this.enqueueOne(episode);
+         }
      }
- 
-     const write = async () => {
--        const before = await readDownloadAccount(db, row.id, row);
-         await db
-             .insert(schema.playlists)
-             .values(row)
-@@ -181,7 +176,6 @@ export async function upsertAppPlaylist(
-                 target: schema.playlists.id,
-                 set: playlistConflictUpdate(row, playlist),
-             });
--        await moveDownloadAddresses(db, row.id, before, row);
-     };
-     if (capturePhase) {
-         await capturePhase.captureAsync(
-@@ -487,7 +481,6 @@ export async function updatePlaylist(
-         columns.serverUrl === undefined
-             ? sql`${schema.playlists.payload}`
-             : serverTimezoneInvalidation(columns.serverUrl);
--    const before = await readDownloadAccount(db, playlistId, columns);
-     await db
-         .update(schema.playlists)
-         .set({
-@@ -501,7 +494,6 @@ export async function updatePlaylist(
-                   : { payload }),
-         })
-         .where(eq(schema.playlists.id, playlistId));
--    await moveDownloadAddresses(db, playlistId, before, columns);
- 
-     return { success: true };
+@@ -417,8 +418,6 @@ export class SeasonDownloadPresenter {
+                 ? EPISODE_DOWNLOAD_STATES.download
+                 : EPISODE_DOWNLOAD_STATES.blocked;
+         }
+-        return download?.status === 'failed'
+-            ? EPISODE_DOWNLOAD_STATES.retry
+-            : EPISODE_DOWNLOAD_STATES.download;
++        return EPISODE_DOWNLOAD_STATES.download;
+     }
  }

@@ -1,125 +1,127 @@
 {
- "source": "54511fcc8428a0684afcbe3760301619adbfc3b0",
+ "source": "2ac2e8aa108ae4570baa73efa479643110c391ad",
  "lots": [
   "commit",
-  "ancienne-adresse.json"
+  "reessayer-pc.json",
+  "reessayer-pc-e2e.json"
  ],
- "base": "e198c12f85b75c9885c4576652aef7d56f6cffdf",
+ "base": "cb1ec365e97c9c36ec79e36e571c6f9f5781f3bd",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-photo-reessayer.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "reessayer-film.png",
+    "reessayer-episode.png"
+   ],
+   "machine": 1
+  }
+ ],
+ "fausses": [
+  {
+   "id": "reessayer-pc-avant",
+   "e2e": "apps/electron-backend-e2e/src/aurora-photo-reessayer.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": [
+    "reessayer-film.png",
+    "reessayer-episode.png"
+   ],
+   "machine": 2,
+   "nom": "la fiche du film et la ligne d’un épisode ratés (l’ancien code)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-photo-reessayer.e2e.ts",
+    "de": 136,
+    "a": 140
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-get-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-upsert-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-catalog-state.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-content-selection.spec.ts",
-   "apps/electron-backend/src/app/workers/worker-performance-integration.spec.ts"
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.subtitles-note.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/episode-phone.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-list.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.episode-search.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.spec.ts"
   ],
   "fausses": [
    {
-    "id": "ancienne-adresse-1",
+    "id": "reessayer-pc-1",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "l’ancien code, la page du compte : les téléchargements gardent l’ancienne adresse"
+    "tombe": "says what the copy to download weighs, when its provider scanned it (idea 133), « Réessayer » once it failed",
+    "dit": "l’ancien code, la fiche du film : « Télécharger » après un raté"
    },
    {
-    "id": "ancienne-adresse-2",
+    "id": "reessayer-pc-2",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "l’ancien code, un compte changé au téléphone : l’ancienne adresse reste"
+    "tombe": "says what the copy to download weighs, when its provider scanned it (idea 133), « Réessayer » once it failed",
+    "dit": "un film annulé dit « Réessayer »"
    },
    {
-    "id": "ancienne-adresse-3",
+    "id": "reessayer-pc-3",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "le nouveau mot de passe n’entre pas dans l’adresse"
+    "tombe": "says « Ajout… » on the way, sends one press only, then « Ajouté à la file de téléchargement »",
+    "dit": "« Ajout… » perdu"
    },
    {
-    "id": "ancienne-adresse-4",
+    "id": "reessayer-pc-4",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "serveur seul changé : rien ne suit"
+    "tombe": "on the phone, has its PC download the film, pause it and go on, and says how far it is",
+    "dit": "le téléphone perd « Vers le PC »"
    },
    {
-    "id": "ancienne-adresse-5",
+    "id": "reessayer-pc-5",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "les épisodes gardent l’ancienne adresse"
+    "tombe": "maps every managed state to the same grid action contract",
+    "dit": "l’ancien code, la ligne d’un épisode : « Télécharger » après un raté"
    },
    {
-    "id": "ancienne-adresse-6",
+    "id": "reessayer-pc-6",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/ui/components/src/lib/season-container/season-container.component.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "la preuve de l’ancienne adresse reste à la neuve"
+    "tombe": "keeps a failed canonical legacy row with null coordinates downloadable",
+    "dit": "« Réessayer » sur un épisode ne fait rien"
    },
    {
-    "id": "ancienne-adresse-7",
+    "id": "reessayer-pc-7",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts"
     ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "les téléchargements d’un autre compte bougent aussi"
-   },
-   {
-    "id": "ancienne-adresse-8",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
-    ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "un film servi par un autre serveur change d’adresse"
-   },
-   {
-    "id": "ancienne-adresse-9",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
-    ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "un compte renommé perd la preuve de ses films"
-   },
-   {
-    "id": "ancienne-adresse-10",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
-    ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "l’adresse neuve garde un caractère de l’ancienne"
-   },
-   {
-    "id": "ancienne-adresse-11",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
-    ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "un mot de passe à signes n’est pas reconnu"
-   },
-   {
-    "id": "ancienne-adresse-12",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
-    ],
-    "tombe": "moves the addresses of an account with it, so that a failed download is asked again at the new one",
-    "dit": "un serveur écrit avec son port ou sa barre n’est pas reconnu"
+    "tombe": "says an episode’s size in its button’s tooltip, before its download only (idea 133)",
+    "dit": "la bulle d’un épisode raté dit le poids du fichier entier"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/download-account-address.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.ts"
+   "apps/electron-backend-e2e/src/aurora-photo-reessayer.e2e.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-download-queue.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.html",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-pc-download.ts",
+   "libs/ui/components/src/lib/season-container/episode-download-presentation.ts",
+   "libs/ui/components/src/lib/season-container/episode-item.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-container.component.spec.ts",
+   "libs/ui/components/src/lib/season-container/season-download-presenter.ts"
   ]
  }
 }

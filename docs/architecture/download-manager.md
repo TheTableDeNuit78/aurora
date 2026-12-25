@@ -202,6 +202,8 @@ available after restart and after the source archive expires.
   a canceled row, or a `.part` missing from a folder that is no longer the
   selected one. When only the account in the address changed, the stored
   validator is dropped, so the overlap verification judges the file.
+  The button of the film, or of the episode, says « Retry » there, as on the
+  phone, without the size of the whole file.
 - **The address follows the account**
   The stored address of a film or an episode holds the server, the user name and
   the password. Saving another one for the account (`DB_UPDATE_PLAYLIST`) moves
