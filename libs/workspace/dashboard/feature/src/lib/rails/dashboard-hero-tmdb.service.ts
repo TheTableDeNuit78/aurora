@@ -10,6 +10,7 @@ import {
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
 } from '@iptvnator/workspace/dashboard/data-access';
+import { vitrineImages } from './dashboard-hero-ab';
 
 /** TMDB extras for the dashboard hero, patched in after first paint */
 export interface DashboardHeroTmdbExtras {
@@ -75,7 +76,7 @@ export class DashboardHeroTmdbService {
 
     /** Reactive when read inside a computed (settings signal underneath) */
     isEnabled(): boolean {
-        return this.enrichment.isEnabled();
+        return !!vitrineImages() || this.enrichment.isEnabled();
     }
 
     /**
@@ -92,6 +93,28 @@ export class DashboardHeroTmdbService {
     getExtras(
         item: DashboardHeroTmdbItem
     ): Promise<DashboardHeroTmdbExtras | null> {
+        const images = vitrineImages();
+        if (images) {
+            const asked = this.keyFor(item);
+            const known = this.memo.get(asked);
+            if (known) return known;
+            let mark = 0;
+            for (let i = 0; i < asked.length; i++) {
+                mark = (mark * 31 + asked.charCodeAt(i)) % 1000000007;
+            }
+            const made: DashboardHeroTmdbExtras = {
+                backdropUrl: `${images}/t/p/original/avec-${mark}.jpg`,
+                textlessBackdropUrl: `${images}/t/p/original/sans-${mark}.jpg`,
+                rating: '7.1',
+                genres: [],
+                overview: null,
+                year: 2026,
+            };
+            this.answered.set(asked, made);
+            const answer = Promise.resolve(made);
+            this.memo.set(asked, answer);
+            return answer;
+        }
         const attempts = buildDashboardTmdbAttempts(item);
         if (!this.enrichment.isEnabled() || attempts.length === 0) {
             return Promise.resolve(null);
@@ -120,7 +143,7 @@ export class DashboardHeroTmdbService {
         item: DashboardHeroTmdbItem
     ): Promise<DashboardHeroTmdbExtras | null> {
         const key = this.keyFor(item);
-        if (this.memo.has(key) || !this.enrichment.isEnabled()) {
+        if (this.memo.has(key) || !this.isEnabled()) {
             return this.getExtras(item);
         }
         if (this.silentAhead.has(key)) {

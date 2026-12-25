@@ -260,12 +260,7 @@ export class DownloadsService implements OnDestroy {
      * account's places pauses every queued row while a film plays.
      */
     isResuming(downloadId: number): boolean {
-        // THROWAWAY: on, the button waits for the engine, as before 519b83ddd4.
-        const ids = this.resumingIds();
-        return (
-            !(globalThis as { __f5sansClic?: boolean }).__f5sansClic &&
-            ids.includes(downloadId)
-        );
+        return this.resumingIds().includes(downloadId);
     }
 
     private async askResume(

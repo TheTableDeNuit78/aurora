@@ -134,9 +134,6 @@ export async function resumeDownloadRequest(
     )
         return { success: true };
     const catchup = catchupForDownload(item);
-    // THROWAWAY: the provider's name is slow to come.
-    const nameMs = Number(process.env['F5_NOM_MS'] ?? 0);
-    if (nameMs > 0) await new Promise((ok) => setTimeout(ok, nameMs));
     await assertRemoteUrlAllowed(item.url, { allowPrivateNetworks: true });
 
     // See retryDownloadRequest: DB-recorded retained paths stay usable after
