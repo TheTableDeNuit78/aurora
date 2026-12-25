@@ -19,6 +19,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     injectLiveSectionTitlesShown,
+    isLiveSectionTitle,
     liveChannelShownName,
     sameLiveLines,
     sinkStreamingPlatformChannels,
@@ -26,6 +27,7 @@ import {
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
+    categoryUnderWord,
     prepareLiveChannelSearch,
     searchLiveChannels,
 } from './live-channel-search';
@@ -196,13 +198,34 @@ export class XtreamLiveChannelNavigationService {
                 ])
             )
     );
+    /**
+     * The section title he chose in the list himself, null for a channel: it
+     * keeps its place, so that ⏮ ⏭ go on from it. Apart too: from channel to
+     * channel it stays null, and the queue is not walked again.
+     */
+    private readonly titlePlaying = computed(() => {
+        const active = this.activeItem();
+        const row =
+            active && this.accessibleByCopy().get(channelCopyKey(active));
+        return row && isLiveSectionTitle(row) ? row.xtream_id : null;
+    });
+    /**
+     * What ⏮ ⏭ follow: the list as it was on screen, never a section title,
+     * even when the settings show them — nothing plays there, and a start
+     * that fails leaves the full screen
+     * (DEFAUT-SUIVANTE-TOMBE-SUR-FAUX-TITRE).
+     */
     readonly remoteChannels = computed(() => {
         const available = this.accessibleByCopy();
+        const titlePlaying = this.titlePlaying();
         return this.queue
             .items(this.owner())
             .map((item) => available.get(channelCopyKey(item)))
             .filter(
-                (item): item is XtreamLiveChannelItem => item !== undefined
+                (item): item is XtreamLiveChannelItem =>
+                    item !== undefined &&
+                    (!isLiveSectionTitle(item) ||
+                        item.xtream_id === titlePlaying)
             );
     });
     readonly canReveal = computed(() => {
@@ -227,7 +250,7 @@ export class XtreamLiveChannelNavigationService {
         const active = this.activeItem();
         return request &&
             request.channelId === active?.xtream_id &&
-            request.categoryId === Number(active.category_id) &&
+            request.categoryId === this.categoryOf(active) &&
             request.categoryId === this.store.selectedCategoryId() &&
             !this.query().trim()
             ? request
@@ -261,6 +284,34 @@ export class XtreamLiveChannelNavigationService {
     }
 
     /**
+     * The category `item` opens on the left: its own, or its line's for the
+     * version chosen in the menu, often filed elsewhere. « CANAL+ », in HD
+     * since, went from « FRANCE CINEMA » to « FRANCE CARRIBEAN » at the next
+     * click on its tile (DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE, 25 Dec
+     * 2026). Its own, already open, stays.
+     */
+    categoryOf(item: XtreamLiveChannelItem): number {
+        const own = Number(item.category_id);
+        return own === this.store.selectedCategoryId()
+            ? own
+            : Number(this.store.liveLines().homeOf(item).category_id);
+    }
+
+    /**
+     * The category the list on the left opens for `line` as `version` of it
+     * starts: `categoryOf`, but under a word typed one where the word still
+     * finds the channel. « 4k » had found a 4K chosen before, the HD picked
+     * on that line opened the HD's category, and the list went empty
+     * (DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE, 25 Dec 2026). The version chosen
+     * shows in its line's category too (`filedIn`).
+     */
+    categoryToOpen(line: XtreamLiveChannelItem, version = line): number {
+        const rows = this.store.liveLines().rowsOf(line);
+        const category = this.categoryOf(line);
+        return categoryUnderWord(this.query(), rows, category, line, version);
+    }
+
+    /**
      * History handoffs carry an item, not a browsed list or its old filter;
      * the section titles stay out of their zapping, as out of the list
      * (idea 7).
@@ -268,11 +319,11 @@ export class XtreamLiveChannelNavigationService {
     channelsForAutoOpen(
         item: XtreamLiveChannelItem
     ): readonly XtreamLiveChannelItem[] {
+        const category = this.categoryOf(item);
         const channels = sortPortalChannelItems(
             withoutLiveSectionTitles(
                 this.accessibleChannels().filter(
-                    (channel) =>
-                        Number(channel.category_id) === Number(item.category_id)
+                    (channel) => Number(channel.category_id) === category
                 ),
                 this.sectionTitlesShown()
             ),
@@ -371,7 +422,7 @@ export class XtreamLiveChannelNavigationService {
             sameXtreamChannelCopy(item, active)
         );
         if (!target) return;
-        const categoryId = Number(target.category_id);
+        const categoryId = this.categoryOf(target);
         const owner = this.owner();
         const sequence = ++this.requestSequence;
         const previousCategory = this.store.selectedCategoryId();

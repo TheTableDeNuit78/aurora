@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
+index 066b2c9..bae7453 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
+@@ -55,7 +55,7 @@ function hiddenFilms(titles: readonly HiddenTitle[]): PcLibraryHiddenFilm {
+         titleAliases(film).some((alias) =>
+             years
+                 .get(normalizeTitleKeys(alias).exact)
+-                ?.some((year) => titleYearsCompatible(film.year, year))
++                ?.some((year) => titleYearsCompatible(film.year, film.year ?? year))
+         );
+ }
+ 

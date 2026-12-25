@@ -1,0 +1,13 @@
+diff --git a/libs/services/src/lib/pc-library/pc-library-sagas.service.ts b/libs/services/src/lib/pc-library/pc-library-sagas.service.ts
+index 5b24bc9..15cf9de 100644
+--- a/libs/services/src/lib/pc-library/pc-library-sagas.service.ts
++++ b/libs/services/src/lib/pc-library/pc-library-sagas.service.ts
+@@ -250,7 +250,7 @@ export class PcLibrarySagasService {
+         const id = JSON.stringify([
+             contentLanguageRevision(),
+             lacking.missing.map(({ title, tmdbId }) => [tmdbId, title]),
+-            lacking.unknown.map(({ title, year }) => [title, year]),
++            lacking.unknown.slice(999).map(({ title, year }) => [title, year]),
+         ]);
+         const kept = this.offers.get(id);
+         if (!kept || Date.now() - kept.at >= OFFERS_KEPT_MS) {

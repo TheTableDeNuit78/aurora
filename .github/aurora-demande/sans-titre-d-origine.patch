@@ -1,0 +1,13 @@
+diff --git a/libs/shared/tmdb/src/lib/tmdb-collection.ts b/libs/shared/tmdb/src/lib/tmdb-collection.ts
+index 653370a..a0549c8 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-collection.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-collection.ts
+@@ -48,7 +48,7 @@ export function readTmdbCollection(
+                 tmdbId: part.id,
+                 title: (part.title ?? part.original_title ?? '').trim(),
+                 // A provider often names a film in its original language.
+-                ...(part.original_title && part.original_title !== part.title
++                ...(part.original_title && part.original_title === part.title
+                     ? { originalTitle: part.original_title }
+                     : {}),
+                 year: extractYear(part.release_date),

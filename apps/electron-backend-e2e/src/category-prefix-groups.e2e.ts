@@ -164,7 +164,8 @@ function groupHead(page: Page, prefix: string): Locator {
 
 /**
  * The page and the column on screen: whether each is turned to its end (up,
- * or `down`) and where the mouse turns it; how far the column's last category
+ * or `down`) and where the mouse turns it; whether the column's categories
+ * all stand in it; how far the column's last category
  * is under the window, how far the page has risen, and how much further than
  * the column's rise it goes, in px.
  */
@@ -201,7 +202,7 @@ async function readEnds(page: Page, down: boolean) {
                 y: innerHeight - 20,
             },
             under: last.getBoundingClientRect().bottom - innerHeight,
-            scrolled: list.scrollTop,
+            whole: list.scrollHeight <= list.clientHeight,
             risen: grid.scrollTop,
             spare: Math.round(range - (lead.offsetHeight - bar)),
         };
@@ -292,11 +293,11 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             expect(alone.risen).toBe(0);
 
             // The page turned then: the column rises, and its lines come back
-            // to the window's foot, or to its top if they all stand there.
+            // to the window's foot, no lower; or they all stand there.
             await turnToEnds(page, 2_000, ['page']);
             const gap = async () => {
-                const { scrolled, under } = await readEnds(page, true);
-                return scrolled > 0 ? -under : 0;
+                const { whole, under } = await readEnds(page, true);
+                return whole ? 0 : Math.abs(under);
             };
             await expect.poll(gap).toBeLessThan(1);
 
@@ -319,6 +320,37 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             });
             expect(turned.under).toBeLessThan(1);
             expect(Math.abs(turned.spare)).toBeLessThanOrEqual(1);
+
+            // Back from a screen without the column, it is built again at the
+            // top, its category chosen, then goes down with the showcase's
+            // height: the chosen one stayed under the window's foot.
+            await turnToEnds(page, -2_000);
+            await page.getByTestId('bar-tab-home').click();
+            await expect(fiction).toHaveCount(0);
+            await page.goBack();
+            await expect(fiction).toHaveAttribute('aria-current', 'true');
+            // Down for good, the showcase there: two looks alike.
+            let before = '';
+            await expect
+                .poll(async () => {
+                    const { bottom, line } = await fiction.evaluate((line) => ({
+                        bottom:
+                            line
+                                .closest('app-workspace-context-category-view')!
+                                .getBoundingClientRect().bottom - innerHeight,
+                        line: line.getBoundingClientRect().bottom,
+                    }));
+                    const now = `${bottom} ${line}`;
+                    const still = now === before;
+                    before = now;
+                    return still && bottom > 100;
+                })
+                .toBe(true);
+            await page.screenshot({
+                path: test.info().outputPath('retour-categorie-choisie.png'),
+            });
+            const off = async () => Math.abs(await under());
+            await expect.poll(off).toBeLessThan(1);
 
             // No network: the column stands whole beside the page, which has
             // nothing to add for it.

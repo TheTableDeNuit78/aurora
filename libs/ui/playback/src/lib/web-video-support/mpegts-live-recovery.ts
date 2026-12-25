@@ -129,6 +129,11 @@ export interface MpegTsLiveRecoveryOptions {
      */
     readonly secondsPlayed: () => number;
     /**
+     * For how long the engine has received nothing: a stream open and silent
+     * does not hold ({@link MPEGTS_STABLE_PLAYBACK_MS}).
+     */
+    readonly quietMs?: () => number;
+    /**
      * The provider cut or closed the channel and a restart on the same URL is
      * on its way: its host may know another address of the account to play it
      * from (C96-2 B). Not for a media error, which another address of the same
@@ -165,6 +170,11 @@ export class MpegTsLiveRecovery {
 
     constructor(private readonly options: MpegTsLiveRecoveryOptions) {
         this.place = new PlaceBeforeRestart(options.askPlace);
+    }
+
+    /** A restart is already on its way, or its place is taken. */
+    get inCharge(): boolean {
+        return this.timer !== null || this.place.inCharge;
     }
 
     /** The engine parsed the stream's media: the provider sends the channel. */
@@ -215,7 +225,7 @@ export class MpegTsLiveRecovery {
      */
     rest(close: () => void, fail: () => void): void {
         if (this.disposed || !this.options.isLive()) return;
-        if (this.timer !== null || this.place.inCharge) return;
+        if (this.inCharge) return;
         const rests = this.options.pausedCut?.rests(this.place, {
             restart: () => this.options.restart(),
             tryLater: () => this.handle({ event: 'end' }, fail),
@@ -244,8 +254,7 @@ export class MpegTsLiveRecovery {
         if (this.disposed) {
             return false;
         }
-        if (this.timer !== null || this.place.inCharge) {
-            // A restart is already on its way, or its place is taken.
+        if (this.inCharge) {
             return true;
         }
         const now = this.now();
@@ -257,7 +266,8 @@ export class MpegTsLiveRecovery {
         if (
             this.playedSinceRestart &&
             (this.restartedAt === null ||
-                now - this.restartedAt >= MPEGTS_STABLE_PLAYBACK_MS)
+                now - this.restartedAt - (this.options.quietMs?.() ?? 0) >=
+                    MPEGTS_STABLE_PLAYBACK_MS)
         ) {
             // The stream held since the last restart: it had come back.
             this.attempts = 0;

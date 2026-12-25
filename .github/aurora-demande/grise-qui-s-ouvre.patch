@@ -1,0 +1,13 @@
+diff --git a/libs/ui/components/src/lib/detail-ui/similar-rail.component.html b/libs/ui/components/src/lib/detail-ui/similar-rail.component.html
+index c9c0f34..7c01252 100644
+--- a/libs/ui/components/src/lib/detail-ui/similar-rail.component.html
++++ b/libs/ui/components/src/lib/detail-ui/similar-rail.component.html
+@@ -16,7 +16,7 @@
+                         urgent: $event.urgent,
+                     })
+                 "
+-                (click)="card.out || selected.emit(card.item)"
++                (click)="selected.emit(card.item)"
+             >
+                 <span class="similar-card__frame">
+                     @if (posterFor(card.item); as poster) {

@@ -19,14 +19,19 @@ import { DestroyRef, NgZone } from '@angular/core';
  * room: the page has risen, and what it leaves empty under the last line is
  * taken back, the lines sliding down to the window's foot. Set as the list's
  * own padding, not as a variable, which would restyle each of its lines.
+ *
+ * Returns the measure, for a reveal to take first: a line near the list's end
+ * only comes above the window's foot with this room under it.
  */
 export function keepListEndInWindow(options: {
     /** The list, which scrolls. */
     list: HTMLElement;
     zone: NgZone;
     destroyRef: DestroyRef;
-}): void {
-    const { list, zone } = options;
+    /** Turned, pressed or typed in: where the list stands is the user's. */
+    touched: () => void;
+}): () => void {
+    const { list, zone, touched } = options;
     let room = 0;
 
     /** How far `bottom` is under the window's foot, in whole pixels. */
@@ -73,21 +78,28 @@ export function keepListEndInWindow(options: {
         // A click focuses too: its line is seen already, and must not move
         // between the button's press and its release.
         if (!line.matches(':focus-visible')) return;
+        touched();
         measure();
-        const hidden = under(line.getBoundingClientRect().bottom);
-        if (hidden) list.scrollTop += hidden;
+        const below = under(line.getBoundingClientRect().bottom);
+        if (below) list.scrollTop += below;
     };
 
     const passive = { passive: true } as const;
+    const touches = ['wheel', 'pointerdown', 'keydown'] as const;
     zone.runOutsideAngular(() => {
+        for (const touch of touches) {
+            list.addEventListener(touch, touched, passive);
+        }
         list.addEventListener('pointerenter', measure, passive);
         list.addEventListener('wheel', measure, passive);
         list.addEventListener('focusin', onFocus);
     });
     options.destroyRef.onDestroy(() => {
+        for (const touch of touches) list.removeEventListener(touch, touched);
         list.removeEventListener('pointerenter', measure);
         list.removeEventListener('wheel', measure);
         list.removeEventListener('focusin', onFocus);
         document.removeEventListener('scrollend', settle, true);
     });
+    return measure;
 }

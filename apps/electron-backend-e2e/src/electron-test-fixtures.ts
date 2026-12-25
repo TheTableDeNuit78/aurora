@@ -1991,6 +1991,16 @@ export async function openSourceEditor(
                 .map((animation) => animation.finished.catch(() => undefined))
         );
     });
+    // It does so on a timer of its own, late on a busy machine: the focus then
+    // left a field between the selection and the Delete key of a `fill('')`,
+    // which emptied nothing (sources.e2e.ts, 25 Dec 2026).
+    await expect
+        .poll(() =>
+            dialog.evaluate((element) =>
+                element.contains(document.activeElement)
+            )
+        )
+        .toBe(true);
     return dialog;
 }
 

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
+index 066b2c9..593fe97 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
+@@ -116,7 +116,7 @@ export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
+             if (link) void router.navigate([...link]);
+             if (!file) return;
+             void router.navigate(['/workspace', 'downloads', 'files', file], {
+-                state: { returnUrl: router.url },
++                state: { returnUrl: '' },
+             });
+         },
+     };

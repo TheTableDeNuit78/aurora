@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
+index 066b2c9..252df7a 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts
+@@ -109,7 +109,7 @@ export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
+             const saga = sagas.around(key, asked(), isHidden());
+             if (!saga) return null;
+             const row = rowOf(saga);
+-            const items = row.items.filter(({ file, link }) => file ?? link);
++            const items = row.items.filter(({ file, link }) => file ?? link ?? true);
+             return items.length > 0 ? { ...row, items } : null;
+         },
+         open({ file, link }: PcLibrarySagaItem): void {

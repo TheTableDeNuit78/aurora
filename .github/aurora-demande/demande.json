@@ -1,49 +1,39 @@
 {
- "source": "92c026c0608f67d9c36c80117245228b26620224",
+ "source": "3903b8f6a13c54d5577f05cb91cd3b1b4f92b37b",
  "lots": [
   "commit",
-  "colonne.json",
+  "jest.json",
   "ecran.json"
  ],
- "base": "681ce653aff00504b4f29af0df0e93a6b5591285",
+ "base": "ea4f1283ab9e23ea74d3dc70152dbc788c4e5e32",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "captures": "apres",
    "images": [
-    "colonne-molette-seule.png"
+    "mes-fichiers-films.png",
+    "mes-fichiers-fiche-saga.png",
+    "mes-fichiers-sagas.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/stalker-similar.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/category-management.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-categories-fr-cachees.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-reference-values.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3
@@ -52,121 +42,240 @@
  "fausses": [
   {
    "id": "ecran-avant",
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "captures": "avant",
-   "images": [
-    "colonne-molette-seule.png"
-   ],
-   "nom": "LA PREUVE DU DÉFAUT : l'app d'avant, la souris sur la colonne, la dernière catégorie reste sous la fenêtre",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-    "de": 291,
-    "a": 292
-   }
-  },
-  {
-   "id": "ecran-vide",
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "nom": "la page montée, un vide reste sous la dernière catégorie",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-    "de": 301,
-    "a": 302
-   }
-  },
-  {
-   "id": "ecran-clavier",
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 3,
-   "nom": "Tab va à une catégorie sous la fenêtre",
+   "captures": "avant",
+   "images": [
+    "mes-fichiers-films.png",
+    "mes-fichiers-fiche-saga.png"
+   ],
+   "nom": "L'APP D'AVANT : aucune saga, ni au bas de la fiche d'un film, ni dans l'onglet",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-    "de": 313,
-    "a": 314
+    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+    "de": 1148,
+    "a": 1161
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.language-switch.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.phone-sheets.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase.spec.ts"
+   "apps/web/src/app/french-tu.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.actions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-film-by-length.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-collection.service.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rail-shapes.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/detail-rows-phone.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
+   "libs/ui/playback/src/lib/vod-details/vod-details.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
   ],
   "fausses": [
    {
-    "id": "sans-place",
+    "id": "avant-tous-connus",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
     "dit": ""
    },
    {
-    "id": "noms-qui-sautent",
+    "id": "film-a-lui-pas-reconnu",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
     "dit": ""
    },
    {
-    "id": "place-gardee",
+    "id": "fichier-neuf-pas-compte",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
     "dit": ""
    },
    {
-    "id": "place-sans-borne",
+    "id": "doute-numero-puis-sous-titre",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "gives the list the room it has under the window, and takes back only what is not scrolled",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
     "dit": ""
    },
    {
-    "id": "vide-au-pied",
+    "id": "doute-premier-de-la-saga",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "slides the list back to the window's foot once the page has risen, no gap left under its last line",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
     "dit": ""
    },
    {
-    "id": "clic-qui-bouge",
+    "id": "doute-nom-exact-d-abord",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "brings the line the keyboard reaches above the window's foot, and leaves a clicked one where it is",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
     "dit": ""
    },
    {
-    "id": "clavier-aveugle",
+    "id": "doute-d-une-autre-annee",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
     ],
-    "tombe": "brings the line the keyboard reaches above the window's foot, and leaves a clicked one where it is",
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "dit": ""
+   },
+   {
+    "id": "douze-au-plus",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "dit": ""
+   },
+   {
+    "id": "pas-encore-sorti",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "dit": ""
+   },
+   {
+    "id": "un-film-rien-a-ajouter",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "dit": ""
+   },
+   {
+    "id": "affiche-du-disque-perdue",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "puts his films by saga, in the order they came out, with the ones he can still get",
+    "dit": ""
+   },
+   {
+    "id": "retour-perdu",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "opens his film’s sheet, or the one of his account, and nothing for a film nobody has",
+    "dit": ""
+   },
+   {
+    "id": "masque-propose",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "proposes no film hidden by hand, and finds a saga by its name or a film",
+    "dit": ""
+   },
+   {
+    "id": "masque-sans-annee",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "proposes no film hidden by hand, and finds a saga by its name or a film",
+    "dit": ""
+   },
+   {
+    "id": "sans-compte",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
+    ],
+    "tombe": "says nothing of what is missing where no account can be searched, and leaves with TMDB",
+    "dit": ""
+   },
+   {
+    "id": "film-ouvert-dans-sa-saga",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "ends on the film’s saga: his others, and the one his account has, each opening its sheet",
+    "dit": ""
+   },
+   {
+    "id": "personne-au-bas-de-la-fiche",
+    "specs": [
+     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
+    ],
+    "tombe": "ends on the film’s saga: his others, and the one his account has, each opening its sheet",
+    "dit": ""
+   },
+   {
+    "id": "sagas-devant-les-cartes",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
+    ],
+    "tombe": "gives a film its saga, asked behind the cards drawn, and the saga whole",
+    "dit": ""
+   },
+   {
+    "id": "saga-sans-reponse",
+    "specs": [
+     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
+    ],
+    "tombe": "gives a film its saga, asked behind the cards drawn, and the saga whole",
+    "dit": ""
+   },
+   {
+    "id": "grise-qui-s-ouvre",
+    "specs": [
+     "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts"
+    ],
+    "tombe": "says where a film he has no file of is, and opens only one that is somewhere",
+    "dit": ""
+   },
+   {
+    "id": "sans-titre-d-origine",
+    "specs": [
+     "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts"
+    ],
+    "tombe": "keeps the original title of a film the app names otherwise",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/category-list-room.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.component.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-context-panel/components/workspace-context-category-view.prefix-groups.spec.ts"
+   "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
+   "apps/web/src/assets/i18n/en.json",
+   "apps/web/src/assets/i18n/fr.json",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-row.component.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.html",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.scss",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.ts",
+   "libs/services/src/lib/pc-library/pc-library-sagas.service.ts",
+   "libs/services/src/lib/pc-library/pc-library-title-kin.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb-page.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb-queue.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts",
+   "libs/services/src/lib/pc-library/pc-library-tmdb.service.ts",
+   "libs/services/src/pc-library.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-collection.ts",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.html",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.scss",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.spec.ts",
+   "libs/ui/components/src/lib/detail-ui/similar-rail.component.ts"
   ]
  }
 }
