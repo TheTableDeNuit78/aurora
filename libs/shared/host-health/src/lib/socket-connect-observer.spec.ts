@@ -98,3 +98,5 @@ describe('observeAgentSocketConnections', () => {
         }
     });
 });
+
+export const fausseDeLaHuit: number = 'un texte';

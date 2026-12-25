@@ -64,12 +64,3 @@
 .content-card__activation:focus-visible .cover-title-overlay {
     opacity: 1;
 }
-
-// The list on the move under the mouse: the card answers at once
-// (`scrolling-boxes.ts`).
-:host-context(.is-scrolling) {
-    .content-card,
-    .content-card .thumbnail-wrapper .cover-title-overlay {
-        transition: none;
-    }
-}
