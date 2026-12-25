@@ -65,6 +65,7 @@ import {
     dashboardHeroTechnicalLine,
     type DashboardHeroTranslate,
 } from './dashboard-hero-slide-fields';
+import { vitrineWay } from './dashboard-hero-ab';
 import { DashboardHeroDraw } from './dashboard-hero-draw';
 import { dashboardHeroSecondImages } from './dashboard-hero-second-image';
 import {
@@ -113,6 +114,7 @@ export class DashboardHeroSlidesPresenter {
     private readonly screenPixels = inject(DASHBOARD_HERO_SCREEN_PIXELS);
     /** Films and Series: every wide image decoded apart before it shows (#11). */
     private readonly decodeFirst = inject(DASHBOARD_HERO_DECODE_FIRST);
+    private readonly asBefore = vitrineWay() === 'V0';
     /** And the first title's kept drawn: the next visit decodes nothing for it. */
     private readonly stills = injectDashboardHeroStills(this.decodeFirst, () =>
         this.postersOnly() || this.slides().length < this.sources().length
@@ -265,7 +267,9 @@ export class DashboardHeroSlidesPresenter {
             this.sources(),
             this.shownSources(),
             (source) =>
-                dashboardHeroTitleAhead(
+                this.asBefore
+                    ? null
+                    : dashboardHeroTitleAhead(
                     source,
                     this.wideImageOf(source.item),
                     () => this.namingOf(source.item).title
