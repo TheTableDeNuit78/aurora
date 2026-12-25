@@ -117,8 +117,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const [file, text = '{}'] of ceilings.map((c) => [c].flat())) {
-            fs.writeFileSync(path.join(speed, file), text);
+        for (const file of ceilings) {
+            fs.writeFileSync(path.join(speed, file), '{}');
         }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
@@ -138,7 +138,6 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `[ "\${SPEED_PROBE:-}" = gestures-f4/gestes-fiche/measure-fiches.cjs ] && nom=$nom-fiche-$FICHES_SUITE-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ ${name} = passages-f4 ] && nom=$nom-$1\n` +
                     `[ "\${SPEED_PROBE:-}\${GUIDE_IMPORTE:-}\${SPEED_BEFORE_EXE:-}" = measure-direct-guide.cjs1guide-importe.cjs ] && nom=$nom-direct\n` +
-                    `nom=$nom\${SPEED_ROUNDS:+-tours-$SPEED_ROUNDS}\n` +
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
@@ -438,13 +437,6 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             r.out
         );
         assert.equal(r.code, 0);
-        // Its ceilings posed on four rounds: one launch a side, and the probe is told
-        const four = run([`--parties=${part}`], {}, [[file, '{ "tours": 4 }']]);
-        assert.deepEqual(
-            four.ran,
-            [...both.map((x) => `${x}-tours-4`), `juge-${part}`],
-            four.out
-        );
         const fell = { [`juge-${part}`]: 1 };
         assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
         assert.equal(

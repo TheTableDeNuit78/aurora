@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+index 71221b4b..dee192ea 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-timeline.component.html
+@@ -201,7 +201,6 @@
+         <!-- Dragged to the very end, nothing is left: its place stays. -->
+         <span
+             class="player-controls__time player-controls__time--ends-at"
+-            [class.player-controls__time--unseen]="!endsAt()"
+             data-test-id="player-controls-ends-at"
+             >{{
+                 'EMBEDDED_MPV.PLAYER.ENDS_AT'

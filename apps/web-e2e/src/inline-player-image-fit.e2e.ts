@@ -502,5 +502,40 @@ test.describe('Aurora: the sheet player takes the shape of its image (H26-5-4)',
                 )
                 .toBe(Number(second.slice(2)));
         }
+
+        // 6. DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC: a film of two hours, dragged to
+        // its end. Its times gain and lose digits, « ends at » has nothing
+        // left to say; the bar stays where it was pressed.
+        await video.evaluate((element: HTMLVideoElement) => {
+            Object.defineProperty(element, 'duration', { value: 7200 });
+            element.dispatchEvent(new Event('durationchange'));
+        });
+        const left = page.getByTestId('player-controls-remaining-time');
+        await pointAt(bar, 0.05);
+        const pressed = await placeOf(bar);
+        const moves: number[] = [];
+        await page.mouse.down();
+        for (const [step, share, now, rest] of [
+            [1, 0.05, /^\d:\d\d$/, /^−1:\d\d:\d\d$/],
+            [2, 0.6, /^1:\d\d:\d\d$/, /^−\d\d:\d\d$/],
+            [3, 1.01, /^2:00:00$/, /^−0:00$/],
+        ] as const) {
+            await page.mouse.move(
+                pressed.x + pressed.width * share,
+                pressed.y + pressed.height / 2
+            );
+            await expect(position).toHaveText(now);
+            await expect(left).toHaveText(rest);
+            await pictureForCase(
+                page.locator('.player-controls__bar'),
+                `DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-${step}`
+            );
+            const place = await placeOf(bar);
+            moves.push(
+                Math.abs(place.x - pressed.x),
+                Math.abs(place.width - pressed.width)
+            );
+        }
+        expect(Math.max(...moves)).toBeLessThan(1);
     });
 });

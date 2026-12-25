@@ -335,102 +335,6 @@ test('a button drawn only with the animations is judged on them alone, and only 
     );
 });
 
-test('ceilings posed on passes of four rounds: the 2nd round and the later ones judged together, three values a side or nothing', (t) => {
-    /** One pass, the times of « grille » round after round (null: a round that failed), a quiet witness beside. */
-    const pass = (...times) => ({
-        etapes: times.flatMap((contenu, i) => [
-            { ecran: 'temoin', tour: i + 1, contenu: 30 },
-            contenu === null
-                ? {
-                      ecran: 'grille',
-                      tour: i + 1,
-                      contenu,
-                      erreur: 'jamais venu',
-                  }
-                : { ecran: 'grille', tour: i + 1, contenu },
-        ]),
-    });
-    const temoin = {
-        nom: 'témoin',
-        ecran: 'temoin',
-        tour: 2,
-        mesure: 'contenu',
-        reduitMax: 53,
-    };
-    const lock = {
-        nom: 'grille',
-        ecran: 'grille',
-        tour: 2,
-        mesure: 'contenu',
-        reduitMax: 60,
-    };
-    const judged = (passes, plus = {}, file = { tours: 4 }) => {
-        const r = judge(passes, passes, {
-            temoin,
-            verrous: [{ ...lock, ...plus }],
-            ...file,
-        });
-        const [{ reduced, faults, notJudged }] = r.rows;
-        return { med: reduced?.med, faults, notJudged, few: r.few };
-    };
-    const held = { faults: [], notJudged: null, few: false };
-    // One launch: its cold round never counts, its three warm ones do
-    assert.deepEqual(judged([pass(90, 50, 40, 58)]), { med: 50, ...held });
-    assert.deepEqual(judged([pass(90, 50, 61, 70)]).faults, [
-        'sans animations 61 > 60',
-    ]);
-    // A later round that failed drops itself alone; under three values nothing is judged, however slow
-    assert.deepEqual(judged([pass(90, 50, null, 58, 55)], {}, { tours: 5 }), {
-        med: 55,
-        ...held,
-    });
-    assert.deepEqual(judged([pass(90, 80, null, 80)]), {
-        med: 80,
-        faults: [],
-        notJudged: '2 valeurs seulement, il en faut 3',
-        few: true,
-    });
-    // The 2nd round lost is still a fault: later rounds never stand for it
-    assert.deepEqual(judged([pass(90, null, 40, 41, 42)]).faults, [
-        'rien mesuré',
-    ]);
-    // A 1st round is timed once a launch: one launch never judges it, three do
-    const cold = { tour: 1, reduitMax: 95 };
-    assert.equal(judged([pass(90, 50, 40, 58)], cold).few, true);
-    const three = [pass(90, 1, 1, 1), pass(91, 1, 1, 1), pass(99, 1, 1, 1)];
-    assert.deepEqual(judged(three, cold), { med: 91, ...held });
-    // Without the word in the ceilings, the 2nd round alone, whatever was played
-    assert.deepEqual(judged([pass(90, 50, 1, 1)], {}, {}), {
-        med: 50,
-        ...held,
-    });
-
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verrous-tours-'));
-    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const run = (one) => {
-        fs.writeFileSync(path.join(dir, 'passage-1.json'), JSON.stringify(one));
-        const file = path.join(dir, 'essai.json');
-        fs.writeFileSync(
-            file,
-            JSON.stringify({ temoin, tours: 4, verrous: [lock] })
-        );
-        return spawnSync(
-            process.execPath,
-            [path.join(HERE, 'check-speed-locks.mjs'), dir, dir, file],
-            { encoding: 'utf8' }
-        );
-    };
-    const good = run(pass(90, 50, 40, 58));
-    assert.equal(good.status, 0, good.stdout + good.stderr);
-    assert.match(good.stdout, /les tours 2 à 4 jugés ensemble/);
-    // Played with two rounds only: one value, nothing judged, and it is said
-    const short = run(pass(90, 50));
-    assert.equal(short.status, 3, short.stdout + short.stderr);
-    assert.match(short.stdout, /1 valeur seulement, il en faut 3/);
-    assert.match(short.stdout, /TROP PEU DE VALEURS/);
-    assert.doesNotMatch(short.stdout, /UNE MESURE N’EST PAS JUGÉE/);
-});
-
 test('the launch has no step: its measures are read from each pass’s demarrage', () => {
     const passes = [835, 812, 860].map((ms) => ({
         demarrage: { premierRegard: 370, accueilContenu: ms },
@@ -1633,23 +1537,6 @@ test('every ceilings file: a lock says its sheet only on a « fiche » tour, by 
                     ['fiche', true],
                     `${f} : ${v.nom}`
                 );
-    // A ceiling posed on the 2nd round alone, judged on faster rounds, would be too loose and nothing would say it (window 1, 25 Dec 2026).
-    for (const f of fs
-        .readdirSync(HERE)
-        .filter((x) => /ceilings-.+\.json$/.test(x))) {
-        const { tours, verrous } = JSON.parse(
-            fs.readFileSync(path.join(HERE, f), 'utf8')
-        );
-        if (tours === undefined) continue;
-        assert.ok(Number.isInteger(tours) && tours > 2 && tours < 7, f);
-        for (const v of verrous) {
-            assert.equal(v.tour, 2, `${f} : ${v.nom}`);
-            assert.ok(
-                v.mesure_du?.includes(`tours 2 à ${tours}`),
-                `${f} : ${v.nom}, posé sur d’autres tours`
-            );
-        }
-    }
     // 3R-VERROUS-VITESSE-APRES-G22-F4: the head keeps its ceilings of 27 Nov, and the sheet drawn whole has its own, under 100 ms.
     assert.deepEqual(
         allCeilingsF4.verrous
