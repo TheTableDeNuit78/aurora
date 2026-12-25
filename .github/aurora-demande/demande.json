@@ -1,58 +1,86 @@
 {
- "source": "aecd9d981c30f459dcc6eb458853cdfbfe7c0a95",
+ "source": "3dd1fe9d5a4cb374fb2e5da1201e913ac2ab95b7",
  "lots": [
   "commit",
-  "live-versions-fixture.spec.ts",
-  "garde8.json"
+  "grille.json",
+  "ecran.json"
  ],
- "base": "b3fb7e577c3d591d3c5188cd28332500b46fefe9",
+ "base": "e1635ae1feee1215c2c6e304704aef49f779f259",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
+   "captures": "apres",
    "images": [
-    "direct-chaine-muette.png"
+    "colonne-rangees-refaites.png",
+    "colonne-rangees-rendues.png"
    ]
   }
  ],
  "fausses": [
   {
-   "id": "muette-gardee",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
+   "id": "ecran-ancrage-laisse",
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
-   "nom": "CANAL+ muette, l’échec dit : sa connexion reste ouverte",
+   "captures": "avant",
+   "images": [
+    "colonne-rangees-refaites.png",
+    "colonne-rangees-rendues.png"
+   ],
+   "nom": "le navigateur défile seul pendant la prise, comme dans l'app d'avant",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
-    "de": 47,
-    "a": 72
-   }
-  },
-  {
-   "id": "muette-redemandee",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "nom": "la version muette est redemandée au second clic",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts",
-    "de": 215,
-    "a": 217
+    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+    "de": 642,
+    "a": 647
    }
   }
  ],
  "petits": {
   "verts": [
-   "apps/xtream-mock-server/src/app/live-versions-fixture.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "ancrage-laisse",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the cards alone while the column beside them is dragged, the title at the top held",
+    "dit": ""
+   },
+   {
+    "id": "ancrage-jamais-rendu",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "leaves the cards alone while the column beside them is dragged, the title at the top held",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-dead-twins.e2e.ts"
+   "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 300,
+   "fois": 20,
+   "workers": 2
+  }
+ ]
 }

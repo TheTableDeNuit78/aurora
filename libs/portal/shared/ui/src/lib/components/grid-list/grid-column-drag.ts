@@ -42,13 +42,12 @@ export function gridTitleAtTop(
  * wraps grows a row meanwhile, and tells it at rest (`catalog-header-line.ts`).
  */
 export class GridColumnDrag {
-    /** From the first pixel to the measure that follows the last. */
-    on = false;
     title: GridTitleAtTop | null = null;
     /** The line it was noted from, from the list's top. */
     line = 0;
     /** Where the list was put for it: anywhere else, a hand scrolled. */
     private putAt = 0;
+    private dragged = false;
 
     constructor(
         private readonly host: HTMLElement,
@@ -56,6 +55,24 @@ export class GridColumnDrag {
         /** The place of each card on the page, in their order. */
         private readonly cells: () => readonly { readonly at: number }[]
     ) {}
+
+    /** From the first pixel to the measure that follows the last. */
+    get on(): boolean {
+        return this.dragged;
+    }
+
+    /**
+     * The browser's own scroll anchoring is off meanwhile. Asked what is under
+     * the mouse between two frames, it lays the page out and scrolls to hold a
+     * card, before the grid hears of its new size: taken for a hand, the first
+     * title of the row was held instead, and the columns back left the list a
+     * row too high (a slow machine, 25 Dec 2026).
+     */
+    set on(on: boolean) {
+        if (on === this.dragged) return;
+        this.dragged = on;
+        this.host.style.overflowAnchor = on ? 'none' : '';
+    }
 
     take(
         layout: GridRowsLayout,

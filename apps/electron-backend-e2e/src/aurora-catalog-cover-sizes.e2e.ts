@@ -564,7 +564,29 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                         requestAnimationFrame(each);
                         Object.assign(window, { columnDragged: told });
                     }, anchor.key);
-                    await page.mouse.move(x + way, y, { steps: 40 });
+                    await page.mouse.move(x + way * 0.9, y, { steps: 36 });
+                    await frames(page);
+                    // The last pixels as a slow machine gets them, two moves
+                    // between two frames: asked what is under the second, the
+                    // browser lays the page out before the grid hears of its
+                    // new size. Its own scroll, taken for a hand, left the
+                    // list a row too high once the columns were back.
+                    const alone = await grid.evaluate(
+                        (host, [left, top]) => {
+                            const from = host.scrollTop;
+                            document.dispatchEvent(
+                                new MouseEvent('mousemove', {
+                                    clientX: left,
+                                    clientY: top,
+                                })
+                            );
+                            document.elementFromPoint(left, top);
+                            return host.scrollTop - from;
+                        },
+                        [x + way, y]
+                    );
+                    await frames(page);
+                    await page.mouse.move(x + way, y);
                     await frames(page);
                     // The cursor of the drag over the page, not on every element.
                     expect(
@@ -613,7 +635,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     });
                     const now = await titleAtTop(grid, anchor.key);
                     console.log(
-                        `SEEN column ${width}: ${JSON.stringify({ ...told, before, now, known })}`
+                        `SEEN column ${width}: ${JSON.stringify({ ...told, alone, before, now, known })}`
                     );
                     const which = `${photo}, ${width}px`;
                     expect((await columns()) < drawn, which).toBe(way === 160);
