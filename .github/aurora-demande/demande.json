@@ -1,40 +1,108 @@
 {
- "source": "5cf0e01b4ebd843434db7364674190f8ad3c07e4",
+ "source": "54c239034616d4ae242d5e3bf4af2e87657cd519",
  "lots": [
   "commit",
-  "epg-timeline-window.controller.spec.ts",
-  "programme-mesure.json"
+  "programme.json"
  ],
  "base": "bd4c3f5a2894606e650c2f22559f81c40d0e69bc",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-changer-programme.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "changer-programme.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts"
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.provider-epg.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "programme-pas-montre",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+    ],
+    "tombe": "shows from the click what was read while the mouse was on its row, read once and drawn once",
+    "dit": "ce qui a été lu d’avance n’est plus montré au clic"
+   },
+   {
+    "id": "programme-rien-a-l-antenne",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+    ],
+    "tombe": "opens as before when nothing read is on air, in the provider’s clock",
+    "dit": "un vieux guide ouvre la chaîne sur une journée vide"
+   },
+   {
+    "id": "programme-relu",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+    ],
+    "tombe": "shows from the click what was read while the mouse was on its row, read once and drawn once",
+    "dit": "le guide est relu après le clic"
+   },
+   {
+    "id": "programme-autre-chaine",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts"
+    ],
+    "tombe": "opens as before when another channel was read",
+    "dit": "le programme d’une autre chaîne est montré"
+   },
+   {
+    "id": "programme-en-retard",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
+    ],
+    "tombe": "is the last channel’s alone, however late another answers",
+    "dit": "une réponse en retard remplace la dernière chaîne"
+   },
+   {
+    "id": "programme-guide-change",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
+    ],
+    "tombe": "is forgotten once the guides of this PC change: edited$",
+    "dit": "un guide changé ne fait rien oublier"
+   },
+   {
+    "id": "programme-lien-change",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts"
+    ],
+    "tombe": "is the guide tied by hand to the channel, the provider never asked, and opens it without another read",
+    "dit": "une chaîne reliée depuis à un autre guide garde l’ancien"
+   },
+   {
+    "id": "programme-au-passage",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
+    "dit": "chaque ligne traversée est lue"
+   },
+   {
+    "id": "programme-sans-appui",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
+    "dit": "l’appui ne lit plus rien"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-changer-programme.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
-   "apps/electron-backend-e2e/src/f8-selecteurs.support.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts",
    "libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts",
    "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts",
    "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
    "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts",
-   "libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts"
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts"
   ]
  }
 }

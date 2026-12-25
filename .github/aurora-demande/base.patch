@@ -1,5 +1,89 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
+index 1b1e38b9..c739e959 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.spec.ts
+@@ -1,10 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+-import type { Subject } from 'rxjs';
+-import {
+-    EpgSourceSettingsService,
+-    RuntimeCapabilitiesService,
+-    SettingsStore,
+-} from '@iptvnator/services';
++import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+ import { XtreamApiService } from './xtream-api.service';
+ import { XtreamFullEpgService } from './xtream-full-epg.service';
+ import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
+@@ -187,67 +182,6 @@ describe('XtreamFullEpgService', () => {
+         expect(await result).toBe(theirs);
+     });
+ 
+-    // 5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8
+-    describe('what is read before the click', () => {
+-        const here = [{ title: 'On This PC' }] as never;
+-        const service = () => TestBed.inject(XtreamFullEpgService);
+-        const rest = (streamId: number) =>
+-            service().readAhead(credentials.id, streamId, 'synthetic.original');
+-        const known = (streamId: number) =>
+-            service().knownAhead(credentials.id, streamId);
+-
+-        it('is the guide tied by hand to the channel, the provider never asked, and opens it without another read', async () => {
+-            getProgramsForChannel.mockResolvedValueOnce(here);
+-            await rest(101);
+-            expect(getProgramsForChannel).toHaveBeenCalledWith(
+-                'synthetic.mapped'
+-            );
+-            expect(getFullEpg).not.toHaveBeenCalled();
+-            expect(known(101)).toBe(here);
+-            expect(service().knownAhead('synthetic-other', 101)).toBeNull();
+-
+-            const load = () =>
+-                service().load(credentials, 101, 'synthetic.original');
+-            expect(await load()).toBe(here);
+-            expect(getProgramsForChannel).toHaveBeenCalledTimes(1);
+-
+-            // Tied to another guide since: that one is read.
+-            getEpgMapping.mockResolvedValue({ epgChannelId: 'synthetic.new' });
+-            await load();
+-            expect(getProgramsForChannel).toHaveBeenLastCalledWith(
+-                'synthetic.new'
+-            );
+-        });
+-
+-        it('is the last channel’s alone, however late another answers', async () => {
+-            const answers: ((items: never) => void)[] = [];
+-            const late = () =>
+-                new Promise<never[]>((resolve) => answers.push(resolve));
+-            getProgramsForChannel
+-                .mockImplementationOnce(late)
+-                .mockImplementationOnce(late);
+-            const asked = [rest(101), rest(102)];
+-            await new Promise((resolve) => setTimeout(resolve));
+-            answers[1](here);
+-            await asked[1];
+-            answers[0]([] as never);
+-            await asked[0];
+-            expect(known(101)).toBeNull();
+-            expect(known(102)).toBe(here);
+-        });
+-
+-        it.each(['changed$', 'edited$', 'imported$'] as const)(
+-            'is forgotten once the guides of this PC change: %s',
+-            async (change) => {
+-                getProgramsForChannel.mockResolvedValueOnce(here);
+-                await rest(101);
+-                const sources = TestBed.inject(EpgSourceSettingsService);
+-                (sources[change] as Subject<unknown>).next(null);
+-                expect(known(101)).toBeNull();
+-            }
+-        );
+-    });
+-
+     it('does not start a schedule lookup if the consumer leaves before the mapping returns', async () => {
+         let finish!: (mapping: { epgChannelId: string }) => void;
+         getEpgMapping.mockImplementation(
 diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
-index 14dcff9a..4536a602 100644
+index 49ee91c4..4536a602 100644
 --- a/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
 +++ b/libs/portal/xtream/data-access/src/lib/services/xtream-full-epg.service.ts
 @@ -1,14 +1,9 @@
@@ -18,7 +102,7 @@ index 14dcff9a..4536a602 100644
  import {
      XtreamApiService,
      XtreamCredentials,
-@@ -16,88 +11,12 @@ import {
+@@ -16,86 +11,12 @@ import {
  } from './xtream-api.service';
  import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
  
@@ -81,8 +165,6 @@ index 14dcff9a..4536a602 100644
 -        streamId: number
 -    ): EpgItem[] | null {
 -        const { ahead } = this;
--        const { __f8 } = globalThis as { __f8?: string };
--        if (!__f8?.includes('survol')) return null;
 -        return ahead?.playlistId === playlistId && ahead?.streamId === streamId
 -            ? ahead.programs
 -            : null;
@@ -107,7 +189,7 @@ index 14dcff9a..4536a602 100644
  
      /**
       * The guide ids this PC answers for without the provider, and so at once.
-@@ -138,23 +57,25 @@ export class XtreamFullEpgService {
+@@ -136,23 +57,25 @@ export class XtreamFullEpgService {
          const preferUploaded =
              this.settings.preferUploadedEpgOverXtream?.() ?? false;
          if (this.runtime.supportsEpgMapping && id) {
@@ -171,6 +253,99 @@ index c636a4a7..dc2ccf5f 100644
          const readXmltv = () => {
              args.signal?.throwIfAborted();
              return (read ??= this.getProgramsForChannel(id));
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
+index 60d9dc47..66e86db4 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.spec.ts
+@@ -3,7 +3,6 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
+ import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+ import { EpgItem } from '@iptvnator/shared/interfaces';
+ import { XtreamApiService } from '../../services/xtream-api.service';
+-import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
+ import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
+ import { withEpg } from './with-epg.feature';
+ 
+@@ -249,7 +248,7 @@ describe('withEpg', () => {
+         const here = [buildProgram('On This PC', now - 600, now + 600)];
+         const settled = () => new Promise((resolve) => setTimeout(resolve));
+ 
+-        function prepare(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
++        function open(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
+             const setup = configureStore({
+                 selectedItem: { xtream_id: 101, epg_channel_id: 'rtl.de' },
+                 epgOffsetMinutes,
+@@ -261,29 +260,8 @@ describe('withEpg', () => {
+             setup.fallbackService.getProgramsForChannel.mockResolvedValue(
+                 onThisPc
+             );
+-            return {
+-                ...setup,
+-                answer: (items: EpgItem[]) => answer(items),
+-            };
+-        }
+-
+-        function open(...given: Parameters<typeof prepare>) {
+-            const setup = prepare(...given);
+-            return { ...setup, loaded: setup.store.loadEpg() };
+-        }
+-
+-        /** The same, the mouse having rested on the row of `rested` first. */
+-        async function openAfterRest(
+-            rested: number,
+-            ...given: Parameters<typeof prepare>
+-        ) {
+-            const setup = prepare(...given);
+-            await TestBed.inject(XtreamFullEpgService).readAhead(
+-                PLAYLIST.id,
+-                rested,
+-                'rtl.de'
+-            );
+-            return { ...setup, loaded: setup.store.loadEpg() };
++            const loaded = setup.store.loadEpg();
++            return { ...setup, loaded, answer };
+         }
+ 
+         it('shows the guide of this PC, then the provider’s in its place', async () => {
+@@ -326,39 +304,6 @@ describe('withEpg', () => {
+             await settled();
+             expect(store.epgItems()).toEqual([]);
+         });
+-
+-        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
+-        // the ribbon emptied, then filled, 86 ms after the click.
+-        it('shows from the click what was read while the mouse was on its row, read once and drawn once', async () => {
+-            const { store, loaded, answer, fallbackService } =
+-                await openAfterRest(101, here);
+-            expect(store.epgItems()).toBe(here);
+-            expect(store.isLoadingEpg()).toBe(false);
+-            await settled();
+-            expect(store.epgItems()).toBe(here);
+-            answer([]);
+-            expect(await loaded).toBe(here);
+-            expect(store.epgItems()).toBe(here);
+-            expect(fallbackService.getProgramsForChannel).toHaveBeenCalledTimes(
+-                1
+-            );
+-        });
+-
+-        it.each([
+-            ['another channel was read', 102, 0],
+-            ['nothing read is on air, in the provider’s clock', 101, 60],
+-        ])(
+-            'opens as before when %s',
+-            async (_when, rested, epgOffsetMinutes) => {
+-                const { store } = await openAfterRest(
+-                    rested,
+-                    here,
+-                    epgOffsetMinutes
+-                );
+-                expect(store.epgItems()).toEqual([]);
+-                expect(store.isLoadingEpg()).toBe(true);
+-            }
+-        );
+     });
+ 
+     it('reads the guide of the version that has one, for a channel without (idea 44)', async () => {
 diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
 index e02cec51..86b3226c 100644
 --- a/libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts
@@ -218,6 +393,100 @@ index e02cec51..86b3226c 100644
                              patchState(store, {
                                  epgItems,
                                  isLoadingEpg: false,
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
+index 5eed0ee3..1549229a 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts
+@@ -9,7 +9,6 @@ import { NEVER, Subject, of } from 'rxjs';
+ import {
+     EpgQueueService,
+     FavoritesService,
+-    XtreamFullEpgService,
+     type XtreamLiveLines,
+     XtreamStore,
+ } from '@iptvnator/portal/xtream/data-access';
+@@ -18,7 +17,6 @@ import type { EpgItem } from '@iptvnator/shared/interfaces';
+ import {
+     ChannelListItemComponent,
+     EpgMappingDialogComponent,
+-    SHEET_PREFETCH_DWELL_MS,
+ } from '@iptvnator/ui/components';
+ import { eachRowItsLine } from '../live-stream-layout/live-lines.test-fixture';
+ import { PortalChannelsListComponent } from './portal-channels-list.component';
+@@ -41,7 +39,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
+     const selectedTypeContentLoading = signal(false);
+     const selectedContentType = signal('live');
+     const selectedCategoryId = signal(1);
+-    const readAhead = jest.fn().mockResolvedValue(undefined);
+     const epgQueueService = {
+         epgResult$: NEVER,
+         enterAccount: jest.fn(),
+@@ -98,7 +95,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
+                     useValue: { getFavorites: () => of([]) },
+                 },
+                 { provide: EpgQueueService, useValue: epgQueueService },
+-                { provide: XtreamFullEpgService, useValue: { readAhead } },
+                 {
+                     provide: RuntimeCapabilitiesService,
+                     useValue: { supportsProviderEpg: true },
+@@ -554,57 +550,6 @@ describe('PortalChannelsListComponent — its gestures', () => {
+             expect(asked()).toHaveLength(2);
+         });
+ 
+-        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
+-        // read after the click only, the ribbon emptied from one channel to
+-        // the next.
+-        it('are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses', async () => {
+-            const sister = { xtream_id: 303, epg_channel_id: 'tf1.hd' };
+-            liveLines.set(
+-                eachRowItsLine({
+-                    guideLenderOf: (row) =>
+-                        row.xtream_id === 23 ? sister : null,
+-                })
+-            );
+-            selectedChannels.set(channels(1, 60));
+-            await draw();
+-            scroll(21, 24);
+-            await titles();
+-            readAhead.mockClear();
+-            const pane = component().viewport()?.elementRef
+-                .nativeElement as HTMLElement;
+-            const mouse = (type: string, channel: number, button = 0) => {
+-                const event = new MouseEvent(type, { bubbles: true, button });
+-                Object.defineProperty(event, 'pointerType', {
+-                    value: 'mouse',
+-                });
+-                pane.querySelectorAll('app-channel-list-item')[
+-                    channel - 21
+-                ].firstElementChild?.dispatchEvent(event);
+-            };
+-
+-            mouse('pointerover', 21);
+-            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
+-            mouse('pointerover', 23);
+-            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS - 1);
+-            // From one part of the row to another: it is the same rest.
+-            mouse('pointerover', 23);
+-            expect(readAhead).not.toHaveBeenCalled();
+-            jest.advanceTimersByTime(1);
+-            expect(readAhead.mock.calls).toEqual([
+-                ['playlist-1', 23, 'tf1.hd'],
+-            ]);
+-
+-            mouse('pointerover', 24);
+-            pane.dispatchEvent(new Event('pointerleave'));
+-            mouse('pointerdown', 22, 2);
+-            jest.advanceTimersByTime(SHEET_PREFETCH_DWELL_MS);
+-            expect(readAhead).toHaveBeenCalledTimes(1);
+-            mouse('pointerdown', 22);
+-            expect(readAhead.mock.calls.slice(1)).toEqual([
+-                ['playlist-1', 22, null],
+-            ]);
+-        });
+-
+         it('are heard under an unchanged range, and after a search with no result', async () => {
+             selectedChannels.set(channels(1, 5));
+             await draw();
 diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
 index 1f046b8d..e7c556b2 100644
 --- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.ts
@@ -281,69 +550,3 @@ index 1f046b8d..e7c556b2 100644
      /** Idea 44: a version without a guide asks for its sister's. */
      private epgEntryFor(channel: XtreamChannelListItem, playlistId: string) {
          return epgQueueEntryFor(
-diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
-index 181c4b8c..66962efd 100644
---- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
-+++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts
-@@ -195,17 +195,9 @@ export class TimelineWindowController {
-                     return this.initialViewport();
-                 if (previous.source.key === key)
-                     return this.measuredViewport() ?? previous.value;
--                // The ribbon has not changed width with the channel: read
--                // again, it would lay the page out once more.
-                 return ribbon && channel && previous.source.channel === channel
-                     ? previous.value
--                    : this.initialViewport(
--                          (globalThis as { __f8?: string }).__f8?.includes(
--                              'frise'
--                          )
--                              ? previous.value.widthPx
--                              : undefined
--                      );
-+                    : this.initialViewport();
-             }),
-     });
-     private readonly range = computed(() =>
-@@ -322,13 +314,14 @@ export class TimelineWindowController {
-         return this.ctx.ribbon()?.nativeElement;
-     }
- 
--    private hostWidthPx(): number {
-+    private initialViewport(): TimelineViewport {
-         const hostWidth = this.hostElement.nativeElement.clientWidth;
--        if (hostWidth > 0) return hostWidth;
--        return typeof window === 'undefined' ? 0 : window.innerWidth;
--    }
--
--    private initialViewport(widthPx = this.hostWidthPx()): TimelineViewport {
-+        const widthPx =
-+            hostWidth > 0
-+                ? hostWidth
-+                : typeof window === 'undefined'
-+                  ? 0
-+                  : window.innerWidth;
-         const dayKey = this.ctx.viewDayKey();
-         if (dayKey !== getTodayEpgDateKey()) {
-             return {
-diff --git a/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts b/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts
-index 050e4162..59c7e871 100644
---- a/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts
-+++ b/libs/ui/playback/src/lib/player-controls/controls-caption-lift.ts
-@@ -56,16 +56,12 @@ export function liftCaptionsAboveDock(controls: CaptionLiftControls): void {
-                 CAPTIONS_LIFT_PROPERTY,
-                 `${dockClearance(dock)}px`
-             );
-+        measure();
-         // The dock grows or shrinks with the layout (compact, fullscreen).
--        // The observer speaks first once the page is laid out, before that
--        // same image: read here, the page was laid out twice for one channel
--        // (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
-         const observer =
-             typeof ResizeObserver === 'function'
-                 ? new ResizeObserver(measure)
-                 : null;
--        const { __f8 } = globalThis as { __f8?: string };
--        if (!observer || !__f8?.includes('dock')) measure();
-         observer?.observe(dock);
-         onCleanup(() => {
-             observer?.disconnect();

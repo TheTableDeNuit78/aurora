@@ -7,8 +7,8 @@ const ROW = 'app-channel-list-item';
 /**
  * Tells which row is about to be opened: the one the mouse has rested on for
  * 0.15 s, as for a card's sheet, and once more as its button goes down, before
- * the click (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8). Rows the wheel
- * slides under a still mouse are not told.
+ * the click (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8). A row only going
+ * past, under the mouse or under the wheel, is not told.
  *
  * One listener for the whole list, the element's own: its rows are born again
  * at each turn of the wheel, and an Angular listener would redraw the list

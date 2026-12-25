@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts
+index 90b5d81..b566a2a 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts
+@@ -58,7 +58,6 @@ export function onRowAboutToOpen<T>(
+ 
+         pane.addEventListener('pointerover', cross);
+         pane.addEventListener('pointerleave', leave);
+-        pane.addEventListener('pointerdown', press);
+         onCleanup(() => {
+             clearTimeout(rest);
+             pane.removeEventListener('pointerover', cross);

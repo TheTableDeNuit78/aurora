@@ -195,17 +195,9 @@ export class TimelineWindowController {
                     return this.initialViewport();
                 if (previous.source.key === key)
                     return this.measuredViewport() ?? previous.value;
-                // The ribbon has not changed width with the channel: read
-                // again, it would lay the page out once more.
                 return ribbon && channel && previous.source.channel === channel
                     ? previous.value
-                    : this.initialViewport(
-                          (globalThis as { __f8?: string }).__f8?.includes(
-                              'frise'
-                          )
-                              ? previous.value.widthPx
-                              : undefined
-                      );
+                    : this.initialViewport();
             }),
     });
     private readonly range = computed(() =>
@@ -322,13 +314,14 @@ export class TimelineWindowController {
         return this.ctx.ribbon()?.nativeElement;
     }
 
-    private hostWidthPx(): number {
+    private initialViewport(): TimelineViewport {
         const hostWidth = this.hostElement.nativeElement.clientWidth;
-        if (hostWidth > 0) return hostWidth;
-        return typeof window === 'undefined' ? 0 : window.innerWidth;
-    }
-
-    private initialViewport(widthPx = this.hostWidthPx()): TimelineViewport {
+        const widthPx =
+            hostWidth > 0
+                ? hostWidth
+                : typeof window === 'undefined'
+                  ? 0
+                  : window.innerWidth;
         const dayKey = this.ctx.viewDayKey();
         if (dayKey !== getTodayEpgDateKey()) {
             return {

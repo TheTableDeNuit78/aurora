@@ -3,6 +3,7 @@ import { patchState, signalStore, withState } from '@ngrx/signals';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { EpgItem } from '@iptvnator/shared/interfaces';
 import { XtreamApiService } from '../../services/xtream-api.service';
+import { XtreamFullEpgService } from '../../services/xtream-full-epg.service';
 import { XtreamXmltvFallbackService } from '../../services/xtream-xmltv-fallback.service';
 import { withEpg } from './with-epg.feature';
 
@@ -248,7 +249,7 @@ describe('withEpg', () => {
         const here = [buildProgram('On This PC', now - 600, now + 600)];
         const settled = () => new Promise((resolve) => setTimeout(resolve));
 
-        function open(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
+        function prepare(onThisPc: EpgItem[], epgOffsetMinutes = 0) {
             const setup = configureStore({
                 selectedItem: { xtream_id: 101, epg_channel_id: 'rtl.de' },
                 epgOffsetMinutes,
@@ -260,8 +261,29 @@ describe('withEpg', () => {
             setup.fallbackService.getProgramsForChannel.mockResolvedValue(
                 onThisPc
             );
-            const loaded = setup.store.loadEpg();
-            return { ...setup, loaded, answer };
+            return {
+                ...setup,
+                answer: (items: EpgItem[]) => answer(items),
+            };
+        }
+
+        function open(...given: Parameters<typeof prepare>) {
+            const setup = prepare(...given);
+            return { ...setup, loaded: setup.store.loadEpg() };
+        }
+
+        /** The same, the mouse having rested on the row of `rested` first. */
+        async function openAfterRest(
+            rested: number,
+            ...given: Parameters<typeof prepare>
+        ) {
+            const setup = prepare(...given);
+            await TestBed.inject(XtreamFullEpgService).readAhead(
+                PLAYLIST.id,
+                rested,
+                'rtl.de'
+            );
+            return { ...setup, loaded: setup.store.loadEpg() };
         }
 
         it('shows the guide of this PC, then the provider’s in its place', async () => {
@@ -304,6 +326,39 @@ describe('withEpg', () => {
             await settled();
             expect(store.epgItems()).toEqual([]);
         });
+
+        // The lock of the cause (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8):
+        // the ribbon emptied, then filled, 86 ms after the click.
+        it('shows from the click what was read while the mouse was on its row, read once and drawn once', async () => {
+            const { store, loaded, answer, fallbackService } =
+                await openAfterRest(101, here);
+            expect(store.epgItems()).toBe(here);
+            expect(store.isLoadingEpg()).toBe(false);
+            await settled();
+            expect(store.epgItems()).toBe(here);
+            answer([]);
+            expect(await loaded).toBe(here);
+            expect(store.epgItems()).toBe(here);
+            expect(fallbackService.getProgramsForChannel).toHaveBeenCalledTimes(
+                1
+            );
+        });
+
+        it.each([
+            ['another channel was read', 102, 0],
+            ['nothing read is on air, in the provider’s clock', 101, 60],
+        ])(
+            'opens as before when %s',
+            async (_when, rested, epgOffsetMinutes) => {
+                const { store } = await openAfterRest(
+                    rested,
+                    here,
+                    epgOffsetMinutes
+                );
+                expect(store.epgItems()).toEqual([]);
+                expect(store.isLoadingEpg()).toBe(true);
+            }
+        );
     });
 
     it('reads the guide of the version that has one, for a channel without (idea 44)', async () => {

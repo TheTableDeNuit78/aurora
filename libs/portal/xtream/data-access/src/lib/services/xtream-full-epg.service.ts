@@ -75,8 +75,6 @@ export class XtreamFullEpgService {
         streamId: number
     ): EpgItem[] | null {
         const { ahead } = this;
-        const { __f8 } = globalThis as { __f8?: string };
-        if (!__f8?.includes('survol')) return null;
         return ahead?.playlistId === playlistId && ahead?.streamId === streamId
             ? ahead.programs
             : null;
