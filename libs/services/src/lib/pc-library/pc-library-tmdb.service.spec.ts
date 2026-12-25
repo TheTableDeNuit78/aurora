@@ -148,15 +148,20 @@ describe('PcLibraryTmdbService', () => {
     it('tells a film its name did not by its length, and takes no poster away when the length comes later', async () => {
         const five = film('Transformers 5');
         const measured = { ...five, durationSeconds: 8_940 };
+        // Its .nfo tells the film: no other is looked for by its length.
+        const numbered = { ...measured, key: 'nfo', tmdbId: 7 };
         service.poster(five);
+        service.poster(numbered);
         await settle();
         expect(service.waiting(five)).toBe(false);
+        expect(service.waiting(numbered)).toBe(false);
         expect(findByLength).not.toHaveBeenCalled();
 
         findByLength.mockResolvedValue(DUNE_PAGE);
         // Its sheet keeps the place of what may still come.
         expect(service.waiting(measured)).toBe(true);
         expect(service.poster(measured)).toBeNull();
+        expect(service.poster(numbered)).toBeNull();
         await settle();
         expect(findByLength.mock.calls).toEqual([
             [{ durationSeconds: 8_940, title: 'Transformers 5' }],

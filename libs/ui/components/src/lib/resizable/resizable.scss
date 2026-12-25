@@ -35,8 +35,12 @@ body.resizing-active::after {
         transition: width 0.15s ease-out;
     }
 
+    // Held by the mouse, it follows at once. A column names a slide of its own,
+    // for its fold, in a style that comes after this one (`!important`): begun
+    // again at each pixel, it left the column behind the mouse, and what stands
+    // beside it still changing 180 ms after the release.
     &.is-resizing {
-        transition: none;
+        transition: none !important;
     }
 }
 

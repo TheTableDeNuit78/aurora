@@ -39,8 +39,8 @@ export interface PcLibraryWanted {
     readonly year: number | null;
     readonly tmdbId: number | null;
     readonly lines: number;
-    /** « 1080p », « 4K », « 720×304 ». */
-    readonly quality: string;
+    /** What the file itself is named. */
+    readonly file: string;
 }
 
 /** A film of his provider with the file's title. */
@@ -66,6 +66,7 @@ function linesOf(width: number, height: number): number {
     return Math.max(height, Math.round((width * 9) / 16));
 }
 
+/** « 1080p », « 4K », « 720×304 ». */
 export function pcLibraryQuality({
     height,
     width,
@@ -74,13 +75,19 @@ export function pcLibraryQuality({
     return quality === '2160p' ? '4K' : (quality ?? `${width}×${height}`);
 }
 
+type FilmPage = Pick<
+    PcLibraryTmdb,
+    'originalTitle' | 'title' | 'tmdbId' | 'year'
+>;
+
+function fileNameOf({ title, year }: PcLibraryFilm): string {
+    return `${title.toLowerCase()} ${year ?? ''}`;
+}
+
 /** Null: its picture was not read yet, or nothing can be better. */
 export function pcLibraryWanted(
     film: PcLibraryFilm,
-    tmdb: Pick<
-        PcLibraryTmdb,
-        'originalTitle' | 'title' | 'tmdbId' | 'year'
-    > | null
+    tmdb: FilmPage | null
 ): PcLibraryWanted | null {
     const size = film.file.videoSize;
     const lines = size ? linesOf(size.width, size.height) : ULTRA_HD_LINES;
@@ -95,8 +102,40 @@ export function pcLibraryWanted(
         year: tmdb?.year ?? film.year ?? null,
         tmdbId: tmdb?.tmdbId ?? film.tmdbId ?? null,
         lines,
-        quality: pcLibraryQuality(size),
+        file: fileNameOf(film),
     };
+}
+
+/**
+ * The best picture he keeps of each film: by its TMDB number, else by the name
+ * of its file, as two films may have one name.
+ */
+export function pcLibraryKeptLines(
+    films: readonly PcLibraryFilm[],
+    pageOf: (film: PcLibraryFilm) => FilmPage | null
+): ReadonlyMap<number | string, number> {
+    const kept = new Map<number | string, number>();
+    for (const film of films) {
+        const size = film.file.videoSize;
+        if (!size) continue;
+        const key = pageOf(film)?.tmdbId ?? film.tmdbId ?? fileNameOf(film);
+        const lines = linesOf(size.width, size.height);
+        kept.set(key, Math.max(lines, kept.get(key) ?? 0));
+    }
+    return kept;
+}
+
+/** A film kept twice is looked for above his best file of it. */
+export function pcLibraryWantedAbove(
+    wanted: PcLibraryWanted,
+    kept: ReadonlyMap<number | string, number>
+): PcLibraryWanted | null {
+    const lines = Math.max(
+        wanted.lines,
+        kept.get(wanted.file) ?? 0,
+        kept.get(wanted.tmdbId ?? wanted.file) ?? 0
+    );
+    return lines >= ULTRA_HD_LINES ? null : { ...wanted, lines };
 }
 
 function isBetter(lines: number, than: number): boolean {
@@ -144,7 +183,10 @@ export function pcLibraryCopies(
         }
     }
     return [...copies.values()].sort(
-        (a, b) => atBest(b) - atBest(a) || Number(b.sure) - Number(a.sure)
+        (a, b) =>
+            atBest(b) - atBest(a) ||
+            Number(b.sure) - Number(a.sure) ||
+            (b.announced ?? 0) - (a.announced ?? 0)
     );
 }
 

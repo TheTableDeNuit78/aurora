@@ -81,10 +81,10 @@ async function poserLeCompte(request: APIRequestContext): Promise<void> {
     expect(cree.ok()).toBe(true);
 }
 
-/** Le 1er film du compte : l'adresse de sa fiche, celle de son flux, son nom. */
+/** Le 1er film du compte : l'adresse de sa fiche, et celle de son flux. */
 async function premierFilm(
     request: APIRequestContext
-): Promise<{ fiche: string; flux: string; nom: string }> {
+): Promise<{ fiche: string; flux: string }> {
     const credentials = new URLSearchParams(COMPTE);
     const [categorie] = (await (
         await request.get(
@@ -98,10 +98,8 @@ async function premierFilm(
     ).json()) as Array<{
         stream_id: number | string;
         container_extension?: string;
-        name: string;
     }>;
     return {
-        nom: film.name,
         fiche: `/workspace/xtreams/${PORTAIL.id}/vod/${categorie.category_id}/${film.stream_id}`,
         flux: `${MOCK_SERVER}/movie/${COMPTE.username}/${COMPTE.password}/${film.stream_id}.${film.container_extension ?? 'mkv'}`,
     };
@@ -692,7 +690,7 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
         request,
     }, testInfo) => {
         test.setTimeout(120_000);
-        const { fiche, flux, nom } = await premierFilm(request);
+        const { fiche, flux } = await premierFilm(request);
         const [categoryId, xtreamId] = fiche.split('/').slice(-2).map(Number);
         const clip = makeSoundClip();
         const { page } = await telephone(browser, [flux]);
@@ -1024,19 +1022,70 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                         const response = await route.fetch();
                         const body = await response.json();
                         const { info } = body?.payload ?? body;
-                        info.tmdb_id = 4242;
                         info.video = { width: 3840, height: 1600 };
                         await route.fulfill({ response, json: body });
                     }
+                );
+                // Il ne cherche que dans le catalogue que son PC lui a envoyé.
+                await page.evaluate(
+                    (garde) =>
+                        new Promise<void>((resolve, reject) => {
+                            const ouvre = indexedDB.open('aurora-catalog', 1);
+                            ouvre.onupgradeneeded = () =>
+                                ouvre.result.createObjectStore('catalogs');
+                            ouvre.onerror = () => reject(ouvre.error);
+                            ouvre.onsuccess = () => {
+                                const ecrit = ouvre.result.transaction(
+                                    'catalogs',
+                                    'readwrite'
+                                );
+                                ecrit.onerror = () => reject(ecrit.error);
+                                ecrit.oncomplete = () => {
+                                    ouvre.result.close();
+                                    resolve();
+                                };
+                                ecrit.objectStore('catalogs').put(
+                                    {
+                                        version: 'v-mieux',
+                                        type: 'movie',
+                                        categories: [
+                                            {
+                                                id: 1,
+                                                name: 'Films',
+                                                xtream_id: garde.categoryId,
+                                                fr: 1,
+                                            },
+                                        ],
+                                        items: [
+                                            {
+                                                id: 11,
+                                                category_id: 1,
+                                                title: 'FR - Le Phare du bout (2019)',
+                                                xtream_id: garde.xtreamId,
+                                                fr: 1,
+                                            },
+                                        ],
+                                    },
+                                    `${garde.compte}:movie`
+                                );
+                            };
+                        }),
+                    { categoryId, compte: PORTAIL.id, xtreamId }
                 );
                 lePc.disque = [
                     {
                         ...unFichier,
                         id: 'hd',
                         kind: 'film',
-                        title: nom,
-                        tmdbId: 4242,
+                        // Commencé : son « ⋯ » a une ligne, donc sa place.
+                        place: {
+                            at: 1,
+                            durationSeconds: 6000,
+                            positionSeconds: 1200,
+                        },
+                        title: 'Le Phare du bout',
                         videoSize: { height: 536, width: 1280 },
+                        year: 2019,
                     },
                 ];
                 await page.goto('/workspace/downloads/files/hd');
@@ -1049,16 +1098,15 @@ test.describe('@telephone @self-hosted @compte-plein au téléphone, « Compte p
                 await expect(
                     page.locator('[data-testid="pc-library-quality"]')
                 ).toHaveText('720p');
-                // Une seule rangée de ronds, son nom sur une ligne (16 px).
-                const haut = async (nomDuBouton: string) =>
-                    (
-                        await page
-                            .locator(`[data-testid="${nomDuBouton}"]`)
-                            .boundingBox()
-                    )?.y;
-                expect(await haut('pc-library-better')).toBe(
-                    await haut('pc-library-more')
-                );
+                // Une seule rangée : « Vu », « ⋯ », lui, sur une ligne (16 px).
+                const hauts: number[] = [];
+                for (const bouton of ['watched', 'more', 'better']) {
+                    const place = await page
+                        .locator(`[data-testid="pc-library-${bouton}"]`)
+                        .boundingBox();
+                    hauts.push(place?.y ?? NaN);
+                }
+                expect(Math.max(...hauts) - Math.min(...hauts)).toBeLessThan(5);
                 expect(
                     (await mieux.locator('.play-btn__label').boundingBox())
                         ?.height

@@ -2,23 +2,13 @@ import { computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import type { PcLibraryFilm } from '@iptvnator/portal/shared/util';
 import {
-    type HiddenTitle,
-    XtreamHiddenTitlesService,
-} from '@iptvnator/portal/xtream/data-access';
-import { titleAliases } from '@iptvnator/services';
-import {
-    type PcLibraryHiddenFilm,
     type PcLibrarySaga,
     type PcLibrarySagaFilm,
     PcLibrarySagasService,
     pcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
-import {
-    normalizeTitleKeys,
-    releaseTagYear,
-    titleYearsCompatible,
-} from '@iptvnator/shared/interfaces';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
+import { injectPcLibraryHiddenFilms } from './pc-library-hidden-films';
 
 /** A film of a saga, and the sheet it opens: his file's, or an account's. */
 interface PcLibrarySagaItem extends SimilarRailItem {
@@ -34,40 +24,13 @@ export interface PcLibrarySagaRow {
 }
 
 /**
- * A film hidden by hand from Films is not proposed here either: its name is
- * matched as a catalog row's, as for the rows of a sheet
- * (`shown-recommendations.util.ts`).
- */
-function hiddenFilms(titles: readonly HiddenTitle[]): PcLibraryHiddenFilm {
-    const years = new Map<string, (number | null)[]>();
-    const add = (name: string, year: number | null) => {
-        if (name) years.set(name, [...(years.get(name) ?? []), year]);
-    };
-    for (const { name, type } of titles) {
-        if (type !== 'vod') continue;
-        const { base, exact, trailingYear } = normalizeTitleKeys(name);
-        const tag = releaseTagYear(name);
-        // « Blade Runner 2049 »: its year may be its name.
-        add(exact, tag === trailingYear ? null : tag);
-        if (base !== exact) add(base, trailingYear);
-    }
-    return (film) =>
-        titleAliases(film).some((alias) =>
-            years
-                .get(normalizeTitleKeys(alias).exact)
-                ?.some((year) => titleYearsCompatible(film.year, year))
-        );
-}
-
-/**
  * The sagas of « Mes fichiers » as rows of posters: for its « Sagas », and
  * for the foot of a film's sheet. Call from an injection context.
  */
 export function injectPcLibrarySagaRows(films: () => readonly PcLibraryFilm[]) {
     const sagas = inject(PcLibrarySagasService);
-    const hiddenTitles = inject(XtreamHiddenTitlesService);
     const router = inject(Router);
-    const isHidden = computed(() => hiddenFilms(hiddenTitles.titles()));
+    const isHidden = injectPcLibraryHiddenFilms();
     const asked = computed(() => films().map(pcLibraryTmdbTitle));
     const pictures = computed(
         () => new Map(films().map(({ key, posterUrl }) => [key, posterUrl]))

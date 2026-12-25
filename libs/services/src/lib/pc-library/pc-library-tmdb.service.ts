@@ -280,10 +280,11 @@ function pageOf({
 
 /**
  * Another question, asked once the name has found nothing: a length that
- * comes later takes no poster away.
+ * comes later takes no poster away. The number of the `.nfo` tells the film:
+ * its length would only find another.
  */
 function measuredOf(title: PcLibraryTmdbTitle): readonly unknown[] | null {
-    return title.kind === 'film' && title.durationSeconds
+    return title.kind === 'film' && title.durationSeconds && !title.tmdbId
         ? [...pageOf(title), title.durationSeconds]
         : null;
 }

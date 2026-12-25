@@ -352,8 +352,10 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(opens('', uhd, hd)).toBe(10);
         // The 4K itself, clicked: it shows there, chosen.
         expect(opens('4k')).toBe(10);
-        // A word typed over another list: nothing to keep.
-        expect(opens('cinema', uhd, hd)).toBe(10);
+        // It finds none of the channel's versions, picked in the bar or in
+        // the full screen's list: the list he searched stays
+        // (DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE).
+        expect(opens('cinema', uhd, hd)).toBeNull();
         // The HD chosen since, back in « Tout », « 4k » still typed.
         chosen = hd;
         expect(opens('4k', hd)).toBe(30);

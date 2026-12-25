@@ -8,7 +8,7 @@ import {
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
 import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
 import { PcLibraryFilmByLength } from './pc-library-film-by-length';
-import { pcLibraryKinOf } from './pc-library-title-kin';
+import { pcLibraryKinOf, pcLibraryMayBe } from './pc-library-title-kin';
 
 interface Film {
     readonly id: number;
@@ -91,6 +91,70 @@ describe('pcLibraryKinOf', () => {
         expect(carrie('1976-11-03')).toBeNull();
         expect(carrie('')).toBeNull();
         expect(carrie()).toBeNull();
+    });
+});
+
+describe('pcLibraryMayBe', () => {
+    /** The years of the films a file may be, in a saga whose films are given. */
+    const saga = (
+        name: string,
+        ...films: [title: string, year: number, original?: string][]
+    ) => {
+        const mayBe = pcLibraryMayBe(
+            films.map(([title, year, original_title]) => ({
+                original_title,
+                release_date: `${year}-06-01`,
+                title,
+            })),
+            `${name} - Saga`
+        );
+        return (title: string, year?: number) =>
+            mayBe({ title, year }).map(({ release_date }) =>
+                Number(release_date.slice(0, 4))
+            );
+    };
+
+    it('doubts the film of that name or number, else every film the file may be', () => {
+        const saw = saga(
+            'Saw',
+            ['Saw', 2004],
+            ['Saw II', 2005],
+            ['Saw 3D : Chapitre final', 2010, 'Saw 3D']
+        );
+        expect(saw('Saw')).toEqual([2004]);
+        expect(saw('Saw 1')).toEqual([2004]);
+        expect(saw('Saw 2')).toEqual([2005]);
+        expect(saw('Chainsaw')).toEqual([]);
+
+        const starWars = saga(
+            'Star Wars',
+            ['La Guerre des étoiles', 1977, 'Star Wars'],
+            ["L'Empire contre-attaque", 1980, 'The Empire Strikes Back'],
+            ['Star Wars, épisode I - La Menace fantôme', 1999],
+            ["Star Wars, épisode II - L'Attaque des clones", 2002]
+        );
+        expect(starWars('Star Wars 1')).toEqual([1977, 1999]);
+        expect(starWars('Star Wars Episode II')).toEqual([2002]);
+        expect(starWars("Star Wars 5 L'Empire contre-attaque")).toEqual([1980]);
+
+        // The saga's name alone, or a part of it.
+        const jones = saga(
+            'Indiana Jones',
+            ["Les Aventuriers de l'arche perdue", 1981],
+            ['Indiana Jones et le Temple maudit', 1984]
+        );
+        expect(jones('Indiana Jones 1')).toEqual([1981, 1984]);
+        const narnia = saga(
+            'Le Monde de Narnia',
+            ['Le Monde de Narnia : Le Lion', 2005],
+            ['Le Monde de Narnia, chapitre 2 : Le Prince Caspian', 2008],
+            ["Le Monde de Narnia : L'Odyssée", 2010]
+        );
+        expect(narnia('Narnia 1')).toEqual([2005, 2010]);
+
+        const bond = saga('James Bond', ['Casino Royale', 2006]);
+        expect(bond('James Bond Casino Royale')).toEqual([2006]);
+        expect(bond('James Bond Casino Royale', 1967)).toEqual([]);
     });
 });
 

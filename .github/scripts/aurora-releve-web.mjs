@@ -23,9 +23,11 @@ import { gzipSync } from 'node:zlib';
 import { lireTemps, lister, partager, SUITES } from './aurora-tranche-e2e.mjs';
 
 export const TRANCHES = 10;
-export const BRAS = ['dev', 'statique', 'trace', 'deux'];
+// « Releve web deux » (25 déc. 2026, #3021) : l'app construite seule, un essai à la fois contre deux
+const DEUX = process.env.AURORA_RELEVE_WEB === 'deux';
+export const BRAS = DEUX ? ['statique', 'statiqueDeux'] : ['dev', 'statique', 'trace', 'deux'];
 // chaque bras passe une fois au plus à chaque rang : la machine qui chauffe ou ralentit ne sert pas toujours le même
-export const TOURS = [
+export const TOURS = DEUX ? [['statique', 'statiqueDeux'], ['statiqueDeux', 'statique'], ['statique', 'statiqueDeux']] : [
     ['dev', 'statique', 'trace', 'deux'],
     ['deux', 'trace', 'statique', 'dev'],
     ['statique', 'dev', 'deux', 'trace'],
@@ -84,7 +86,8 @@ const bras = process.env['AURORA_BRAS'];
 const serveurs = Array.isArray(base.webServer) ? base.webServer : [];
 const [app, ...autres] = serveurs;
 if (!app || autres.length < 4) throw new Error('releve-web : le serveur de l\\'app et ses voisins attendus');
-if (bras === 'statique' && !/serve-static/.test(String(app.command))) throw new Error('releve-web : le 1er serveur n\\'est pas serve-static (' + app.command + ')');
+const construite = bras === 'statique' || bras === 'statiqueDeux';
+if (construite && !/serve-static/.test(String(app.command))) throw new Error('releve-web : le 1er serveur n\\'est pas serve-static (' + app.command + ')');
 export default {
     ...base,
     use: {
@@ -92,7 +95,7 @@ export default {
         ...(bras === 'trace' ? { trace: { mode: 'retain-on-first-failure' as const, snapshots: false, screenshots: false, sources: true } } : {}),
     },
     webServer:
-        bras === 'statique'
+        construite
             ? [{ ...app, command: 'pnpm nx run web:serve-static --port=${PORT_STATIQUE} --buildTarget= --watch=false --staticFilePath=${DIST}/browser' }, ...autres]
             : serveurs,
 };
@@ -124,7 +127,7 @@ export function poserAdresse(racine, browser) {
 
 /** Ce qu'un bras change à l'environnement. Sans BASE_URL, les faux serveurs n'autorisent que localhost:4200 (provider-target-route.ts:8). */
 export function envDuBras(bras) {
-    return bras === 'statique' ? { IPTVNATOR_E2E_STATIC_PWA: '1', IPTVNATOR_E2E_STATIC_PORT: PORT_STATIQUE, BASE_URL: `http://localhost:${PORT_STATIQUE}` } : {};
+    return bras === 'statique' || bras === 'statiqueDeux' ? { IPTVNATOR_E2E_STATIC_PWA: '1', IPTVNATOR_E2E_STATIC_PORT: PORT_STATIQUE, BASE_URL: `http://localhost:${PORT_STATIQUE}` } : {};
 }
 
 export const OCTETS = 3800;
@@ -195,7 +198,7 @@ function lancer(titre, commande, args, options = {}) {
 function tour(bras, fichiers, titre) {
     const json = path.join(tmp, `${titre.replace(/\W+/g, '-')}.json`);
     const env = { ...process.env, AURORA_BRAS: bras, PLAYWRIGHT_JSON_OUTPUT_FILE: json, ...envDuBras(bras) };
-    const args = [path.resolve('node_modules/@playwright/test/cli.js'), 'test', '--config=playwright.releve.config.ts', '--project=chromium', '--retries=0', `--workers=${bras === 'deux' ? 2 : 1}`, '--reporter=list,json', ...fichiers];
+    const args = [path.resolve('node_modules/@playwright/test/cli.js'), 'test', '--config=playwright.releve.config.ts', '--project=chromium', '--retries=0', `--workers=${bras === 'deux' || bras === 'statiqueDeux' ? 2 : 1}`, '--reporter=list,json', ...fichiers];
     const r = lancer(titre, process.execPath, args, { cwd: 'apps/web-e2e', env });
     const detail = existsSync(json) ? lire(JSON.parse(readFileSync(json, 'utf8'))) : {};
     const c = compter(detail);
@@ -212,11 +215,12 @@ function jouer(tranche) {
     poserAdresse('.', path.join(DIST, 'browser'));
     // deux tours à blanc, jetés : le navigateur, le disque et les deux serveurs froids ne se comptent pas au 1er bras ; une panne de
     // l'app construite se voit ici, avant les mesures
-    tour('dev', fichiers.slice(0, 1), 'a blanc dev');
+    if (!DEUX) tour('dev', fichiers.slice(0, 1), 'a blanc dev');
     let panne = null;
     try {
         tour('statique', fichiers.slice(0, 1), 'a blanc statique');
     } catch (e) {
+        if (DEUX) throw e;
         panne = e.message;
         annoter('error', 'Releve web : STATIQUE EN PANNE', panne);
     }

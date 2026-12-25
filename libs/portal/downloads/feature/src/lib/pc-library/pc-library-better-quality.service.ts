@@ -1,20 +1,31 @@
-import { inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, inject, Injectable, signal, untracked } from '@angular/core';
 import { VodSourceResolverService } from '@iptvnator/portal/shared/data-access';
-import type { PcLibraryFilm } from '@iptvnator/portal/shared/util';
+import {
+    type PcLibraryFilm,
+    pcLibraryTitles,
+} from '@iptvnator/portal/shared/util';
 import {
     CatalogTitleMatchService,
     contentLanguageRevision,
 } from '@iptvnator/services';
-import type { PcLibraryTmdb } from '@iptvnator/services/pc-library';
+import {
+    PcLibraryService,
+    type PcLibraryTmdb,
+    PcLibraryTmdbService,
+    pcLibraryTmdbTitle,
+} from '@iptvnator/services/pc-library';
 import {
     announcedPcLibraryQuality,
     bestPcLibraryCopy,
     type PcLibraryBetter,
     pcLibraryCopies,
     type PcLibraryCopy,
+    pcLibraryKeptLines,
     pcLibraryWanted,
     type PcLibraryWanted,
+    pcLibraryWantedAbove,
 } from './pc-library-better-quality';
+import { injectPcLibraryHiddenFilms } from './pc-library-hidden-films';
 
 /** His catalogue moves once a day; a provider that was away is asked again. */
 const KEPT_MS = 5 * 60 * 1000;
@@ -35,12 +46,25 @@ interface Offer {
  * (Hugo, 25 Dec 2026 at 20:04: « me proposer sur ceux que j'ai dl si
  * meilleure qualité dans l'app »). The file's own picture is read on the
  * disk; his provider is asked for the film whose sheet is open, never for a
- * grid. Nothing is downloaded: the sheet only offers.
+ * grid. Nothing is downloaded: the sheet only offers. A film he hid by hand,
+ * or keeps in 4K in another file, is not proposed.
  */
 @Injectable({ providedIn: 'root' })
 export class PcLibraryBetterQualityService {
     private readonly catalog = inject(CatalogTitleMatchService);
     private readonly accounts = inject(VodSourceResolverService);
+    private readonly library = inject(PcLibraryService);
+    private readonly tmdb = inject(PcLibraryTmdbService);
+    private readonly isHidden = injectPcLibraryHiddenFilms();
+    private readonly films = computed(
+        () => pcLibraryTitles(this.library.contents()?.files ?? []).films
+    );
+    /** Only what TMDB already told: none is asked for it. */
+    private readonly kept = computed(() =>
+        pcLibraryKeptLines(this.films(), (film) =>
+            this.tmdb.known(pcLibraryTmdbTitle(film))
+        )
+    );
     /** One more at each answer: what is drawn is read again. */
     private readonly answers = signal(0);
     private readonly found = new Map<
@@ -56,8 +80,9 @@ export class PcLibraryBetterQualityService {
      * the provider answered there.
      */
     badge(film: PcLibraryFilm, tmdb: PcLibraryTmdb | null): string | null {
-        const wanted = pcLibraryWanted(film, tmdb);
-        if (!wanted || !this.catalog.isAvailable) return null;
+        if (!this.catalog.isAvailable) return null;
+        const wanted = this.lookedFor(pcLibraryWanted(film, tmdb));
+        if (!wanted) return null;
         this.answers();
         const id = idOf(wanted);
         const better = this.offers.get(id)?.better;
@@ -68,7 +93,9 @@ export class PcLibraryBetterQualityService {
     }
 
     /** For a film's sheet: the copy to offer, or null. */
-    offer(wanted: PcLibraryWanted): Promise<PcLibraryBetter | null> {
+    offer(file: PcLibraryWanted): Promise<PcLibraryBetter | null> {
+        const wanted = untracked(() => this.lookedFor(file));
+        if (!wanted) return Promise.resolve(null);
         const id = untracked(() => idOf(wanted));
         const kept = this.offers.get(id);
         if (kept && Date.now() - kept.at < KEPT_MS) return kept.answer;
@@ -79,6 +106,14 @@ export class PcLibraryBetterQualityService {
             this.answers.update((count) => count + 1);
         });
         return offer.answer;
+    }
+
+    private lookedFor(file: PcLibraryWanted | null): PcLibraryWanted | null {
+        if (!file) return null;
+        const isHidden = this.isHidden();
+        return file.titles.some((title) => isHidden({ ...file, title }))
+            ? null
+            : pcLibraryWantedAbove(file, this.kept());
     }
 
     private async ask(

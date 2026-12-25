@@ -1,16 +1,26 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     type StatedVodFacts,
     VodSourceResolverService,
 } from '@iptvnator/portal/shared/data-access';
 import type { PcLibraryFilm } from '@iptvnator/portal/shared/util';
+import { XtreamHiddenTitlesService } from '@iptvnator/portal/xtream/data-access';
 import {
     announceContentLanguageChange,
     CatalogTitleMatchService,
 } from '@iptvnator/services';
-import type { PcLibraryTmdb } from '@iptvnator/services/pc-library';
-import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import { pcLibraryWanted } from './pc-library-better-quality';
+import {
+    PcLibraryService,
+    type PcLibraryTmdb,
+    PcLibraryTmdbService,
+    type PcLibraryTmdbTitle,
+} from '@iptvnator/services/pc-library';
+import type {
+    CatalogTitleMatch,
+    PcLibraryFile,
+} from '@iptvnator/shared/interfaces';
+import { pcLibraryQuality, pcLibraryWanted } from './pc-library-better-quality';
 import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
 
 const NAME = 'Dune : Première partie';
@@ -69,12 +79,18 @@ describe('PcLibraryBetterQualityService', () => {
     let says: Record<number, StatedVodFacts | null>;
     const matchTitles = jest.fn();
     const stated = jest.fn();
+    /** The other files of his disk, and what TMDB told of each. */
+    const disk = signal<readonly PcLibraryFile[]>([]);
+    let pages: Record<string, PcLibraryTmdb>;
     let service: PcLibraryBetterQualityService;
 
     beforeEach(() => {
         jest.useFakeTimers();
+        localStorage.clear();
         catalog = [];
         says = {};
+        disk.set([]);
+        pages = {};
         matchTitles
             .mockReset()
             .mockImplementation(async (titles: string[]) =>
@@ -93,6 +109,17 @@ describe('PcLibraryBetterQualityService', () => {
                     useValue: { isAvailable: true, matchTitles },
                 },
                 { provide: VodSourceResolverService, useValue: { stated } },
+                {
+                    provide: PcLibraryService,
+                    useValue: { contents: () => ({ files: disk() }) },
+                },
+                {
+                    provide: PcLibraryTmdbService,
+                    useValue: {
+                        known: ({ key }: PcLibraryTmdbTitle) =>
+                            pages[key] ?? null,
+                    },
+                },
             ],
         });
         service = TestBed.inject(PcLibraryBetterQualityService);
@@ -124,10 +151,10 @@ describe('PcLibraryBetterQualityService', () => {
         ([width, height], lines, quality) => {
             expect(pcLibraryWanted(film([width, height]), TMDB)).toMatchObject({
                 lines,
-                quality,
                 titles: [NAME, 'Dune', 'Dune Part One'],
                 year: 2021,
             });
+            expect(pcLibraryQuality({ height, width })).toBe(quality);
         }
     );
 
@@ -136,6 +163,37 @@ describe('PcLibraryBetterQualityService', () => {
         const unread = film();
         const { videoSize: _unread, ...file } = unread.file;
         expect(pcLibraryWanted({ ...unread, file }, TMDB)).toBeNull();
+    });
+
+    it('looks above his best file of a film he keeps twice, told by its number, else by its name', async () => {
+        const kept = (
+            picture: readonly [number, number],
+            title: string,
+            page?: PcLibraryTmdb
+        ) => {
+            disk.set([
+                film().file,
+                { ...film(picture, title).file, id: 'autre' },
+            ]);
+            pages = page ? { autre: page } : {};
+        };
+        catalog = [
+            copy(1, `FR - ${NAME} (2021)`),
+            copy(2, `FR - ${NAME} (2021)`, 'VOD - FRENCH 4K'),
+        ];
+        says = { 1: size(FULL_HD), 2: size([1920, 1080]) };
+        kept([3840, 1600], 'Dune 2021', TMDB);
+        expect(await offered()).toBeNull();
+        expect(service.badge(film(), TMDB)).toBeNull();
+        kept([3840, 1600], 'Dune Part One');
+        expect(await offered()).toBeNull();
+        // Kept in 1080p: only more than that would be better.
+        kept(FULL_HD, 'Dune 2021', TMDB);
+        expect(await offered()).toBeNull();
+        expect(asked()).toEqual([2]);
+        // His other file of that name is another film.
+        kept([3840, 1600], 'Dune Part One', { title: 'Dune', tmdbId: 841 });
+        expect(await offered()).toBe('2 1080p');
     });
 
     it('believes his provider over a name, and stops asking once nothing can be better', async () => {
@@ -155,12 +213,18 @@ describe('PcLibraryBetterQualityService', () => {
         expect(await offered(film(HD_READY))).toBe('2 1080p');
         expect(asked()).toEqual([2]);
 
-        // « HD » is said of many a 1080p film; the first is no better here.
+        // « HD » is said of many a 1080p film.
         stated.mockClear();
         catalog = catalog.filter(({ xtreamId }) => xtreamId !== 2);
-        says = { 1: size(DVD), 3: size(FULL_HD) };
-        expect(await offered(film([960, 540]))).toBe('3 1080p');
-        expect(asked()).toEqual([1, 3]);
+        says = { 1: size(FULL_HD), 3: size(FULL_HD) };
+        expect(await offered(film([1200, 500]))).toBe('3 1080p');
+        expect(asked()).toEqual([3]);
+
+        // The first is no better here: the next is asked.
+        stated.mockClear();
+        says = { 1: size(FULL_HD), 3: size(DVD) };
+        expect(await offered(film([960, 540]))).toBe('1 1080p');
+        expect(asked()).toEqual([3, 1]);
     });
 
     it('asks nothing for a 1080p file that no copy is announced above', async () => {
@@ -220,7 +284,22 @@ describe('PcLibraryBetterQualityService', () => {
         expect(asked()).toEqual([]);
     });
 
-    it('asks four copies at most, once in five minutes', async () => {
+    it('proposes no film he hid by hand, whatever its copy is named, until he shows it again', async () => {
+        catalog = [copy(1, `FR - ${NAME} (2021)`, 'VOD - FRENCH 4K')];
+        const answers = async () => [
+            await offered(),
+            service.badge(film(), TMDB),
+        ];
+        expect(await answers()).toEqual(['1 4K ?', '4K']);
+        const titles = TestBed.inject(XtreamHiddenTitlesService);
+        titles.hide('vod', 'EN - Dune (2021)');
+        expect(await answers()).toEqual([null, null]);
+        titles.unhideAll('vod');
+        titles.hide('vod', 'EN - Dune (1984)');
+        expect(await answers()).toEqual(['1 4K ?', '4K']);
+    });
+
+    it('asks four copies at most, those announced best first, once in five minutes', async () => {
         catalog = [1, 2, 3, 4, 5].map((id) => copy(id, `${NAME} (2021)`));
         says = { 5: size(FULL_HD) };
         expect(await offered()).toBeNull();
@@ -232,6 +311,13 @@ describe('PcLibraryBetterQualityService', () => {
         says = { 1: size(FULL_HD) };
         expect(await offered()).toBe('1 1080p');
         expect(asked()).toEqual([1, 2, 3, 4, 1]);
+
+        announceContentLanguageChange();
+        stated.mockClear();
+        catalog.push(copy(6, `${NAME} (2021) FHD`));
+        says = { 6: size(FULL_HD) };
+        expect(await offered()).toBe('6 1080p');
+        expect(asked()).toEqual([6]);
     });
 
     it('marks the cards from the names alone, asked together, then as the sheet found', async () => {

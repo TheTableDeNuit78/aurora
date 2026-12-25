@@ -1,258 +1,30 @@
 {
- "source": "f7b3ace3524311ad7351bee5b3a1c4a9b63e9c5c",
+ "source": "361c20c36624206176a2e874faa1c32491add2d5",
  "lots": [
   "commit",
-  "jest.json",
+  "pc-library-sheet.component.spec.ts",
   "ecran.json"
  ],
- "base": "3903b8f6a13c54d5577f05cb91cd3b1b4f92b37b",
+ "base": "db0f3401180590b429940f72785b3fba0a4fc683",
  "copie": null,
  "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "mes-fichiers-fiche-saga.png",
-    "mes-fichiers-dispo.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-downloads-tabs.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2
-  },
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-compte-plein.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 2,
+   "machine": 1,
    "images": [
     "mes-fichiers-fiche.png",
     "mes-fichiers-fiche-mieux.png"
    ]
   }
  ],
- "fausses": [
-  {
-   "id": "ecran-avant",
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "captures": "avant",
-   "images": [
-    "mes-fichiers-fiche-saga.png",
-    "mes-fichiers-films.png"
-   ],
-   "nom": "L'APP D'AVANT : la fiche d'un film téléchargé ne dit ni sa qualité, ni celle de son fournisseur",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
-    "de": 1159,
-    "a": 1165
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts",
-   "apps/web/src/app/french-tu.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
-   "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.aurora-cards.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.category-language.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-saga.service.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-similar.service.spec.ts",
-   "libs/services/src/lib/catalog-title-aliases.spec.ts",
-   "libs/services/src/lib/catalog-title-match.service.spec.ts",
-   "libs/services/src/lib/cross-portal-similar.service.spec.ts",
-   "libs/services/src/lib/cross-portal-similar.track.spec.ts",
-   "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "numero-contredit",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "offers only the same film: by its year, else by its TMDB number",
-    "dit": ""
-   },
-   {
-    "id": "un-peu-mieux-suffit",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "asks nothing for a 1080p file that no copy is announced above",
-    "dit": ""
-   },
-   {
-    "id": "annonce-contredite",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "believes his provider over a name, and stops asking once nothing can be better",
-    "dit": ""
-   },
-   {
-    "id": "langue-etrangere",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "leaves out a series, another language and a film only subtitled",
-    "dit": ""
-   },
-   {
-    "id": "sous-titre-seulement",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "leaves out a series, another language and a film only subtitled",
-    "dit": ""
-   },
-   {
-    "id": "cinq-demandes",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "asks four copies at most, once in five minutes",
-    "dit": ""
-   },
-   {
-    "id": "marque-pas-sure",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts"
-    ],
-    "tombe": "marks the cards from the names alone, asked together, then as the sheet found",
-    "dit": ""
-   },
-   {
-    "id": "bouton-avant-le-menu",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
-    ],
-    "tombe": "offers his provider’s better copy last, once TMDB has named the film, and opens its sheet",
-    "dit": ""
-   },
-   {
-    "id": "reponse-d-un-film-quitte",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
-    ],
-    "tombe": "offers his provider’s better copy last, once TMDB has named the film, and opens its sheet",
-    "dit": ""
-   },
-   {
-    "id": "avant-tmdb",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts"
-    ],
-    "tombe": "offers his provider’s better copy last, once TMDB has named the film, and opens its sheet",
-    "dit": ""
-   },
-   {
-    "id": "taille-d-un-code",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-probe.spec.ts"
-    ],
-    "tombe": "reads MPEG-TS ids and leaves the cover art aside",
-    "dit": ""
-   },
-   {
-    "id": "numero-connu-pas-lu",
-    "specs": [
-     "apps/electron-backend/src/app/services/pc-library/pc-library.spec.ts"
-    ],
-    "tombe": "reads how long a film lasts and the size of its picture behind the list, once for good",
-    "dit": ""
-   },
-   {
-    "id": "categorie-tue",
-    "specs": [
-     "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts"
-    ],
-    "tombe": "returns confident matches with playlist context",
-    "dit": ""
-   },
-   {
-    "id": "categorie-tue-au-telephone",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/data-sources/pwa-kept-title-match.spec.ts"
-    ],
-    "tombe": "finds a title in every account and type, with the ids its screens list",
-    "dit": ""
-   },
-   {
-    "id": "fournisseur-qui-se-plaint",
-    "specs": [
-     "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver-stream-info.spec.ts"
-    ],
-    "tombe": "says a film’s picture and its number without a word when the account cannot",
-    "dit": ""
-   },
-   {
-    "id": "marque-avant-tmdb",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "asks TMDB for the drawn films without a picture of their own, by title, year and length, and tells their year",
-    "dit": ""
-   },
-   {
-    "id": "marque-sans-tmdb",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "asks TMDB for the drawn films without a picture of their own, by title, year and length, and tells their year",
-    "dit": ""
-   },
-   {
-    "id": "marque-au-telephone",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts"
-    ],
-    "tombe": "shows its phone the same titles, and nothing to choose there",
-    "dit": ""
-   },
-   {
-    "id": "su-qui-demande",
-    "specs": [
-     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
-    ],
-    "tombe": "asks a film by its .nfo's number, its title and its year, once for its card, its sheet and its other file",
-    "dit": ""
-   },
-   {
-    "id": "su-sans-la-duree",
-    "specs": [
-     "libs/services/src/lib/pc-library/pc-library-tmdb.service.spec.ts"
-    ],
-    "tombe": "tells a film its name did not by its length, and takes no poster away when the length comes later",
-    "dit": ""
-   },
-   {
-    "id": "carte-figee",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-card-labels.spec.ts"
-    ],
-    "tombe": "reads a card afresh when a better picture is found, and says it with its tags",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
    "apps/electron-backend-e2e/src/aurora-movie-sheet-look.e2e.ts",
    "apps/electron-backend/src/app/database/operations/title-match.operations.spec.ts",
@@ -273,6 +45,8 @@
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.spec.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-better-quality.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-cards.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-hidden-films.ts",
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-saga-rows.ts",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.html",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.scss",
    "libs/portal/downloads/feature/src/lib/pc-library/pc-library-sheet.component.spec.ts",

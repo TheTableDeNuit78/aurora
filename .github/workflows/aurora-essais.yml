@@ -772,6 +772,7 @@ jobs:
                 tranche: ${{ fromJSON(needs.releve-web-partage.outputs.web) }}
         env:
             TRANCHE: ${{ toJSON(matrix.tranche) }}
+            AURORA_RELEVE_WEB: ${{ startsWith(github.event.head_commit.message, 'Releve web deux') && 'deux' || '' }}
         steps:
             - uses: actions/checkout@v7
 
