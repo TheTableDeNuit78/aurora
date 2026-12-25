@@ -29,15 +29,7 @@ export class LogoLoadedDirective implements OnInit {
 
     constructor() {
         const { image } = this;
-        const loaded = () => {
-            const root = document.documentElement;
-            if (root.classList.contains('f8-hors')) {
-                const { top, bottom } = image.getBoundingClientRect();
-                if (bottom <= 0 || top >= root.clientHeight)
-                    image.classList.add('is-there');
-            }
-            image.classList.add('is-loaded');
-        };
+        const loaded = () => image.classList.add('is-loaded');
         image.addEventListener('load', loaded);
         inject(DestroyRef).onDestroy(() =>
             image.removeEventListener('load', loaded)
