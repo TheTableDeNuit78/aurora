@@ -24,9 +24,8 @@ function lire() {
     w.__n ??= 0;
     const hero = document.querySelector('.catalog-showcase-lead .hero');
     if (hero && !w.__ids.has(hero)) w.__ids.set(hero, ++w.__n);
-    // Chargée, ou gardée de la dernière visite : son dessin dans son cadre. Le cadre de la 2e image a la même classe, sans canvas.
     const image = hero?.querySelector(
-        '.hero__backdrop--active .hero__backdrop-image:is(img, :has(canvas))'
+        '.hero__backdrop--active img.hero__backdrop-image'
     );
     const r = hero?.querySelector('.hero__controls')?.getBoundingClientRect();
     const cartes = [
@@ -40,9 +39,8 @@ function lire() {
         hero: hero ? w.__ids.get(hero) : null,
         image:
             !!image &&
-            (image.tagName === 'IMG'
-                ? image.complete && image.naturalWidth > 0
-                : image.querySelector('canvas').width > 0) &&
+            image.complete &&
+            image.naturalWidth > 0 &&
             Number(getComputedStyle(hero).opacity) > 0.99,
         // Sa place dans la vitrine, pas dans la page : la page peut défiler sans que la rangée saute.
         rangee:
@@ -243,7 +241,7 @@ async function mesurer(port, sortie, option) {
     process.exit();
 }
 
-module.exports = { lire, jugerDepart, jugerCategorie };
+module.exports = { jugerDepart, jugerCategorie };
 
 if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);

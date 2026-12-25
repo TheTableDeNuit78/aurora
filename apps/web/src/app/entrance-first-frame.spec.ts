@@ -405,9 +405,7 @@ describe('what blurs the page behind it', () => {
  * under it lifted its poster, then put it back, over 220 ms, the wide shadow
  * painted at every image — at the wheel, Films lost 195 ms for 1,000 px on
  * cards already seen, 35 without the motions. The box that scrolls wears
- * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once;
- * then none lights up on the way at all (`_hover-at-rest.scss`): 118 ms lost
- * for 1,000 px as it was, 37 without the motions, 14 without the light.
+ * `is-scrolling` (`scrolling-boxes.ts`), and there the cards answer at once.
  */
 describe('what the mouse lights on a card', () => {
     const GRID = 'libs/portal/shared/ui/src/lib/components/grid-list/';
@@ -452,9 +450,6 @@ describe('what the mouse lights on a card', () => {
             options: { loadPaths: string[]; quietDeps: boolean }
         ): { css: string };
     };
-    /** The list at rest: the hovered part named, never `*` (its whole list
-     * would be styled again at each start and each stop). It weighs nothing. */
-    const AT_REST = /:not\(:where\(\.is-scrolling \.[\w-]+\)\)/g;
     /** Every selector of a card and what it declares, as the app gets them. */
     const rulesOf = (sheets: readonly string[]) =>
         sheets
@@ -468,12 +463,7 @@ describe('what the mouse lights on a card', () => {
                 ).matchAll(/([^{}]+)\{([^{}]*)\}/g),
             ])
             .flatMap(([, selectors, body], at) =>
-                eachOf(selectors).map((whole) => ({
-                    whole,
-                    selector: whole.replace(AT_REST, ''),
-                    body,
-                    at,
-                }))
+                eachOf(selectors).map((selector) => ({ selector, body, at }))
             );
     /** The part a selector is for: its tag, else its class, unmodified. */
     const partOf = (selector: string): string => {
@@ -534,28 +524,6 @@ describe('what the mouse lights on a card', () => {
             ).toEqual([]);
             // It did read them.
             expect(moves.length).toBeGreaterThan(3);
-        }
-    );
-
-    // The lock of the cause (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8).
-    it.each(Object.entries(CARDS))(
-        'is lit by a mouse over a list at rest, never on the way: %s',
-        (_page, sheets) => {
-            /** In the same sheets, beside the cards. */
-            const BESIDE =
-                /\.rail__(?:see-all|clear-all)|-scrollbar-|\.grid-list__tail/;
-            const hovered = rulesOf(sheets).filter(
-                ({ selector }) =>
-                    selector.includes(':hover') && !BESIDE.test(selector)
-            );
-
-            expect(
-                hovered
-                    .map(({ whole }) => whole.replace(AT_REST, '@rest'))
-                    .filter((told) => !told.includes(':hover@rest'))
-            ).toEqual([]);
-            // It did read them.
-            expect(hovered.length).toBeGreaterThan(3);
         }
     );
 });
