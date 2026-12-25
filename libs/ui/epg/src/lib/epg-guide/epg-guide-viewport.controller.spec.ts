@@ -412,9 +412,14 @@ describe('EpgGuideViewportController', () => {
             [40, true],
             [90, true],
         ]);
-        // The rows move: the guide takes them back.
+        // A jump both ways may leave the lane there for one frame.
         scrollTo(90);
-        expect(said()).toEqual([[90]]);
+        scrollTo(91);
+        expect(said()).toEqual([[91, true]]);
+        // The rows alone move: the guide takes them back, once.
+        scrollTo(91);
+        scrollTo(91);
+        expect(said()).toEqual([[91]]);
 
         // Off the page an element measures nothing.
         test.controller.rest();

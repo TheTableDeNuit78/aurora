@@ -86,6 +86,7 @@
         @let index = near.index;
         @let replay = item.canCatchUp && item.block.when === 'past';
         <div
+            #card
             class="epg-guide-row__block"
             role="button"
             data-epg-guide-grid
@@ -96,8 +97,7 @@
             [class.is-now]="item.block.when === 'now'"
             [class.is-future]="item.block.when === 'future'"
             [class.is-playing]="active() && item.block.when === 'now'"
-            [class.is-cut-left]="leftCut().includes(item.key)"
-            [class.is-cut-right]="rightCut().includes(item.key)"
+            [class.is-cut-right]="f8avant() && rightCut().includes(item.key)"
             [class.has-replay]="replay"
             [class.is-focused]="focusedBlock() === index"
             [style.left.px]="item.leftPx"

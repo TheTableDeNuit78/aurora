@@ -250,11 +250,12 @@ function titleAtEdge(page: Page, row: number, title: string) {
 }
 
 /**
- * Has the guide take the words back from the browser, as the first move of its
- * rows does. Said by hand: this list may be too short to move.
+ * Has the guide take the words back from the browser, as two moves of its rows
+ * do. Said by hand: this list may be too short to move.
  */
 async function rowsMove(page: Page): Promise<void> {
     const lane = page.locator('.epg-guide__viewport');
+    await lane.dispatchEvent('scroll');
     await lane.dispatchEvent('scroll');
     await expect(lane).not.toHaveClass(/is-sliding/);
 }

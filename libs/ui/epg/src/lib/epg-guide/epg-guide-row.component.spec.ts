@@ -489,6 +489,37 @@ describe('EpgGuideRowComponent', () => {
             expect(cut()).toEqual([]);
         });
 
+        // The lock of the cost sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4): read
+        // in the template, an edge crossed had the whole row checked again.
+        it('marks both edges without checking its row again', () => {
+            const visibleStart = signal(0);
+            const visibleEnd = signal(0);
+            fixture.componentRef.setInput('visibleStart', visibleStart);
+            fixture.componentRef.setInput('visibleEnd', visibleEnd);
+            render([program('on now', -20, 40), program('later', 40, 100)]);
+            const marks = () =>
+                Array.from(
+                    (fixture.nativeElement as HTMLElement).querySelectorAll(
+                        '.epg-guide-row__block'
+                    )
+                ).map(({ classList }) =>
+                    ['is-cut-left', 'is-cut-right'].filter((mark) =>
+                        classList.contains(mark)
+                    )
+                );
+            const [onNow, later] = component.blocks();
+            visibleEnd.set(later.leftPx + 30);
+            fixture.detectChanges();
+            expect(marks()).toEqual([[], ['is-cut-right']]);
+
+            const checked = jest.spyOn(component, 'blockTabIndex');
+            visibleStart.set(onNow.leftPx + 30);
+            visibleEnd.set(later.leftPx + later.widthPx);
+            fixture.detectChanges();
+            expect(marks()).toEqual([['is-cut-left'], []]);
+            expect(checked).not.toHaveBeenCalled();
+        });
+
         // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: where the lane rests, not where a
         // slide has it now: the browser holds them on the way.
         it('holds the words of that programme beside the column, where the lane rests', () => {
@@ -510,6 +541,12 @@ describe('EpgGuideRowComponent', () => {
             restStart.set(onNow.leftPx + 30);
             fixture.detectChanges();
             expect(held()).toEqual(['42px', '']);
+
+            // A fraction of a pixel away, the row is not drawn again.
+            const before = component.held();
+            restStart.set(onNow.leftPx + 30.4);
+            expect(component.held()).toBe(before);
+            restStart.set(onNow.leftPx + 30);
 
             // Compact rows centre them: from the middle of 236px.
             fixture.componentRef.setInput('density', 'compact');

@@ -1,5 +1,5 @@
 {
- "source": "42ba191a99adbc12c6524dfcbc06f4018d394b7f",
+ "source": "94d388d87069090bd4083fd810b66593ad1ae21b",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
@@ -22,6 +22,24 @@
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
+   "images": [
+    "guide.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-guide-libres-c.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "guide.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-guide-libres-d.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
    "images": [
     "guide.png"
    ]

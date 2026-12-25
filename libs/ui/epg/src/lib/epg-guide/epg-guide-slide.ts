@@ -20,6 +20,8 @@ export interface EpgGuideLaneHost {
  */
 export class EpgGuideSlide {
     private left = 0;
+    /** It slid at the last event: a jump both ways may leave it there for one. */
+    private mayGoOn = false;
 
     /** `host` is asked for later: its owner may not hold it yet. */
     constructor(private readonly host: () => EpgGuideLaneHost) {}
@@ -27,12 +29,14 @@ export class EpgGuideSlide {
     /** The lane is there, at rest: the guide holds the words. */
     put(left: number): void {
         this.left = left;
+        this.mayGoOn = false;
         this.host().setScrollLeft(left);
     }
 
     /** A scroll event: the wheel moves the rows and leaves the lane there. */
     scrolled(left: number): void {
         if (left !== this.left) this.slideFrom(left);
+        else if (this.mayGoOn) this.mayGoOn = false;
         else this.put(left);
     }
 
@@ -65,6 +69,7 @@ export class EpgGuideSlide {
 
     private slideFrom(left: number): void {
         this.left = left;
+        this.mayGoOn = true;
         this.host().setScrollLeft(left, true);
     }
 }
