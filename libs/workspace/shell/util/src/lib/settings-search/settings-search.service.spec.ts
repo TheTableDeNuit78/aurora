@@ -648,6 +648,10 @@ describe('SettingsSearchService', () => {
             expect(first.entry.id).toBe('hidden-titles');
             expect(first.entry.section).toBe('general');
         }
+        // The hidden channels are there too (C704 A).
+        expect(service.search('chaîne').map(({ entry }) => entry.id)).toContain(
+            'hidden-titles'
+        );
     });
 
     // Idea 44: by the words he says for it.

@@ -30,6 +30,17 @@ const QUALITY_TAGS = new Set([
 ]);
 
 /**
+ * « HQ » right after the closing year: a provider's mark on one more copy
+ * (« FR - Ballerina (2025) HQ »), which kept 89 French films from ever being
+ * found by their name. All 116 marks of the real catalogue have this very form
+ * (25 Dec 2026): a name that holds the letters stays (« … Fall of HQ Trivia
+ * (2023) », « Mission HQ (2022) »). « LQ » stays in the key on purpose: a match
+ * takes the first row in the catalogue's order, and a poor copy would
+ * sometimes pass before the good one.
+ */
+const HQ_COPY_MARK = /([([{]\s*(?:19|20)\d{2}\s*[)\]}])\s*HQ\s*$/;
+
+/**
  * The pipe and the display lookalikes providers use interchangeably with it
  * (`¦`, `│`, fullwidth `｜`, …). They are visually identical to `|` in a
  * catalog, so a rule that reads only U+007C leaves the same tag stripped in
@@ -514,6 +525,25 @@ export function normalizeTitleKeys(
 }
 
 /**
+ * The same keys with « HQ » left in the name, for a caller that hides rows:
+ * the marked copy stays a line of its own (`duplicateTitleKey`).
+ */
+export function normalizeTitleKeysWithCopyMark(
+    raw: string | null | undefined
+): NormalizedTitleKeys {
+    return buildTitleKeys(raw, true, true);
+}
+
+/**
+ * Whether a title wears « HQ » after its year. A list that opens one copy of a
+ * film takes such a row last: eight French films of the real catalogue also
+ * have a plain copy, five of them in 4K (25 Dec 2026).
+ */
+export function isMarkedCopy(raw: string): boolean {
+    return HQ_COPY_MARK.test(raw);
+}
+
+/**
  * The title to SEND to a remote search such as TMDB: the same tag, bracket,
  * season and year stripping as `normalizeTitle`, but with the letters left
  * exactly as the provider wrote them — no diacritic folding, no lowercasing.
@@ -530,14 +560,15 @@ export function cleanTitleForSearch(raw: string | null | undefined): string {
 
 function buildTitleKeys(
     raw: string | null | undefined,
-    fold: boolean
+    fold: boolean,
+    keepsCopyMark = false
 ): NormalizedTitleKeys {
     if (!raw) {
         return { exact: '', base: '', trailingYear: null };
     }
 
     const cleaned = normalizeAfterLeadingTag(
-        raw
+        (keepsCopyMark ? raw : raw.replace(HQ_COPY_MARK, '$1'))
             .replace(WRAPPED_TAG_PREFIX, '')
             // Inner classes exclude the opening delimiter too, so runaway
             // inputs like "[[[[[..." backtrack linearly (CodeQL js/polynomial-redos)

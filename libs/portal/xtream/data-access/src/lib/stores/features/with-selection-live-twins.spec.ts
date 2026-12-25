@@ -306,8 +306,14 @@ describe('Direct shows one line per channel, whatever its versions (idea 44)', (
         expect(shown()).toEqual([1, 3, 6, 7, 9]);
         versions.choose(fhd);
         expect(shown()).toEqual([1, 3, 6, 7, 10]);
+        // No word: the very rows, folded once for both.
+        const all = store.liveVersionRows();
+        expect(store.liveRowsBeforeSearch()).toBe(all);
         store.setCategorySearchTerm('canal+ 4k');
         expect(shown()).toEqual([8]);
+        // What a word typed over the picture looks through.
+        expect(ids(store.liveVersionRows())).toEqual([8]);
+        expect(store.liveRowsBeforeSearch()).toBe(all);
         // The line said the FHD: a word that finds it leaves it there.
         store.setCategorySearchTerm('canal');
         expect(shown()).toEqual([10]);
