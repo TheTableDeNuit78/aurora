@@ -1,0 +1,637 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+index a72f46c8..b93522ab 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts
+@@ -95,13 +95,25 @@ export function createGridFirstScreen<T>(
+     );
+     const filling = computed(() => items().length > shown());
+ 
+-    let cancel: (() => void) | null = null;
+-    inject(DestroyRef).onDestroy(() => cancel?.());
++    let frame: number | null = null;
++    let cancelIdle: (() => void) | null = null;
++    const fill = (): void => {
++        cancelIdle = null;
++        whole.set(true);
++    };
++    inject(DestroyRef).onDestroy(() => {
++        if (frame !== null) view.cancelAnimationFrame(frame);
++        cancelIdle?.();
++    });
+     afterRenderEffect({
+         read: () => {
+             const drawn = options.active() && items().length > 0;
+-            if (!drawn || whole() || cancel) return;
+-            cancel = oncePainted(view, () => whole.set(true));
++            if (!drawn || whole() || frame !== null) return;
++            // The callback comes before this picture's paint; the quiet time
++            // it asks for, after it.
++            frame = view.requestAnimationFrame(() => {
++                cancelIdle = whenIdle(fill);
++            });
+         },
+     });
+ 
+@@ -113,23 +125,6 @@ export function createGridFirstScreen<T>(
+     };
+ }
+ 
+-/**
+- * Runs `task` once the next picture is painted and the page has a quiet
+- * moment, {@link FILL_AT_MOST_MS} later at most; gives what calls it off.
+- */
+-export function oncePainted(view: Window, task: () => void): () => void {
+-    let cancelIdle: (() => void) | null = null;
+-    // The callback comes before this picture's paint; the quiet time it asks
+-    // for, after it.
+-    const frame = view.requestAnimationFrame(() => {
+-        cancelIdle = whenIdle(task);
+-    });
+-    return () => {
+-        view.cancelAnimationFrame(frame);
+-        cancelIdle?.();
+-    };
+-}
+-
+ /** iOS has no `requestIdleCallback`: there, the next task. */
+ function whenIdle(task: () => void): () => void {
+     if (typeof requestIdleCallback === 'function') {
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+index 27e22104..26f44e38 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts
+@@ -31,8 +31,6 @@ const SHORT = 266;
+ 
+ /** `cuts`: a page cut short takes its offset with it, as a browser's does. */
+ const layout = { columns: 4, hidden: false, cuts: false };
+-/** How many cards were on the page each time a card's height was asked. */
+-let laidOut: number[] = [];
+ 
+ /** A page's own words for an empty list, as the catalog's showcase gives. */
+ @Component({ template: '<ng-template #own>Rien</ng-template>' })
+@@ -141,13 +139,6 @@ describe('GridListComponent, the rows near the screen', () => {
+             await fixture.whenStable();
+         }
+     };
+-    /** The first picture painted: the near rows join the screen's. */
+-    const painted = async () => {
+-        await new Promise((done) =>
+-            requestAnimationFrame(() => setTimeout(done))
+-        );
+-        await render();
+-    };
+     const scrollTo = async (top: number) => {
+         host.scrollTop = top;
+         host.dispatchEvent(new Event('scroll'));
+@@ -233,7 +224,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         layout.columns = 4;
+         layout.hidden = false;
+         layout.cuts = false;
+-        laidOut = [];
+         FakeResizeObserver.all = [];
+         globalThis.ResizeObserver =
+             FakeResizeObserver as unknown as typeof ResizeObserver;
+@@ -277,10 +267,6 @@ describe('GridListComponent, the rows near the screen', () => {
+             'offsetHeight',
+             'get'
+         ).mockImplementation(function (this: HTMLElement) {
+-            // By their name: the selectors the grid itself asks are counted.
+-            if (this.tagName === 'MAT-CARD') {
+-                laidOut.push(document.getElementsByTagName('mat-card').length);
+-            }
+             return this.tagName === 'MAT-CARD' && !layout.hidden ? LONG : 0;
+         });
+     });
+@@ -292,21 +278,7 @@ describe('GridListComponent, the rows near the screen', () => {
+     });
+ 
+     it('draws the rows near the screen only, the page as tall as with every card', async () => {
+-        const list = movies(300, 10_000);
+-        await create(list);
+-        TestBed.tick();
+-        // The lock on the cause: for its first picture, the row on screen.
+-        expect(places()).toEqual([0, 1, 2, 3]);
+-        // Moved before it is painted: the near rows at once.
+-        host.scrollTop = VIEWPORT;
+-        host.dispatchEvent(new Event('scroll'));
+-        TestBed.tick();
+-        expect(cards().length).toBeGreaterThan(20);
+-        fixture.destroy();
+-        TestBed.resetTestingModule();
+-
+-        await openKnown(list);
+-        await painted();
++        await openKnown(movies(300, 10_000));
+ 
+         // The showcase over the top of the screen: rows 0 to 3.
+         expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
+@@ -367,7 +339,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         );
+         Object.assign(window, {
+             requestIdleCallback: (run: () => void) => idle.push(run),
+-            cancelIdleCallback: () => undefined,
+         });
+         /** A frame, then an idle moment, until none is asked for. */
+         const rest = async (each: () => void = () => undefined) => {
+@@ -440,10 +411,7 @@ describe('GridListComponent, the rows near the screen', () => {
+             FakeResizeObserver.resized();
+             expect(laidOut()).toEqual(cards());
+         } finally {
+-            // It calls its own off while the window still can.
+-            fixture.destroy();
+             Reflect.deleteProperty(window, 'requestIdleCallback');
+-            Reflect.deleteProperty(window, 'cancelIdleCallback');
+         }
+     });
+ 
+@@ -518,7 +486,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         await scrollTo(left);
+         const shown = topOf(160);
+         const made = jest.spyOn(document, 'createElement');
+-        laidOut = [];
+ 
+         await comeBack(list, () =>
+             fixture.componentInstance.restoreScrollPosition(left)
+@@ -528,27 +495,10 @@ describe('GridListComponent, the rows near the screen', () => {
+         expect(host.scrollTop).toBe(left);
+         expect(topOf(160)).toBe(shown);
+         expect(total()).toBe(trueTop(300) - GAP);
+-        // Its screen alone: three rows, the one cut by its top with them.
+-        expect(places()).toEqual(Array.from({ length: 12 }, (_, i) => 156 + i));
++        expect(cards().length).toBeLessThan(45);
+         // Never the top of the list first: one card to know the columns.
+         const built = made.mock.calls.filter(([tag]) => tag === 'mat-card');
+-        expect(built.length).toBeLessThan(14);
+-        // Nor the whole page laid out for that one card: the columns are the
+-        // last page's, read again with the rows.
+-        expect(laidOut.length).toBeGreaterThan(0);
+-        expect(Math.min(...laidOut)).toBeGreaterThan(1);
+-
+-        // The event of the page put back at its place asks for nothing more;
+-        // the picture painted, the near rows join it, and nothing moves.
+-        host.dispatchEvent(new Event('scroll'));
+-        TestBed.tick();
+-        expect(cards()).toHaveLength(12);
+-        await painted();
+-        expect(cards().length).toBeGreaterThan(30);
+-        expect(cards().length).toBeLessThan(45);
+-        expect(host.scrollTop).toBe(left);
+-        expect(topOf(160)).toBe(shown);
+-        expect(total()).toBe(trueTop(300) - GAP);
++        expect(built.length).toBeLessThan(46);
+     });
+ 
+     it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {
+@@ -580,17 +530,6 @@ describe('GridListComponent, the rows near the screen', () => {
+                 fromLine: 0,
+             })
+         ).toBe(false);
+-
+-        // Other columns than the last page's (the list's column shut since):
+-        // the title on the line all the same, its row whole.
+-        layout.columns = 5;
+-        await comeBack(list, () => {
+-            if (anchor) fixture.componentInstance.topTitle.restore(anchor);
+-        });
+-        await render();
+-        expect(topOf(place)).toBe(LINE);
+-        expect(places()[0] % 5).toBe(0);
+-        expect(cards().length).toBeLessThan(60);
+     });
+ 
+     it('keeps the title at the top when the cards take another size', async () => {
+@@ -657,7 +596,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         // The account's strip gone, Films takes its showcase and these rows.
+         fixture.componentRef.setInput('nearRows', true);
+         await render();
+-        await painted();
+         expect(host.scrollTop).toBe(OFFSET + 3000);
+         expect(places()[0]).toBeGreaterThan(0);
+         expect(topOf(places()[0])).toBeLessThan(0);
+@@ -692,10 +630,6 @@ describe('GridListComponent, the rows near the screen', () => {
+     });
+ 
+     it('draws every card on a hidden page, then the near rows once shown', async () => {
+-        // The layout of a page before it, known already, changes nothing.
+-        await open(movies(120, 32_000));
+-        fixture.destroy();
+-        TestBed.resetTestingModule();
+         layout.hidden = true;
+         await open(movies(120, 19_000));
+         expect(cards()).toHaveLength(120);
+@@ -703,7 +637,6 @@ describe('GridListComponent, the rows near the screen', () => {
+         layout.hidden = false;
+         FakeResizeObserver.resized();
+         await render();
+-        await painted();
+         expect(cards()).toHaveLength(16);
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index d02770c3..2294341f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -10,7 +10,6 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import { oncePainted } from './grid-first-screen';
+ import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
+ import {
+     canKeepNearRows,
+@@ -25,29 +24,73 @@ import {
+     gridRowTops,
+     gridSpacers,
+     isTouchPage,
+-    LastGridLayout,
+     nearGridRows,
+     sameGridRows,
+     sameGridRowsLayout,
+-    screenGridRows,
+ } from './grid-near-rows';
+-import {
+-    DrawnRows,
+-    firstCards,
+-    GridCell,
+-    GridRowsView,
+-    itemOf,
+-} from './grid-rows-view';
+ import { gridCards } from './grid-window';
+-import { createGridWindow } from './grid-window.controller';
++import { createGridWindow, GridWindowView } from './grid-window.controller';
++
++/**
++ * A card drawn, and its place in the whole list. The place is its `@for`
++ * key, as `$index` is with every card drawn: a new sort or category writes
++ * its titles into the cards already there. It has to travel with the item:
++ * Angular asks the key of the cards already there again, with the new list.
++ */
++export class GridCell<T> {
++    constructor(
++        readonly at: number,
++        readonly item: T
++    ) {}
++}
++
++export interface GridRowsView<T> extends Omit<
++    GridWindowView<T>,
++    'rendered' | 'trackKey'
++> {
++    /** True while the rows near the screen are the only ones drawn. */
++    readonly near: Signal<boolean>;
++    /** The items to render, each in its {@link GridCell} when `near`. */
++    readonly rendered: Signal<readonly (T | GridCell<T>)[]>;
++    /** The spacers before and after the cards; null without one. */
++    readonly topSpacer: Signal<number | null>;
++    readonly bottomSpacer: Signal<number | null>;
++    /** The one between the focused card's rows and the screen's, on its row. */
++    readonly middleSpacer: Signal<{
++        readonly px: number;
++        readonly row: number;
++    } | null>;
++    trackKey(index: number, cell: T | GridCell<T>): unknown;
++    itemOf(cell: T | GridCell<T>): T;
++    /** Draws the rows of that offset, for the host to scroll there next. */
++    prepare(scrollTop: number): void;
++    /** Draws the row of that title, on the line the cards scroll under. */
++    showKey(key: string): void;
++    /** The cards drawn in another layout: the title at the top found again. */
++    settle(): void;
++}
+ 
+ /** Every page's rows: Films and Series come back as tall as they were. */
+ const heights = new GridRowHeights();
+-/** The layout they were last drawn in, for the next page to start from. */
+-const lastLayout = new LastGridLayout();
++
++const itemOf = <T>(cell: T | GridCell<T>): T =>
++    cell instanceof GridCell ? cell.item : cell;
++
++/** What the page shows now: the signals may already be a render ahead. */
++interface DrawnRows<T> {
++    readonly items: readonly T[];
++    readonly cells: readonly GridCell<T>[];
++    readonly window: GridRowsWindow;
++}
+ 
+ /** Draws at most to settle a new layout; two do, three with a new tallest row. */
+ const MAX_DRAWS = 4;
++/** The first cards of the list, no spacer around them. */
++const firstCards = (end: number): GridRowsWindow => ({
++    parts: [{ start: 0, end }],
++    spacers: [0, 0],
++    middleRow: 0,
++});
+ 
+ /**
+  * The grid's rows: the TV shell's window (`grid-window.controller.ts`), the
+@@ -101,17 +144,6 @@ export function createGridRows<T extends object>(
+     /** Counts the rows that joined it at rest: the range is read again. */
+     const joined = signal(0);
+     const measured = new MeasuredCards();
+-    /**
+-     * 5-FILMS-GRILLE-L-ECRAN-D-ABORD-F3 (Hugo, 25 Dec 2026: what takes more
+-     * than 80 ms, as short as it can be). Films drew 32 cards before its first
+-     * picture, 6 to 18 of them on screen. True until that picture is painted:
+-     * the rows on screen alone, the near ones join them right after. Once per
+-     * grid, as Direct does (`grid-first-screen.ts`).
+-     */
+-    const screenAlone = signal(true);
+-    let cancelPainted: (() => void) | null = null;
+-    /** The layout is the last page's: this one's is not read yet. */
+-    let guessed = false;
+ 
+     const tops = computed(() => {
+         const drawn = layout();
+@@ -132,10 +164,12 @@ export function createGridRows<T extends object>(
+             const { look, columns, gap, gridOffset, viewportHeight } = drawn;
+             const place = focused();
+             joined();
+-            const y = scrollTop() - gridOffset;
+-            const nearest = screenAlone()
+-                ? screenGridRows(tops(), y, viewportHeight)
+-                : nearGridRows(tops(), y, viewportHeight, touch);
++            const nearest = nearGridRows(
++                tops(),
++                scrollTop() - gridOffset,
++                viewportHeight,
++                touch
++            );
+             const rows = drawnGridRows(
+                 held?.hold(nearest, items(), look) ?? nearest,
+                 place === null ? null : Math.floor(place / columns),
+@@ -194,13 +228,9 @@ export function createGridRows<T extends object>(
+         const seen = measured.read(host, grid, drawn.cells, layout()?.look);
+         if (!seen) {
+             // Hidden before its first measure; hidden later, it stays as is.
+-            if (guessed) layout.set(null);
+-            guessed = false;
+             if (!layout()) whole.set(true);
+             return null;
+         }
+-        guessed = false;
+-        lastLayout.keep(host, seen.layout);
+         const { look, columns } = seen.layout;
+         const count = drawn.items.length;
+         let news = false;
+@@ -283,16 +313,6 @@ export function createGridRows<T extends object>(
+         if (!sameGridRows(drawn.window, range())) draw();
+     };
+ 
+-    /** The last page's layout, for one card drawn on a page made anew. */
+-    const guess = (): GridRowsLayout | null => {
+-        const oneCard =
+-            drawn.items.length > 1 && drawn.window.parts[0].end === 1;
+-        if (layout() || whole() || suspended() || !oneCard) return null;
+-        const last = gridElement() && lastLayout.take(host);
+-        guessed = !!last;
+-        return last;
+-    };
+-
+     /**
+      * Reads the grid as drawn. In another layout than before (a cover size,
+      * the list view, a wider window), the rows not drawn are elsewhere: the
+@@ -302,9 +322,9 @@ export function createGridRows<T extends object>(
+         untracked(() => {
+             if (destroyRef.destroyed || !near()) return;
+             if (held) rest.ask();
+-            const before = layout();
+-            const seen = guess() ?? read();
++            const seen = read();
+             if (!seen) return;
++            const before = layout();
+             if (!before) {
+                 // Asked for on a list already down the page (the account's
+                 // strip gone, Films takes its showcase): with one card drawn
+@@ -383,13 +403,7 @@ export function createGridRows<T extends object>(
+     };
+     const onScroll = () => {
+         rest.moved();
+-        if (near() && layout()) {
+-            // Moved, not put back at its place: the event of that comes too.
+-            if (Math.abs(host.scrollTop - scrollTop()) >= 1) {
+-                screenAlone.set(false);
+-            }
+-            follow();
+-        }
++        if (near() && layout()) follow();
+         // Every card drawn: kept for the day the near rows are asked for.
+         else scrollTop.set(host.scrollTop);
+     };
+@@ -402,7 +416,6 @@ export function createGridRows<T extends object>(
+     host.addEventListener('focusout', onFocusOut);
+     destroyRef.onDestroy(() => {
+         rest.stop();
+-        cancelPainted?.();
+         resizeObserver?.disconnect();
+         host.removeEventListener('scroll', onScroll);
+         host.removeEventListener('focusin', onFocusIn);
+@@ -428,11 +441,6 @@ export function createGridRows<T extends object>(
+                 resizeObserver?.observe(grid);
+             }
+             measure();
+-            const { defaultView } = page;
+-            if (!defaultView || !untracked(layout) || untracked(whole)) return;
+-            cancelPainted ??= oncePainted(defaultView, () =>
+-                screenAlone.set(false)
+-            );
+         },
+     });
+ 
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+index 9fa6306f..8598755f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts
+@@ -185,21 +185,6 @@ export function gridRowAt(tops: readonly number[], y: number): number {
+     return low;
+ }
+ 
+-/** The rows on screen, even in part: all of them without a height to fill. */
+-export function screenGridRows(
+-    tops: readonly number[],
+-    y: number,
+-    viewportHeight: number
+-): NearRows {
+-    const rows = Math.max(0, tops.length - 1);
+-    if (!rows || !Number.isFinite(viewportHeight))
+-        return { start: 0, end: rows };
+-    return {
+-        start: gridRowAt(tops, y),
+-        end: gridRowAt(tops, y + viewportHeight) + 1,
+-    };
+-}
+-
+ /**
+  * The rows on screen, and a screen more on each side. By `touch`, more below
+  * and less above ({@link GRID_TOUCH_AHEAD_PX}).
+@@ -327,46 +312,6 @@ export function readGridRows(
+     };
+ }
+ 
+-/**
+- * 5-FILMS-RETOUR-GRILLE-DEJA-CONNUE-F3 (Hugo, 25 Dec 2026: what takes more
+- * than 80 ms, as short as it can be). A page made anew drew one card and had
+- * the browser lay the whole page out for it, only to learn its columns, then
+- * lay it out again with the rows: 7 to 18 ms of every way back to Films. The
+- * layout the last page had is taken instead, and read again once the rows are
+- * drawn: a wrong one costs one more draw, as a window made wider does.
+- */
+-export class LastGridLayout {
+-    private last: {
+-        readonly drawnFor: string;
+-        readonly layout: GridRowsLayout;
+-    } | null = null;
+-
+-    keep(host: HTMLElement, layout: GridRowsLayout): void {
+-        this.last = { drawnFor: this.of(host), layout };
+-    }
+-
+-    /** Null in another window size, cover size or look than the last one. */
+-    take(host: HTMLElement): GridRowsLayout | null {
+-        return this.last?.drawnFor === this.of(host) ? this.last.layout : null;
+-    }
+-
+-    /**
+-     * What the columns come from, read without laying the page out. A grid out
+-     * of reach (inert) is no page: its box has its own width.
+-     */
+-    private of({ ownerDocument, classList, inert }: HTMLElement): string {
+-        const view = ownerDocument.defaultView;
+-        return [
+-            view?.outerWidth,
+-            view?.outerHeight,
+-            view?.devicePixelRatio,
+-            ownerDocument.documentElement.dataset['coverSize'],
+-            inert,
+-            ...LOOK_CLASSES.filter((name) => classList.contains(name)),
+-        ].join('|');
+-    }
+-}
+-
+ export function sameGridRowsLayout(
+     a: GridRowsLayout | null,
+     b: GridRowsLayout | null
+diff --git a/libs/portal/xtream/feature/src/index.ts b/libs/portal/xtream/feature/src/index.ts
+index a8f0ae19..90f89153 100644
+--- a/libs/portal/xtream/feature/src/index.ts
++++ b/libs/portal/xtream/feature/src/index.ts
+@@ -4,7 +4,6 @@ export * from './lib/category-management-dialog/category-management-dialog.compo
+ export * from './lib/live-stream-layout/live-stream-layout.component';
+ export {
+     barPageLoaders,
+-    drawGridAhead,
+     keepNewTitlesReady,
+     loadBarPages,
+ } from './lib/load-bar-pages';
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 24c3fe38..0e702d62 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -76,20 +76,6 @@ export async function loadBarPages(
+     }
+ }
+ 
+-/**
+- * Then the grid of Films, Series and Direct, drawn once at rest
+- * (`grid-rehearsal.ts`). Never on the TV, whose rows are its own.
+- */
+-export async function drawGridAhead(injector: Injector): Promise<void> {
+-    if (document.documentElement.classList.contains('tv-shell')) return;
+-    try {
+-        const { rehearseGrid } = await import('./grid-rehearsal');
+-        await rehearseGrid(injector, nextIdle);
+-    } catch {
+-        // The click draws it as before.
+-    }
+-}
+-
+ /** « Nouveautés » opens on titles read ahead, the pages' code once there. */
+ export function keepNewTitlesReady(injector: Injector): void {
+     injector.get(NewTitlesKept).follow(nextIdle);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+index 7bc18692..883a9bee 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+@@ -137,23 +137,18 @@ describe('warmPlayerChunk', () => {
+     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+     // de l'application est réduit »): Films, the Settings and the Downloads
+     // read their code from the disk once clicked.
+-    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), and
+-    // the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
++    // Then the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
+         const events = new Subject<unknown>();
+         const scheduled: Array<() => void> = [];
+         const config = [{ path: 'workspace' }];
+         const loaders = [async () => class {}];
+         let loaded: () => void = () => undefined;
+-        let drawn: () => void = () => undefined;
+         const xtream = {
+             barPageLoaders: jest.fn(() => loaders),
+             loadBarPages: jest.fn(
+                 () => new Promise<void>((done) => (loaded = done))
+             ),
+-            drawGridAhead: jest.fn(
+-                (_: Injector) => new Promise<void>((done) => (drawn = done))
+-            ),
+             keepNewTitlesReady: jest.fn(),
+         };
+         const injector = {} as Injector;
+@@ -173,14 +168,9 @@ describe('warmPlayerChunk', () => {
+         await new Promise((resolve) => setTimeout(resolve, 0));
+         expect(xtream.barPageLoaders).toHaveBeenCalledWith(config);
+         expect(xtream.loadBarPages).toHaveBeenCalledWith(loaders);
+-        expect(xtream.drawGridAhead).not.toHaveBeenCalled();
+-
+-        loaded();
+-        await new Promise((resolve) => setTimeout(resolve, 0));
+-        expect(xtream.drawGridAhead.mock.calls).toEqual([[injector]]);
+         expect(xtream.keepNewTitlesReady).not.toHaveBeenCalled();
+ 
+-        drawn();
++        loaded();
+         await new Promise((resolve) => setTimeout(resolve, 0));
+         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
+         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index f591ffd7..16f093d0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -73,8 +73,8 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
+ /**
+  * Then the code of the bar's other pages, which the first click on each read
+  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
+- * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
+- * and the titles of « Nouveautés » (`keepNewTitlesReady`).
++ * then, takes them one by one. Then the titles of « Nouveautés »
++ * (`keepNewTitlesReady`).
+  */
+ export function warmBarPages(
+     router: Pick<Router, 'config' | 'events' | 'navigated'>,
+@@ -82,23 +82,15 @@ export function warmBarPages(
+     feature: () => Promise<
+         Pick<
+             XtreamFeature,
+-            | 'barPageLoaders'
+-            | 'drawGridAhead'
+-            | 'keepNewTitlesReady'
+-            | 'loadBarPages'
++            'barPageLoaders' | 'keepNewTitlesReady' | 'loadBarPages'
+         >
+     > = () => import('@iptvnator/portal/xtream/feature'),
+     schedule?: (run: () => void) => void
+ ): void {
+     const load = async () => {
+-        const {
+-            barPageLoaders,
+-            drawGridAhead,
+-            keepNewTitlesReady,
+-            loadBarPages,
+-        } = await feature();
++        const { barPageLoaders, keepNewTitlesReady, loadBarPages } =
++            await feature();
+         await loadBarPages(barPageLoaders(router.config));
+-        await drawGridAhead(injector);
+         keepNewTitlesReady(injector);
+     };
+     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).

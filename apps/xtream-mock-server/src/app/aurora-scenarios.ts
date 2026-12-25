@@ -253,9 +253,9 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
     'longue:longue': {
         name: 'long-channel-list',
         description:
-            'One channel category of 60, each looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR)',
+            'Two channel categories of 60, each channel looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR), the other category chosen (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU)',
         seed: 6060,
-        categoryCount: { live: 1, vod: 1, series: 1 },
+        categoryCount: { live: 2, vod: 1, series: 1 },
         itemsPerCategory: 60,
         seasonsPerSeries: 1,
         episodesPerSeason: 1,

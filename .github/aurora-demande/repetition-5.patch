@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 5807748e..7203097d 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -88,7 +88,7 @@ export async function rehearseGrid(
+         },
+         () => grid?.setInput('items', madeUpTitles(0)),
+         // Other titles in the cards already there, as a new list or a sort.
+-        () => grid?.setInput('items', madeUpTitles(TITLES)),
++        () => grid?.setInput('items', madeUpTitles(0)),
+     ];
+     try {
+         for (const step of steps) {

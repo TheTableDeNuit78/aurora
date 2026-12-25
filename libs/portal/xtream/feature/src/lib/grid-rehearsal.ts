@@ -100,6 +100,12 @@ export async function rehearseGrid(
     } catch {
         // Nobody waits for it.
     }
-    grid?.destroy();
+    // Out of the page, never destroyed: a grid's styles leave with the last
+    // one, and the click would read them again.
     box.remove();
+    if (!grid) return;
+    grid.setInput('nearRows', false);
+    grid.setInput('items', madeUpTitles(0).slice(0, 1));
+    app.tick();
+    app.detachView(grid.hostView);
 }

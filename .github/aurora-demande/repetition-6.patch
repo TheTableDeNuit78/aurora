@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 5807748e..08f6b85f 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -102,7 +102,6 @@ export async function rehearseGrid(
+     }
+     // Out of the page, never destroyed: a grid's styles leave with the last
+     // one, and the click would read them again.
+-    box.remove();
+     if (!grid) return;
+     grid.setInput('nearRows', false);
+     grid.setInput('items', madeUpTitles(0).slice(0, 1));

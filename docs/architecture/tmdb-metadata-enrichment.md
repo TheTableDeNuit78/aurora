@@ -456,11 +456,17 @@ An Xtream show's sheet asks its pages side by side, not one after the other.
 While the search runs, `TmdbMetadataClient` already asks the page of the number
 the title's card has (`cardTitle:` row, `askCardMatchAhead`), a film's too; the
 search alone decides what the sheet shows, and two askers of one page share one
-answer. As soon as a show's number is known (that card's, the search's or the
-user's choice, never the provider's own), `onShowMatched` has the season its
+answer. As soon as a show's number is known (that card's, its provider's, the
+search's or the user's choice), `onShowMatched` has the season its
 sheet opens on asked too (`TmdbSeasonClient.askAhead`); the next `getSeason`
 takes that answer once, and asks again if it had failed. A season's missing text
 is still filled by `getSeason`, once the show's original language is known.
+
+The number an Xtream show's own sheet gives (`info.tmdb`, `providerShowId`) has
+its page asked beside the search too. That page is shown without waiting for the
+search when it bears the very name and the very year asked (`isShowAsked`), and
+it then always wins, whichever answered first; any doubt (another name, a year
+apart, no year, a dead number) leaves the search alone to decide.
 
 That season is the season container's own choice, not the provider's first: both
 read `season-auto-select.util.ts` (`@iptvnator/portal/shared/util`), the sheet

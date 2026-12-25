@@ -86,6 +86,32 @@ describe('ElectronStreamHeadersService', () => {
         expect(setUserAgent).not.toHaveBeenCalled();
     });
 
+    // 5-DIRECT-F5: a channel waited for an answer nothing depended on.
+    it('waits for nothing between two playbacks without a header', async () => {
+        const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+        // What the slot holds is not known before the first one.
+        await expect(service.apply(plain, PLAYER)).resolves.toBe(true);
+        expect(service.apply(plain, OTHER_PLAYER)).toBeNull();
+        // Told all the same: the slot has other owners (M3U).
+        expect(setUserAgent).toHaveBeenCalledTimes(2);
+
+        // The headers of the one before could still be there.
+        expect(service.apply(GATED_PLAYBACK, PLAYER)).not.toBeNull();
+        service.clear(PLAYER);
+        expect(service.apply(plain, OTHER_PLAYER)).not.toBeNull();
+        expect(service.apply(plain, PLAYER)).toBeNull();
+    });
+
+    it.each(['User-Agent', 'Referer', 'Origin', 'Cookie', 'Authorization'])(
+        'waits for its %s alone',
+        (name) => {
+            const plain = { streamUrl: STREAM_URL, title: 'Plain Channel' };
+            void service.apply(plain, PLAYER);
+            const gated = { ...plain, headers: { [name]: 'one' } };
+            expect(service.apply(gated, PLAYER)).not.toBeNull();
+        }
+    );
+
     it('extracts the full header set and scopes it to the stream URL', async () => {
         await expect(service.apply(GATED_PLAYBACK, PLAYER)).resolves.toBe(true);
 

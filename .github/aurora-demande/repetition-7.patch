@@ -1,0 +1,10 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 5807748e..704c4918 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -107,5 +107,4 @@ export async function rehearseGrid(
+     grid.setInput('nearRows', false);
+     grid.setInput('items', madeUpTitles(0).slice(0, 1));
+     app.tick();
+-    app.detachView(grid.hostView);
+ }

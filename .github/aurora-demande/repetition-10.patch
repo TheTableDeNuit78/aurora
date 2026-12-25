@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 24c3fe38..e35341cb 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -81,7 +81,7 @@ export async function loadBarPages(
+  * (`grid-rehearsal.ts`). Never on the TV, whose rows are its own.
+  */
+ export async function drawGridAhead(injector: Injector): Promise<void> {
+-    if (document.documentElement.classList.contains('tv-shell')) return;
++    
+     try {
+         const { rehearseGrid } = await import('./grid-rehearsal');
+         await rehearseGrid(injector, nextIdle);

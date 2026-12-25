@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 5807748e..e10e2ecd 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -65,7 +65,7 @@ export async function rehearseGrid(
+     const page = injector.get(DOCUMENT);
+     const environmentInjector = injector.get(EnvironmentInjector);
+     // Not an `app-grid-list`: whoever looks for the page's grid finds it only.
+-    const box = page.createElement('div');
++    const box = page.createElement('app-grid-list');
+     box.style.cssText = BOX;
+     box.inert = true;
+     box.setAttribute('aria-hidden', 'true');

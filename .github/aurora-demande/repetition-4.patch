@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 5807748e..58d549ce 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -39,7 +39,7 @@ function madeUpTitles(from: number): GridListItem[] {
+             id,
+             xtream_id: id,
+             title: `FR - Aurora ${from + at} 4K (2026)`,
+-            poster_url: NO_PICTURE,
++            poster_url: 'https://example.com/' + id + '.jpg',
+             rating: '7.5',
+             ...kinds[at % kinds.length],
+         };

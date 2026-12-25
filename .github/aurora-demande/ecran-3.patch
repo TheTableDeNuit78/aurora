@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+index d02770c3..9f0f5f5f 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
+@@ -429,7 +429,7 @@ export function createGridRows<T extends object>(
+             }
+             measure();
+             const { defaultView } = page;
+-            if (!defaultView || !untracked(layout) || untracked(whole)) return;
++            if (!defaultView || !untracked(layout) || !untracked(whole)) return;
+             cancelPainted ??= oncePainted(defaultView, () =>
+                 screenAlone.set(false)
+             );

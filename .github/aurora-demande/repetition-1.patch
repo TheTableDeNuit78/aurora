@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+index 5807748e..623df807 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.ts
+@@ -23,7 +23,7 @@ const TITLES = 40;
+  * the real page must never read these.
+  */
+ const BOX =
+-    'position:fixed;top:0;left:0;width:613.7px;height:480px;overflow:auto;visibility:hidden;contain:strict;pointer-events:none;z-index:-1';
++    'position:fixed;top:0;left:0;width:613.7px;height:480px;overflow:auto;contain:strict;pointer-events:none;z-index:-1';
+ 
+ /** Made-up titles, one of each kind of card: new, seen, started. */
+ function madeUpTitles(from: number): GridListItem[] {

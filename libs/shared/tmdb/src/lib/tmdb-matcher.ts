@@ -293,6 +293,35 @@ export function detailsMatchProviderTitle(
 }
 
 /**
+ * Is this page surely the show asked, its number coming from the provider?
+ * Its very name AND its very year: the search's own strongest evidence
+ * (`YEAR_TIER_EXACT`). A year apart, or none, is the search's to judge:
+ * a remake bears the same name.
+ */
+export function isShowAsked(
+    details: {
+        title?: string;
+        original_title?: string;
+        name?: string;
+        original_name?: string;
+        first_air_date?: string;
+    },
+    query: {
+        title?: string | null;
+        originalTitle?: string | null;
+        year?: number | null;
+    }
+): boolean {
+    const year = query.year ?? releaseTagYear(query.title);
+    return (
+        year !== null &&
+        extractYear(details.first_air_date) === year &&
+        buildSearchTitleVariants(query.title, query.originalTitle).length > 0 &&
+        detailsMatchProviderTitle(details, query)
+    );
+}
+
+/**
  * S2-17-ligature: « coeur » and « cœur » are one word — the provider writes
  * one, TMDB the other (« FR - Vise le coeur » / « Vise le cœur », 10 cards of
  * the real catalogue whose right answer TMDB did return), and NFD does not
