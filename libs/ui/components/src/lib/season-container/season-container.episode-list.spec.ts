@@ -608,7 +608,7 @@ describe('SeasonContainerComponent episode list', () => {
             fixture.detectChanges();
         }
 
-        it('builds those the window shows, the room of the others kept, and the others once the first image is drawn', () => {
+        it('builds those the window shows, the room of the others kept, and the others twelve an image once the first is drawn', () => {
             roomAt(window.innerHeight);
             open();
             const first = rows();
@@ -617,6 +617,10 @@ describe('SeasonContainerComponent episode list', () => {
 
             runFrame();
             expect(rows()).toHaveLength(SHOWN);
+
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 12);
+            expect(room()).toBe('808px');
 
             drawFirstImage();
             const all = rows();
@@ -628,14 +632,21 @@ describe('SeasonContainerComponent episode list', () => {
             expect(room()).toBeUndefined();
         });
 
-        it('builds them all within the first image where the window shows the place of one', () => {
-            roomAt(window.innerHeight - 1);
+        it('builds within the image under way those whose place the window shows, then the others', () => {
+            // Two rows and a bit of a third.
+            roomAt(window.innerHeight - 2 * EPISODE_ROW_STEP - 1);
             open();
             expect(rows()).toHaveLength(SHOWN);
 
-            runFrame();
-            expect(rows()).toHaveLength(24);
-            expect(room()).toBeUndefined();
+            // Not left to a render that would come after the image.
+            frames.splice(0).forEach((frame) => frame(0));
+            expect(rows()).toHaveLength(SHOWN + 3);
+            expect(room()).toBe('1717px');
+
+            roomAt(window.innerHeight);
+            fixture.detectChanges();
+            drawFirstImage();
+            expect(rows()).toHaveLength(SHOWN + 3 + 12);
         });
 
         it('builds a season two rows longer than the window at once', () => {
@@ -662,8 +673,7 @@ describe('SeasonContainerComponent episode list', () => {
             runFrame();
             expect(rows()).toHaveLength(SHOWN);
             drawFirstImage();
-            expect(rows()).toHaveLength(24);
-            expect(room()).toBeUndefined();
+            expect(rows()).toHaveLength(SHOWN + 12);
         });
 
         it('builds every waiting row within the first image where the window shows the place of one', () => {
@@ -677,7 +687,7 @@ describe('SeasonContainerComponent episode list', () => {
         });
 
         it.each(['scroll', 'resize'])(
-            'builds every waiting row at a %s, then the rows that replace them all at once',
+            'builds every waiting row at a %s, and the rows that replace them as at an opening',
             (move) => {
                 roomAt(window.innerHeight);
                 wait(true);
@@ -688,25 +698,46 @@ describe('SeasonContainerComponent episode list', () => {
                 (move === 'scroll' ? host() : window).dispatchEvent(
                     new Event(move)
                 );
-                fixture.detectChanges();
                 expect(waitingRows()).toHaveLength(24);
                 expect(room()).toBeUndefined();
 
                 wait(false);
                 fixture.detectChanges();
-                expect(rows()).toHaveLength(24);
+                expect(rows()).toHaveLength(SHOWN);
+                expect(room()).toBe('2020px');
             }
         );
 
-        it('builds a season chosen later all at once', () => {
+        it('starts a season chosen later with as many rows as the one before it had', () => {
             roomAt(window.innerHeight);
-            setRequiredInputs({ '1': season(24), '2': season(30, 201) });
+            setRequiredInputs({
+                '1': season(24),
+                '2': season(60, 201),
+                '3': season(SHOWN, 301),
+            });
             fixture.detectChanges();
             drawFirstImage();
+            drawFirstImage();
+            const before = rows();
+            expect(before).toHaveLength(24);
 
             component.selectSeason('2');
             fixture.detectChanges();
-            expect(rows()).toHaveLength(30);
+            // The same elements, with the other season's episodes.
+            const after = rows();
+            expect(after).toHaveLength(24);
+            expect(after.every((row, at) => row === before[at])).toBe(true);
+            expect(after[0].dataset['episodeId']).toBe('201');
+            expect(room()).toBe('3636px');
+            drawFirstImage();
+            expect(rows()).toHaveLength(24 + 12);
+
+            component.selectSeason('3');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(SHOWN);
+            component.selectSeason('2');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(SHOWN);
         });
 
         it('builds the grid whole', () => {
@@ -714,6 +745,11 @@ describe('SeasonContainerComponent episode list', () => {
             open();
             expect(rows()).toHaveLength(24);
             expect(room()).toBeUndefined();
+
+            // Back to the list, those already there stay.
+            component.setViewMode('list');
+            fixture.detectChanges();
+            expect(rows()).toHaveLength(24);
         });
 
         it('builds the list whole on a phone held upright, whose rows have another height', () => {
