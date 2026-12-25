@@ -87,7 +87,7 @@ interface Base {
     close(): void;
 }
 
-export const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** What GitHub shows on the run's page: the only way back for a number. */
 export function announce(title: string, text: string): void {
@@ -177,7 +177,7 @@ function builtFolders(backend: boolean): Record<string, string> {
 }
 
 /** The page in production; the backend as every other test builds it. */
-export function buildApp(backend: boolean): void {
+function buildApp(backend: boolean): void {
     for (const target of [
         'web:build:production',
         ...(backend
@@ -213,7 +213,7 @@ function goBack(before: Before): () => void {
 }
 
 /** Windows may still hold a file of the app that has just closed. */
-export async function move(from: string, to: string): Promise<void> {
+async function move(from: string, to: string): Promise<void> {
     for (let attempt = 1; ; attempt++) {
         try {
             renameSync(from, to);
@@ -225,7 +225,7 @@ export async function move(from: string, to: string): Promise<void> {
     }
 }
 
-export function filesOf(folder: string): Map<string, string> {
+function filesOf(folder: string): Map<string, string> {
     return new Map(
         readdirSync(folder, { recursive: true, withFileTypes: true })
             .filter((entry) => entry.isFile())
@@ -455,14 +455,23 @@ export async function compareGestures(
     const suite = (
         require(join(PROBE, 'ab-suites.cjs')) as Record<string, Suite>
     )[name];
-    const { jouer } = require(join(PROBE, 'measure-gestes.cjs')) as {
-        jouer: (
-            page: Page,
-            steps: unknown[],
-            said: Step[],
-            output: string,
-            profile: string
-        ) => Promise<void>;
+    // One app, three probes: B today's, C the light one, D none (sonde-forcee/ETAT.md).
+    const probe = (file: string) =>
+        (
+            require(join(PROBE, file)) as {
+                jouer: (
+                    page: Page,
+                    steps: unknown[],
+                    said: Step[],
+                    output: string,
+                    profile: string
+                ) => Promise<void>;
+            }
+        ).jouer;
+    const play: Record<Tree, ReturnType<typeof probe>> = {
+        B: probe('measure-gestes.cjs'),
+        C: probe('measure-gestes-legere.cjs'),
+        D: probe('measure-gestes-aucune.cjs'),
     };
     const gestures = suite.etapes.flatMap(({ geste }) => geste ?? []);
     const built = builtFolders(before.backend);
@@ -523,15 +532,9 @@ export async function compareGestures(
                 cpSync(folder, join(TREES, tree, part), {
                     recursive: true,
                 });
-        const comeBack = goBack(before);
-        try {
-            buildApp(before.backend);
-        } finally {
-            comeBack();
-        }
         await place('B', false);
         const changed = differences('B', 'C');
-        if (!changed) throw new Error('B and C are the same build');
+        if (changed) throw new Error('B is not C');
         if (differences('D', 'C')) throw new Error('D is not C');
         // The page as the exe carries it: the functions of its lists named
         // first (electron-before-pack.cjs). Without it, a gain that only
@@ -571,7 +574,7 @@ export async function compareGestures(
                 const steps: Step[] = [];
                 try {
                     await open(tree, template(tree), (page) =>
-                        jouer(
+                        play[tree](
                             page,
                             suite.etapes,
                             steps,
