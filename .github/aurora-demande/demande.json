@@ -1,11 +1,11 @@
 {
- "source": "ff93563d1d7c3698604ba6f412672e3abf79eb43",
+ "source": "c8e20f6dfd4e62360a25bef67d07425f0587fc50",
  "lots": [
   "commit",
   "tonight-on-favorites.model.spec.ts",
   "ab.json"
  ],
- "base": "7ae722f4930433e8de383c7c6deb57bde5ab2578",
+ "base": "4de38eb6d1d5f5718ef6d9fb226290b0d8b4d4eb",
  "copie": null,
  "verts": [
   {
@@ -31,6 +31,24 @@
    "telephone": false,
    "machine": 3,
    "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil0-colonne-profil-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/ab-profil-colonne-profil-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 5,
+   "images": [
+    "ab-panne.png"
+   ]
   }
  ],
  "fausses": [],

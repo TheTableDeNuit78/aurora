@@ -37,12 +37,16 @@ export function gridTitleAtTop(
  * back at rest. The others are measured once it is let go.
  *
  * Narrower cards are less tall: the rows above would take the title at the top
- * away. It is noted before the first pixel, and held.
+ * away. It is noted before the first pixel, and held where it is on the
+ * screen. The line is noted with it, not read again: a header whose toolbar
+ * wraps grows a row meanwhile, and tells it at rest (`catalog-header-line.ts`).
  */
 export class GridColumnDrag {
     /** From the first pixel to the measure that follows the last. */
     on = false;
     title: GridTitleAtTop | null = null;
+    /** The line it was noted from, from the list's top. */
+    line = 0;
     /** Where the list was put for it: anywhere else, a hand scrolled. */
     private putAt = 0;
 
@@ -53,9 +57,14 @@ export class GridColumnDrag {
         private readonly cells: () => readonly { readonly at: number }[]
     ) {}
 
-    take(title: GridTitleAtTop | null): void {
+    take(
+        layout: GridRowsLayout,
+        tops: readonly number[],
+        scrollTop: number
+    ): void {
         this.on = true;
-        this.title = title;
+        this.title = gridTitleAtTop(layout, tops, scrollTop);
+        this.line = layout.line;
         this.put();
     }
 
@@ -77,9 +86,9 @@ export class GridColumnDrag {
             return false;
         }
         const box = boxAt(this.cells().findIndex((c) => c.at === title?.place));
-        const line = gridTopLine(host);
-        if (title && box && line !== null) {
-            const off = box.top + Math.min(title.above, box.height - 1) - line;
+        if (title && box) {
+            const hidden = Math.min(title.above, box.height - 1);
+            const off = box.top + hidden - this.hostTop() - this.line;
             if (Math.abs(off) >= 0.5) host.scrollTop += off;
         }
         this.put();
@@ -103,14 +112,18 @@ export class GridColumnDrag {
         this.put();
         const card = gridTopTitleCard(host, grid);
         const cell = card && this.cells()[gridCards(grid).indexOf(card)];
-        const line = gridTopLine(host);
-        this.title =
-            cell && line !== null
-                ? {
-                      place: cell.at,
-                      above: line - card.getBoundingClientRect().top,
-                  }
-                : null;
+        const line = gridTopLine(host) ?? 0;
+        this.line = line - this.hostTop();
+        this.title = cell
+            ? {
+                  place: cell.at,
+                  above: line - card.getBoundingClientRect().top,
+              }
+            : null;
+    }
+
+    private hostTop(): number {
+        return this.host.getBoundingClientRect().top + this.host.clientTop;
     }
 
     private columns(cards: Parameters<typeof countColumns>[1]): number {

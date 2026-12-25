@@ -36,6 +36,8 @@ const layout = {
     width: 600,
     /** Narrower, the pictures are less tall: each row of cards is, by that. */
     shorter: 0,
+    /** The line the cards scroll under: the header grows a row, narrower. */
+    line: LINE,
     hidden: false,
     cuts: false,
 };
@@ -140,7 +142,7 @@ describe('GridListComponent, the rows near the screen', () => {
     /** The first title of the row at the top of the screen. */
     const atTop = () =>
         places().find(
-            (place) => card(place).getBoundingClientRect().bottom > LINE
+            (place) => card(place).getBoundingClientRect().bottom > layout.line
         ) as number;
     /** The same within the grid, wherever the page is scrolled. */
     const topIn = (place: number) => topOf(place) - OFFSET + host.scrollTop;
@@ -258,6 +260,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.columns = 4;
         layout.width = 600;
         layout.shorter = 0;
+        layout.line = LINE;
         layout.hidden = false;
         layout.cuts = false;
         laidOut = [];
@@ -269,7 +272,7 @@ describe('GridListComponent, the rows near the screen', () => {
             if (element.tagName === 'APP-GRID-LIST' || element === host) {
                 return {
                     overflowY: 'auto',
-                    scrollPaddingTop: `${LINE}px`,
+                    scrollPaddingTop: `${layout.line}px`,
                 } as CSSStyleDeclaration;
             }
             if (element.classList?.contains('grid-list__grid')) {
@@ -744,6 +747,12 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(laidOut).toEqual([]);
         expect(cards()).toEqual(near);
 
+        // The header grows a row, and the line goes down with it, told in the
+        // middle of the drag: the title stays where it is on the screen.
+        layout.line = LINE + 18;
+        await pixel(579.5, 5.125);
+        expect(topOf(160)).toBe(LINE - 40);
+
         // Fewer cards a row: the rows not drawn are elsewhere, once.
         layout.columns = 3;
         await pixel(579, 5.25);
@@ -763,6 +772,8 @@ describe('GridListComponent, the rows near the screen', () => {
         const left = atTop();
         expect(left).toBeGreaterThan(162);
         const from = topOf(left);
+        // The header a row less again.
+        layout.line = LINE;
         await pixel(570, 7.5);
         expect(topOf(left)).toBe(from);
         expect(laidOut).toEqual([]);
@@ -777,7 +788,8 @@ describe('GridListComponent, the rows near the screen', () => {
         await render();
         expect(topOf(left)).toBe(from);
 
-        // A click on the handle moves nothing.
+        // A click on the handle moves nothing, the line told since or not.
+        layout.line = LINE + 18;
         const put = host.scrollTop;
         const still = cards();
         active.set(true);

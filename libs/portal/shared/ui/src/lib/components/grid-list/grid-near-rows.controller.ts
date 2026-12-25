@@ -228,9 +228,10 @@ export function createGridRows<T extends object>(
     /**
      * The first title of a row, drawn with its top `above` px over the line.
      * Drawn again while its rows teach a height: the page has to stand on
-     * the very spacers the offset is counted with.
+     * the very spacers the offset is counted with. `line`: another one than
+     * the line now, the one the title was noted from.
      */
-    const bring = (place: number, above: number): void => {
+    const bring = (place: number, above: number, line?: number): void => {
         const target = () => {
             const now = layout();
             if (!now) return null;
@@ -238,7 +239,7 @@ export function createGridRows<T extends object>(
             const row = Math.floor(place / now.columns);
             const tall = all[row + 1] - all[row] - now.gap;
             const hidden = Math.min(above, Math.max(0, tall - 1));
-            return now.gridOffset + all[row] + hidden - now.line;
+            return now.gridOffset + all[row] + hidden - (line ?? now.line);
         };
         for (let pass = 0; pass < MAX_DRAWS; pass++) {
             const top = target();
@@ -281,7 +282,7 @@ export function createGridRows<T extends object>(
     const isDragged = (before: GridRowsLayout | null): boolean => {
         if (!before || guessed || !dragged()) return false;
         if (!drag.on) {
-            drag.take(gridTitleAtTop(before, tops(), scrollTop()));
+            drag.take(before, tops(), scrollTop());
             held?.clear();
             joined.update((count) => count + 1);
             if (!sameGridRows(drawn.window, range())) draw();
@@ -328,7 +329,11 @@ export function createGridRows<T extends object>(
                 : gridTitleAtTop(before, tops(), scrollTop());
             layout.set(seen);
             if (title && title.place < items().length) {
-                bring(title.place, title.above);
+                bring(
+                    title.place,
+                    title.above,
+                    wasDragged ? drag.line : undefined
+                );
             } else {
                 scrollTop.set(host.scrollTop);
                 draw();

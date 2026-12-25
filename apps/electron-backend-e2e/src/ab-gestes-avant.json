@@ -1,6 +1,6 @@
 {
- "avant": "1ee220b36da7687c8a11ede985c444e7377267a6",
- "apres": "7ae722f4930433e8de383c7c6deb57bde5ab2578",
+ "avant": "93d6cb5f1cb25e44acf4f9ac2329eded3f895554",
+ "apres": "4de38eb6d1d5f5718ef6d9fb226290b0d8b4d4eb",
  "backend": false,
  "files": {
   "libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts": null,

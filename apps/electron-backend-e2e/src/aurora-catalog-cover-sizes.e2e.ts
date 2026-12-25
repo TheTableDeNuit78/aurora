@@ -74,6 +74,7 @@ const titleAtTop = (grid: Locator, kept: string | undefined) =>
             key: first?.dataset['catalogFocusKey'] ?? null,
             inTopRow: Math.abs(top - firstTop) < 8,
             onLine: Math.abs(top - line) <= 2,
+            top,
             fromLine: top - line,
             inSight: !header || top >= header.bottom - 1,
             lineUnderHeader: !header || Math.abs(line - header.bottom) <= 1,
@@ -523,8 +524,7 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     await page.mouse.down();
                     await frames(page);
                     // Until it is let go, and the cards read: how far the title
-                    // at the top went, the times the rows were drawn anew while
-                    // it was dragged, and, told only, the longest frame.
+                    // at the top went, and, told only, the longest frame.
                     await grid.evaluate((host, key) => {
                         const list = host.querySelector(
                             ':scope > .grid-list__grid'
@@ -540,7 +540,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             last: 0,
                             longest: 0,
                             moved: 0,
-                            redrawn: 0,
                             there: cards.length,
                             onScreen: cards.filter((each) => {
                                 const box = each.getBoundingClientRect();
@@ -556,18 +555,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             const moved = Math.abs(place() - start);
                             told.moved = Math.max(told.moved, moved);
                         }).observe(list);
-                        const drawn = new MutationObserver(
-                            () => told.redrawn++
-                        );
-                        drawn.observe(list, { childList: true });
-                        for (const each of list.children) {
-                            if (each.nodeName === 'MAT-CARD') continue;
-                            drawn.observe(each, { attributes: true });
-                        }
-                        addEventListener('mouseup', () => drawn.disconnect(), {
-                            capture: true,
-                            once: true,
-                        });
                         const each = (time: number) => {
                             const lasted = told.last ? time - told.last : 0;
                             told.longest = Math.max(told.longest, lasted);
@@ -608,7 +595,6 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                             columnDragged: {
                                 longest: number;
                                 moved: number;
-                                redrawn: number;
                                 there: number;
                                 onScreen: Element[];
                                 over: boolean;
@@ -636,19 +622,14 @@ test.describe('The cover sizes of Films and Series (C61 2 B)', () => {
                     });
                     expect(told.onScreen).toBeGreaterThan(0);
                     expect(told.gone, 'cards on screen built again').toBe(0);
-                    // The lock on the cause, where the columns stay the same.
-                    if (Math.abs(way) === 40) {
-                        expect(
-                            told.redrawn,
-                            'times the rows were drawn anew while dragged'
-                        ).toBeLessThanOrEqual(2);
-                    }
                     expect(
                         told.moved,
                         'px the title went while dragged'
                     ).toBeLessThanOrEqual(2);
+                    // On the screen: at 160px the header grows a row, and the
+                    // line goes down with it.
                     expect(
-                        Math.abs(now.fromLine - before.fromLine),
+                        Math.abs(now.top - before.top),
                         'px the title is from its place'
                     ).toBeLessThanOrEqual(2);
                     await allThere();

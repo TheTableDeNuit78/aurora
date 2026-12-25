@@ -384,7 +384,7 @@ function gesteDansLaPage({
                         ecran: geste,
                         contenu: pire,
                         apresImage: pire,
-                        complet: null,
+                        complet: Math.round(images.reduce((x, y) => x + y, 0)),
                         changements: images.length,
                         mediane: Math.round(triees[PAS]),
                         apresLacher: Math.round(apres),
