@@ -47,6 +47,7 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         knownToPlay,
         restoreElectron,
         startOf,
+        streamFailover,
         xtreamStore,
     } = setupLiveStreamLayoutNativeFixture();
 
@@ -276,6 +277,47 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(component.activePlayback()?.streamUrl).toBe(urlOf(hd.xtream_id));
         expect(xtreamStore.setSelectedCategory.mock.calls).toEqual([[1]]);
 
+        // DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE (25 Dec 2026): from
+        // « Tout », its tile, which says the HD since, is clicked again. The
+        // category of its line opens, stopped then playing, not the HD's.
+        const uhd = { ...hd, xtream_id: 221, name: 'FR - FRANCE 2 UHD' };
+        const kept = () =>
+            localStorage.getItem('aurora-live-versions')?.includes('2 hd');
+        xtreamStore.liveLines.mockReturnValue(
+            eachRowItsLine({
+                oneLine: signal(true),
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === hd && kept() ? fhd : row) as T,
+            })
+        );
+        const opened = (act: () => void) => {
+            xtreamStore.setSelectedCategory.mockClear();
+            act();
+            return xtreamStore.setSelectedCategory.mock.calls;
+        };
+        knownToPlay(hd.xtream_id);
+        browsed.set([]);
+        xtreamStore.selectedCategoryId.set(null);
+        component['stopInlinePlayback']();
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[1]]);
+        const playing = component.activePlayback();
+        expect(playing?.streamUrl).toBe(urlOf(hd.xtream_id));
+        xtreamStore.selectedItem.set(hd);
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[1]]);
+        expect(component.activePlayback()).toBe(playing);
+        // Its own category, open: it stays.
+        xtreamStore.selectedCategoryId.set(2);
+        expect(opened(() => component.onLiveRootItemClick(hd))).toEqual([[2]]);
+        // Another version picked on that tile: still the category of its line.
+        xtreamStore.selectedCategoryId.set(null);
+        expect(
+            opened(() => component.chooseLiveVersion({ line: hd, row: uhd }))
+        ).toEqual([[1]]);
+        expect(component.activePlayback()?.streamUrl).toBe(
+            urlOf(uhd.xtream_id)
+        );
+        xtreamStore.selectedCategoryId.set(1);
+
         // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
         // found, the version picked in its line, not in the category.
         xtreamStore.selectedItem.set(hd);
@@ -317,18 +359,25 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         expect(startOf(belgian.xtream_id)).toBeNull();
     });
 
-    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8.
-    it('hands it to none once Aurora paused what plays: it would speak behind a locked PC', async () => {
+    // 3R-DIRECT-EN-PAUSE-REPART-SEUL-F8: it would speak behind a locked PC.
+    // DEFAUT-VERSION-PART-COMPTE-PLEIN (25 Dec 2026): somebody else has the
+    // account's place, and another version, or address, would cut them.
+    it.each([
+        ['pausedByAurora', 'network-error'],
+        ['accountFull', 'network-error'],
+        ['accountFull', 'unsupported-codec'],
+    ] as const)('hands it to none under %s (%s)', async (says, code) => {
         const { fixture, component } = open([belgian, france2Hd]);
         component.playLive(belgian, true);
         fixture.detectChanges();
         const player = component['inlinePlayer']();
         if (!player) throw new Error('No player on screen.');
-        jest.spyOn(player, 'pausedByAurora').mockReturnValue(true);
+        jest.spyOn(player, says).mockReturnValue(true);
 
-        component.onInlinePlaybackFailed('network-error');
+        component.onInlinePlaybackFailed(code);
         await settle();
 
+        expect(streamFailover.moveOn).not.toHaveBeenCalled();
         expect(component.activePlayback()?.streamUrl).toBe(
             urlOf(belgian.xtream_id)
         );

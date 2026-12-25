@@ -1001,12 +1001,31 @@ A server may accept a live request and then send nothing. hls.js skips such a
 segment as a hole for as long as the playlist moves on, and mpegts.js waits for
 ever, so neither engine reports a failure. `SilentStream`
 (`libs/ui/playback/src/lib/web-video-support/silent-stream.ts`) watches both
-until the first picture of a live channel. After 12 s without a byte when the
-host's `anotherVersion` input says another version of the channel may follow,
-25 s otherwise, it stops the engine and reports a network timeout, which takes
-the ordinary failure path. Playlist refreshes are not a sign of life; an HTTP
-refusal is, because its retries belong to hls.js. Time in pause does not count.
-Films and episodes are not watched.
+for as long as a live channel is open.
+
+What the player already holds is shown first: a picture that moves is never
+cut, however silent its server. Once nothing is left to show, 25 s without a
+byte are enough, or 12 s with neither a byte nor a picture when the channel has
+already played, or when the host's `anotherVersion` input says another version
+of it may follow. The engine then stops and reports a network timeout. Before
+the first picture, that takes the ordinary failure path; a channel that played
+is started again like one that was cut, and again if it stays silent. Its
+connection ends each time, so the player gives its place up
+(`connectionLetGo`), and asks for it before it opens the channel again: a place
+taken meanwhile shows the failure and cuts nobody. The time spent silent does
+not count as a channel that came back, so the tries come to an end.
+
+A segment that hls.js gives up after 10 s is not fatal, and does not end the
+watch. A playlist read again is no sign of life while a segment is awaited.
+When none is, it names nothing new: the channel is late, and loading it again
+would replay its last seconds. An HTTP refusal is a sign of life, because its
+retries belong to hls.js. Time in pause does not count. Films and episodes are
+not watched.
+
+Once somebody else has the account's place (the player's `accountFull`), Direct
+starts no other version of the channel and no other address: opened without a
+question, it would cut them. « Compte plein » stays up, and the player asks for
+the place again. `anotherVersion` says false meanwhile.
 
 If stored Xtream playback credentials contain an invalid server URL or blank
 username/password, stream URL construction returns an empty URL instead of
@@ -1224,6 +1243,13 @@ turned off) gives back a row per name (idea 3).
   same name that took over. One of another name that took over a channel that
   failed starts as itself, so its line says it. In the player's settings the
   arrow keys only move over the versions, Enter plays one.
+- The version chosen opens the category of its channel's line, never the one
+  the provider files it in, unless that one is open already
+  (`homeOf`: the version the line shows before any choice; `categoryOf` in
+  `XtreamLiveChannelNavigationService`). Its tile clicked again, another choice
+  on that tile, Home and History, what ⏮ ⏭ follow from there and « show the
+  playing channel » all read it. The star does not count: he puts it on the
+  version he has just chosen.
 - A version picked in the player, in « Version » or in the bar under a channel
   that failed, takes the channel's place in what ⏮ ⏭ follow
   (`queueWithVersion`), whatever category is open meanwhile; « Version »

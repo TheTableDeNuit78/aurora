@@ -468,8 +468,11 @@ export class LiveStreamLayoutComponent
         this.liveRootFavorites,
         () => this.liveRootItems()
     );
-    /** The version just picked in a menu, and the line it was picked on. */
-    private versionAsked: LiveVersionChoice | null = null;
+    /** The version just picked in a menu, and the category of its line. */
+    private versionAsked: {
+        readonly row: XtreamLiveChannelItem;
+        readonly category: number;
+    } | null = null;
     /** The programme on air under each tile on screen (C88 A). */
     readonly liveTileEpg = injectLiveTileEpg();
     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
@@ -1191,7 +1194,7 @@ export class LiveStreamLayoutComponent
         // has none, and its mini finds the tiles where they were left
         // (3R-TEL-MINI-DIRECT-F5: « Tout » stays « Tout »).
         if (!remote && !this.guide.isOpen() && !this.playerPhoneMedia()) {
-            this.selectLiveItemCategory(item, asked?.line);
+            this.selectLiveItemCategory(item, asked?.category);
         }
         this.activeLiveItemId.set(item.xtream_id);
         this.activeGuideItem.set(item);
@@ -1338,6 +1341,10 @@ export class LiveStreamLayoutComponent
         listed?: () => readonly XtreamLiveChannelItem[]
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
+        // Read before this choice is kept: the line may show another one's.
+        const category = this.channelNavigation.categoryOf(
+            choice.line as XtreamLiveChannelItem
+        );
         this.channelVersions.choose(row);
         const playing = this.playingLiveCopy();
         const standIn = this.liveStandIn();
@@ -1353,7 +1360,7 @@ export class LiveStreamLayoutComponent
             this.tuneRequests.invalidate();
             return;
         }
-        this.versionAsked = choice;
+        this.versionAsked = { row, category };
         this.playLive(row, true, queue ?? listed?.(), !!queue);
     }
 
@@ -1550,12 +1557,16 @@ export class LiveStreamLayoutComponent
     /**
      * No other version starts by itself: under a programme replayed, nor
      * with the PC locked or asleep, its window hidden — it would speak on
-     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8).
+     * its own (3R-DIRECT-EN-PAUSE-REPART-SEUL-F8) —, nor once somebody else
+     * has the account's place: opened without a question, it would cut them
+     * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
      */
     private nothingTakesOver(): boolean {
+        const player = this.inlinePlayer();
         return (
             !!this.panelCatchupProgram() ||
-            !!this.inlinePlayer()?.pausedByAurora()
+            !!player?.pausedByAurora() ||
+            !!player?.accountFull()
         );
     }
 
@@ -1949,14 +1960,14 @@ export class LiveStreamLayoutComponent
     }
 
     /**
-     * `line`: where the channel was picked, its version often filed elsewhere
-     * (idea 44). An open category that shows this very row keeps the screen.
+     * `categoryId`: its line's, for a version just picked, often filed
+     * elsewhere (idea 44); clicked again since, it opens the same one. An
+     * open category that shows this very row keeps the screen.
      */
     private selectLiveItemCategory(
         item: XtreamLiveChannelItem,
-        line: LiveVersionChoice['line'] = item
+        categoryId = this.channelNavigation.categoryOf(item)
     ): void {
-        const categoryId = Number(line.category_id);
         if (!Number.isFinite(categoryId) || categoryId <= 0) return;
         const open = this.selectedCategoryId();
         const shown: readonly unknown[] =

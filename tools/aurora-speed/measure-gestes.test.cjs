@@ -910,7 +910,7 @@ test('no ceiling of this probe reads « complet », which the short wait no long
         assert.ok(!measures.includes('complet'), name);
 });
 
-test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory', async () => {
+test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory; by the wheel, from its last step until no row on screen waits', async () => {
     const { SUITE, jouer: jump } = require('./measure-direct-guide.cjs');
     const step = SUITE.find((e) => e.par === 'saut');
     // Every channel is listed by the gesture before it, and by no other.
@@ -923,7 +923,15 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         ),
         'utf8'
     );
-    for (const name of [step.plein.slice(1), 'data-live-channel'])
+    // Right after the jump, over rows that nothing has shown yet.
+    const wheel = SUITE[SUITE.indexOf(step) + 1];
+    assert.equal(wheel.par, 'arret');
+    assert.equal(wheel.plein, step.plein);
+    for (const name of [
+        step.plein.slice(1),
+        wheel.dit.slice(1),
+        'data-live-channel',
+    ])
         assert.ok(row.includes(name), name);
 
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-jump-'));
@@ -936,7 +944,8 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
             path.join(folder, name, 'databases/iptvnator.db')
         );
         db.exec(`CREATE TABLE content (type TEXT, xtream_id INTEGER, epg_channel_id TEXT);
-            CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT)`);
+            CREATE TABLE epg_programs (channel_id TEXT, start TEXT, stop TEXT);
+            BEGIN`);
         const channel = db.prepare("INSERT INTO content VALUES ('live', ?, ?)");
         for (let id = 0; id < 1000; id++) channel.run(id, ` tv.${id} `);
         // Another account gives that number to a channel without a guide.
@@ -951,6 +960,7 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
                     new Date(Date.now() + h * 3_600_000).toISOString()
                 )
             );
+        db.exec('COMMIT');
         db.close();
         return path.join(folder, name);
     };
@@ -988,15 +998,17 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         };
         // As the app: the rows, full at once when in memory, then 120 ms later the programmes of those known here. The provider never
         // answers: the others stay empty.
-        const fill = (ids) => {
+        const fill = (ids, name = 'block') => {
             for (const id of ids)
                 box.querySelector(
                     `[data-live-channel="${id}"]`
                 )?.insertAdjacentHTML(
                     'afterend',
-                    '<b class="epg-guide-row__block"></b>'
+                    `<b class="epg-guide-row__${name}"></b>`
                 );
         };
+        let provider = () => undefined;
+        let late = 0;
         let first = -1;
         const draw = () => {
             window.requestAnimationFrame(draw);
@@ -1009,13 +1021,25 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
             ).join('');
             fill([302, 435]);
             window.setTimeout(() => fill([431, 433]), 120);
+            provider(first);
         };
         draw();
         const asked = [];
         const page = {
             evaluate: (probe, given) => {
-                asked.push([given.rang, given.connues.join()]);
+                if (given.connues)
+                    asked.push([given.rang, given.connues.join()]);
                 return window.eval(`(${probe})(${JSON.stringify(given)})`);
+            },
+            mouse: {
+                move: async () => undefined,
+                wheel: async (_, y) => {
+                    if (end <= 400) return;
+                    window.setTimeout(() => {
+                        box.scrollTop += y;
+                        box.dispatchEvent(new window.Event('scroll'));
+                    }, late);
+                },
             },
         };
         const known = profile('known', [
@@ -1041,16 +1065,66 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         // What moves afterwards is the provider: no ceiling is made from it.
         assert.equal(said.complet, null);
 
+        // The wheel, two rows a notch, half a second behind the hand. The provider answers for one row on screen, then for the others: the
+        // last has nothing to show and says so; the ninth, half hidden, is never waited for.
+        const roll = (top, provided, given) => {
+            box.scrollTop = top * 50;
+            provider = provided;
+            return jump(page, { ...wheel, crans: 4, ...given });
+        };
+        late = 500;
+        const stopped = await roll(
+            600,
+            (top) => {
+                window.setTimeout(() => fill([top]), 150);
+                window.setTimeout(() => {
+                    fill([1, 2, 3, 4, 5, 6].map((n) => top + n));
+                    fill([top + 7], 'empty');
+                }, 400);
+            },
+            { crans: 40 }
+        );
+        assert.equal(stopped.erreur, undefined);
+        assert.deepEqual(
+            [stopped.attendues, stopped.pleines, stopped.parcouru],
+            [8, 7, 4000]
+        );
+        // From the last step, that came after the hand had stopped.
+        assert.ok(
+            stopped.contenu >= 350 && stopped.contenu < 800,
+            `${stopped.contenu} ms`
+        );
+        assert.ok(
+            stopped.premiere >= 100 &&
+                stopped.premiere <= stopped.contenu - 100,
+            `${stopped.premiere} ms`
+        );
+        assert.equal(stopped.complet, null);
+        late = 0;
+        const rows = (top) => Array.from({ length: 9 }, (_, n) => top + n);
+        const never = await roll(700, () => undefined, { delai: 300 });
+        assert.match(never.erreur, /attendent toujours/);
+        const full = await roll(720, (top) => fill(rows(top)));
+        assert.match(full.erreur, /n’attendait/);
+        assert.equal(full.contenu, null);
+        const bare = await roll(740, (top) =>
+            window.setTimeout(() => fill(rows(top), 'empty'), 100)
+        );
+        assert.match(bare.erreur, /n’a eu d’émissions/);
+
         // A list that cannot scroll shows its first rows, ready before.
         end = 400;
+        const stuck = await roll(0, () => undefined);
+        assert.match(stuck.erreur, /pas défilé/);
         const still = await jump(page, step, known);
         assert.match(still.erreur, /pas défilé/);
         await assert.rejects(
             jump(page, step, profile('none', [])),
             /aucune émission/
         );
-        // Never twice at one place: its rows would be known already.
-        assert.deepEqual(asked.slice(2), [[560, read]]);
+        // Never twice at one place: its rows would be known already, those the
+        // wheel went through too.
+        assert.deepEqual(asked.slice(2), [[560 + 5 * 130, read]]);
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();

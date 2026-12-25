@@ -40,6 +40,8 @@ const layout = {
     line: LINE,
     hidden: false,
     cuts: false,
+    /** Scrolled by whole pixels, as a browser does. */
+    whole: false,
 };
 /** How many cards were on the page each time a card's height was asked. */
 let laidOut: number[] = [];
@@ -202,6 +204,7 @@ describe('GridListComponent, the rows near the screen', () => {
             },
             set: (value: number) => {
                 scrollTop = within(value);
+                if (layout.whole) scrollTop = Math.floor(scrollTop);
             },
         });
         host.scrollTo = ((to: ScrollToOptions) => {
@@ -263,6 +266,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.line = LINE;
         layout.hidden = false;
         layout.cuts = false;
+        layout.whole = false;
         laidOut = [];
         FakeResizeObserver.all = [];
         globalThis.ResizeObserver =
@@ -702,16 +706,29 @@ describe('GridListComponent, the rows near the screen', () => {
 
             // Three a row, 160 is the second of its own; four again, it is
             // still the one held: 159, the first, ends the row above there.
-            for (const [columns, first] of [
-                [3, 159],
-                [4, 160],
+            // The header grows a row, then loses it: told between two widths,
+            // it leaves the title where it is on the screen.
+            for (const [columns, first, line] of [
+                [3, 159, LINE + 18],
+                [4, 160, LINE],
             ]) {
                 layout.columns = columns;
+                layout.line = line;
                 FakeResizeObserver.resized();
                 await render();
                 expect(atTop()).toBe(first);
                 expect(topOf(160)).toBe(LINE - 40);
             }
+
+            // Width after width, the part of a pixel lost never adds up.
+            layout.whole = true;
+            for (let step = 1; step <= 40; step++) {
+                layout.width = 600 - step;
+                layout.shorter = step * 0.3;
+                FakeResizeObserver.resized();
+                await render();
+            }
+            expect(Math.abs(topOf(160) - (LINE - 40))).toBeLessThanOrEqual(1);
         }
     );
 

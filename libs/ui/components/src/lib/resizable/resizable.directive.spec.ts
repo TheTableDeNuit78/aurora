@@ -169,6 +169,10 @@ describe('ResizableDirective', () => {
         expect(rules.match(/.*resizing-active.*/g)).toEqual([
             'body.resizing-active::after {',
         ]);
+        // Over the slide each column names for its fold: it follows the mouse.
+        expect(rules.match(/&\.is-resizing \{([^}]*)\}/)?.[1].trim()).toBe(
+            'transition: none !important;'
+        );
     });
 
     it('tells the page it is dragged, and covers it once it is no click', () => {

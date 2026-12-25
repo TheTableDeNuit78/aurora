@@ -1,22 +1,15 @@
-diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-index f23496f..ba18206 100644
---- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-+++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts
-@@ -11,7 +11,7 @@ import {
-     untracked,
- } from '@angular/core';
- import { ColumnDrag } from '@iptvnator/ui/components';
--import { GridColumnDrag } from './grid-column-drag';
-+import { GridColumnDrag, gridTitleAtTop } from './grid-column-drag';
- import { oncePainted } from './grid-first-screen';
- import { GridRest, HeldGridRows, MeasuredCards } from './grid-held-rows';
- import {
-@@ -326,7 +326,7 @@ export function createGridRows<T extends object>(
-             }
-             const title = wasDragged
-                 ? drag.title
--                : drag.note(before, tops(), scrollTop());
-+                : gridTitleAtTop(before, tops(), scrollTop());
-             layout.set(seen);
-             if (title && title.place < items().length) {
-                 bring(
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+index 00bd548..e1aa693 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts
+@@ -88,8 +88,8 @@ export class GridColumnDrag {
+         const held = this.title;
+         if (top && held && rowOf(held.place) === rowOf(top.place)) {
+             const from = layout.line - top.above;
+-            if (Math.abs(from - (this.line - held.above)) <= 1) return held;
+-            this.title = { ...top, place: held.place };
++            if (Math.abs(from - (this.line - held.above)) < 0) return held;
++            this.title = top;
+         } else this.title = top;
+         this.line = layout.line;
+         return this.title;

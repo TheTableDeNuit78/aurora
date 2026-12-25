@@ -29,7 +29,7 @@ const LEFT_IN_PAUSE: ErrorData = {
     error: new Error('Left in pause'),
 };
 
-/** A channel that opens and receives nothing ({@link SilentStream}). */
+/** A channel that receives nothing any more ({@link SilentStream}). */
 const nothingReceived = (listed: boolean): ErrorData => ({
     type: ErrorTypes.NETWORK_ERROR,
     details: listed
@@ -129,20 +129,27 @@ export class HtmlVideoHls {
         this.handover.release();
     }
 
-    /** Until its first picture; hls.js then stops as at a fatal error. */
+    /** Silent, hls.js stops as at a fatal error: one that played reloads. */
     private watchSilence(hls: Hls, url: string): SilentStream {
         let listed = false;
-        const silence = new SilentStream(hlsReceived(hls), {
-            paused: () => this.config.video().paused,
-            another: () => this.config.anotherVersion?.() ?? false,
+        let played = false;
+        hls.on(Hls.Events.MANIFEST_PARSED, () => (listed = true));
+        hls.on(Hls.Events.FRAG_BUFFERED, () => (played = true));
+        return new SilentStream({
+            video: this.config.video(),
+            received: hlsReceived(hls),
+            soon: () => played || !!this.config.anotherVersion?.(),
             silent: () => {
+                const { recovery } = this;
+                // Stopped already, after a cut: its reload waits.
+                if (!recovery || recovery.inCharge) return;
+                const data = nothingReceived(listed);
+                const fail = (): void => this.fail(url, data);
                 hls.stopLoad();
-                this.handleError(url, nothingReceived(listed));
+                this.config.onHeld?.('silent');
+                if (!recovery.handleSilence(data, fail)) fail();
             },
         });
-        hls.on(Hls.Events.MANIFEST_PARSED, () => (listed = true));
-        hls.on(Hls.Events.FRAG_BUFFERED, () => silence.stop());
-        return silence;
     }
 
     private handleManifestParsed(url: string, data: ManifestParsedData): void {

@@ -329,11 +329,7 @@ export function createGridRows<T extends object>(
                 : drag.note(before, tops(), scrollTop());
             layout.set(seen);
             if (title && title.place < items().length) {
-                bring(
-                    title.place,
-                    title.above,
-                    wasDragged ? drag.line : undefined
-                );
+                bring(title.place, title.above, drag.line);
             } else {
                 scrollTop.set(host.scrollTop);
                 draw();
