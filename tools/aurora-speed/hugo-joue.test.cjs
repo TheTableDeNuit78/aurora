@@ -44,6 +44,8 @@ let pourquoi = '';
 let lectures = 0;
 /** What the stand-in lock was asked in the last `joue`: one array of arguments per call. */
 let demandes = [];
+/** The note the last `joue` left for the next pass (null: none). */
+let laissee = null;
 
 // The stand-in of .claude/hooks/verrou-lourd.cjs: notes what it is asked, says the line it is given, leaves with the code it is given.
 const VERROU = `'use strict';
@@ -59,9 +61,20 @@ const PAUSE =
 // parAppel: the reads asked of one call of mode-jeu (`HUGO_JOUE_ARGS=--lectures N`);
 // verrou: what the lock says when the pause is asked ('': nobody waits), none in MAIN without it; code: its exit code;
 // fenetre: the window that measures (AURORA_FENETRE); sansPause: PASS_SANS_PAUSE=1
+// suite: what is asked, in a row, in one shell; libre: the age in s of the note left by the read after a pass, or a string written as it is
 function joue(
     lignes,
-    { note = false, garde, parAppel, verrou, code = 0, fenetre, sansPause } = {}
+    {
+        note = false,
+        garde,
+        parAppel,
+        verrou,
+        code = 0,
+        fenetre,
+        sansPause,
+        suite = ['joue'],
+        libre,
+    } = {}
 ) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hugo-joue-'));
     try {
@@ -77,6 +90,17 @@ function joue(
         delete env.HUGO_JOUE_GARDE;
         delete env.AURORA_FENETRE;
         delete env.PASS_SANS_PAUSE;
+        delete env.SPEED_WINDOW;
+        delete env.HUGO_JOUE_LIBRE_S;
+        fs.mkdirSync(path.join(dir, '.aurora'));
+        const aLaSuite = path.join(dir, '.aurora', 'joue-libre-main');
+        if (libre !== undefined)
+            fs.writeFileSync(
+                aLaSuite,
+                typeof libre === 'string'
+                    ? libre
+                    : `${Math.floor(Date.now() / 1000) - libre}\n`
+            );
         if (fenetre) env.AURORA_FENETRE = fenetre;
         if (sansPause) env.PASS_SANS_PAUSE = '1';
         env.STANDIN_DEMANDES = path.join(dir, 'demandes');
@@ -96,7 +120,6 @@ function joue(
             env.AURORA_PLEINE_PUISSANCE = f;
         }
         if (garde !== undefined) {
-            fs.mkdirSync(path.join(dir, '.aurora'));
             fs.writeFileSync(
                 path.join(dir, '.aurora', 'mode-jeu.json'),
                 typeof garde === 'string'
@@ -113,9 +136,10 @@ function joue(
             'bash',
             [
                 '-c',
-                '. "$1"; if joue; then echo joue; else echo libre; fi',
+                '. "$1"; shift; for f in "$@"; do if $f; then echo joue; else echo libre; fi; done',
                 '_',
                 SCRIPT,
+                ...suite,
             ],
             { env, encoding: 'utf8' }
         );
@@ -125,6 +149,9 @@ function joue(
             ? JSON.parse(fs.readFileSync(env.STANDIN_COMPTE, 'utf8'))
             : { appels: 0, lues: 0 };
         lectures = c.lues;
+        laissee = fs.existsSync(aLaSuite)
+            ? fs.readFileSync(aLaSuite, 'utf8').trim()
+            : null;
         demandes = fs.existsSync(env.STANDIN_DEMANDES)
             ? fs
                   .readFileSync(env.STANDIN_DEMANDES, 'utf8')
@@ -319,6 +346,50 @@ test('nobody waits, or the lock fails: no second reading, the measure goes on', 
         lus: 2,
     });
     assert.match(pourquoi, /pas faite, la mesure continue$/);
+});
+
+// 5-MESURE-JEU-LU-UNE-FOIS-F7 (window 7, 25 Dec 2026): the read after a pass and the read before the next one came in a row, the app closed.
+test('between two passes: the read after the first serves the second, once', () => {
+    const dit = (...reponses) => reponses.join('\n');
+    const deux = ['joue_apres', 'joue_avant'];
+    assert.deepEqual(joue([LIBRE], { suite: deux }), {
+        dit: dit('libre', 'libre'),
+        lus: 2,
+    });
+    assert.equal(laissee, null);
+    assert.deepEqual(joue([LIBRE], { suite: [...deux, 'joue_avant'] }), {
+        dit: dit('libre', 'libre', 'libre'),
+        lus: 4,
+    });
+    // he played during the first: nothing is left for the second, the games are read
+    assert.deepEqual(joue([JEU, LIBRE], { suite: deux }), {
+        dit: dit('joue', 'libre'),
+        lus: 3,
+    });
+    // a bench of its own reads before and after with `joue`: it leaves nothing
+    assert.deepEqual(joue([LIBRE], { suite: ['joue', 'joue_avant'] }), {
+        dit: dit('libre', 'libre'),
+        lus: 4,
+    });
+    joue([LIBRE], { suite: ['joue_apres'] });
+    assert.match(laissee, /^[0-9]{10}$/);
+});
+
+test('a note older than 5 s, ahead of the clock or unreadable: the games are read; a game guarded meanwhile: he plays', () => {
+    const avant = { suite: ['joue_avant'] };
+    for (const libre of [6, -60, '', 'x']) {
+        assert.deepEqual(
+            joue([LIBRE], { ...avant, libre }),
+            { dit: 'libre', lus: 2 },
+            `note ${libre}`
+        );
+        assert.equal(laissee, null);
+    }
+    assert.deepEqual(joue([LIBRE], { ...avant, libre: 0, garde: 10_000 }), {
+        dit: 'joue',
+        lus: 0,
+    });
+    assert.match(pourquoi, /^joue : un jeu gardé il y a moins de 60 s/);
 });
 
 test('no pause while he plays, without a window, nor with PASS_SANS_PAUSE', () => {

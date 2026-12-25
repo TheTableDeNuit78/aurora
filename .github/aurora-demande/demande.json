@@ -1,135 +1,103 @@
 {
- "source": "5e4f1fef75baa8593fcf91ea5bcf1cbdfffab9c4",
+ "source": "6dc1e83cda787cd7c065b33f4f1ef01b5cbb77b2",
  "lots": [
   "commit",
-  "player-controls.component.dock.spec.ts",
-  "player-controls.component.ends-at.spec.ts",
-  "player-controls.component.timeline.spec.ts",
-  "player-controls.component.jumps-refused.spec.ts",
-  "player-controls.look.spec.ts",
-  "player-timeline-phone.spec.ts",
-  "fausses.cjs",
-  "ecran.json"
+  "check-speed-locks.test.mjs",
+  "measure-gestes.test.cjs",
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
- "base": "83fa9f288dc47f1983baed91b95e67fe9bb23de4",
+ "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "captures": "apres",
-   "images": [
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-1-apres.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-2-apres.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-3-apres.png"
-   ]
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-lecteur.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  }
- ],
- "fausses": [
-  {
-   "id": "avant",
-   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "nom": "l’app d’avant : la barre se décale sous le glisser",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-    "de": 539,
-    "a": 540
-   },
-   "captures": "avant",
-   "images": [
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-1-avant.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-2-avant.png",
-    "DEFAUT-BARRE-BOUGE-SOUS-LE-CLIC-3-avant.png"
-   ]
-  },
-  {
-   "id": "sans-fin",
-   "e2e": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": [],
-   "nom": "« fini à » disparaît encore au bout du glisser : la barre s’élargit",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-    "de": 539,
-    "a": 540
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.look.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-timeline-phone.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "barre-1",
+    "id": "tours-1",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "la place du temps lu n’est plus tenue (l’ancien défaut, à gauche)"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "SPEED_ROUNDS ignoré : deux tours quoi qu’on demande"
    },
    {
-    "id": "barre-2",
+    "id": "tours-2",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "la place du temps restant n’est plus tenue (l’ancien défaut, à droite)"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "un nombre faux pris quand même"
    },
    {
-    "id": "barre-3",
+    "id": "tours-3",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "la place comptée sans arrondir vers le haut : 59:59 pour un temps restant de 1:00:00"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus jamais lus par le juge"
    },
    {
-    "id": "barre-4",
+    "id": "tours-4",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "« fini à » disparaît au bout du glisser"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus comptés au 1er tour, à froid"
    },
    {
-    "id": "barre-5",
+    "id": "tours-5",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "une heure de fin inventée se voit au bout du glisser"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "le 2e tour raté, remplacé en silence par les suivants"
    },
    {
-    "id": "barre-6",
+    "id": "tours-6",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "follows the scrub preview in the remaining time, the place of each time kept",
-    "dit": "une chaîne en direct garde un vide pour une fin qu’elle n’a pas"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "jugé sur une ou deux valeurs sans le dire"
+   },
+   {
+    "id": "tours-7",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "trop peu de valeurs, et la commande sort juste"
+   },
+   {
+    "id": "tours-8",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu garde trois lancements quand les plafonds demandent quatre tours"
+   },
+   {
+    "id": "tours-9",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu ne dit pas les tours à la sonde"
    }
   ],
   "formes": [
-   "apps/web-e2e/src/inline-player-image-fit.e2e.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.html",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.scss",
-   "libs/ui/playback/src/lib/player-controls/player-timeline.component.ts"
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }
