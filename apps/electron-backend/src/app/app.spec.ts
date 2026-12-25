@@ -319,13 +319,6 @@ describe('Electron app security helpers', () => {
     });
 
     describe('startup window mode', () => {
-        // Windows shows its window at once: its own test, below.
-        const { platform } = process;
-        const on = (value: NodeJS.Platform) =>
-            Object.defineProperty(process, 'platform', { value });
-        beforeEach(() => on('linux'));
-        afterAll(() => on(platform));
-
         function createWindowViaOnReady(): MockMainWindow {
             const mainWindow = createMockMainWindow();
             (BrowserWindow as unknown as jest.Mock).mockReturnValue(mainWindow);
@@ -452,28 +445,6 @@ describe('Electron app security helpers', () => {
             fireReadyToShow(mainWindow);
             expect(mainWindow.show).toHaveBeenCalledTimes(1);
             expect(mainWindow.maximize).toHaveBeenCalledTimes(1);
-        });
-
-        // 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4.
-        it('shows the window as soon as it is created on Windows, maximized first, before its page is asked for', () => {
-            on('win32');
-            storeStartupWindowMode('maximized');
-
-            const mainWindow = createWindowViaOnReady();
-
-            expect(BrowserWindow).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    show: false,
-                    backgroundColor: '#1f1f23',
-                })
-            );
-            expect(mainWindow.show).toHaveBeenCalledTimes(1);
-            expect(mainWindow.maximize).toHaveBeenCalledTimes(1);
-            expect(
-                mainWindow.maximize.mock.invocationCallOrder[0]
-            ).toBeLessThan(mainWindow.show.mock.invocationCallOrder[0]);
-            expect(mainWindow.loadURL).not.toHaveBeenCalled();
-            expect(mainWindow.loadFile).not.toHaveBeenCalled();
         });
 
         it('creates the window fullscreen when the stored mode says so', () => {

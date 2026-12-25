@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 7d58fd2..cadca57 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -31,6 +31,7 @@
+             var(--app-rail-bg, var(--mat-sys-surface-container-low))
+         );
+         backdrop-filter: var(--app-bar-under-filter, none);
++        transition: background-color 220ms;
+         animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+     }
+ 

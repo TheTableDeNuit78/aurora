@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 7d58fd2..1c75d57 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -92,6 +92,7 @@
+     color: var(--bar-text);
+     font-size: 14px;
+     line-height: 1.5;
++    transition: backdrop-filter 220ms var(--bar-ease);
+     app-region: drag;
+ 
+     // A veil under the bar, 60px past its foot, shown over the showcase only

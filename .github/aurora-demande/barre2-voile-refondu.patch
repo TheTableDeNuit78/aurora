@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 7d58fd2..86a3535 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -109,6 +109,7 @@
+             rgba(6, 6, 10, 0.62) 60%,
+             transparent
+         );
++        transition: opacity 220ms var(--bar-ease) -16ms;
+     }
+ 
+     // The home page scrolls under it: the 18px blur of the old bar (only

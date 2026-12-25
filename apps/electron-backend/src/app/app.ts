@@ -13,7 +13,7 @@ import {
 } from './services/debug-trace';
 import {
     MAIN_WINDOW_BACKGROUND_COLOR,
-    showMainWindowOnce,
+    showMainWindowWhenLoaded,
 } from './services/main-window-first-show';
 import { attachMainWindowPerformanceCounters } from './services/performance-counters';
 import {
@@ -458,12 +458,13 @@ export default class App {
             App.mainWindow.center();
         }
 
-        // Shown at once on Windows, elsewhere once its page is there (see
-        // main-window-first-show.ts).
+        // Shown at ready-to-show or did-finish-load, whichever comes first
+        // (see main-window-first-show.ts).
         const mainWindow = App.mainWindow;
-        showMainWindowOnce(mainWindow, () => {
+        showMainWindowWhenLoaded(mainWindow, () => {
             // maximize() on a hidden window shows it (Electron docs), so it
-            // goes with show(), never earlier.
+            // waits for the document like show() does — any earlier and a
+            // blank window flashes before the splash is there.
             if (startupWindowMode === 'maximized') {
                 mainWindow.maximize();
             }

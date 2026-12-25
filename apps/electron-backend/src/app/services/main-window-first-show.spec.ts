@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import {
     type FirstShowWindow,
-    showMainWindowOnce,
+    showMainWindowWhenLoaded,
 } from './main-window-first-show';
 
 function createWindow(): FirstShowWindow &
@@ -19,33 +19,11 @@ function createWindow(): FirstShowWindow &
     return window;
 }
 
-describe('showMainWindowOnce', () => {
-    const { platform } = process;
-    const on = (value: NodeJS.Platform) =>
-        Object.defineProperty(process, 'platform', { value });
-    beforeEach(() => on('linux'));
-    afterAll(() => on(platform));
-
-    // 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4: shown with its page, the
-    // window made the launch's longest moment without a picture 54 ms longer.
-    it('shows the window at once on Windows, and never again', () => {
-        on('win32');
-        const window = createWindow();
-        const show = jest.fn();
-        showMainWindowOnce(window, show);
-        expect(show).toHaveBeenCalledTimes(1);
-
-        window.emit('ready-to-show');
-        window.webContents.emit('did-finish-load');
-
-        expect(show).toHaveBeenCalledTimes(1);
-    });
-
+describe('showMainWindowWhenLoaded', () => {
     it('shows the window at ready-to-show when that comes first', () => {
         const window = createWindow();
         const show = jest.fn();
-        showMainWindowOnce(window, show);
-        expect(show).not.toHaveBeenCalled();
+        showMainWindowWhenLoaded(window, show);
 
         window.emit('ready-to-show');
 
@@ -55,7 +33,7 @@ describe('showMainWindowOnce', () => {
     it('shows the window at did-finish-load when ready-to-show has not fired, only once, and detaches the other listener', () => {
         const window = createWindow();
         const show = jest.fn();
-        showMainWindowOnce(window, show);
+        showMainWindowWhenLoaded(window, show);
 
         // The Linux race: the hidden window gets no frame for its first
         // paint, so ready-to-show (and the splash's animation frame) would
@@ -74,7 +52,7 @@ describe('showMainWindowOnce', () => {
     it('does not show a window that was destroyed before it loaded', () => {
         const window = createWindow();
         const show = jest.fn();
-        showMainWindowOnce(window, show);
+        showMainWindowWhenLoaded(window, show);
 
         window.destroyed = true;
         window.emit('ready-to-show');

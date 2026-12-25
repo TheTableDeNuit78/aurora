@@ -1,279 +1,155 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-intro.e2e.ts b/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
-index 5750fe1c..dde41b1c 100644
---- a/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-intro.e2e.ts
-@@ -26,8 +26,6 @@ const temoin = (page: Page) =>
-             depart: lire('start'),
-             tempsAuDepart: lire('time-at-start'),
-             partie: lire('gone'),
--            /** « Aurora », l'écran d'attente de index.html, ôté. */
--            attenteOtee: lire('splash-gone'),
-             // navigator.webdriver vu par le témoin avant les scripts de la page (1 = vrai).
-             automatisation: lire('webdriver'),
-         };
-@@ -79,9 +77,6 @@ test('@electron @intro elle joue dans la vraie fenêtre, part de zéro, puis ren
-         );
-         expect(t.vue).not.toBeNull();
-         expect(t.depart).not.toBeNull();
--        // « Aurora » reste jusqu'au voile de l'intro : ôtée avant, l'Accueil encore vide se voyait entre les deux.
--        expect(t.attenteOtee).not.toBeNull();
--        expect(Number(t.attenteOtee)).toBeGreaterThanOrEqual(Number(t.vue));
-         // D764 : l'intro repart de zéro quand elle s'allume, pas de l'instant de sa chauffe (1 640 ms).
-         expect(t.tempsAuDepart).toBeLessThanOrEqual(1);
-         // Bornée par son code : police 700 ms, chauffe 700 ms, puis 1,8 s + 0,78 s ; une seconde de plus pour un PC chargé.
-diff --git a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
-index 6dbfb0e5..6bce6b39 100644
---- a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
-+++ b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
-@@ -4,9 +4,8 @@
- // IPTVNATOR_E2E_INTRO=play, for aurora-intro.e2e.ts. The intro may come and
- // go before the test holds the window (waitForAppReady), so this witness,
- // installed before the page's scripts, notes in DOM storage (shared with the
--// page's world) when it appears, when the splash goes, when its warm-up
--// ends, the time its animations show at that instant (D764: zero) and when
--// it leaves.
-+// page's world) when it appears, when its warm-up ends, the time its
-+// animations show at that instant (D764: zero) and when it leaves.
- // It also turns the intro on: under Playwright `navigator.webdriver` is
- // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
- // for automation unless `aurora:intro` says 'on', as the web e2e does.
-@@ -45,8 +44,6 @@
-                 }
-                 for (const node of change.removedNodes) {
-                     if (node === root) note('gone', performance.now());
--                    else if (node.id === 'initial-splash')
--                        note('splash-gone', performance.now());
-                 }
-             } else if (
-                 change.target === root &&
-diff --git a/apps/electron-backend-e2e/src/window-visibility.e2e.ts b/apps/electron-backend-e2e/src/window-visibility.e2e.ts
-index 491e412b..0b86f66c 100644
---- a/apps/electron-backend-e2e/src/window-visibility.e2e.ts
-+++ b/apps/electron-backend-e2e/src/window-visibility.e2e.ts
-@@ -79,9 +79,9 @@ const minimizedState = async (app: UnautomatedElectronApp) => ({
- });
- 
- /**
-- * The app creates its window with `show: false` and shows it at once on
-- * Windows, elsewhere at `ready-to-show` or `did-finish-load`, whichever
-- * comes first; a `hide()` sent earlier would be undone by that `show()`.
-+ * The app creates its window with `show: false` and shows it at
-+ * `ready-to-show` or `did-finish-load`, whichever comes first; a `hide()`
-+ * sent earlier would be undone by that `show()`.
-  */
- async function waitUntilShown(app: UnautomatedElectronApp): Promise<void> {
-     await expect
-diff --git a/apps/electron-backend/src/app/app.spec.ts b/apps/electron-backend/src/app/app.spec.ts
-index 3458d4ec..ce4e8e37 100644
---- a/apps/electron-backend/src/app/app.spec.ts
-+++ b/apps/electron-backend/src/app/app.spec.ts
-@@ -319,13 +319,6 @@ describe('Electron app security helpers', () => {
-     });
- 
-     describe('startup window mode', () => {
--        // Windows shows its window at once: its own test, below.
--        const { platform } = process;
--        const on = (value: NodeJS.Platform) =>
--            Object.defineProperty(process, 'platform', { value });
--        beforeEach(() => on('linux'));
--        afterAll(() => on(platform));
--
-         function createWindowViaOnReady(): MockMainWindow {
-             const mainWindow = createMockMainWindow();
-             (BrowserWindow as unknown as jest.Mock).mockReturnValue(mainWindow);
-@@ -454,28 +447,6 @@ describe('Electron app security helpers', () => {
-             expect(mainWindow.maximize).toHaveBeenCalledTimes(1);
+diff --git a/apps/electron-backend-e2e/src/compositing.e2e.ts b/apps/electron-backend-e2e/src/compositing.e2e.ts
+index b6db60f7..422873eb 100644
+--- a/apps/electron-backend-e2e/src/compositing.e2e.ts
++++ b/apps/electron-backend-e2e/src/compositing.e2e.ts
+@@ -137,7 +137,10 @@ test.describe('Compositing budget', () => {
+             // A sheet opens a frame before its image is known to be under
+             // the bar (`SheetUnderBarService`): the bar and the band where
+             // Back hangs (`:host(.back-band)::after`) are born blurred, then
+-            // clear. Read once both are; a blur that stays never gets there.
++            // clear over 220ms. The star is pressed sooner than that: the
++            // probe read the band in the middle of its fade (19 Dec 2026,
++            // « 1264x38 — ::after »). Read once both are clear; a blur that
++            // stays never gets there.
+             const bar = page.locator('app-workspace-shell-rail');
+             await expect(bar).toHaveClass(/\bback-band--clear\b/);
+             await expect
+diff --git a/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts b/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts
+index 60b80164..ec250114 100644
+--- a/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-hero-under-bar.e2e.ts
+@@ -56,7 +56,7 @@ function barLook(page: Page): Promise<BarLook> {
          });
- 
--        // 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4.
--        it('shows the window as soon as it is created on Windows, maximized first, before its page is asked for', () => {
--            on('win32');
--            storeStartupWindowMode('maximized');
--
--            const mainWindow = createWindowViaOnReady();
--
--            expect(BrowserWindow).toHaveBeenCalledWith(
--                expect.objectContaining({
--                    show: false,
--                    backgroundColor: '#1f1f23',
--                })
--            );
--            expect(mainWindow.show).toHaveBeenCalledTimes(1);
--            expect(mainWindow.maximize).toHaveBeenCalledTimes(1);
--            expect(
--                mainWindow.maximize.mock.invocationCallOrder[0]
--            ).toBeLessThan(mainWindow.show.mock.invocationCallOrder[0]);
--            expect(mainWindow.loadURL).not.toHaveBeenCalled();
--            expect(mainWindow.loadFile).not.toHaveBeenCalled();
--        });
--
-         it('creates the window fullscreen when the stored mode says so', () => {
-             storeStartupWindowMode('fullscreen');
- 
-diff --git a/apps/electron-backend/src/app/app.ts b/apps/electron-backend/src/app/app.ts
-index 06232d79..2be9e972 100644
---- a/apps/electron-backend/src/app/app.ts
-+++ b/apps/electron-backend/src/app/app.ts
-@@ -13,7 +13,7 @@ import {
- } from './services/debug-trace';
- import {
-     MAIN_WINDOW_BACKGROUND_COLOR,
--    showMainWindowOnce,
-+    showMainWindowWhenLoaded,
- } from './services/main-window-first-show';
- import { attachMainWindowPerformanceCounters } from './services/performance-counters';
- import {
-@@ -458,12 +458,13 @@ export default class App {
-             App.mainWindow.center();
-         }
- 
--        // Shown at once on Windows, elsewhere once its page is there (see
--        // main-window-first-show.ts).
-+        // Shown at ready-to-show or did-finish-load, whichever comes first
-+        // (see main-window-first-show.ts).
-         const mainWindow = App.mainWindow;
--        showMainWindowOnce(mainWindow, () => {
-+        showMainWindowWhenLoaded(mainWindow, () => {
-             // maximize() on a hidden window shows it (Electron docs), so it
--            // goes with show(), never earlier.
-+            // waits for the document like show() does — any earlier and a
-+            // blank window flashes before the splash is there.
-             if (startupWindowMode === 'maximized') {
-                 mainWindow.maximize();
-             }
-diff --git a/apps/electron-backend/src/app/services/main-window-first-show.spec.ts b/apps/electron-backend/src/app/services/main-window-first-show.spec.ts
-index 345ebb34..2816173a 100644
---- a/apps/electron-backend/src/app/services/main-window-first-show.spec.ts
-+++ b/apps/electron-backend/src/app/services/main-window-first-show.spec.ts
-@@ -1,7 +1,7 @@
- import { EventEmitter } from 'events';
- import {
-     type FirstShowWindow,
--    showMainWindowOnce,
-+    showMainWindowWhenLoaded,
- } from './main-window-first-show';
- 
- function createWindow(): FirstShowWindow &
-@@ -19,33 +19,11 @@ function createWindow(): FirstShowWindow &
-     return window;
  }
  
--describe('showMainWindowOnce', () => {
--    const { platform } = process;
--    const on = (value: NodeJS.Platform) =>
--        Object.defineProperty(process, 'platform', { value });
--    beforeEach(() => on('linux'));
--    afterAll(() => on(platform));
--
--    // 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4: shown with its page, the
--    // window made the launch's longest moment without a picture 54 ms longer.
--    it('shows the window at once on Windows, and never again', () => {
--        on('win32');
--        const window = createWindow();
--        const show = jest.fn();
--        showMainWindowOnce(window, show);
--        expect(show).toHaveBeenCalledTimes(1);
--
--        window.emit('ready-to-show');
--        window.webContents.emit('did-finish-load');
--
--        expect(show).toHaveBeenCalledTimes(1);
--    });
--
-+describe('showMainWindowWhenLoaded', () => {
-     it('shows the window at ready-to-show when that comes first', () => {
-         const window = createWindow();
-         const show = jest.fn();
--        showMainWindowOnce(window, show);
--        expect(show).not.toHaveBeenCalled();
-+        showMainWindowWhenLoaded(window, show);
+-/** The bar's look once two readings agree. */
++/** The bar's look once its 220ms transitions have settled. */
+ async function settledBarLook(page: Page): Promise<BarLook> {
+     let last = '';
+     await expect
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
+index 666888e1..29bab067 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.back-band.spec.ts
+@@ -61,17 +61,16 @@ describe('the band under the bar where Back hangs (3R-LECTEUR-RETOUR-COUVRE-TITR
+         expect(block(rail, '    &.is-over-content')).toMatch(blur);
+     });
  
-         window.emit('ready-to-show');
+-    // 5-MOLETTE-ACCUEIL-F3: each fade here is drawn on every picture of the
+-    // wheel; Home lost up to 132 ms more of them for 1,000 px.
+-    it('changes at once, as the bar does, and is clear as the bar over the image', () => {
+-        expect(band).not.toMatch(/transition/);
+-        expect(block(rail, '.app-rail')).not.toMatch(/transition/);
+-        // The tabs fade with the mouse on the bar only.
+-        expect(block(rail, '\n.bar-tab').match(/transition: [^;]+;/g)).toEqual([
+-            'transition: color 130ms;',
+-        ]);
+-        expect(block(rail, '    .app-rail:hover &')).toMatch(
+-            /transition: color 130ms;/
++    it('changes with the bar’s easing and length, and is clear as the bar over the image', () => {
++        expect(band).toMatch(
++            new RegExp(
++                `transition:\\s*background-color 220ms ${EASE},\\s*backdrop-filter 220ms ${EASE};`
++            )
++        );
++        const bar = block(rail, '.app-rail');
++        expect(bar).toMatch(new RegExp(`--bar-ease: ${EASE};`));
++        expect(bar).toMatch(
++            /transition:\s*background-color 220ms var\(--bar-ease\),\s*backdrop-filter 220ms var\(--bar-ease\);/
+         );
+         // Clear as `.is-over-showcase`, written after the band (same weight:
+         // the later wins).
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 7d58fd20..4bbfc000 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -9,7 +9,7 @@
+ // 3R-LECTEUR-RETOUR-COUVRE-TITRE-DEFILE-F4: the band under the bar where
+ // « Retour » hangs (`--workspace-back-band`, the header's `.header-back`). A
+ // page that runs under the bar (C263 a) runs under it too: it takes the bar's
+-// background and blur, in the bar's states and at once as it does — clear while
++// background and blur, in the bar's states and with its easing — clear while
+ // the image is under the bar (`back-band--clear`). On the host, not in
+ // `.app-rail`: its backdrop-filter makes it a backdrop root, a blur inside it
+ // would not see the page. Under the bar's content (z-index -1 in the host's
+@@ -31,6 +31,9 @@
+             var(--app-rail-bg, var(--mat-sys-surface-container-low))
+         );
+         backdrop-filter: var(--app-bar-under-filter, none);
++        transition:
++            background-color 220ms cubic-bezier(0.2, 0.7, 0.3, 1),
++            backdrop-filter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+         animation: back-band-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1) -16ms;
+     }
  
-@@ -55,7 +33,7 @@ describe('showMainWindowOnce', () => {
-     it('shows the window at did-finish-load when ready-to-show has not fired, only once, and detaches the other listener', () => {
-         const window = createWindow();
-         const show = jest.fn();
--        showMainWindowOnce(window, show);
-+        showMainWindowWhenLoaded(window, show);
+@@ -79,11 +82,6 @@
+     height: 100%;
+     box-sizing: border-box;
+     padding: 26px clamp(24px, 4.2vw, 100px);
+-    // Its background, blur, veil and tabs change at once, never faded, as the
+-    // page scrolls under it: the fades cost Home up to 132 ms of lost pictures
+-    // for 1,000 px at the wheel (5-MOLETTE-ACCUEIL-F3; its blur, its
+-    // background or its tabs alone, or one layer faded by its opacity, saved
+-    // too little).
+     background: var(
+         --app-bar-bg,
+         var(--app-rail-bg, var(--mat-sys-surface-container-low))
+@@ -92,6 +90,9 @@
+     color: var(--bar-text);
+     font-size: 14px;
+     line-height: 1.5;
++    transition:
++        background-color 220ms var(--bar-ease),
++        backdrop-filter 220ms var(--bar-ease);
+     app-region: drag;
  
-         // The Linux race: the hidden window gets no frame for its first
-         // paint, so ready-to-show (and the splash's animation frame) would
-@@ -74,7 +52,7 @@ describe('showMainWindowOnce', () => {
-     it('does not show a window that was destroyed before it loaded', () => {
-         const window = createWindow();
-         const show = jest.fn();
--        showMainWindowOnce(window, show);
-+        showMainWindowWhenLoaded(window, show);
+     // A veil under the bar, 60px past its foot, shown over the showcase only
+@@ -109,6 +110,7 @@
+             rgba(6, 6, 10, 0.62) 60%,
+             transparent
+         );
++        transition: opacity 220ms var(--bar-ease) -16ms;
+     }
  
-         window.destroyed = true;
-         window.emit('ready-to-show');
-diff --git a/apps/electron-backend/src/app/services/main-window-first-show.ts b/apps/electron-backend/src/app/services/main-window-first-show.ts
-index 3aff7e56..b7c0ff38 100644
---- a/apps/electron-backend/src/app/services/main-window-first-show.ts
-+++ b/apps/electron-backend/src/app/services/main-window-first-show.ts
-@@ -1,13 +1,7 @@
- /**
-  * When the hidden main window is first shown.
-  *
-- * On Windows, as soon as it exists: plain, in the splash's colour, then the
-- * splash. The launch's longest moment without a new picture went from 260 to
-- * 206 ms, and the home page came 37 ms sooner (24 launches of each, 25 Dec
-- * 2026, 5-LANCEMENT-CARTE-PREPARE-SES-PROGRAMMES-F4). The splash then stays
-- * until the intro covers the page (`apps/web/src/main.ts`).
-- *
-- * Elsewhere, once its page is there. It used to be shown on
-+ * The window is created with `show: false` and used to be shown on
-  * `ready-to-show` only. That event needs the window's first visually
-  * non-empty paint, and a hidden window does not always get a frame for it:
-  * on Linux under X11, when the startup scripts run before that frame, the
-@@ -17,7 +11,7 @@
-  * rendered (J1 on the CI runner: about 450 ms later to the first card, in
-  * roughly one launch out of three, see docs/architecture/performance-journeys.md).
-  *
-- * It is therefore shown there at whichever comes first: `ready-to-show`
-+ * The window is therefore shown at whichever comes first: `ready-to-show`
-  * or the main frame's `did-finish-load`. At `did-finish-load` the inline
-  * splash is parsed and styled, and the window's `backgroundColor` matches
-  * it, so showing before the first paint does not flash.
-@@ -36,15 +30,11 @@ export type FirstShowWindow = OnceEmitter & {
-     readonly webContents: OnceEmitter;
- };
+     // The home page scrolls under it: the 18px blur of the old bar (only
+@@ -249,14 +251,11 @@
+     line-height: 1.5;
+     white-space: nowrap;
+     text-decoration: none;
++    transition:
++        background 130ms,
++        color 130ms;
+     app-region: no-drag;
  
--/** Calls `show` once: at once on Windows; elsewhere at `ready-to-show` or `did-finish-load`, whichever comes first. */
--export function showMainWindowOnce(
-+/** Calls `show` once, at `ready-to-show` or `did-finish-load`, whichever comes first. */
-+export function showMainWindowWhenLoaded(
-     window: FirstShowWindow,
-     show: () => void
- ): void {
--    if (process.platform === 'win32') {
--        show();
--        return;
+-    // Its colour fades with the mouse on the bar only: as Home scrolls, they
+-    // all change at once, with the bar.
+-    .app-rail:hover & {
+-        transition: color 130ms;
 -    }
-     let shown = false;
-     const showOnce = (): void => {
-         if (shown) {
-diff --git a/apps/web/src/main.ts b/apps/web/src/main.ts
-index db9ba5ad..4ccfd56e 100644
---- a/apps/web/src/main.ts
-+++ b/apps/web/src/main.ts
-@@ -170,14 +170,10 @@ Promise.all([
-         // is bootstrapped, AppComponent has rendered and we can drop the
-         // splash. requestAnimationFrame ensures the swap happens after the
-         // first AppComponent paint, avoiding a flash of empty background
--        // between splash removal and Angular's first frame. In the PC's app
--        // the window is on screen before its page: the splash stays until the
--        // intro covers the page, or the empty home page shows between the two.
--        void Promise.resolve(window.electron && startupIntro).then(() =>
--            requestAnimationFrame(() => {
--                document.getElementById('initial-splash')?.remove();
--            })
--        );
-+        // between splash removal and Angular's first frame.
-+        requestAnimationFrame(() => {
-+            document.getElementById('initial-splash')?.remove();
-+        });
-     })
-     .catch((err) => {
-         // A startup error must be readable: the intro goes at once.
+-
+     &:hover {
+         color: var(--bar-text);
+     }
+@@ -609,8 +608,8 @@
+ 
+     // 3R-TEL-ENTETE-2-F5: a sheet runs under the bar, which lies on its
+     // image (`.entete.sur-image`, appareils.css:146-152): the mock-up's shade
+-    // on the bar's own height, not the PC's veil 60px past it, and, while it
+-    // is shown, the rounds in glass
++    // on the bar's own height, not the PC's veil 60px past it — its shape
++    // kept while it fades out —, and, while it is shown, the rounds in glass
+     // (`.rond.verre`, appareils.css:170; the header's read the same values).
+     :host-context(.sheet-under-bar) .app-rail::before {
+         inset: 0;
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
+index d28dc4e9..5ae34f04 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts
+@@ -774,6 +774,7 @@ describe('WorkspaceShellRailComponent — over the showcase, as the old bar', ()
+         expect(veil).toMatch(
+             /rgba\(6, 6, 10, 0\.72\),\s*rgba\(6, 6, 10, 0\.62\) 60%,\s*transparent/
+         );
++        expect(veil).toMatch(/transition: opacity 220ms/);
+     });
+ 
+     it('drops its background and writes in white with a shadow', () => {

@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+index 7d58fd2..8af31e7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.component.scss
+@@ -249,6 +249,7 @@
+     line-height: 1.5;
+     white-space: nowrap;
+     text-decoration: none;
++    transition: color 130ms;
+     app-region: no-drag;
+ 
+     // Its colour fades with the mouse on the bar only: as Home scrolls, they
