@@ -21,6 +21,7 @@ import {
     importProvidersFrom,
     provideZonelessChangeDetection,
 } from '@angular/core';
+import { REMOVE_STYLES_ON_COMPONENT_DESTROY } from '@angular/platform-browser';
 import {
     provideRouter,
     RouteReuseStrategy,
@@ -127,6 +128,10 @@ export const appConfig: ApplicationConfig = {
             provide: RouteReuseStrategy,
             useClass: MiniPlayerRouteReuseStrategy,
         },
+        // A page left keeps its stylesheets: taken away and put back, each page
+        // change made the browser match the whole window's styles again
+        // (5-STYLES-DES-PAGES-JETES-PUIS-REMIS-F3).
+        { provide: REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false },
         // No provideAnimations(): nothing declares an Angular animation
         // trigger, and Material 22 animates with CSS, reading
         // prefers-reduced-motion itself. The provider only put the 66 KB

@@ -23,6 +23,7 @@ import {
     XtreamLiveSortMode,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
+    emptiedSelection,
     initialSelectionState,
     matchesCurrentSelection,
 } from './with-selection.models';
@@ -607,7 +608,7 @@ export function withSelection() {
              * Reset selection state
              */
             resetSelection(): void {
-                patchState(store, initialSelectionState);
+                patchState(store, emptiedSelection);
             },
         }))
     );

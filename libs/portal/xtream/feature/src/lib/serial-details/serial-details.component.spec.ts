@@ -1313,7 +1313,7 @@ describe('SerialDetailsComponent', () => {
         expect(keep.state()).toBeNull();
     });
 
-    it('owns the parent identity from the route and ignores replacement playback payloads', async () => {
+    it('owns the parent identity from the route, ignores replacement playback payloads, and asks for its series again once the store is emptied under it', async () => {
         fixture.detectChanges();
         await fixture.whenStable();
         const item = fixture.componentInstance.selectedItem();
@@ -1347,6 +1347,18 @@ describe('SerialDetailsComponent', () => {
             },
         });
         expect(fixture.componentInstance.playbackSessionKey()).toBe(expected);
+
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(1);
+        selectedItem.set(null);
+        stubs.selectionResets.set(1);
+        currentPlaylist.set({ ...currentPlaylist() });
+        fixture.detectChanges();
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(2);
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenLastCalledWith({
+            serialId: '103',
+            categoryId: 3,
+        });
+        expect(playing()).not.toBeNull();
 
         selectedItem.set({ ...item, series_id: 999 });
         routeParams.next({ categoryId: '3', serialId: '104' });

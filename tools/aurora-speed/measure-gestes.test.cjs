@@ -3,6 +3,9 @@
 // never came, and four gestures of the fourth series had no time at all.
 'use strict';
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
@@ -145,4 +148,48 @@ test('a new gesture that fails is told apart: no time of its own, and the pass o
     // Its way there lost, its time would be another thing's: not played, and the next round tries again.
     assert.deepEqual(lost.played, ['films', 'films']);
     assert.equal(missingSteps({ etapes: others.steps }).length, 4);
+});
+
+test('launched, the probe rests until the page is calm; SPEED_CALME=0 gives the fixed wait back', () => {
+    // No such copy of the profile: refused before anything opens, once the wait is said.
+    const said = (asked) => {
+        const env = { ...process.env, SPEED_WINDOW: 'no-such-copy', ...asked };
+        if (!asked) delete env.SPEED_CALME;
+        return spawnSync(
+            process.execPath,
+            [path.join(__dirname, 'measure-gestes.cjs'), '1', 'none.json'],
+            { encoding: 'utf8', windowsHide: true, env }
+        ).stdout;
+    };
+    assert.match(said(), /attente : calme de \d+ ms/);
+    assert.match(said({ SPEED_CALME: '0' }), /attente : fixe/);
+});
+
+test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
+    const at = (name) => path.join(__dirname, name);
+    const files = new Set(
+        fs
+            .readFileSync(at('run-speed-locks.sh'), 'utf8')
+            .split('\n')
+            .filter(
+                (line) =>
+                    !line.startsWith('#') &&
+                    line.includes('measure-gestes.cjs') &&
+                    !line.includes('GARDE_COMPLET=1')
+            )
+            .flatMap((line) => line.match(/[\w-]+-ceilings-f\d\.json/g) ?? [])
+    );
+    assert.ok(files.size >= 6, [...files].join(' '));
+    // Some are not measured yet: their part says so, and judges nothing.
+    const read = [...files]
+        .filter((name) => fs.existsSync(at(name)))
+        .map((name) => {
+            const { temoin, verrous } = JSON.parse(
+                fs.readFileSync(at(name), 'utf8')
+            );
+            return [name, [temoin, ...verrous].map(({ mesure }) => mesure)];
+        });
+    assert.ok(read.length > 0);
+    for (const [name, measures] of read)
+        assert.ok(!measures.includes('complet'), name);
 });

@@ -12,167 +12,235 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const T = (id) => `[data-test-id="${id}"]`;
+const onglet = (cle) => `${T(`bar-tab-${cle}`)}, ${T(`rail-more-tab-${cle}`)}`;
+const interrupteur = (id) =>
+    `${T(id)} [role="switch"], ${T(id)}[role="switch"]`;
+const CARTE = 'app-grid-list mat-card:not(.grid-card--tile)';
+const MENU = '.catalog-card-menu-panel';
 
 // { va, jusqua } : y aller, pas mesuré. Sinon un geste : ses lignes d'INVENTAIRE.md, sur quoi, par quoi, et l'effet attendu —
 //   vu : ce sélecteur se voit ; parti : il ne se voit plus ; bascule : cet attribut de l'élément touché change ; compte : ce nombre change ; change : son texte change ;
 //   tire : la poignée d'une colonne tirée de tant de px, et le temps est la plus longue image. reseau : l'écran attend une réponse, « complet » ne se lit pas.
-// facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur.
+//   ranger : la poignée d'une ligne descendue sur la suivante, puis lâchée ; le temps est la plus longue image, « change » les noms dans leur ordre.
+// facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur. defiler : amené au milieu de l'écran d'abord (y aller aussi).
+// sousLeBord : « vu » compte aussi plus bas que la fenêtre, à 681 px de haut ici : la grille de Films commence sous le bord (la 3, 24 déc.).
 const SUITE_1 = [
+    { va: T('bar-brand'), jusqua: '.rails-page img' },
+    // Une étoile éteinte : ôtée dans « Mes favoris », la carte quitte la rangée, et l'étoile touchée avec elle (essai de 18:03).
     {
-        va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
-        jusqua: '[data-test-id="live-view-toggle"]',
+        geste: 'accueil-etoile-carte',
+        ligne: 24,
+        sur: `${T('rail-card-fav')}[aria-pressed="false"]`,
+        defiler: true,
+        bascule: 'aria-pressed',
+    },
+    // La page n'a ni mesure ni plafond : ceux du 27 nov. étaient à l'ancienne, retirée le 30. Sa liste (localStorage) est posée dans la copie.
+    { prepare: 'nouveautes' },
+    {
+        geste: 'nouveautes-ouvrir',
+        ligne: 44,
+        sur: '[data-test-id$="-new-titles"]',
+        defiler: true,
+        vu: '.new-titles__grid mat-card',
     },
     {
-        va: '[data-test-id="context-show-all"]',
-        jusqua: '[data-test-id="context-show-all"].is-chosen',
+        geste: 'nouveautes-series',
+        ligne: 44,
+        sur: T('new-titles-chip-series'),
+        parti: T('new-titles-movies'),
     },
     {
-        va: 'app-grid-list [data-test-id="channel-tile-title"]',
-        jusqua: '.sidebar-header mat-icon[data-mat-icon-name="chevron_left"]',
+        geste: 'nouveautes-tout',
+        ligne: 44,
+        sur: T('new-titles-chip-all'),
+        vu: T('new-titles-movies'),
+    },
+    { va: onglet('movies'), jusqua: CARTE },
+    {
+        geste: 'films-etoile-mettre',
+        ligne: 41,
+        sur: `${CARTE} [data-test-id="grid-card-fav"][aria-pressed="false"], app-grid-list [data-test-id="grid-card-fav"][aria-pressed="false"]`,
+        defiler: true,
+        bascule: 'aria-pressed',
     },
     {
-        calme: true,
+        geste: 'films-etoile-oter',
+        ligne: 41,
+        sur: 'app-grid-list [data-test-id="grid-card-fav"][aria-pressed="true"]',
+        bascule: 'aria-pressed',
     },
     {
-        geste: 'colonne-chercher',
-        ligne: 74,
-        sur: '.sidebar-list-search [data-test-id="catalog-list-search"]',
-        par: 'ecrire',
-        texte: 'sport',
-        montre: '#live-channels .channel-name',
+        geste: 'films-menu-ouvrir',
+        ligne: 42,
+        sur: CARTE,
+        par: 'menu',
+        vu: MENU,
     },
     {
-        geste: 'colonne-chercher-vider',
-        ligne: 74,
-        sur: '.sidebar-list-search [data-test-id="catalog-list-search"]',
-        par: 'ecrire',
-        texte: '',
-        montre: '#live-channels .channel-name',
+        geste: 'films-menu-vu',
+        ligne: 42,
+        sur: T('catalog-card-watched'),
+        compte: T('grid-card-seen'),
     },
+    { va: CARTE, par: 'menu', jusqua: MENU },
     {
-        pleinEcran: true,
-    },
-    {
-        geste: 'plein-chaines-ouvrir',
-        ligne: 110,
-        sur: 'app-web-player-view',
-        touche: {
-            key: 'c',
-            code: 'KeyC',
-        },
-        vu: '[data-test-id="fullscreen-channel-panel"] .channel-name',
-    },
-    {
-        geste: 'plein-chaines-chercher',
-        ligne: 110,
-        sur: '[data-test-id="fullscreen-channel-panel-search"]',
-        par: 'ecrire',
-        texte: 'sport',
-        montre: '[data-test-id="fullscreen-channel-panel"] .channel-name',
-    },
-    {
-        geste: 'plein-chaines-chercher-vider',
-        ligne: 110,
-        sur: '[data-test-id="fullscreen-channel-panel-search"]',
-        par: 'ecrire',
-        texte: '',
-        montre: '[data-test-id="fullscreen-channel-panel"] .channel-name',
-    },
-    {
-        geste: 'plein-chaines-fermer',
-        ligne: 110,
-        sur: '[data-test-id="fullscreen-channel-panel"]',
+        geste: 'films-menu-fermer',
+        ligne: 42,
+        sur: MENU,
         par: 'Escape',
-        parti: '[data-test-id="fullscreen-channel-panel"]',
+        parti: MENU,
     },
     {
-        geste: 'plein-chaines-rouvrir',
-        ligne: 110,
-        sur: 'app-web-player-view',
-        touche: {
-            key: 'c',
-            code: 'KeyC',
-        },
-        vu: '[data-test-id="fullscreen-channel-panel"] .channel-name',
+        geste: 'plus-ouvrir',
+        ligne: 9,
+        sur: T('rail-more'),
+        vu: T('rail-more-panel'),
+        facultatif: true,
     },
     {
-        pleinEcran: false,
+        geste: 'plus-fermer',
+        ligne: 9,
+        sur: T('rail-more'),
+        parti: T('rail-more-panel'),
+        facultatif: true,
+    },
+    { va: CARTE, jusqua: 'app-content-hero .details__title' },
+    {
+        geste: 'fiche-etoile',
+        ligne: 56,
+        sur: '[data-testid="vod-favorite-toggle"]',
+        bascule: 'aria-pressed',
     },
     {
-        va: '[data-test-id="xtream-epg-guide"]',
-        jusqua: 'app-epg-guide .epg-guide-row__block',
+        geste: 'fiche-vu',
+        ligne: 56,
+        sur: '[data-testid="vod-watched-toggle"]',
+        bascule: 'aria-pressed',
     },
     {
-        geste: 'guide-bas',
-        ligne: 85,
-        sur: 'app-epg-guide',
-        touche: {
-            key: 'ArrowDown',
-            code: 'ArrowDown',
-        },
-        foyer: 'app-epg-guide',
+        geste: 'fiche-menu-ouvrir',
+        ligne: 58,
+        sur: 'app-vod-more-menu button',
+        vu: '.more-menu[role="menu"]',
     },
     {
-        geste: 'guide-haut',
-        ligne: 85,
-        sur: 'app-epg-guide',
-        touche: {
-            key: 'ArrowUp',
-            code: 'ArrowUp',
-        },
-        foyer: 'app-epg-guide',
+        geste: 'fiche-menu-fermer',
+        ligne: 58,
+        sur: '.more-menu[role="menu"]',
+        par: 'Escape',
+        parti: '.more-menu[role="menu"]',
     },
     {
-        geste: 'guide-droite',
-        ligne: 85,
-        sur: 'app-epg-guide',
-        touche: {
-            key: 'ArrowRight',
-            code: 'ArrowRight',
-        },
-        foyer: 'app-epg-guide',
+        geste: 'fiche-retour',
+        ligne: 10,
+        sur: 'body',
+        par: 'Escape',
+        parti: 'app-content-hero .details__title',
+    },
+    // 369 catégories au Direct sur son compte (categories/compter.cjs), toutes dessinées d'un coup : la liste la plus longue. Jamais « Enregistrer ».
+    {
+        va: onglet('live'),
+        jusqua: `${T('live-manage-categories')}:not([disabled])`,
     },
     {
-        touches: 1,
-        touche: {
-            key: 'ArrowRight',
-            code: 'ArrowRight',
-        },
-        sur: 'app-epg-guide',
+        geste: 'categories-ouvrir',
+        ligne: 34,
+        sur: T('live-manage-categories'),
+        vu: '.category-management .category-item',
     },
     {
-        geste: 'guide-gauche',
-        ligne: 85,
-        sur: 'app-epg-guide',
-        touche: {
-            key: 'ArrowLeft',
-            code: 'ArrowLeft',
-        },
-        foyer: 'app-epg-guide',
+        geste: 'categories-cocher',
+        ligne: 34,
+        sur: '.category-management .category-item mat-checkbox input',
+        compte: '.category-management .category-item .mat-mdc-checkbox-checked',
     },
     {
-        touches: 15,
-        touche: {
-            key: 'ArrowDown',
-            code: 'ArrowDown',
-        },
-        sur: 'app-epg-guide',
+        geste: 'categories-chercher',
+        ligne: 34,
+        sur: '.category-management .search-inline input',
+        par: 'ecrire',
+        texte: 'sport',
+        compte: '.category-management .category-item',
     },
     {
-        geste: 'guide-bas-defile',
-        ligne: 85,
-        sur: 'app-epg-guide',
-        touche: {
-            key: 'ArrowDown',
-            code: 'ArrowDown',
-        },
-        foyer: 'app-epg-guide',
+        geste: 'categories-fermer',
+        ligne: 34,
+        sur: 'mat-dialog-container',
+        par: 'Escape',
+        parti: 'mat-dialog-container',
+    },
+    { va: onglet('favorites'), jusqua: '.fav-pill' },
+    {
+        geste: 'favoris-filtre',
+        ligne: 121,
+        sur: '.fav-pill[aria-pressed="false"]',
+        bascule: 'aria-pressed',
+    },
+    { va: onglet('downloads'), jusqua: T('downloads-tabs') },
+    {
+        geste: 'telechargements-disque',
+        ligne: 124,
+        sur: T('downloads-tab-disk'),
+        vu: T('downloads-disk'),
     },
     {
-        fermer: 'app-epg-guide',
+        geste: 'telechargements-en-cours',
+        ligne: 124,
+        sur: T('downloads-tab-active'),
+        vu: T('downloads-panel-active'),
+    },
+    { va: onglet('accounts'), jusqua: T('account-add') },
+    {
+        geste: 'comptes-ajouter-ouvrir',
+        ligne: 135,
+        sur: T('account-add'),
+        vu: 'mat-dialog-container',
     },
     {
-        revenir: '[data-test-id="live-view-toggle"]',
+        geste: 'comptes-ajouter-fermer',
+        ligne: 135,
+        sur: 'mat-dialog-container',
+        par: 'Escape',
+        parti: 'mat-dialog-container',
+    },
+    { va: T('bar-settings'), jusqua: T('settings-page-header') },
+    {
+        geste: 'reglages-apparence',
+        ligne: 141,
+        sur: T('settings-section-appearance'),
+        vu: T('cover-titles-toggle'),
+    },
+    {
+        geste: 'reglages-titres-basculer',
+        ligne: 144,
+        sur: interrupteur('cover-titles-toggle'),
+        bascule: 'aria-checked',
+    },
+    {
+        geste: 'reglages-annuler',
+        ligne: 142,
+        sur: T('discard-settings'),
+        defiler: true,
+        parti: T('discard-settings'),
+    },
+    {
+        geste: 'reglages-accueil',
+        ligne: 141,
+        sur: T('settings-section-dashboard'),
+        defiler: true,
+        vu: T('toggle-dashboard-hero'),
+    },
+    {
+        geste: 'reglages-rangee-basculer',
+        ligne: 145,
+        sur: interrupteur('toggle-dashboard-hero'),
+        bascule: 'aria-checked',
+    },
+    {
+        geste: 'reglages-enregistrer',
+        ligne: 142,
+        sur: T('save-settings'),
+        parti: T('save-settings'),
     },
 ];
 // Le témoin, au début de chaque tour de chaque suite : une page des Réglages qu'on ouvre, que la série 5 ne change pas (vu dans git par la 4, 22 déc., 22:52).
@@ -187,10 +255,19 @@ const TEMOIN = {
     sur: T('settings-section-general'),
     vu: T('settings-open-overview'),
 };
-// La ligne « const SUITE » ne se change pas : les sondes de la 3, de la 6 et de la 8 la cherchent mot pour mot (la 6, 23 déc., 12:35). Ma 4e série passe donc par ici.
 if (process.env.GESTES_SUITE === '4-f1')
-    SUITE_1.splice(0, SUITE_1.length, ...require('node:module'));
-const SUITE = [VERS_LE_TEMOIN, TEMOIN, ...SUITE_1];
+    SUITE_1.splice(0, SUITE_1.length, ...require('./gestes-suite-4.cjs'));
+if (process.env.GESTES_SUITE === '5-f1')
+    SUITE_1.splice(0, SUITE_1.length, ...require('./gestes-suite-5.cjs'));
+const SUITE = [
+    VERS_LE_TEMOIN,
+    TEMOIN,
+    ...({
+        2: () => require('./gestes-suite-2.cjs'),
+        3: () => require('./gestes-suite-3.cjs'),
+        rouvrir: () => require('./gestes-rouvrir.cjs'),
+    }[process.env.GESTES_SUITE]?.() ?? SUITE_1),
+];
 const GESTES = SUITE.filter((e) => e.geste);
 
 /** Le geste et sa mesure, dans la page (rien d'extérieur : la fonction y est envoyée en texte). */
@@ -204,12 +281,9 @@ function gesteDansLaPage({
     bascule,
     compte,
     change,
-    montre,
-    image,
-    rattrape,
-    foyer,
-    touche,
     tire,
+    ranger,
+    sousLeBord,
 }) {
     const place = (e) => {
         if (!e || !e.isConnected) return false;
@@ -223,8 +297,7 @@ function gesteDansLaPage({
             r.left < innerWidth
         );
     };
-    const vis = (e) => {
-        if (!place(e)) return false;
+    const montre = (e) => {
         for (let n = e; n && n !== document.body; n = n.parentElement) {
             const s = getComputedStyle(n);
             if (
@@ -236,7 +309,13 @@ function gesteDansLaPage({
         }
         return true;
     };
-    const voir = (sel) => [...document.querySelectorAll(sel)].some(vis);
+    const vis = (e) => place(e) && montre(e);
+    const rendu = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && montre(e);
+    };
+    const voir = (sel, juge = vis) =>
+        [...document.querySelectorAll(sel)].some(juge);
     // L'étoile d'une carte ne se montre qu'au survol : à sa place suffit pour la toucher.
     const element = [...document.querySelectorAll(sur)].find(place);
     if (!element)
@@ -305,6 +384,74 @@ function gesteDansLaPage({
             requestAnimationFrame(suite);
         });
     }
+    // Ranger à la souris (la 1, 24 déc., 04:27) : le glisser d'Angular ignore un appui sans bouton ni « detail » (celui d'un lecteur d'écran).
+    if (ranger) {
+        const b = element.getBoundingClientRect();
+        const chemin =
+            element.closest('.cdk-drag').getBoundingClientRect().height * 1.2;
+        const ordre = () =>
+            [...document.querySelectorAll(change)]
+                .map((e) => e.textContent.trim())
+                .join(' | ');
+        // Tirée, puis pendant qu'elle se pose, la ligne est hors de la liste : son ordre ne se lit qu'une fois sa doublure partie.
+        const posee = () =>
+            !document.querySelector('.cdk-drag-preview, .cdk-drag-placeholder');
+        const avant = ordre();
+        const souris = (type, dy) =>
+            new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                button: 0,
+                buttons: type === 'mouseup' ? 0 : 1,
+                detail: 1,
+                clientX: b.left + b.width / 2,
+                clientY: b.top + b.height / 2 + dy,
+            });
+        return new Promise((fin) => {
+            const PAS = 45;
+            const images = [];
+            let pas = 0;
+            let dernier = 0;
+            let lache = 0;
+            const suite = () => {
+                const t = performance.now();
+                if (pas > 0 && !lache) images.push(t - dernier);
+                dernier = t;
+                if (pas < PAS) {
+                    pas++;
+                    document.dispatchEvent(
+                        souris('mousemove', (chemin * pas) / PAS)
+                    );
+                    return requestAnimationFrame(suite);
+                }
+                if (!lache) {
+                    lache = t;
+                    document.dispatchEvent(souris('mouseup', chemin));
+                }
+                const range = posee() && ordre() !== avant;
+                if (!range && t - lache < 3000)
+                    return requestAnimationFrame(suite);
+                const triees = [...images].sort((x, y) => x - y);
+                const r = {
+                    ecran: geste,
+                    contenu: Math.round(triees.at(-1)),
+                    apresImage: Math.round(triees.at(-1)),
+                    complet: null,
+                    changements: PAS,
+                    mediane: Math.round(triees[PAS >> 1]),
+                    pose: Math.round(t - lache),
+                };
+                if (!range)
+                    Object.assign(r, {
+                        contenu: null,
+                        erreur: 'la ligne est revenue à sa place (3 s)',
+                    });
+                fin(r);
+            };
+            element.dispatchEvent(souris('mousedown', 0));
+            requestAnimationFrame(suite);
+        });
+    }
     const lu = () =>
         (
             [...document.querySelectorAll(change)].find(vis)?.textContent || ''
@@ -313,51 +460,8 @@ function gesteDansLaPage({
     const nombre = () => document.querySelectorAll(compte).length;
     const avantAttribut = bascule && element.getAttribute(bascule);
     const avantNombre = compte && nombre();
-    const luListe = () =>
-        [...document.querySelectorAll(montre)]
-            .filter(vis)
-            .slice(0, 6)
-            .map((e) => e.textContent.trim())
-            .join('|');
-    const avantListe = montre && luListe();
-    const lecture = image || rattrape;
-    const avantVideo = lecture && document.querySelector(lecture);
-    const avantSource = avantVideo && avantVideo.currentSrc;
-    const avantTemps = avantVideo && avantVideo.currentTime;
-    const avantFoyer = document.activeElement;
     const fait = () => {
-        if (montre) {
-            const l = luListe();
-            return l.replaceAll('|', '') !== '' && l !== avantListe;
-        }
-        if (image) {
-            const v = document.querySelector(image);
-            return (
-                !!v &&
-                (v !== avantVideo || v.currentSrc !== avantSource) &&
-                v.readyState >= 2 &&
-                !v.paused &&
-                v.currentTime > 0 &&
-                v.videoWidth > 0
-            );
-        }
-        if (rattrape)
-            return (
-                !!avantVideo &&
-                avantVideo.isConnected &&
-                !avantVideo.paused &&
-                avantVideo.currentTime > avantTemps + 3
-            );
-        if (foyer) {
-            const f = document.activeElement;
-            return (
-                f !== avantFoyer &&
-                !!f.closest(foyer) &&
-                f !== document.querySelector(foyer) &&
-                vis(f)
-            );
-        }
-        if (vu) return voir(vu);
+        if (vu) return voir(vu, sousLeBord ? rendu : vis);
         if (parti) return !voir(parti);
         if (change) return lu() !== avantTexte;
         if (bascule) return element.getAttribute(bascule) !== avantAttribut;
@@ -421,17 +525,12 @@ function gesteDansLaPage({
                 r.contenu !== null && t - Math.max(dernier, r.contenu) > 800;
             if (
                 (calme && r.apresImage !== null) ||
-                t >
-                    (r.contenu === null
-                        ? image
-                            ? 30000
-                            : 8000
-                        : (lecture ? 1200 : 6000) + r.contenu)
+                t > (r.contenu === null ? 8000 : 6000 + r.contenu)
             ) {
                 guet.disconnect();
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
                 if (r.contenu === null)
-                    r.erreur = 'l’effet attendu n’est jamais venu';
+                    r.erreur = 'l’effet attendu n’est jamais venu (8 s)';
                 fin(r);
             } else requestAnimationFrame(tour);
         };
@@ -448,25 +547,7 @@ function gesteDansLaPage({
             ],
         });
         t0 = performance.now();
-        if (touche)
-            element.dispatchEvent(
-                new KeyboardEvent('keydown', {
-                    ...touche,
-                    bubbles: true,
-                    cancelable: true,
-                })
-            );
-        else if (par === 'appuyer')
-            element.dispatchEvent(
-                new PointerEvent('pointerdown', {
-                    bubbles: true,
-                    cancelable: true,
-                    button: 0,
-                    isPrimary: true,
-                    pointerType: 'touch',
-                })
-            );
-        else if (par === 'menu') {
+        if (par === 'menu') {
             const b = element.getBoundingClientRect();
             element.dispatchEvent(
                 new MouseEvent('contextmenu', {
@@ -507,6 +588,16 @@ function gesteDansLaPage({
             element.focus();
             element.value = texte;
             element.dispatchEvent(new Event('input', { bubbles: true }));
+        } else if (par === 'Entree') {
+            element.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'Enter',
+                    code: 'Enter',
+                    keyCode: 13,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
         } else element.click();
         requestAnimationFrame(tour);
     });
@@ -546,7 +637,7 @@ function listeNouveautes(profil) {
 }
 
 /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
-async function aller(page, { va, par, jusqua, mot }) {
+async function aller(page, { va, par, jusqua, mot, defiler }) {
     const cible = page.locator(va);
     let visible = false;
     for (let i = 0; i < 40 && !visible; i++) {
@@ -574,6 +665,14 @@ async function aller(page, { va, par, jusqua, mot }) {
             .first()
             .waitFor({ state: 'visible', timeout: 20000 });
         return pause(1200);
+    }
+    if (defiler) {
+        await page.evaluate(
+            (s) =>
+                document.querySelector(s)?.scrollIntoView({ block: 'center' }),
+            va
+        );
+        await pause(1200);
     }
     await page.evaluate(
         ({ va, par }) => {
@@ -646,12 +745,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
         { timeout: 60000 }
     );
     await pause(4000);
-    const {
-        arreterLesFlux,
-        attendreLeCalme,
-        revenir,
-    } = require('../direct-guide-flux.cjs');
-    const flux = await arreterLesFlux(page);
     // Sans souris annoncée, « hover: none » retire l'étoile de l'Accueil (dashboard-rail-star.scss:77). Sa zone remise, rien d'autre ne change.
     const souris = await page.evaluate(
         () => matchMedia('(hover: hover)').matches
@@ -662,7 +755,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
         });
     console.log(`souris annoncée : ${souris}`);
     const resultat = {
-        flux,
         port,
         debut: new Date().toISOString(),
         vue: await page.evaluate(() => ({
@@ -672,105 +764,53 @@ async function mesurer(port, sortie, sansAnimations, profil) {
         })),
         etapes: [],
     };
+    await jouer(page, SUITE, resultat.etapes, sortie, profil);
+    resultat.fin = new Date().toISOString();
+    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
+    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
+}
+
+/**
+ * La série, deux fois ; ce que dit chaque étape va dans « etapes ». Un geste « neuf », et ses étapes marquées pareil, rate à part : dit (« passe »),
+ * sans « erreur » ni temps — le passage des autres reste bon (pass.sh), et son plafond dit « rien mesuré ». Une de ses étapes ratée, il ne se joue
+ * pas : son temps serait celui d'autre chose.
+ */
+async function jouer(page, suite, etapes, sortie, profil) {
+    const court = (x) => String(x.message).split('\n')[0].slice(0, 200);
+    let perdu = null;
     for (const tour of [1, 2])
-        for (const e of SUITE) {
-            if (flux.partis)
-                throw new Error(
-                    'REFUS : un flux est parti chez le fournisseur ; la mesure s’arrête'
-                );
-            const horsTemps = [
-                'calme',
-                'revenir',
-                'pleinEcran',
-                'touches',
-                'fermer',
-            ].find((k) => k in e);
-            if (horsTemps) {
-                const rate = await (async () => {
-                    if (e.calme) return attendreLeCalme(page, flux);
-                    if (e.revenir) return revenir(page, e.revenir);
-                    if (e.touches) {
-                        for (let i = 0; i < e.touches; i++) {
-                            await page.evaluate(
-                                ({ sur, touche }) =>
-                                    document.querySelector(sur).dispatchEvent(
-                                        new KeyboardEvent('keydown', {
-                                            ...touche,
-                                            bubbles: true,
-                                            cancelable: true,
-                                        })
-                                    ),
-                                e
-                            );
-                            await pause(60);
-                        }
-                        return pause(1500);
-                    }
-                    if (e.fermer) {
-                        await page.evaluate(
-                            (s) =>
-                                document.querySelector(s).dispatchEvent(
-                                    new KeyboardEvent('keydown', {
-                                        key: 'Escape',
-                                        code: 'Escape',
-                                        bubbles: true,
-                                        cancelable: true,
-                                    })
-                                ),
-                            e.fermer
-                        );
-                        await page
-                            .locator(e.fermer)
-                            .waitFor({ state: 'hidden', timeout: 10000 });
-                        return pause(700);
-                    }
-                    await page.evaluate(
-                        ({ s, entrer }) =>
-                            entrer
-                                ? document.querySelector(s).requestFullscreen()
-                                : document.exitFullscreen(),
-                        { s: 'app-web-player-view', entrer: e.pleinEcran }
-                    );
-                    await page.waitForFunction(
-                        (entrer) => !!document.fullscreenElement === entrer,
-                        e.pleinEcran,
-                        { timeout: 5000 }
-                    );
-                    return pause(1500);
-                })().then(
-                    () => null,
-                    (x) => String(x.message).split('\n')[0].slice(0, 200)
-                );
-                if (rate) {
-                    console.log(
-                        `tour ${tour}, étape ratée : ${horsTemps} — ${rate}`
-                    );
-                    resultat.etapes.push({
-                        ecran: `étape ${horsTemps}`,
-                        tour,
-                        erreur: rate,
-                    });
-                }
-                continue;
-            }
+        for (const e of suite) {
+            if (e.neuf && perdu && !e.geste) continue;
             if (e.va) {
-                const rate = await aller(page, e).catch((x) =>
-                    String(x.message).split('\n')[0].slice(0, 200)
-                );
+                const rate = await aller(page, e).catch(court);
                 if (rate) {
                     console.log(
                         `tour ${tour}, y aller a raté : ${e.va} — ${rate}`
                     );
-                    resultat.etapes.push({
-                        ecran: `aller ${e.va.slice(0, 50)}`,
-                        tour,
-                        erreur: rate,
-                    });
+                    if (e.neuf) perdu = `y aller a raté : ${e.va} — ${rate}`;
+                    else
+                        etapes.push({
+                            ecran: `aller ${e.va.slice(0, 50)}`,
+                            tour,
+                            erreur: rate,
+                        });
                 }
                 continue;
             }
+            // Une préparation écrite dans la série même (gestes-rouvrir.cjs) : l'heure avancée, une rangée amenée à l'écran.
+            if (typeof e.prepare === 'function') {
+                await e.prepare(page, profil).catch((x) => {
+                    if (!e.neuf) throw x;
+                    perdu = court(x);
+                });
+                continue;
+            }
             if (e.prepare && e.prepare !== 'nouveautes') {
-                await require('node:module').preparer(page, profil, e.prepare);
+                await require('./gestes-semer.cjs').preparer(
+                    page,
+                    profil,
+                    e.prepare
+                );
                 continue;
             }
             if (e.prepare) {
@@ -794,18 +834,29 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 );
                 await pause(1200);
             }
-            const r = await page.evaluate(gesteDansLaPage, e).catch((x) => ({
-                ecran: e.geste,
-                erreur: String(x.message).split('\n')[0].slice(0, 200),
-            }));
+            let r =
+                e.neuf && perdu
+                    ? { erreur: perdu }
+                    : await page.evaluate(gesteDansLaPage, e).catch((x) => ({
+                          ecran: e.geste,
+                          erreur: court(x),
+                      }));
             if (r.absent && e.facultatif) {
                 delete r.erreur;
                 r.passe = 'absent à cette taille de fenêtre';
             }
+            if (e.neuf) {
+                if (r.erreur)
+                    r = {
+                        ecran: e.geste,
+                        passe: `geste neuf, pas joué : ${r.erreur}`,
+                    };
+                perdu = null;
+            }
             // Une fenêtre qui attend une réponse du réseau : ce qui s'affiche ensuite n'est pas à nous.
             if (e.reseau) r.complet = null;
             Object.assign(r, { tour, ligne: e.ligne });
-            resultat.etapes.push(r);
+            etapes.push(r);
             console.log(JSON.stringify(r));
             if (tour === 1)
                 await page
@@ -815,9 +866,6 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     .catch(() => undefined);
             await pause(700);
         }
-    resultat.fin = new Date().toISOString();
-    fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
-    return fermer(resultat.etapes.some((e) => e.erreur) ? 1 : 0);
 }
 
 module.exports = {
@@ -827,6 +875,7 @@ module.exports = {
     TEMOIN,
     VERS_LE_TEMOIN,
     gesteDansLaPage,
+    jouer,
     listeNouveautes,
 };
 
@@ -841,13 +890,13 @@ if (require.main === module) {
         );
         process.exit(2);
     } else {
-        const racine = require('../main-folder.cjs').mainFolder(
-            path.resolve(__dirname, '../../..')
+        const racine = require('./main-folder.cjs').mainFolder(
+            path.resolve(__dirname, '../..')
         );
         const profil = path.join(
             racine,
             '.aurora',
-            `profil-mesure-speed-${process.env.SPEED_WINDOW || /^nouvelle-aurora-(.+)$/.exec(path.basename(path.resolve(__dirname, '../../..')))?.[1] || 'main'}`
+            `profil-mesure-speed-${process.env.SPEED_WINDOW || 'f2'}`
         );
         if (
             !fs.existsSync(profil) ||

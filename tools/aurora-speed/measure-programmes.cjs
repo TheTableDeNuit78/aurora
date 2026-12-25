@@ -7,12 +7,16 @@
 //   « attente »  le milieu, sur les chaînes d'une descente, de ce temps ; le milieu des trois descentes ;
 //   « arret »    la liste arrêtée, le temps jusqu'au dernier programme de l'écran ;
 //   « perdues »  les images perdues pendant une descente : ce que coûte d'écrire les programmes en route.
+// AVANT elle, « Préférer le guide importé » éteint (la 3, 25 déc. 2026, 5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3) : trois catégories, une par une, du clic au
+// programme de leurs tuiles à l'écran. Le guide de ce PC est montré tout de suite, sans attendre que le fournisseur dise qu'il n'a rien ; avant, vingt tuiles
+// l'attendaient deux par deux. « liste », « premier », « moitie », « tous » : le milieu des trois.
 // Le témoin : les Réglages ouverts (measure-pages.cjs), que rien de tout cela ne touche.
-//   SPEED_PROVIDER_PORT=<port> node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
+//   SPEED_PROVIDER_PORT=<port> [PROGRAMMES_CATEGORIES_SEULES=1] node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
 // Code 0 : mesuré ; 1 : une étape ratée, dite.
 'use strict';
 const fs = require('node:fs');
 const {
+    choisirDansLaPage,
     reposDansLaPage,
     descendreDansLaPage,
     couvrirDansLaPage,
@@ -43,6 +47,12 @@ const VITESSE = 1500;
 const CATEGORIE_DES_LIGNES = 'CANADA FR';
 /** Moins de chaînes avec un programme que cela dans une descente : rien ne se juge. */
 const AU_MOINS = 12;
+/** Pour le geste de la 3 : loin des chaînes que les descentes montrent, 52 à 120 chaînes, dont 21 ou 22 des 24 premières avec un numéro de guide. */
+const CATEGORIES = ['BELGIUM VL', 'FINLAND HD', 'DENMARK HD'];
+/** Moins de tuiles à l'écran avec un programme que cela : rien ne se juge. */
+const AU_MOINS_A_L_ECRAN = 6;
+const DES_DESCENTES = ['attente', 'arret', 'perdues'];
+const DES_CATEGORIES = ['liste', 'premier', 'moitie', 'tous'];
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const auDixieme = (ms) => Math.round(ms * 10) / 10;
@@ -88,16 +98,33 @@ function lireDescente(lu, avec, periode) {
     };
 }
 
-/** Ce que le verrou lit d'un genre : le milieu de ses descentes ; une seule ratée, et rien ne se juge. */
-function resumer(descentes) {
+/** Ce que le verrou lit d'un genre : le milieu de ses descentes ; une seule ratée, et rien ne se juge. Pareil pour les trois catégories. */
+function resumer(descentes, mesures = DES_DESCENTES) {
     const ratee = descentes.find((d) => d.erreur);
     if (ratee) return { erreur: ratee.erreur, descentes };
     const de = (mesure) => auDixieme(milieu(descentes.map((d) => d[mesure])));
     return {
-        attente: de('attente'),
-        arret: de('arret'),
-        perdues: de('perdues'),
+        ...Object.fromEntries(mesures.map((m) => [m, de(m)])),
         descentes,
+    };
+}
+
+/** Une catégorie cliquée (choisirDansLaPage) : sa liste, puis le programme de la première tuile de l'écran, de la moitié, de toutes celles qui en ont un. */
+function lireCategorie(lu) {
+    if (lu.liste === null)
+        return { erreur: 'la liste de la catégorie n’est pas venue' };
+    const venus = lu.tuiles.filter((t) => t !== null).sort((a, b) => a - b);
+    if (venus.length < AU_MOINS_A_L_ECRAN)
+        return {
+            erreur: `${venus.length} tuiles avec un programme sur ${lu.tuiles.length} : il en faut ${AU_MOINS_A_L_ECRAN}`,
+        };
+    return {
+        liste: auDixieme(lu.liste),
+        premier: auDixieme(venus[0]),
+        moitie: auDixieme(venus[Math.ceil(venus.length / 2) - 1]),
+        tous: auDixieme(venus.at(-1)),
+        programmes: venus.length,
+        tuiles: lu.tuiles.length,
     };
 }
 
@@ -135,13 +162,24 @@ async function descendre(page, genre, periode, avant, noms) {
     };
 }
 
-/** Les Réglages ouverts, c'est le témoin ; puis « Préférer le guide importé » : le guide de ce PC est la réponse, le fournisseur n'est pas demandé. */
-async function preferLeGuideDeCePc(page) {
+/** Combien de fois l'app a demandé un programme au fournisseur de ce PC. */
+const demandesDeProgrammes = () =>
+    fetch(`http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/mesure`)
+        .then((r) => r.json())
+        .then((r) => r.programmes)
+        .catch(() => null);
+
+/** Les Réglages ouverts : c'est le témoin, la première fois. */
+function ouvrirLesReglages(page) {
     const { ECRANS, etapeDansLaPage } = require('./measure-pages.cjs');
-    const temoin = await page.evaluate(etapeDansLaPage, {
+    return page.evaluate(etapeDansLaPage, {
         ecran: 'reglages-page',
         ...ECRANS.reglages,
     });
+}
+
+/** « Préférer le guide importé », dans les Réglages ouverts. Allumé, le guide de ce PC est la réponse, et le fournisseur n'est pas demandé. */
+async function preferer(page, allume) {
     await page
         .locator(`${T('settings-section-epg')}:visible`)
         .first()
@@ -150,13 +188,53 @@ async function preferLeGuideDeCePc(page) {
         `${T('toggle-prefer-uploaded-epg')} button[role="switch"]`
     );
     await bouton.waitFor({ state: 'visible', timeout: 20000 });
-    if ((await bouton.getAttribute('aria-checked')) !== 'true') {
-        await bouton.click();
-        const garder = page.locator(`${T('save-settings')}:visible`).first();
-        await garder.click();
-        await garder.waitFor({ state: 'hidden', timeout: 20000 });
+    if ((await bouton.getAttribute('aria-checked')) === String(allume)) return;
+    await bouton.click();
+    const garder = page.locator(`${T('save-settings')}:visible`).first();
+    await garder.click();
+    await garder.waitFor({ state: 'hidden', timeout: 20000 });
+}
+
+/** Direct ouvert, ses tuiles là, ses catégories à côté. */
+async function ouvrirDirect(page) {
+    const tuile = page.locator(TUILE).first();
+    await page
+        .locator(`${T('bar-tab-live')}, ${T('rail-more-tab-live')}`)
+        .first()
+        .click();
+    await tuile.waitFor({ state: 'visible', timeout: 30000 });
+    const categories = page.locator(T('live-show-categories')).first();
+    if (!(await categories.isVisible().catch(() => false))) return;
+    await categories.click();
+    await pause(700);
+}
+
+/** Les trois catégories, l'une après l'autre. Le fournisseur de ce PC pas demandé : le réglage était allumé, et ce qu'on lirait n'est pas ce geste. */
+async function choisirLesCategories(page, image) {
+    const { carte, titre, nom } = GENRES.tuiles;
+    const demandees = await demandesDeProgrammes();
+    const lues = [];
+    for (const categorie of CATEGORIES) {
+        const lu = await page
+            .locator('app-workspace-context-panel .category-item:visible', {
+                hasText: categorie,
+            })
+            .first()
+            .evaluate(choisirDansLaPage, {
+                carte,
+                titre,
+                nom,
+                calme: 2000,
+                max: 20000,
+            });
+        lues.push({ categorie, ...lireCategorie(lu) });
     }
-    return temoin;
+    await image('categorie');
+    if (!((await demandesDeProgrammes()) > demandees))
+        lues.push({
+            erreur: 'le fournisseur n’a pas été demandé : « Préférer le guide importé » est resté allumé',
+        });
+    return resumer(lues, DES_CATEGORIES);
 }
 
 async function etapes(page, sortie, noter) {
@@ -180,18 +258,21 @@ async function etapes(page, sortie, noter) {
         noter({ ecran: `direct-${nom}-programme`, ...resumer(descentes) });
     };
     const periode = milieu(ecarts(await page.evaluate(reposDansLaPage)));
-    noter(await preferLeGuideDeCePc(page));
+    noter(await ouvrirLesReglages(page));
+    await preferer(page, false);
+    await ouvrirDirect(page);
+    // Les programmes de la première page, avant le premier clic mesuré.
+    await pause(4000);
+    noter({
+        ecran: 'direct-categorie-programme',
+        ...(await choisirLesCategories(page, image)),
+    });
+    if (process.env.PROGRAMMES_CATEGORIES_SEULES === '1') return null;
 
-    await page
-        .locator(`${T('bar-tab-live')}, ${T('rail-more-tab-live')}`)
-        .first()
-        .click();
-    await vue(TUILE);
-    const categories = page.locator(T('live-show-categories')).first();
-    if (await categories.isVisible().catch(() => false)) {
-        await categories.click();
-        await pause(700);
-    }
+    await ouvrirLesReglages(page);
+    await preferer(page, true);
+    const demandees = await demandesDeProgrammes();
+    await ouvrirDirect(page);
     await page.locator(T('context-show-all')).click();
     await vue(TUILE);
     await pause(3000);
@@ -229,6 +310,7 @@ async function etapes(page, sortie, noter) {
     await pause(1500);
     await genre('lignes');
     if (flux.partis) throw new Error('REFUS : un flux est parti hors de ce PC');
+    return demandees;
 }
 
 async function mesurer(port, sortie, sansAnimations) {
@@ -248,6 +330,7 @@ async function mesurer(port, sortie, sansAnimations) {
         if (!page) await pause(250);
     }
     const resultat = { debut: new Date().toISOString(), etapes: [] };
+    let demandees = null;
     const noter = (e) => {
         resultat.etapes.push({ tour: 1, ...e });
         console.log(JSON.stringify(resultat.etapes.at(-1)));
@@ -269,7 +352,7 @@ async function mesurer(port, sortie, sansAnimations) {
             hauteur: innerHeight,
             dpr: devicePixelRatio,
         }));
-        await etapes(page, sortie, noter);
+        demandees = await etapes(page, sortie, noter);
     } catch (e) {
         noter({
             ecran: 'la suite',
@@ -279,13 +362,10 @@ async function mesurer(port, sortie, sansAnimations) {
             ?.screenshot({ path: sortie.replace(/\.json$/, '-arret.png') })
             .catch(() => undefined);
     }
-    // Ce qu'on a demandé au fournisseur : rien, tant que le guide de ce PC répond.
-    resultat.demandes = await fetch(
-        `http://127.0.0.1:${process.env.SPEED_PROVIDER_PORT}/mesure`
-    )
-        .then((r) => r.json())
-        .then((r) => r.programmes)
-        .catch(() => null);
+    // Ce qu'on a demandé au fournisseur depuis que le guide de ce PC répond seul : rien.
+    const total = await demandesDeProgrammes();
+    resultat.demandes =
+        demandees === null || total === null ? null : total - demandees;
     resultat.fin = new Date().toISOString();
     fs.writeFileSync(sortie, JSON.stringify(resultat, null, 1));
     // Le code AVANT de fermer : la connexion coupée laisse la promesse sans réponse, et node rendrait 0.
@@ -295,7 +375,16 @@ async function mesurer(port, sortie, sansAnimations) {
     process.exit();
 }
 
-module.exports = { AU_MOINS, DESCENTES, dejaVues, lireDescente, resumer };
+module.exports = {
+    AU_MOINS,
+    AU_MOINS_A_L_ECRAN,
+    DES_CATEGORIES,
+    DESCENTES,
+    dejaVues,
+    lireCategorie,
+    lireDescente,
+    resumer,
+};
 
 if (require.main === module) {
     const [port, sortie, option] = process.argv.slice(2);
