@@ -34,6 +34,14 @@ import {
     waitForXtreamImportCompleted,
     xtreamPlaylistIdFromUrl,
 } from './xtream-import-wait';
+import {
+    askedOfTheProvider,
+    fabriquer,
+    fournisseur,
+    GUIDE_GESTURES,
+    playGuide,
+    readGuideOnThisPc,
+} from './guide-lu.support';
 
 // ---------------------------------------------------------------------------
 // THROWAWAY (window 3, Dec 25): never on master. The PC's own gestures
@@ -45,7 +53,8 @@ import {
 // database already at its own version. Nothing of a measured launch is kept.
 // ---------------------------------------------------------------------------
 
-const LAST_ROUND_ENDS_MS = 17.5 * 60_000;
+const lastRoundEndsMs = (suite: string) =>
+    (suite === 'chaine' ? 30 : 17.5) * 60_000;
 export const WEB = join(workspaceRoot, 'dist/apps/web');
 const TREES = join(workspaceRoot, 'dist/ab-gestes');
 export const PROBE = join(workspaceRoot, 'tools/aurora-speed-ab');
@@ -334,6 +343,7 @@ export async function makeProfile(
             }
             return said.join(', ');
         }, id);
+        counts += ` ; ${await readGuideOnThisPc(page, origin)}`;
         await goToDashboard(page);
         await pause(6000);
     } catch (error) {
@@ -446,7 +456,7 @@ export async function compareGestures(
     dataDir: string,
     request: APIRequestContext
 ): Promise<void> {
-    test.setTimeout(19 * 60_000);
+    test.setTimeout(40 * 60_000);
     const started = Date.now();
     const seconds = () => Math.round((Date.now() - started) / 1000);
     const before = JSON.parse(
@@ -455,16 +465,7 @@ export async function compareGestures(
     const suite = (
         require(join(PROBE, 'ab-suites.cjs')) as Record<string, Suite>
     )[name];
-    const { jouer } = require(join(PROBE, 'measure-gestes.cjs')) as {
-        jouer: (
-            page: Page,
-            steps: unknown[],
-            said: Step[],
-            output: string,
-            profile: string
-        ) => Promise<void>;
-    };
-    const gestures = suite.etapes.flatMap(({ geste }) => geste ?? []);
+    const gestures = GUIDE_GESTURES[name];
     const built = builtFolders(before.backend);
     // The sowings refuse any other name.
     const profile = join(dataDir, 'profil-essai');
@@ -474,7 +475,8 @@ export async function compareGestures(
     const say = (text: string) =>
         trouble.set(text, (trouble.get(text) ?? 0) + 1);
     let stage = 'the portal';
-    const { origin, server } = await servePortal(suite.etranger);
+    const portal = await fournisseur(fabriquer(join(dataDir, 'morceaux')));
+    const origin = portal.origine;
 
     const copy = (from: string, to: string) => {
         rmSync(to, {
@@ -564,20 +566,15 @@ export async function compareGestures(
         stage = 'the rounds';
         let rounds = 0;
         let longest = 0;
-        while (Date.now() - started + longest < LAST_ROUND_ENDS_MS) {
+        while (Date.now() - started + longest < lastRoundEndsMs(name)) {
             const roundStarted = Date.now();
             const order = ORDERS[(rounds + machine - 1) % ORDERS.length];
             for (const tree of order) {
+                const launched = Date.now();
                 const steps: Step[] = [];
                 try {
                     await open(tree, template(tree), (page) =>
-                        jouer(
-                            page,
-                            suite.etapes,
-                            steps,
-                            test.info().outputPath('ab.json'),
-                            profile
-                        )
+                        playGuide(page, steps, portal, tree, name)
                     );
                 } catch (error) {
                     say(`${tree}: ${(error as Error).message}`);
@@ -586,6 +583,12 @@ export async function compareGestures(
                     if (erreur || passe)
                         say(`${tree} ${ecran}: ${erreur ?? passe}`);
                 launches[tree].push(steps);
+                // The first round alone: GitHub keeps ten notices a step.
+                if (rounds === 0)
+                    announce(
+                        `AB ${name} ${machine} lancement ${tree}`,
+                        `${Math.round((Date.now() - launched) / 1000)} s, fini à ${seconds()} s ; ${steps.map(({ ecran, tour, contenu, erreur, passe }) => `${ecran} ${tour} : ${(erreur ?? passe)?.slice(0, 160) ?? contenu}`).join(' ; ') || 'aucune étape'}`
+                    );
             }
             rounds++;
             longest = Math.max(longest, Date.now() - roundStarted);
@@ -607,6 +610,10 @@ export async function compareGestures(
             `${head}\n${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${availableParallelism()} cœurs ; page ${view} ; ${changed} fichiers bâtis différents ; fonctions préparées ${named.join(", ")} ; ${counts}`
         );
         announce(
+            `AB ${name} ${machine} demandes`,
+            `${head}\nles demandes d’émissions au fournisseur, de chaque lancement : avant le Guide / après la 1re ouverture / après la 2e\n${askedOfTheProvider()}`
+        );
+        announce(
             `AB ${name} ${machine} rates`,
             [...trouble]
                 .map(([text, n]) => `${n} x ${text.slice(0, 300)}`)
@@ -619,7 +626,6 @@ export async function compareGestures(
         );
         throw error;
     } finally {
-        server.closeAllConnections();
-        server.close();
+        portal.fermer();
     }
 }
