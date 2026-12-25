@@ -1,6 +1,7 @@
 import type { APIRequestContext, Browser, CDPSession, Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import {
@@ -33,10 +34,33 @@ const PLACE = 3800;
 
 /** What this machine's trace records on top: the price of each selector. */
 const extra: string[] = [];
+/** The trace alone: the processor profile doubles the times (260 ms against 104). */
+let light = false;
+const NO_PROFILE = {
+    nodes: [
+        {
+            id: 1,
+            callFrame: {
+                functionName: '(root)',
+                url: '',
+                lineNumber: -1,
+                columnNumber: -1,
+            },
+        },
+    ],
+    samples: [],
+    timeDeltas: [],
+    startTime: 0,
+    endTime: 0,
+};
 
 interface Version {
     nom: string;
     selecteurs: boolean;
+    /** The functions the exe names ahead, named here too. */
+    fonctions: boolean;
+    /** The trace alone, no processor profile. */
+    leger: boolean;
     /** Its files; null: the file does not exist in it. */
     files: Record<string, string | null>;
 }
@@ -49,6 +73,7 @@ interface Reader {
     origines(web: string): unknown;
     resumer(gesture: Record<string, unknown>): unknown;
     dire(title: string, launches: unknown[]): string;
+    comparer(title: string, first: unknown[], second: unknown[]): string;
 }
 
 /** Called from a test() of the e2e file itself: GitHub files a test under the file that declares it. */
@@ -111,6 +136,7 @@ export async function profileGestures(
             if (content === null) rmSync(path);
             else writeFileSync(path, content);
         }
+        light = version.leger;
         if (version.selecteurs)
             extra.push(
                 'disabled-by-default-blink.debug',
@@ -123,6 +149,19 @@ export async function profileGestures(
             [],
             { cwd: workspaceRoot, shell: true, stdio: 'inherit' }
         );
+        // The page as the exe carries it: without it, the profile counts code
+        // the exe has compiled ahead (electron-before-pack.cjs).
+        const packing = join(
+            workspaceRoot,
+            'tools/packaging/electron-before-pack.cjs'
+        );
+        const named = version.fonctions
+            ? (
+                  createRequire(packing)(packing) as {
+                      hintScreens: (folder: string) => { functions: number };
+                  }
+              ).hintScreens(WEB).functions
+            : 0;
         const origins = reader.origines(WEB);
         const buildDone = seconds();
 
@@ -174,13 +213,18 @@ export async function profileGestures(
         }
 
         const text = [
-            `${name} ; version « ${version.nom} » ; machine ${machine} ; ${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${counts}`,
+            `${name} ; version « ${version.nom} » ; ${named} fonctions préparées ; machine ${machine} ; ${rounds} tours, ${Math.round(longest / 1000)} s le plus long ; profil ${profileDone} s, bâtir ${buildDone - profileDone} s, tout ${seconds()} s ; ${counts}`,
             `ratés : ${[...trouble].map(([what, n]) => `${n} x ${what.slice(0, 300)}`).join(' ; ') || 'aucun'}`,
             ...[...read].map(([title, launches]) =>
                 // The room is short: only this gesture is read whole.
                 title.startsWith('films-ouvrir')
                     ? reader.dire(title, launches)
                     : reader.dire(title, launches).split('\n').slice(0, 3).join('\n')
+            ),
+            reader.comparer(
+                'films-ouvrir-souris',
+                read.get('films-ouvrir-souris, tour 1') ?? [],
+                read.get('films-ouvrir-souris, tour 2') ?? []
             ),
         ].join('\n');
         const packed = gzipSync(text, { level: 9 }).toString('base64');
@@ -223,23 +267,31 @@ function around(
                     once: true,
                 });
         }, reader.MARQUE);
-        await session.send('Profiler.enable');
-        await session.send('Profiler.setSamplingInterval', { interval: 200 });
+        if (!light) {
+            await session.send('Profiler.enable');
+            await session.send('Profiler.setSamplingInterval', {
+                interval: 200,
+            });
+        }
         await browser.startTracing(page, {
             categories: [
                 '-*',
                 'blink.user_timing',
                 'devtools.timeline',
                 'disabled-by-default-devtools.timeline',
-                'disabled-by-default-devtools.timeline.stack',
+                light
+                    ? 'disabled-by-default-v8.compile'
+                    : 'disabled-by-default-devtools.timeline.stack',
                 'toplevel',
                 ...extra,
             ],
         });
-        await session.send('Profiler.start');
+        if (!light) await session.send('Profiler.start');
     };
     const stop = (name: string) => async () => {
-        const { profile } = await session.send('Profiler.stop');
+        const { profile } = light
+            ? { profile: NO_PROFILE }
+            : await session.send('Profiler.stop');
         const { traceEvents } = JSON.parse(
             (await browser.stopTracing()).toString('utf8')
         ) as { traceEvents: unknown[] };

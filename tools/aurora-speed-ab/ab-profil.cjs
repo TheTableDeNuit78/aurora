@@ -23,6 +23,12 @@ function origines(web) {
         if (!lues.has(nom)) {
             const brut = JSON.parse(fs.readFileSync(cartes.get(nom), 'utf8'));
             lues.set(nom, {
+                // hintScreens ajoute une ligne en tête (startup-code-hints.cjs) : la carte ne la connaît pas.
+                ajoute: fs
+                    .readFileSync(cartes.get(nom).slice(0, -4), 'utf8')
+                    .startsWith('//# functionsCalledOnLoad=')
+                    ? 1
+                    : 0,
                 carte: new SourceMap(brut),
                 textes: new Map(
                     brut.sources.map((s, i) => [
@@ -44,8 +50,8 @@ function origines(web) {
             texte: functionName || '(anonyme)',
         };
         if (cartes.has(nom)) {
-            const { carte, textes } = lire(nom);
-            const e = carte.findEntry(lineNumber, columnNumber);
+            const { ajoute, carte, textes } = lire(nom);
+            const e = carte.findEntry(lineNumber - ajoute, columnNumber);
             if (e?.originalSource)
                 dit = {
                     fichier: e.originalSource
@@ -358,6 +364,17 @@ function resumer({ profil, trace, contenu, complet, apresImage, origine }) {
             .map((t) => ({
                 debut: t.debut,
                 ms: t.ms,
+                fait: [
+                    ...couperFil(
+                        page,
+                        de + t.debut * 1000,
+                        de + (t.debut + t.ms) * 1000
+                    ).parNom,
+                ]
+                    .filter(([, n]) => n.ms >= 1)
+                    .sort((p, q) => q[1].ms - p[1].ms)
+                    .slice(0, 7)
+                    .map(([nom, n]) => `${nom} ${r1(n.ms)}`),
                 quoi: [
                     ...couperProfil(
                         profil,
@@ -468,7 +485,7 @@ function dire(titre, passages) {
         `les tâches du passage du milieu (${milieu.contenu} ms) :`,
         ...milieu.taches.map(
             (t) =>
-                `  ${r1(t.debut)} → ${r1(t.debut + t.ms)} (${r1(t.ms)}) ${t.quoi.join(' | ')}`
+                `  ${r1(t.debut)} → ${r1(t.debut + t.ms)} (${r1(t.ms)}) [${t.fait.join(', ')}] ${t.quoi.join(' | ')}`
         ),
         'le temps propre :',
         ...lignes(
@@ -494,6 +511,44 @@ function dire(titre, passages) {
     ].join('\n');
 }
 
+/** Ce que le 1er tour paie en plus du 2e : la différence des moyennes, par sorte de travail et par fonction. */
+function comparer(titre, premiers, seconds) {
+    if (!premiers.length || !seconds.length)
+        return `=== ${titre} : rien à comparer`;
+    const moyenne = (passages, lire) => {
+        const m = new Map();
+        for (const p of passages)
+            for (const [k, v] of lire(p))
+                m.set(k, (m.get(k) ?? 0) + v / passages.length);
+        return m;
+    };
+    const lignes = (lire, combien, seuil) => {
+        const [un, deux] = [premiers, seconds].map((p) => moyenne(p, lire));
+        return [...new Set([...un.keys(), ...deux.keys()])]
+            .map((k) => [k, un.get(k) ?? 0, deux.get(k) ?? 0])
+            .filter(([, a, b]) => a - b >= seuil)
+            .sort((p, q) => q[1] - q[2] - (p[1] - p[2]))
+            .slice(0, combien)
+            .map(
+                ([mot, a, b]) =>
+                    `  +${r1(a - b)}  ${mot} (${r1(a)} contre ${r1(b)})`
+            );
+    };
+    return [
+        `=== ${titre}, ce que le 1er tour paie en plus du 2e`,
+        'le travail, trace :',
+        ...lignes((p) => [...p.travail].map(([k, t]) => [k, t.ms]), 25, 0.3),
+        'le temps propre :',
+        ...lignes((p) => p.soi, 45, 0.4),
+        'avec ce qu’elle appelle, notre code :',
+        ...lignes(
+            (p) => [...p.tout].filter(([mot]) => /^(apps|libs)\//.test(mot)),
+            60,
+            1
+        ),
+    ].join('\n');
+}
+
 module.exports = {
     MARQUE,
     origines,
@@ -504,4 +559,5 @@ module.exports = {
     couperFil,
     resumer,
     dire,
+    comparer,
 };
