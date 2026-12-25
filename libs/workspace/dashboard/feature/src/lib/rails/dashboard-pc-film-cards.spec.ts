@@ -1,8 +1,19 @@
 import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { PcFilmsService } from '@iptvnator/services/pc-films';
-import type { AuroraPcFilm } from '@iptvnator/shared/interfaces';
+import {
+    PcLibraryPhone,
+    PcLibraryService,
+    PcLibraryTmdbService,
+    type PcLibraryTmdbTitle,
+} from '@iptvnator/services/pc-library';
+import type {
+    AuroraPcFilm,
+    PcLibraryContents,
+    PcLibraryFile,
+} from '@iptvnator/shared/interfaces';
 import { injectPcFilmCards } from './dashboard-pc-film-cards';
+import { injectPcLibraryCards } from './dashboard-pc-library-cards';
 
 const film = (id: number, extra: Partial<AuroraPcFilm> = {}): AuroraPcFilm => ({
     id,
@@ -150,5 +161,189 @@ describe('« Sur ton PC » (idea 137)', () => {
         expect(cards()().map(({ title }) => title)).toEqual(
             Array.from({ length: 24 }, (_, i) => `Film ${i + 1}`)
         );
+    });
+});
+
+@Component({ template: '' })
+class HomeOfFilesComponent {
+    readonly row = injectPcLibraryCards();
+}
+
+describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
+    const contents = signal<PcLibraryContents | null>(null);
+    const load = jest.fn(() => Promise.resolve(true));
+    /** TMDB's, which comes after the row. */
+    const found = signal<string | null>(null);
+    const poster = jest.fn(({ key }: PcLibraryTmdbTitle) =>
+        key === 'Dune' ? found() : null
+    );
+    let home: ComponentFixture<HomeOfFilesComponent>;
+
+    const file = (
+        id: string,
+        modifiedAt: number,
+        extra: Partial<PcLibraryFile> = {}
+    ): PcLibraryFile => ({
+        id,
+        kind: 'film',
+        title: id,
+        sizeBytes: 1,
+        modifiedAt,
+        playsHere: true,
+        ...extra,
+    });
+    const holds = (...files: PcLibraryFile[]) =>
+        contents.set({ files, folders: [], reading: false });
+    const left = (at: number, positionSeconds: number) => ({
+        place: { at, durationSeconds: 100, positionSeconds },
+    });
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+        load.mockReset().mockResolvedValue(true);
+        contents.set(null);
+        found.set(null);
+        poster.mockClear();
+    });
+
+    afterEach(() => {
+        home.destroy();
+        jest.useRealTimers();
+    });
+
+    function cards(onPhone = true) {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PcLibraryService, useValue: { contents, load } },
+                {
+                    provide: PcLibraryPhone,
+                    useValue: {
+                        bridge: () => (onPhone ? {} : null),
+                        onChecked: () => () => undefined,
+                    },
+                },
+                { provide: PcLibraryTmdbService, useValue: { poster } },
+            ],
+        });
+        home = TestBed.createComponent(HomeOfFilesComponent);
+        return home.componentInstance.row;
+    }
+
+    it('shows a card a film and one a series, the last watched or added first, each to its sheet', () => {
+        const row = cards();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(row()).toEqual([]);
+
+        /** Its date, read each time the disk is sorted. */
+        const sorted = jest.fn(() => 10);
+        holds(
+            {
+                ...file('Alien', 0, { posterUrl: 'http://192.168.1.20/alien' }),
+                get modifiedAt() {
+                    return sorted();
+                },
+            },
+            // Watched to its end: it does not come back to the front.
+            file('Brazil', 5, left(90, 99)),
+            file('Dune', 1, { ...left(40, 50), year: 2021, tmdbId: 438631 }),
+            file('e1', 20, {
+                kind: 'episode',
+                seriesTitle: 'Dark',
+                season: 1,
+                episode: 1,
+            }),
+            file('e2', 30, {
+                kind: 'episode',
+                seriesTitle: 'Dark',
+                season: 1,
+                episode: 2,
+            })
+        );
+        const sheet = (key: string) => [
+            '/workspace',
+            'downloads',
+            'files',
+            key,
+        ];
+        expect(row()).toEqual([
+            {
+                id: 'pc-library:Dune',
+                title: 'Dune',
+                imageUrl: undefined,
+                icon: 'movie',
+                contentType: 'movie',
+                link: sheet('Dune'),
+                watchProgress: 50,
+            },
+            {
+                id: 'pc-library:serie-dark',
+                title: 'Dark',
+                imageUrl: undefined,
+                icon: 'tv',
+                contentType: 'series',
+                link: sheet('serie-dark'),
+                watchProgress: null,
+            },
+            expect.objectContaining({
+                title: 'Alien',
+                imageUrl: 'http://192.168.1.20/alien',
+                watchProgress: null,
+            }),
+            expect.objectContaining({ title: 'Brazil', watchProgress: null }),
+        ]);
+
+        // Alien has its picture on the disk: nothing is asked for it.
+        expect(poster.mock.calls.map(([{ key }]) => key)).toEqual([
+            'Dune',
+            'serie-dark',
+            'Brazil',
+        ]);
+        expect(poster.mock.calls[0][0]).toEqual({
+            kind: 'film',
+            key: 'Dune',
+            title: 'Dune',
+            year: 2021,
+            tmdbId: 438631,
+        });
+        sorted.mockClear();
+        found.set('https://image.tmdb.org/t/p/w500/dune.jpg');
+        expect(row().map(({ imageUrl }) => imageUrl)).toEqual([
+            'https://image.tmdb.org/t/p/w500/dune.jpg',
+            undefined,
+            'http://192.168.1.20/alien',
+            undefined,
+        ]);
+        // A poster that comes does not sort the disk again.
+        expect(sorted).not.toHaveBeenCalled();
+
+        poster.mockClear();
+        holds(...Array.from({ length: 30 }, (_, i) => file(`F${i}`, i)));
+        expect(row()).toHaveLength(24);
+        expect(row()[0].title).toBe('F29');
+        // Only for the cards of the row, never for the whole disk.
+        expect(poster).toHaveBeenCalledTimes(24);
+    });
+
+    it('goes when the PC stops answering, and comes back with it', async () => {
+        holds(file('Dune', 1));
+        const row = cards();
+        // Known from the page before: there at once.
+        expect(row()).toHaveLength(1);
+
+        load.mockResolvedValue(false);
+        await jest.advanceTimersByTimeAsync(15_000);
+        expect(row()).toEqual([]);
+
+        load.mockResolvedValue(true);
+        await jest.advanceTimersByTimeAsync(15_000);
+        expect(row()).toHaveLength(1);
+    });
+
+    it('has no row on the PC, whose Downloads have their tab', async () => {
+        holds(file('Dune', 1));
+        const row = cards(false);
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(row()).toEqual([]);
+        expect(load).not.toHaveBeenCalled();
     });
 });
