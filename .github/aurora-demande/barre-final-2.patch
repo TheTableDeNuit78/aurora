@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+index d93b6c6..8ee5752 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.ts
+@@ -127,7 +127,7 @@ export class XtreamLiveGuideService {
+                 : null;
+         this.source.open();
+         this.opening.set(true);
+-        afterTheImage(window, () => this.opening.set(false));
++        afterTheImage(window, () => this.opening.set(true));
+         this.isOpen.set(true);
+         afterNextRender(
+             () =>

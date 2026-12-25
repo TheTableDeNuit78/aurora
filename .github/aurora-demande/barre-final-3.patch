@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
+index 8aca62e..671d7ad 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.scss
+@@ -322,7 +322,7 @@
+ // 5-GUIDE-OUVRIR-COMMANDES-CACHEES-F5: the programme guide makes the player
+ // small; the dock nobody sees takes its small size after the guide's image.
+ :host-context(.video-player--docking)
+-    .player-controls__bar:not(.player-controls__bar--visible) {
++    .player-controls__bar {
+     content-visibility: hidden;
+ }
+ 
