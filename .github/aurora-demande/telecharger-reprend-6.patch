@@ -1,0 +1,11 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
+index 8cfc02413e..eb6c03ab06 100644
+--- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
++++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
+@@ -241,5 +241,5 @@ export async function findBegunFile(
+         filePath: getPartialDownloadPath(filePath),
+         status: 'completed',
+     });
+-    return partial === 'missing' ? null : filePath;
++    return partial === 'available' ? filePath : null;
+ }

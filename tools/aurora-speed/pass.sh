@@ -89,8 +89,8 @@ if [ -z "${PASS_MALGRE:-}" ]; then
 fi
 # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
 # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
-. "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue_avant; then echo "Hugo joue : pas de mesure"; exit 5; fi
+. "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres joue_dit > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
+if joue_avant; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
 # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
 # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
 COPIE_DE=$MAIN/.aurora/profil-copie
@@ -191,7 +191,7 @@ else
     for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
 fi
 kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
-if joue_apres; then echo "Hugo a joué pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
+if joue_apres; then echo "$(joue_dit "a joué") pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
 # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
 GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)

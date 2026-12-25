@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
+index 910a0cf28f..a99075caa0 100644
+--- a/apps/electron-backend/src/app/events/database/download-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-requests.ts
+@@ -163,7 +163,7 @@ export async function startDownloadRequest(
+ 
+     if (identity.kind === 'match') {
+         const item = identity.item;
+-        const begunFile = await findBegunFile(item, data.url, directory);
++        const begunFile = null as string | null;
+         if (
+             !begunFile &&
+             ['completed', 'failed', 'canceled'].includes(item.status) &&

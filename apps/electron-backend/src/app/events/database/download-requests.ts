@@ -12,13 +12,17 @@ import { catchupForDownload } from './download-catchup';
 import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
 import { ELECTRON_BRIDGE_DOWNLOAD_START_REASONS } from '@iptvnator/shared/interfaces';
 import { eq, sql } from 'drizzle-orm';
+import { basename, dirname } from 'node:path';
 import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { assertRemoteUrlAllowed } from '../url-safety';
 import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
 import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
 import { removePartialDownloadFileAsync } from './download-partial-cleanup';
-import { resolveExistingDownloadIdentity } from './download-request-identity';
+import {
+    findBegunFile,
+    resolveExistingDownloadIdentity,
+} from './download-request-identity';
 import {
     decodeDownloadSubtitles,
     encodeDownloadSubtitles,
@@ -159,7 +163,9 @@ export async function startDownloadRequest(
 
     if (identity.kind === 'match') {
         const item = identity.item;
+        const begunFile = await findBegunFile(item, data.url, directory);
         if (
+            !begunFile &&
             ['completed', 'failed', 'canceled'].includes(item.status) &&
             item.filePath
         ) {
@@ -188,21 +194,37 @@ export async function startDownloadRequest(
             }
         }
 
+        // Begun, it goes on in its own folder, even if he chose another since
+        // (see retryDownloadRequest).
+        const target = begunFile
+            ? {
+                  directory: dirname(begunFile),
+                  fileName: basename(begunFile),
+                  filePath: begunFile,
+                  resumeValidator: item.resumeValidator,
+                  totalBytes: item.totalBytes,
+              }
+            : { directory, fileName };
         await db
             .update(schema.downloads)
             .set({
                 catchup,
                 programmeStart: catchup?.startTimestamp ?? 0,
-                bytesDownloaded: 0,
                 errorMessage: null,
-                fileName,
-                filePath: null,
+                fileName: target.fileName,
+                ...(begunFile
+                    ? {}
+                    : {
+                          bytesDownloaded: 0,
+                          filePath: null,
+                          resumeValidator: null,
+                          totalBytes: null,
+                      }),
                 ...(encodedMetadataSnapshot === undefined
                     ? {}
                     : { metadataSnapshot: encodedMetadataSnapshot }),
                 queuePosition: NEXT_QUEUE_POSITION,
                 requestHeaders: serializeHeaders(headers),
-                resumeValidator: null,
                 // Asked for again; those written before stay listed, so that
                 // « Supprimer du disque » still takes them with the film.
                 subtitles: encodeDownloadSubtitles({
@@ -210,7 +232,6 @@ export async function startDownloadRequest(
                     written: decodeDownloadSubtitles(item.subtitles).written,
                 }),
                 status: 'queued',
-                totalBytes: null,
                 updatedAt: sql`CURRENT_TIMESTAMP`,
                 url: data.url,
                 ...(identity.migrateCanonicalId
@@ -222,9 +243,8 @@ export async function startDownloadRequest(
             })
             .where(eq(schema.downloads.id, item.id));
         enqueueDownload({
+            ...target,
             catchup,
-            directory,
-            fileName,
             headers,
             id: item.id,
             url: data.url,

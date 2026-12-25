@@ -196,7 +196,10 @@ available after restart and after the source archive expires.
   through If-Range when a validator was stored and through overlap
   verification otherwise.
   Re-downloading such a failed row from a detail page
-  (`DOWNLOADS_START`) deletes the retained `.part` before the row is reset.
+  (`DOWNLOADS_START`) goes on with its `.part` like Retry, in the folder that
+  holds it (`findBegunFile`). It starts over, the `.part` deleted before the
+  row is reset, only for another address (another version), a canceled row, or
+  a `.part` missing from a folder that is no longer the selected one.
 - **Derived file readiness and recovery**
   `DOWNLOADS_GET_LIST` and `DOWNLOADS_GET` inspect completed destinations on
   every read. Only regular, non-symbolic-link files are reported as available;

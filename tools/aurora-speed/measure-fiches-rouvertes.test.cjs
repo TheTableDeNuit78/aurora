@@ -6,13 +6,17 @@ const test = require('node:test');
 const { rouvrirDansLaPage } = require('./fiches-rouvertes-dans-la-page.cjs');
 const {
     GESTES,
+    HABITUDES,
+    PARTIES,
     PLACES,
     attenduDe,
     juger,
     jugerLente,
     jugerMuette,
     memeTitre,
+    partieDe,
     rangDe,
+    relancer,
     resumer,
     titreNet,
 } = require('./measure-fiches-rouvertes.cjs');
@@ -47,7 +51,7 @@ const {
 const MARQUES = [{ nom: 'barre', sel: '.barre', lire: 'aria-valuenow' }];
 
 /**
- * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre).
+ * Une page où toucher la carte ouvre la fiche ; `scene` : [ms, valeur de la barre] après le clic (null : aucune barre), et les ms où la page se fige.
  * `souris` : le clic vient de la souris, 50 ms plus tard, fait à cette heure-là (null : il ne vient jamais).
  */
 async function ouvrir(
@@ -63,14 +67,15 @@ async function ouvrir(
         getAttribute: () => null,
         ...autres,
     });
-    const montrer = (v) => {
+    const montrer = (v, fige = 0) => {
         fiche = true;
         barre = v;
+        for (const fin = performance.now() + fige; performance.now() < fin;);
     };
     const carte = element({
         click: () =>
-            scene.forEach(([t, v]) =>
-                t ? setTimeout(montrer, t, v) : montrer(v)
+            scene.forEach(([t, ...etape]) =>
+                t ? setTimeout(montrer, t, ...etape) : montrer(...etape)
             ),
     });
     const vus = {
@@ -136,6 +141,15 @@ test('l’ancienne place, puis la bonne : le retard se compte depuis la fiche, p
     );
 });
 
+test('la plus longue image figée : celle de la fiche à l’écran, jamais l’attente avant elle', async () => {
+    const { figee, fiche } = await ouvrir([
+        [600, 12],
+        [700, 41, 150],
+    ]);
+    assert.ok(fiche >= 590, `fiche ${fiche}`);
+    assert.ok(figee >= 150 && figee < 450, `figée ${figee}`);
+});
+
 test('aucune barre, puis la bonne : « rien » est une valeur fausse comme une autre', async () => {
     const { barre } = (
         await ouvrir([
@@ -173,6 +187,63 @@ test('une série chez un fournisseur lent : du clic à la tête de sa fiche ; pa
     ]) {
         assert.match(rate.erreur, dit);
         assert.equal(rate.contenu, undefined);
+    }
+});
+
+test('l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie', async () => {
+    const globales = ['document', 'localStorage', 'window'];
+    const avant = globales.map((nom) => [nom, globalThis[nom]]);
+    try {
+        for (const laisse of ['[["series:1",[600,610,605]]]', null]) {
+            // Des gestes plus rapides sont passés depuis.
+            const appareil = new Map([[HABITUDES, '[["series:1",[20]]]']]);
+            const page = (marque, intro) => ({
+                documentElement: { dataset: {} },
+                querySelector: (s) =>
+                    (s === '.aurora-intro' ? intro : marque) || null,
+            });
+            const vues = [];
+            let auDepart;
+            globalThis.localStorage = {
+                setItem: (cle, valeur) => appareil.set(cle, valeur),
+                removeItem: (cle) => appareil.delete(cle),
+            };
+            // L'ancienne page, entière, reste là une lecture ; puis une page vide, l'intro, l'app.
+            const pages = [
+                page(true, false),
+                page(false, false),
+                page(true, true),
+                page(true, false),
+            ];
+            globalThis.document = pages[0];
+            globalThis.window = {
+                location: {
+                    reload() {
+                        auDepart = appareil.get(HABITUDES) ?? null;
+                        throw new Error('la page est partie');
+                    },
+                },
+            };
+            await relancer(
+                {
+                    evaluate: async (f, x) => f(x),
+                    waitForFunction: async (f, x) => {
+                        for (const p of pages) {
+                            globalThis.document = p;
+                            vues.push(Boolean(f(x)));
+                            if (vues.at(-1)) return;
+                        }
+                        throw new Error('jamais prête');
+                    },
+                },
+                laisse,
+                0
+            );
+            assert.equal(auDepart, laisse);
+            assert.deepEqual(vues, [false, false, false, true]);
+        }
+    } finally {
+        for (const [nom, valeur] of avant) globalThis[nom] = valeur;
     }
 });
 
@@ -541,6 +612,15 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
     };
     const juste = grise([0, 'hero-pending-chip'], [1590, null]);
     assert.equal(jugerMuette(juste, 1).contenu, 1620);
+    // Sa plus longue image figée, seulement toute sa saison bâtie.
+    for (const [lignes, figee] of [
+        [300, 38],
+        [299, undefined],
+    ])
+        assert.equal(
+            jugerMuette({ ...juste, figee: 38 }, 1, lignes, 300).figee,
+            figee
+        );
     for (const [r, tues, raison] of [
         [juste, 0, /déjà demandée/],
         [grise([0, null]), 1, /jamais été grise/],
@@ -551,6 +631,28 @@ test('un fournisseur muet : du clic à la fiche entière ; une fiche déjà là,
         assert.match(lu.erreur, raison);
         assert.equal(lu.contenu, undefined);
     }
+    // Les muettes jouées seules disent leur partie au juge ; chaque écran d'une partie a son plafond, le témoin est toujours dedans.
+    // « serie-premiere » (la 8) : le sien vient avec sa première mesure.
+    const { temoin, verrous } = require('./fiches-rouvertes-ceilings-f2.json');
+    assert.deepEqual(partieDe({ MESURE_MUETTES_SEULES: '1' }), {
+        nom: 'muettes',
+        ecrans: [temoin.ecran, 'film-muet', 'serie-muette'],
+    });
+    for (const nom of Object.keys(PARTIES)) {
+        const { ecrans } = partieDe({ FICHES_ROUVERTES_SUITE: nom });
+        assert.equal(ecrans[0], temoin.ecran);
+        for (const ecran of ecrans.slice(1))
+            assert.ok(
+                ecran === 'serie-premiere' ||
+                    verrous.some((v) => v.ecran === ecran),
+                `${nom} : ${ecran} n’a aucun plafond`
+            );
+    }
+    assert.equal(partieDe({}), null);
+    assert.throws(
+        () => partieDe({ FICHES_ROUVERTES_SUITE: 'lentes' }),
+        /partie inconnue/
+    );
 });
 
 test('une bande-annonce seulement à la demande ; muet : la première demande de chaque fiche attend, la même redemandée répond aussitôt, puis il ne l’est plus ; lent : toutes attendent', async () => {

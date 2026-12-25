@@ -10,13 +10,19 @@
 // AVANT elle, « Préférer le guide importé » éteint (la 3, 25 déc. 2026, 5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3) : trois catégories, une par une, du clic au
 // programme de leurs tuiles à l'écran. Le guide de ce PC est montré tout de suite, sans attendre que le fournisseur dise qu'il n'a rien ; avant, vingt tuiles
 // l'attendaient deux par deux. « liste », « premier », « moitie », « tous » : le milieu des trois.
+// TOUT D'ABORD, l'Accueil où l'app s'ouvre (la 6, 25 déc. 2026, 5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7) : la flèche de la rangée « En direct », trois fois, sur ses
+// 24 favoris inventés (semer-programmes.cjs). Une carte n'est demandée qu'à l'écran : celles que la flèche amène n'ont jamais eu leur programme. Avant, elles
+// l'attendaient deux par deux, 200 ms entre deux départs, même quand ce PC le savait.
+//   « attente »  la plus longue, d'une carte à l'écran à son programme ; le milieu des trois clics ;
+//   « clic »     du clic à la dernière carte écrite, le glissement de la rangée compris.
 // Le témoin : les Réglages ouverts (measure-pages.cjs), que rien de tout cela ne touche.
-//   SPEED_PROVIDER_PORT=<port> [PROGRAMMES_CATEGORIES_SEULES=1] node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
+//   SPEED_PROVIDER_PORT=<port> [PROGRAMMES_ACCUEIL_SEUL=1] [PROGRAMMES_CATEGORIES_SEULES=1] node measure-programmes.cjs <port de l'exe> <sortie.json> [--sans-animations]
 // Code 0 : mesuré ; 1 : une étape ratée, dite.
 'use strict';
 const fs = require('node:fs');
 const {
     choisirDansLaPage,
+    tournerDansLaPage,
     reposDansLaPage,
     descendreDansLaPage,
     couvrirDansLaPage,
@@ -51,6 +57,13 @@ const AU_MOINS = 12;
 const CATEGORIES = ['BELGIUM VL', 'FINLAND HD', 'DENMARK HD'];
 /** Moins de tuiles à l'écran avec un programme que cela : rien ne se juge. */
 const AU_MOINS_A_L_ECRAN = 6;
+/** La rangée de l'Accueil : une carte n'a son heure que quand elle a son programme (sinon, le nom de son compte). */
+const RANGEE = T('dashboard-live-favorites-rail-viewport');
+const CARTE_DE_L_ACCUEIL = T('dashboard-live-favorites-rail-card');
+const CLICS = 3;
+/** Moins de cartes neuves que cela à un clic : rien ne se juge. */
+const AU_MOINS_DE_CARTES = 3;
+const DES_CLICS = ['attente', 'clic'];
 const DES_DESCENTES = ['attente', 'arret', 'perdues'];
 const DES_CATEGORIES = ['liste', 'premier', 'moitie', 'tous'];
 
@@ -125,6 +138,28 @@ function lireCategorie(lu) {
         tous: auDixieme(venus.at(-1)),
         programmes: venus.length,
         tuiles: lu.tuiles.length,
+    };
+}
+
+/** Un clic sur la flèche de l'Accueil (tournerDansLaPage). Une carte écrite avant d'arriver à l'écran n'attend pas ; une carte jamais écrite, rien ne se juge. */
+function lireClic(lu) {
+    const erreur = (texte) => ({ erreur: `la rangée de l’Accueil : ${texte}` });
+    if (lu.avant)
+        return erreur(`${lu.avant} cartes déjà là, sans leur programme`);
+    const jamais = lu.cartes.filter((c) => c.venu === null).length;
+    if (jamais)
+        return erreur(
+            `${jamais} cartes sur ${lu.cartes.length} jamais écrites`
+        );
+    if (lu.cartes.length < AU_MOINS_DE_CARTES)
+        return erreur(
+            `${lu.cartes.length} cartes neuves : il en faut ${AU_MOINS_DE_CARTES}`
+        );
+    const plusLongue = (de) => auDixieme(Math.max(...lu.cartes.map(de)));
+    return {
+        attente: plusLongue((c) => Math.max(0, c.venu - c.vue)),
+        clic: plusLongue((c) => Math.max(c.venu, c.vue)),
+        cartes: lu.cartes.length,
     };
 }
 
@@ -237,6 +272,29 @@ async function choisirLesCategories(page, image) {
     return resumer(lues, DES_CATEGORIES);
 }
 
+/** L'Accueil, la rangée « En direct » au milieu de la fenêtre et au repos, puis sa flèche de droite : trois clics, chacun sur des cartes neuves. */
+async function tournerLesFavoris(page) {
+    const rangee = page.locator(RANGEE);
+    await rangee.waitFor({ state: 'visible', timeout: 30000 });
+    await rangee.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await pause(1500);
+    const lus = [];
+    for (let n = 1; n <= CLICS; n++)
+        lus.push(
+            lireClic(
+                await rangee
+                    .locator('.rail__chev--right')
+                    .evaluate(tournerDansLaPage, {
+                        carte: CARTE_DE_L_ACCUEIL,
+                        titre: '.rail__channel-time',
+                        calme: 1500,
+                        max: 15000,
+                    })
+            )
+        );
+    return resumer(lus, DES_CLICS);
+}
+
 async function etapes(page, sortie, noter) {
     const { arreterLesFlux, attendreLeCalme } = require('./chaine-flux.cjs');
     const flux = await arreterLesFlux(page);
@@ -257,8 +315,11 @@ async function etapes(page, sortie, noter) {
         await image(`${nom}-fin`);
         noter({ ecran: `direct-${nom}-programme`, ...resumer(descentes) });
     };
+    noter({ ecran: 'accueil-en-cours', ...(await tournerLesFavoris(page)) });
+    await image('accueil');
     const periode = milieu(ecarts(await page.evaluate(reposDansLaPage)));
     noter(await ouvrirLesReglages(page));
+    if (process.env.PROGRAMMES_ACCUEIL_SEUL === '1') return null;
     await preferer(page, false);
     await ouvrirDirect(page);
     // Les programmes de la première page, avant le premier clic mesuré.
@@ -378,12 +439,16 @@ async function mesurer(port, sortie, sansAnimations) {
 module.exports = {
     AU_MOINS,
     AU_MOINS_A_L_ECRAN,
+    AU_MOINS_DE_CARTES,
     DES_CATEGORIES,
+    DES_CLICS,
     DESCENTES,
     dejaVues,
     lireCategorie,
+    lireClic,
     lireDescente,
     resumer,
+    tournerLesFavoris,
 };
 
 if (require.main === module) {

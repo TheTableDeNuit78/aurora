@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
+index 8cfc02413e..57b8275732 100644
+--- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
++++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
+@@ -229,8 +229,7 @@ export async function findBegunFile(
+         item.status !== 'failed' ||
+         item.contentType === 'catchup' ||
+         item.url !== url ||
+-        !filePath ||
+-        !isDownloadMediaFile(filePath)
++        !filePath
+     ) {
+         return null;
+     }

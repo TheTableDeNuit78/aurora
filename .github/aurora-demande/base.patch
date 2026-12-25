@@ -1,68 +1,441 @@
-diff --git a/tools/aurora-speed/engine-ceilings-f5.json b/tools/aurora-speed/engine-ceilings-f5.json
-index 455f8cb99..ba45fe647 100644
---- a/tools/aurora-speed/engine-ceilings-f5.json
-+++ b/tools/aurora-speed/engine-ceilings-f5.json
-@@ -1,5 +1,5 @@
- {
--    "_lire": "Les plafonds en ms de quatorze gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; la sauvegarde, la couverture et les liens du guide, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026 ; les cinq derniers par la 4, le 25 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
-+    "_lire": "Les plafonds en ms de neuf gestes sans écran (5-PLAFONDS-DU-MOTEUR-F5, écrit par la fenêtre 5, posé par la 2 ; les trois derniers, et « en-ce-moment » resserré, par la 1, le 24 déc. 2026). Médiane de 15 tours (engine-speed.mts, lancé par engine-speed.sh), jugée par engine-ceiling.mjs. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
-     "temoin": {
-         "nom": "le guide d’une chaîne écrit en JSON et relu 20 fois, sans le code de l’app",
-         "max": 11,
-@@ -95,56 +95,6 @@
-             "commit": "5-LIENS-DU-GUIDE-TOUTES-LES-CHAINES-F1 (epg-mapping.operations.ts)",
-             "mesure_du": "au calme, le 24 déc. 2026 à 08:31, une série de 15 tours, médiane de 1,1 ms ; cherchés par la clé de chaque chaîne (--avant), 58,2 ms ; 2 autres séries, machine un peu chargée (témoin à 11,2 et 11,1 ms), ne comptent pas mais le confirment : 1,1 et 1,2 ms, l’ancien code 62 et 67,4",
-             "raison": "posé le 24 déc. 2026 : 1,1 plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; cherchés par la clé de chaque chaîne (58,2), il tombe"
--        },
--        {
--            "nom": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 de quels guides ce PC garde quelque chose, demandé dix fois, 144 000 émissions",
--            "geste": "sources-du-guide",
--            "max": 23,
--            "mesure": 2.5,
--            "avant": 71.8,
--            "commit": "5-SOURCES-DU-GUIDE-TOUTES-LES-EMISSIONS-F4 (epg-source-urls.operations.ts)",
--            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 2,6, 2,8, 2,5 ms ; toutes les émissions lues pour trouver leurs guides (--avant), 80,4, 71,8, 76,7 ms",
--            "raison": "posé le 25 déc. 2026 : 2,5, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; toutes les émissions lues pour trouver leurs guides (71,8 ; 51,6 au moins sur ce PC au calme), il tombe"
--        },
--        {
--            "nom": "5-TELECHARGEMENTS-DISQUE-LENT-F4 la liste de 100 films téléchargés, leur disque endormi (dont les 200 ms laissées au disque)",
--            "geste": "liste-disque-endormi",
--            "max": 237,
--            "mesure": 203.5,
--            "avant": 1008.8,
--            "commit": "5-TELECHARGEMENTS-DISQUE-LENT-F4 (download-file-availability.ts)",
--            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 203,9, 204,5, 203,5 ms ; une seconde laissée au disque (--avant), 1008,8, 1009,3, 1010,7 ms",
--            "raison": "posé le 25 déc. 2026 : 203,5, la série la plus courte, plus un sixième (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; une seconde laissée au disque (1008,8 ; 725 au moins sur ce PC au calme), il tombe"
--        },
--        {
--            "nom": "5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4 le plus long moment où l'app est figée au lancement, un téléchargement coupé sur un disque qui met 300 ms à se réveiller",
--            "geste": "disque-endormi-moteur",
--            "max": 27,
--            "mesure": 6.8,
--            "avant": 308,
--            "commit": "5-DISQUE-ENDORMI-BLOQUE-LE-MOTEUR-F4 (download-disk-asleep.ts, download-recovery.ts)",
--            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 6,8, 7,3, 6,9 ms ; le disque demandé d'un seul trait (--avant), 308,2, 308, 308,1 ms",
--            "raison": "posé le 25 déc. 2026 : 6,8, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; le disque demandé d'un seul trait (308 ; 221,4 au moins sur ce PC au calme), il tombe"
--        },
--        {
--            "nom": "5-LANCEMENT-AJV-POUR-RIEN-F4 les réglages ouverts par cinq lancements, leur paquet lu avec eux",
--            "geste": "reglages-ouverts",
--            "max": 31,
--            "mesure": 11.1,
--            "avant": 216.5,
--            "commit": "5-LANCEMENT-AJV-POUR-RIEN-F4 (patches/electron-conf@1.3.0.patch)",
--            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 11,6, 11,9, 11,1 ms ; le vérificateur de schémas lu pour rien (--avant), 226,4, 216,5, 226,3 ms",
--            "raison": "posé le 25 déc. 2026 : 11,1, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; le vérificateur de schémas lu pour rien (216,5 ; 155,6 au moins sur ce PC au calme), il tombe"
--        },
--        {
--            "nom": "5-LANCEMENT-SCRIPT-AVANT-LA-PAGE-F4 le script d’avant la page, lu et exécuté par cinq lancements",
--            "geste": "script-avant-la-page",
--            "max": 30,
--            "mesure": 10.4,
--            "avant": 59.4,
--            "commit": "5-LANCEMENT-SCRIPT-AVANT-LA-PAGE-F4 (main.preload.ts)",
--            "mesure_du": "le PC un peu chargé (témoins à 11,6, 12,1, 13,1 ms pour 11), le 25 déc. 2026 à 09:07, copie 97435794e9 (le même changement sur master : c701003698), 3 séries de 15 tours : médianes de 10,4, 11,6, 11,2 ms ; toute la liste commune lue avec lui (--avant), 60,5, 61,7, 59,4 ms",
--            "raison": "posé le 25 déc. 2026 : 10,4, la série la plus courte, plus 20 ms (Hugo, 23 déc. 2026 à 12:10 : « Pas mettre des verrous trop hauts. Si on est à 600 ms, on met 700 de verrous, par exemple. Faut pas viser trop haut. ») ; toute la liste commune lue avec lui (59,4 ; 42,7 au moins sur ce PC au calme), il tombe"
-         }
-     ]
+diff --git a/apps/electron-backend/src/app/events/database/download-request-identity.ts b/apps/electron-backend/src/app/events/database/download-request-identity.ts
+index 8cfc02413..c71e1144a 100644
+--- a/apps/electron-backend/src/app/events/database/download-request-identity.ts
++++ b/apps/electron-backend/src/app/events/database/download-request-identity.ts
+@@ -1,13 +1,9 @@
+ import { and, eq, isNull, or } from 'drizzle-orm';
+-import { dirname, relative } from 'node:path';
+ import type {
+     CatchupDownloadMetadata,
+     ElectronBridgeEpisodeIdentityScope,
+ } from '@iptvnator/shared/interfaces';
+ import * as schema from '../../database/schema';
+-import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
+-import { getPartialDownloadPath } from './download-file-path';
+-import { isDownloadMediaFile } from './download-media-file';
+ import type { DownloadsDatabase } from './download-task';
+ 
+ type DownloadRow = typeof schema.downloads.$inferSelect;
+@@ -208,38 +204,3 @@ export async function resolveExistingDownloadIdentity(
+ 
+     return { kind: DOWNLOAD_IDENTITY_KIND.NONE };
  }
+-
+-/**
+- * The file a failed download began, for its sheet's « Download » to go on with
+- * it like Retry, instead of erasing it. Null to start over: another address is
+- * another version, chosen by him, and a canceled download keeps nothing.
+- *
+- * An unplugged disk says « missing » too. In the folder asked for, the disk is
+- * not even asked: starting over would need that same disk, and a file really
+- * gone is written again under its name. In another folder, only « missing »
+- * starts over there; a disk asleep keeps its film.
+- */
+-export async function findBegunFile(
+-    item: DownloadRow,
+-    url: string,
+-    directory: string
+-): Promise<string | null> {
+-    const { filePath } = item;
+-    if (
+-        item.status !== 'failed' ||
+-        item.contentType === 'catchup' ||
+-        item.url !== url ||
+-        !filePath ||
+-        !isDownloadMediaFile(filePath)
+-    ) {
+-        return null;
+-    }
+-    if (relative(directory, dirname(filePath)) === '') {
+-        return filePath;
+-    }
+-    const partial = await getDownloadFileAvailabilityWithTimeoutAsync({
+-        filePath: getPartialDownloadPath(filePath),
+-        status: 'completed',
+-    });
+-    return partial === 'missing' ? null : filePath;
+-}
+diff --git a/apps/electron-backend/src/app/events/database/download-requests.spec.ts b/apps/electron-backend/src/app/events/database/download-requests.spec.ts
+index c54721193..641bcc5c3 100644
+--- a/apps/electron-backend/src/app/events/database/download-requests.spec.ts
++++ b/apps/electron-backend/src/app/events/database/download-requests.spec.ts
+@@ -924,158 +924,159 @@ describe('download requests resume', () => {
+         });
+     });
+ 
+-    // DEFAUT-TELECHARGER-EFFACE-LE-COMMENCE: « Download » on the sheet of a
+-    // film whose download failed erased what it had, where Retry goes on.
+-    const begunRow = {
+-        contentType: 'vod',
+-        filePath: '/downloads/Movie (1).mp4',
+-        resumeValidator: '"etag-9"',
+-        status: 'failed',
+-        title: 'Movie',
+-        totalBytes: 100,
+-        url: 'https://example.test/movie.mp4',
+-        xtreamId: 7,
+-    } as const;
+-    const otherVersion = 'https://example.test/movie-4k.mp4';
+-    it.each([
+-        // An unplugged disk says « missing » too.
+-        ['goes on with a failed row', {}, '/downloads', 'missing', true],
+-        ['goes on in the folder it left', {}, '/other', 'available', true],
+-        ['goes on when the disk is asleep', {}, '/other', 'unknown', true],
+-        ['starts over, its file gone', {}, '/other', 'missing', false],
+-        [
+-            'starts over for another version',
+-            { url: otherVersion },
+-            '/downloads',
+-            'available',
+-            false,
+-        ],
+-        [
+-            'starts over a canceled row',
+-            { status: 'canceled' },
+-            '/downloads',
+-            'available',
+-            false,
+-        ],
+-        [
+-            'starts over a file that is no film',
+-            { filePath: '/downloads/movie.php' },
+-            '/downloads',
+-            'available',
+-            false,
+-        ],
+-    ] as const)(
+-        '%s when its sheet asks for it again',
+-        async (_label, changes, downloadFolder, disk, goesOn) => {
++    it.each(['failed', 'canceled'] as const)(
++        'deletes the retained partial asynchronously before re-downloading a %s row from scratch',
++        async (status) => {
++            jest.resetModules();
++
++            const terminalRow = {
++                contentType: 'vod',
++                filePath: '/downloads/movie.mp4',
++                id: 42,
++                playlistId: 'playlist-1',
++                status,
++                title: 'Movie',
++                url: 'https://example.test/movie.mp4',
++                xtreamId: 7,
++            };
++            const limit = jest
++                .fn()
++                .mockResolvedValueOnce([{ id: 'playlist-1' }])
++                .mockResolvedValueOnce([terminalRow]);
++            const set = jest.fn<
++                { where: jest.Mock },
++                [Record<string, unknown>]
++            >(() => ({
++                where: jest.fn().mockResolvedValue(undefined),
++            }));
++            const db = {
++                select: jest.fn(() => ({
++                    from: jest.fn(() => ({
++                        where: jest.fn(() => ({ limit })),
++                    })),
++                })),
++                update: jest.fn(() => ({ set })),
++            };
++            const enqueueDownload = jest.fn();
+             const removePartialDownloadFileAsync = jest.fn(
+                 async () => 'removed' as const
+             );
++            const authorizer = {
++                requireAuthorized: jest.fn(
++                    async (directory: string) => directory
++                ),
++            } as unknown as DownloadDirectoryAuthorizer;
++
++            jest.doMock('../../database/connection', () => ({
++                getDatabase: jest.fn().mockResolvedValue(db),
++            }));
++            jest.doMock('../url-safety', () => ({
++                assertRemoteUrlAllowed: jest.fn().mockResolvedValue(undefined),
++            }));
+             jest.doMock('./download-partial-cleanup', () => ({
+                 removePartialDownloadFileAsync,
+             }));
+-            const row = createStartDownloadRow({ ...begunRow, ...changes });
+-            const request = await setupStartMetadataRequest(row, [], disk);
++            jest.doMock('./download-runtime', () => ({
++                enqueueDownload,
++            }));
++
++            const { startDownloadRequest } =
++                await import('./download-requests');
+ 
+             await expect(
+-                request.startDownloadRequest(
++                startDownloadRequest(
+                     {
+                         contentType: 'vod',
+-                        downloadFolder,
++                        downloadFolder: '/downloads',
+                         playlistId: 'playlist-1',
+                         title: 'Movie',
+-                        url: begunRow.url,
++                        url: 'https://example.test/movie.mp4',
+                         xtreamId: 7,
+                     },
+-                    request.authorizer
++                    authorizer
+                 )
+             ).resolves.toEqual({ id: 42, success: true });
+ 
+-            expect(
+-                request.getDownloadFileAvailabilityWithTimeoutAsync.mock.calls
+-            ).toEqual(
+-                downloadFolder === '/other'
+-                    ? [
+-                          [
+-                              {
+-                                  filePath: '/downloads/Movie (1).mp4.part',
+-                                  status: 'completed',
+-                              },
+-                          ],
+-                      ]
+-                    : []
+-            );
+-            expect(removePartialDownloadFileAsync.mock.calls).toEqual(
+-                goesOn ? [] : [[row.filePath]]
++            expect(removePartialDownloadFileAsync).toHaveBeenCalledWith(
++                '/downloads/movie.mp4'
+             );
+-            const written = request.set.mock.calls[0][0];
+-            expect(written).toMatchObject({
+-                errorMessage: null,
+-                fileName: goesOn ? 'Movie (1).mp4' : 'Movie.mp4',
+-                status: 'queued',
+-                url: begunRow.url,
+-            });
+-            expect({
+-                bytesDownloaded: written.bytesDownloaded,
+-                filePath: written.filePath,
+-                resumeValidator: written.resumeValidator,
+-                totalBytes: written.totalBytes,
+-            }).toEqual(
+-                goesOn
+-                    ? {}
+-                    : {
+-                          bytesDownloaded: 0,
+-                          filePath: null,
+-                          resumeValidator: null,
+-                          totalBytes: null,
+-                      }
++            expect(set).toHaveBeenCalledWith(
++                expect.objectContaining({
++                    filePath: null,
++                    resumeValidator: null,
++                    status: 'queued',
++                })
+             );
+-            expect(request.enqueueDownload.mock.calls).toEqual([
+-                [
+-                    {
+-                        id: 42,
+-                        url: begunRow.url,
+-                        ...(goesOn
+-                            ? {
+-                                  directory: '/downloads',
+-                                  fileName: 'Movie (1).mp4',
+-                                  filePath: '/downloads/Movie (1).mp4',
+-                                  resumeValidator: '"etag-9"',
+-                                  totalBytes: 100,
+-                              }
+-                            : {
+-                                  directory: downloadFolder,
+-                                  fileName: 'Movie.mp4',
+-                              }),
+-                    },
+-                ],
+-            ]);
+         }
+     );
+ 
+     it('fails the re-download when the retained partial cannot be deleted', async () => {
+-        jest.doMock('./download-partial-cleanup', () => ({
+-            removePartialDownloadFileAsync: jest.fn(
+-                async () => 'unknown' as const
+-            ),
++        jest.resetModules();
++
++        const failedRow = {
++            contentType: 'vod',
++            filePath: '/downloads/movie.mp4',
++            id: 42,
++            playlistId: 'playlist-1',
++            status: 'failed',
++            title: 'Movie',
++            url: 'https://example.test/movie.mp4',
++            xtreamId: 7,
++        };
++        const limit = jest
++            .fn()
++            .mockResolvedValueOnce([{ id: 'playlist-1' }])
++            .mockResolvedValueOnce([failedRow]);
++        const set = jest.fn(() => ({
++            where: jest.fn().mockResolvedValue(undefined),
+         }));
+-        const request = await setupStartMetadataRequest(
+-            createStartDownloadRow({ ...begunRow, url: otherVersion })
++        const db = {
++            select: jest.fn(() => ({
++                from: jest.fn(() => ({
++                    where: jest.fn(() => ({ limit })),
++                })),
++            })),
++            update: jest.fn(() => ({ set })),
++        };
++        const enqueueDownload = jest.fn();
++        const removePartialDownloadFileAsync = jest.fn(
++            async () => 'unknown' as const
+         );
++        const authorizer = {
++            requireAuthorized: jest.fn(async (directory: string) => directory),
++        } as unknown as DownloadDirectoryAuthorizer;
++
++        jest.doMock('../../database/connection', () => ({
++            getDatabase: jest.fn().mockResolvedValue(db),
++        }));
++        jest.doMock('../url-safety', () => ({
++            assertRemoteUrlAllowed: jest.fn().mockResolvedValue(undefined),
++        }));
++        jest.doMock('./download-partial-cleanup', () => ({
++            removePartialDownloadFileAsync,
++        }));
++        jest.doMock('./download-runtime', () => ({
++            enqueueDownload,
++        }));
++
+         const consoleError = jest
+             .spyOn(console, 'error')
+             .mockImplementation(() => undefined);
+         try {
++            const { startDownloadRequest } =
++                await import('./download-requests');
++
+             await expect(
+-                request.startDownloadRequest(
++                startDownloadRequest(
+                     {
+                         contentType: 'vod',
+                         downloadFolder: '/downloads',
+                         playlistId: 'playlist-1',
+                         title: 'Movie',
+-                        url: begunRow.url,
++                        url: 'https://example.test/movie.mp4',
+                         xtreamId: 7,
+                     },
+-                    request.authorizer
++                    authorizer
+                 )
+             ).resolves.toEqual({
+                 error: 'Could not delete the previous partial file',
+@@ -1087,8 +1088,8 @@ describe('download requests resume', () => {
+         }
+ 
+         // The row keeps its filePath ownership and nothing is enqueued.
+-        expect(request.set).not.toHaveBeenCalled();
+-        expect(request.enqueueDownload).not.toHaveBeenCalled();
++        expect(set).not.toHaveBeenCalled();
++        expect(enqueueDownload).not.toHaveBeenCalled();
+     });
+ });
+ 
+diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
+index 910a0cf28..993901f6b 100644
+--- a/apps/electron-backend/src/app/events/database/download-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-requests.ts
+@@ -12,17 +12,13 @@ import { catchupForDownload } from './download-catchup';
+ import type { ElectronBridgeDownloadStartResult } from '@iptvnator/shared/interfaces';
+ import { ELECTRON_BRIDGE_DOWNLOAD_START_REASONS } from '@iptvnator/shared/interfaces';
+ import { eq, sql } from 'drizzle-orm';
+-import { basename, dirname } from 'node:path';
+ import { getDatabase } from '../../database/connection';
+ import * as schema from '../../database/schema';
+ import { assertRemoteUrlAllowed } from '../url-safety';
+ import { DownloadDirectoryAuthorizer } from './download-directory-authorization';
+ import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
+ import { removePartialDownloadFileAsync } from './download-partial-cleanup';
+-import {
+-    findBegunFile,
+-    resolveExistingDownloadIdentity,
+-} from './download-request-identity';
++import { resolveExistingDownloadIdentity } from './download-request-identity';
+ import {
+     decodeDownloadSubtitles,
+     encodeDownloadSubtitles,
+@@ -163,9 +159,7 @@ export async function startDownloadRequest(
+ 
+     if (identity.kind === 'match') {
+         const item = identity.item;
+-        const begunFile = await findBegunFile(item, data.url, directory);
+         if (
+-            !begunFile &&
+             ['completed', 'failed', 'canceled'].includes(item.status) &&
+             item.filePath
+         ) {
+@@ -194,37 +188,21 @@ export async function startDownloadRequest(
+             }
+         }
+ 
+-        // Begun, it goes on in its own folder, even if he chose another since
+-        // (see retryDownloadRequest).
+-        const target = begunFile
+-            ? {
+-                  directory: dirname(begunFile),
+-                  fileName: basename(begunFile),
+-                  filePath: begunFile,
+-                  resumeValidator: item.resumeValidator,
+-                  totalBytes: item.totalBytes,
+-              }
+-            : { directory, fileName };
+         await db
+             .update(schema.downloads)
+             .set({
+                 catchup,
+                 programmeStart: catchup?.startTimestamp ?? 0,
++                bytesDownloaded: 0,
+                 errorMessage: null,
+-                fileName: target.fileName,
+-                ...(begunFile
+-                    ? {}
+-                    : {
+-                          bytesDownloaded: 0,
+-                          filePath: null,
+-                          resumeValidator: null,
+-                          totalBytes: null,
+-                      }),
++                fileName,
++                filePath: null,
+                 ...(encodedMetadataSnapshot === undefined
+                     ? {}
+                     : { metadataSnapshot: encodedMetadataSnapshot }),
+                 queuePosition: NEXT_QUEUE_POSITION,
+                 requestHeaders: serializeHeaders(headers),
++                resumeValidator: null,
+                 // Asked for again; those written before stay listed, so that
+                 // « Supprimer du disque » still takes them with the film.
+                 subtitles: encodeDownloadSubtitles({
+@@ -232,6 +210,7 @@ export async function startDownloadRequest(
+                     written: decodeDownloadSubtitles(item.subtitles).written,
+                 }),
+                 status: 'queued',
++                totalBytes: null,
+                 updatedAt: sql`CURRENT_TIMESTAMP`,
+                 url: data.url,
+                 ...(identity.migrateCanonicalId
+@@ -243,8 +222,9 @@ export async function startDownloadRequest(
+             })
+             .where(eq(schema.downloads.id, item.id));
+         enqueueDownload({
+-            ...target,
+             catchup,
++            directory,
++            fileName,
+             headers,
+             id: item.id,
+             url: data.url,

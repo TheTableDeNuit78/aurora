@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
+index 910a0cf28f..68415d1646 100644
+--- a/apps/electron-backend/src/app/events/database/download-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-requests.ts
+@@ -212,7 +212,7 @@ export async function startDownloadRequest(
+                 programmeStart: catchup?.startTimestamp ?? 0,
+                 errorMessage: null,
+                 fileName: target.fileName,
+-                ...(begunFile
++                ...(begunFile && item.id < 0
+                     ? {}
+                     : {
+                           bytesDownloaded: 0,

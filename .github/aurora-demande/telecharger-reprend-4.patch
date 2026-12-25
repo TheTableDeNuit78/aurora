@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/download-requests.ts b/apps/electron-backend/src/app/events/database/download-requests.ts
+index 910a0cf28f..828c9018fc 100644
+--- a/apps/electron-backend/src/app/events/database/download-requests.ts
++++ b/apps/electron-backend/src/app/events/database/download-requests.ts
+@@ -198,7 +198,7 @@ export async function startDownloadRequest(
+         // (see retryDownloadRequest).
+         const target = begunFile
+             ? {
+-                  directory: dirname(begunFile),
++                  directory,
+                   fileName: basename(begunFile),
+                   filePath: begunFile,
+                   resumeValidator: item.resumeValidator,

@@ -32,6 +32,8 @@ const RESULTATS = 'app-search-layout .results-container';
 // La Recherche a ses propres cartes (app-content-card), pas les mat-card de Films. Une chaîne ouvrirait le Direct chez le fournisseur : un titre, jamais elle.
 const RESULTAT = `${RESULTATS} .content-card__activation`;
 const RESULTAT_TITRE = `${RESULTATS} app-content-card:not(:has(.type-badge.live)) .content-card__activation`;
+// Un titre du catalogue, jamais une carte des groupes (favoris, téléchargements) : eux seuls partent avec « Sans ce que tu as caché »
+const TITRE_TROUVE = `${RESULTATS} [data-search-titles] app-content-card:not(:has(.type-badge.live)) .content-card__activation`;
 const MENU = '.mat-mdc-menu-panel';
 const RECENTE = T('recent-search');
 const CLE = 'data-catalog-focus-key';
@@ -55,6 +57,7 @@ const MENU_VU = T('catalog-card-watched');
 //   l'effet : change (le texte de ces éléments), vu, parti, bascule (un attribut de l'élément touché), compte (un nombre qui monte ou descend),
 //     images (dans l'écran qui s'ouvre, une image au moins de chaque sorte se voit, et toutes celles qui se voient sont arrivées), partie (la carte retenue n'est plus dans la liste).
 // facultatif : absent de ce compte ou à cette taille de fenêtre, il se dit sans compter pour une erreur.
+// titreMasque : ce titre masqué juste avant le geste, puis rendu juste après, hors du temps mesuré.
 // egal : l'effet peut ne rien changer dans ses données (un tri qui rend la même liste) : « pareil », sans temps et sans erreur.
 const tri = (nom, valeur) => ({
     nom,
@@ -227,7 +230,8 @@ const FILMS_SEULS = [
         sur: T('catalog-list-search'),
         par: 'ecrire',
         valeur: '',
-        vu: CARTE,
+        // Des cartes de nouveau là, vues ou non : la page revient en haut, et la grille y commence sous le bord d'une petite fenêtre
+        compte: CARTE,
     },
     {
         nom: 'vue-en-liste',
@@ -332,7 +336,7 @@ const TOUT = [
             ligne: 65,
             sur: 'app-search-layout .header-right mat-checkbox input',
             change: RESULTATS,
-            egal: true,
+            titreMasque: TITRE_TROUVE,
         },
         {
             nom: 'resultat-ouvrir',
@@ -550,9 +554,18 @@ function gesteDansLaListe({
         if (element.value === valeur)
             return Promise.resolve({ ecran: geste, pareil: true });
     }
+    // La vitrine est dans la grille et tourne toute seule : son texte n'est pas la liste (« Tout », 3 212 ms le 25 déc. : son tour, rien d'autre)
+    const vitrine = (e) =>
+        e.querySelector('[data-test-id="catalog-showcase-lead"]')
+            ?.textContent ?? '';
     const texte = (sel) =>
         tous(sel)
-            .map((e) => e.textContent.replace(/\s+/g, ' ').trim())
+            .map((e) =>
+                e.textContent
+                    .replace(vitrine(e), '')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+            )
             .join('|');
     const avantTexte = change && texte(change);
     const avantAttribut = bascule && element.getAttribute(bascule);
@@ -631,14 +644,21 @@ function gesteDansLaListe({
         };
         const attente = egal ? 2000 : 8000;
         let dernier = 0;
+        const bouges = [];
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
-            if (e && vis(e)) {
-                dernier = ms();
-                r.changements++;
-            }
+            // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+            if (
+                e &&
+                e.closest('mat-snack-bar-container') &&
+                !e.matches('mat-snack-bar-container')
+            )
+                return;
+            // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+            // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+            if (e && r.contenu !== null) bouges.push([e, ms()]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
@@ -658,6 +678,12 @@ function gesteDansLaListe({
         if (retrouve) r.place = null;
         const tour = () => {
             const t = ms();
+            for (const [e, quand] of bouges.splice(0))
+                if (vis(e)) {
+                    // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                    dernier = quand + ms() - t;
+                    r.changements++;
+                }
             if (retrouve) {
                 const c = carte(retrouve, quittee.cle);
                 r.ecart =
@@ -672,6 +698,7 @@ function gesteDansLaListe({
             }
             if (r.contenu === null && fait()) {
                 r.contenu = Math.round(t);
+                suivre();
                 const canal = new MessageChannel();
                 canal.port1.onmessage = () => (r.apresImage = Math.round(ms()));
                 canal.port2.postMessage(0);
@@ -710,18 +737,20 @@ function gesteDansLaListe({
                 fin(r);
             } else requestAnimationFrame(tour);
         };
-        guet.observe(document.body, {
-            subtree: true,
-            childList: true,
-            characterData: true,
-            attributes: true,
-            attributeFilter: [
-                'aria-pressed',
-                'aria-checked',
-                'aria-expanded',
-                'aria-current',
-            ],
-        });
+        // Branché à « contenu » : avant, rien n'est à juger, et le guet pèserait sur la page qui travaille.
+        const suivre = () =>
+            guet.observe(document.body, {
+                subtree: true,
+                childList: true,
+                characterData: true,
+                attributes: true,
+                attributeFilter: [
+                    'aria-pressed',
+                    'aria-checked',
+                    'aria-expanded',
+                    'aria-current',
+                ],
+            });
         document.addEventListener('load', image, true);
         // Le bouton de la souris qui s'enfonce donne le focus à ce qu'il touche, ou l'ôte ; click() seul ne le fait pas. Sans lui la fiche ne
         // prend pas le focus : Échap n'y fait rien (17:07), et la carte quittée n'est pas retrouvée au retour (catalog-return-focus.ts).
@@ -1025,6 +1054,42 @@ function descendre([sur, px]) {
             return void (e.scrollTop += px);
 }
 
+/**
+ * Ce qu'un geste va toucher, sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la page descend jusqu'à lui. Rend si elle l'a fait. Dans la page.
+ * La colonne des catégories n'est pas dans la boîte qui défile, elle la suit par une animation (workspace-shell.component.scss) : scrollIntoView
+ * n'y déplaçait rien (25 déc. 2026, 08:17). Sa propre boîte défile d'abord (une longue colonne), puis celle de la grille, du strict nécessaire :
+ * passé l'en-tête, l'app remettrait la liste neuve en place dans le temps mesuré (catalog-new-list-scroll.ts).
+ */
+async function amener([sur, grille]) {
+    const la = (e) => e.getBoundingClientRect();
+    const posees = [...document.querySelectorAll(sur)].filter(
+        (e) => la(e).width > 0 && la(e).height > 0
+    );
+    if (!posees.length || posees.some((e) => la(e).top < innerHeight))
+        return false;
+    let boite = document.querySelector(grille);
+    while (
+        boite &&
+        !(
+            boite.scrollHeight > boite.clientHeight + 4 &&
+            /auto|scroll/.test(getComputedStyle(boite).overflowY)
+        )
+    )
+        boite = boite.parentElement;
+    if (!boite) return false;
+    const [vise] = posees;
+    const avant = boite.scrollTop;
+    vise.scrollIntoView({ block: 'nearest' });
+    boite.scrollTop += Math.max(0, la(vise).bottom - innerHeight);
+    // La colonne suit la page à l'image d'après
+    await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r))
+    );
+    if (la(vise).bottom <= innerHeight + 1) return true;
+    boite.scrollTop = avant;
+    return false;
+}
+
 /** Le menu d'une carte qu'on voit, au clic droit, et sa clé retenue pour le geste d'après. Dans la page. */
 function ouvrirMenu([sur, cle]) {
     for (const c of document.querySelectorAll(sur)) {
@@ -1050,6 +1115,30 @@ function ouvrirMenu([sur, cle]) {
     }
     window.__quittee = null;
     throw new Error('aucune carte à toucher');
+}
+
+/** Le 1er de ces titres, masqué comme par le menu de sa carte (xtream-hidden-titles.service.ts, qui relit sa liste à cet évènement) ; rend la liste d'avant. */
+function masquerTitre(sel) {
+    const nom = document.querySelector(sel)?.getAttribute('aria-label');
+    if (!nom) throw new Error('aucun titre trouvé à masquer');
+    const avant = localStorage.getItem('aurora-hidden-titles');
+    localStorage.setItem(
+        'aurora-hidden-titles',
+        JSON.stringify([
+            ...JSON.parse(avant ?? '[]'),
+            { type: 'vod', name: nom },
+            { type: 'series', name: nom },
+        ])
+    );
+    dispatchEvent(new Event('aurora-lists-taken'));
+    return { avant };
+}
+
+/** La liste d'avant, rendue telle quelle : les gestes d'après voient les mêmes titres. */
+function rendreMasques({ avant }) {
+    if (avant === null) localStorage.removeItem('aurora-hidden-titles');
+    else localStorage.setItem('aurora-hidden-titles', avant);
+    dispatchEvent(new Event('aurora-lists-taken'));
 }
 
 /** Y aller, hors du temps mesuré ; un onglet passé sous « ⋯ » : l'ouvrir d'abord. */
@@ -1251,19 +1340,20 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                     .catch(() => undefined);
                 await pause(500);
             }
-            // Sous le bord de la fenêtre (la vitrine en prend les deux tiers) : la 1re catégorie vient au milieu, hors du temps mesuré
-            if (e.deplie) {
-                await page
-                    .locator(e.sur)
-                    .first()
-                    .evaluate(
-                        (b) => b.scrollIntoView({ block: 'center' }),
-                        null,
-                        { timeout: 5000 }
-                    )
-                    .catch(() => undefined);
-                await pause(500);
-            }
+            // Sans titre à masquer, le geste le dit lui-même : rien ne change, une erreur
+            const masques =
+                e.titreMasque &&
+                (await page
+                    .evaluate(masquerTitre, e.titreMasque)
+                    .catch(() => null));
+            if (masques) await pause(700);
+            // Sous le bord de la fenêtre : la page descend jusqu'à ce que le geste touche, hors du temps mesuré
+            const amene =
+                !e.glisse &&
+                (await page
+                    .evaluate(amener, [e.sur, GRILLE])
+                    .catch(() => false));
+            if (amene) await pause(700);
             const r = await (
                 e.glisse ? glisser(page, e) : page.evaluate(gesteDansLaListe, e)
             ).catch((x) => ({
@@ -1275,6 +1365,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                 r.passe = 'absent de ce compte ou à cette taille de fenêtre';
             }
             Object.assign(r, { tour, ligne: e.ligne });
+            if (amene) r.amene = true;
             resultat.etapes.push(r);
             console.log(JSON.stringify(r));
             if (tour === 1)
@@ -1283,6 +1374,7 @@ async function mesurer(port, sortie, sansAnimations, profil) {
                         path: sortie.replace(/\.json$/, `-${e.geste}.png`),
                     })
                     .catch(() => undefined);
+            if (masques) await page.evaluate(rendreMasques, masques);
             await pause(500);
         }
     // La façon demandée est-elle bien celle qui a servi ? (toute grille de Films et de Séries)
@@ -1310,9 +1402,13 @@ module.exports = {
     remonter,
     choisir,
     descendre,
+    amener,
     ouvrirMenu,
+    masquerTitre,
+    rendreMasques,
     suivreImages,
     direImages,
+    glisser,
 };
 
 if (require.main === module) {

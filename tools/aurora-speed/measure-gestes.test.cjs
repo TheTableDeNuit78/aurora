@@ -5,33 +5,54 @@
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const { JSDOM } = require('jsdom');
 const { gesteDansLaPage, jouer } = require('./measure-gestes.cjs');
-const { TOUT, gesteDansLaListe } = require('./measure-listes.cjs');
+const { TOUT, amener, gesteDansLaListe } = require('./measure-listes.cjs');
 const { lire } = require('./measure-vitrine.cjs');
 const { missingSteps } = require('./missing-steps.cjs');
 
 /** Every probe whose page may hold the grid of the posters or of the channels. */
 const GRID_PROBES = {
     gestes: gesteDansLaPage,
+    listes: gesteDansLaListe,
     'suite-4': require('./gestures-f6/measure-suite-4.cjs').gesteDansLaPage,
     'direct-guide': require('./measure-direct-guide.cjs').gesteDansLaPage,
     pages: require('./measure-pages.cjs').etapeDansLaPage,
 };
+/** Those that say what moved last, too. */
+const NAMING = ['gestes', 'direct-guide'];
+/** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
+const PROBES = {
+    ...GRID_PROBES,
+    chaine: require('./measure-chaine.cjs').gesteDansLaPage,
+    fiches: require('./gestures-f4/gestes-fiche/measure-fiches.cjs')
+        .gesteDansLaPage,
+    m3u: require('./measure-m3u.cjs').gesteDansLaPage,
+    'suite-5': require('./gestures-f6/measure-suite-5.cjs').gesteDansLaPage,
+};
 
 /**
- * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high, and `gone`, 350 ms after it, away; what the probe says of it.
- * `already` was in the page before the click; `comes` comes with the card.
+ * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; 250 ms after it, `gone` goes away, `moves` goes from its place into
+ * another one and `later` comes; what the probe says of it; `forced`, the places it asked for in the middle of the page's work, each
+ * of which makes the page lay itself out once more;
+ * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
+ * `slow` ms, as the layout of a change does.
+ * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
  */
 async function play(
     top,
     {
         hidden = false,
         gone,
+        later = '',
+        slow = 0,
         already = '',
         comes = '',
+        moves,
+        noted,
         probe = gesteDansLaPage,
         ...gesture
     } = {}
@@ -46,15 +67,48 @@ async function play(
     try {
         window.innerHeight = 681;
         window.innerWidth = 1264;
+        window.__noteSonde = noted;
         window.MessageChannel = class extends MessageChannel {
             constructor() {
                 super();
                 channels.push(this);
             }
         };
+        let watching = false;
+        let forced = 0;
+        let early = false;
+        let clicked = 0;
+        let came = 0;
+        let dirty = false;
+        window.document.addEventListener(
+            'click',
+            () => (clicked = window.performance.now()),
+            true
+        );
+        window.MutationObserver = class extends window.MutationObserver {
+            observe(...asked) {
+                early ||= !window.document.querySelector('.card');
+                super.observe(...asked);
+            }
+            constructor(heard) {
+                super((...changes) => {
+                    watching = true;
+                    heard(...changes);
+                    watching = false;
+                });
+            }
+        };
+        // Nor has jsdom any pointer: the sheets' probe comes over its target first.
+        window.PointerEvent ??= window.MouseEvent;
         // jsdom has no layout, and says '' of an opacity where Chromium says 1.
         window.Element.prototype.getBoundingClientRect = function () {
-            const at = this.className === 'card' ? top : 10;
+            if (watching) forced++;
+            if (dirty) {
+                dirty = false;
+                const laidOut = performance.now() + slow;
+                while (performance.now() < laidOut);
+            }
+            const at = { card: top, below: 5000 }[this.className] ?? 10;
             return {
                 width: 100,
                 height: 150,
@@ -79,11 +133,18 @@ async function play(
                 if (hidden) card.style.visibility = 'hidden';
                 window.document.body.append(card);
                 card.insertAdjacentHTML('afterend', comes);
-                if (gone)
-                    setTimeout(
-                        () => window.document.querySelector(gone).remove(),
-                        350
-                    );
+                setTimeout(() => {
+                    if (gone) window.document.querySelector(gone).remove();
+                    if (moves) {
+                        const [what, into] = moves.map((part) =>
+                            window.document.querySelector(part)
+                        );
+                        into.append(what);
+                    }
+                    window.document.body.insertAdjacentHTML('beforeend', later);
+                    came = window.performance.now() - clicked;
+                    dirty = slow > 0;
+                }, 250);
             }, 50);
         const asked = JSON.stringify({
             geste: 'films',
@@ -95,26 +156,84 @@ async function play(
             contenu: '.card',
             ...gesture,
         });
-        return await window.eval(`(${probe})(${asked})`);
+        const said = await window.eval(`(${probe})(${asked})`);
+        return { ...said, early, forced, came };
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();
     }
 }
 
-test('an effect lower than the window is timed when the gesture says so, never a hidden one', async () => {
-    const [inside, told, untold, hidden] = await Promise.all([
-        play(300),
-        play(700, { sousLeBord: true }),
-        play(700),
-        play(700, { sousLeBord: true, hidden: true }),
-    ]);
-    for (const [where, said] of Object.entries({ inside, told })) {
+test('an effect lower than the window is timed when the gesture says so, never a hidden one; a starred film is told by its words, a search by its new list', async () => {
+    const probe = GRID_PROBES['suite-4'];
+    // What Films says of the starred card, its hint then its name; then the name Favourites give it.
+    const starred = (noted, name) =>
+        play(300, {
+            probe,
+            noted,
+            vu: undefined,
+            note: '.starred',
+            comes: `<a class="starred" aria-label="${name}">x</a>`,
+        });
+    const ALLEN = ['FR - Allen (2026)', 'FR Allen (2026), NOUVEAU, 6.2'];
+    const search = (changed) =>
+        play(300, {
+            probe,
+            vu: '.results[aria-busy="true"]',
+            ouMontre: '.result',
+            already: '<i class="result">Alien</i>',
+            ...changed,
+        });
+    const NEW_LIST = '<i class="result">Matrix</i>';
+    const come = {
+        inside: play(300),
+        told: play(700, { sousLeBord: true }),
+        'the same title': starred(ALLEN, 'FR - Allen (2026)'),
+        'no hint, its name alone': starred(['', ALLEN[1]], 'FR - Allen (2026)'),
+        'renamed by TMDB': starred(
+            [
+                "La Bataille d'Oslo (2025) · FR - Battle of Oslo (2025)",
+                "FR La Bataille d'Oslo (2025)",
+            ],
+            'FR - Battle of Oslo (2025)'
+        ),
+        'a search under way': search({
+            comes: '<p class="results" aria-busy="true">…</p>',
+        }),
+        'an answer already kept': search({ comes: NEW_LIST }),
+    };
+    const never = {
+        untold: play(700),
+        hidden: play(700, { sousLeBord: true, hidden: true }),
+        'another film': starred(ALLEN, 'FR - Yaga (2025)'),
+        'half its first word': starred(
+            ['FR - Alien (1979)', 'FR Alien (1979)'],
+            'FR - Al'
+        ),
+        'a list only emptied': search({ gone: '.result' }),
+        'a list nobody asked about': search({
+            comes: NEW_LIST,
+            ouMontre: undefined,
+        }),
+    };
+    await Promise.all([...Object.values(come), ...Object.values(never)]);
+    for (const [where, played] of Object.entries(come)) {
+        const said = await played;
         assert.equal(said.erreur, undefined, where);
         assert.ok(said.contenu >= 40, `${where}: ${said.contenu} ms`);
     }
-    for (const [where, said] of Object.entries({ untold, hidden }))
-        assert.match(said.erreur ?? '', /jamais venu/, where);
+    for (const [where, played] of Object.entries(never))
+        assert.match((await played).erreur ?? '', /jamais venu/, where);
+
+    // The seeded M3U list, sorted by name either way, shows other channels first: a gesture that changes nothing never comes.
+    const names = require('./gestures-f6/semer.cjs')
+        .chaines({ tvg: {} })
+        .map(({ name }) => name);
+    const sorted = [...names].sort((a, b) => a.localeCompare(b, 'fr'));
+    const first = (list) => list.slice(0, 6).join();
+    assert.equal(new Set(names).size, names.length);
+    for (const shown of [sorted, [...sorted].reverse()])
+        assert.notEqual(first(names), first(shown));
 });
 
 test("a sheet's probe rests on the similar series before the creator's is opened, never on one a gesture clicks", async () => {
@@ -201,20 +320,157 @@ test("a sheet's probe rests on the similar series before the creator's is opened
     assert.ok(step.survole >= 3 && !done.join().includes('click'));
 });
 
-test('the grid giving a spacer back for rows off the screen changes nothing to see', async () => {
+test('a category under the window: the page scrolls just enough and the column follows; one in the window moves nothing', async () => {
+    // How far the column rises before it stops under the bar.
+    const LIFT = 386;
+    const bring = async (at, { target = '.category-item', held } = {}) => {
+        const { window } = new JSDOM(
+            '<nav><i class="category-item"></i></nav><app-grid-list style="overflow-y: auto"></app-grid-list>',
+            { runScripts: 'outside-only', pretendToBeVisual: true }
+        );
+        window.innerHeight = 681;
+        const grid = window.document.querySelector('app-grid-list');
+        const column = window.document.querySelector('nav');
+        Object.defineProperties(grid, {
+            clientHeight: { value: 681 },
+            scrollHeight: { value: 9000 },
+        });
+        // It follows the page a frame later, then only its own box scrolls.
+        let risen = 0;
+        const rise = () => {
+            risen = held ? 0 : Math.min(grid.scrollTop, LIFT);
+            window.requestAnimationFrame(rise);
+        };
+        rise();
+        window.Element.prototype.getBoundingClientRect = () => {
+            const top = at - risen - column.scrollTop;
+            return { width: 234, height: 32, top, bottom: top + 32 };
+        };
+        window.Element.prototype.scrollIntoView = () => {
+            column.scrollTop = Math.max(0, at + 32 - (681 + LIFT));
+        };
+        const asked = JSON.stringify([target, 'app-grid-list']);
+        const brought = await window.eval(`(${amener})(${asked})`);
+        const moved = [brought, grid.scrollTop, column.scrollTop];
+        window.close();
+        return moved;
+    };
+    // Its foot comes to the window's: further down, the app itself would put
+    // the new list under its header, in the measured time.
+    assert.deepEqual(await bring(735), [true, 86, 0]);
+    // Far down a long column: its own box first, then all of the rise.
+    assert.deepEqual(await bring(2000), [true, LIFT, 965]);
+    assert.deepEqual(await bring(680), [false, 0, 0]);
+    // Nothing brings it: the page goes back where it was.
+    assert.deepEqual(await bring(735, { held: true }), [false, 0, 0]);
+    const absent = { target: '.category-group__head' };
+    assert.deepEqual(await bring(735, absent), [false, 0, 0]);
+});
+
+test('a list changes by its own words, never by the showcase turning above it; its cards come back seen or not', async () => {
+    const already =
+        '<app-grid-list><div data-test-id="catalog-showcase-lead"><p class="turns">Allen</p></div>' +
+        '<p class="goes">Hope</p><p>Dune</p></app-grid-list>';
+    const list = { probe: gesteDansLaListe, vu: undefined };
+    const changed = { ...list, already, change: 'app-grid-list', egal: true };
+    const { compte, vu } = TOUT.find((e) => e.geste === 'films-liste-effacer');
+    const [showcase, card, cleared] = await Promise.all([
+        play(10, { ...changed, gone: '.turns' }),
+        play(10, { ...changed, gone: '.goes' }),
+        play(900, {
+            ...list,
+            compte,
+            vu,
+            comes: '<app-grid-list><mat-card class="card"></mat-card></app-grid-list>',
+        }),
+    ]);
+    assert.deepEqual([showcase.pareil, showcase.contenu], [true, null]);
+    assert.ok(card.contenu >= 290, `${card.contenu} ms`);
+    assert.equal(cleared.erreur, undefined);
+    assert.ok(cleared.contenu >= 40, `${cleared.contenu} ms`);
+});
+
+test('a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works', async () => {
+    // Material's own message: 150 ms after it opens, its words go from one part to the other.
+    const comes =
+        '<mat-snack-bar-container><div><div aria-hidden="true">Vu</div><div aria-live="polite"></div></div></mat-snack-bar-container>';
     const said = await Promise.all(
-        Object.entries(GRID_PROBES).map(async ([name, probe]) => [
+        Object.entries(PROBES).map(async ([name, probe]) => [
             name,
-            await play(300, { gone: '.grid-list__spacer', probe }),
-            await play(300, { gone: 'p', probe }),
+            {
+                line: await play(300, { gone: 'p', slow: 30, probe }),
+                below: await play(300, {
+                    later: '<i class="below"></i>',
+                    probe,
+                }),
+            },
+            GRID_PROBES[name] && {
+                many:
+                    NAMING.includes(name) &&
+                    (await play(300, {
+                        later: Array.from(
+                            { length: 14 },
+                            (_, i) => `<i class="c${i} n"></i>`
+                        ).join(''),
+                        probe,
+                    })),
+                spacer: await play(300, { gone: '.grid-list__spacer', probe }),
+                words: await play(300, {
+                    comes,
+                    moves: ['[aria-hidden]', '[aria-live]'],
+                    probe,
+                }),
+                moved: await play(300, {
+                    comes,
+                    moves: ['p', '.card'],
+                    probe,
+                }),
+            },
         ])
     );
-    // « complet »: the 2nd time of the returns to Films said 277 ms for it (25 Dec 2026).
-    for (const [name, spacer, line] of said) {
-        const heard = `${name}: ${JSON.stringify({ spacer, line })}`;
-        assert.ok(spacer.complet < spacer.cale, heard);
-        assert.ok(line.complet >= line.contenu + 300, heard);
+    for (const [name, { line, below }, grid] of said) {
+        const heard = `${name}: ${JSON.stringify({ line, below, grid })}`;
+        assert.ok(line.complet >= line.contenu + 200, heard);
+        // Its layout with it: Films' first click ended 20 ms too early without (GitHub, 25 Dec 2026).
+        assert.ok(line.complet >= line.came + 29, heard);
         assert.equal(line.cale, undefined, heard);
+        assert.equal(below.complet, below.contenu, heard);
+        if (NAMING.includes(name)) {
+            // Closing the TV guide ended 150 ms later than the day before, and nothing said what moved (25 Dec 2026).
+            // Node's own list: the page's, equal word for word, is of another world for a strict comparison.
+            const named = ({ derniers }) =>
+                Array.from(derniers, (one) => one.replace(/^\d+ ms : /, ''));
+            assert.deepEqual(named(line), ['− p dans body'], heard);
+            assert.deepEqual(named(below), [], heard);
+            assert.deepEqual(
+                named(grid.moved),
+                ['− p dans body', '+ p dans div.card'],
+                heard
+            );
+            const last = named(grid.many);
+            assert.equal(last.length, 12, heard);
+            assert.equal(last.at(-1), '+ i.c13.n dans body', heard);
+        }
+        if (grid) {
+            // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
+            assert.ok(grid.spacer.complet < grid.spacer.cale, heard);
+            // No message opens with a page: that probe knows none.
+            if (name !== 'pages')
+                assert.ok(grid.words.complet < grid.words.contenu + 200, heard);
+            assert.ok(grid.moved.complet >= grid.moved.contenu + 200, heard);
+        }
+        // 54 of them in one opening of Live TV: 27 ms of the probe's own, told as the app's (GitHub, 25 Dec 2026). And nothing is
+        // watched before the page has answered: 4 ms more there.
+        for (const { early, forced } of [
+            line,
+            below,
+            ...Object.values(grid ?? {}).filter(Boolean),
+        ])
+            assert.deepEqual(
+                { early, forced },
+                { early: false, forced: 0 },
+                heard
+            );
     }
 });
 
@@ -387,6 +643,59 @@ test('launched, the probe rests until the page is calm; SPEED_CALME=0 gives the 
     };
     assert.match(said(), /attente : calme de \d+ ms/);
     assert.match(said({ SPEED_CALME: '0' }), /attente : fixe/);
+});
+
+test('the night replay of the fifth suite plays only the scenes its ceilings judge, each whole with its way in and out; none known, the whole suite', () => {
+    const told = process.env.SPEED_CEILINGS;
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-5-'));
+    // The probe as in tools/, its ceilings one folder up; only loaded, it opens nothing.
+    const played = (name, judged) => {
+        const probe = path.join(folder, name, 'gestures-f6', 'suite.cjs');
+        fs.mkdirSync(path.dirname(probe), { recursive: true });
+        fs.copyFileSync(
+            path.join(__dirname, 'gestures-f6', 'measure-suite-5.cjs'),
+            probe
+        );
+        if (judged)
+            fs.writeFileSync(
+                path.join(folder, name, 'ceilings.json'),
+                JSON.stringify({ verrous: [{ ecran: judged }] })
+            );
+        return require(probe).SUITE.map((e) => e.geste ?? Object.keys(e)[0]);
+    };
+    try {
+        process.env.SPEED_CEILINGS = 'ceilings.json';
+        const whole = played('none');
+        const without = (first, last) => {
+            const from = whole.indexOf(first);
+            assert.ok(from > 0, first);
+            return whole.toSpliced(from, whole.lastIndexOf(last) - from + 1);
+        };
+        assert.deepEqual(played('column', 'colonne-chercher-vider'), [
+            'va',
+            'reglages-page',
+            'va',
+            'va',
+            'va',
+            'calme',
+            'colonne-chercher',
+            'colonne-chercher-vider',
+            'revenir',
+        ]);
+        assert.deepEqual(
+            played('guide', 'guide-gauche'),
+            without('pleinEcran', 'pleinEcran')
+        );
+        // The way into the guide is the step just before its first gesture.
+        const screen = without('guide-bas', 'fermer');
+        screen.splice(screen.lastIndexOf('va'), 1);
+        assert.deepEqual(played('screen', 'plein-chaines-fermer'), screen);
+        assert.deepEqual(played('other', 'films'), whole);
+    } finally {
+        if (told === undefined) delete process.env.SPEED_CEILINGS;
+        else process.env.SPEED_CEILINGS = told;
+        fs.rmSync(folder, { recursive: true, force: true });
+    }
 });
 
 test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
