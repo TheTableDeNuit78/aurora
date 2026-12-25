@@ -1,61 +1,16 @@
 {
- "source": "7d21238aa8669549b9b13faf1050dca0e6856f32",
+ "source": "44d1943764fb76665d6fa7a28d9514699ecf8eca",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "lot-grille.json",
-  "fausses-grille.cjs",
-  "ab.json"
+  "lot-ecran.json",
+  "fausses-ecran.cjs"
  ],
  "base": "7d05be23fff106f8b17ab9cb7b51fbeda8743a65",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-films-retour-autre-langue.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-retour-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "ab-films-fiche-quitter.png",
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-preuve-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 5,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts",
    "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-card-menu.component.spec.ts",
    "libs/portal/catalog/feature/src/lib/category-content-view/catalog-card-menu/catalog-hidden-toast.component.spec.ts",
    "libs/portal/catalog/feature/src/lib/category-content-view/catalog-choice-sheet/catalog-choice-sheet.component.spec.ts",
@@ -112,34 +67,62 @@
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-title-ids.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title-anchor.spec.ts",
    "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-window.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-list-search.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-page-header.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-showcase-toolbar.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/live-page/live-tiles-view.spec.ts"
   ],
   "fausses": [
    {
-    "id": "grille-1",
+    "id": "ecran-1",
     "specs": [
      "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
     "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
-    "dit": "toute la page mise en forme pour une carte (la cause)"
+    "dit": "toutes les rangées d’à côté avant la première image (la cause)"
    },
    {
-    "id": "grille-2",
+    "id": "ecran-2",
     "specs": [
      "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
-    "tombe": "moves nothing at the top of the page when the columns change",
-    "dit": "la disposition d’avant jamais relue"
+    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
+    "dit": "la page remise à sa place dessine tout aussitôt"
    },
    {
-    "id": "grille-3",
+    "id": "ecran-3",
     "specs": [
      "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
     ],
-    "tombe": "draws every card on a hidden page, then the near rows once shown",
-    "dit": "une page cachée garde la disposition d’avant"
+    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
+    "dit": "les rangées d’à côté ne viennent jamais"
+   },
+   {
+    "id": "ecran-4",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "draws the rows near the screen only, the page as tall as with every card",
+    "dit": "la liste bouge avant l’image, rien ne vient"
+   },
+   {
+    "id": "ecran-5",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
+    ],
+    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
+    "dit": "la rangée du bas de l’écran oubliée"
    }
   ],
-  "formes": []
+  "formes": [
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-first-screen.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-rows-view.ts"
+  ]
  }
 }

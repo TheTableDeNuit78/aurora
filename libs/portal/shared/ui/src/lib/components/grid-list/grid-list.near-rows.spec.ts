@@ -141,6 +141,13 @@ describe('GridListComponent, the rows near the screen', () => {
             await fixture.whenStable();
         }
     };
+    /** The first picture painted: the near rows join the screen's. */
+    const painted = async () => {
+        await new Promise((done) =>
+            requestAnimationFrame(() => setTimeout(done))
+        );
+        await render();
+    };
     const scrollTo = async (top: number) => {
         host.scrollTop = top;
         host.dispatchEvent(new Event('scroll'));
@@ -282,7 +289,21 @@ describe('GridListComponent, the rows near the screen', () => {
     });
 
     it('draws the rows near the screen only, the page as tall as with every card', async () => {
-        await openKnown(movies(300, 10_000));
+        const list = movies(300, 10_000);
+        await create(list);
+        TestBed.tick();
+        // The lock on the cause: for its first picture, the row on screen.
+        expect(places()).toEqual([0, 1, 2, 3]);
+        // Moved before it is painted: the near rows at once.
+        host.scrollTop = VIEWPORT;
+        host.dispatchEvent(new Event('scroll'));
+        TestBed.tick();
+        expect(cards().length).toBeGreaterThan(20);
+        fixture.destroy();
+        TestBed.resetTestingModule();
+
+        await openKnown(list);
+        await painted();
 
         // The showcase over the top of the screen: rows 0 to 3.
         expect(places()).toEqual(Array.from({ length: 16 }, (_, i) => i));
@@ -500,14 +521,27 @@ describe('GridListComponent, the rows near the screen', () => {
         expect(host.scrollTop).toBe(left);
         expect(topOf(160)).toBe(shown);
         expect(total()).toBe(trueTop(300) - GAP);
-        expect(cards().length).toBeLessThan(45);
+        // Its screen alone: three rows, the one cut by its top with them.
+        expect(places()).toEqual(Array.from({ length: 12 }, (_, i) => 156 + i));
         // Never the top of the list first: one card to know the columns.
         const built = made.mock.calls.filter(([tag]) => tag === 'mat-card');
-        expect(built.length).toBeLessThan(46);
+        expect(built.length).toBeLessThan(14);
         // Nor the whole page laid out for that one card: the columns are the
         // last page's, read again with the rows.
         expect(laidOut.length).toBeGreaterThan(0);
         expect(Math.min(...laidOut)).toBeGreaterThan(1);
+
+        // The event of the page put back at its place asks for nothing more;
+        // the picture painted, the near rows join it, and nothing moves.
+        host.dispatchEvent(new Event('scroll'));
+        TestBed.tick();
+        expect(cards()).toHaveLength(12);
+        await painted();
+        expect(cards().length).toBeGreaterThan(30);
+        expect(cards().length).toBeLessThan(45);
+        expect(host.scrollTop).toBe(left);
+        expect(topOf(160)).toBe(shown);
+        expect(total()).toBe(trueTop(300) - GAP);
     });
 
     it('brings the title back to its place on a page made anew, its row not drawn yet', async () => {
@@ -616,6 +650,7 @@ describe('GridListComponent, the rows near the screen', () => {
         // The account's strip gone, Films takes its showcase and these rows.
         fixture.componentRef.setInput('nearRows', true);
         await render();
+        await painted();
         expect(host.scrollTop).toBe(OFFSET + 3000);
         expect(places()[0]).toBeGreaterThan(0);
         expect(topOf(places()[0])).toBeLessThan(0);
@@ -661,6 +696,7 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.hidden = false;
         FakeResizeObserver.resized();
         await render();
+        await painted();
         expect(cards()).toHaveLength(16);
     });
 

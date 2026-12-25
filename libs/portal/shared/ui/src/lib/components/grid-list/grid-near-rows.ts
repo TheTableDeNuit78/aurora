@@ -185,6 +185,21 @@ export function gridRowAt(tops: readonly number[], y: number): number {
     return low;
 }
 
+/** The rows on screen, even in part: all of them without a height to fill. */
+export function screenGridRows(
+    tops: readonly number[],
+    y: number,
+    viewportHeight: number
+): NearRows {
+    const rows = Math.max(0, tops.length - 1);
+    if (!rows || !Number.isFinite(viewportHeight))
+        return { start: 0, end: rows };
+    return {
+        start: gridRowAt(tops, y),
+        end: gridRowAt(tops, y + viewportHeight) + 1,
+    };
+}
+
 /**
  * The rows on screen, and a screen more on each side. By `touch`, more below
  * and less above ({@link GRID_TOUCH_AHEAD_PX}).
