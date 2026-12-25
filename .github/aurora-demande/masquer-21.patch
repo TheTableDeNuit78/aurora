@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-order.util.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-order.util.ts
+index 67c733713..0def18821 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-order.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-selection-live-order.util.ts
+@@ -48,6 +48,6 @@ export function injectLiveRowsShown(
+         counted: () => without('live', shown.counted('live')),
+         withHidden,
+         /** The very list of `withHidden` while he hid no channel. */
+-        inProviderOrder: computed(() => withoutHidden('live', withHidden())),
++        inProviderOrder: withHidden,
+     };
+ }

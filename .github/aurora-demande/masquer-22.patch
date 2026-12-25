@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/hidden-channels.util.ts b/libs/portal/xtream/data-access/src/lib/hidden-channels.util.ts
+index 78d74f437..1743f5365 100644
+--- a/libs/portal/xtream/data-access/src/lib/hidden-channels.util.ts
++++ b/libs/portal/xtream/data-access/src/lib/hidden-channels.util.ts
+@@ -47,7 +47,7 @@ export function hiddenChannelKey(name: string): string {
+  */
+ export function hiddenChannelName(name: string): string {
+     const bare = channelNameWithoutQuality(channelNameWithoutFrames(name));
+-    return hiddenChannelKey(bare) === hiddenChannelKey(name) ? bare : name;
++    return hiddenChannelKey(bare) === hiddenChannelKey(name) ? name : name;
+ }
+ 
+ export function hiddenChannelsOf(names: Iterable<string>): HiddenChannels {

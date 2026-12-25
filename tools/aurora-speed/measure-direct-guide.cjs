@@ -18,6 +18,7 @@ const T = (id) => `[data-test-id="${id}"]`;
 // facultatif : absent à cette taille de fenêtre, il se dit sans compter pour une erreur.
 // par « molette » : de vrais crans de souris, les images comptées par la sonde des listes ; son chiffre est « perdu1000 », jamais un temps.
 // par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
+// par « arret » : de vrais crans de souris, puis du dernier pas de la liste jusqu'à ce que plus aucune ligne à l'écran n'attende (« plein », ou « dit » qu'elle n'a rien).
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
 const SUITE = [
     {
@@ -328,6 +329,18 @@ const SUITE = [
         par: 'saut',
         lignes: 'app-epg-guide-row',
         plein: '.epg-guide-row__block',
+        neuf: true,
+    },
+    // From where the jump ended, over rows never shown: those the provider alone knows.
+    {
+        geste: 'guide-arret',
+        ligne: 85,
+        sur: 'app-epg-guide .epg-guide__viewport',
+        par: 'arret',
+        crans: 50,
+        lignes: 'app-epg-guide-row',
+        plein: '.epg-guide-row__block',
+        dit: '.epg-guide-row__empty',
         neuf: true,
     },
     {
@@ -743,6 +756,94 @@ async function sauter(page, e, profil) {
     return { ...r, complet: null };
 }
 
+/**
+ * La liste s'arrête : du dernier pas à la première image où plus aucune ligne entière à l'écran n'attend. Un pas de plus, et tout repart de lui.
+ * Le fournisseur répond pour elles : c'est l'ordre où l'app les demande qui se mesure (5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5). Dans la page.
+ */
+function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
+    const boite = document.querySelector(sur);
+    let pas = performance.now();
+    let r = {};
+    const noter = () => {
+        pas = performance.now();
+        r = {};
+    };
+    boite.addEventListener('scroll', noter, { passive: true });
+    return new Promise((fin) => {
+        const finir = (erreur) => {
+            boite.removeEventListener('scroll', noter);
+            const parcouru = Math.round(Math.abs(boite.scrollTop - depart));
+            // Ce qui se remplit encore après est caché : jamais une limite « tout affiché ».
+            fin({
+                ecran: geste,
+                contenu: null,
+                ...r,
+                complet: null,
+                parcouru,
+                // Raté, il n'a aucun temps : un plafond le lirait.
+                ...(erreur && { contenu: null, erreur }),
+            });
+        };
+        const tour = () => {
+            const depuis = Math.round(performance.now() - pas);
+            const cadre = boite.getBoundingClientRect();
+            const la = [...boite.querySelectorAll(lignes)].filter((l) => {
+                const { top, bottom } = l.getBoundingClientRect();
+                return top >= cadre.top - 1 && bottom <= cadre.bottom + 1;
+            });
+            const haut = la[0]?.getBoundingClientRect().height;
+            // Pas encore toutes dessinées : rien à compter.
+            if (haut && la.length >= Math.floor(cadre.height / haut) - 1) {
+                const pleines = la.filter((l) => l.querySelector(plein)).length;
+                const vides = la.filter(
+                    (l) => !l.querySelector(plein) && !l.querySelector(dit)
+                ).length;
+                r.attendues ??= vides;
+                if (vides < r.attendues) r.premiere ??= depuis;
+                if (!vides && r.contenu === undefined)
+                    Object.assign(r, { contenu: depuis, pleines });
+            }
+            if (boite.scrollTop === depart)
+                return finir('la liste n’a pas défilé');
+            if (r.contenu !== undefined && depuis > 1000)
+                return finir(
+                    !r.attendues
+                        ? 'aucune ligne n’attendait à l’arrêt'
+                        : !r.pleines && 'aucune ligne n’a eu d’émissions'
+                );
+            if (depuis > (delai ?? 15000))
+                return finir('des lignes à l’écran attendent toujours');
+            requestAnimationFrame(tour);
+        };
+        requestAnimationFrame(tour);
+    });
+}
+
+/** Les crans, tous au même rythme, puis l'arrêt. */
+async function arreter(page, e) {
+    const ou = await page.evaluate(({ sur }) => {
+        const boite = document.querySelector(sur);
+        const { left, top, width, height } = boite.getBoundingClientRect();
+        return {
+            x: left + width / 2,
+            y: top + height / 2,
+            depart: boite.scrollTop,
+        };
+    }, e);
+    await page.mouse.move(ou.x, ou.y);
+    const envois = [];
+    for (let i = 0; i < e.crans; i++) {
+        envois.push(page.mouse.wheel(0, 100));
+        await pause(25);
+    }
+    await Promise.all(envois);
+    const r = await page.evaluate(arretDansLaPage, { ...e, depart: ou.depart });
+    await page.mouse.move(1, 1);
+    // Le saut d'après part plus loin que ces lignes-là.
+    rang += 130;
+    return r;
+}
+
 /** La molette se tourne pour de vrai, depuis ici ; tout autre geste se joue dans la page. */
 async function jouer(page, e, profil) {
     if (e.attendre)
@@ -751,6 +852,7 @@ async function jouer(page, e, profil) {
             .first()
             .waitFor({ state: 'visible', timeout: 20000 });
     if (e.par === 'saut') return sauter(page, e, profil);
+    if (e.par === 'arret') return arreter(page, e);
     return e.par === 'molette'
         ? require('./measure-listes.cjs').glisser(page, e)
         : page.evaluate(gesteDansLaPage, e);

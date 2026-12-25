@@ -48,8 +48,20 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         return { ...rendered, hls: hlsInstances[0], issues };
     }
 
+    /** jsdom's element never holds a picture: one that moves, or stopped. */
+    function setPicture(video: HTMLVideoElement, moves: boolean): void {
+        Object.defineProperty(video, 'readyState', {
+            configurable: true,
+            get: () =>
+                moves
+                    ? HTMLMediaElement.HAVE_ENOUGH_DATA
+                    : HTMLMediaElement.HAVE_CURRENT_DATA,
+        });
+    }
+
     /** It played, then somebody paused it: jsdom's element does neither. */
     function setPaused(video: HTMLVideoElement, paused: boolean): void {
+        setPicture(video, true);
         video.dispatchEvent(new Event('playing'));
         Object.defineProperty(video, 'paused', {
             configurable: true,
@@ -359,9 +371,52 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
                     get: () => paused,
                 });
             pause(false);
+            const picture = (moves: boolean) => setPicture(video, moves);
             const hls = hlsInstances[1];
             const wait = (s: number) => jest.advanceTimersByTime(s * 1_000);
-            return { component, issues, anotherVersion, pause, hls, wait };
+            // hls.js, 10 s after it asked: not fatal, it asks again.
+            const letGo = () =>
+                hls.emit(MockHls.Events.ERROR, {
+                    type: ErrorTypes.NETWORK_ERROR,
+                    details: ErrorDetails.FRAG_LOAD_TIMEOUT,
+                    fatal: false,
+                });
+            return {
+                component,
+                issues,
+                anotherVersion,
+                pause,
+                picture,
+                hls,
+                wait,
+                letGo,
+            };
+        }
+
+        /** Its picture moves, its first piece is there, no other is asked. */
+        function playing() {
+            const channel = opening(false);
+            const { component, hls, picture, wait } = channel;
+            const reconnecting = jest.fn();
+            const placeGivenUp = jest.fn();
+            component.playbackReconnecting.subscribe(reconnecting);
+            component.connectionLetGo.subscribe(placeGivenUp);
+            const list = () =>
+                hls.emit(MockHls.Events.LEVEL_UPDATED, { details: {} });
+            const ask = (loaded = 0) => {
+                const frag = { type: 'main', stats: { loaded } };
+                hls.emit(MockHls.Events.FRAG_LOADING, { frag });
+                return frag;
+            };
+            hls.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
+            list();
+            hls.emit(MockHls.Events.FRAG_LOADED, { frag: ask(188) });
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            picture(true);
+            // The tick that hears them.
+            wait(1);
+            hls.loadSource.mockClear();
+            return { ...channel, reconnecting, placeGivenUp, list, ask };
         }
 
         it('fails after 12 s when another version may follow, once, and stops asking', () => {
@@ -381,15 +436,16 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         it.each([false, null])(
             'fails after 25 s when none may (%s), its list read again and again meanwhile',
             (another) => {
-                const { issues, hls, wait } = opening(another);
+                const { issues, hls, wait, letGo } = opening(another);
                 hls.emit(MockHls.Events.MANIFEST_PARSED, { levels: [] });
                 hls.emit(MockHls.Events.LEVEL_UPDATED, { details: {} });
                 const frag = { stats: { loaded: 0 } };
                 hls.emit(MockHls.Events.FRAG_LOADING, { frag });
                 // The tick that sees the list, then 25 of silence.
-                for (let s = 0; s < 25; s++) {
+                for (let s = 1; s <= 25; s++) {
                     wait(1);
                     hls.emit(MockHls.Events.LEVEL_UPDATED, { details: {} });
+                    if (s % 10 === 0) letGo();
                 }
                 expect(issues).toEqual([]);
                 wait(1);
@@ -400,24 +456,33 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
         );
 
         it('waits as long as bytes come, however few; a piece asked again brings none', () => {
-            const { issues, hls, wait } = opening(true);
-            const frag = { stats: { loaded: 0 } };
+            const { issues, hls, wait, letGo } = opening(true);
+            const frag = { type: 'main', stats: { loaded: 0 } };
             hls.emit(MockHls.Events.FRAG_LOADING, { frag });
             for (let s = 0; s < 60; s += 10) {
                 frag.stats.loaded += 188;
                 wait(10);
             }
             // Another piece, its sound: heard as well.
-            const sound = { stats: { loaded: 0 } };
+            const sound = { type: 'audio', stats: { loaded: 0 } };
             hls.emit(MockHls.Events.FRAG_LOADING, { frag: sound });
             sound.stats.loaded = 1;
+            wait(10);
+            // And the picture's, still awaited beside it.
+            frag.stats.loaded += 188;
+            wait(10);
+            // Come whole between two ticks.
+            sound.stats.loaded += 188;
+            hls.emit(MockHls.Events.FRAG_LOADED, { frag: sound });
             wait(1);
             expect(issues).toEqual([]);
 
             // hls.js gives the piece new counters.
+            wait(10);
+            letGo();
             frag.stats = { loaded: 0 };
             hls.emit(MockHls.Events.FRAG_LOADING, { frag });
-            wait(11);
+            wait(1);
             expect(issues).toEqual([]);
             wait(1);
             expect(issues).toHaveLength(1);
@@ -438,20 +503,134 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             refused.wait(3_600);
             refused.pause(false);
             refused.wait(11);
+            const stats = jest.fn(() => ({ loaded: 188 }));
+            const frag = Object.defineProperty({ type: 'main' }, 'stats', {
+                get: stats,
+            });
+            refused.hls.emit(MockHls.Events.FRAG_LOADING, { frag });
+            refused.wait(1);
+            expect(stats).toHaveBeenCalled();
+            refused.hls.emit(MockHls.Events.FRAG_LOADED, { frag });
             refused.hls.emit(MockHls.Events.FRAG_BUFFERED);
+            refused.picture(true);
+            stats.mockClear();
             refused.wait(3_600);
             expect(refused.issues).toEqual([]);
-            // Its pieces are let go of: hours of them would stay in memory.
-            const { listeners } = refused.hls as unknown as {
-                listeners: Map<string, Set<unknown>>;
-            };
-            expect(listeners.get(MockHls.Events.FRAG_LOADING)?.size).toBe(0);
+            expect(refused.hls.stopLoad).not.toHaveBeenCalled();
+            // A piece that came is let go of: hours of them would add up.
+            expect(stats).not.toHaveBeenCalled();
             refused.component.ngOnDestroy();
 
             hlsInstances.length = 0;
             const film = opening(true, false);
             film.wait(3_600);
+            film.hls.emit(MockHls.Events.FRAG_BUFFERED);
+            film.picture(false);
+            film.wait(3_600);
             expect(film.issues).toEqual([]);
+            expect(film.hls.stopLoad).not.toHaveBeenCalled();
+        });
+
+        // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE (Hugo, 25 Dec 2026):
+        // frozen for ever once its server sent nothing more, without a word.
+        it('once it played, shows all it holds, then starts again as its picture stops', () => {
+            const channel = playing();
+            const { issues, placeGivenUp, picture, hls, wait } = channel;
+            channel.ask();
+            for (let s = 0; s < 60; s++) {
+                channel.list();
+                wait(1);
+            }
+            expect(hls.stopLoad).not.toHaveBeenCalled();
+            expect(placeGivenUp).not.toHaveBeenCalled();
+
+            picture(false);
+            wait(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+            // Its connection ends here: its place is asked for again.
+            expect(placeGivenUp).toHaveBeenCalledTimes(1);
+            expect(channel.reconnecting).toHaveBeenCalledTimes(1);
+            wait(1);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(hls.loadSource).toHaveBeenCalledWith(TEST_CHANNEL.url);
+
+            // Loaded again, it has all its time again.
+            wait(11);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+            wait(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(2);
+            expect(placeGivenUp).toHaveBeenCalledTimes(2);
+            expect(issues).toEqual([]);
+        });
+
+        it('once it played, says nothing more while the question about its place is out', async () => {
+            const { fixture, component } = playLive();
+            let answer: (place: string) => void = () => undefined;
+            const ask = jest.fn(
+                () => new Promise((resolve) => (answer = resolve))
+            );
+            const placeGivenUp = jest.fn();
+            component.connectionLetGo.subscribe(placeGivenUp);
+            fixture.componentRef.setInput('askPlace', ask);
+            component.playChannel(TEST_CHANNEL);
+            const hls = hlsInstances[1];
+            const video = component.videoPlayer.nativeElement;
+            setPaused(video, false);
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            setPicture(video, false);
+            hls.loadSource.mockClear();
+            await jest.advanceTimersByTimeAsync(60_000);
+            expect(ask).toHaveBeenCalledTimes(1);
+            expect(placeGivenUp).toHaveBeenCalledTimes(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+
+            answer('free');
+            await jest.advanceTimersByTimeAsync(0);
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+        });
+
+        it('once it played, starts again after 12 s without a picture, his pause aside, and again while it stays silent', () => {
+            const channel = playing();
+            const { issues, reconnecting, pause, picture, hls, wait } = channel;
+            channel.ask();
+            picture(false);
+            wait(11);
+            pause(true);
+            wait(3_600);
+            pause(false);
+            wait(10);
+            channel.letGo();
+            wait(1);
+            expect(hls.stopLoad).not.toHaveBeenCalled();
+            wait(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+
+            // A tick for its source, one for its first list, then 12 of
+            // silence, that list read all along.
+            for (let s = 0; s < 13; s++) {
+                wait(1);
+                channel.list();
+            }
+            expect(hls.loadSource).toHaveBeenCalledTimes(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+            wait(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(2);
+            expect(reconnecting).toHaveBeenCalledTimes(2);
+            expect(issues).toEqual([]);
+        });
+
+        it('once it played, waits for a late one whose list names nothing new, as long as that list answers', () => {
+            const { issues, picture, hls, wait, list } = playing();
+            picture(false);
+            for (let s = 0; s < 120; s += 6) {
+                list();
+                wait(6);
+            }
+            wait(6);
+            expect(hls.stopLoad).not.toHaveBeenCalled();
+            wait(1);
+            expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+            expect(issues).toEqual([]);
         });
 
         it('counts anew for the next channel, and never for the one he left', () => {

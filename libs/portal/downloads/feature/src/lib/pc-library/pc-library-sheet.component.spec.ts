@@ -417,6 +417,20 @@ describe('PcLibrarySheetComponent', () => {
             durationSeconds: 9_300,
             positionSeconds: 9_300,
         });
+
+        // The file's own length, rather than the 1 s of a place without one.
+        tmdb.set(null);
+        show([file('dune', { durationSeconds: 7_000, place: place(0, 1) })]);
+        await settle();
+        expect(text()).toContain('1 h 57');
+        expect(detail).toHaveBeenLastCalledWith(
+            expect.objectContaining({ durationSeconds: 7_000, title: 'Dune' })
+        );
+        await press('pc-library-watched');
+        expect(library.savePlace).toHaveBeenLastCalledWith('dune', {
+            durationSeconds: 7_000,
+            positionSeconds: 7_000,
+        });
     });
 
     it('opens in Windows what our player does not read, and on a phone says it', async () => {

@@ -30,7 +30,9 @@
                     (playbackIssue)="handlePlaybackIssue($event, binding)"
                     (playbackStarted)="handlePlaybackStarted(binding)"
                     (playbackReconnecting)="handlePlaybackReconnecting(binding)"
-                    (connectionLetGo)="handleConnectionLetGo(binding)"
+                    (connectionLetGo)="
+                        handleConnectionLetGo(binding, $event === 'silent')
+                    "
                     (playbackEnded)="handleActivityEnded(application)"
                     (previousEpisodeRequested)="previousEpisodeRequested.emit()"
                     (nextEpisodeRequested)="nextEpisodeRequested.emit()"

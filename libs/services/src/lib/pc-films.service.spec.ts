@@ -178,11 +178,18 @@ describe('« Mes fichiers » of the PC, on its phone', () => {
                 files: [
                     {
                         ...DUNE,
+                        durationSeconds: 9300,
                         path: 'D:/Films/Dune.mkv',
                         posterUrl: '/v1/aurora/pc-library/picture/key/dune',
                     },
                     // An episode its file names by its number alone.
-                    { ...DUNE, id: 'e 2', kind: 'episode', title: '' },
+                    {
+                        ...DUNE,
+                        id: 'e 2',
+                        durationSeconds: '1 h',
+                        kind: 'episode',
+                        title: '',
+                    },
                     { ...DUNE, id: 'old', playsHere: false },
                     { ...DUNE, kind: 'song' },
                     null,
@@ -198,7 +205,11 @@ describe('« Mes fichiers » of the PC, on its phone', () => {
         const { files, folders } = library.contents()!;
         expect(folders).toEqual([]);
         expect(files).toEqual([
-            { ...DUNE, posterUrl: `${LIBRARY}/picture/key/dune` },
+            {
+                ...DUNE,
+                durationSeconds: 9300,
+                posterUrl: `${LIBRARY}/picture/key/dune`,
+            },
             { ...DUNE, id: 'e 2', kind: 'episode', title: '' },
         ]);
 

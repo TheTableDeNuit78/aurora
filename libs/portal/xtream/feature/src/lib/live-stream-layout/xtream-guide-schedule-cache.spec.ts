@@ -127,6 +127,44 @@ describe('XtreamGuideScheduleCache', () => {
         expect(provider).toHaveBeenCalledTimes(4);
         await jest.advanceTimersByTimeAsync(1000);
         expect(provider).toHaveBeenCalledTimes(12);
+
+        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: the guide's rows take their
+        // turns in the order wanted since, at the same pace; what else waits
+        // keeps its own, and joins a row read before it. One given up is not
+        // read, nor is one ordered that does not wait.
+        const cache = new XtreamGuideScheduleCache<string>(jest.fn());
+        const asked: string[] = [];
+        const load = (id: string, isRow: boolean, consumer?: AbortSignal) =>
+            cache.load(
+                id,
+                () => undefined,
+                async () => {
+                    asked.push(id);
+                    return id;
+                },
+                consumer,
+                isRow
+            );
+        const gone = new AbortController();
+        const answers = Promise.allSettled([
+            ...ids.map((id) =>
+                load(id, id !== '5', id === '9' ? gone.signal : undefined)
+            ),
+            load('3', false),
+        ]);
+        cache.orderRows(['8', '9', '10', '0', 'unknown']);
+        gone.abort();
+        await settle();
+        expect(asked).toEqual(['0', '1']);
+        await jest.advanceTimersByTimeAsync(200);
+        expect(asked).toEqual(['0', '1', '8', '10']);
+        await jest.advanceTimersByTimeAsync(800);
+        expect(asked.slice(4)).toEqual(['5', '2', '3', '4', '6', '7', '11']);
+        expect(
+            (await answers).map((answer) =>
+                answer.status === 'fulfilled' ? answer.value : null
+            )
+        ).toEqual([...ids.map((id) => (id === '9' ? null : id)), '3']);
     });
 
     it('cancels all consumers on clear but keeps slots for their unsettled transports', async () => {
@@ -322,7 +360,13 @@ describe('XtreamGuideScheduleCache', () => {
             Promise<ReadonlyMap<number, EpgItem[]>>,
             Parameters<XtreamFullEpgService['schedulesHere']>
         >(async () => new Map());
-        const load = jest.fn(async () => []);
+        const load = jest.fn<
+            Promise<EpgItem[]>,
+            Parameters<XtreamFullEpgService['load']>
+        >(async (_playlist, _id, _guideId, options) => {
+            options?.unpaced?.();
+            return [];
+        });
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -370,7 +414,7 @@ describe('XtreamGuideScheduleCache', () => {
                 },
                 {
                     provide: XtreamFullEpgService,
-                    useValue: { schedulesHere, load },
+                    useValue: { schedulesHere, load, answeredHere: () => null },
                 },
                 {
                     provide: XtreamApiService,
@@ -493,6 +537,23 @@ describe('XtreamGuideScheduleCache', () => {
         expect(asked().slice(-1)).toEqual([ids.slice(1, 40)]);
         expect(drawn()).toEqual([['Known here'], undefined]);
         expect(load).toHaveBeenCalledTimes(1);
+
+        // 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5: the list still again, its
+        // rows are read in the order wanted then, the coverage in its turn.
+        const at = (row: number) => ({
+            channels: service.channels().slice(row, row + 1),
+            ...hours,
+        });
+        const reads: Promise<unknown>[] = [
+            ...[1, 2].map((row) => service.loadPrograms(at(row))),
+            service.loadCoverage(at(3)),
+            ...[4, 5, 6].map((row) => service.loadPrograms(at(row))),
+        ];
+        service.orderPrograms(['1006', '1005']);
+        await Promise.all(reads);
+        expect(load.mock.calls.slice(1).map(([, id]) => id)).toEqual([
+            1001, 1002, 1003, 1006, 1005, 1004,
+        ]);
         service.close();
 
         // Another category: it would open on that one.

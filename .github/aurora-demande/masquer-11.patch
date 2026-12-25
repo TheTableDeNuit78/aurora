@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channels-skipped.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channels-skipped.ts
+index c78c6e910..03d110f6a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channels-skipped.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channels-skipped.ts
+@@ -30,7 +30,7 @@ export function injectFollowedByZapping(
+ ) {
+     const isHidden = injectIsChannelHidden();
+     const isSkipped = (item: XtreamLiveChannelItem) =>
+-        isLiveSectionTitle(item) || isHidden(item);
++        isLiveSectionTitle(item);
+     const skippedPlaying = computed(() => {
+         const row = playing();
+         return row && isSkipped(row) ? row.xtream_id : null;

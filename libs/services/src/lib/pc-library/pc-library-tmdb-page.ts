@@ -1,4 +1,7 @@
-import type { DownloadMetadataPerson } from '@iptvnator/shared/interfaces';
+import type {
+    DownloadMetadataPerson,
+    PcLibraryFile,
+} from '@iptvnator/shared/interfaces';
 import { isGenericEpisodeTitle } from '@iptvnator/shared/tmdb';
 import {
     enrichedCast,
@@ -26,6 +29,23 @@ export interface PcLibraryTmdbTitle {
     readonly tmdbId?: number;
     /** The seasons on the disk, alone asked. Absent: all those TMDB lists. */
     readonly seasons?: readonly number[];
+    /** The film's own length: it tells it from those named almost alike. */
+    readonly durationSeconds?: number;
+}
+
+/** What TMDB is asked of a title of the list. */
+export function pcLibraryTmdbTitle({
+    file,
+    key,
+    kind,
+    title,
+    tmdbId,
+    year,
+}: Omit<PcLibraryTmdbTitle, 'durationSeconds' | 'seasons'> & {
+    readonly file?: PcLibraryFile;
+}): PcLibraryTmdbTitle {
+    const durationSeconds = file?.durationSeconds;
+    return { durationSeconds, key, kind, title, tmdbId, year };
 }
 
 export interface PcLibraryTmdbEpisode {

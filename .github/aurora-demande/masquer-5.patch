@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-hiding.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-hiding.ts
+index 3ac1a19a2..cbbc4a7c6 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-hiding.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-channel-hiding.ts
+@@ -44,7 +44,6 @@ export function injectLiveChannelHiding() {
+         ): void {
+             const row = request.item as LiveSectionRow;
+             if (!canHide(row)) return;
+-            request.event.preventDefault();
+             asked = row;
+             menu.open(request);
+         },

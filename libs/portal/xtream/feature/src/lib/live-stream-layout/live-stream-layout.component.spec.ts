@@ -709,8 +709,11 @@ describe('LiveStreamLayoutComponent', () => {
     });
 
     it('shows embedded playback after selecting a channel from live root search results', () => {
+        // Its name holds the word, as every tile of that grid's: the word
+        // finds the channel, so its category opens.
         const searchResultChannel = {
             ...sampleChannel,
+            name: 'World News',
             category_id: '7',
         };
         selectedCategoryId.set(null);

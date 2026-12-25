@@ -1764,6 +1764,42 @@ export async function clickCategoryById(
         .toBe(true);
 }
 
+/**
+ * Films and Series at the PC's width: the categories column starts below the
+ * showcase and rises with the page (`workspace-shell.component.scss`), so a
+ * line under the window's foot is reached as anyone reaches it, the page
+ * turned down first. A line already in the window: nothing moves. The last one
+ * ends on the window's foot itself, give or take a part of a pixel.
+ */
+export async function bringCategoryIntoWindow(
+    page: Page,
+    line: Locator
+): Promise<void> {
+    const isUnderTheWindow = async () => {
+        await line.scrollIntoViewIfNeeded();
+        return line.evaluate(
+            (element) =>
+                element.getBoundingClientRect().bottom > innerHeight + 1
+        );
+    };
+    if (!(await isUnderTheWindow())) return;
+    // Right of the column, on the page whatever stands there.
+    const { x, y } = await page.evaluate(() => ({
+        x: innerWidth * 0.75,
+        y: innerHeight / 2,
+    }));
+    await page.mouse.move(x, y);
+    await expect
+        .poll(
+            async () => {
+                await page.mouse.wheel(0, 400);
+                return isUnderTheWindow();
+            },
+            { timeout: 15_000 }
+        )
+        .toBe(false);
+}
+
 export async function clickCategoryByNameExact(
     page: Page,
     categoryName: string
@@ -1779,7 +1815,7 @@ export async function clickCategoryByNameExact(
 
     await expect(category).toBeVisible();
     await expect(category).toBeEnabled();
-    await category.scrollIntoViewIfNeeded();
+    await bringCategoryIntoWindow(page, category);
     const categoryId =
         (await category.getAttribute('data-category-id'))?.trim() ?? '';
     await category.click();
@@ -1955,6 +1991,16 @@ export async function openSourceEditor(
                 .map((animation) => animation.finished.catch(() => undefined))
         );
     });
+    // It does so on a timer of its own, late on a busy machine: the focus then
+    // left a field between the selection and the Delete key of a `fill('')`,
+    // which emptied nothing (sources.e2e.ts, 25 Dec 2026).
+    await expect
+        .poll(() =>
+            dialog.evaluate((element) =>
+                element.contains(document.activeElement)
+            )
+        )
+        .toBe(true);
     return dialog;
 }
 

@@ -410,9 +410,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackReconnecting.emit();
     }
 
-    /** The phone app hid, or a paused channel was cut: no connection left. */
-    handleConnectionLetGo(binding: PlaybackBinding): void {
-        if (this.ownsBinding(binding)) this.liveReturn.letGo();
+    /** Hidden on the phone, cut in pause, or silent: no connection left. */
+    handleConnectionLetGo(binding: PlaybackBinding, silent: boolean): void {
+        if (this.ownsBinding(binding)) this.liveReturn.letGo(silent);
     }
 
     /** « Arrêter »: the panel, and « Réessayer » with it. */

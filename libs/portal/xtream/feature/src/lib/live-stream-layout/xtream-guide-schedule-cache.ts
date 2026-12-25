@@ -18,6 +18,14 @@ interface PendingSchedule<T> {
     consumers: number;
 }
 
+/** One that waits for a slot, in its turn. */
+interface WaitingSchedule {
+    readonly id: string;
+    /** A row of the guide: {@link XtreamGuideScheduleCache.orderRows} moves it. */
+    readonly isRow: boolean;
+    readonly wake: () => void;
+}
+
 function waitFor<T>(
     work: Promise<T>,
     signals: readonly AbortSignal[]
@@ -51,6 +59,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     private foreseen = new Map<string, T>();
     private readonly pending = new Map<string, PendingSchedule<T>>();
     private readonly slots = new Set<Promise<void>>();
+    /** First come, first served, but for {@link orderRows}. */
+    private waiting: WaitingSchedule[] = [];
     private controller = new AbortController();
 
     constructor(
@@ -131,7 +141,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         id: string,
         checkCurrent: () => void,
         fetch: FetchSchedule<T>,
-        consumer?: AbortSignal
+        consumer?: AbortSignal,
+        isRow = false
     ): Promise<T> {
         const signals = consumer
             ? [this.controller.signal, consumer]
@@ -149,8 +160,38 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             if (entry) return this.consume(id, entry, signals);
             if (this.slots.size < CONCURRENT_REQUESTS)
                 return this.consume(id, this.start(id, fetch), signals);
-            await waitFor(Promise.race([...this.slots]), signals);
+            const slotFreed = new Promise<void>((wake) =>
+                this.waiting.push({ id, isRow, wake })
+            );
+            await waitFor(slotFreed, signals);
         }
+    }
+
+    /**
+     * 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5 — the guide's rows that wait for
+     * a slot, in the order of these from now on, any other after them. They
+     * take each other's turns: what waits for something else (the coverage,
+     * the channel that plays) keeps its own. Nothing more is asked.
+     */
+    orderRows(ids: readonly string[]): void {
+        const places = new Map(ids.map((id, place) => [id, place]));
+        const placeOf = ({ id }: WaitingSchedule) =>
+            places.get(id) ?? ids.length;
+        const rows = this.waiting
+            .filter(({ isRow }) => isRow)
+            .sort((one, other) => placeOf(one) - placeOf(other));
+        let next = 0;
+        this.waiting = this.waiting.map((entry) =>
+            entry.isRow ? rows[next++] : entry
+        );
+    }
+
+    /** All wake, in their order: the first takes it, the others wait again. */
+    private freeSlot(slot: Promise<void>): void {
+        this.slots.delete(slot);
+        const woken = this.waiting;
+        this.waiting = [];
+        for (const { wake } of woken) wake();
     }
 
     private start(id: string, fetch: FetchSchedule<T>): PendingSchedule<T> {
@@ -180,7 +221,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             )
             // The pause spares the provider; the imported guide is on disk.
             .then(() => (paced ? this.pause() : undefined))
-            .finally(() => this.slots.delete(slot));
+            .finally(() => this.freeSlot(slot));
         this.slots.add(slot);
         return entry;
     }

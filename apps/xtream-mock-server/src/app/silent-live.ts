@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express';
+import { LIVE_STREAM_ID_BASE } from './generators/live.generator.js';
 import { getScenario } from './scenarios.js';
-import { silentStepOf } from './silent-channels.js';
+import { SILENT_VERSION_CHANNELS, type SilentStep } from './silent-channels.js';
 
 /** As CANAL+'s own list on Hugo's account (read on 25 Dec 2026 at 19:07). */
 const SEGMENT_SECONDS = 10;
@@ -18,6 +19,14 @@ export interface SilentAsk {
 }
 
 const asked: SilentAsk[] = [];
+
+/** What the channel `streamId` never sends; null when it plays. */
+function silentStepOf(streamId: string): SilentStep | null {
+    return /^\d+$/u.test(streamId)
+        ? (SILENT_VERSION_CHANNELS[Number(streamId) - LIVE_STREAM_ID_BASE]
+              ?.silent ?? null)
+        : null;
+}
 
 function note(id: string, what: SilentAsk['what'], held: boolean): SilentAsk {
     const ask: SilentAsk = {

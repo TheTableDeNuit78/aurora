@@ -10,6 +10,7 @@ import {
     PcLibraryPhone,
     PcLibraryService,
     PcLibraryTmdbService,
+    pcLibraryTmdbTitle,
     type PcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type { PcLibraryFile } from '@iptvnator/shared/interfaces';
@@ -54,14 +55,12 @@ function pcLibraryCard(
     title: PcLibraryTitle,
     poster: (title: PcLibraryTmdbTitle) => string | null
 ): DashboardRailCard {
-    const { key, kind, tmdbId, year } = title;
+    const { key, kind } = title;
     return {
         id: `pc-library:${key}`,
         title: title.title,
         imageUrl:
-            title.posterUrl ??
-            poster({ kind, key, title: title.title, year, tmdbId }) ??
-            undefined,
+            title.posterUrl ?? poster(pcLibraryTmdbTitle(title)) ?? undefined,
         icon: kind === 'film' ? 'movie' : 'tv',
         contentType: kind === 'film' ? 'movie' : 'series',
         link: [...PC_LIBRARY_LINK, key],

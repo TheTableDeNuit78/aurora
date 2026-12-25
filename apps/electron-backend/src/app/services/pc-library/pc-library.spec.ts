@@ -1,6 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+    mkdir,
+    mkdtemp,
+    readFile,
+    rm,
+    truncate,
+    writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { hostedPcLibrary } from './hosted-pc-library';
 import { KeptJson } from './kept-json';
 import { PcLibrary } from './pc-library';
@@ -10,6 +17,13 @@ import type { DiskReading, FileOnDisk } from './pc-library-scan';
 let mockData = '';
 let mockDownloads: string[] = [];
 jest.mock('electron', () => ({ app: { getPath: () => mockData } }));
+jest.mock('../../events/audio-relay.events', () => ({
+    audioRelay: {
+        inspectDetails: async ({ url }: { url: string }) => ({
+            durationSeconds: url.endsWith('Dune (2021).mkv') ? 9_312.4 : null,
+        }),
+    },
+}));
 jest.mock('../../events/pc-library.events', () => ({
     tellPcLibraryChanged: jest.fn(),
 }));
@@ -45,6 +59,8 @@ describe('« Mes fichiers », on this PC', () => {
     let folder: string;
     let disk: DiskReading;
     let gone: string[];
+    let lengthOf: jest.Mock;
+    let playing: boolean;
     let changed: jest.Mock;
     let scan: jest.Mock;
 
@@ -53,6 +69,8 @@ describe('« Mes fichiers », on this PC', () => {
             ...keptPcLibrary(() => folder),
             address: async (path) => `http://127.0.0.1:1/film/${path.length}`,
             changed,
+            lengthOf,
+            playing: () => playing,
             scan,
             there: async (path) => !gone.includes(path),
         });
@@ -61,6 +79,17 @@ describe('« Mes fichiers », on this PC', () => {
 
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+    /**
+     * What must come, however slow the disk (GitHub's took more than 20 ms);
+     * then a moment more, for what must not.
+     */
+    const until = async (come: () => boolean | Promise<boolean>) => {
+        for (let turn = 0; turn < 300 && !(await come()); turn += 1) {
+            await wait(10);
+        }
+        await wait(20);
+    };
+
     const titles = async (library: PcLibrary) =>
         (await library.contents()).files.map(({ title }) => title);
 
@@ -68,6 +97,8 @@ describe('« Mes fichiers », on this PC', () => {
         folder = await mkdtemp(join(tmpdir(), 'pc-library-'));
         disk = { files: [film('Dune'), film('Alien')], missingRoots: [] };
         gone = [];
+        playing = false;
+        lengthOf = jest.fn(async () => null);
         changed = jest.fn();
         scan = jest.fn(async () => disk);
     });
@@ -190,6 +221,93 @@ describe('« Mes fichiers », on this PC', () => {
         ).toEqual(['dune', 'alien']);
     });
 
+    it('reads how long a film lasts behind the list, once for good, and nothing while something plays', async () => {
+        disk = {
+            files: [
+                film('Dune'),
+                { ...film('Alien'), tmdbId: 348 },
+                { ...film('Dark S01E01'), kind: 'episode' },
+                film('Muet'),
+                film('Coupé'),
+            ],
+            missingRoots: [],
+        };
+        let say: (seconds: number) => void = () => undefined;
+        lengthOf.mockImplementation((path: string) => {
+            if (path.endsWith('Coupé.mkv')) return Promise.reject(new Error());
+            return path.endsWith('Dune.mkv')
+                ? new Promise((done) => (say = done))
+                : Promise.resolve(null);
+        });
+        const read = () =>
+            lengthOf.mock.calls.map(([path]) => basename(path, '.mkv'));
+        const lengths = async (of: Pick<PcLibrary, 'contents'>) =>
+            (await of.contents()).files.map((file) => file.durationSeconds);
+
+        const library = start();
+        playing = true;
+        await library.addFolder(FILMS);
+        await wait(20);
+        expect(read()).toEqual([]);
+
+        playing = false;
+        // The list does not wait for them.
+        expect((await library.rescan()).files[0].durationSeconds).toBe(
+            undefined
+        );
+        await until(() => read().length > 0);
+        expect(read()).toEqual(['Dune']);
+        changed.mockClear();
+        say(9_312.4);
+        await until(() => changed.mock.calls.length > 0);
+        // A film whose number is known needs none, nor does an episode.
+        expect(read()).toEqual(['Dune', 'Muet', 'Coupé']);
+        expect(changed).toHaveBeenCalledTimes(1);
+        const known = [9_312, undefined, undefined, undefined, undefined];
+        expect(await lengths(library)).toEqual(known);
+        // Its phone finds the same posters.
+        const phone = hostedPcLibrary(library, { open: jest.fn() });
+        expect((await phone.contents()).files[0].durationSeconds).toBe(9_312);
+
+        await library.rescan();
+        await wait(20);
+        expect(read()).toHaveLength(3);
+        // Those that said nothing are asked again at the next start.
+        const later = start();
+        expect(await lengths(later)).toEqual(known);
+        await later.rescan();
+        await until(() => read().length > 4);
+        expect(read().slice(3)).toEqual(['Muet', 'Coupé']);
+
+        // The list is worth more than they are: they cannot be read.
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        await rm(fileOf('lengths'));
+        await mkdir(fileOf('lengths'));
+        expect(await lengths(start())).toEqual(known.map(() => undefined));
+        await wait(20);
+    });
+
+    it('leaves the disk to a film that starts, and tells the lengths it has', async () => {
+        disk = {
+            files: ['A', 'B', 'C'].map((name) => film(name)),
+            missingRoots: [],
+        };
+        lengthOf.mockImplementation(async () => {
+            playing = lengthOf.mock.calls.length === 2;
+            return 60;
+        });
+        const library = start();
+        const lengths = async () =>
+            (await library.contents()).files.map(
+                (file) => file.durationSeconds
+            );
+        await library.addFolder(FILMS);
+        await until(async () => (await lengths())[1] !== undefined);
+
+        expect(lengthOf).toHaveBeenCalledTimes(2);
+        expect(await lengths()).toEqual([60, 60, undefined]);
+    });
+
     it('opens only a file of its list, while the disk has it', async () => {
         const library = start();
         await library.addFolder(FILMS);
@@ -211,7 +329,7 @@ describe('« Mes fichiers », on this PC', () => {
         expect(scan).toHaveBeenCalledTimes(1);
         // He comes back from the Explorer.
         expect((await library.contents(10)).reading).toBe(true);
-        await wait(50);
+        await until(async () => (await titles(library)).includes('Neuf'));
         expect(scan).toHaveBeenCalledTimes(2);
         expect(await titles(library)).toEqual(['Dune', 'Neuf']);
     });
@@ -238,6 +356,7 @@ describe('« Mes fichiers », on this PC', () => {
         const place = { at: 6, durationSeconds: 7200, positionSeconds: 60 };
         const kept = {
             folders: [3, FILMS],
+            lengths: { alien: 7_020, dune: 'longue' },
             places: { alien: place, dune: { at: 'hier' } },
             reading: {
                 files: [null, { id: 'nu' }, film('Dune'), film('Alien')],
@@ -250,9 +369,15 @@ describe('« Mes fichiers », on this PC', () => {
 
         const { files, folders } = await start().contents();
         expect(folders).toEqual([{ missing: false, path: FILMS }]);
-        expect(files.map(({ id, place }) => [id, place])).toEqual([
-            ['dune', undefined],
-            ['alien', place],
+        expect(
+            files.map(({ durationSeconds, id, place }) => [
+                id,
+                place,
+                durationSeconds,
+            ])
+        ).toEqual([
+            ['dune', undefined, undefined],
+            ['alien', place, 7_020],
         ]);
     });
 
@@ -262,6 +387,10 @@ describe('« Mes fichiers », on this PC', () => {
         for (const name of ['Dark.S01E01.mkv', 'Dark.S01E02.mkv']) {
             await writeFile(join(series, name), 'film');
         }
+        const dune = join(series, 'Dune (2021).mkv');
+        await writeFile(dune, '');
+        // Any smaller, a video that says no episode is not a film.
+        await truncate(dune, 11 * 1024 * 1024);
         mockData = folder;
         // Windows gives one name in any case.
         mockDownloads = [join(series, 'dark.s01e02.MKV')];
@@ -269,12 +398,27 @@ describe('« Mes fichiers », on this PC', () => {
 
         const { files, folders } = await pcLibrary.addFolder(series);
         expect(folders).toEqual([{ missing: false, path: series }]);
-        expect(files.map(({ episode }) => episode)).toEqual([1]);
+        const [dark, ...others] = files.filter(({ kind }) => kind !== 'film');
+        expect(dark.episode).toBe(1);
+        expect(others).toEqual([]);
+        // Its length, by the app's own ffmpeg.
+        const film = async () =>
+            (await pcLibrary.contents()).files.find(
+                ({ kind }) => kind === 'film'
+            );
+        for (let turn = 0; turn < 100; turn += 1) {
+            if ((await film())?.durationSeconds) break;
+            await wait(10);
+        }
+        expect(await film()).toMatchObject({
+            durationSeconds: 9_312,
+            title: 'Dune',
+        });
 
         const file = join(series, 'Dark.S01E01.mkv');
-        expect(await pcLibrary.pathOf(files[0].id)).toBe(file);
+        expect(await pcLibrary.pathOf(dark.id)).toBe(file);
         await rm(file);
-        expect(await pcLibrary.pathOf(files[0].id)).toBeNull();
+        expect(await pcLibrary.pathOf(dark.id)).toBeNull();
     });
 
     it('asks a disk that refuses, or is slow, once: the page asks again at its end', async () => {

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+index d4eb4ec81..27385e220 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts
+@@ -434,7 +434,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
+             ),
+             scoped: this.scopedItems(),
+             looksAtAll: this.scopeId() === ALL,
+-            items: this.listedItems(),
++            items: this.items(),
+             lines: this.store.liveLines(),
+             reader: this.schedules.reader(signal),
+             hitOf: (channel, program) => ({

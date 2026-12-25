@@ -58,6 +58,18 @@ export interface PcLibraryPrimaryAction {
 /** What a row of « ⋯ » does with its file. */
 export type PcLibraryFileAction = 'outside' | 'restart' | 'reveal' | 'watched';
 
+/**
+ * Its length in seconds, met while it played or read from the file; 0: not
+ * known. A place of 1 s is that of a file marked as watched without one.
+ */
+export function pcLibraryLength({
+    durationSeconds,
+    place,
+}: PcLibraryFile): number {
+    const met = place?.durationSeconds ?? 0;
+    return met > 1 ? met : (durationSeconds ?? 0);
+}
+
 export function pcLibraryProgress({ place }: PcLibraryFile): PcLibraryProgress {
     const position = pcLibraryPosition(place);
     const started = isPortalPlaybackInProgress(position);

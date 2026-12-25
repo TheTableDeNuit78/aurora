@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 8d6b8ca43..3ec85ad49 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -386,7 +386,7 @@
+                             versionMenu.open($any($event.item), $event.button)
+                         "
+                         (cardMenuRequested)="
+-                            channelHiding.openMenu($event, channelMenu)
++                            null
+                         "
+                         [startingIds]="liveStartingIds()"
+                         [tilePrograms]="liveTileEpg.programs()"

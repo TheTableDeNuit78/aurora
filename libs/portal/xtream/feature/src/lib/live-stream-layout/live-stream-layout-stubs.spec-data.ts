@@ -80,6 +80,8 @@ export class StubGridListComponent {
         null
     );
     readonly versionMenuRequested = output<unknown>();
+    /** A tile's right click (C704 A). */
+    readonly cardMenuRequested = output<unknown>();
     readonly visibleItemsChange = output<Record<string, unknown>[]>();
     readonly itemClicked = output<unknown>();
     readonly retryLoadMore = output<void>();
@@ -104,9 +106,11 @@ export class StubWebPlayerViewComponent {
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
     readonly playbackReconnecting = output<void>();
     readonly accountInUse = input(false);
+    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly hasStartedPlayback = signal(false);
     readonly retryFailedPlayback = jest.fn(() => false);
     readonly pausedByAurora = jest.fn(() => false);
+    readonly accountFull = jest.fn(() => false);
 }
 
 // Matches both live-panel selectors so the host's timeline ↔ list swap can be

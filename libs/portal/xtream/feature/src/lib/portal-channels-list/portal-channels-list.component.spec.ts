@@ -71,6 +71,7 @@ describe('PortalChannelsListComponent', () => {
     const storeSignals = {
         selectItemsFromSelectedCategory: selectedChannels,
         liveVersionRows: selectedChannels,
+        liveRowsBeforeSearch: selectedChannels,
         liveLines: () => eachRowItsLine(),
         getCategoriesBySelectedType: liveCategories,
         selectedItem,
