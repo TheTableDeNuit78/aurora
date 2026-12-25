@@ -1,128 +1,50 @@
 {
- "source": "d3a26811c6497fd0b1f22d4869f678313673d4e9",
+ "source": "d515c79edda1628ae06efb71e173cc898264f391",
  "lots": [
   "commit",
-  "lot-pile.json",
-  "fausses.cjs"
+  "tonight-on-favorites.model.spec.ts",
+  "rep.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/rep-lancement-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "ab-panne.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/rep-lancement-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/rep-lancement-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/rep-lancement-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-feature.routes.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "page-repos-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "la coquille change de mise en page pendant la répétition"
-   },
-   {
-    "id": "page-repos-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "la boîte ne dit pas qu’elle est une répétition"
-   },
-   {
-    "id": "page-repos-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "elle s’arrête à sa propre grille"
-   },
-   {
-    "id": "page-repos-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "sa page reste dans l’app"
-   },
-   {
-    "id": "page-repos-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "stops as soon as he has opened a page of titles (app-category-content-view)",
-    "dit": "une vraie page sans sa grille ne l’arrête pas"
-   },
-   {
-    "id": "page-repos-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "leaves the page as soon as he clicks, before the one he asked for",
-    "dit": "la boîte reste sous la page qu’il ouvre"
-   },
-   {
-    "id": "page-repos-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "leaves the page as soon as he clicks, before the one he asked for",
-    "dit": "la répétition continue après son clic"
-   },
-   {
-    "id": "page-repos-8",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "leaves the page as soon as he clicks, before the one he asked for",
-    "dit": "la répétition suit encore ses clics, sa boîte gardée en mémoire (la 4, 06:04)"
-   },
-   {
-    "id": "page-repos-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "draws one card, a whole list, then another, out of sight and of reach, and leaves nothing",
-    "dit": "sa barre et sa grille d’un seul coup : 88 ms sur une machine lente (07:23)"
-   },
-   {
-    "id": "page-repos-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts"
-    ],
-    "tombe": "drops whatever goes wrong at moment 2, its box taken away",
-    "dit": "une page jamais attachée laisse sa boîte"
-   },
-   {
-    "id": "page-repos-11",
-    "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts"
-    ],
-    "tombe": "gives the next page that line before its first layout, with nothing left to write",
-    "dit": "la vraie page part avec l’en-tête de la boîte"
-   },
-   {
-    "id": "page-repos-12",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "is back at its place on a page made anew, in its first render, its rows alone drawn",
-    "dit": "ma faute de 05:05 : la vraie page prend la largeur de la boîte"
-   }
-  ],
-  "formes": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts",
-   "libs/portal/xtream/feature/src/lib/grid-rehearsal.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
