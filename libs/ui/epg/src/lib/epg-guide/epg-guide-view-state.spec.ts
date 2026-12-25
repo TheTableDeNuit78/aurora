@@ -51,6 +51,20 @@ describe('EpgGuideViewState', () => {
         expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
     });
 
+    it('writes nothing until something changes, then every change, back to the first value too', () => {
+        state = create();
+        TestBed.tick();
+        expect(localStorage).toHaveLength(0);
+
+        state.density.set('compact');
+        TestBed.tick();
+        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('compact');
+
+        state.density.set('comfortable');
+        TestBed.tick();
+        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
+    });
+
     // C65 A (1): the span sets the zoom, and IPTVnator's stored slider zoom is
     // kept — written back as read, never replaced by the zoom the span makes.
     it("keeps the slider's stored zoom while the span sets the zoom", () => {

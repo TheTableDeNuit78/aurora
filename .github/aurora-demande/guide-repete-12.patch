@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 113de6e6..ac4f777a 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -120,7 +120,7 @@ export async function drawGuideAhead(injector: Injector): Promise<void> {
+             return;
+         }
+         const { rehearseEpgGuide } = await import('./guide-rehearsal');
+-        await rehearseEpgGuide(injector, nextIdle);
++        void rehearseEpgGuide;
+     } catch {
+         // The click draws it as before.
+     }

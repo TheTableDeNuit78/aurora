@@ -148,11 +148,8 @@ export async function rehearseEpgGuide(
         for (const step of steps) {
             await idle();
             if (page.querySelector('app-epg-guide')) break;
-            const from = performance.now();
             step();
             app.tick();
-            void box.offsetHeight;
-            performance.measure('f4-repete', { start: from });
         }
     } catch {
         // Nobody waits for it.

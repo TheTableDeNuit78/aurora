@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+index e67577d4..4c2104f5 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+@@ -109,7 +109,6 @@ export async function rehearseEpgGuide(
+     const box = page.createElement('div');
+     box.style.cssText = BOX;
+     box.inert = true;
+-    box.setAttribute('aria-hidden', 'true');
+ 
+     const channels = signal(madeUpChannels(1));
+     let guide: ComponentRef<EpgGuideComponent> | undefined;

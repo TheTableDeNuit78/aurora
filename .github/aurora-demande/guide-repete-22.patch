@@ -1,0 +1,14 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 7865566d..72a2b8c7 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -170,8 +170,7 @@ export class EpgGuideViewState {
+             // nothing until something changes.
+             if (
+                 now.density === kept.density &&
+-                now.span === kept.span &&
+-                now.onlyWithEpg === kept.onlyWithEpg
++                now.span === kept.span
+             ) {
+                 return;
+             }

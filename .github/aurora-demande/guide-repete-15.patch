@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 113de6e6..223fed8b 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -115,7 +115,7 @@ export async function drawGuideAhead(injector: Injector): Promise<void> {
+     try {
+         if (
+             !injector.get(RuntimeCapabilitiesService).supportsProviderEpg ||
+-            !(await injector.get(EpgPreferencesService).ready())
++            !injector.get(EpgPreferencesService)
+         ) {
+             return;
+         }

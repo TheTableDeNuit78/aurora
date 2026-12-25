@@ -1,0 +1,281 @@
+diff --git a/libs/portal/xtream/feature/src/index.ts b/libs/portal/xtream/feature/src/index.ts
+index 116d92c5..a8f0ae19 100644
+--- a/libs/portal/xtream/feature/src/index.ts
++++ b/libs/portal/xtream/feature/src/index.ts
+@@ -5,7 +5,6 @@ export * from './lib/live-stream-layout/live-stream-layout.component';
+ export {
+     barPageLoaders,
+     drawGridAhead,
+-    drawGuideAhead,
+     keepNewTitlesReady,
+     loadBarPages,
+ } from './lib/load-bar-pages';
+diff --git a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+index 94241aa9..c4797197 100644
+--- a/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/grid-rehearsal.spec.ts
+@@ -1,10 +1,8 @@
+-import { ApplicationRef, Injector, signal } from '@angular/core';
++import { ApplicationRef, Injector } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import { EpgPreferencesService, SettingsStore } from '@iptvnator/services';
+-import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { rehearseGrid } from './grid-rehearsal';
+-import { drawGridAhead, drawGuideAhead } from './load-bar-pages';
++import { drawGridAhead } from './load-bar-pages';
+ 
+ // 5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3: the first grid of a session took
+ // twice the time of the next ones. It is drawn once at rest instead: nobody
+@@ -38,8 +36,6 @@ describe('the grid drawn once before the first click', () => {
+     afterEach(() => {
+         jest.restoreAllMocks();
+         document.documentElement.classList.remove('tv-shell');
+-        Reflect.deleteProperty(window, 'matchMedia');
+-        Reflect.deleteProperty(window, 'electron');
+         document.querySelector('app-grid-list')?.remove();
+     });
+ 
+@@ -141,50 +137,4 @@ describe('the grid drawn once before the first click', () => {
+         expect(cardsMade()).toHaveLength(40);
+         expect(cards()).toEqual([]);
+     });
+-
+-    // 5-GUIDE-1RE-OUVERTURE-CODE-PAS-PREPARE-F4: what is drawn is seen by
+-    // `epg-guide-rehearsal.spec.ts`.
+-    it('has the TV guide drawn too, only where it can open', async () => {
+-        TestBed.overrideProvider(SettingsStore, {
+-            useValue: { resolvedEpgOffsetMinutes: signal(0) },
+-        });
+-        const preferences = TestBed.inject(EpgPreferencesService);
+-        /** The guides made once asked for at rest, all told. */
+-        const guides = async () => {
+-            await drawGuideAhead(TestBed.inject(Injector));
+-            return made.mock.results.filter(
+-                ({ value }) =>
+-                    (value as HTMLElement).localName ===
+-                    'cdk-virtual-scroll-viewport'
+-            ).length;
+-        };
+-
+-        document.documentElement.classList.add('tv-shell');
+-        expect(await guides()).toBe(0);
+-        document.documentElement.classList.remove('tv-shell');
+-
+-        Object.assign(window, {
+-            matchMedia: (query: string) => ({
+-                matches: query === PHONE_UPRIGHT_MEDIA,
+-                addEventListener: () => undefined,
+-                removeEventListener: () => undefined,
+-            }),
+-        });
+-        expect(await guides()).toBe(0);
+-        Reflect.deleteProperty(window, 'matchMedia');
+-
+-        // An app that cannot ask a provider for its programmes.
+-        Object.assign(window, { electron: {} });
+-        expect(await guides()).toBe(0);
+-        Reflect.deleteProperty(window, 'electron');
+-
+-        await preferences.apply(false);
+-        expect(await guides()).toBe(0);
+-
+-        await preferences.apply(true);
+-        expect(await guides()).toBe(1);
+-        expect(
+-            document.querySelector('cdk-virtual-scroll-viewport')
+-        ).toBeNull();
+-    });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 113de6e6..24c3fe38 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -1,10 +1,5 @@
+ import type { Injector } from '@angular/core';
+ import type { Route, Routes } from '@angular/router';
+-import {
+-    EpgPreferencesService,
+-    RuntimeCapabilitiesService,
+-} from '@iptvnator/services';
+-import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
+ import { firstValueFrom, isObservable } from 'rxjs';
+ import { NewTitlesKept } from './new-titles/new-titles-kept';
+ import {
+@@ -99,29 +94,3 @@ export async function drawGridAhead(injector: Injector): Promise<void> {
+ export function keepNewTitlesReady(injector: Injector): void {
+     injector.get(NewTitlesKept).follow(nextIdle);
+ }
+-
+-/**
+- * Last, the TV guide, drawn once at rest too (`epg-guide-rehearsal.ts`), only
+- * where it can open: never on the TV, on a phone held upright (Hugo, 8 Dec
+- * 2026: no guide there) or once turned off in the Settings.
+- */
+-export async function drawGuideAhead(injector: Injector): Promise<void> {
+-    if (
+-        document.documentElement.classList.contains('tv-shell') ||
+-        globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA).matches
+-    ) {
+-        return;
+-    }
+-    try {
+-        if (
+-            !injector.get(RuntimeCapabilitiesService).supportsProviderEpg ||
+-            !(await injector.get(EpgPreferencesService).ready())
+-        ) {
+-            return;
+-        }
+-        const { rehearseEpgGuide } = await import('./guide-rehearsal');
+-        await rehearseEpgGuide(injector, nextIdle);
+-    } catch {
+-        // The click draws it as before.
+-    }
+-}
+diff --git a/libs/ui/epg/src/index.ts b/libs/ui/epg/src/index.ts
+index 2a037c1e..3f0dafc2 100644
+--- a/libs/ui/epg/src/index.ts
++++ b/libs/ui/epg/src/index.ts
+@@ -24,7 +24,6 @@ export * from './lib/epg-guide/epg-guide-source';
+ export * from './lib/epg-guide/epg-guide-layout.util';
+ export * from './lib/epg-guide/epg-guide-preferences';
+ export * from './lib/epg-guide/epg-guide.component';
+-export { rehearseEpgGuide } from './lib/epg-guide/epg-guide-rehearsal';
+ export * from './lib/epg-guide/epg-guide-now-playing.component';
+ 
+ export * from './lib/epg-archive-copy.service';
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+index e71b04c4..034a59d9 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts
+@@ -51,20 +51,6 @@ describe('EpgGuideViewState', () => {
+         expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
+     });
+ 
+-    it('writes nothing until something changes, then every change, back to the first value too', () => {
+-        state = create();
+-        TestBed.tick();
+-        expect(localStorage).toHaveLength(0);
+-
+-        state.density.set('compact');
+-        TestBed.tick();
+-        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('compact');
+-
+-        state.density.set('comfortable');
+-        TestBed.tick();
+-        expect(localStorage.getItem(EPG_GUIDE_DENSITY_KEY)).toBe('comfortable');
+-    });
+-
+     // C65 A (1): the span sets the zoom, and IPTVnator's stored slider zoom is
+     // kept — written back as read, never replaced by the zoom the span makes.
+     it("keeps the slider's stored zoom while the span sets the zoom", () => {
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+index 7865566d..3e5a5fbe 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts
+@@ -154,9 +154,8 @@ export class EpgGuideViewState {
+         this.onlyWithEpg = signal(
+             rememberCoverageFilter && this.preferences.onlyWithEpg
+         );
+-        let kept = this.preferences;
+-        effect(() => {
+-            const now = {
++        effect(() =>
++            persistEpgGuidePreferences({
+                 density: this.density(),
+                 // The span sets the zoom now: the slider's stored value is
+                 // written back unchanged, not the zoom the span computes.
+@@ -165,19 +164,8 @@ export class EpgGuideViewState {
+                 onlyWithEpg: rememberCoverageFilter
+                     ? this.onlyWithEpg()
+                     : this.preferences.onlyWithEpg,
+-            };
+-            // Opened, and drawn ahead (`epg-guide-rehearsal.ts`): it writes
+-            // nothing until something changes.
+-            if (
+-                now.density === kept.density &&
+-                now.span === kept.span &&
+-                now.onlyWithEpg === kept.onlyWithEpg
+-            ) {
+-                return;
+-            }
+-            kept = now;
+-            persistEpgGuidePreferences(now);
+-        });
++            })
++        );
+     }
+ 
+     /**
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+index 38c517a1..7bc18692 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
+@@ -137,9 +137,8 @@ describe('warmPlayerChunk', () => {
+     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
+     // de l'application est réduit »): Films, the Settings and the Downloads
+     // read their code from the disk once clicked.
+-    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), the
+-    // titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7) and, last,
+-    // the TV guide (5-GUIDE-1RE-OUVERTURE-CODE-PAS-PREPARE-F4).
++    // Then their grid, drawn once (5-FILMS-1ER-CLIC-UN-BLOC-DE-120-MS-F3), and
++    // the titles of « Nouveautés » (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7).
+     it('loads the code of the bar’s pages after the first screen, by their routes', async () => {
+         const events = new Subject<unknown>();
+         const scheduled: Array<() => void> = [];
+@@ -156,7 +155,6 @@ describe('warmPlayerChunk', () => {
+                 (_: Injector) => new Promise<void>((done) => (drawn = done))
+             ),
+             keepNewTitlesReady: jest.fn(),
+-            drawGuideAhead: jest.fn(async (_: Injector) => undefined),
+         };
+         const injector = {} as Injector;
+         const feature = jest.fn(async () => xtream);
+@@ -186,10 +184,6 @@ describe('warmPlayerChunk', () => {
+         await new Promise((resolve) => setTimeout(resolve, 0));
+         expect(xtream.keepNewTitlesReady).toHaveBeenCalledTimes(1);
+         expect(xtream.keepNewTitlesReady.mock.calls[0]).toEqual([injector]);
+-        expect(xtream.drawGuideAhead.mock.calls).toEqual([[injector]]);
+-        const [titles] = xtream.keepNewTitlesReady.mock.invocationCallOrder;
+-        const [guide] = xtream.drawGuideAhead.mock.invocationCallOrder;
+-        expect(titles).toBeLessThan(guide);
+ 
+         // The workspace asks for it as it opens.
+         const shell = readFileSync(
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+index 1722d447..f591ffd7 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+@@ -74,8 +74,7 @@ type XtreamFeature = typeof import('@iptvnator/portal/xtream/feature');
+  * Then the code of the bar's other pages, which the first click on each read
+  * from the disk (5-PAGES-CODE-AU-REPOS-F3): `loadBarPages`, itself loaded
+  * then, takes them one by one. Then their grid, drawn once (`drawGridAhead`),
+- * the titles of « Nouveautés » (`keepNewTitlesReady`) and, last, the TV guide
+- * (`drawGuideAhead`): nothing waits for it.
++ * and the titles of « Nouveautés » (`keepNewTitlesReady`).
+  */
+ export function warmBarPages(
+     router: Pick<Router, 'config' | 'events' | 'navigated'>,
+@@ -85,7 +84,6 @@ export function warmBarPages(
+             XtreamFeature,
+             | 'barPageLoaders'
+             | 'drawGridAhead'
+-            | 'drawGuideAhead'
+             | 'keepNewTitlesReady'
+             | 'loadBarPages'
+         >
+@@ -96,14 +94,12 @@ export function warmBarPages(
+         const {
+             barPageLoaders,
+             drawGridAhead,
+-            drawGuideAhead,
+             keepNewTitlesReady,
+             loadBarPages,
+         } = await feature();
+         await loadBarPages(barPageLoaders(router.config));
+         await drawGridAhead(injector);
+         keepNewTitlesReady(injector);
+-        await drawGuideAhead(injector);
+     };
+     // An undefined `schedule` takes warmPlayerChunk's own (idle, 1 s after).
+     warmPlayerChunk(router, load, schedule);

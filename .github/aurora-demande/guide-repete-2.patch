@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+index e67577d4..7d58d152 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+@@ -132,7 +132,6 @@ export async function rehearseEpgGuide(
+                         },
+                         // Its own: the strip beside the image replays with the
+                         // rows of the guide on screen, never with these.
+-                        { provide: EpgGuideSheetService, deps: [] },
+                     ],
+                 }),
+                 hostElement: box,

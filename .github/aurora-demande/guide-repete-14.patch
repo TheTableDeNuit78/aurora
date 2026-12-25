@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+index 113de6e6..edf38542 100644
+--- a/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
++++ b/libs/portal/xtream/feature/src/lib/load-bar-pages.ts
+@@ -108,7 +108,7 @@ export function keepNewTitlesReady(injector: Injector): void {
+ export async function drawGuideAhead(injector: Injector): Promise<void> {
+     if (
+         document.documentElement.classList.contains('tv-shell') ||
+-        globalThis.matchMedia?.(PHONE_UPRIGHT_MEDIA).matches
++        !PHONE_UPRIGHT_MEDIA
+     ) {
+         return;
+     }

@@ -1,0 +1,15 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+index e67577d4..f53339fd 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-rehearsal.ts
+@@ -151,8 +151,8 @@ export async function rehearseEpgGuide(
+             step();
+             app.tick();
+         }
+-    } catch {
+-        // Nobody waits for it.
++    } catch (error) {
++        throw error;
+     }
+     // Its box leaves the page with it.
+     guide?.destroy();
