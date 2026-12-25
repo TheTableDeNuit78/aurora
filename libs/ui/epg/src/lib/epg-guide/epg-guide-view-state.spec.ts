@@ -309,22 +309,6 @@ describe('EpgGuideViewState', () => {
         expect(state.visibleEndPx()).toBe(1592);
     });
 
-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: the rows hold their words where it is.
-    it('keeps where the lane last rested while it slides', () => {
-        const state = create();
-        const lane = () => [
-            state.scrollLeft(),
-            state.restLeft(),
-            state.sliding(),
-        ];
-        state.putLane(500);
-        expect(lane()).toEqual([500, 500, false]);
-        state.putLane(540, true);
-        expect(lane()).toEqual([540, 500, true]);
-        state.putLane(620);
-        expect(lane()).toEqual([620, 620, false]);
-    });
-
     it('stops its clock when destroyed', () => {
         jest.useFakeTimers();
         try {

@@ -1,0 +1,14 @@
+diff --git a/tools/aurora-speed/measure-fiches-rouvertes.cjs b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+index 22deac8c7..6e966410a 100644
+--- a/tools/aurora-speed/measure-fiches-rouvertes.cjs
++++ b/tools/aurora-speed/measure-fiches-rouvertes.cjs
+@@ -396,8 +396,7 @@ async function attendreLApp(page, calme = 4000) {
+     await page.waitForFunction(
+         (s) =>
+             !('partie' in document.documentElement.dataset) &&
+-            document.querySelector(s) &&
+-            !document.querySelector('.aurora-intro'),
++            document.querySelector(s),
+         '[data-test-id="bar-brand"]',
+         { timeout: 60000 }
+     );

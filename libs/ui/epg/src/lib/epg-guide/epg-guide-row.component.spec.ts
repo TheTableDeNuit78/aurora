@@ -3,8 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { NEVER, of } from 'rxjs';
 import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
@@ -454,136 +452,6 @@ describe('EpgGuideRowComponent', () => {
             expect(cut()).toEqual([]);
         });
 
-        // guide-tv.html:289, « ‹ 20:00 – 20:45 »: only the programme begun
-        // before the visible lane, and only its class changes as it scrolls.
-        it('marks the programme begun before the visible lane', () => {
-            const cut = () =>
-                Array.from(
-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
-                        '.epg-guide-row__block.is-cut-left'
-                    )
-                ).map((element) => element.getAttribute('aria-label'));
-            const visibleStart = signal(0);
-            const visibleEnd = signal(0);
-            fixture.componentRef.setInput('visibleStart', visibleStart);
-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
-            render([
-                program('earlier', -120, -60),
-                program('on now', -20, 40),
-                program('later', 40, 100),
-            ]);
-            const [, onNow, later] = component.blocks();
-            visibleStart.set(onNow.leftPx + 30);
-            fixture.detectChanges();
-            expect(cut()).toEqual([]);
-
-            visibleEnd.set(onNow.leftPx + 1000);
-            fixture.detectChanges();
-            expect(cut()).toEqual(['on now']);
-            const before = component.leftCut();
-            visibleStart.set(onNow.leftPx + 35);
-            expect(component.leftCut()).toBe(before);
-
-            visibleStart.set(later.leftPx);
-            fixture.detectChanges();
-            expect(cut()).toEqual([]);
-        });
-
-        // The lock of the cost sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4): read
-        // in the template, an edge crossed had the whole row checked again.
-        it('marks both edges without checking its row again', () => {
-            const visibleStart = signal(0);
-            const visibleEnd = signal(0);
-            fixture.componentRef.setInput('visibleStart', visibleStart);
-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
-            render([program('on now', -20, 40), program('later', 40, 100)]);
-            const marks = () =>
-                Array.from(
-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
-                        '.epg-guide-row__block'
-                    )
-                ).map(({ classList }) =>
-                    ['is-cut-left', 'is-cut-right'].filter((mark) =>
-                        classList.contains(mark)
-                    )
-                );
-            const [onNow, later] = component.blocks();
-            visibleEnd.set(later.leftPx + 30);
-            fixture.detectChanges();
-            expect(marks()).toEqual([[], ['is-cut-right']]);
-
-            const checked = jest.spyOn(component, 'blockTabIndex');
-            visibleStart.set(onNow.leftPx + 30);
-            visibleEnd.set(later.leftPx + later.widthPx);
-            fixture.detectChanges();
-            expect(marks()).toEqual([['is-cut-left'], []]);
-            expect(checked).not.toHaveBeenCalled();
-        });
-
-        // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: where the lane rests, not where a
-        // slide has it now: the browser holds them on the way.
-        it('holds the words of that programme beside the column, where the lane rests', () => {
-            const held = () =>
-                Array.from(
-                    (
-                        fixture.nativeElement as HTMLElement
-                    ).querySelectorAll<HTMLElement>('.epg-guide-row__block')
-                ).map((element) =>
-                    element.style.getPropertyValue('--epg-guide-held')
-                );
-            const restStart = signal(0);
-            fixture.componentRef.setInput('restStart', restStart);
-            fixture.componentRef.setInput('visibleStart', signal(0));
-            render([program('on now', -20, 40), program('later', 40, 100)]);
-            expect(held()).toEqual(['', '']);
-
-            const [onNow] = component.blocks();
-            restStart.set(onNow.leftPx + 30);
-            fixture.detectChanges();
-            expect(held()).toEqual(['42px', '']);
-
-            // A fraction of a pixel away, the row is not drawn again.
-            const before = component.held();
-            restStart.set(onNow.leftPx + 30.4);
-            expect(component.held()).toBe(before);
-            restStart.set(onNow.leftPx + 30);
-
-            // Compact rows centre them: from the middle of 236px.
-            fixture.componentRef.setInput('density', 'compact');
-            fixture.detectChanges();
-            expect(held()).toEqual(['-76px', '']);
-        });
-
-        // The lock of the cause (5-GUIDE-MOLETTE-PAS-MESUREE-F4): a box the
-        // browser must hold, or ask « are you held? », for each programme on
-        // each frame of the wheel.
-        it('leaves the words to the browser only while the lane slides', () => {
-            const sheet = readFileSync(
-                resolve(
-                    process.cwd(),
-                    'libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss'
-                ),
-                'utf8'
-            )
-                .replace(/\r\n/g, '\n')
-                .replace(/^\s*\/\/.*$/gm, '');
-            const from = (head: string) => {
-                const start = sheet.indexOf(`\n${head} {\n`);
-                expect(start).toBeGreaterThan(-1);
-                return { start, rule: sheet.slice(start).split('\n}\n')[0] };
-            };
-            const atRest = from('.epg-guide-row__words');
-            const sliding = from(
-                ':host-context(.is-sliding) .epg-guide-row__words'
-            );
-            expect(atRest.rule).toContain('position: relative;');
-            expect(atRest.rule).not.toContain('sticky');
-            expect(sliding.rule).toContain('position: sticky;');
-            // As heavy as the compact rule: the last one wins.
-            expect(sliding.start).toBeGreaterThan(atRest.start);
-            expect(sheet).not.toMatch(/container-type|@container/);
-        });
-
         // 5-GUIDE-ROUVERT-LIGNES-VIDES-F5: every row drew its whole day in
         // the one image that opens the guide. 4 px a minute, now at 2880 px.
         it('draws the programmes near the visible lane, those a scroll reaches, and the one that holds the keyboard', () => {
@@ -709,7 +577,7 @@ describe('EpgGuideRowComponent', () => {
             const card = fixture.nativeElement.querySelector(
                 '.epg-guide-row__block'
             ) as HTMLElement;
-            // One box holds the words, kept beside the channel column
+            // One box holds the words, sticky beside the channel column
             // (#19 of window 5): the title, then the hours.
             expect([...card.children].map((child) => child.className)).toEqual([
                 'epg-guide-row__words',

@@ -86,7 +86,6 @@
         @let index = near.index;
         @let replay = item.canCatchUp && item.block.when === 'past';
         <div
-            #card
             class="epg-guide-row__block"
             role="button"
             data-epg-guide-grid
@@ -97,11 +96,11 @@
             [class.is-now]="item.block.when === 'now'"
             [class.is-future]="item.block.when === 'future'"
             [class.is-playing]="active() && item.block.when === 'now'"
+            [class.is-cut-right]="rightCut().includes(item.key)"
             [class.has-replay]="replay"
             [class.is-focused]="focusedBlock() === index"
             [style.left.px]="item.leftPx"
             [style.width.px]="item.widthPx"
-            [style.--epg-guide-held.px]="held().get(item.key) ?? null"
             [matTooltip]="
                 item.tier === 'micro' || item.tier === 'narrow'
                     ? item.block.program.title
@@ -112,9 +111,9 @@
             (dblclick)="onBlockDoubleClick(item)"
         >
             <!-- Idée 2: the title first, then « HH:MM – HH:MM · catégorie »;
-                 no « on now » tag nor fill — the now line says it. One box
-                 holds both, kept beside the channel column when the
-                 programme began before the visible lane (#19). -->
+                 no « on now » tag nor fill — the now line says it. One
+                 sticky box holds both, so a programme begun before the
+                 visible lane keeps them beside the channel column (#19). -->
             <span class="epg-guide-row__words">
                 <span class="epg-guide-row__title">{{
                     item.block.program.title

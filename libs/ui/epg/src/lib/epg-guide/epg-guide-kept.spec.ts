@@ -248,19 +248,6 @@ describe('EpgGuideKeptDirective', () => {
         expect(logo()).not.toBeNull();
     });
 
-    // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: the rows' sheet reads that class.
-    it('says on its list that the lane slides, and opens again at rest', async () => {
-        const slides = () => list().classList.contains('is-sliding');
-        expect(slides()).toBe(false);
-        guide().view.putLane(40, true);
-        fixture.detectChanges();
-        expect(slides()).toBe(true);
-        await close();
-        reopen();
-        await pastTheImage(fixture);
-        expect(slides()).toBe(false);
-    });
-
     it('is kept for one account, and never under a menu of its own', async () => {
         const isKept = async (
             before: () => void,

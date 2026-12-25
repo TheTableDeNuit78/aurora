@@ -1,264 +1,55 @@
 {
- "source": "4e755edb2be68fea9c63e3b9f003c92d77486024",
+ "source": "d7db51e7c39fe259bfb8da713b268a52d2f003a0",
  "lots": [
   "commit",
-  "guide-libres.json",
-  "guide-libres-ecrans.json"
+  "measure-fiches-rouvertes.test.cjs",
+  "fausses.cjs"
  ],
- "base": "576c145707b5de8fb77378f161d11b5c63e3cdd8",
+ "base": "a07e6c1ec6b3449a92dc424abd569aa8c9c79afb",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "guide-bord-droit.png",
-    "guide-coupe-comfortable.png",
-    "guide-coupe-compact.png",
-    "guide-commencee-avant-compact.png",
-    "guide-presque-fini-comfortable.png",
-    "guide-presque-fini-compact.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-sheet.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-order.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/epg-guide.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/aurora-violet-words.spec.ts",
-   "apps/web/src/tight-lines.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts"
+   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
   ],
   "fausses": [
    {
-    "id": "guide-libres-au-bord",
+    "id": "serie-premiere-1",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "at the left edge: the one begun before it, never one that starts there or is over",
-    "dit": "une émission qui commence juste au bord dit « ‹ »"
+    "tombe": "l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie",
+    "dit": "les durées de « serie-lente » pas remises : un rouge faux, les gestes d’après étaient rapides"
    },
    {
-    "id": "guide-libres-pas-mesuree",
+    "id": "serie-premiere-2",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "at the left edge: the one begun before it, never one that starts there or is over",
-    "dit": "une ligne pas encore mesurée dit « ‹ » au hasard"
+    "tombe": "l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie",
+    "dit": "une app qui n’a rien gardé garde pourtant les durées d’un autre geste"
    },
    {
-    "id": "guide-libres-finie",
+    "id": "serie-premiere-3",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "holds the words of that one 12px in the lane, and of no other",
-    "dit": "les mots d’une émission finie sont poussés dans ce qu’on voit"
+    "tombe": "l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie",
+    "dit": "la page qui s’en va prise pour la neuve"
    },
    {
-    "id": "guide-libres-serree",
+    "id": "serie-premiere-4",
     "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts"
+     "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
     ],
-    "tombe": "holds the words of that one 12px in the lane, and of no other",
-    "dit": "en rangées serrées, les mots partent une demi-émission trop loin"
-   },
-   {
-    "id": "guide-libres-ligne-sourde",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": "marks the programme begun before the visible lane",
-    "dit": "chaque émission dit « ‹ »"
-   },
-   {
-    "id": "guide-libres-ligne-revue",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": "marks both edges without checking its row again",
-    "dit": "chaque émission qui passe un bord fait revérifier toute la ligne"
-   },
-   {
-    "id": "guide-libres-suit-le-glissement",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": "holds the words of that programme beside the column, where the lane rests",
-    "dit": "chaque ligne se redessine à chaque pas du glissement de côté"
-   },
-   {
-    "id": "guide-libres-collants",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": "leaves the words to the browser only while the lane slides",
-    "dit": "les mots redeviennent collants à la molette : les images perdues reviennent"
-   },
-   {
-    "id": "guide-libres-question",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": "leaves the words to the browser only while the lane slides",
-    "dit": "le navigateur redemande à chaque émission si elle est arrêtée"
-   },
-   {
-    "id": "guide-libres-fraction",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": "holds the words of that programme beside the column, where the lane rests",
-    "dit": "une fraction de pixel, à chaque ouverture du Guide, redessine toutes ses lignes"
-   },
-   {
-    "id": "guide-libres-aller-retour",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
-    "dit": "un saut dans les deux sens rend les mots au Guide, puis les reprend"
-   },
-   {
-    "id": "guide-libres-repos-qui-suit",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts"
-    ],
-    "tombe": "keeps where the lane last rested while it slides",
-    "dit": "le repos suit le glissement : chaque ligne se redessine à chaque pas"
-   },
-   {
-    "id": "guide-libres-sans-classe",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts"
-    ],
-    "tombe": "says on its list that the lane slides, and opens again at rest",
-    "dit": "de côté, les mots suivent la grille au lieu de rester à côté de la colonne"
-   },
-   {
-    "id": "guide-libres-molette-qui-glisse",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
-    "dit": "la molette, vers le bas, rend les mots collants"
-   },
-   {
-    "id": "guide-libres-sans-fin",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
-    "dit": "après un pas de côté, les mots restent collants pour toujours"
-   },
-   {
-    "id": "guide-libres-chaque-cran",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "says the lane slides from its first step sideways until the rows move, and never for the wheel",
-    "dit": "de côté, le Guide replace ses mots à chaque cran : la perte de la 1re version"
-   },
-   {
-    "id": "guide-libres-barre-partout",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "says it from the press on the lane scrollbar, before it moves; not from one on a programme",
-    "dit": "un appui dans le vide du Guide rend les mots collants"
-   },
-   {
-    "id": "guide-libres-saut-en-retard",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "scrolls the lane and the playing row to now in one call, and does nothing off-day",
-    "dit": "les mots suivent la grille au début d’un saut animé"
-   },
-   {
-    "id": "guide-libres-saut-de-rangee",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts"
-    ],
-    "tombe": "scrolls the lane and the playing row to now in one call, and does nothing off-day",
-    "dit": "un saut qui ne bouge que les rangées rend les mots collants"
+    "tombe": "l’app relancée retrouve ce que « serie-lente » a laissé sur l’appareil, ou rien ; elle n’est prête que sur une page neuve, l’intro finie",
+    "dit": "l’intro pas attendue"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-slide.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.html",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.ts"
+   "tools/aurora-speed/measure-fiches-rouvertes.cjs",
+   "tools/aurora-speed/measure-fiches-rouvertes.test.cjs"
   ]
  }
 }
