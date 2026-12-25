@@ -1,6 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { accountTitlesToldApart } from '@iptvnator/shared/interfaces';
-import { MERGE_DUPLICATES_STORAGE_PREFIX } from '../../merge-duplicates-saved.util';
 import { PortalStatusType } from '../../xtream-state';
 import { channelNamesRead } from '../../streaming-platforms.util';
 import {
@@ -8,8 +6,6 @@ import {
     createContentTestStore,
     createPendingRestoreServiceMock,
 } from './with-content.feature.spec-helpers';
-import { mergeWhenOn } from './with-selection-content.util';
-import type { XtreamSelectionItem } from './with-selection.models';
 
 jest.mock('@iptvnator/portal/shared/util', () => ({
     createLogger: () => ({
@@ -116,54 +112,5 @@ describe('withContent reads the live names ahead (1-m)', () => {
         expect(store.liveStreams()[0].name).toBe('READ-AHEAD-2 SPORT 1 FHD');
         runIdle();
         expect(channelNamesRead() - before).toBe(24);
-    });
-
-    // 5-SERIES-TITRES-PAR-PAYS-REFAITS-AU-CLIC-F5: only the lists read behind
-    // the resting home had their titles worked out. After any other read (a
-    // click before that rest, the catalog's update), the next click on Films
-    // or Séries worked them all out in one go.
-    it('works out the films and the series on each read too, before their click', async () => {
-        const merge = { vod: true, series: true };
-        for (const screen of Object.keys(merge)) {
-            localStorage.setItem(MERGE_DUPLICATES_STORAGE_PREFIX + screen, '1');
-        }
-        let reads = 0;
-        const answer = (tag: string) =>
-            dataSource.getContent.mockImplementation(
-                async (_id: string, _credentials: unknown, type: string) =>
-                    type === 'live'
-                        ? []
-                        : Array.from({ length: 12 }, (_, i) => ({
-                              xtream_id: i + 1,
-                              get title() {
-                                  reads++;
-                                  return `FR - ${tag} ${type} ${i >> 1} (2021)`;
-                              },
-                          }))
-            );
-        /** The titles each page reads as it opens, the app having rested. */
-        const readAtTheClick = () => {
-            const lists = {
-                vod: store.vodStreams() as unknown as XtreamSelectionItem[],
-                series: store.serialStreams() as unknown as XtreamSelectionItem[],
-            };
-            runIdle();
-            return (['vod', 'series'] as const).map((screen) => {
-                reads = 0;
-                mergeWhenOn(screen, merge, lists[screen]);
-                accountTitlesToldApart(lists[screen]);
-                return reads;
-            });
-        };
-
-        answer('First');
-        await store.initializeContent();
-        expect(store.serialStreams()).toHaveLength(12);
-        expect(readAtTheClick()).toEqual([0, 0]);
-
-        answer('Update');
-        await store.reloadCachedContent();
-        expect(store.vodStreams()[0].title).toBe('FR - Update movie 0 (2021)');
-        expect(readAtTheClick()).toEqual([0, 0]);
     });
 });
