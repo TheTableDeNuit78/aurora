@@ -1,38 +1,36 @@
 {
- "source": "6b4df1fef051ca1930a39af751f10e438ec964de",
+ "source": "f9759b7a525c598d7140f6fa63b4809dc2fcd3c9",
  "lots": [
   "commit",
-  "main-window-first-show.spec.ts",
-  "tout.json"
+  "phone-page-scroll.spec.ts",
+  "guide-diag-ecran.json"
  ],
  "base": "e4577c4069fc86d84c276a2b1b4c8ee0d3da5aea",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/eclair-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-guide-molette-a.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
-    "eclair-V0-1.png",
-    "eclair-VB-1.png"
+    "guide.png"
    ]
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/eclair-2.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-guide-molette-b.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 2,
    "images": [
-    "eclair-V0-2.png",
-    "eclair-VB-2.png"
+    "guide.png"
    ]
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/main-window-first-show.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
   "fausses": [],
   "formes": []
