@@ -1,6 +1,7 @@
-import type {
-    DownloadMetadataPerson,
-    PcLibraryFile,
+import {
+    type DownloadMetadataPerson,
+    extractYear,
+    type PcLibraryFile,
 } from '@iptvnator/shared/interfaces';
 import { isGenericEpisodeTitle } from '@iptvnator/shared/tmdb';
 import {
@@ -62,6 +63,9 @@ export type PcLibraryTmdbEpisodes = Readonly<
 /** What TMDB says of a title; a field it does not know is absent. */
 export interface PcLibraryTmdb {
     readonly title?: string;
+    readonly originalTitle?: string;
+    /** Of its first release, or of a series' first episode. */
+    readonly year?: number;
     readonly posterUrl?: string;
     readonly backdropUrl?: string;
     readonly plot?: string;
@@ -129,6 +133,13 @@ export function pcLibraryTmdbPage(
             .filter((season): season is number => season !== undefined),
         shown: filled({
             title: said(kind === 'film' ? film.title : series.name),
+            originalTitle: said(
+                kind === 'film' ? film.original_title : series.original_name
+            ),
+            year:
+                extractYear(
+                    kind === 'film' ? film.release_date : series.first_air_date
+                ) ?? undefined,
             posterUrl: tmdbPosterUrl(details.poster_path) ?? undefined,
             backdropUrl: tmdbBackdropUrl(details.backdrop_path) ?? undefined,
             plot: said(details.overview),

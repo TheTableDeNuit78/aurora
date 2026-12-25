@@ -1,185 +1,74 @@
 {
- "source": "5d6630824e56b8b097bdf4cc96a565b01f0eb98a",
+ "source": "9b2ad7fbaaa171cb44b2740795a8b74d0ee27592",
  "lots": [
   "commit",
-  "grille.json",
+  "dashboard-hero.component.spec.ts",
   "ecran.json"
  ],
- "base": "428dd453e23ffdc0e3d590fb5fb4d6110a85a484",
+ "base": "fc85a688a542e9c2455e2e47d5a492be647b804b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "captures": "apres",
-   "images": [
-    "colonne-tiree.png",
-    "colonne-rangees-rendues.png",
-    "colonne-double-clic.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/sidebar-width.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-categories-resize-reset.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-live-layout.e2e.ts",
-   "sorte": "web",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream.e2e.ts",
-   "sorte": "web",
    "telephone": false
   }
  ],
  "fausses": [
   {
-   "id": "ecran-colonne-traine",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "id": "vitrine-sans-correction",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 2,
-   "nom": "la colonne glisse derrière la souris, comme dans l'app d'avant",
+   "nom": "la correction de D2 ôtée de l'app : la vitrine s'arrête au retour",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 687,
-    "a": 691
+    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
+    "de": 103,
+    "a": 105
    }
   },
   {
-   "id": "ecran-lacher-glisse",
-   "e2e": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
+   "id": "vitrine-avant-voleur",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 4,
-   "nom": "lâchée en plein mouvement, la colonne glisse encore, comme dans l'app d'avant",
+   "nom": "LA CAUSE : l'essai d'avant, une autre Aurora s'ouvre et prend le premier plan",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-    "de": 693,
-    "a": 697
+    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
+    "de": 64,
+    "a": 67
    }
   },
   {
-   "id": "ecran-direct-traine",
-   "e2e": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
+   "id": "vitrine-apres-voleur",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "machine": 5,
-   "nom": "la colonne des chaînes du Direct glisse derrière la souris, comme dans l'app d'avant",
+   "nom": "LE REMÈDE : l'essai corrigé, deux autres Aurora s'ouvrent, va jusqu'à sa sentinelle",
    "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-    "de": 451,
-    "a": 452
+    "fichier": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
+    "de": 119,
+    "a": 120
    }
   }
  ],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.list-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.top-title.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-top-title.spec.ts",
-   "libs/ui/components/src/lib/resizable/resizable.directive.spec.ts"
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "titre-perdu",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the cards alone while the column beside them is dragged, the title at the top held",
-    "dit": ""
-   },
-   {
-    "id": "titre-colle",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "leaves the cards alone while the column beside them is dragged, the title at the top held",
-    "dit": ""
-   },
-   {
-    "id": "ligne-d-apres",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps it too when the window alone changes the columns",
-    "dit": ""
-   },
-   {
-    "id": "place-relue-trop-tot",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps it too when the window alone changes the columns",
-    "dit": ""
-   },
-   {
-    "id": "place-jamais-relue",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps it too when the window alone changes the columns",
-    "dit": ""
-   },
-   {
-    "id": "bouts-de-pixel",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps it too when the window alone changes the columns",
-    "dit": ""
-   },
-   {
-    "id": "sans-prise-perdu",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts"
-    ],
-    "tombe": "keeps it too when the window alone changes the columns",
-    "dit": ""
-   },
-   {
-    "id": "colonne-traine",
-    "specs": [
-     "libs/ui/components/src/lib/resizable/resizable.directive.spec.ts"
-    ],
-    "tombe": "hands its width to the blocks that ask for it alone, its cursor to one box",
-    "dit": ""
-   },
-   {
-    "id": "lacher-glisse",
-    "specs": [
-     "libs/ui/components/src/lib/resizable/resizable.directive.spec.ts"
-    ],
-    "tombe": "persists the width a user drags to",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-cover-sizes.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-responsiveness.e2e.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-column-drag.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-near-rows.controller.ts",
-   "libs/ui/components/src/lib/resizable/resizable.directive.spec.ts",
-   "libs/ui/components/src/lib/resizable/resizable.directive.ts",
-   "libs/ui/components/src/lib/resizable/resizable.scss"
+   "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-hero-rotation.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 176,
+   "fois": 6,
+   "workers": 2
+  }
+ ]
 }

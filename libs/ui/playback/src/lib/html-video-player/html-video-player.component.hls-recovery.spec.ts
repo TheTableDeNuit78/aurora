@@ -334,6 +334,81 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             expect(ask).toHaveBeenCalledTimes(1);
         });
 
+        // DEFAUT-CHAINE-LOURDE-PAUSE-IMAGE-FIGEE: `hls-live-recovery.e2e.ts`
+        // holds what the real browser does of it.
+        it('its memory full, jumps over what the list dropped at its last picture, and only then', () => {
+            const { component, hls, video } = playedLive();
+            let place = 0;
+            let held: [number, number][] = [];
+            Object.defineProperties(video, {
+                currentTime: {
+                    configurable: true,
+                    get: () => place,
+                    set: (to: number) => (place = to),
+                },
+                buffered: {
+                    configurable: true,
+                    get: () => ({
+                        length: held.length,
+                        start: (i: number) => held[i][0],
+                        end: (i: number) => held[i][1],
+                    }),
+                },
+            });
+            const playsAt = (at: number): number => {
+                place = at;
+                video.dispatchEvent(new Event('timeupdate'));
+                return place;
+            };
+            const hole: typeof held = [
+                [0, 60],
+                [200, 230],
+            ];
+
+            hls.latestLevelDetails = { fragmentStart: 190 };
+            held = hole;
+            expect(playsAt(59.5)).toBe(59.5);
+            expect(playsAt(59.8)).toBe(200);
+            // The sound alone went on.
+            expect(playsAt(62)).toBe(200);
+
+            // Nothing behind the hole yet: as soon as it comes.
+            held = [[0, 60]];
+            expect(playsAt(60)).toBe(60);
+            held = hole;
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            expect(place).toBe(200);
+
+            // Two pieces that hardly miss each other: the browser goes on.
+            held = [
+                [0, 60],
+                [60.1, 90],
+            ];
+            expect(playsAt(59.8)).toBe(59.8);
+
+            // What follows is still in the list: hls.js loads it.
+            held = hole;
+            hls.latestLevelDetails = { fragmentStart: 50 };
+            expect(playsAt(59.8)).toBe(59.8);
+
+            // Nor in a pause, nor while he goes somewhere, nor once he left.
+            hls.latestLevelDetails = { fragmentStart: 190 };
+            setPaused(video, true);
+            expect(playsAt(59.8)).toBe(59.8);
+            setPaused(video, false);
+            Object.defineProperty(video, 'seeking', {
+                configurable: true,
+                value: true,
+                writable: true,
+            });
+            expect(playsAt(59.8)).toBe(59.8);
+            Object.assign(video, { seeking: false });
+            component.playChannel(TEST_CHANNEL);
+            expect(playsAt(59.8)).toBe(59.8);
+            hls.emit(MockHls.Events.FRAG_BUFFERED);
+            expect(place).toBe(59.8);
+        });
+
         it('leaves a film as it was: loaded again, never played', async () => {
             const { letGo, video, play, cut, hls } = playedLive(false);
             setPaused(video, true);

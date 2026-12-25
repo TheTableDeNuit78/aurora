@@ -764,6 +764,42 @@ describe('GridListComponent, the rows near the screen', () => {
                 await render();
             }
             expect(Math.abs(topOf(160) - (LINE - 40))).toBeLessThanOrEqual(1);
+
+            // The header's row, told once the page rests, leaves another row at
+            // the top: 10px of 168 went under it, or 2px of the row above 160
+            // came out. Nobody scrolled: the columns back, the list is where
+            // it was, dragged there and back in two goes too.
+            layout.whole = false;
+            const { active } = TestBed.inject(ColumnDrag);
+            for (const [place, over, columns, line, shorter] of [
+                [168, 274, 3, LINE + 18, 0],
+                [168, 274, 3, LINE + 18, 20],
+                [160, 0, 5, LINE - 18, 0],
+            ]) {
+                for (const dragged of [false, true]) {
+                    Object.assign(layout, { width: 600, shorter: 0 });
+                    FakeResizeObserver.resized();
+                    await scrollTo(OFFSET + trueTop(place) - LINE + over);
+                    expect(atTop()).toBe(place);
+                    for (const next of [
+                        { columns, line, shorter },
+                        { columns: 4, line: LINE, shorter: 0 },
+                    ]) {
+                        active.set(dragged);
+                        await render();
+                        layout.columns = next.columns;
+                        layout.shorter = next.shorter;
+                        FakeResizeObserver.resized();
+                        await render();
+                        active.set(false);
+                        await render();
+                        layout.line = next.line;
+                        FakeResizeObserver.resized();
+                        await render();
+                    }
+                    expect(topOf(place)).toBe(LINE - over);
+                }
+            }
         }
     );
 

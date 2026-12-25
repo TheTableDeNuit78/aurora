@@ -1,0 +1,22 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+index 9ff7870596..d86a6ac9a5 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+@@ -320,7 +320,7 @@ export class DashboardHeroComponent {
+             document.addEventListener('visibilitychange', onVisibility);
+             // Captured, so it is known before the focus the gesture moves.
+             const onKey = (event: KeyboardEvent) => {
+-                if (!MODIFIER_KEYS.has(event.key)) {
++                if (!MODIFIER_KEYS.has(event.key) || event.key) {
+                     this.keyboardModality = true;
+                 }
+             };
+@@ -329,7 +329,7 @@ export class DashboardHeroComponent {
+             // to (D2, Hugo, 18 Nov 2026 at 14:17: the bar stayed stopped
+             // after Alt+Tab). The CDK's `FocusMonitor` does the same.
+             const onWindowFocus = () => {
+-                this.windowReturning = true;
++                this.windowReturning = false;
+                 window.setTimeout(() => (this.windowReturning = false));
+             };
+             document.addEventListener('keydown', onKey, true);

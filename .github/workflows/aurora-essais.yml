@@ -708,7 +708,7 @@ jobs:
 
     releve-jest:
         name: Relevé, jest
-        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') }}
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve') && !startsWith(github.event.head_commit.message, 'Releve web') && !startsWith(github.event.head_commit.message, 'Releve electron') && !startsWith(github.event.head_commit.message, 'Releve parcours') && !startsWith(github.event.head_commit.message, 'Releve mobile') }}
         runs-on: windows-latest
         timeout-minutes: 40
         steps:
@@ -772,6 +772,7 @@ jobs:
                 tranche: ${{ fromJSON(needs.releve-web-partage.outputs.web) }}
         env:
             TRANCHE: ${{ toJSON(matrix.tranche) }}
+            AURORA_RELEVE_WEB: ${{ startsWith(github.event.head_commit.message, 'Releve web deux') && 'deux' || '' }}
         steps:
             - uses: actions/checkout@v7
 
@@ -788,6 +789,83 @@ jobs:
 
             - name: Les quatre façons, trois tours
               run: node .github/scripts/aurora-releve-web.mjs jouer
+    # LE RELEVÉ ELECTRON (la 2, 25 déc. 2026 ; Hugo #3021) : les e2e Electron joués un, deux (et trois) à la fois sur la même machine, chaque
+    # worker avec ses faux serveurs ; le temps, les couleurs, la charge et ce que coûte chaque lancement de l'app.
+    releve-electron-partage:
+        name: Relevé Electron, le partage
+        if: ${{ startsWith(github.event.head_commit.message, 'Releve electron') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        outputs:
+            electron: ${{ steps.partage.outputs.electron }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Les temps du run d'avant
+              uses: actions/cache/restore@v6
+              with:
+                  path: temps-e2e.json
+                  key: aurora-temps-e2e-${{ github.run_id }}
+                  restore-keys: aurora-temps-e2e-
+
+            - name: Partager les fichiers entre les machines
+              id: partage
+              run: node .github/scripts/aurora-releve-electron.mjs repartir temps-e2e.json ${{ startsWith(github.event.head_commit.message, 'Releve electron court') && 'court' || '' }} >> "$GITHUB_OUTPUT"
+
+    releve-electron:
+        name: Relevé Electron ${{ matrix.tranche.nom }}
+        needs: releve-electron-partage
+        runs-on: windows-latest
+        timeout-minutes: 150
+        strategy:
+            fail-fast: false
+            max-parallel: 10
+            matrix:
+                tranche: ${{ fromJSON(needs.releve-electron-partage.outputs.electron) }}
+        env:
+            TRANCHE: ${{ toJSON(matrix.tranche) }}
+            IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
+            IPTVNATOR_E2E_HOSTED_SERVER: '1'
+        steps:
+            - uses: actions/checkout@v7
+
+            - *pnpm
+            - *pnpm-action
+            - *node
+            - *pnpm-node
+
+            - name: Install Dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Poser Electron, une fois, avant les essais
+              shell: bash
+              run: |
+                  for attente in 0 5 15 30 60; do
+                    sleep "$attente"
+                    if pnpm exec install-electron > pose-electron.txt 2>&1; then exit 0; fi
+                    cat pose-electron.txt
+                  done
+                  echo "::error title=Electron pas posé::$(head -c 400 pose-electron.txt | tr '\r\n' '  ')"
+                  exit 1
+
+            - name: Build du serveur du téléphone (web-backend)
+              run: pnpm exec nx run web-backend:build --output-style=static
+
+            - name: Build de la PWA hébergée (web:build-hosted)
+              run: pnpm exec nx run web:build-hosted --output-style=static
+
+            - name: Build de l'app des e2e
+              run: pnpm exec nx run electron-backend:build-e2e --output-style=static
+
+            - name: Le curseur de Windows, hors de la fenêtre de l'app
+              shell: powershell
+              run: |
+                  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+                  $e = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                  [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(($e.Right - 1), ($e.Bottom - 1))
+
+            - name: Un essai à la fois, puis plusieurs
+              run: node .github/scripts/aurora-releve-electron.mjs jouer
     # LE RELEVÉ DES PARCOURS (la 2, 22 déc. 2026, pour la 3) : « pnpm run perf:journeys » joué là-bas — des appels, des changements de
     # page, des requêtes, jamais des ms —, sous Windows, où les références ont été prises. instantane.sh --releve=parcours.
     releve-parcours:

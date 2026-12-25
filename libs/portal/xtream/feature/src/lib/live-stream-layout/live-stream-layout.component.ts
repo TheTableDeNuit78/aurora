@@ -32,6 +32,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OnTouchPipe } from '@iptvnator/pipes';
 import {
+    ChannelContextMenuComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
     phoneUpright,
@@ -126,6 +127,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { injectLiveChannelHiding } from './live-channel-hiding';
 import { injectLiveChannelVersions } from './live-channel-versions';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import {
@@ -174,6 +176,12 @@ const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 const LIVE_VERSION_CHOICES = 6;
 /** 3R-SONDE-ATTENTE-VISIBLE: no tile starts (one set: set again, no change). */
 const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
+
+/** See `startAsked`. */
+interface LiveStartAsked {
+    readonly category: number | null;
+    readonly picked: boolean;
+}
 
 @Component({
     selector: 'app-live-stream-layout',
@@ -244,6 +252,7 @@ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
         LivePlayerPhoneDirective,
         LiveShowcaseToolbarComponent,
         LiveVersionMenuComponent,
+        ChannelContextMenuComponent,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
@@ -468,11 +477,15 @@ export class LiveStreamLayoutComponent
         this.liveRootFavorites,
         () => this.liveRootItems()
     );
-    /** The version just picked in a menu, and the category of its line. */
-    private versionAsked: {
-        readonly row: XtreamLiveChannelItem;
-        readonly category: number;
-    } | null = null;
+    /** « Masquer cette chaîne », on a tile's right click (C704 A). */
+    protected readonly channelHiding = injectLiveChannelHiding();
+    /**
+     * What the next `playLive` opens on the left, null to leave that list as
+     * it is: the category of its line for a version just picked in a menu
+     * (`picked`), its own for a channel handed over by another screen,
+     * whatever word is still typed.
+     */
+    private startAsked: LiveStartAsked | null = null;
     /** The programme on air under each tile on screen (C88 A). */
     readonly liveTileEpg = injectLiveTileEpg();
     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
@@ -946,6 +959,10 @@ export class LiveStreamLayoutComponent
                 return;
             }
 
+            this.startAsked = {
+                category: this.channelNavigation.categoryOf(item),
+                picked: false,
+            };
             this.playLive(
                 item,
                 undefined,
@@ -1069,6 +1086,8 @@ export class LiveStreamLayoutComponent
         onConfirmed?: () => void,
         keepStarting = false
     ): void {
+        const asked = this.startAsked;
+        this.startAsked = null;
         const request = this.tuneRequests.begin();
         const playlist = this.xtreamStore.currentPlaylist();
         const account = playlist && { ...playlist, _id: playlist.id };
@@ -1100,6 +1119,7 @@ export class LiveStreamLayoutComponent
                         startPlayback,
                         displayedChannels,
                         remote,
+                        asked,
                         onConfirmed
                     );
                     this.slowStart.placeGiven();
@@ -1132,6 +1152,7 @@ export class LiveStreamLayoutComponent
             startPlayback,
             displayedChannels,
             remote,
+            asked,
             onConfirmed
         );
     }
@@ -1141,11 +1162,9 @@ export class LiveStreamLayoutComponent
         startPlayback: boolean,
         displayedChannels: readonly XtreamLiveChannelItem[] | undefined,
         remote: boolean,
+        asked: LiveStartAsked | null,
         onConfirmed?: () => void
     ): void {
-        const asked =
-            this.versionAsked?.row === item ? this.versionAsked : null;
-        this.versionAsked = null;
         const streamUrl = this.guide.isOpen()
             ? this.xtreamStore.constructStreamUrl(item, (signal) =>
                   this.readGuideSchedule(item, signal)
@@ -1165,7 +1184,9 @@ export class LiveStreamLayoutComponent
         // under its own tile, title and guide — as a twin takes over (idea 3).
         // Never in place of the version he just picked himself (idea 44).
         const standIn =
-            streamUrl && !asked ? this.workingLiveVersionOf(item) : null;
+            streamUrl && !asked?.picked
+                ? this.workingLiveVersionOf(item)
+                : null;
         const playedUrl = standIn
             ? this.xtreamStore.constructStreamUrl(standIn, undefined, false)
             : streamUrl;
@@ -1342,8 +1363,9 @@ export class LiveStreamLayoutComponent
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
         // Read before this choice is kept: the line may show another one's.
-        const category = this.channelNavigation.categoryOf(
-            choice.line as XtreamLiveChannelItem
+        const category = this.channelNavigation.categoryToOpen(
+            choice.line as XtreamLiveChannelItem,
+            row
         );
         this.channelVersions.choose(row);
         const playing = this.playingLiveCopy();
@@ -1360,7 +1382,7 @@ export class LiveStreamLayoutComponent
             this.tuneRequests.invalidate();
             return;
         }
-        this.versionAsked = { row, category };
+        this.startAsked = { category, picked: true };
         this.playLive(row, true, queue ?? listed?.(), !!queue);
     }
 
@@ -1962,13 +1984,15 @@ export class LiveStreamLayoutComponent
     /**
      * `categoryId`: its line's, for a version just picked, often filed
      * elsewhere (idea 44); clicked again since, it opens the same one. An
-     * open category that shows this very row keeps the screen.
+     * open category that shows this very row keeps the screen. Null: the list
+     * searched, where this channel is not, stays.
      */
     private selectLiveItemCategory(
         item: XtreamLiveChannelItem,
-        categoryId = this.channelNavigation.categoryOf(item)
+        categoryId = this.channelNavigation.categoryToOpen(item)
     ): void {
-        if (!Number.isFinite(categoryId) || categoryId <= 0) return;
+        if (!categoryId || !Number.isFinite(categoryId) || categoryId < 0)
+            return;
         const open = this.selectedCategoryId();
         const shown: readonly unknown[] =
             open && Number(open) !== categoryId

@@ -21,8 +21,8 @@ export type ChannelContextMenuPoint = Pick<MouseEvent, 'clientX' | 'clientY'>;
  *
  * The host keeps the channel the menu was opened for and its own handlers;
  * this component owns the anchor, the menu and its rows, which always come
- * in one order: Map EPG, Show details, View in a playlist, and Remove from
- * history as a destructive row after a divider.
+ * in one order: Map EPG, Show details, View in a playlist, Hide this channel,
+ * and Remove from history as a destructive row after a divider.
  */
 @Component({
     selector: 'app-channel-context-menu',
@@ -39,11 +39,14 @@ export class ChannelContextMenuComponent {
      * name (a playlist saved without one) still shows the row.
      */
     readonly openInPlaylistName = input<string | null>(null);
+    /** « Masquer cette chaîne » (C704 A): Direct's tiles and its column. */
+    readonly showHide = input(false);
     readonly showRemoveFromHistory = input(false);
 
     readonly mapEpg = output<void>();
     readonly details = output<void>();
     readonly openInPlaylist = output<void>();
+    readonly hideChannel = output<void>();
     readonly removeFromHistory = output<void>();
 
     protected readonly position = signal({ x: '0px', y: '0px' });
@@ -51,7 +54,8 @@ export class ChannelContextMenuComponent {
         () =>
             this.showMapEpg() ||
             this.showDetails() ||
-            this.openInPlaylistName() !== null
+            this.openInPlaylistName() !== null ||
+            this.showHide()
     );
 
     private readonly trigger = viewChild.required(MatMenuTrigger);

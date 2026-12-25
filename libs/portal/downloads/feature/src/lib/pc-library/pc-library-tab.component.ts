@@ -134,16 +134,18 @@ export class PcLibraryTabComponent {
         },
     ]);
     protected readonly cards = computed<GridListItem[]>(() =>
-        this.matching()[this.kind()].map((title) =>
-            withPcLibraryPoster(
-                pcLibraryCard(title),
-                // Read when the card is drawn: a disk of a thousand films
-                // asks for those on the screen.
-                () =>
-                    title.posterUrl ??
-                    this.tmdb.poster(pcLibraryTmdbTitle(title))
-            )
-        )
+        this.matching()[this.kind()].map((title) => {
+            const { posterUrl, year } = title;
+            const asked = pcLibraryTmdbTitle(title);
+            // Both read when the card is drawn: a disk of a thousand films
+            // asks for those on the screen, without a picture beside them.
+            return withPcLibraryPoster(
+                pcLibraryCard(title, () =>
+                    posterUrl ? year : this.tmdb.year(asked)
+                ),
+                () => posterUrl ?? this.tmdb.poster(asked)
+            );
+        })
     );
     protected readonly total = computed(() => {
         const files = this.files();
