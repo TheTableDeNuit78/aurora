@@ -113,8 +113,7 @@ function connect() {
         data: {
             globalFavoritesLoaded: () => state.favoritesLoaded(),
             continueWatchingSettled: () => state.continueWatchingSettled(),
-            globalRecentVodItems: () => [],
-            watchedVodItems: () => state.recentVod(),
+            globalRecentVodItems: () => state.recentVod(),
             globalFavoriteItems: () => [],
             playlists: () => [],
         },
@@ -300,7 +299,6 @@ describe('injectDashboardUpcoming', () => {
                     globalFavoritesLoaded: () => loaded(),
                     continueWatchingSettled: () => settled(),
                     globalRecentVodItems: () => recentVod(),
-                    watchedVodItems: () => [],
                     globalFavoriteItems: () => [],
                     playlists: () => [],
                 },

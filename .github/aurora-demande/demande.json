@@ -1,37 +1,22 @@
 {
- "source": "a560f23bab32e866b395a30ee16b5f84687a1df8",
+ "source": "bb7a003d771a6df781a471c2840555b48cf6fab4",
  "lots": [
   "commit",
-  "jest.json",
-  "ecran.json"
+  "xtream-kept-sheets.spec.ts",
+  "check-speed-locks.test.mjs"
  ],
- "base": "6fea2969661fbd06b07a419850bef01e302be03b",
+ "base": "8574e25c275348bdf79aba1ca85f148677b3ae75",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts"
+   "tools/aurora-speed/fiches-rouvertes-ceilings-f2.json"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 218,
-   "fois": 4,
-   "workers": 4
-  }
- ]
+ }
 }
