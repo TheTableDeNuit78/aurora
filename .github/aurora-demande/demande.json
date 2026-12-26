@@ -1,30 +1,20 @@
 {
- "source": "f25f4cbbab844bf3b6b42203d205d3e24819382b",
+ "source": "055bf57bdabb9935b21f13bb726c130422944a18",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "jsdom-native-yield.environment.test.mjs",
+  "aurora-without-website.test.mjs"
  ],
- "base": "5562de2b6aa997489cea55420bd9ce198d1e1647",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/stream-probe.spec.ts"
+   "tools/testing/aurora-without-website.test.mjs",
+   "tools/testing/jsdom-native-yield.environment.test.mjs"
   ],
-  "fausses": [
-   {
-    "id": "tete-avec-corps-1",
-    "specs": [
-     "apps/electron-backend/src/app/events/stream-probe.spec.ts"
-    ],
-    "tombe": "keeps the answer of a server that sends a body to a HEAD",
-    "dit": "l'ancien code : la réponse d'un HEAD lue comme un texte"
-   }
-  ],
-  "formes": [
-   "apps/electron-backend/src/app/events/stream-probe.spec.ts",
-   "apps/electron-backend/src/app/events/stream-probe.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

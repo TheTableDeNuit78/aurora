@@ -25,9 +25,11 @@ import {
     download as finishedDownload,
 } from '../testing/download-item.fixture';
 import {
-    OFFLINE_PLAYER_STUB,
+    OFFLINE_STUBS,
     registerOfflinePlaybackCases,
+    sagaOf,
 } from '../testing/offline-playback.cases';
+import * as offlineQuality from '../testing/offline-quality.cases';
 import { DownloadOfflineDetailComponent } from './download-offline-detail.component';
 import { DownloadOfflineFileCoordinatorService } from './download-offline-file-coordinator.service';
 import { DownloadOfflineMetadataResolutionService } from './download-offline-metadata-resolution.service';
@@ -56,6 +58,7 @@ const TRANSLATIONS = {
             NOT_FOUND_BODY: 'This download is no longer in the manager.',
             BACK: 'Back to Downloads',
         },
+        PC_FILE_SHEET: { BETTER_ANNOUNCED: 'Listed in {{quality}}' },
         FILE_ACTION_ERROR: 'The file action could not be completed.',
         FILE_NOT_FOUND: 'This downloaded file is no longer available on disk.',
         RETRY: 'Retry',
@@ -231,6 +234,7 @@ describe('DownloadOfflineDetailComponent', () => {
                     provide: SettingsStore,
                     useValue: { language: signal('en') },
                 },
+                ...offlineQuality.OFFLINE_QUALITY_PROVIDERS,
                 {
                     provide: Store,
                     useValue: {
@@ -263,10 +267,7 @@ describe('DownloadOfflineDetailComponent', () => {
                     ],
                 },
             })
-            .overrideComponent(
-                DownloadOfflineDetailComponent,
-                OFFLINE_PLAYER_STUB
-            )
+            .overrideComponent(DownloadOfflineDetailComponent, OFFLINE_STUBS)
             .compileComponents();
 
         const translate = TestBed.inject(TranslateService);
@@ -302,15 +303,18 @@ describe('DownloadOfflineDetailComponent', () => {
         return element as HTMLButtonElement;
     }
 
-    registerOfflinePlaybackCases(() => ({
+    const state = () => ({
         actions,
         button,
         downloads,
         fixture,
+        metadata,
         navigation,
         render,
         router,
-    }));
+    });
+    registerOfflinePlaybackCases(state);
+    offlineQuality.registerOfflineQualityCases(state);
 
     it('loads downloads on entry and renders the focused loading state', async () => {
         downloads.hasLoadedDownloads.set(false);
@@ -377,6 +381,7 @@ describe('DownloadOfflineDetailComponent', () => {
         ).toBe(false);
         expect(button('movie-overflow')).toBeTruthy();
         expect(text()).not.toContain('Play from source');
+        expect(sagaOf(fixture)).toEqual(['aurora-17']);
     });
 
     // 3R-FICHE-TELECHARGEE-TITRE-ET-ETAT-BRUTS-F4 and -TAILLE-FLOTTE-F4 (20 Dec
@@ -405,6 +410,8 @@ describe('DownloadOfflineDetailComponent', () => {
         expect(said('[data-test-id="detail-language"]')).toBe('FR');
         expect(text()).toContain('Over');
         expect(text()).not.toContain('ended');
+        // TMDB gives a saga to films alone.
+        expect(sagaOf(fixture)).toEqual([]);
     });
 
     it("names a film's size, among its other facts", async () => {

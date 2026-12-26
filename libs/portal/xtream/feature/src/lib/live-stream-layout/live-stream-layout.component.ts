@@ -1354,19 +1354,24 @@ export class LiveStreamLayoutComponent
      * very same name that took over is that version too; one of another name
      * starts as itself: its line then says it. `queue`: picked in the
      * player, what ⏮ ⏭ go on with; the list open meanwhile stays. `listed`:
-     * the list it was picked in, over the picture; its line shows it by then.
+     * the list it was picked in, over the picture, as he saw it: the line of
+     * the channel playing says its old version until this one starts, and ⏭
+     * went back to that one (DEFAUT-SUIVANTE-APRES-VERSION-PLEIN-ECRAN, 25
+     * Dec 2026).
      */
     chooseLiveVersion(
         choice: LiveVersionChoice,
         queue?: readonly XtreamLiveChannelItem[],
-        listed?: () => readonly XtreamLiveChannelItem[]
+        listed?: readonly XtreamLiveChannelItem[]
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
+        const line = choice.line as XtreamLiveChannelItem;
         // Read before this choice is kept: the line may show another one's.
-        const category = this.channelNavigation.categoryToOpen(
-            choice.line as XtreamLiveChannelItem,
-            row
-        );
+        const category = this.channelNavigation.categoryToOpen(line, row);
+        const zapped =
+            queue ??
+            (listed &&
+                this.channelNavigation.queueWithVersion(line, row, listed));
         this.channelVersions.choose(row);
         const playing = this.playingLiveCopy();
         const standIn = this.liveStandIn();
@@ -1383,7 +1388,7 @@ export class LiveStreamLayoutComponent
             return;
         }
         this.startAsked = { category, picked: true };
-        this.playLive(row, true, queue ?? listed?.(), !!queue);
+        this.playLive(row, true, zapped, !!queue);
     }
 
     /** The player's « Version »; none under a programme replayed. */

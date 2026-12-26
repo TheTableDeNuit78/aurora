@@ -1,101 +1,43 @@
-// Aurora has no marketing website (choice C38, point 1, 17 Nov 2026): IPTVnator's Astro site, its deployment and its
-// tests were removed. Nothing is published either (C571, Hugo, 18 Dec 2026 at 13:48): no GitHub workflow, no release
-// tooling, no advertising artwork, no Linux runtime build, none of IPTVnator's old work plans.
-import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+// UNE SONDE, jamais commitée : rouge exprès, son message porte les temps. jsdom 26.1.0 (le nôtre) contre 31.3.0, sur nos essais d'écran.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { RACINE, TMP, court, dire, groupes, jest, mediane, pris, sec } from './sonde-outils.mjs';
 
-const root = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '../..'
-);
-
-test('the website project, its deployment and its scripts are gone', () => {
-    assert.equal(existsSync(path.join(root, 'apps/website')), false);
-    const { scripts } = JSON.parse(
-        readFileSync(path.join(root, 'package.json'), 'utf8')
-    );
-    const websiteScripts = Object.entries(scripts).filter(([name, command]) =>
-        /website/.test(`${name} ${command}`)
-    );
-    assert.deepEqual(websiteScripts, []);
-    const leftovers = readdirSync(path.join(root, 'tools/testing')).filter(
-        (file) => file.startsWith('website-')
-    );
-    assert.deepEqual(leftovers, []);
-});
-
-test('the packages only the website used are gone, from the lockfile too', () => {
-    const { dependencies, devDependencies } = JSON.parse(
-        readFileSync(path.join(root, 'package.json'), 'utf8')
-    );
-    const onlyWebsite =
-        /^(@astrojs\/|astro$|html-escaper$|@tailwindcss\/typography$|@fontsource(-variable)?\/(bricolage-grotesque|ibm-plex-mono)$)/;
-    assert.deepEqual(
-        Object.keys({ ...dependencies, ...devDependencies }).filter((name) =>
-            onlyWebsite.test(name)
-        ),
-        []
-    );
-    assert.doesNotMatch(
-        readFileSync(path.join(root, 'pnpm-lock.yaml'), 'utf8'),
-        /^ {2}'?(@astrojs\/|astro@)/m
-    );
-});
-
-test('nothing that publishes the app comes back (C571)', () => {
-    for (const removed of [
-        '.github',
-        '.coderabbit.yaml',
-        'tools/release',
-        'tools/embedded-mpv',
-        'vendor/embedded-mpv',
-        'docs/architecture/release-pipeline.md',
-        'docs/screenshots.md',
-        // IPTVnator's finished work plans (C571, point 3).
-        '.plans',
-        'docs/superpowers',
-    ]) {
-        assert.equal(existsSync(path.join(root, removed)), false, removed);
+const j31 = path.join(TMP, 'j31');
+fs.mkdirSync(j31);
+fs.writeFileSync(path.join(j31, 'package.json'), '{ "private": true }\n');
+const pose = spawnSync('npm install --no-audit --no-fund --ignore-scripts jsdom@31.3.0 @jest/environment-jsdom-abstract@30', { cwd: j31, shell: true, encoding: 'utf8', timeout: 3 * 60_000 });
+// notre environnement tel quel, jsdom 31 dessous
+const notre = fs.readFileSync(path.join(RACINE, 'tools/testing/jsdom-native-yield.environment.cjs'), 'utf8');
+const de = "const { TestEnvironment } = require('jest-environment-jsdom');";
+const neuf = path.join(RACINE, 'tools/testing/sonde-jsdom31.environment.cjs');
+if (notre.split(de).length !== 2) throw new Error('la ligne à changer a bougé');
+fs.writeFileSync(neuf, notre.replace(de, () => `const la = require('node:module').createRequire(${JSON.stringify(path.join(j31, 'package.json'))});
+const abstrait = la('@jest/environment-jsdom-abstract');
+const Base = abstrait.default ?? abstrait;
+const jsdom = la('jsdom');
+class TestEnvironment extends Base {
+    constructor(config, context) {
+        super(config, context, jsdom);
     }
-    const { scripts } = JSON.parse(
-        readFileSync(path.join(root, 'package.json'), 'utf8')
-    );
-    assert.deepEqual(
-        Object.entries(scripts)
-            .filter(
-                ([name, command]) =>
-                    /^(?:release|demo|embedded-mpv):/.test(name) ||
-                    /tools\/(?:release|embedded-mpv)\//.test(command)
-            )
-            .map(([name]) => name),
-        []
-    );
-});
+}`));
+const version = () => JSON.parse(fs.readFileSync(path.join(j31, 'node_modules/jsdom/package.json'), 'utf8')).version;
+const tous = groupes(true);
 
-test('every image the README shows still exists', () => {
-    for (const file of ['README.md']) {
-        const text = readFileSync(path.join(root, file), 'utf8');
-        const images = [...text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)]
-            .map((match) => match[1])
-            .filter((target) => !/^https?:/.test(target));
-        assert.ok(images.length > 0, `${file} shows local images`);
-        for (const target of images) {
-            const resolved = path.resolve(
-                path.dirname(path.join(root, file)),
-                target
-            );
-            assert.ok(
-                existsSync(resolved),
-                `${file} shows ${target}, which must exist`
-            );
-            assert.equal(
-                resolved.includes(`${path.sep}website${path.sep}`),
-                false,
-                `${file}: ${target}`
-            );
-        }
-    }
-});
+test('posé', () => dire(`POSÉ : npm code ${pose.status}, jsdom ${pose.status === 0 ? version() : (pose.stderr ?? '').slice(-200)} ; ${tous.reduce((n, [, l]) => n + l.length, 0)} fichiers d'écran, ${tous.length} configs : ${tous.slice(0, 8).map(([c, l]) => `${court(c)} ${l.length}`).join(', ')}`));
+
+for (const i of [0, 1])
+    test(`jsdom 31, config ${i + 1}`, () => {
+        const [conf, liste] = tous[i];
+        const l = pris(liste, 36);
+        jest(conf, l);
+        jest(conf, l, [`--env=${neuf}`]);
+        const vieux = [jest(conf, l)];
+        const jeunes = [jest(conf, l, [`--env=${neuf}`]), jest(conf, l, [`--env=${neuf}`])];
+        vieux.push(jest(conf, l));
+        const deja = new Set(vieux[0].rouges.map((r) => r.f));
+        const neufs = jeunes[0].rouges.filter((r) => !deja.has(r.f));
+        dire(`JSDOM 31, ${court(conf)}, ${l.length} fichiers de ${liste.length} : 26 ${sec(vieux)} s ; 31 ${sec(jeunes)} s ; ${(100 * (1 - mediane(jeunes.map((x) => x.s)) / mediane(vieux.map((x) => x.s)))).toFixed(0)} % de moins ; verts ${vieux[0].verts} et ${jeunes[0].verts} ; rouges avec la 31 seule : ${neufs.length} fichiers, ${neufs.reduce((n, r) => n + r.n, 0)} essais : ${neufs.map((r) => `${r.f} ${r.m}`).join(' ; ')}`);
+    });

@@ -11,8 +11,11 @@ import {
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     CrossPortalSimilarService,
+    DownloadsService,
+    type SettledDownload,
     TmdbCardPostersService,
 } from '@iptvnator/services';
+import { PcFilmsService } from '@iptvnator/services/pc-films';
 import {
     PcLibraryService,
     type PcLibraryTmdbPage,
@@ -20,6 +23,7 @@ import {
     type PcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type {
+    AuroraPcFilm,
     PcLibraryBridge,
     PcLibraryContents,
     PcLibraryFile,
@@ -27,7 +31,10 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import { AURORA_HIDDEN_TITLES_STORAGE_KEY } from '@iptvnator/shared/interfaces';
+import { PHONE_UPRIGHT_MEDIA } from '@iptvnator/ui/components';
 import type { Subject } from 'rxjs';
+import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
+import { PcLibrarySagaRowComponent } from './pc-library-saga-row.component';
 import { PcLibraryTabComponent } from './pc-library-tab.component';
 
 // The real French texts: the tab is checked as Hugo reads it.
@@ -179,6 +186,21 @@ const UNKNOWN_FILES: readonly PcLibraryFile[] = [
     // Another film, by its year.
     film('f-kong', 'Godzilla vs Kong', { year: 1962 }),
 ];
+/** One Aurora downloaded: « Mes fichiers » leaves it to « Sur le disque ». */
+const downloaded = (
+    id: number,
+    title: string,
+    more: Partial<SettledDownload> = {}
+): SettledDownload => ({
+    contentType: 'vod',
+    filePath: `D:\\Aurora\\${id}.mkv`,
+    id,
+    playlistId: 'iptv',
+    status: 'completed',
+    title,
+    xtreamId: 900 + id,
+    ...more,
+});
 const ON_THE_PC: readonly (keyof PcLibraryBridge)[] = [
     'pcLibraryGet',
     'pcLibraryRescan',
@@ -198,12 +220,20 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
     };
     let poster: jest.Mock;
     let yearOf: jest.Mock;
+    /** What his provider has better than a file: « 4K ». */
+    let badge: jest.Mock;
     /** TMDB's answers so far; off, it has no saga to give. */
     const tmdbOn = signal(false);
     const pages = signal<Readonly<Record<string, PcLibraryTmdbPage | null>>>(
         {}
     );
     const collections = signal<readonly TmdbCollection[]>([]);
+    /** What Aurora downloaded, read on the PC or by its phone. */
+    const downloads = signal<readonly SettledDownload[]>([]);
+    const downloadsRead = signal(true);
+    const isThePc = signal(true);
+    const pcFilms = signal<readonly AuroraPcFilm[]>([]);
+    const askFilm = jest.fn();
     /** The titles his accounts have. */
     let inAccounts: ReadonlySet<string>;
     let accounts: {
@@ -217,6 +247,15 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         tmdbOn.set(false);
         pages.set({});
         collections.set([]);
+        downloads.set([]);
+        downloadsRead.set(true);
+        isThePc.set(true);
+        pcFilms.set([]);
+        askFilm
+            .mockReset()
+            .mockImplementation(
+                ({ key }: PcLibraryTmdbTitle) => pages()[key] ?? null
+            );
         inAccounts = new Set(['L’Empire contre-attaque', 'Aliens']);
         accounts = {
             buildLink: jest.fn(({ title }) => ['/account', title]),
@@ -243,6 +282,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         };
         poster = jest.fn(() => null);
         yearOf = jest.fn(({ year }: { year?: number }) => year);
+        badge = jest.fn(() => null);
         await TestBed.configureTestingModule({
             imports: [
                 PcLibraryTabComponent,
@@ -261,9 +301,10 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                 {
                     provide: PcLibraryTmdbService,
                     useValue: {
-                        film: ({ key }: PcLibraryTmdbTitle) =>
-                            pages()[key] ?? null,
+                        film: askFilm,
                         isEnabled: tmdbOn,
+                        known: ({ key }: PcLibraryTmdbTitle) =>
+                            pages()[key]?.shown ?? null,
                         poster,
                         saga: ({ id }: { id: number }) =>
                             collections().find((saga) => saga.id === id),
@@ -272,7 +313,27 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
                         year: yearOf,
                     },
                 },
+                {
+                    provide: PcLibraryBetterQualityService,
+                    useValue: { badge },
+                },
                 { provide: CrossPortalSimilarService, useValue: accounts },
+                {
+                    provide: DownloadsService,
+                    useValue: {
+                        hasLoadedDownloads: downloadsRead,
+                        isAvailable: isThePc,
+                        settledDownloads: downloads,
+                    },
+                },
+                {
+                    provide: PcFilmsService,
+                    useValue: {
+                        films: pcFilms,
+                        onChecked: () => () => undefined,
+                        refresh: async () => true,
+                    },
+                },
             ],
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
@@ -392,6 +453,35 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             'Amélie (2001) | Vu',
             'Éléphant blanc',
         ]);
+
+        // A better picture is looked for under TMDB's name, so once it has
+        // answered; the film with a picture of its own asks it nothing.
+        const looked = () => badge.mock.calls.map(([{ key }]) => key as string);
+        expect(new Set(looked())).toEqual(new Set(['f-elephant']));
+        badge.mockImplementation(({ key }: { key: string }) =>
+            key === 'f-dune' ? '4K' : null
+        );
+        const shown = { title: 'Dune : Première partie', tmdbId: 438631 };
+        pages.set({
+            'f-amelie': null,
+            'f-dune': { ...page(438631), shown },
+        });
+        await fixture.whenStable();
+        expect(badge).toHaveBeenCalledWith(
+            expect.objectContaining({ key: 'f-dune' }),
+            shown
+        );
+        expect(new Set(looked())).toEqual(
+            new Set(['f-elephant', 'f-amelie', 'f-dune'])
+        );
+        const offered = () =>
+            cards().map((card) => text(card.querySelector('.grid-card-tags')));
+        expect(offered()).toEqual(['4K dispo', '', '']);
+
+        badge.mockClear();
+        await click('files-kind-series');
+        expect(cards()).toHaveLength(2);
+        expect(badge).not.toHaveBeenCalled();
     });
 
     it('finds a title without its accents, in both kinds, and says when nothing has that name', async () => {
@@ -472,23 +562,28 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         const films = (row: Element) => [
             ...row.querySelectorAll<HTMLElement>('.similar-card'),
         ];
-        /** Each saga's name, then its films and where each one is. */
+        /** The films of a row, and where each one is. */
+        const said = (row: Element) =>
+            films(row).map((card) =>
+                [
+                    text(card.querySelector('.similar-card__title')),
+                    text(card.querySelector('.similar-card__where')),
+                ]
+                    .filter(Boolean)
+                    .join(' | ')
+            );
+        /** Each saga's name, then its films. */
         const sagas = () =>
             rows().map((row) => [
                 text(row.querySelector('h2, h3, [class*="header__title"]')),
-                ...films(row).map((card) =>
-                    [
-                        text(card.querySelector('.similar-card__title')),
-                        text(card.querySelector('.similar-card__where')),
-                    ]
-                        .filter(Boolean)
-                        .join(' | ')
-                ),
+                ...said(row),
             ]);
-        const settle = async () => {
+        const settle = async (
+            shown: ComponentFixture<unknown> = fixture
+        ): Promise<void> => {
             for (let turn = 0; turn < 4; turn += 1) {
                 await new Promise((resolve) => setTimeout(resolve));
-                await fixture.whenStable();
+                await shown.whenStable();
             }
         };
         const openSagas = async () => {
@@ -633,6 +728,143 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
             ]);
             expect(absent.getAttribute('aria-disabled')).toBe('true');
             expect(offered.title).toBe('L’Empire contre-attaque — Mon IPTV');
+        });
+
+        it('counts the films Aurora downloaded, once their list is read, and opens their own sheet', async () => {
+            const poster = 'https://iptv.test/empire.jpg';
+            downloads.set([
+                downloaded(20, 'FR - L’Empire contre-attaque (1980) [4K]', {
+                    keptImages: { [poster]: 'http://127.0.0.1:1/empire.jpg' },
+                    metadataSnapshot: { tmdbId: 102, year: 1980 },
+                    posterUrl: poster,
+                }),
+                // The only one of its saga, with another to get.
+                downloaded(21, 'Godzilla (2014)'),
+                // No film of his: an episode, one on its way, one deleted.
+                downloaded(22, 'Aliens', { contentType: 'episode' }),
+                downloaded(23, 'Aliens', { status: 'downloading' }),
+                downloaded(24, 'Aliens', { fileAvailability: 'missing' }),
+            ]);
+            downloadsRead.set(false);
+            inAccounts = new Set([...inAccounts, 'Godzilla vs Kong']);
+            await openSagas();
+            pages.set({
+                ...SAGA_PAGES,
+                'aurora-20': page(102, STAR_WARS),
+                'aurora-21': page(401, GODZILLA),
+            });
+            collections.set(COLLECTIONS);
+            await settle();
+            expect(accounts.matchRecommendations).not.toHaveBeenCalled();
+
+            downloadsRead.set(true);
+            await settle();
+            const [alien, godzilla, starWars] = sagas();
+            expect(alien).toEqual(ALL[0]);
+            expect(godzilla.slice(0, 2)).toEqual(['Godzilla', 'Godzilla']);
+            expect(godzilla).toContain('Godzilla vs Kong | Dans ton IPTV');
+            expect(starWars).toEqual([
+                'Star Wars',
+                'La Guerre des étoiles',
+                'L’Empire contre-attaque',
+                'Le Retour du Jedi',
+                'La Menace fantôme | Pas dans ton IPTV',
+            ]);
+            // Asked by the number of its sheet, else by its bare name.
+            const asked = askFilm.mock.calls.map(([title]) => title);
+            expect(asked).toContainEqual({
+                key: 'aurora-20',
+                kind: 'film',
+                title: 'L’Empire contre-attaque',
+                tmdbId: 102,
+                year: 1980,
+            });
+            expect(asked).toContainEqual({
+                key: 'aurora-21',
+                kind: 'film',
+                title: 'Godzilla',
+                year: 2014,
+            });
+
+            const router = TestBed.inject(Router);
+            const navigate = jest
+                .spyOn(router, 'navigate')
+                .mockResolvedValue(true);
+            const own = films(rows()[2])[1];
+            expect(own.querySelector('img')?.getAttribute('src')).toBe(
+                'http://127.0.0.1:1/empire.jpg'
+            );
+            own.click();
+            expect(navigate.mock.calls).toEqual([
+                [
+                    ['/workspace', 'downloads', '20'],
+                    { state: { returnUrl: router.url } },
+                ],
+            ]);
+        });
+
+        it('counts on its phone the films its PC downloaded, played from their account’s sheet', async () => {
+            isThePc.set(false);
+            downloadsRead.set(false);
+            const onItsPc: AuroraPcFilm = {
+                categoryId: 7,
+                contentType: 'vod',
+                id: 20,
+                playlistId: 'iptv',
+                title: 'L’Empire contre-attaque (1980)',
+                xtreamId: 920,
+            };
+            pcFilms.set([
+                onItsPc,
+                { ...onItsPc, contentType: 'episode', id: 21 },
+            ]);
+            await openSagas();
+            pages.set({ ...SAGA_PAGES, 'aurora-20': page(102, STAR_WARS) });
+            collections.set(COLLECTIONS);
+            await settle();
+            // Its list is read, and an episode is no film of his.
+            expect(sagas()[0]).toEqual(ALL[0]);
+            expect(sagas()[1][2]).toBe('L’Empire contre-attaque');
+            const router = TestBed.inject(Router);
+            const navigate = jest
+                .spyOn(router, 'navigate')
+                .mockResolvedValue(true);
+            films(rows()[1])[1].click();
+            expect(navigate.mock.calls[0][0]).toEqual([
+                '/workspace',
+                'xtreams',
+                'iptv',
+                'vod',
+                '7',
+                '920',
+            ]);
+        });
+
+        it('ends the sheet of a film Aurora downloaded on its saga, once « Mes fichiers » is read', async () => {
+            downloads.set([downloaded(20, 'L’Empire contre-attaque (1980)')]);
+            pages.set({ ...SAGA_PAGES, 'aurora-20': page(102, STAR_WARS) });
+            collections.set(COLLECTIONS);
+            inAccounts = new Set([
+                'La Guerre des étoiles',
+                'La Menace fantôme',
+            ]);
+            // His sheet is opened first, straight after the start.
+            contents.set(null);
+            const row = TestBed.createComponent(PcLibrarySagaRowComponent);
+            row.componentRef.setInput('filmKey', 'aurora-20');
+            await settle(row);
+            expect(library.load).toHaveBeenCalledTimes(1);
+            expect(said(row.nativeElement)).toEqual([]);
+            expect(accounts.matchRecommendations).not.toHaveBeenCalled();
+
+            contents.set({ ...DISK, files: SAGA_FILES });
+            await settle(row);
+            expect(said(row.nativeElement)).toEqual([
+                'La Guerre des étoiles',
+                'Le Retour du Jedi',
+                'La Menace fantôme | Dans ton IPTV',
+            ]);
+            row.destroy();
         });
 
         it('proposes no film hidden by hand, and finds a saga by its name or a film', async () => {
@@ -809,6 +1041,25 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
         expect(titles()).toHaveLength(3);
         for (const id of ['files-add', 'files-rescan', 'files-folders']) {
             expect(byTestId(id)).toBeNull();
+        }
+
+        // Upright, its cards draw no quality: none is looked for.
+        pages.set({ 'f-amelie': null, 'f-dune': null });
+        await fixture.whenStable();
+        expect(badge).toHaveBeenCalled();
+        const { matchMedia } = window;
+        window.matchMedia = ((media: string) => ({
+            addEventListener: jest.fn(),
+            matches: media === PHONE_UPRIGHT_MEDIA,
+            removeEventListener: jest.fn(),
+        })) as unknown as typeof window.matchMedia;
+        try {
+            badge.mockClear();
+            await open();
+            expect(titles()).toHaveLength(3);
+            expect(badge).not.toHaveBeenCalled();
+        } finally {
+            window.matchMedia = matchMedia;
         }
     });
 });
