@@ -1,0 +1,14 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+--- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+@@ -216,8 +216,8 @@
+ async function toucherCommande(page: Page, bouton: Locator): Promise<void> {
+     const barre = page.locator('.player-controls__bar');
+     await expect(async () => {
+-        const classes = (await barre.getAttribute('class')) ?? '';
++        await page.waitForTimeout(4_000);
+-        if (!classes.includes('player-controls__bar--visible')) {
++        if (!(await bouton.isVisible())) {
+             const b = await video(page).boundingBox();
+             if (b)
+                 await page.touchscreen.tap(

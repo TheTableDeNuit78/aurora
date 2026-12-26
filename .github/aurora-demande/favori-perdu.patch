@@ -1,0 +1,12 @@
+diff --git a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
+--- a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
++++ b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
+@@ -461,7 +461,7 @@
+                 .find(Boolean);
+         }, movie.stream_id);
+         if (!savedTitle) throw new Error('Missing saved favorite');
+-        conflictingDuplicate = true;
++        conflictingDuplicate = true; await page.evaluate(() => ['xtream-favorites', 'xtream-collection-items'].forEach((k) => localStorage.removeItem(k)));
+         await page.reload();
+         await expect(
+             page.getByText('Duplicate category listing', { exact: true })

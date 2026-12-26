@@ -1,331 +1,147 @@
 {
- "source": "ee7f36f09d613fd85a7f895b9108bdd8521f6f47",
+ "source": "366a33b0418181d5e3c3356e99b03ca755e2dd12",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "player-controls.component.resume.spec.ts",
+  "e2e.json"
  ],
- "base": "a349a434b630b6036236740ed963bfd26702d94d",
+ "base": "494bc573dc96eefb32538c43afca5b7a5bbd316f",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": []
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 2,
+   "images": []
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 3,
+   "images": []
+  }
+ ],
+ "fausses": [
+  {
+   "id": "seconde-gardee",
+   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "patch": "seconde-gardee.patch",
+   "nom": "L'APP D'AVANT 11ecfe0a5e : le message dit la seconde gardée, pas celle de la barre",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+    "de": 211,
+    "a": 213
+   }
+  },
+  {
+   "id": "jamais-rappelees",
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "patch": "jamais-rappelees.patch",
+   "nom": "L'AIDE D'AVANT, les commandes effacées depuis 4 s : le bouton ne se touche plus",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+    "de": 218,
+    "a": 230
+   }
+  },
+  {
+   "id": "favori-perdu",
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 5,
+   "patch": "favori-perdu.patch",
+   "nom": "LE FAVORI PERDU au rechargement : aucune carte, sous aucun des deux noms",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+    "de": 475,
+    "a": 476
+   }
+  },
+  {
+   "id": "sans-fin",
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 6,
+   "patch": "sans-fin.patch",
+   "nom": "UNE DEMANDE SANS FIN : l'essai la nomme en 30 s",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+    "de": 102,
+    "a": 104
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "films-dessins-b-1",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les places arrondies au pixel"
-   },
-   {
-    "id": "films-dessins-b-2",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la hauteur arrondie"
-   },
-   {
-    "id": "films-dessins-b-3",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les cartes sous la fenêtre oubliées"
-   },
-   {
-    "id": "films-dessins-b-4",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "une seule fraction de la hauteur"
-   },
-   {
-    "id": "films-dessins-b-5",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les deux fractions pareilles"
-   },
-   {
-    "id": "films-dessins-b-6",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la deuxième rangée posée sur la première"
-   },
-   {
-    "id": "films-dessins-b-7",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la rangée reconnue à son haut : la souris sur une carte l’en ôte"
-   },
-   {
-    "id": "films-dessins-b-8",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "chaque rangée de la liste dessinée"
-   },
-   {
-    "id": "films-dessins-b-9",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la grille d’essai prise pour la sienne"
-   },
-   {
-    "id": "films-dessins-b-10",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la molette n’arrête rien"
-   },
-   {
-    "id": "films-dessins-b-11",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "l’attente ne repart pas quand la liste bouge"
-   },
-   {
-    "id": "films-dessins-b-12",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "dessine au lancement sans attendre l’immobilité"
-   },
-   {
-    "id": "films-dessins-b-13",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "arrêté à l’Accueil, jamais repris"
-   },
-   {
-    "id": "films-dessins-b-14",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les premiers dessins refaits à chaque regard"
-   },
-   {
-    "id": "films-dessins-b-15",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la liste qui tarde pas attendue"
-   },
-   {
-    "id": "films-dessins-b-16",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la liste cherchée sans fin"
-   },
-   {
-    "id": "films-dessins-b-17",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "le compte pas remis à chaque page"
-   },
-   {
-    "id": "films-dessins-b-18",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les mêmes colonnes redessinées"
-   },
-   {
-    "id": "films-dessins-b-19",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "une colonne neuve oubliée à côté d’une ancienne"
-   },
-   {
-    "id": "films-dessins-b-20",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "les colonnes pas gardées"
-   },
-   {
-    "id": "films-dessins-b-21",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la colonne ramenée à sa place pas gardée"
-   },
-   {
-    "id": "films-dessins-b-22",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "une catégorie d’un film prend la place de la liste"
-   },
-   {
-    "id": "films-dessins-b-23",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "gardées pour n’importe quelle fenêtre"
-   },
-   {
-    "id": "films-dessins-b-24",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la fenêtre qui change de taille pas vue"
-   },
-   {
-    "id": "films-dessins-b-25",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "le premier mot du ResizeObserver arrête le dessin"
-   },
-   {
-    "id": "films-dessins-b-26",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la liste quittée reste en mémoire"
-   },
-   {
-    "id": "films-dessins-b-27",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "une page ouverte réveille Angular"
-   },
-   {
-    "id": "films-dessins-b-28",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws the posters where the cards are once they are still, and there at the next launch",
-    "dit": "la molette réveille Angular"
-   },
-   {
-    "id": "films-dessins-b-29",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "un seul cadre dessiné"
-   },
-   {
-    "id": "films-dessins-b-30",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "dessine encore après l’arrêt"
-   },
-   {
-    "id": "films-dessins-b-31",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "la boîte reste après l’arrêt, jusqu’au prochain moment libre"
-   },
-   {
-    "id": "films-dessins-b-32",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "la boîte arrête la molette"
-   },
-   {
-    "id": "films-dessins-b-33",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "l’affiche ordinaire plus en tête"
-   },
-   {
-    "id": "films-dessins-b-34",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "sans l’affiche d’un film vu"
-   },
-   {
-    "id": "films-dessins-b-35",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "sans la barre d’avancée"
-   },
-   {
-    "id": "films-dessins-b-36",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "sans l’affiche ordinaire"
-   },
-   {
-    "id": "films-dessins-b-37",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
-    "dit": "le lancement appelle sans les pages ouvertes"
-   },
-   {
-    "id": "films-dessins-b-38",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
-    "dit": "la coque ne donne pas la zone"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
+   "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "apps/web-e2e/src/xtream-favorites-restore.e2e.ts"
   ]
- }
+ },
+ "tours": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 278,
+   "fois": 10,
+   "workers": 2,
+   "machine": 7
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 278,
+   "fois": 10,
+   "workers": 2,
+   "machine": 8
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 56,
+   "fois": 10,
+   "workers": 2,
+   "machine": 9
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 56,
+   "fois": 10,
+   "workers": 2,
+   "machine": 10
+  }
+ ]
 }

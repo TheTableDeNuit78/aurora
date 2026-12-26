@@ -467,10 +467,11 @@ test('@xtream @collections a replaced provider entry never takes the place of th
             page.getByText('Duplicate category listing', { exact: true })
         ).toBeVisible();
         await openBarTab(page, 'Global favorites');
-        const card = page.getByRole('button', {
-            name: savedTitle,
-            exact: true,
-        });
+        // One film listed twice, under two names: the card says the one of
+        // the list read last, not always the one saved above.
+        const named = (name: string) =>
+            page.getByRole('button', { name, exact: true });
+        const card = named(movie.name).or(named('Duplicate category listing'));
         await expect(card).not.toHaveAttribute('aria-disabled', 'true');
         await card.click();
         await expect(page.locator('app-content-hero')).toBeVisible();

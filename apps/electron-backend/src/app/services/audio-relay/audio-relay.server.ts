@@ -30,6 +30,7 @@ import type { RelayReach } from './audio-relay-reach';
 import {
     keepsSourceEnds,
     RELAY_SOURCE_PREFIX,
+    type RelayRead,
     type RelaySources,
     type RelayWay,
 } from './audio-relay-source';
@@ -162,6 +163,8 @@ interface RelaySession {
     /** Null without `filmSubtitles`: then nothing changes. */
     readonly subtitles: AudioRelaySessionSubtitles | null;
     process: RelayProcess | null;
+    /** Once its last ffmpeg is over (`processOver`). */
+    over: Promise<void>;
     /** Null without `keepConverted`. */
     kept: KeptRelayRun | null;
 }
@@ -267,7 +270,7 @@ export class AudioRelayServer {
             await this.listen().catch(() => undefined);
         const way = this.way(source);
         try {
-            return await this.list(way?.source ?? source);
+            return await this.list(way ?? { source });
         } finally {
             way?.close();
         }
@@ -296,12 +299,12 @@ export class AudioRelayServer {
         const { sources } = this.deps;
         if (!sources || !this.listening || !keepsSourceEnds(source.url))
             return null;
-        const { path, close } = sources.road(source.url, lost);
+        const { path, ...road } = sources.road(source.url, lost);
         const url = `http://${this.host}:${this.listening}${path}`;
-        return { source: { ...source, url }, close };
+        return { ...road, source: { ...source, url } };
     }
 
-    private list(source: AudioRelaySource): Promise<AudioRelayInspection> {
+    private list(read: RelayRead): Promise<AudioRelayInspection> {
         return listRelaySource(
             {
                 binary: this.deps.binary,
@@ -310,7 +313,7 @@ export class AudioRelayServer {
                 filmSubtitles: this.deps.filmSubtitles === true,
                 timeoutMs: this.deps.probeTimeoutMs ?? 8000,
             },
-            source
+            read
         );
     }
 
@@ -346,6 +349,7 @@ export class AudioRelayServer {
                       )
                     : null,
             process: null,
+            over: Promise.resolve(),
             kept: null,
         });
         const url = `http://${this.host}:${port}${PATH_PREFIX}${token}`;
@@ -362,8 +366,11 @@ export class AudioRelayServer {
         return this.deps.host ?? '127.0.0.1';
     }
 
-    /** With `owner`, only a session it opened (the phone's, C329 a). */
-    close(token: string, owner?: number): void {
+    /**
+     * With `owner`, only a session it opened (the phone's, C329 a). Closed at
+     * once; answered when its ffmpeg is over, the account's place free again.
+     */
+    async close(token: string, owner?: number): Promise<void> {
         const session = this.sessions.get(token);
         if (!session || (owner ?? session.owner) !== session.owner) return;
         this.sessions.delete(token);
@@ -371,6 +378,7 @@ export class AudioRelayServer {
         this.memory.close(token);
         this.deps.sources?.forget(session.source.url);
         this.hls.close(token);
+        await session.over;
     }
 
     /** Listed, then not relayed: nothing of the film stays kept. */

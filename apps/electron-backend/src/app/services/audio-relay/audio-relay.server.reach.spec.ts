@@ -75,22 +75,23 @@ function setup(options: { slowExit?: boolean } = {}) {
 }
 
 function openStream(url: string) {
-    return new Promise<{ status: number; body: Promise<string> }>(
-        (resolve, reject) => {
-            const req = get(url, { agent: false }, (res) => {
-                const chunks: Buffer[] = [];
-                const body = new Promise<string>((done) => {
-                    res.on('data', (chunk: Buffer) => chunks.push(chunk));
-                    res.on('end', () => done(Buffer.concat(chunks).toString()));
-                    res.on('error', () =>
-                        done(Buffer.concat(chunks).toString())
-                    );
-                });
-                resolve({ status: res.statusCode ?? 0, body });
+    return new Promise<{
+        status: number;
+        body: Promise<string>;
+        abort: () => void;
+    }>((resolve, reject) => {
+        const req = get(url, { agent: false }, (res) => {
+            const chunks: Buffer[] = [];
+            const body = new Promise<string>((done) => {
+                res.on('data', (chunk: Buffer) => chunks.push(chunk));
+                res.on('end', () => done(Buffer.concat(chunks).toString()));
+                res.on('error', () => done(Buffer.concat(chunks).toString()));
             });
-            req.on('error', reject);
-        }
-    );
+            const abort = () => req.destroy();
+            resolve({ status: res.statusCode ?? 0, body, abort });
+        });
+        req.on('error', reject);
+    });
 }
 
 const waitFor = async (check: () => boolean) => {
@@ -266,6 +267,34 @@ describe('AudioRelayServer — the source that lets no connection in, and a chan
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).not.toContain('/u/p/');
     });
+
+    // DEFAUT-REPLAY-SON-AC3-F7: the page asks its provider for the next source
+    // once this is answered; killed, ffmpeg holds the place a moment more.
+    it.each([
+        ['a channel', { live: true }],
+        ['a film', {}],
+    ] as const)(
+        'closing %s is answered once its ffmpeg is over, even let go of before',
+        async (_what, options) => {
+            const { server, processes } = setup({ slowExit: true });
+            current = server;
+            const opened = await server.open(SOURCE, 1, options);
+            const pending = openStream(`${opened?.url}`);
+            await waitFor(() => processes.length === 1);
+            processes[0].stdout.write('a');
+            (await pending).abort();
+            await waitFor(() => processes[0].killed);
+            expect(processes[0].killed).toBe(true);
+
+            const over = jest.fn();
+            void server.close(`${opened?.token}`).then(over);
+            await new Promise((r) => setTimeout(r, 20));
+            expect(over).not.toHaveBeenCalled();
+            processes[0].exit();
+            await waitFor(() => over.mock.calls.length > 0);
+            expect(over).toHaveBeenCalledTimes(1);
+        }
+    );
 
     it('a reach that fails says nothing: ffmpeg answers as before', async () => {
         const processes: FakeProcess[] = [];

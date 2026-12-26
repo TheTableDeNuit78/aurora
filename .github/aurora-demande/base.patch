@@ -1,671 +1,124 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts b/apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts
-index 833b39313..4475a7921 100644
---- a/apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-catalog-list-view.e2e.ts
-@@ -161,78 +161,6 @@ async function sortKeepsPosters(
-     await expect.poll(ownPosters, { timeout: 30_000 }).toEqual([]);
- }
- 
--// ---------------------------------------------------------------------------
--// 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (26 Dec 2026): at rest, the posters of
--// Films are drawn ahead over the whole page, too faint to see, where the real
--// cards are (`poster-places.ts`). A copy of the last drawing is kept on the
--// page, as if it never ended: the wheel must still move the list.
--// ---------------------------------------------------------------------------
--
--const DRAWING = 'body > div[aria-hidden="true"][style*="z-index: 2147483647"]';
--const KEPT_DRAWING = 'body > [data-kept-drawing]';
--
--/** From now on, the page keeps a copy of each drawing at the cards' places. */
--async function keepLastDrawing(page: Page): Promise<void> {
--    await page.evaluate((drawing) => {
--        let kept: Element | undefined;
--        new MutationObserver((changes) => {
--            for (const { addedNodes } of changes)
--                for (const node of Array.from(addedNodes)) {
--                    if (!(node instanceof HTMLElement) || node === kept)
--                        continue;
--                    // One card alone: drawn anywhere, no list was seen yet.
--                    const cards = node.querySelectorAll(':scope > div').length;
--                    if (!node.matches(drawing) || cards < 2) continue;
--                    kept?.remove();
--                    kept = node.cloneNode(true) as HTMLElement;
--                    kept.setAttribute('data-kept-drawing', '');
--                    document.body.append(kept);
--                }
--        }).observe(document.body, { childList: true });
--    }, DRAWING);
--}
--
--/** Where the columns are, to the hundredth of a pixel. */
--const columns = (cards: Locator): Promise<string[]> =>
--    cards.evaluateAll((list) => {
--        const places = list.map((card) => {
--            const { left, width } = card.getBoundingClientRect();
--            return `${left.toFixed(2)}+${width.toFixed(2)}`;
--        });
--        return Array.from(new Set(places));
--    });
--
--async function wheelGoesThroughTheDrawing(
--    page: Page,
--    cards: Locator
--): Promise<void> {
--    const drawn = page.locator(`${KEPT_DRAWING} > div`);
--    const real = cards.locator('.card-thumbnail-container');
--    await expect
--        .poll(
--            async () => {
--                const [ahead, list] = [
--                    (await columns(drawn)).join(),
--                    (await columns(real)).join(),
--                ];
--                return ahead && ahead === list ? 'the same' : [ahead, list];
--            },
--            { timeout: 60_000 }
--        )
--        .toBe('the same');
--    const top = () =>
--        cards
--            .first()
--            .evaluate((card) => Math.round(card.getBoundingClientRect().top));
--    const before = await top();
--    await page.mouse.move(800, 850);
--    await page.mouse.wheel(0, 300);
--    await expect(page.locator(KEPT_DRAWING)).toBeAttached();
--    await expect.poll(top).toBeLessThan(before - 100);
--    await page.mouse.wheel(0, -900);
--    await expect.poll(top).toBe(before);
--}
--
- test.describe('The list view of Films and Series (C61 2 B)', () => {
-     test('lays Films out in rows from the pill, Series apart, a row opening its film; no sort leaves a poster behind (#10)', async ({
-         dataDir,
-@@ -248,7 +176,6 @@ test.describe('The list view of Films and Series (C61 2 B)', () => {
-             await page.setViewportSize({ width: 1600, height: 900 });
-             await addXtreamPortal(page);
-             await waitForXtreamWorkspaceReady(page);
--            await keepLastDrawing(page);
-             await page.getByTestId('bar-tab-movies').click();
-             await expect(page).toHaveURL(/\/vod/);
- 
-@@ -257,7 +184,6 @@ test.describe('The list view of Films and Series (C61 2 B)', () => {
-             );
-             const cards = grid.locator('mat-card');
-             await expect(cards.first()).toBeVisible({ timeout: 30_000 });
--            await wheelGoesThroughTheDrawing(page, cards);
-             const pillGrid = page.getByTestId('catalog-view-grid');
-             const pillList = page.getByTestId('catalog-view-list');
-             await expect(pillGrid).toHaveAttribute('aria-pressed', 'true');
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-index 563bd91ca..4b05a61cd 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
-@@ -10,36 +10,19 @@ const ODD_POSTER =
- /** With a colour profile: Chromium keeps its colours together, not in three. */
- const PROFILE_POSTER =
-     'data:image/webp;base64,UklGRmYDAABXRUJQVlA4WAoAAAAgAAAAVQEAxwEASUNDUOABAAAAAAHgbGNtcwQgAABtbnRyUkdCIFhZWiAH4gADABQACQAOAB1hY3NwTVNGVAAAAABzYXdzY3RybAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWhhbmSC4qhyi4o/9yU+uZLuJNauAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApkZXNjAAAA/AAAACRjcHJ0AAABIAAAACJ3dHB0AAABRAAAABRjaGFkAAABWAAAACxyWFlaAAABhAAAABRnWFlaAAABmAAAABRiWFlaAAABrAAAABRyVFJDAAABwAAAACBnVFJDAAABwAAAACBiVFJDAAABwAAAACBtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUAAzAENtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAYAAAAcAEMAQwAwAABYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///+TgAAA5oAAMAUWFlaIAAAAAAAAIPfAAA9vwAAAABYWVogAAAAAAAASr8AALE3AAAKtVhZWiAAAAAAAAAoOAAAEQoAAMh4cGFyYQAAAAAAAwAAAAJmaQAA8qcAAA1ZAAAT0AAACltWUDggYAEAAJAmAJ0BKlYByAE/zebxc7+4M6ygCAPwOYlpbuF3YRtAC0tk5D32ych77ZOcRHvvNHkvv/t77zR071hwgu0qBZLteLk5D32ych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77ZOcRFych77ZOQ9+AIB77ZOQ99snI/55OQ99snIe+3Mv09snIe+2TkRA8nIe+2TkPfbMZae2TkPfbJyH0L6Xa8XJyHvtlAy8XJyHvtk5D4D9LteLk5D32yc4iLk5D32ych78AQD32ych77ZOR/zych77ZOQ99uZfp7ZOQ99snIiB5OQ99snIe+sAAP7/hp6ysTcNaDVW+DLSDtP0oEAAAAAAAAAAAAAAAAAAAAA=';
--/** As high as the card, the usual one: whole in some columns, cut in others. */
--const POSTER =
--    'data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAABwKwCdASpWAQECP83m8XO/uDOsoAgD8DmJaW7hd2EbQAtLZOQ99snIe+2TnER77zR5L7/7e+80dO9YcILtKgWS7Xi5OQ99snIe+2UDLxcnIe+2TkPgP0u14uTkPfbJziIuTkPfbJyHvwBAPfbJyHvtk5H/PJyHvtk5D325l+ntk5D32yciIHk5D32ych77ZjLT2ych77ZOQ+hfS7Xi5OQ99soGXi5OQ99snIfAfpdrxcnIe+2TnERcnIe+2TkPfgCAe+2TkPfbJyP+eTkPfbJyHvtzL9PbJyHvtk5EQPJyHvtk5D32zGWntk5D32ych9C+l2vFych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77Y4AAD+/4aesrE3DWg1Vvgy0g7T9KBAAAAAAAAAAAAAAAAAAAAAAAAA';
--const POSTER_WITH_PROFILE =
--    'data:image/webp;base64,UklGRpADAABXRUJQVlA4WAoAAAAgAAAAVQEAAAIASUNDUOABAAAAAAHgbGNtcwQgAABtbnRyUkdCIFhZWiAH4gADABQACQAOAB1hY3NwTVNGVAAAAABzYXdzY3RybAAAAAAAAAAAAAAAAAAA9tYAAQAAAADTLWhhbmSC4qhyi4o/9yU+uZLuJNauAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApkZXNjAAAA/AAAACRjcHJ0AAABIAAAACJ3dHB0AAABRAAAABRjaGFkAAABWAAAACxyWFlaAAABhAAAABRnWFlaAAABmAAAABRiWFlaAAABrAAAABRyVFJDAAABwAAAACBnVFJDAAABwAAAACBiVFJDAAABwAAAACBtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUAAzAENtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAYAAAAcAEMAQwAwAABYWVogAAAAAAAA9tYAAQAAAADTLXNmMzIAAAAAAAEMQgAABd7///MlAAAHkwAA/ZD///uh///+TgAAA5oAAMAUWFlaIAAAAAAAAIPfAAA9vwAAAABYWVogAAAAAAAASr8AALE3AAAKtVhZWiAAAAAAAAAoOAAAEQoAAMh4cGFyYQAAAAAAAwAAAAJmaQAA8qcAAA1ZAAAT0AAACltWUDggigEAAHArAJ0BKlYBAQI/zebxc7+4M6ygCAPwOYlpbuF3YRtAC0tk5D32ych77ZOcRHvvNHkvv/t77zR071hwgu0qBZLteLk5D32ych77ZQMvFych77ZOQ+A/S7Xi5OQ99snOIi5OQ99snIe/AEA99snIe+2Tkf88nIe+2TkPfbmX6e2TkPfbJyIgeTkPfbJyHvtmMtPbJyHvtk5D6F9LteLk5D32ygZeLk5D32ych8B+l2vFych77ZOcRFych77ZOQ9+AIB77ZOQ99snI/55OQ99snIe+3Mv09snIe+2TkRA8nIe+2TkPfbMZae2TkPfbJyH0L6Xa8XJyHvtlAy8XJyHvtk5D4D9LteLk5D32yc4iLk5D32ych78AQD32ych77ZOR/zych77ZOQ99uZfp7ZOQ99snIiB5OQ99snIe+2Yy09snIe+2TkPoX0u14uTkPfbKBl4uTkPfbJyHwH6Xa8XJyHvtjgAAP7/hp6ysTcNaDVW+DLSDtP0oEAAAAAAAAAAAAAAAAAAAAAAAAA=';
--
--/** Where a card is, in the window: its edges are rarely whole pixels. */
--export interface PosterPlace {
--    readonly left: number;
--    readonly top: number;
--    readonly width: number;
--    readonly height: number;
--}
--/** Until a list was seen in this window (`poster-places.ts`). */
--const ANYWHERE: readonly PosterPlace[] = [
--    { left: 0, top: 0, width: 196, height: 294 },
--];
- 
- /**
-  * A card of Films and Series, as `grid-list-aurora.scss` draws it: another
-  * frame would be another drawing program.
-  */
- const FRAME =
--    'position:absolute;box-sizing:border-box;border:1px solid #24242e;border-radius:14px;overflow:hidden;isolation:isolate;background:#1a1a22';
-+    'position:relative;box-sizing:border-box;width:100%;aspect-ratio:2/3;border:1px solid #24242e;border-radius:14px;overflow:hidden;isolation:isolate;background:#1a1a22';
- /**
-  * Drawn for real, so on the page and over everything (what is covered is not
-  * drawn), but too faint for any screen to show.
-  */
- const BOX =
--    'position:fixed;inset:0;z-index:2147483647;pointer-events:none;opacity:.001;will-change:opacity;contain:layout paint';
-+    'position:fixed;top:0;left:0;z-index:2147483647;width:196px;opacity:.001;will-change:opacity;contain:layout paint';
- /**
-  * From six stroked concave paths on, Chromium paints a whole layer with
-  * multisampling (`LayerTreeHostImpl::GetMSAASampleCountForRaster`), and each
-@@ -75,11 +58,12 @@ const waiting: Paint = (frame) => {
- };
- 
- const poster =
--    (src: string, opacity = 1): Paint =>
-+    (src: string): Paint =>
-     async (frame) => {
-         const picture = frame.ownerDocument.createElement('img');
-         picture.alt = '';
--        picture.style.cssText = `display:block;width:100%;height:100%;object-fit:cover;opacity:${opacity}`;
-+        picture.style.cssText =
-+            'display:block;width:100%;height:100%;object-fit:cover';
-         picture.src = src;
-         await picture.decode();
-         frame.append(picture);
-@@ -109,32 +93,14 @@ const halfSeen: Paint = (frame) => {
-     frame.append(group);
- };
- 
--/** How far a film was watched: `app-progress-capsule`. */
--const progress: Paint = (frame) => {
--    const bar = frame.ownerDocument.createElement('span');
--    bar.style.cssText =
--        'position:absolute;bottom:0;left:0;right:0;height:5px;overflow:hidden;background:rgba(255,255,255,.2)';
--    const fill = frame.ownerDocument.createElement('span');
--    fill.style.cssText =
--        'display:block;width:40%;height:100%;border-radius:0 2px 2px 0;background:linear-gradient(90deg,#6a5cff,#ff6cab)';
--    bar.append(fill);
--    frame.append(bar);
--};
--
- /** One drawing for each program the first wheel asked for, and no more. */
- const PAINTS: readonly Paint[] = [
--    // The usual one first: what the wheel stops starts again from here.
--    poster(POSTER),
-     waiting,
-     poster(CUT_POSTER),
-     poster(ODD_POSTER),
-     poster(PROFILE_POSTER),
-     hdrTag,
-     halfSeen,
--    poster(POSTER_WITH_PROFILE),
--    // A film already seen: `.grid-card--seen`.
--    poster(POSTER, 0.55),
--    progress,
- ];
- 
- // The PC only (`warmPosterPaint`): Electron has `requestIdleCallback`.
-@@ -151,13 +117,10 @@ const nextPicture = () =>
-  * card was getting its drawing programs ready, 35 ms each, for what no screen
-  * had shown yet: every one of `PAINTS`. Electron keeps none of them from one
-  * launch to the next. So each is drawn once at rest, one idle moment and two
-- * pictures each, then dropped, at `places`: a poster is cut to the pixel, and
-- * another cut is another program. `stopped`: the list moves, it comes first.
-+ * pictures each, then dropped.
-  */
- export async function paintPostersAhead(
-     doc: Document,
--    places: readonly PosterPlace[] = ANYWHERE,
--    stopped: () => boolean = () => false,
-     paints: readonly Paint[] = PAINTS,
-     idle: () => Promise<void> = nextIdle,
-     picture: () => Promise<void> = nextPicture
-@@ -167,17 +130,12 @@ export async function paintPostersAhead(
-     box.inert = true;
-     box.setAttribute('aria-hidden', 'true');
-     for (const paint of paints) {
--        if (stopped()) break;
-         try {
--            const frames = places.map(({ left, top, width, height }) => {
--                const frame = doc.createElement('div');
--                frame.style.cssText = `${FRAME};left:${left}px;top:${top}px;width:${width}px;height:${height}px`;
--                return frame;
--            });
--            await Promise.all(frames.map((frame) => paint(frame)));
-+            const frame = doc.createElement('div');
-+            frame.style.cssText = FRAME;
-+            await paint(frame);
-             await idle();
--            if (stopped()) break;
--            box.replaceChildren(...frames, strokes(doc));
-+            box.replaceChildren(frame, strokes(doc));
-             doc.body.append(box);
-             await picture();
-             await picture();
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-index 82a1d8bff..95dca00c7 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts
-@@ -4,11 +4,6 @@ import type { Injector } from '@angular/core';
- import { NavigationEnd, NavigationStart, type Router } from '@angular/router';
- import { Subject } from 'rxjs';
- import { paintPostersAhead } from './poster-paint-ahead';
--import {
--    keepPostersPainted,
--    LATE_LIST_LOOKS,
--    POSTERS_STILL_MS,
--} from './poster-places';
- import {
-     warmBarPages,
-     warmPlayerChunk,
-@@ -200,12 +195,11 @@ describe('warmPlayerChunk', () => {
- 
-         // 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8 (Hugo, 26 Dec 2026).
-         it('gets the drawing programs of the posters ready at rest, after the intro, on the PC only', async () => {
--            const paint = jest.fn(async (..._: unknown[]) => undefined);
--            const zone = { runOutsideAngular: jest.fn() };
--            const code = jest.fn(async () => ({ keepPostersPainted: paint }));
-+            const paint = jest.fn(async (_: Document) => undefined);
-+            const code = jest.fn(async () => ({ paintPostersAhead: paint }));
-             const posters = (intro: Promise<unknown> | null = null) =>
-                 warm((router, doc, schedule) =>
--                    warmPosterPaint(router, doc, intro, zone, schedule, code)
-+                    warmPosterPaint(router, doc, intro, schedule, code)
-                 );
-             expect(posters()).toHaveLength(0);
- 
-@@ -223,11 +217,9 @@ describe('warmPlayerChunk', () => {
- 
-             scheduled[0]();
-             await new Promise((resolve) => setTimeout(resolve, 0));
--            expect(paint.mock.calls).toEqual([
--                [document, expect.any(Subject), zone],
--            ]);
-+            expect(paint.mock.calls).toEqual([[document]]);
-             expect(shell()).toMatch(
--                /\n {8}warmPosterPaint\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\),\s+inject\(NgZone\)\s+\);/
-+                /\n {8}warmPosterPaint\(\s+router,\s+inject\(DOCUMENT\),\s+inject\(STARTUP_INTRO_FINISHED, \{ optional: true \}\)\s+\);/
-             );
-         });
-     });
-@@ -245,72 +237,24 @@ describe('warmPlayerChunk', () => {
-                 .filter(Boolean);
-             const strokes = box.querySelectorAll('path[fill="none"][stroke]');
-             const hidden = box.getAttribute('aria-hidden');
--            const at = Array.from(
--                box.querySelectorAll<HTMLElement>('[data-name]'),
--                ({ style }) =>
--                    [style.left, style.top, style.width, style.height].join(' ')
+diff --git a/apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts
+index e892c4724..a3353425e 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts
+@@ -195,21 +195,16 @@ test.describe('Aurora: « Recommencer depuis le début » after a resume (C143 a
+             // Not `startAndConfirmPlayback`: it counts the element's time from
+             // its first frame, and the relay starts its stream at 0.
+             await firstEpisode.click();
+-            // Within 5 s: started at 0:00, it could not get to 0:10 by playing.
++            // Within 5 s: started at 0:00, it could not get to 0:14 by playing.
+             await expect
+                 .poll(() => place(page), { timeout: 5_000 })
+-                .toBeGreaterThanOrEqual(10);
++                .toBeGreaterThanOrEqual(14);
+             await expect(bandeau).toBeVisible({ timeout: 10_000 });
+-            // The mock's film comes in 10 s pieces (`local-vod.ts`), and the
+-            // relay starts on the one that holds the second kept (C658 B): the
+-            // bandeau says that start, the bar's second, not the one kept
+-            // (DEFAUT-REPRISE-BARRE-TROIS-SECONDES-AVANT-F4) — give or take
+-            // the second it rounds.
+-            const starts = [saved, saved + 1].map((second) =>
+-                clock(Math.floor(second / 10) * 10)
 -            );
--            const wheel = box.style.getPropertyValue('pointer-events');
--            seen.push([
--                names.join('+'),
--                box.inert,
--                hidden,
--                strokes.length,
--                at,
--                wheel,
--            ]);
-+            seen.push([names.join('+'), box.inert, hidden, strokes.length]);
-         };
-         // Six strokes beside the card: under six, Chromium paints the box
-         // with other programs than the list's (poster-paint-ahead.ts).
--        // One card in each place, to the hundredth of a pixel; the box covers
--        // the whole window, and lets the wheel through.
--        const drawn = (name: string) => [
--            `${name}+${name}`,
--            true,
--            'true',
--            6,
--            [
--                '340px 210.5px 158.2px 237.3px',
--                '514.2px 210.5px 158.2px 237.3px',
--            ],
--            'none',
--        ];
-+        const drawn = (name: string) => [name, true, 'true', 6];
-         const idle = jest.fn(async () => undefined);
-         const before = document.body.childElementCount;
- 
-         // One that fails takes no other with it.
-         const broken = () => Promise.reject(new Error('no picture'));
-         const three = [paint('a'), broken, paint('b')];
--        const places = [340, 514.2].map((left) => ({
--            left,
--            top: 210.5,
--            width: 158.2,
--            height: 237.3,
--        }));
--        const draw = (
--            paints: Parameters<typeof paintPostersAhead>[3],
--            each: () => Promise<void>,
--            stopped?: () => boolean
--        ) => paintPostersAhead(document, places, stopped, paints, idle, each);
--        await draw(three, picture);
-+        await paintPostersAhead(document, three, idle, picture);
-         // Two pictures each: laid out, then painted.
-         expect(seen).toEqual([drawn('a'), drawn('a'), drawn('b'), drawn('b')]);
-         expect(idle).toHaveBeenCalledTimes(2);
-         expect(document.body.childElementCount).toBe(before);
- 
--        await draw([paint('a')], broken);
--        expect(document.body.childElementCount).toBe(before);
--
--        // The list moves: what comes next is left for later, and the box goes
--        // without another idle moment; or before the first, nothing is drawn.
--        seen.length = 0;
--        idle.mockClear();
--        await draw([paint('a'), paint('b')], picture, () => seen.length > 0);
--        expect(seen).toEqual([drawn('a'), drawn('a')]);
--        expect(idle).toHaveBeenCalledTimes(1);
--        const moves = () => idle.mock.calls.length > 1;
--        await draw([paint('c')], picture, moves);
--        expect(seen).toHaveLength(2);
-+        await paintPostersAhead(document, [paint('a')], idle, broken);
-         expect(document.body.childElementCount).toBe(before);
- 
-         // The real list, read in its own bytes: a card in wait, then lossy
-@@ -321,258 +265,35 @@ describe('warmPlayerChunk', () => {
-         const read = async () => {
-             const box = document.body.lastElementChild;
-             const src = box?.querySelector('img')?.src;
--            const opacity = box?.querySelector('img')?.style.opacity;
--            const seenAt = opacity === '1' ? '' : ` at ${opacity}`;
-             const word = box?.querySelector(
-                 'span[style*="opacity"] > span + span'
-             )
-                 ? 'two half seen'
--                : box?.querySelector('span[style*="height: 5px"] > span')
--                  ? 'how far'
--                  : box?.querySelector('span')?.textContent;
-+                : box?.querySelector('span')?.textContent;
-             const bytes = Buffer.from(src?.split(',')[1] ?? '', 'base64');
-             const at = bytes.indexOf('VP8 ');
-             const side = (from: number) =>
-                 bytes.readUInt16LE(at + from) & 0x3fff;
-             const profile = bytes.includes('ICCP') ? ' with a profile' : '';
-             posters.add(
--                src
--                    ? `${side(14)}x${side(16)}${profile}${seenAt}`
--                    : word || 'none yet'
-+                src ? `${side(14)}x${side(16)}${profile}` : word || 'none yet'
++            // The second kept on closing, give or take the one it rounds.
+             await expect(bandeau).toContainText(
+-                new RegExp(`Resumed at (${starts.join('|')})\\b`)
++                new RegExp(
++                    `Resumed at (${[saved - 1, saved, saved + 1].map(clock).join('|')})\\b`
++                )
              );
-         };
-         // jsdom decodes no picture.
-         const decode = async () => undefined;
-         Object.assign(HTMLImageElement.prototype, { decode });
--        await draw(undefined, read);
-+        await paintPostersAhead(document, undefined, idle, read);
-         Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
-         expect([...posters]).toEqual([
--            '342x513',
-             'none yet',
-             '342x456',
-             '342x453',
-             '342x456 with a profile',
-             'HDR',
-             'two half seen',
--            '342x513 with a profile',
--            '342x513 at 0.55',
--            'how far',
-         ]);
-     });
- 
--    // Each column cuts its posters to the pixel in its own way.
--    describe('the places of the posters', () => {
--        const { innerWidth } = window;
--        afterEach(() => {
--            Object.assign(window, { innerWidth });
--            document.body.replaceChildren();
--            Reflect.deleteProperty(globalThis, 'ResizeObserver');
--            jest.useRealTimers();
--        });
--
--        it('draws the posters where the cards are once they are still, and there at the next launch', async () => {
--            jest.useFakeTimers();
--            localStorage.clear();
--            let resized: () => void = () => undefined;
--            // As a real one, it tells once at first, whatever the size.
--            const observe = jest.fn((_: Element) => {
--                setTimeout(() => resized(), 16);
--            });
--            const disconnect = jest.fn();
--            Object.assign(globalThis, {
--                ResizeObserver: class {
--                    observe = observe;
--                    disconnect = disconnect;
--                    constructor(told: () => void) {
--                        resized = told;
--                    }
--                },
--            });
--            // The showcase leaves no card on screen in this window (768 px). Two
--            // columns: the mouse is on the second film, 4 px higher than its row,
--            // and the third one is a row lower. In a category of one film, one.
--            let films = 1;
--            let width = 158.2;
--            const listAt = (at: () => object[]) => {
--                const list = document.createElement('app-grid-list');
--                list.className = 'grid-list--aurora';
--                const card = '<i class="card-thumbnail-container"></i>';
--                list.innerHTML = `<div class="grid-list__grid">${card.repeat(3)}</div>`;
--                list.querySelectorAll('i').forEach((one, n) => {
--                    one.getBoundingClientRect = () => at()[n] as DOMRect;
--                });
--                const grid = list.firstElementChild as HTMLElement;
--                grid.getBoundingClientRect = () =>
--                    ({ width: 2 * width + 16, height: 300 * films }) as DOMRect;
--                return list;
--            };
--            let top = 790.5;
--            const places = () =>
--                [0, 1, 2].map((n) => ({
--                    left: 340 + (n % 2) * (width + 16),
--                    top: top + [0, -4, 281.3][n],
--                    width: n < films ? width : 0,
--                    height: width * 1.5,
--                }));
--            // Each column at both roundings of its height: a lower row is cut
--            // another way.
--            const onScreen = (second = 298.5) =>
--                [40.484375, 40.484375, second, second]
--                    .map((at, n) => ({ ...places()[n % 2], top: at }))
--                    .filter((one) => one.width > 0);
--            const paint = jest.fn<
--                Promise<void>,
--                Parameters<typeof paintPostersAhead>
--            >(async () => undefined);
--            /** The next painting lasts until it is told. */
--            const held = () => {
--                let done: () => void = () => undefined;
--                paint.mockImplementationOnce(
--                    () => new Promise<void>((resolve) => (done = resolve))
--                );
--                return () => done();
--            };
--            let events = new Subject<unknown>();
--            const launch = (
--                zone: Parameters<typeof keepPostersPainted>[2] = {
--                    runOutsideAngular: (run) => run(),
--                }
--            ) => {
--                events = new Subject<unknown>();
--                keepPostersPainted(document, events, zone, paint);
--            };
--            const open = () =>
--                events.next(new NavigationEnd(2, '/films', '/films'));
--            const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
--            const drawn = () => paint.mock.calls.map((call) => call[1]);
--            const move = (kind: string) =>
--                document.dispatchEvent(new Event(kind));
--            // Beside the shell, the list drawn ahead (`rehearseGrid`): not his.
--            const shell = document.createElement('app-workspace-shell');
--            const ahead = listAt(() =>
--                [8, 128, 248].map((left) => ({
--                    left,
--                    top: 9,
--                    width: 112,
--                    height: 168,
--                }))
--            );
--            document.body.append(shell, ahead);
--
--            // All of it outside Angular: each turn of the wheel would check the
--            // whole page again. A zone that runs nothing: nothing is heard.
--            const heard = jest.spyOn(document, 'addEventListener');
--            launch({ runOutsideAngular: jest.fn() });
--            open();
--            expect(heard).not.toHaveBeenCalled();
--            expect(jest.getTimerCount()).toBe(0);
--            expect(paint).not.toHaveBeenCalled();
--            heard.mockRestore();
--
--            // The wheel may be turning at the launch: still first. Nothing known
--            // yet: anywhere. A wheel at Home stops it: once still, it starts again.
--            let done = held();
--            launch();
--            await wait(1);
--            move('wheel');
--            await wait(POSTERS_STILL_MS - 1);
--            expect(paint).not.toHaveBeenCalled();
--            await wait(1);
--            expect(drawn()).toEqual([undefined]);
--            move('wheel');
--            expect(paint.mock.calls[0][2]?.()).toBe(true);
--            done();
--            await wait(POSTERS_STILL_MS);
--            expect(drawn()).toEqual([undefined, undefined]);
--            // Home has no list: looked for, then left.
--            await wait(POSTERS_STILL_MS * LATE_LIST_LOOKS);
--            expect(jest.getTimerCount()).toBe(0);
--
--            // Films open, its list after its categories: once still, the wheel
--            // first.
--            open();
--            await wait(POSTERS_STILL_MS * 2.5);
--            shell.append(listAt(places));
--            move('wheel');
--            await wait(POSTERS_STILL_MS - 1);
--            expect(paint).toHaveBeenCalledTimes(2);
--            done = held();
--            await wait(1);
--            expect(drawn().slice(2)).toEqual([onScreen()]);
--            const grid = shell.querySelector('.grid-list__grid');
--            expect(observe.mock.calls).toEqual([[grid]]);
--            // What the observer tells at first is no news: it stops nothing.
--            await wait(16);
--            expect(paint.mock.calls[2][2]?.()).toBe(false);
--            done();
--            await wait(0);
--
--            // Its column is drawn, then a second one comes beside it: both.
--            films = 3;
--            open();
--            await wait(POSTERS_STILL_MS);
--            expect(drawn().slice(3)).toEqual([onScreen()]);
--            expect(onScreen()).toHaveLength(4);
--
--            // Its rows moved, or one film again: every program is there.
--            move('scroll');
--            top = 12.5;
--            open();
--            await wait(POSTERS_STILL_MS);
--            films = 1;
--            open();
--            await wait(POSTERS_STILL_MS);
--            expect(paint).toHaveBeenCalledTimes(4);
--            films = 3;
--
--            // Other columns, and the wheel while they are drawn: stopped, then
--            // drawn again once still.
--            width = 171.4;
--            done = held();
--            resized();
--            await wait(POSTERS_STILL_MS);
--            const stopped = paint.mock.calls[4][2];
--            expect(stopped?.()).toBe(false);
--            move('wheel');
--            expect(stopped?.()).toBe(true);
--            done();
--            await wait(POSTERS_STILL_MS);
--            const last = onScreen(318.5);
--            expect(drawn().slice(4)).toEqual([last, last]);
--
--            // The column dragged back: every program is there. Then dragged again,
--            // a category of one film: its column alone.
--            width = 158.2;
--            resized();
--            await wait(POSTERS_STILL_MS);
--            expect(paint).toHaveBeenCalledTimes(6);
--            films = 1;
--            width = 180.4;
--            resized();
--            await wait(POSTERS_STILL_MS);
--            expect(drawn().slice(6)).toEqual([onScreen(331.5)]);
--
--            // Films left: its list is not held in memory.
--            expect(disconnect).toHaveBeenCalledTimes(1);
--            shell.replaceChildren();
--            open();
--            await wait(POSTERS_STILL_MS);
--            expect(disconnect).toHaveBeenCalledTimes(2);
--
--            // The next launch, at Home: there, where the last full row was.
--            // Another window: anywhere.
--            films = 3;
--            width = 158.2;
--            launch();
--            await wait(POSTERS_STILL_MS);
--            expect(drawn().slice(7)).toEqual([onScreen()]);
--            Object.assign(window, { innerWidth: innerWidth + 1 });
--            launch();
--            await wait(POSTERS_STILL_MS);
--            expect(drawn().slice(8)).toEqual([undefined]);
--        });
--    });
--
-     // 5-PAGES-CODE-AU-REPOS-F3 (Hugo, 22 Dec 2026: « chaque temps de réponse
-     // de l'application est réduit »): Films, the Settings and the Downloads
-     // read their code from the disk once clicked.
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-index 9ab541f4e..59f95c026 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts
+             // Its 10 s count while it shows only: it showed on the first
+             // frame, hid while the relay loaded, and is still there 7 s after
+diff --git a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
+index 4a1975508..d8f38f7b0 100644
+--- a/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
++++ b/apps/web-e2e/src/aurora-reduced-motion.e2e.ts
 @@ -1,4 +1,4 @@
--import type { Injector, NgZone } from '@angular/core';
-+import type { Injector } from '@angular/core';
- import { NavigationEnd, type Router } from '@angular/router';
- import { filter, take } from 'rxjs';
- import { BLACK_PICTURE } from './black-picture';
-@@ -82,29 +82,23 @@ export function warmPlayerPicture(
- 
+-import type { Page, Request } from '@playwright/test';
++import type { Page } from '@playwright/test';
+ import { expect, test } from './fixtures';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import { createPwaMockIdentity } from './pwa-mock-state';
+@@ -91,29 +91,11 @@ function watchAnimations(): void {
  /**
-  * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
-- * wheel down Films asked the graphics card for, 35 ms each, asked for at rest,
-- * then where the cards are (`poster-places.ts`, read from the disk then:
-- * nothing at startup).
-+ * wheel down Films asked the graphics card for, 35 ms each, asked for at rest
-+ * (`poster-paint-ahead.ts`, read from the disk then: nothing at startup).
+  * Every request of the screen over — its lists, its posters, its fonts —
+  * before the hunt: a poster that lands late starts its own fade, and no one
+- * element says « all of it is in ». One that never ends is named: once out
+- * of three, two tests at a time, the 180 s ran out here without a word.
++ * element says « all of it is in ».
   */
- export function warmPosterPaint(
-     router: Pick<Router, 'events' | 'navigated'>,
-     doc: Document,
-     intro: Promise<unknown> | null,
--    zone: Pick<NgZone, 'runOutsideAngular'>,
-     schedule: (run: () => void) => void = afterSettling,
-     load: () => Promise<{
--        keepPostersPainted: (
--            doc: Document,
--            events: Router['events'],
--            zone: Pick<NgZone, 'runOutsideAngular'>
--        ) => void;
--    }> = () => import('./poster-places')
-+        paintPostersAhead: (doc: Document) => Promise<void>;
-+    }> = () => import('./poster-paint-ahead')
- ): void {
-     // The PC only: a phone's browser paints its own way.
-     if (!window.electron) return;
-     warmPlayerChunk(
-         router,
--        async () => (await load()).keepPostersPainted(doc, router.events, zone),
-+        async () => (await load()).paintPostersAhead(doc),
-         afterIntro(intro, schedule)
-     );
+ async function settled(page: Page): Promise<void> {
+-    try {
+-        // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
+-        await page.waitForLoadState('networkidle', { timeout: 30_000 });
+-    } catch {
+-        const urls = [...(waiting.get(page) ?? [])].map((r) => r.url());
+-        throw new Error(`still waited for: ${urls.join(' ') || 'nothing'}`);
+-    }
+-}
+-
+-/** What each page asked and has not had yet. */
+-const waiting = new WeakMap<Page, Set<Request>>();
+-
+-/** Asked for before the page opens. */
+-function watchRequests(page: Page): void {
+-    const asked = new Set<Request>();
+-    waiting.set(page, asked);
+-    page.on('request', (request) => asked.add(request));
+-    page.on('requestfinished', (request) => asked.delete(request));
+-    page.on('requestfailed', (request) => asked.delete(request));
++    // eslint-disable-next-line playwright/no-networkidle -- the screen's every request, not one element (see above)
++    await page.waitForLoadState('networkidle');
  }
-diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-index 8f5a97fc4..8a35c99ba 100644
---- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-+++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
-@@ -264,8 +264,7 @@ export class WorkspaceShellComponent {
-         warmPosterPaint(
-             router,
-             inject(DOCUMENT),
--            inject(STARTUP_INTRO_FINISHED, { optional: true }),
--            inject(NgZone)
-+            inject(STARTUP_INTRO_FINISHED, { optional: true })
-         );
  
-         // A route swap lands in one task (workspace-route-swap.e2e.ts): the
+ async function moved(page: Page): Promise<Moved[]> {
+@@ -200,7 +182,6 @@ test('@xtream nothing moves on the four screens when Windows turns animations of
+     const { username, password } = createPwaMockIdentity(
+         testInfo.parallelIndex
+     );
+-    watchRequests(page);
+     await page.addInitScript(watchAnimations);
+     await configureMockProviderBackend(page);
+     await page.goto('/');
+diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+index 971ac5ba8..3d490d8ba 100644
+--- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+@@ -210,14 +210,10 @@ function lignesFrancaises(element: HTMLVideoElement): string[] {
+ }
+ 
+ /** Touche un bouton des commandes, montrées d'un toucher sur l'image (loin
+- * du milieu, où se tient le bouton lecture) si elles sont cachées. Cachées,
+- * elles sont transparentes : `isVisible` les dit encore là, et le bouton ne
+- * se touchait plus jamais (à deux essais à la fois, une fois sur trois). */
++ * du milieu, où se tient le bouton lecture) si elles sont cachées. */
+ async function toucherCommande(page: Page, bouton: Locator): Promise<void> {
+-    const barre = page.locator('.player-controls__bar');
+     await expect(async () => {
+-        const classes = (await barre.getAttribute('class')) ?? '';
+-        if (!classes.includes('player-controls__bar--visible')) {
++        if (!(await bouton.isVisible())) {
+             const b = await video(page).boundingBox();
+             if (b)
+                 await page.touchscreen.tap(
+diff --git a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
+index a5d9166da..831c912e0 100644
+--- a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
++++ b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
+@@ -467,11 +467,10 @@ test('@xtream @collections a replaced provider entry never takes the place of th
+             page.getByText('Duplicate category listing', { exact: true })
+         ).toBeVisible();
+         await openBarTab(page, 'Global favorites');
+-        // One film listed twice, under two names: the card says the one of
+-        // the list read last, not always the one saved above.
+-        const named = (name: string) =>
+-            page.getByRole('button', { name, exact: true });
+-        const card = named(movie.name).or(named('Duplicate category listing'));
++        const card = page.getByRole('button', {
++            name: savedTitle,
++            exact: true,
++        });
+         await expect(card).not.toHaveAttribute('aria-disabled', 'true');
+         await card.click();
+         await expect(page.locator('app-content-hero')).toBeVisible();

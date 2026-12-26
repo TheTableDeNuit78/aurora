@@ -80,11 +80,44 @@ const broadcast = (sound: UnheardSound, ...reading: string[]) =>
         { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
     );
 
+/** A channel, or a programme of its archive, being read: a place taken. */
+interface Reading {
+    readonly path: string;
+    /** ffmpeg (« Lavf »), or the page (« Chrome »). */
+    readonly by: string;
+    readonly from: number;
+    /** Infinity while it goes on. */
+    to: number;
+}
+
+/**
+ * Empty when none started before the one before was over: the account has one
+ * place. Else all of them, in order: the test names who took the second.
+ */
+function readTogether(readings: readonly Reading[]): string[] {
+    const now = performance.now();
+    let together = false;
+    const told = readings.map(({ path, by, from, to }, at) => {
+        const shared = readings
+            .slice(0, at)
+            .map((before) => Math.min(before.to, to, now) - from)
+            .filter((ms) => ms > 0);
+        together ||= shared.length > 0;
+        return [
+            `${from.toFixed(1)} to ${to === Infinity ? 'now' : to.toFixed(1)}`,
+            `${by} ${path}`,
+            ...shared.map((ms) => `${ms.toFixed(1)} ms WITH ANOTHER`),
+        ].join(', ');
+    });
+    return together ? told : [];
+}
+
 /**
  * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, each of its channels a
  * broadcast whose sound Chromium has no decoder for, and that neither
  * mpegts.js nor hls.js tells. The first one's list is refused; the others'
  * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7), the third one's sound LATM.
+ * Its archive carries the same sounds (DEFAUT-REPLAY-SON-AC3-F7).
  */
 export async function startDolbyPortal() {
     const readable = { 'Access-Control-Allow-Origin': '*' };
@@ -97,13 +130,12 @@ export async function startDolbyPortal() {
         dolby: await sixSeconds('dolby'),
         latm: await sixSeconds('latm'),
     };
-    /** How many of its channels are being read: the account has one place. */
-    let reading = 0;
-    let most = 0;
-    let pieces = 0;
+    const readings: Reading[] = [];
+    const readOf = (part: string) =>
+        readings.filter(({ path }) => path.includes(part)).length;
     const server = createServer(async (request, response) => {
         const asked = new URL(request.url ?? '/', liveFormatMock);
-        if (!asked.pathname.startsWith('/live/')) {
+        if (!/^\/(live|timeshift)\//.test(asked.pathname)) {
             const answer = await fetch(
                 new URL(`${asked.pathname}${asked.search}`, liveFormatMock)
             ).catch(() => null);
@@ -139,23 +171,32 @@ export async function startDolbyPortal() {
                     );
             return;
         }
-        reading += 1;
-        most = Math.max(most, reading);
+        const agent = request.headers['user-agent'] ?? 'nobody';
+        const reading: Reading = {
+            path: asked.pathname,
+            by: /(?:Lavf|Chrome)\S*/.exec(agent)?.[0] ?? agent,
+            from: performance.now(),
+            to: Infinity,
+        };
+        readings.push(reading);
         response.once('close', () => {
-            reading -= 1;
+            reading.to = performance.now();
         });
         response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
         if (asked.pathname.includes('/piece-')) {
-            pieces += 1;
             response.end(piece[soundOf(channel)]);
             return;
         }
-        const live = broadcast(
+        // A minute of a programme, as fast as it is read; a channel, for ever.
+        const archived = asked.pathname.startsWith('/timeshift/');
+        const sent = broadcast(
             soundOf(channel),
-            ...['-re', '-stream_loop', '-1']
+            ...(archived
+                ? ['-stream_loop', '9']
+                : ['-re', '-stream_loop', '-1'])
         );
-        live.stdout.pipe(response);
-        response.once('close', () => live.kill());
+        sent.stdout.pipe(response);
+        response.once('close', () => sent.kill());
     });
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
@@ -163,10 +204,12 @@ export async function startDolbyPortal() {
     const { port } = server.address() as AddressInfo;
     return {
         origin: `http://127.0.0.1:${port}`,
-        /** How many of its channels were read at the same time, at most. */
-        mostAtOnce: () => most,
+        /** Every reading, if two were ever at the same time; else none. */
+        together: () => readTogether(readings),
         /** The pieces of its channels' lists asked so far. */
-        pieces: () => pieces,
+        pieces: () => readOf('/piece-'),
+        /** How many times a programme of its archive was asked. */
+        programmes: () => readOf('/timeshift/'),
         close: () => {
             server.close();
             server.closeAllConnections();
@@ -176,15 +219,19 @@ export async function startDolbyPortal() {
 
 export async function addLiveFormatPortal(
     page: Page,
-    { title = 'Synthetic live', serverUrl = liveFormatMock } = {}
+    {
+        title = 'Synthetic live',
+        serverUrl = liveFormatMock,
+        account = 'live-fallback',
+    } = {}
 ) {
     await openAddPlaylist(page);
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
     await dialog.locator('#title').fill(title);
     await dialog.locator('#serverUrl').fill(serverUrl);
-    await dialog.locator('#username').fill('live-fallback');
-    await dialog.locator('#password').fill('live-fallback');
+    await dialog.locator('#username').fill(account);
+    await dialog.locator('#password').fill(account);
     await dialog
         .getByRole('button', { name: 'Add playlist', exact: true })
         .click();

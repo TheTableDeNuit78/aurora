@@ -21,6 +21,19 @@ const LIVE_HEADERS = {
 export interface RelayLiveSession {
     readonly source: AudioRelaySource;
     process: RelayProcess | null;
+    /** {@link processOver} of its last ffmpeg, even let go of (`process`). */
+    over: Promise<void>;
+}
+
+/**
+ * DEFAUT-REPLAY-SON-AC3-F7: once `child` is over, and its connection at the
+ * provider with it. Killed, it holds the account's place a moment more.
+ */
+export function processOver(child: RelayProcess): Promise<void> {
+    return new Promise((resolve) => {
+        child.once('close', () => resolve());
+        child.once('error', () => resolve());
+    });
 }
 
 /**
@@ -51,6 +64,7 @@ export function serveRelayLive(
         buildAudioRelayLiveArgs(session.source)
     );
     session.process = child;
+    session.over = processOver(child);
     // Read, or a full pipe would stop ffmpeg; never told: it names the
     // channel's address, and the account's password is in it.
     child.stderr?.resume();

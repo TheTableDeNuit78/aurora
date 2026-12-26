@@ -28,6 +28,7 @@ import {
     writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isRawTs } from './audio-relay-args';
 import type { RelayFilmEnds } from './audio-relay-ends';
 import type { AudioRelayInspection } from './audio-relay-listing';
 import type { RelaySources } from './audio-relay-source';
@@ -186,6 +187,8 @@ export class RelayFilmMemory {
         inspection: AudioRelayInspection
     ): void {
         if (!this.films) return;
+        // Its length was refused this time only: listed again, it may be read.
+        if (isRawTs(url) && inspection.durationSeconds === null) return;
         const timer = setTimeout(() => this.keep(token), RELAY_FILM_KEEP_MS);
         timer.unref?.();
         this.open.set(token, { url, inspection, timer, bytes: 0 });

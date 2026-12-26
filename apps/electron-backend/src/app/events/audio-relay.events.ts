@@ -243,9 +243,10 @@ export function registerAudioRelayEvents(
     ipcMain.handle(AUDIO_RELAY_OPEN, (event, payload: AudioRelayOpenPayload) =>
         openAudioRelay(payload, watchOwner(event), relay)
     );
-    ipcMain.handle(AUDIO_RELAY_CLOSE, (_event, token: unknown) => {
-        if (typeof token === 'string') relay.close(token);
-    });
+    // Its answer tells the page that the account's place is free again.
+    ipcMain.handle(AUDIO_RELAY_CLOSE, (_event, token: unknown) =>
+        typeof token === 'string' ? relay.close(token) : undefined
+    );
     // C291 b: the lines read since `after`, for the page that opened it only.
     ipcMain.handle(
         AUDIO_RELAY_SUBTITLES,
