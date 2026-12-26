@@ -1,64 +1,26 @@
 {
- "source": "08f867bdfda78ea1a27b460cbff4581508d38350",
+ "source": "8092f525f3f321509f5b8d77ad41c981350833af",
  "lots": [
   "commit",
-  "petits.json",
-  "ecran.json"
+  "petits.json"
  ],
  "base": "816532d910dea546ab086b6cbb4887114c654375",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-page-muette.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-rail/workspace-shell-rail.top-bar.spec.ts"
+   "tools/testing/f5-strict-1-jouer.test.mjs",
+   "tools/testing/f5-strict-2-dire-a.test.mjs",
+   "tools/testing/f5-strict-2-dire-b.test.mjs",
+   "tools/testing/f5-strict-2-dire-c.test.mjs",
+   "tools/testing/f5-strict-2-dire-d.test.mjs",
+   "tools/testing/f5-strict-2-dire-e.test.mjs",
+   "tools/testing/f5-strict-2-dire-f.test.mjs",
+   "tools/testing/f5-strict-2-dire-g.test.mjs",
+   "tools/testing/f5-strict-2-dire-h.test.mjs"
   ],
   "fausses": [],
   "formes": []
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-page-muette.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 187,
-   "fois": 100,
-   "workers": 2,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-page-muette.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 187,
-   "fois": 100,
-   "workers": 2,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-page-muette.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 187,
-   "fois": 100,
-   "workers": 2,
-   "machine": 3
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-page-muette.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 187,
-   "fois": 100,
-   "workers": 3,
-   "machine": 4
-  }
- ]
+ }
 }
