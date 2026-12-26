@@ -1,139 +1,30 @@
 {
- "source": "8191dbb461b587e7a8c025a8db36ac8a1664e6ae",
+ "source": "49c6c23959eb915f3ded64ece9886994fe893bd2",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "5acc28ade314083c66de0ef45b8974d4ed4fe205",
+ "base": "381d39f1b126e54ffe9980eb5e4d0b49ce7258bc",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "mesures.png",
+    "details.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "f5-versions-appui-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’écoute s’arrête à la page de Direct : le menu des versions n’est pas entendu (l’app d’avant)"
-   },
-   {
-    "id": "f5-versions-appui-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "Direct parti, le document est encore écouté"
-   },
-   {
-    "id": "f5-versions-appui-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une version sous le lecteur ne dit plus sa chaîne (l’app d’avant)"
-   },
-   {
-    "id": "f5-versions-appui-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une version du menu ne dit plus sa chaîne (l’app d’avant)"
-   },
-   {
-    "id": "f5-versions-appui-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une copie du même nom dit sa chaîne, pas celle que le clic lance"
-   },
-   {
-    "id": "f5-versions-appui-6",
-    "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "« Version », dans le lecteur, ne dit plus sa chaîne (l’app d’avant)"
-   },
-   {
-    "id": "f5-versions-appui-7",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "l’émission en cours du Guide ne dit plus sa chaîne (l’app d’avant)"
-   },
-   {
-    "id": "f5-versions-appui-8",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "une émission passée du Guide dit sa chaîne, alors qu’elle ouvre sa fiche"
-   }
-  ],
-  "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html",
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html",
-   "tools/aurora-speed/measure-chaine.cjs"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

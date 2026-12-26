@@ -504,6 +504,7 @@
                 [collapsed]="isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+                (programPressed)="onProgramPressed($event)"
                 (programActivated)="onProgramActivated($event)"
                 (returnToLive)="returnToLivePlayback()"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"

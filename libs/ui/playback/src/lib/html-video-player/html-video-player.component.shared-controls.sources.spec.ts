@@ -187,7 +187,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(JSON.stringify(issues)).not.toContain(secret);
     });
 
-    it('owns one MPEG-TS source between media attachment and loading', () => {
+    it('owns one MPEG-TS source between media attachment and loading', async () => {
+        const { TsAhead } = await import('../web-video-support/ts-ahead');
         mpegTsIsSupported.mockReturnValue(true);
         const { component } = renderSharedControls(
             HtmlVideoPlayerComponent,
@@ -196,11 +197,16 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         );
         const setSource = observeBridgeSourceBinding(component);
         lifecycle.length = 0;
+        // What a press asked for already (5-EMISSION-PASSEE-DEMARRE-F5).
+        const ahead = jest.spyOn(TestBed.inject(TsAhead), 'load');
 
         component.playChannel({
             ...TEST_CHANNEL,
             url: 'https://example.test/raw.ts',
         });
+        expect(ahead.mock.calls).toEqual([
+            ['https://example.test/raw.ts', expect.any(Function)],
+        ]);
 
         const internals = readHtmlPlayerInternals(component);
         expect(setSource).toHaveBeenCalledTimes(1);
@@ -459,8 +465,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                 manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
             } as never);
             const next = other('second');
-            const press = () => {
-                TestBed.inject(HlsListAhead).ask(next.url);
+            const press = ({ url } = next) => {
+                TestBed.inject(HlsListAhead).ask(url);
                 return asked.splice(0);
             };
 
@@ -485,8 +491,9 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances).toHaveLength(2);
             expect(press()).toEqual([next.url]);
 
+            // Another one: the same would not be asked twice anyway.
             close();
-            expect(press()).toEqual([]);
+            expect(press(other('third'))).toEqual([]);
         });
     });
 
