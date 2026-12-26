@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index dc9316e99..61ec0889b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -111,7 +111,6 @@ export function firstPieceTold(
+     const read = (bytes: unknown): void => {
+         if (told || !(bytes instanceof ArrayBuffer) || !bytes.byteLength)
+             return;
+-        told = true;
+         const sound = listedSound(new Uint8Array(bytes));
+         if (sound) tell(sound);
+     };

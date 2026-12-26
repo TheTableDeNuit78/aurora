@@ -13,6 +13,7 @@ import {
     isSoundlessFilm,
     rememberSoundlessFilm,
 } from './html-video-audio-relay-sound';
+import type { ListedSound } from './html-video-list-sound';
 import {
     isDroppedSound,
     type LiveSoundRelay,
@@ -44,6 +45,8 @@ export interface HtmlVideoMpegTsConfig {
     readonly onAnsweredEmpty?: () => void;
     /** Reads a channel whose sound the browser drops, in its place. */
     readonly liveSound?: LiveSoundRelay;
+    /** The channel may have a `.ts`, for a list played without its sound. */
+    readonly playTs?: (sound: ListedSound) => void;
 }
 
 /** What a stream the provider closed for good tells the panel. */

@@ -400,6 +400,25 @@ describe('EpgGuideRowComponent', () => {
             expect(slot().querySelector('img')?.getAttribute('src')).toBe(
                 'https://logo.test/c8.png'
             );
+
+            // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: broken by a missing
+            // network, asked again once it is back.
+            const onLine = jest.spyOn(navigator, 'onLine', 'get');
+            const network = (there: boolean) => {
+                onLine.mockReturnValue(there);
+                window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+                TestBed.tick();
+                fixture.detectChanges();
+            };
+            network(false);
+            slot().querySelector('img')?.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(slot().querySelector('img')).toBeNull();
+            network(true);
+            expect(slot().querySelector('img')?.getAttribute('src')).toBe(
+                'https://logo.test/c8.png'
+            );
+            onLine.mockRestore();
         });
     });
 

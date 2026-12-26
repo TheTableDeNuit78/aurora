@@ -30,6 +30,7 @@ export * from './lib/playlist-refresh.service';
 export * from './lib/playlists.service';
 export * from './lib/playlist-storage-backend';
 export * from './lib/escape-under-tooltip';
+export * from './lib/failed-until-back';
 export * from './lib/network-status.service';
 export * from './lib/next-frame';
 export * from './lib/open-player.service';

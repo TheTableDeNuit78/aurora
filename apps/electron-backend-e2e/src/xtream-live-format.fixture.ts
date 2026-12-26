@@ -53,15 +53,37 @@ export async function configureLiveFormat(
     await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
 }
 
+/** Six seconds of a channel whose sound is E-AC-3, named the European way. */
+const dolbyBroadcast = (...reading: string[]) =>
+    spawn(
+        ffmpegPath ?? 'ffmpeg',
+        [
+            ...['-loglevel', 'error', ...reading, '-i'],
+            join(
+                __dirname,
+                '../../xtream-mock-server/src/fixtures/live.mpegts'
+            ),
+            ...['-c:v', 'copy', '-c:a', 'eac3'],
+            ...['-mpegts_flags', 'system_b', '-f', 'mpegts', 'pipe:1'],
+        ],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+
 /**
- * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, its lists refused and each of
- * its channels a broadcast whose sound is E-AC-3, named the European way:
- * Chromium has no decoder for it, and mpegts.js does not tell it.
+ * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, each of its channels a
+ * broadcast whose sound Chromium has no decoder for, and that neither
+ * mpegts.js nor hls.js tells. The first one's list is refused; the others'
+ * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7).
  */
 export async function startDolbyPortal() {
     const readable = { 'Access-Control-Allow-Origin': '*' };
-    let open = 0;
+    const chunks: Buffer[] = [];
+    for await (const chunk of dolbyBroadcast().stdout) chunks.push(chunk);
+    const piece = Buffer.concat(chunks);
+    /** How many times each channel is being read. */
+    const open = new Map<string, number>();
     let most = 0;
+    let pieces = 0;
     const server = createServer(async (request, response) => {
         const asked = new URL(request.url ?? '/', liveFormatMock);
         if (!asked.pathname.startsWith('/live/')) {
@@ -75,30 +97,45 @@ export async function startDolbyPortal() {
                 .end(await answer?.text());
             return;
         }
-        if (!asked.pathname.endsWith('.ts')) {
-            response.writeHead(404, readable).end();
+        const [, channel, format] = /(\d+)\.(\w+)$/.exec(asked.pathname) ?? [];
+        if (format !== 'ts') {
+            if (channel === '10000') response.writeHead(404, readable).end();
+            else
+                response
+                    .writeHead(200, {
+                        ...readable,
+                        'content-type': 'application/vnd.apple.mpegurl',
+                    })
+                    .end(
+                        [
+                            '#EXTM3U',
+                            '#EXT-X-VERSION:3',
+                            '#EXT-X-TARGETDURATION:6',
+                            '#EXT-X-MEDIA-SEQUENCE:0',
+                            ...[0, 1, 2].flatMap((at) => [
+                                '#EXT-X-DISCONTINUITY',
+                                '#EXTINF:6,',
+                                `piece-${at}/${channel}.ts`,
+                            ]),
+                            '',
+                        ].join('\n')
+                    );
             return;
         }
-        most = Math.max(most, ++open);
-        const broadcast = spawn(
-            ffmpegPath ?? 'ffmpeg',
-            [
-                ...['-loglevel', 'error', '-re', '-stream_loop', '-1', '-i'],
-                join(
-                    __dirname,
-                    '../../xtream-mock-server/src/fixtures/live.mpegts'
-                ),
-                ...['-c:v', 'copy', '-c:a', 'eac3'],
-                ...['-mpegts_flags', 'system_b', '-f', 'mpegts', 'pipe:1'],
-            ],
-            { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-        );
+        const reading = (open.get(channel) ?? 0) + 1;
+        open.set(channel, reading);
+        most = Math.max(most, reading);
+        const closed = () => open.set(channel, (open.get(channel) ?? 1) - 1);
+        response.once('close', closed);
         response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
+        if (asked.pathname.includes('/piece-')) {
+            pieces += 1;
+            response.end(piece);
+            return;
+        }
+        const broadcast = dolbyBroadcast('-re', '-stream_loop', '-1');
         broadcast.stdout.pipe(response);
-        response.once('close', () => {
-            open -= 1;
-            broadcast.kill();
-        });
+        response.once('close', () => broadcast.kill());
     });
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
@@ -106,8 +143,10 @@ export async function startDolbyPortal() {
     const { port } = server.address() as AddressInfo;
     return {
         origin: `http://127.0.0.1:${port}`,
-        /** How many of its channels were read at the same time. */
+        /** How many times one of its channels was read at the same time. */
         mostAtOnce: () => most,
+        /** The pieces of its channels' lists asked so far. */
+        pieces: () => pieces,
         close: () => {
             server.close();
             server.closeAllConnections();

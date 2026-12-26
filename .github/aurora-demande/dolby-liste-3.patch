@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index dc9316e99..ee5d55c2b 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -82,7 +82,7 @@ function soundOf(section: Uint8Array): ListedSound | null {
+     const end = endOf(section);
+     let dropped = false;
+     // Longer than its packet, the table may still name one that plays.
+-    let played = end > section.length;
++    let played = end < 0;
+     let black = false;
+     let at = 12 + length(section, 10);
+     while (at + 5 <= Math.min(end, section.length)) {

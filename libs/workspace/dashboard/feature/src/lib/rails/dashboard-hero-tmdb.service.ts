@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import {
+    FailedUntilBack,
     TmdbEnrichmentService,
     extractYear,
     tmdbBackdropUrl,
@@ -65,6 +66,8 @@ export class DashboardHeroTmdbService {
     >();
     /** Asked before the click, with no answer: the click asks again. */
     private readonly silentAhead = new Set<string>();
+    /** The lookups TMDB gave nothing for, by `lookupKey`. */
+    private readonly unanswered = new FailedUntilBack();
 
     /**
      * What TMDB answered in this session, by `keyFor`: a showcase opened
@@ -84,10 +87,19 @@ export class DashboardHeroTmdbService {
      * guard callers compare against while a request is in flight. The TMDB
      * language is part of it: the overview and genre names are localized,
      * so a language change must load them again. So does his own choice on
-     * the title's sheet, as he makes it. Reactive when read inside a computed
-     * or effect (signals underneath).
+     * the title's sheet, as he makes it. And « nothing » heard while the
+     * device had no network is no answer of TMDB's: once it is back, the key
+     * changes and the title is asked again
+     * (DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7). Reactive when read inside
+     * a computed or effect (signals underneath).
      */
     keyFor(item: DashboardHeroTmdbItem): string {
+        const key = this.lookupKey(item);
+        const round = this.unanswered.round(key);
+        return round ? `${key}//${round}` : key;
+    }
+
+    private lookupKey(item: DashboardHeroTmdbItem): string {
         return `${this.enrichment.language()}//${dashboardTmdbLookupKey(item)}`;
     }
 
@@ -105,8 +117,10 @@ export class DashboardHeroTmdbService {
             return cached;
         }
 
+        const lookup = this.lookupKey(item);
         const pending = this.loadExtras(attempts).then((extras) => {
             this.answered.set(key, extras);
+            if (!extras) this.unanswered.add(lookup);
             return extras;
         });
         this.memo.set(key, pending);

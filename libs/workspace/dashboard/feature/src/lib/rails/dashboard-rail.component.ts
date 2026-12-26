@@ -30,7 +30,7 @@ import {
     PORTAL_SHEET_PREFETCH,
     sheetTargetOfLink,
 } from '@iptvnator/portal/shared/util';
-import { SettingsStore } from '@iptvnator/services';
+import { FailedUntilBack, SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { SheetPrefetchDirective } from '@iptvnator/ui/components';
 import { AuroraIconDirective } from '@iptvnator/ui/icons';
@@ -284,7 +284,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
     /** The channel rows whose logo broke, by card id. */
-    readonly failedImages = signal<Record<string, true>>({});
+    readonly failedImages = new FailedUntilBack();
     protected readonly pictures = new DashboardRailPictures(this.resume);
     /** The cards its window shows, then all of them (5-ACCUEIL-F4). */
     protected readonly cards = dashboardRailFirstCards(this);
@@ -499,9 +499,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
     }
 
     markFailed(id: string): void {
-        this.failedImages.update((state) =>
-            state[id] ? state : { ...state, [id]: true }
-        );
+        this.failedImages.add(id);
     }
 
     stopActionEvent(event: Event): void {

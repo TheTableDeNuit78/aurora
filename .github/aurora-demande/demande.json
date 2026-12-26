@@ -1,44 +1,293 @@
 {
- "source": "8828d09293717212427baef97a5329254bfa0293",
+ "source": "6ed68934af45d5e937cdbfde91b74dfd94842b07",
  "lots": [
   "commit",
-  "tmdb-title-choice.spec.ts",
-  "vod-details-preview.spec.ts",
-  "serial-details-preview.spec.ts",
-  "dashboard-hero-slides.presenter.spec.ts",
-  "dashboard-image-quality.spec.ts",
-  "workspace-dashboard-rail-limits.spec.ts"
+  "fausses-github.cjs",
+  "web-player-view.component.recovery.spec.ts",
+  "web-player-view.component.external-recovery.spec.ts",
+  "html-video-player.component.mpegts-recovery.spec.ts",
+  "html-video-player.component.shared-controls.sources.spec.ts",
+  "html-video-player.component.spec.ts",
+  "ecran.json"
  ],
- "base": "286014c8dc401857439ee825548602398a4c16ab",
+ "base": "134a83dc104f819871196fa9e09a1b0a4385af38",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "liste-d-avant",
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "L'APP D'AVANT : par sa liste, la chaîne joue sans son",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+    "de": 116,
+    "a": 117
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "dolby-liste-1",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "E-AC-3",
+    "dit": "une chaîne noire pas vue"
+   },
+   {
+    "id": "dolby-liste-2",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "AAC next to AC-3",
+    "dit": "une piste AAC à côté oubliée"
+   },
+   {
+    "id": "dolby-liste-3",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "never says mute of a table longer than its packet",
+    "dit": "une table coupée crue entière"
+   },
+   {
+    "id": "dolby-liste-4",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "is found past other packets",
+    "dit": "le champ d’adaptation pas sauté"
+   },
+   {
+    "id": "dolby-liste-5",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "is found past other packets",
+    "dit": "la fin d’une table prise pour son début"
+   },
+   {
+    "id": "dolby-liste-6",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "is found past other packets",
+    "dit": "un décalage en tête pas vu"
+   },
+   {
+    "id": "dolby-liste-7",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "a DVB E-AC-3",
+    "dit": "la piste privée jamais lue : l’E-AC-3 des chaînes françaises"
+   },
+   {
+    "id": "dolby-liste-8",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "leaves a sound listed apart alone",
+    "dit": "un son à part pris pour la chaîne"
+   },
+   {
+    "id": "dolby-liste-9",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "tells of its first bytes before hls.js has them, once",
+    "dit": "lue après hls.js, qui a déjà pris les octets"
+   },
+   {
+    "id": "dolby-liste-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "tells of its first bytes before hls.js has them, once",
+    "dit": "dite à chaque morceau"
+   },
+   {
+    "id": "dolby-liste-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "reads a piece that comes whole",
+    "dit": "un morceau venu entier jamais lu"
+   },
+   {
+    "id": "dolby-liste-12",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "never of a channel he left, nor of a film",
+    "dit": "une chaîne quittée change celle qui joue"
+   },
+   {
+    "id": "dolby-liste-13",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "E-AC-3 asks for its TS",
+    "dit": "noire sans relais : laissée noire"
+   },
+   {
+    "id": "dolby-liste-14",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "a European E-AC-3 asks for its TS",
+    "dit": "muette sans relais : envoyée pour rien"
+   },
+   {
+    "id": "dolby-liste-15",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "asks for its TS",
+    "dit": "le lecteur ne dit rien à sa vue"
+   },
+   {
+    "id": "dolby-liste-16",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "goes to its TS though its picture plays",
+    "dit": "refusé dès que la chaîne a joué : muette, comme avant"
+   },
+   {
+    "id": "dolby-liste-17",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "goes to its TS though its picture plays",
+    "dit": "le relais pas prévenu"
+   },
+   {
+    "id": "dolby-liste-18",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "keeps the TS to itself when another sound of it plays",
+    "dit": "le relais prévenu pour rien"
+   },
+   {
+    "id": "dolby-liste-19",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "shows the failure of a TS that has a black list",
+    "dit": "une liste noire reprise"
+   },
+   {
+    "id": "dolby-liste-20",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "goes to its TS though its picture plays",
+    "dit": "le .ts en panne redemandé la fois suivante"
+   },
+   {
+    "id": "dolby-liste-21",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "goes to its TS though its picture plays",
+    "dit": "pas de retour à la liste : la panne à la place de l’image"
+   },
+   {
+    "id": "dolby-liste-22",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "goes to its TS though its picture plays",
+    "dit": "la lecture d’avant comptée au .ts"
+   },
+   {
+    "id": "dolby-liste-23",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "is not opened again: its TS comes first",
+    "dit": "la 2e fois, encore par la liste"
+   },
+   {
+    "id": "dolby-liste-24",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "is not opened again: its TS comes first",
+    "dit": "la 2e fois, pas de retour à la liste"
+   },
+   {
+    "id": "dolby-liste-25",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+    ],
+    "tombe": "has its TS again when another version was played meanwhile",
+    "dit": "une autre version, puis la première : son .ts perdu"
+   },
+   {
+    "id": "dolby-liste-26",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+    ],
+    "tombe": "ignores playing and failure from the old channel before the new render",
+    "dit": "l’ancienne chaîne envoie la nouvelle au .ts"
+   },
+   {
+    "id": "dolby-liste-27",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+    ],
+    "tombe": "a list without its sound, refused by hls.js next",
+    "dit": "l’erreur tardive de hls.js annonce un échec"
+   },
+   {
+    "id": "dolby-liste-28",
+    "specs": [
+     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+    ],
+    "tombe": "a list without its sound, refused by hls.js next",
+    "dit": "la vue pas branchée au lecteur"
+   }
+  ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.ts",
-   "libs/services/src/lib/tmdb/index.ts",
-   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
-   "libs/services/src/lib/tmdb/tmdb-title-choice.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts",
-   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-wide-cards.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts"
+   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec-fixtures.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
   ]
  }
 }

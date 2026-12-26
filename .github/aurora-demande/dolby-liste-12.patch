@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index bd5ff57a2..1ea7e7465 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -83,7 +83,7 @@ export class HtmlVideoHls {
+                       ...HLS_LIVE_FIRST_PIECE,
+                       pLoader: this.ahead.loader(),
+                       fLoader: firstPieceTold((sound) => {
+-                          if (this.player === hls) this.unheard(sound);
++                          if (hls) this.unheard(sound);
+                       }),
+                   }
+                 : {}

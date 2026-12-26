@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index dc9316e99..981af9541 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -32,7 +32,7 @@ export function listedSound(piece: Uint8Array): ListedSound | null {
+     /** The programs' table is packet 0's; it tells where the streams' is. */
+     let table = 0;
+     for (
+-        let at = firstPacket(piece);
++        let at = firstPacket(piece) && 0;
+         at >= 0 && at + PACKET <= piece.length;
+         at += PACKET
+     ) {

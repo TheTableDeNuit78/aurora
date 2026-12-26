@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+index 4816be24c..cc9cde939 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -80,7 +80,8 @@ export class WebPlayerLiveAutoFormat {
+                 previous?.source.key === source.key ? previous.value.tried : [];
+             // Its list was mute this session: not opened again for nothing.
+             const ts = untracked(() => this.readable());
+-            const useTs = ts !== null && isSoundlessFilm(ts);
++            const useTs =
++                ts !== null && !tried.includes(ts) && isSoundlessFilm(ts);
+             return {
+                 tried: useTs ? [...tried, ts] : tried,
+                 started:

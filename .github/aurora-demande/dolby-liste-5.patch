@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index dc9316e99..3dbd43874 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -55,7 +55,7 @@ function firstPacket(piece: Uint8Array): number {
+ function sectionOf(packet: Uint8Array, pid: number): Uint8Array | null {
+     const starts = packet[1] & 0x40;
+     const carries = packet[3] & 0x10;
+-    if (packet[0] !== SYNC || !starts || !carries) return null;
++    if (packet[0] !== SYNC || (!starts && !carries) || !carries) return null;
+     if ((((packet[1] & 0x1f) << 8) | packet[2]) !== pid) return null;
+     const payload = 4 + (packet[3] & 0x20 ? 1 + packet[4] : 0);
+     return packet.subarray(payload + 1 + (packet[payload] ?? PACKET));

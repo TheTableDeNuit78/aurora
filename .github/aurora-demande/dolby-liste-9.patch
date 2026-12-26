@@ -1,0 +1,14 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index dc9316e99..9eb67c6d6 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -130,8 +130,8 @@ export function firstPieceTold(
+                 // Kept only where there is one: hls.js then reads as it comes.
+                 ...(onProgress && {
+                     onProgress: (stats, asked, data, details) => {
+-                        read(data);
+                         onProgress(stats, asked, data, details);
++                        read(data);
+                     },
+                 }),
+                 onSuccess: (response, stats, asked, details) => {

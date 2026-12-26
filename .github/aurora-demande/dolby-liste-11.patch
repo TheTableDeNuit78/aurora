@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index dc9316e99..d8b12eb3f 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -135,7 +135,6 @@ export function firstPieceTold(
+                     },
+                 }),
+                 onSuccess: (response, stats, asked, details) => {
+-                    read(response.data);
+                     onSuccess(response, stats, asked, details);
+                 },
+             });

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index bd5ff57a2..2293ad7e0 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -150,7 +150,7 @@ export class HtmlVideoHls {
+ 
+     /** Its `.ts` is heard by the relay alone; black, it shows more anyway. */
+     private unheard(sound: ListedSound): void {
+-        if (sound.black || (sound.mute && this.config.liveSound?.available))
++        if (sound.black || (sound.mute))
+             this.config.playTs?.(sound);
+     }
+ 

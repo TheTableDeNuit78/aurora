@@ -105,6 +105,15 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
                 ) => v.webkitAudioDecodedByteCount ?? 0
             );
         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(dolby.pieces()).toBe(0);
+        expect(dolby.mostAtOnce()).toBe(1);
+
+        // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: the next one has a list that
+        // plays, without its sound too. Its first piece says so, once the
+        // channel before is gone: its TS is read instead, never with it.
+        await liveChannels(page).nth(1).click();
+        await expect.poll(dolby.pieces, { timeout: 30_000 }).toBeGreaterThan(0);
+        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
         expect(dolby.mostAtOnce()).toBe(1);
     } finally {
         await closeElectronApp(app);

@@ -10,6 +10,11 @@ import {
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { ErrorDetails } from 'hls.js';
+import {
+    forgetSoundlessFilms,
+    isSoundlessFilm,
+    rememberSoundlessFilm,
+} from '../html-video-player/html-video-audio-relay-sound';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
 
 @Component({ template: '' })
@@ -34,6 +39,8 @@ const source: ResolvedPortalPlayback = {
     userAgent: 'fixture',
     headers: { Authorization: 'Bearer synthetic' },
 };
+const TS = source.liveAutoTsUrl as string;
+const MUTE = { mute: true, black: false };
 
 describe('Auto live source-format attempt lifecycle', () => {
     const playback = signal<ResolvedPortalPlayback | null>(source);
@@ -63,6 +70,7 @@ describe('Auto live source-format attempt lifecycle', () => {
     afterEach(() => {
         controller.destroy();
         fixture.destroy();
+        forgetSoundlessFilms();
     });
     async function render() {
         fixture.detectChanges();
@@ -198,8 +206,85 @@ describe('Auto live source-format attempt lifecycle', () => {
     ])(
         'excludes VOD, catchup, missing advertisement and DRM: %j',
         (overrides) => {
+            rememberSoundlessFilm(TS);
             playback.set({ ...source, ...overrides } as ResolvedPortalPlayback);
+            expect(controller.playback()).toBe(playback());
             expect(controller.tryFallback(failure)).toBe(false);
+            expect(controller.playTs(MUTE)).toBe(false);
         }
     );
+
+    // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: hls.js leaves Dolby out.
+    describe('a list whose sound does not play', () => {
+        it('goes to its TS though its picture plays; a TS that fails, whatever it says, gives its mute list back, once', async () => {
+            controller.started();
+            expect(controller.playTs(MUTE)).toBe(true);
+            // Its engine asks the relay at once.
+            expect(isSoundlessFilm(TS)).toBe(true);
+            expect(controller.playTs(MUTE)).toBe(false);
+            await render();
+            expect(controller.playback()?.streamUrl).toBe(TS);
+
+            const refused = {
+                ...failure,
+                code: PlaybackDiagnosticCode.UnknownPlaybackError,
+                httpStatus: undefined,
+            };
+            expect(controller.tryFallback(refused)).toBe(true);
+            expect(controller.tryFallback(refused)).toBe(false);
+            await render();
+            expect(controller.playback()).toBe(playback());
+            expect(isSoundlessFilm(TS)).toBe(false);
+            expect(controller.playTs(MUTE)).toBe(false);
+            expect(controller.tryFallback(failure)).toBe(false);
+        });
+
+        it.each([
+            ['played', MUTE],
+            ['has a black list', { mute: true, black: true }],
+        ])('shows the failure of a TS that %s', async (why, sound) => {
+            controller.playTs(sound);
+            await render();
+            if (why === 'played') controller.started();
+            expect(controller.tryFallback(failure)).toBe(false);
+            expect(controller.playback()?.streamUrl).toBe(TS);
+        });
+
+        it('keeps the TS to itself when another sound of it plays', () => {
+            controller.playTs({ mute: false, black: true });
+            expect(isSoundlessFilm(TS)).toBe(false);
+        });
+
+        it('is not opened again: its TS comes first, and its list still after it', async () => {
+            rememberSoundlessFilm(TS);
+            sessionKey.set('playlist-a/channel-2');
+            expect(controller.playback()?.streamUrl).toBe(TS);
+            expect(controller.pending()).toBe(false);
+            expect(controller.tryFallback(failure)).toBe(true);
+            await render();
+            expect(controller.playback()).toBe(playback());
+        });
+
+        it('has its TS again when another version was played meanwhile', async () => {
+            controller.playTs(MUTE);
+            await render();
+            const other = {
+                ...source,
+                streamUrl: 'https://fixture.test/other-version.m3u8',
+                liveAutoTsUrl: 'https://fixture.test/other-version.ts',
+            };
+            playback.set(other);
+            expect(controller.playback()).toBe(other);
+            playback.set({ ...source });
+            expect(controller.playback()?.streamUrl).toBe(TS);
+        });
+
+        it('stays as it is under a format he chose', () => {
+            autoEnabled.set(false);
+            expect(controller.playTs(MUTE)).toBe(false);
+            rememberSoundlessFilm(TS);
+            sessionKey.set('playlist-a/channel-2');
+            expect(controller.playback()).toBe(playback());
+        });
+    });
 });

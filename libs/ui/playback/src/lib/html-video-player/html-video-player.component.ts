@@ -123,6 +123,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
     /** Another version may follow a channel that sends nothing. */
     readonly anotherVersion = input<(() => boolean) | null>(null);
+    /** Told of a list that plays without its sound: a `.ts` may have it. */
+    readonly playTs = input<HtmlVideoMpegTsConfig['playTs']>();
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -186,6 +188,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         onHeld: (why) => this.connectionLetGo.emit(why),
         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
         liveSound: liveSoundOf(() => this.channel),
+        playTs: (sound) => this.playTs()?.(sound),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
@@ -377,12 +380,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 this.bindControlsSource({ kind: 'native' });
                 // C329 a: a sound announced as dropped goes to the relay first.
                 if (relay.openBeforeLoad()) return;
-                setNativeVideoSource(
-                    this.videoPlayer.nativeElement,
-                    url,
-                    mimeType
-                );
-                this.videoPlayer.nativeElement.load();
+                const video = this.videoPlayer.nativeElement;
+                setNativeVideoSource(video, url, mimeType);
+                video.load();
                 this.handlePlayOperation();
             }
         }

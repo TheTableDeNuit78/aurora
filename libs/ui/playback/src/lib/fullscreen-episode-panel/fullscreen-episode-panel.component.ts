@@ -10,7 +10,6 @@ import {
     input,
     linkedSignal,
     output,
-    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -18,6 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
 import { afterTheImage } from '@iptvnator/pipes';
+import { FailedUntilBack } from '@iptvnator/services';
 import { SeasonTabsComponent } from '@iptvnator/ui/components';
 import type {
     FullscreenEpisodePanelItem,
@@ -75,7 +75,7 @@ export class FullscreenEpisodePanelComponent {
      * offline machine) must not leave a broken-image frame: the row falls
      * back to the number it would have had without a still.
      */
-    readonly failedStills = signal<ReadonlySet<number>>(new Set());
+    private readonly failedStills = new FailedUntilBack();
 
     private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
@@ -162,7 +162,7 @@ export class FullscreenEpisodePanelComponent {
         countBySeason(this.seasons(), (season) => season.episodes.length)
     );
     /** Season poster URLs whose image request failed; the strip then folds. */
-    private readonly failedPosters = signal<ReadonlySet<string>>(new Set());
+    private readonly failedPosters = new FailedUntilBack();
     /**
      * The season strip above the tabs: the shown season's own poster with
      * its name and episode count. Withheld for one-season series (that
@@ -179,7 +179,7 @@ export class FullscreenEpisodePanelComponent {
             !season ||
             !posterUrl ||
             this.seasons().length < 2 ||
-            this.failedPosters().has(posterUrl)
+            this.failedPosters.has(posterUrl)
         ) {
             return null;
         }
@@ -241,15 +241,17 @@ export class FullscreenEpisodePanelComponent {
     }
 
     onStillError(item: FullscreenEpisodePanelItem): void {
-        this.failedStills.update((failed) => new Set(failed).add(item.id));
+        this.failedStills.add(`${item.id}`);
     }
 
     onSeasonPosterError(url: string): void {
-        this.failedPosters.update((failed) => new Set(failed).add(url));
+        this.failedPosters.add(url);
     }
 
     hasStill(item: FullscreenEpisodePanelItem): boolean {
-        return item.thumbnailUrl !== null && !this.failedStills().has(item.id);
+        return (
+            item.thumbnailUrl !== null && !this.failedStills.has(`${item.id}`)
+        );
     }
 
     /** « 02 », as the series sheet writes an episode's number. */

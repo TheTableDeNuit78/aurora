@@ -51,6 +51,7 @@ import {
     toggleXtreamFavorite,
     watchedMovie,
 } from './dashboard-hero-slides.presenter.spec-helpers';
+import { cutThenBack } from './dashboard-rail.spec-helpers';
 
 // The titles, the fakes and `create` are shared with
 // dashboard-hero-slides.presenter.films.spec.ts (a page's own titles).
@@ -705,6 +706,14 @@ describe('DashboardHeroSlidesPresenter', () => {
                 .slides()
                 .some((slide) => slide.title === 'Synthetic Series Beta')
         ).toBe(false);
+
+        // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: a cut broke it; the
+        // network back, it is asked for once more, and shown.
+        decodeImage.mockResolvedValue(undefined);
+        cutThenBack();
+        await Promise.resolve();
+        expect(decodeImage).toHaveBeenCalledTimes(2);
+        expect(beta(presenter).backdropUrl).toBe('https://tmdb/missing.jpg');
     });
 
     it('loads the extras again when the TMDB language changes', async () => {
