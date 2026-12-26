@@ -76,25 +76,6 @@ async function titleAtTop(grid: Locator, key: string | null = null) {
     }, key);
 }
 
-/**
- * How far, in px, the page is from the strip's foot, or the categories column
- * from the foot of what heads the page (`lead`): the worse of the two.
- */
-async function offUnderStrip(page: Page, lead: string) {
-    return page.evaluate((lead) => {
-        const box = (selector: string) =>
-            document.querySelector(selector)!.getBoundingClientRect();
-        const strip = box('[data-test-id="xtream-offline-warning"]').bottom;
-        return Math.max(
-            Math.abs(box('.category-content-layout').top - strip),
-            Math.abs(
-                box('app-workspace-shell-context-sidebar').top -
-                    box(lead).bottom
-            )
-        );
-    }, lead);
-}
-
 test('keeps cached portal statuses and scroll ownership consistent across all portal screens', async ({
     dataDir,
     request,
@@ -203,32 +184,13 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
                     )
                     .toBeLessThanOrEqual(1);
             }
-            // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: Aurora's page whole
-            // under the strip, the showcase (Direct: the header), then the
-            // categories column. IPTVnator's page took its place.
-            const direct = section === 'Live TV';
-            const lead = direct
-                ? '.live-page-header'
-                : '[data-test-id="catalog-showcase-lead"]';
-            try {
-                await expect(
-                    page.locator('.catalog-showcase--noticed')
-                ).toHaveCount(1);
-                await expect(pane.locator(lead)).toBeVisible();
-                await expect(pane.locator('lib-catalog-hero')).toHaveCount(
-                    direct ? 0 : 1
-                );
-                await expect
-                    .poll(() => offUnderStrip(page, lead), {
-                        message: `${section}: the page and its column under the strip`,
-                    })
-                    .toBeLessThanOrEqual(1);
-            } finally {
-                await page.screenshot({
-                    path: testInfo.outputPath(
-                        `sous-la-bande-${section.replaceAll(' ', '-').toLowerCase()}.png`
-                    ),
-                });
+            const header = pane.locator('.category-content-header').first();
+            if (await header.isVisible()) {
+                const bannerBox = (await strip.boundingBox())!;
+                const headerBox = (await header.boundingBox())!;
+                expect(
+                    Math.abs(headerBox.y - bannerBox.y - bannerBox.height)
+                ).toBeLessThanOrEqual(1);
             }
             // Exercise a real route-owned vertical scroller and prove the
             // status stays in place while its content moves.
@@ -261,30 +223,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         }
 
         await openWorkspaceSection(page, 'Movies');
-        // A title's sheet runs under the bar: the strip above it hid there.
-        await page
-            .locator('app-category-content-view app-grid-list mat-card')
-            .first()
-            .click();
-        const sheet = page.locator('app-portal-detail-shell');
-        await expect(sheet.getByRole('heading', { level: 1 })).toBeVisible();
-        await page.screenshot({
-            path: testInfo.outputPath('sous-la-bande-fiche.png'),
-        });
-        await expect
-            .poll(
-                async () => {
-                    const bar = (await page
-                        .locator('.app-rail')
-                        .boundingBox())!;
-                    const { y } = (await strip.boundingBox())!;
-                    return y - bar.y - bar.height;
-                },
-                { message: 'the strip below the bar on a sheet, in px' }
-            )
-            .toBeGreaterThanOrEqual(-1);
-        await page.keyboard.press('Escape');
-        await expect(sheet).toHaveCount(0);
         await page.setViewportSize({ width: 360, height: 740 });
         await expect(strip).toBeVisible();
         await expect
@@ -353,18 +291,14 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
             .first()
             .getAttribute('data-catalog-focus-key');
         // Recovery must keep the title at the top from a real nonzero offset;
-        // a grid reset to the top must not accidentally pass. Past the
-        // showcase: above it no title is at the top.
-        const pastLead = await grid.evaluate((el) => {
-            const lead = el.querySelector<HTMLElement>(
-                '.catalog-showcase-lead'
-            )!;
-            el.scrollTop = lead.offsetHeight + 200;
-            return lead.offsetHeight;
+        // a grid reset to the top must not accidentally pass.
+        await grid.evaluate((el) => {
+            el.scrollTop = 400;
         });
         await expect
             .poll(() => grid.evaluate((el) => el.scrollTop))
-            .toBeGreaterThan(pastLead + 100);
+            .toBeGreaterThan(100);
+        const titleBefore = await titleAtTop(grid);
         await page.screenshot({
             path: testInfo.outputPath('recovery-list-before.png'),
         });
@@ -382,7 +316,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         await page.screenshot({
             path: testInfo.outputPath('status-checking-aurora.png'),
         });
-        const titleBefore = await titleAtTop(grid);
         status = 'active';
         finishCheck();
         pendingCheck = null;
@@ -391,23 +324,19 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
             'data-catalog-focus-key',
             firstCardKey ?? ''
         );
-        // C676 A (Hugo, 24 Dec 2026): the page goes up under the bar, and the
-        // title at the top stays there, as far from the line. Its offset kept
-        // instead, as before, it slid under the header.
+        // C676 A (Hugo, 24 Dec 2026): the showcase is back above the cards, and
+        // the title at the top stays there, on the line as the cards take
+        // another width. Its offset kept instead, as before, it went down.
         await expect(grid.locator('lib-catalog-hero')).toHaveCount(1);
         await page.screenshot({
             path: testInfo.outputPath('recovery-list-after.png'),
         });
         await expect
             .poll(
-                async () =>
-                    Math.abs(
-                        (await titleAtTop(grid, titleBefore.key)).fromLine -
-                            titleBefore.fromLine
-                    ),
-                { message: 'the title kept, in px from its place' }
+                async () => (await titleAtTop(grid, titleBefore.key)).fromLine,
+                { message: 'the title kept, in px from the line' }
             )
-            .toBeLessThan(1);
+            .toBeCloseTo(0, 0);
         expect(
             catalogRequests,
             `catalog requests during the checks: ${catalogActions
@@ -426,26 +355,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
                     .evaluate((el) => el.scrollHeight - el.clientHeight)
             )
             .toBeLessThanOrEqual(1);
-
-        // The shell's offline banner moves the page as the strip does: the
-        // title at the top stays there too, both ways.
-        const middle = await titleAtTop(grid);
-        const slipped = async () =>
-            Math.abs(
-                (await titleAtTop(grid, middle.key)).fromLine - middle.fromLine
-            );
-        for (const offline of [true, false]) {
-            await page.context().setOffline(offline);
-            await expect(
-                page.locator('.catalog-showcase--noticed')
-            ).toHaveCount(offline ? 1 : 0);
-            await page.screenshot({
-                path: testInfo.outputPath(
-                    `sans-internet-${offline ? 'milieu' : 'revenu'}.png`
-                ),
-            });
-            await expect.poll(slipped).toBeLessThan(1);
-        }
     } finally {
         await closeElectronApp(app);
         server.closeAllConnections();

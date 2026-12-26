@@ -118,8 +118,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const file of ceilings) {
-            fs.writeFileSync(path.join(speed, file), '{}');
+        for (const [file, text = '{}'] of ceilings.map((c) => [c].flat())) {
+            fs.writeFileSync(path.join(speed, file), text);
         }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
@@ -142,6 +142,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
                     `[ "\${MESURE_DEMARRAGE_SEUL:-}\${MESURE_SERVEUR_TELEPHONE:-}\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = 11measure.cjsphone-server-on.cjs ] && nom=$nom-serveur-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `nom=$nom\${SPEED_ROUNDS:+-tours-$SPEED_ROUNDS}\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
@@ -443,6 +444,13 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             r.out
         );
         assert.equal(r.code, 0);
+        // Its ceilings posed on four rounds: one launch a side, and the probe is told
+        const four = run([`--parties=${part}`], {}, [[file, '{ "tours": 4 }']]);
+        assert.deepEqual(
+            four.ran,
+            [...both.map((x) => `${x}-tours-4`), `juge-${part}`],
+            four.out
+        );
         const fell = { [`juge-${part}`]: 1 };
         assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
         assert.equal(

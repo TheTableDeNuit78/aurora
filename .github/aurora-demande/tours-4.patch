@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/check-speed-locks.mjs b/tools/aurora-speed/check-speed-locks.mjs
+index ede998764..d809ce1d2 100644
+--- a/tools/aurora-speed/check-speed-locks.mjs
++++ b/tools/aurora-speed/check-speed-locks.mjs
+@@ -101,7 +101,7 @@ function valuesOf(passes, lock, rounds = 2) {
+         const value = own && !own.erreur ? valueOf(own, lock) : null;
+         if (typeof value !== 'number') return null;
+         values.push(value);
+-        for (let tour = 3; Number(lock.tour) === 2 && tour <= rounds; tour++) {
++        for (let tour = 3; tour <= rounds; tour++) {
+             const later = stepOf(pass, { ...lock, tour });
+             const more = later && !later.erreur ? valueOf(later, lock) : null;
+             if (typeof more === 'number') values.push(more);

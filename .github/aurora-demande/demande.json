@@ -1,321 +1,103 @@
 {
- "source": "070983dc519d49089ec6c40438e807a8820adc92",
+ "source": "e11ea200a09890559e42e5be18ae4444291d292b",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "ecran.json"
+  "check-speed-locks.test.mjs",
+  "measure-gestes.test.cjs",
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "sous-la-bande-movies.png",
-    "sous-la-bande-fiche.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "sans-internet-en-bas.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-pc-hors-ligne.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-offline-home-rail.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/workspace-route-swap.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-   "sorte": "web",
-   "telephone": true
-  }
- ],
- "fausses": [
-  {
-   "id": "app-d-avant",
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "images": [
-    "sous-la-bande-movies.png"
-   ],
-   "nom": "L’APP D’AVANT : sous la bande, la page d’IPTVnator",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-    "de": 214,
-    "a": 217
-   }
-  },
-  {
-   "id": "colonne-pas-descendue",
-   "e2e": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LA COLONNE PAS DESCENDUE : elle reste sous le bandeau",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-    "de": 384,
-    "a": 385
-   }
-  },
-  {
-   "id": "liste-repart-du-haut",
-   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "INTERNET COUPÉ : la liste repart du haut",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-    "de": 447,
-    "a": 448
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-   "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "films-portail-muet-1",
+    "id": "tours-1",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "keeps the showcase under the account's warning strip",
-    "dit": "Films relit le bandeau : la page d’IPTVnator revient"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "SPEED_ROUNDS ignoré : deux tours quoi qu’on demande"
    },
    {
-    "id": "films-portail-muet-2",
+    "id": "tours-2",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "stays the old Direct under the account's warning strip",
-    "dit": "Direct relit le bandeau"
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "un nombre faux pris quand même"
    },
    {
-    "id": "films-portail-muet-3",
+    "id": "tours-3",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "lays Films out as the old Aurora’s while the page asks",
-    "dit": "internet coupé : la coque quitte notre mise en page"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus jamais lus par le juge"
    },
    {
-    "id": "films-portail-muet-4",
+    "id": "tours-4",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "lays Films out as the old Aurora’s while the page asks",
-    "dit": "la barre garde son fond sous un bandeau"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus comptés au 1er tour, à froid"
    },
    {
-    "id": "films-portail-muet-5",
+    "id": "tours-5",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "lays Films out as the old Aurora’s while the page asks",
-    "dit": "la barre se croit sur la vitrine sous un bandeau"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "le 2e tour raté, remplacé en silence par les suivants"
    },
    {
-    "id": "films-portail-muet-6",
+    "id": "tours-6",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "runs a sheet under the bar, the bar clear over its image",
-    "dit": "une fiche passe sous la barre avec la bande du compte"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "jugé sur une ou deux valeurs sans le dire"
    },
    {
-    "id": "films-portail-muet-7",
+    "id": "tours-7",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/check-speed-locks.test.mjs"
     ],
-    "tombe": "keeps the column's measured width from one catalogue page to the next",
-    "dit": "la hauteur du bandeau n’est pas écrite sur la colonne à la mesure"
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "trop peu de valeurs, et la commande sort juste"
    },
    {
-    "id": "films-portail-muet-8",
+    "id": "tours-8",
     "specs": [
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-content-view.component.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase-phone.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-header-line.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-watch-select-lit.spec.ts",
-     "libs/portal/catalog/feature/src/lib/category-content-view/catalog-showcase-toolbar.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-     "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-itv-all-items.component.spec.ts",
-     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-content-frame.spec.ts",
-     "libs/workspace/shell/feature/src/lib/workspace-shell/aurora-one-surface.spec.ts"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "while another strip still shows",
-    "dit": "la bande du compte ne donne plus sa hauteur"
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu garde trois lancements quand les plafonds demandent quatre tours"
+   },
+   {
+    "id": "tours-9",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu ne dit pas les tours à la sonde"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/category-prefix-groups.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-portail-indisponible.e2e.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/catalog-notice-place.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-content-showcase.ts",
-   "libs/portal/catalog/feature/src/lib/category-content-view/category-showcase.scss",
-   "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-showcase-strip.cases.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.spec.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-catalog-showcase.ts",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.html",
-   "libs/portal/shared/ui/src/lib/live-page/live-tiles-page.component.ts",
-   "libs/portal/shared/util/src/lib/catalog-showcase.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.ts",
-   "libs/ui/styles/_live-tiles-page.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.html",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

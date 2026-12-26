@@ -742,6 +742,7 @@ export class LiveStreamLayoutComponent
                 !this.livePanels.isCategoriesRailFolded() &&
                 (this.phone() || !this.isSidebarCollapsed())
         ),
+        tiles: this.liveTilesShown,
         lead: this.livePageLead,
     });
 
