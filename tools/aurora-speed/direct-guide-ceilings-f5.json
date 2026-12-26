@@ -1,5 +1,5 @@
 {
-    "_lire": "Les plafonds en ms des gestes du Direct et du Guide TV (5-DIRECT-F5, 5-GUIDE-F5 ; la fenêtre 5 seule écrit ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (measure-direct-guide.cjs ; une chaîne est choisie, son flux arrêté avant de partir). Jugés par run-speed-locks.sh, partie « direct » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "_lire": "Les plafonds en ms des gestes du Direct et du Guide TV (5-DIRECT-F5, 5-GUIDE-F5 ; les fenêtres 5 et 8 écrivent ce fichier). Médiane de 3 passages, du geste à ce qu'il change à l'écran (measure-direct-guide.cjs ; une chaîne est choisie, son flux arrêté avant de partir). Jugés par run-speed-locks.sh, partie « direct » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. perdu1000 : les ms d'images perdues pour 1 000 px de molette.",
     "temoin": {
         "nom": "Direct, plier la colonne des chaînes, sans animations, que cette série ne touche pas",
         "ecran": "direct-plier",
@@ -594,6 +594,17 @@
             "reduitMax": 62,
             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 48 (46–61), sans animations 42 (35–51)",
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
+            "nom": "Direct, descendre à la molette dans les tuiles et leurs programmes, temps perdu pour 1 000 px",
+            "ligne": 74,
+            "ecran": "direct-tuiles-programmes-molette-descente",
+            "tour": 1,
+            "mesure": "perdu1000",
+            "coutMax": 20,
+            "reduitMax": 86,
+            "mesure_du": "73f97395e9, 26 déc. 2026, 07:19, guide importé : normal 54 (38–56), sans animations 66 (52–69)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; cinq façons essayées sur GitHub, aucune ne perd moins (la 8, 25 déc. 2026, 09:39)"
         }
     ]
 }
