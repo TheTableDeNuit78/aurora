@@ -1,83 +1,20 @@
 {
- "source": "a7770cdaa20400eb4aec2d59fdcf70e05adc2a4a",
+ "source": "622f746af42a5c8bcc272266cfcd9fd762372aaf",
  "lots": [
   "commit",
-  "phone-page-scroll.spec.ts",
-  "films-remede-ecran.json"
+  "check-speed-locks.test.mjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "9a6efb2843704c46b1350b45269dd5ad4d79edd5",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-films-remede-4.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "images": [
-    "carte.png",
-    "textes-1.png",
-    "textes-2.png",
-    "textes-3.png",
-    "textes-4.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-films-remede-1.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-films-remede-2.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-films-remede-3.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-films-remede-4.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-formes-affiches.support.ts",
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "tools/aurora-speed/gestes-3-ceilings-f1.json"
   ]
  }
 }
