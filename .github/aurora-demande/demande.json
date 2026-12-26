@@ -1,59 +1,26 @@
 {
- "source": "399c25dc0016a4f750d12f552baff063c4d83f55",
+ "source": "892ab7e8efc8e69e672634de2c483d93afc91dc6",
  "lots": [
   "commit",
-  "serveur.json"
+  "petits.json"
  ],
- "base": "816532d910dea546ab086b6cbb4887114c654375",
+ "base": "399c25dc0016a4f750d12f552baff063c4d83f55",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/api/main.preload.performance.contract.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.performance.gates.spec.ts",
-   "apps/electron-backend/src/app/api/main.preload.performance.identity.spec.ts",
-   "apps/electron-backend/src/app/api/preload-performance-correlation.completion.spec.ts",
-   "apps/electron-backend/src/app/api/preload-performance-correlation.identity.spec.ts",
-   "apps/electron-backend/src/app/api/preload-performance-correlation.sequence.spec.ts",
-   "apps/electron-backend/src/app/api/preload-performance-correlation.validation.spec.ts",
-   "apps/electron-backend/src/app/app.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-metadata.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-glued.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content-search.util.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.labelled-search.spec.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/favorites-durable.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-title-copies.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles-recent.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.french-names.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.heard-abroad.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.namesakes.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.original.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.posters.sqlite.spec.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles.spec.ts",
-   "apps/electron-backend/src/app/services/cast/cast.service.dlna.spec.ts",
-   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/electron-backend/src/app/workers/database-worker-operation-lifecycle.spec.ts",
-   "libs/shared/interfaces/src/lib/content-metadata.interface.spec.ts"
+   "tools/testing/f5-noeud-1-jouer.test.mjs",
+   "tools/testing/f5-noeud-2-dire-a.test.mjs",
+   "tools/testing/f5-noeud-2-dire-b.test.mjs",
+   "tools/testing/f5-noeud-2-dire-c.test.mjs",
+   "tools/testing/f5-noeud-2-dire-d.test.mjs",
+   "tools/testing/f5-noeud-2-dire-e.test.mjs",
+   "tools/testing/f5-noeud-2-dire-f.test.mjs",
+   "tools/testing/f5-noeud-2-dire-g.test.mjs",
+   "tools/testing/f5-noeud-2-dire-h.test.mjs"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend/src/app/api/preload-performance-correlation.start.ts",
-   "apps/electron-backend/src/app/app.ts",
-   "apps/electron-backend/src/app/database/operations/content.operations.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-originals.operations.ts",
-   "apps/electron-backend/src/app/database/operations/tmdb-card-titles.operations.ts",
-   "apps/electron-backend/src/app/events/database/download-subtitles.ts",
-   "apps/electron-backend/src/app/services/cast/cast.service.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.ts",
-   "apps/electron-backend/src/app/workers/database.worker-connection.ts",
-   "apps/electron-backend/tsconfig.app.json",
-   "libs/shared/interfaces/src/lib/content-metadata.interface.ts"
-  ]
+  "formes": []
  }
 }
