@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index e25d82521..8b8646df6 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -236,7 +236,6 @@ export class HtmlVideoMpegTs {
+             );
+         // Read by its relay, which gave none of the channel's media, again.
+         const relayGone = () =>
+-            !parsed &&
+             !this.recovery?.inCharge &&
+             !!this.config.liveSound?.fails(this.hasShown());
+         const failed = (type: string, details: string, info: unknown): void => {

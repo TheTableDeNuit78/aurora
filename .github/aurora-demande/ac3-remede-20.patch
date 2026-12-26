@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
+index 91df44b5c..34042d9d4 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
+@@ -144,7 +144,7 @@ export class LiveSoundRelay {
+         if (shown && this.failures < 2) return false;
+         const { proven } = this;
+         this.close();
+-        this.gaveNothing = !proven;
++        this.gaveNothing = proven || !proven;
+         return true;
+     }
+ 

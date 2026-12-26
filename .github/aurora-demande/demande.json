@@ -1,13 +1,33 @@
 {
- "source": "960dd14fca35d333f5f5c492939495a396a38611",
+ "source": "d8b5cc27f189f9909677969b8fe524bfa0001e03",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "fausses.cjs",
+  "ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "app-d-avant",
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "L’APP D’AVANT : la chaîne joue sans son",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+    "de": 106,
+    "a": 108
+   }
+  }
+ ],
  "petits": {
   "verts": [
    "apps/electron-backend/src/app/api/main.preload.spec.ts",
@@ -165,11 +185,69 @@
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
+    "tombe": "cut while its relay plays, then refused there twice",
+    "dit": "après une coupure, le relais refusé est redemandé sans fin, le vrai refus jamais dit"
+   },
+   {
+    "id": "ac3-remede-20",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "cut while its relay plays, then refused there twice",
+    "dit": "une simple panne d’internet laisse la chaîne muette"
+   },
+   {
+    "id": "ac3-remede-21",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "cut while its relay plays, then refused there twice",
+    "dit": "une coupure compte comme un refus du relais"
+   },
+   {
+    "id": "ac3-remede-22",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "plays as before, mute, when its relay gives nothing twice",
+    "dit": "un relais fini sans image est redemandé sans fin"
+   },
+   {
+    "id": "ac3-remede-23",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "plays as before, mute, when its relay gives nothing twice",
+    "dit": "deux paroles du même moteur comptent pour deux refus"
+   },
+   {
+    "id": "ac3-remede-24",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "silent behind its relay, is read at its own address",
+    "dit": "un relais muet : la chaîne est rouverte sans demander sa place"
+   },
+   {
+    "id": "ac3-remede-25",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
+    "tombe": "silent behind its relay, is read at its own address",
+    "dit": "une chaîne connue au relais muet y retourne à chaque « Réessayer »"
+   },
+   {
+    "id": "ac3-remede-26",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+    ],
     "tombe": "stays as it is, mute, when this PC has no ffmpeg",
     "dit": "sans ffmpeg, la chaîne est coupée pour rien"
    }
   ],
   "formes": [
+   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
    "apps/electron-backend/src/app/api/main.preload.spec.ts",
    "apps/electron-backend/src/app/api/main.preload.ts",
    "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
@@ -179,6 +257,7 @@
    "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
    "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
    "libs/shared/interfaces/src/lib/vod-source.interface.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",

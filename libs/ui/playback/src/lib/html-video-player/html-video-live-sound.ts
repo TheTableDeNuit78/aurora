@@ -91,8 +91,9 @@ export class LiveSoundRelay {
     private token: string | null = null;
     /** Moves at each opening and closing: a late answer sees it is late. */
     private turn = 0;
-    /** Its media came: from then on, a failure is the channel's. */
+    /** The channel's media came by it. */
     private proven = false;
+    /** The engines in a row it gave nothing. */
     private failures = 0;
     private gaveNothing = false;
 
@@ -126,19 +127,24 @@ export class LiveSoundRelay {
     /** The channel's media came. */
     prove(): void {
         this.proven = this.address !== null;
+        this.failures = 0;
     }
 
     /**
-     * True when the channel is to be read at its own address again: its relay
-     * gave nothing. Asked once more for one that was playing (`shown`): the
-     * place it just gave back may still be refused for a moment.
+     * An engine got none of the channel's media. True when the channel is to
+     * be read at its own address again: ffmpeg tells no reason, the provider's
+     * own answer does. The relay is asked once more for a channel that was
+     * playing (`shown`): the place it just gave back may still be refused for
+     * a moment. One that gave the channel before may give it again, once the
+     * channel plays: only the line may have been down.
      */
     fails(shown: boolean): boolean {
-        if (!this.address || this.proven) return false;
+        if (!this.address) return false;
         this.failures += 1;
         if (shown && this.failures < 2) return false;
+        const { proven } = this;
         this.close();
-        this.gaveNothing = true;
+        this.gaveNothing = !proven;
         return true;
     }
 

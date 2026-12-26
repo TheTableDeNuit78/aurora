@@ -7,6 +7,7 @@ import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { SilentStream } from '../web-video-support/silent-stream';
 import {
+    forgetSoundlessFilm,
     isSoundlessFilm,
     rememberSoundlessFilm,
 } from './html-video-audio-relay-sound';
@@ -233,10 +234,16 @@ export class HtmlVideoMpegTs {
                 this.config.emitPlaybackIssue,
                 engine.mediaInfo
             );
+        // Read by its relay, which gave none of the channel's media, again.
+        const relayGone = () =>
+            !parsed &&
+            !this.recovery?.inCharge &&
+            !!this.config.liveSound?.fails(this.hasShown());
         const failed = (type: string, details: string, info: unknown): void => {
             if (!current()) return;
             this.silence?.stop();
-            if (this.config.liveSound?.fails(this.hasShown()))
+            // Silent, it gave its place up: the restart asks for it first.
+            if (relayGone() && info !== NOTHING_RECEIVED.info)
                 return this.leaveRelay(url);
             const failNow = () => fail({ type, details, info });
             if (!this.recovery?.handleError(type, details, info, failNow))
@@ -249,6 +256,8 @@ export class HtmlVideoMpegTs {
                 if (this.hasShown()) return failed(type, details, info);
                 // Its headers, never a picture: another version may have one.
                 this.silence?.stop();
+                // Its relay was silent too, or alone: not asked first again.
+                forgetSoundlessFilm(url);
                 fail(NOTHING_RECEIVED);
             });
         engine.on(mpegts.Events.MEDIA_INFO, () => {
@@ -261,6 +270,7 @@ export class HtmlVideoMpegTs {
         engine.on(mpegts.Events.LOADING_COMPLETE, () => {
             if (!current()) return;
             this.silence?.stop();
+            if (relayGone()) return this.leaveRelay(url);
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
             if (this.endedEmpty) this.sayIfSilent();

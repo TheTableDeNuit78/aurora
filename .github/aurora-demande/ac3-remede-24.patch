@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index e25d82521..855d90a06 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -243,7 +243,7 @@ export class HtmlVideoMpegTs {
+             if (!current()) return;
+             this.silence?.stop();
+             // Silent, it gave its place up: the restart asks for it first.
+-            if (relayGone() && info !== NOTHING_RECEIVED.info)
++            if (relayGone())
+                 return this.leaveRelay(url);
+             const failNow = () => fail({ type, details, info });
+             if (!this.recovery?.handleError(type, details, info, failNow))

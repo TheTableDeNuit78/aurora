@@ -1,5 +1,5 @@
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
-index 0569fbe1a..2b978109b 100644
+index 91df44b5c..e8dbeebaf 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-live-sound.ts
 @@ -61,7 +61,7 @@ function patience({ info, leftOut }: ToldSound): number {

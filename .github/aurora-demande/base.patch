@@ -1,3 +1,153 @@
+diff --git a/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts b/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
+index 45bbb912f..c0d3a7d48 100644
+--- a/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
+@@ -19,17 +19,15 @@ import {
+     expectLiveFormatPlaying,
+     liveChannels,
+     observeLiveFormatMedia,
+-    startDolbyPortal,
+ } from './xtream-live-format.fixture';
+ 
+ // One app for both choices of Settings → Playback, the hand-picked TS first:
+ // after Auto, a channel already played from its TS could play it again
+ // whatever the setting says.
+-test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard', async ({
++test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS', async ({
+     dataDir,
+ }) => {
+-    test.setTimeout(240_000);
+-    const dolby = await startDolbyPortal();
++    test.setTimeout(180_000);
+     const app = await launchElectronApp(dataDir, {
+         args: ['--autoplay-policy=no-user-gesture-required'],
+     });
+@@ -84,30 +82,7 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
+         expect(media.filter((r) => r.file === '10000.ts')).toEqual([
+             { file: '10000.ts', status: 200 },
+         ]);
+-
+-        // DEFAUT-CHAINE-SON-AC3-F7: this channel played without its sound.
+-        // The app's ffmpeg reads it, the account's one place never taken
+-        // twice.
+-        await openSettings(page);
+-        await closeDesktopMini(page);
+-        await addLiveFormatPortal(page, {
+-            title: 'Dolby live',
+-            serverUrl: dolby.origin,
+-        });
+-        await liveChannels(page).first().click();
+-        const video = await expectLiveFormatPlaying(page, 'html5');
+-        const soundBytes = () =>
+-            video.evaluate(
+-                (
+-                    v: HTMLVideoElement & {
+-                        webkitAudioDecodedByteCount?: number;
+-                    }
+-                ) => v.webkitAudioDecodedByteCount ?? 0
+-            );
+-        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+-        expect(dolby.mostAtOnce()).toBe(1);
+     } finally {
+         await closeElectronApp(app);
+-        dolby.close();
+     }
+ });
+diff --git a/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts b/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
+index 6b7d2d10c..60ee22052 100644
+--- a/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
++++ b/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
+@@ -1,9 +1,4 @@
+ import { expect, type Page } from '@playwright/test';
+-import ffmpegPath from 'ffmpeg-static';
+-import { spawn } from 'node:child_process';
+-import { createServer } from 'node:http';
+-import type { AddressInfo } from 'node:net';
+-import { join } from 'node:path';
+ import {
+     openSettings,
+     openSettingsSection,
+@@ -53,77 +48,12 @@ export async function configureLiveFormat(
+     await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
+ }
+ 
+-/**
+- * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, its lists refused and each of
+- * its channels a broadcast whose sound is E-AC-3, named the European way:
+- * Chromium has no decoder for it, and mpegts.js does not tell it.
+- */
+-export async function startDolbyPortal() {
+-    const readable = { 'Access-Control-Allow-Origin': '*' };
+-    let open = 0;
+-    let most = 0;
+-    const server = createServer(async (request, response) => {
+-        const asked = new URL(request.url ?? '/', liveFormatMock);
+-        if (!asked.pathname.startsWith('/live/')) {
+-            const answer = await fetch(
+-                new URL(`${asked.pathname}${asked.search}`, liveFormatMock)
+-            ).catch(() => null);
+-            response
+-                .writeHead(answer?.status ?? 502, {
+-                    'content-type': 'application/json',
+-                })
+-                .end(await answer?.text());
+-            return;
+-        }
+-        if (!asked.pathname.endsWith('.ts')) {
+-            response.writeHead(404, readable).end();
+-            return;
+-        }
+-        most = Math.max(most, ++open);
+-        const broadcast = spawn(
+-            ffmpegPath ?? 'ffmpeg',
+-            [
+-                ...['-loglevel', 'error', '-re', '-stream_loop', '-1', '-i'],
+-                join(
+-                    __dirname,
+-                    '../../xtream-mock-server/src/fixtures/live.mpegts'
+-                ),
+-                ...['-c:v', 'copy', '-c:a', 'eac3'],
+-                ...['-mpegts_flags', 'system_b', '-f', 'mpegts', 'pipe:1'],
+-            ],
+-            { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+-        );
+-        response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
+-        broadcast.stdout.pipe(response);
+-        response.once('close', () => {
+-            open -= 1;
+-            broadcast.kill();
+-        });
+-    });
+-    await new Promise<void>((resolve) =>
+-        server.listen(0, '127.0.0.1', resolve)
+-    );
+-    const { port } = server.address() as AddressInfo;
+-    return {
+-        origin: `http://127.0.0.1:${port}`,
+-        /** How many of its channels were read at the same time. */
+-        mostAtOnce: () => most,
+-        close: () => {
+-            server.close();
+-            server.closeAllConnections();
+-        },
+-    };
+-}
+-
+-export async function addLiveFormatPortal(
+-    page: Page,
+-    { title = 'Synthetic live', serverUrl = liveFormatMock } = {}
+-) {
++export async function addLiveFormatPortal(page: Page) {
+     await openAddPlaylist(page);
+     const dialog = page.getByRole('dialog');
+     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+-    await dialog.locator('#title').fill(title);
+-    await dialog.locator('#serverUrl').fill(serverUrl);
++    await dialog.locator('#title').fill('Synthetic live');
++    await dialog.locator('#serverUrl').fill(liveFormatMock);
+     await dialog.locator('#username').fill('live-fallback');
+     await dialog.locator('#password').fill('live-fallback');
+     await dialog
 diff --git a/apps/electron-backend/src/app/api/main.preload.spec.ts b/apps/electron-backend/src/app/api/main.preload.spec.ts
 index 93849dd56..f18d36fda 100644
 --- a/apps/electron-backend/src/app/api/main.preload.spec.ts
@@ -272,15 +422,38 @@ index 318ac3ade..da8acab7a 100644
  }
  
  export type AudioRelayOpenResult =
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts
+index 6f90505d9..6c3dc881d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.ts
+@@ -67,15 +67,10 @@ const soundlessFilms: string[] = [];
+ 
+ /** The file of `url` had no sound Chromium plays. */
+ export function rememberSoundlessFilm(url: string): void {
+-    forgetSoundlessFilm(url);
+-    soundlessFilms.push(url);
+-    if (soundlessFilms.length > SOUNDLESS_FILMS_KEPT) soundlessFilms.shift();
+-}
+-
+-/** `url` starts as it is the next time. */
+-export function forgetSoundlessFilm(url: string): void {
+     const known = soundlessFilms.indexOf(url);
+     if (known >= 0) soundlessFilms.splice(known, 1);
++    soundlessFilms.push(url);
++    if (soundlessFilms.length > SOUNDLESS_FILMS_KEPT) soundlessFilms.shift();
+ }
+ 
+ export function isSoundlessFilm(url: string): boolean {
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index a46c914ad..aa9146b54 100644
+index e25d82521..aa9146b54 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-@@ -6,16 +6,6 @@ import { LongPause } from '../web-video-support/long-pause';
+@@ -6,17 +6,6 @@ import { LongPause } from '../web-video-support/long-pause';
  import { PausedCut } from '../web-video-support/paused-cut';
  import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
  import { SilentStream } from '../web-video-support/silent-stream';
 -import {
+-    forgetSoundlessFilm,
 -    isSoundlessFilm,
 -    rememberSoundlessFilm,
 -} from './html-video-audio-relay-sound';
@@ -293,7 +466,7 @@ index a46c914ad..aa9146b54 100644
  import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
  
  export interface HtmlVideoMpegTsConfig {
-@@ -39,8 +29,6 @@ export interface HtmlVideoMpegTsConfig {
+@@ -40,8 +29,6 @@ export interface HtmlVideoMpegTsConfig {
      readonly onHeld?: (why?: 'silent') => void;
      /** An empty answer the element will never say itself. */
      readonly onAnsweredEmpty?: () => void;
@@ -302,7 +475,7 @@ index a46c914ad..aa9146b54 100644
  }
  
  /** What a stream the provider closed for good tells the panel. */
-@@ -82,9 +70,6 @@ export class HtmlVideoMpegTs {
+@@ -83,9 +70,6 @@ export class HtmlVideoMpegTs {
      /** See {@link answeredEmpty}. */
      private endedEmpty = false;
      private emptyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -312,7 +485,7 @@ index a46c914ad..aa9146b54 100644
  
      constructor(private readonly config: HtmlVideoMpegTsConfig) {}
  
-@@ -126,10 +111,7 @@ export class HtmlVideoMpegTs {
+@@ -127,10 +111,7 @@ export class HtmlVideoMpegTs {
                      )
              )
          );
@@ -324,7 +497,7 @@ index a46c914ad..aa9146b54 100644
      }
  
      /** Another source, or none: the engine goes and no restart waits. */
-@@ -139,77 +121,14 @@ export class HtmlVideoMpegTs {
+@@ -140,77 +121,14 @@ export class HtmlVideoMpegTs {
          this.recovery?.dispose();
          this.recovery = null;
          this.destroyEngine();
@@ -403,7 +576,7 @@ index a46c914ad..aa9146b54 100644
              },
              // Asked for at once: by default, it waits until the element has
              // opened its media source, once the page is drawn. What comes
-@@ -221,7 +140,7 @@ export class HtmlVideoMpegTs {
+@@ -222,7 +140,7 @@ export class HtmlVideoMpegTs {
          engine.attachMediaElement(this.config.video());
          beforeLoad?.();
          // A replaced engine's late events are not the channel's.
@@ -412,16 +585,33 @@ index a46c914ad..aa9146b54 100644
          const fail = (error: {
              type: string;
              details: string;
-@@ -236,8 +155,6 @@ export class HtmlVideoMpegTs {
+@@ -234,17 +152,9 @@ export class HtmlVideoMpegTs {
+                 this.config.emitPlaybackIssue,
+                 engine.mediaInfo
+             );
+-        // Read by its relay, which gave none of the channel's media, again.
+-        const relayGone = () =>
+-            !parsed &&
+-            !this.recovery?.inCharge &&
+-            !!this.config.liveSound?.fails(this.hasShown());
          const failed = (type: string, details: string, info: unknown): void => {
              if (!current()) return;
              this.silence?.stop();
--            if (this.config.liveSound?.fails(this.hasShown()))
+-            // Silent, it gave its place up: the restart asks for it first.
+-            if (relayGone() && info !== NOTHING_RECEIVED.info)
 -                return this.leaveRelay(url);
              const failNow = () => fail({ type, details, info });
              if (!this.recovery?.handleError(type, details, info, failNow))
                  failNow();
-@@ -255,8 +172,6 @@ export class HtmlVideoMpegTs {
+@@ -256,27 +166,21 @@ export class HtmlVideoMpegTs {
+                 if (this.hasShown()) return failed(type, details, info);
+                 // Its headers, never a picture: another version may have one.
+                 this.silence?.stop();
+-                // Its relay was silent too, or alone: not asked first again.
+-                forgetSoundlessFilm(url);
+                 fail(NOTHING_RECEIVED);
+             });
+         engine.on(mpegts.Events.MEDIA_INFO, () => {
              if (!current()) return;
              parsed = true;
              this.recovery?.markPlaying();
@@ -430,7 +620,10 @@ index a46c914ad..aa9146b54 100644
          });
          engine.on(mpegts.Events.LOADING_COMPLETE, () => {
              if (!current()) return;
-@@ -266,7 +181,6 @@ export class HtmlVideoMpegTs {
+             this.silence?.stop();
+-            if (relayGone()) return this.leaveRelay(url);
+             // Complete: a 2xx read to its end (a refusal is an ERROR).
+             this.endedEmpty = !parsed;
              if (this.endedEmpty) this.sayIfSilent();
              this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
          });
@@ -438,7 +631,7 @@ index a46c914ad..aa9146b54 100644
          engine.load();
          this.config.play();
      }
-@@ -322,8 +236,6 @@ export class HtmlVideoMpegTs {
+@@ -332,8 +236,6 @@ export class HtmlVideoMpegTs {
          this.player = null;
          this.silence?.stop();
          this.silence = null;
@@ -448,7 +641,7 @@ index a46c914ad..aa9146b54 100644
          clearTimeout(this.emptyTimer);
          if (!player) {
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
-index 66f7fced2..7ca3f00f7 100644
+index 57546e45d..7ca3f00f7 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
 @@ -2,7 +2,6 @@ import {
@@ -467,7 +660,7 @@ index 66f7fced2..7ca3f00f7 100644
  
  /**
   * H26-5-1b — Hugo, 26 nov. 2026 à 23:48 : « quand je regarde un direct j'ai
-@@ -203,209 +201,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+@@ -203,287 +201,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
          expect(JSON.stringify(issues)).not.toContain('ConnectingTimeout');
      });
  
@@ -478,6 +671,7 @@ index 66f7fced2..7ca3f00f7 100644
 -        const status = 'HttpStatusCodeInvalid';
 -        const badGateway = { code: 502, msg: 'Bad Gateway' };
 -        const settle = () => jest.advanceTimersByTimeAsync(1);
+-        const last = () => mpegTsInstances[mpegTsInstances.length - 1];
 -        /** European broadcasts, the language first: no media info is told. */
 -        const PRIVATE: Readonly<Record<string, readonly number[]>> = {
 -            'a DVB ac-3': [0x0a, 4, 0x66, 0x72, 0x65, 0, 0x6a, 1, 0],
@@ -636,31 +830,108 @@ index 66f7fced2..7ca3f00f7 100644
 -            ]);
 -        });
 -
--        it('plays as before, mute, when its relay gives nothing twice, and is not sent there again', async () => {
--            // mpegts.js never told that it plays: asked again all the same.
--            const { issues, relay, video } = await opens(undefined, {
--                codec: 'a DVB ac-3',
--            });
--            mpegTsInstances[1].emit(
--                'error',
--                'NetworkError',
--                status,
--                badGateway
--            );
--            await jest.advanceTimersByTimeAsync(30_000);
--            expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
--            mpegTsInstances[2].emit(
--                'error',
--                'NetworkError',
--                status,
--                badGateway
--            );
--            await settle();
--            await moves(video, mpegTsInstances[3]);
--            expect(addresses().slice(3)).toEqual([LIVE_TS.url]);
--            expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
--            expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+-        it.each([
+-            ['refused', ['error', 'NetworkError', status, badGateway]],
+-            ['over, without a picture', ['loading_complete']],
+-        ] as const)(
+-            'plays as before, mute, when its relay gives nothing twice (%s), and is not sent there again',
+-            async (_how, [event, ...args]) => {
+-                // mpegts.js never told that it plays: asked again all the same.
+-                const { issues, relay, video } = await opens(undefined, {
+-                    codec: 'a DVB ac-3',
+-                });
+-                last().emit(event, ...args);
+-                // What a stopped engine still says is no second try.
+-                last().emit('error', 'NetworkError', status, badGateway);
+-                await jest.advanceTimersByTimeAsync(30_000);
+-                expect(addresses()).toEqual([LIVE_TS.url, RELAY, RELAY]);
+-                last().emit(event, ...args);
+-                await settle();
+-                await moves(video, last());
+-                expect(addresses().slice(3)).toEqual([LIVE_TS.url]);
+-                expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
+-                expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+-                expect(issues).toEqual([]);
+-            }
+-        );
+-
+-        it('cut while its relay plays, then refused there twice, is asked at its own address: back to the relay once it plays, else its provider has the last word', async () => {
+-            const { issues, relay, video } = await opens();
+-            const cutThenRefused = async () => {
+-                await moves(video, last());
+-                const cut = ['UnrecoverableEarlyEof', cutInfo];
+-                last().emit('error', 'NetworkError', ...cut);
+-                for (let times = 0; times < 2; times++) {
+-                    await jest.advanceTimersByTimeAsync(20_000);
+-                    last().emit('error', 'NetworkError', status, badGateway);
+-                }
+-                await settle();
+-            };
+-            const asked = [RELAY, RELAY, RELAY, LIVE_TS.url];
+-            await cutThenRefused();
+-            expect(addresses()).toEqual([LIVE_TS.url, ...asked]);
+-
+-            // Only the line was down.
+-            await moves(video, last());
+-            expect(relay.openAudioRelay).toHaveBeenCalledTimes(2);
+-            await cutThenRefused();
+-            expect(addresses().slice(5)).toEqual(asked);
 -            expect(issues).toEqual([]);
+-
+-            for (let tries = 0; tries < 8 && !issues.length; tries++) {
+-                last().emit('error', 'NetworkError', status, {
+-                    code: 403,
+-                    msg: 'Forbidden',
+-                });
+-                await jest.advanceTimersByTimeAsync(20_000);
+-            }
+-            expect(issues).toEqual([
+-                expect.objectContaining({ httpStatus: 403 }),
+-            ]);
+-            expect(addresses().slice(9)).not.toContain(RELAY);
+-        });
+-
+-        it('silent behind its relay, is read at its own address, its place asked for; known already, once it is started again', async () => {
+-            const { component, fixture, issues, video } = await opens();
+-            const ask = jest.fn(async () => 'free');
+-            fixture.componentRef.setInput('askPlace', ask);
+-            const SILENT = { ...LIVE_TS, url: `${LIVE_TS.url}?2` };
+-            component.playChannel(SILENT);
+-            await moves(video, last());
+-            Object.defineProperties(video, {
+-                paused: { configurable: true, get: () => false },
+-                readyState: { configurable: true, get: () => 2 },
+-            });
+-            /** Until `count` engines more were started, or a failure shown. */
+-            const waits = async (count: number) => {
+-                const until = mpegTsInstances.length + count;
+-                for (let s = 0; s < 90 && !issues.length; s++) {
+-                    if (mpegTsInstances.length >= until) return;
+-                    await jest.advanceTimersByTimeAsync(1_000);
+-                }
+-            };
+-            await waits(2);
+-            expect(addresses().slice(2)).toEqual([
+-                SILENT.url,
+-                RELAY,
+-                RELAY,
+-                SILENT.url,
+-            ]);
+-            expect(ask).toHaveBeenCalledTimes(2);
+-            expect(issues).toEqual([]);
+-
+-            // Started again, it has shown nothing yet.
+-            Object.defineProperty(video, 'played', {
+-                configurable: true,
+-                value: { length: 0 },
+-            });
+-            component.playChannel(SILENT);
+-            await waits(1);
+-            await waits(1);
+-            expect(issues).toHaveLength(1);
+-            component.playChannel(SILENT);
+-            await settle();
+-            expect(addresses().slice(6)).toEqual([RELAY, SILENT.url]);
 -        });
 -
 -        it('stays as it is, mute, when this PC has no ffmpeg', async () => {

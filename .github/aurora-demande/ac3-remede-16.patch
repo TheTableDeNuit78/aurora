@@ -1,8 +1,8 @@
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-index a46c914ad..91329e074 100644
+index e25d82521..78485457b 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
-@@ -127,7 +127,7 @@ export class HtmlVideoMpegTs {
+@@ -128,7 +128,7 @@ export class HtmlVideoMpegTs {
              )
          );
          // Known to be mute this session: no connection opened for nothing.
