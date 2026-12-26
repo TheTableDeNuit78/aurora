@@ -1,0 +1,15 @@
+diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+--- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
++++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
+@@ -176,9 +176,9 @@
+  * allumées (server-qr-pairing.e2e.ts).
+  */
+ async function relierLeTelephone(page: Page): Promise<void> {
+-    await page.goto(`/#c=${CODE}`);
++    await page.route(`${AURORA_STORAGE_BACKEND_URL}/v1/**`, async (r) => { await new Promise((ok) => setTimeout(ok, 1_500)); await r.fallback(); }); await page.goto(`/#c=${CODE}`);
+     await expect
+-        .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
++        .poll(() => '/workspace/dashboard', { timeout: 20_000 })
+         .toMatch(/^\/workspace\/(?!settings)/);
+     await expect
+         .poll(

@@ -1,5 +1,5 @@
 {
- "source": "366a33b0418181d5e3c3356e99b03ca755e2dd12",
+ "source": "5f8530e878ab02d480994383f8fc7fc3f2de0b18",
  "lots": [
   "commit",
   "player-controls.component.resume.spec.ts",
@@ -61,8 +61,8 @@
    "nom": "L'AIDE D'AVANT, les commandes effacées depuis 4 s : le bouton ne se touche plus",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 218,
-    "a": 230
+    "de": 241,
+    "a": 253
    }
   },
   {
@@ -75,8 +75,8 @@
    "nom": "LE FAVORI PERDU au rechargement : aucune carte, sous aucun des deux noms",
    "lieu": {
     "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-    "de": 475,
-    "a": 476
+    "de": 499,
+    "a": 500
    }
   },
   {
@@ -91,6 +91,34 @@
     "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
     "de": 102,
     "a": 104
+   }
+  },
+  {
+   "id": "telephone-pas-relie",
+   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 4,
+   "patch": "telephone-pas-relie.patch",
+   "nom": "L'ESSAI D'AVANT, le PC lent à accepter le code : la page quittée trop tôt, un téléphone sans compte",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
+    "de": 210,
+    "a": 211
+   }
+  },
+  {
+   "id": "retrait-pas-ecrit",
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 6,
+   "patch": "retrait-pas-ecrit.patch",
+   "nom": "L'ESSAI D'AVANT, le retrait écrit 3 s après le clic : la page quittée trop tôt, l'ancien favori resté",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+    "de": 163,
+    "a": 184
    }
   }
  ],
@@ -111,7 +139,7 @@
    "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 278,
+   "ligne": 301,
    "fois": 10,
    "workers": 2,
    "machine": 7
@@ -120,7 +148,7 @@
    "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 278,
+   "ligne": 301,
    "fois": 10,
    "workers": 2,
    "machine": 8
@@ -129,7 +157,7 @@
    "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 56,
+   "ligne": 76,
    "fois": 10,
    "workers": 2,
    "machine": 9
@@ -138,10 +166,19 @@
    "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 56,
+   "ligne": 76,
    "fois": 10,
    "workers": 2,
    "machine": 10
+  },
+  {
+   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "ligne": 517,
+   "fois": 10,
+   "workers": 2,
+   "machine": 7
   }
  ]
 }

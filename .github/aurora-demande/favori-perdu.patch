@@ -1,7 +1,7 @@
 diff --git a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
 --- a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
 +++ b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
-@@ -461,7 +461,7 @@
+@@ -485,7 +485,7 @@
                  .find(Boolean);
          }, movie.stream_id);
          if (!savedTitle) throw new Error('Missing saved favorite');

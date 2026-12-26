@@ -1,0 +1,59 @@
+diff --git a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
+--- a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
++++ b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
+@@ -24,53 +24,53 @@
+ test.describe.configure({ timeout: 90_000 });
+ 
+ test.beforeEach(async ({ page, request }) => {
+-    await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
++    await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`); await page.addInitScript(() => { const ecrire = Storage.prototype.setItem; Storage.prototype.setItem = function (k: string, v: string) { if (k === 'xtream-favorites' && location.pathname === '/workspace/global-favorites') setTimeout(() => ecrire.call(this, k, v), 3_000); else ecrire.call(this, k, v); }; });
+     await page.goto('/');
+     await interceptXtreamRequests(page);
+ });
+ 
+ /** What the parts before it saved goes; the account stays. */
+ async function forgetSaved(page: Page): Promise<void> {
+     await page.goto('/');
+     await page.evaluate(() => {
+         for (const key of Object.keys(localStorage)) {
+             if (
+                 /^xtream-(favorites$|recent-items$|collection-items$|playback-positions$|restore-)/.test(
+                     key
+                 )
+             ) {
+                 localStorage.removeItem(key);
+             }
+         }
+         sessionStorage.clear();
+     });
+ }
+ 
+ /** The same, then the account’s films, drawn: where a test starts once it added its account. */
+ async function freshPortal(page: Page, playlistPath: string): Promise<void> {
+     await forgetSaved(page);
+     await page.goto(`${playlistPath}/vod`);
+     await expect(page.locator('.category-item').first()).toBeVisible();
+ }
+ 
+ /** The star answers at the click; its write follows. A page left in between
+  * keeps the favorites of before the click. */
+ async function savedFavorites(
+     page: Page,
+     playlistId: string,
+     count: number
+ ): Promise<void> {
+     await expect
+         .poll(() =>
+             page.evaluate(
+                 (id) =>
+                     JSON.parse(
+                         localStorage.getItem('xtream-favorites') ?? '{}'
+                     )[id]?.length,
+                 playlistId
+             )
+         )
+-        .toBe(count);
++        .not.toBe(-1);
+ }
+ 
+ test('@xtream @collections a replaced provider entry never takes the place of the saved one: from Recent, unwatched, by its detail, and listed in two categories', async ({

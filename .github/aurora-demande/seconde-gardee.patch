@@ -6,7 +6,7 @@ diff --git a/libs/ui/playback/src/lib/player-controls/controls-resume.ts b/libs/
          this.label = computed(() =>
              formatTime(
 -                this.deps.state().resumedSeconds ??
-+                undefined ??
++                this.offer?.position() ??
                      this.offer?.position() ??
                      this.refusedPosition() ??
                      0

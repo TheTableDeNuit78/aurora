@@ -82,10 +82,40 @@ index 4a1975508..d8f38f7b0 100644
      await configureMockProviderBackend(page);
      await page.goto('/');
 diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-index 971ac5ba8..3d490d8ba 100644
+index 2c1c1c6df..3d490d8ba 100644
 --- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-@@ -210,14 +210,10 @@ function lignesFrancaises(element: HTMLVideoElement): string[] {
+@@ -168,29 +168,6 @@ async function lesFilms(
+     );
+ }
+ 
+-/**
+- * Le téléphone relié au PC par le code de son QR. L'adresse perd le code avant
+- * que le PC l'ait accepté, et l'app ne démarre qu'après (`main.ts` attend
+- * `pairFromQr`) : une page quittée entre les deux laissait un téléphone sans
+- * compte, et sa fiche ne venait jamais. La marque part quand les synchros sont
+- * allumées (server-qr-pairing.e2e.ts).
+- */
+-async function relierLeTelephone(page: Page): Promise<void> {
+-    await page.goto(`/#c=${CODE}`);
+-    await expect
+-        .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
+-        .toMatch(/^\/workspace\/(?!settings)/);
+-    await expect
+-        .poll(
+-            () =>
+-                page.evaluate(() =>
+-                    localStorage.getItem('aurora:qr-sync-pending')
+-                ),
+-            { timeout: 20_000 }
+-        )
+-        .toBeNull();
+-}
+-
+ /**
+  * La fiche ouverte debout (couché, l'app demande de redresser le téléphone :
+  * 3R-TEL-VERTICAL-F5), l'app relancée, puis « Lire » : ce que le relais a
+@@ -233,14 +210,10 @@ function lignesFrancaises(element: HTMLVideoElement): string[] {
  }
  
  /** Touche un bouton des commandes, montrées d'un toucher sur l'image (loin
@@ -102,11 +132,90 @@ index 971ac5ba8..3d490d8ba 100644
              const b = await video(page).boundingBox();
              if (b)
                  await page.touchscreen.tap(
+@@ -312,7 +285,8 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
+             // sous-titres choisis et la seconde atteinte.
+             const fiches = await lesFilms(page, request, clip);
+             expect(fiches.length).toBeGreaterThanOrEqual(5);
+-            await relierLeTelephone(page);
++            await page.goto(`/#c=${CODE}`);
++            await expect.poll(() => new URL(page.url()).hash).toBe('');
+ 
+             // Seul le film qui joue se couche.
+             for (const [rang, ecran] of [DEBOUT, COUCHE].entries()) {
+@@ -613,7 +587,8 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
+                 await route.fulfill({ json: { audioTracks: SONS } });
+             });
+             const [fiche] = await lesFilms(page, request, clip);
+-            await relierLeTelephone(page);
++            await page.goto(`/#c=${CODE}`);
++            await expect.poll(() => new URL(page.url()).hash).toBe('');
+             await page.goto(fiche);
+             const lire = page.locator('[data-testid="vod-primary-action"]');
+             await expect(lire).toBeVisible({ timeout: 20_000 });
 diff --git a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
-index a5d9166da..831c912e0 100644
+index 63c34ab7c..831c912e0 100644
 --- a/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
 +++ b/apps/web-e2e/src/xtream-favorites-restore.e2e.ts
-@@ -467,11 +467,10 @@ test('@xtream @collections a replaced provider entry never takes the place of th
+@@ -53,26 +53,6 @@ async function freshPortal(page: Page, playlistPath: string): Promise<void> {
+     await expect(page.locator('.category-item').first()).toBeVisible();
+ }
+ 
+-/** The star answers at the click; its write follows. A page left in between
+- * keeps the favorites of before the click. */
+-async function savedFavorites(
+-    page: Page,
+-    playlistId: string,
+-    count: number
+-): Promise<void> {
+-    await expect
+-        .poll(() =>
+-            page.evaluate(
+-                (id) =>
+-                    JSON.parse(
+-                        localStorage.getItem('xtream-favorites') ?? '{}'
+-                    )[id]?.length,
+-                playlistId
+-            )
+-        )
+-        .toBe(count);
+-}
+-
+ test('@xtream @collections a replaced provider entry never takes the place of the saved one: from Recent, unwatched, by its detail, and listed in two categories', async ({
+     page,
+     request,
+@@ -162,7 +142,6 @@ test('@xtream @collections a replaced provider entry never takes the place of th
+         await original.hover();
+         await original.locator('.favorite-button').click();
+         await expect(original).toHaveCount(0);
+-        await savedFavorites(page, playlistId, 0);
+         await page.goto('/workspace/global-recent');
+         await page.reload();
+         await showRecentKind(page, 'live');
+@@ -170,7 +149,6 @@ test('@xtream @collections a replaced provider entry never takes the place of th
+         await recent.hover();
+         await heart.click();
+         await expect(heart).toHaveAttribute('aria-pressed', 'true');
+-        await savedFavorites(page, playlistId, 1);
+         await page.goto('/workspace/global-favorites');
+         await page.locator('.fav-pill[data-pill="live"]').click();
+         await expect(
+@@ -252,7 +230,6 @@ test('@xtream @collections a replaced provider entry never takes the place of th
+         await original.hover();
+         await original.locator('.favorite-button').click();
+         await expect(original).toHaveCount(0);
+-        await savedFavorites(page, playlistId, 0);
+         await page.goto(`${playlistPath}/live`);
+         await page
+             .locator(`[data-category-id="${channel.category_id}"]`)
+@@ -268,7 +245,6 @@ test('@xtream @collections a replaced provider entry never takes the place of th
+         await expect(star).toHaveAttribute('aria-pressed', 'false');
+         await star.click();
+         await expect(star).toHaveAttribute('aria-pressed', 'true');
+-        await savedFavorites(page, playlistId, 1);
+         const replacement = page
+             .locator('app-channel-list-item')
+             .filter({ hasText: 'Unwatched replacement channel' });
+@@ -491,11 +467,10 @@ test('@xtream @collections a replaced provider entry never takes the place of th
              page.getByText('Duplicate category listing', { exact: true })
          ).toBeVisible();
          await openBarTab(page, 'Global favorites');
@@ -122,3 +231,40 @@ index a5d9166da..831c912e0 100644
          await expect(card).not.toHaveAttribute('aria-disabled', 'true');
          await card.click();
          await expect(page.locator('app-content-hero')).toBeVisible();
+@@ -635,7 +610,6 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
+                 await expect(remove).toBeVisible();
+                 await remove.click();
+                 await expect(remove).not.toBeVisible();
+-                await savedFavorites(page, playlistId, 0);
+             }
+             const heart = page.getByRole('button', {
+                 name: 'Add to favorites',
+@@ -649,7 +623,6 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
+                     exact: true,
+                 })
+             ).toBeVisible();
+-            await savedFavorites(page, playlistId, 1);
+             await page.reload();
+             const saved = await page.evaluate(
+                 (id) => ({
+@@ -1209,7 +1182,19 @@ test('@xtream @collections saved favorites keep their identity: cold details, co
+                     })
+                     .click();
+                 await expect(card).toHaveCount(0);
+-                await savedFavorites(page, playlistId, 0);
++                // The row leaves at the click; its write follows.
++                await expect
++                    .poll(() =>
++                        page.evaluate(
++                            (id) =>
++                                JSON.parse(
++                                    localStorage.getItem('xtream-favorites') ??
++                                        '{}'
++                                )[id],
++                            playlistId
++                        )
++                    )
++                    .toEqual([]);
+             }
+         });
+     }

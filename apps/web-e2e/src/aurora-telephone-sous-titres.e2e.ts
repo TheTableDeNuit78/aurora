@@ -169,6 +169,29 @@ async function lesFilms(
 }
 
 /**
+ * Le téléphone relié au PC par le code de son QR. L'adresse perd le code avant
+ * que le PC l'ait accepté, et l'app ne démarre qu'après (`main.ts` attend
+ * `pairFromQr`) : une page quittée entre les deux laissait un téléphone sans
+ * compte, et sa fiche ne venait jamais. La marque part quand les synchros sont
+ * allumées (server-qr-pairing.e2e.ts).
+ */
+async function relierLeTelephone(page: Page): Promise<void> {
+    await page.goto(`/#c=${CODE}`);
+    await expect
+        .poll(() => new URL(page.url()).pathname, { timeout: 20_000 })
+        .toMatch(/^\/workspace\/(?!settings)/);
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() =>
+                    localStorage.getItem('aurora:qr-sync-pending')
+                ),
+            { timeout: 20_000 }
+        )
+        .toBeNull();
+}
+
+/**
  * La fiche ouverte debout (couché, l'app demande de redresser le téléphone :
  * 3R-TEL-VERTICAL-F5), l'app relancée, puis « Lire » : ce que le relais a
  * reçu avant est oublié.
@@ -289,8 +312,7 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
             // sous-titres choisis et la seconde atteinte.
             const fiches = await lesFilms(page, request, clip);
             expect(fiches.length).toBeGreaterThanOrEqual(5);
-            await page.goto(`/#c=${CODE}`);
-            await expect.poll(() => new URL(page.url()).hash).toBe('');
+            await relierLeTelephone(page);
 
             // Seul le film qui joue se couche.
             for (const [rang, ecran] of [DEBOUT, COUCHE].entries()) {
@@ -591,8 +613,7 @@ test.describe('@telephone les sous-titres du film au téléphone, par le PC @sel
                 await route.fulfill({ json: { audioTracks: SONS } });
             });
             const [fiche] = await lesFilms(page, request, clip);
-            await page.goto(`/#c=${CODE}`);
-            await expect.poll(() => new URL(page.url()).hash).toBe('');
+            await relierLeTelephone(page);
             await page.goto(fiche);
             const lire = page.locator('[data-testid="vod-primary-action"]');
             await expect(lire).toBeVisible({ timeout: 20_000 });
