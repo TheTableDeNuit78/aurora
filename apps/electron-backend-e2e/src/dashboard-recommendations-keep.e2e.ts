@@ -1,9 +1,4 @@
-import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
-import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { crashElectronApp } from './support/crash-electron-app';
+import type { APIRequestContext, Page } from '@playwright/test';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -11,7 +6,7 @@ import {
     expect,
     goToDashboard,
     launchElectronApp,
-    type LaunchedElectronApp,
+    openGlobalRecent,
     openSettings,
     openSettingsSection,
     resetMockServers,
@@ -33,9 +28,10 @@ import {
 //
 // Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas faire
 // disparaitre la 4eme categorie ». The recommendations rail is seeded by the
-// history, and « Vider » hides its titles from the Home page only (C137 b,
-// Hugo, 25 Nov 2026 at 15:52): they stay in the History, and stay seeds,
-// across a relaunch too.
+// titles « Reprendre » shows, which « Vider » takes off the Home page; the
+// titles it takes out stay seeds, across a relaunch too. And they stay in the
+// History (C137 b, Hugo, 25 Nov 2026 at 15:52: « Vider » hides from the Home
+// page only).
 //
 // TMDB is the fixture server's fictional one (`/tmdb/3`, the marketing
 // catalog's own titles and years), with each movie's recommendations added
@@ -57,96 +53,6 @@ async function fetchCatalogMovies(
     });
     expect(response.ok()).toBeTruthy();
     return (await response.json()) as CatalogMovie[];
-}
-
-// PROBE (window 3, 26 Dec 2026), never delivered: does localStorage reach the
-// disk when Aurora closes?
-const SEEDS_KEY = 'aurora:dashboard-kept-seeds';
-const MARKS_KEY = 'aurora:dashboard-hidden-from-home';
-const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-close-rounds.txt');
-
-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-/** The profile's Local Storage files, the oldest first, as latin1 text. */
-function localStorageFiles(dataDir: string): string[] {
-    const base = join(dataDir, 'user-data', 'Local Storage', 'leveldb');
-    try {
-        return readdirSync(base)
-            .filter((name) => /\.(log|ldb)$/.test(name))
-            .sort()
-            .map((name) => {
-                try {
-                    return readFileSync(join(base, name), 'latin1');
-                } catch {
-                    return '';
-                }
-            });
-    } catch {
-        return [];
-    }
-}
-
-const isOnDisk = (dataDir: string, text: string) =>
-    localStorageFiles(dataDir).some((file) => file.includes(text));
-
-/** Each write of the seeds on the disk, in order: T with titles, E empty. */
-function seedsOnDisk(dataDir: string): string {
-    let told = '';
-    for (const file of localStorageFiles(dataDir)) {
-        let at = file.indexOf('kept-seeds');
-        while (at >= 0) {
-            const value = file
-                .slice(at, at + 60)
-                .split('\0')
-                .join('');
-            told += value.includes('"title"') ? 'T' : 'E';
-            at = file.indexOf('kept-seeds', at + 1);
-        }
-    }
-    return told || '-';
-}
-
-/** The close every e2e uses, timed, and how the process ended. */
-async function timedClose(app: LaunchedElectronApp): Promise<string> {
-    const child = app.electronApp.process();
-    const from = Date.now();
-    await closeElectronApp(app);
-    return `${Date.now() - from}ms/${child.exitCode}/${child.signalCode}`;
-}
-
-/** The form the GitHub report keeps whole (its « direMessage »). */
-function probeError(title: string, lines: readonly string[]): Error {
-    return new Error(
-        [
-            `PROBE ${title}`,
-            '- Expected  -  1',
-            '+ Received  +  1',
-            ...lines.map((line) => line.replace(/\s+/g, ' ')),
-        ].join('\n')
-    );
-}
-
-// In a test, « project.repeatEach » is always 1 (Playwright 1.66.1 changes it in
-// its runner only): the bench's own mark says these are the rounds.
-// Without that mark, a second round falls: never again green without a word.
-function inRounds(testInfo: TestInfo): boolean {
-    const marked = Boolean(process.env['AURORA_VOIE_WORKERS']);
-    if (!marked && testInfo.repeatEachIndex > 0)
-        throw new Error('PROBE MUTE: AURORA_VOIE_WORKERS is not set');
-    return marked;
-}
-
-/** One line per round; the last round waits for the others and tells all. */
-async function tellRound(line: string, testInfo: TestInfo): Promise<void> {
-    const rounds = 100;
-    if (!inRounds(testInfo)) return;
-    appendFileSync(ROUNDS_FILE, `r${testInfo.repeatEachIndex} ${line}\n`);
-    if (testInfo.repeatEachIndex !== rounds - 1) return;
-    const read = () =>
-        readFileSync(ROUNDS_FILE, 'utf8').split('\n').filter(Boolean);
-    const end = Date.now() + 180_000;
-    while (read().length < rounds && Date.now() < end) await pause(500);
-    throw probeError(`CLOSE, ${read().length} of ${rounds} rounds`, read());
 }
 
 async function routeTmdb(
@@ -214,9 +120,8 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
 test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
     dataDir,
     request,
-}, testInfo) => {
-    // The last round waits for the others.
-    test.setTimeout(480_000);
+}) => {
+    test.setTimeout(240_000);
     await resetMockServers(request, ['xtream']);
     const vodFixture = await fetchXtreamVodFixture(request, credentials);
     const catalog = await fetchCatalogMovies(request);
@@ -313,8 +218,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
         await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
         await page.getByTestId('dashboard-cleared-toast-close').click();
         await expect(toast).toHaveCount(0);
-        // Had the emptied row taken seeds away, the rail would load again:
-        // time for it to settle before judging it.
+        // The emptied row starts a new load of the rail: let it settle
+        // before judging the rail.
         await page.waitForTimeout(3_000);
         await expect(recommended).toHaveCount(1);
         await expect(recommendedCards).toHaveCount(shownBefore);
@@ -324,142 +229,35 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
             ).toHaveCount(0);
         }
 
-        // Closed 3 s after the last write, as before: what is on the disk?
-        const asked = await page.evaluate(
-            (key) => localStorage.getItem(key)?.length ?? 0,
-            SEEDS_KEY
-        );
-        const before = seedsOnDisk(dataDir);
-        const closed = await timedClose(app);
-        const after = seedsOnDisk(dataDir);
+        // Relaunched: « Reprendre » is still empty, the rail still there.
+        await closeElectronApp(app);
         app = await launchElectronApp(dataDir);
         page = app.mainWindow;
-        const [seeds, marks, keys] = await page.evaluate(
-            ([seedsKey, marksKey]) => [
-                localStorage.getItem(seedsKey)?.length ?? 0,
-                localStorage.getItem(marksKey)?.length ?? 0,
-                localStorage.length,
-            ],
-            [SEEDS_KEY, MARKS_KEY]
-        );
-        await tellRound(
-            `${closed} ${before}>${after} ${asked}>${seeds} m${marks} k${keys}${seeds === asked ? '' : ' LOST'}`,
-            testInfo
-        );
-    } finally {
-        await closeElectronApp(app);
-    }
-});
+        await routeTmdb(page, request, catalog);
+        await goToDashboard(page);
+        await expect(
+            page.locator(`[data-test-id="${RECOMMENDED}"]`)
+        ).toHaveCount(1, { timeout: 40_000 });
+        await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
+        await expect(
+            page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
+        ).toHaveCount(shownBefore);
 
-test('@probe @electron localStorage on its way to the disk, and at a close', async ({
-    dataDir,
-}, testInfo) => {
-    test.skip(!inRounds(testInfo), 'only in the probe rounds');
-    test.setTimeout(600_000);
-    const told: string[] = [];
-    let app = await launchElectronApp(dataDir);
-    const write = async (key: string): Promise<string> => {
-        const value = randomUUID();
-        await app.mainWindow.evaluate(
-            ([name, text]) => localStorage.setItem(name, text),
-            [key, value]
+        // The History keeps both: « Vider » erased nothing (C137 b).
+        await openGlobalRecent(page);
+        const historyTitles = page.locator(
+            'app-unified-history-days li.hist-row .hist-title'
         );
-        return value;
-    };
-    const flush = () =>
-        app.electronApp.evaluate(({ BrowserWindow }) =>
-            BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData()
-        );
-    try {
-        // (i) One key every 6 s, nobody asking: when is each on the disk?
-        const waiting = new Map<string, { at: number; index: number }>();
-        const reached: string[] = Array(8).fill('never');
-        const from = Date.now();
-        for (let turn = 0; Date.now() - from < 240_000; turn++) {
-            const written = waiting.size + reached.filter(isReached).length;
-            if (written < 8 && Date.now() - from >= written * 6_000) {
-                waiting.set(await write(`aurora:probe-${written}`), {
-                    at: Date.now(),
-                    index: written,
-                });
-            }
-            for (const [value, { at, index }] of waiting) {
-                if (!isOnDisk(dataDir, value)) continue;
-                reached[index] = `${Date.now() - at}`;
-                waiting.delete(value);
-            }
-            if (reached.every(isReached)) break;
-            await pause(100);
-        }
-        told.push(`alone, ms to the disk: ${reached.join(' ')}`);
-
-        // (ii) The same, the app asked to write.
-        const flushed: string[] = [];
-        for (let turn = 0; turn < 5; turn++) {
-            const value = await write('aurora:probe-flush');
-            const at = Date.now();
-            await flush();
-            const answered = Date.now() - at;
-            while (!isOnDisk(dataDir, value) && Date.now() - at < 20_000)
-                await pause(5);
-            flushed.push(
-                `${answered}/${isOnDisk(dataDir, value) ? Date.now() - at : 'never'}`
-            );
-        }
-        told.push(
-            `flushStorageData, ms answered/on the disk: ${flushed.join(' ')}`
-        );
-
-        // (iii) to (v) Written, a wait, then the end; the next launch reads it.
-        const ends = [
-            { wait: 0, how: 'close' },
-            { wait: 0, how: 'close' },
-            { wait: 1_000, how: 'close' },
-            { wait: 3_000, how: 'close' },
-            { wait: 3_000, how: 'close' },
-            { wait: 8_000, how: 'close' },
-            { wait: 0, how: 'flush-close' },
-            { wait: 3_000, how: 'flush-close' },
-            { wait: 3_000, how: 'kill' },
-            { wait: 3_000, how: 'flush-kill' },
-        ] as const;
-        for (const { wait, how } of ends) {
-            const value = await write('aurora:probe-end');
-            await pause(wait);
-            const before = isOnDisk(dataDir, value) ? 'disk' : 'no';
-            if (how === 'flush-close')
-                await app.electronApp.evaluate(
-                    ({ app: main, BrowserWindow }) => {
-                        const { session } =
-                            BrowserWindow.getAllWindows()[0].webContents;
-                        main.once('before-quit', () =>
-                            session.flushStorageData()
-                        );
-                    }
-                );
-            if (how === 'flush-kill') await flush();
-            let ended = 'killed';
-            if (how === 'kill' || how === 'flush-kill') {
-                // Windows: the process is the cmd.exe around Electron.
-                await crashElectronApp(app, dataDir);
-            } else {
-                ended = await timedClose(app);
-            }
-            const after = isOnDisk(dataDir, value) ? 'disk' : 'no';
-            app = await launchElectronApp(dataDir);
-            const found = await app.mainWindow.evaluate(() =>
-                localStorage.getItem('aurora:probe-end')
-            );
-            told.push(
-                `${how} after ${wait}: ${before}>${after}, ${ended}, ${found === value ? 'kept' : 'LOST'}`
-            );
+        for (const movie of watched) {
+            await expect(
+                historyTitles.filter({
+                    hasText: new RegExp(
+                        `^\\s*${movie.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`
+                    ),
+                })
+            ).toHaveCount(1, { timeout: 20_000 });
         }
     } finally {
         await closeElectronApp(app);
     }
-    throw probeError('LOCAL STORAGE', told);
 });
-
-function isReached(told: string): boolean {
-    return told !== 'never';
-}

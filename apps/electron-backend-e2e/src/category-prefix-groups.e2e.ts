@@ -352,18 +352,39 @@ test.describe("Electron Xtream: the old column's prefix groups", () => {
             const off = async () => Math.abs(await under());
             await expect.poll(off).toBeLessThan(1);
 
-            // No network: the column stands whole beside the page, which has
-            // nothing to add for it.
-            const added = () =>
-                page
-                    .getByTestId('catalog-showcase-lead')
-                    .evaluate(
-                        (lead) => getComputedStyle(lead, '::after').height
-                    );
+            // No network: the page starts under the notice, its column with
+            // it (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7); the column rises
+            // up to the notice, its last category still in sight.
+            const noticed = page.locator('.catalog-showcase--noticed');
             await page.context().setOffline(true);
-            await expect.poll(added).toBe('0px');
+            await expect(noticed).toHaveCount(1);
+            const cut = await turnToEnds(page, 2_000);
+            await page.screenshot({
+                path: test.info().outputPath('sans-internet-en-bas.png'),
+            });
+            expect(cut.under).toBeLessThan(1);
+            expect(Math.abs(cut.spare)).toBeLessThanOrEqual(1);
+            const offNotice = () =>
+                page.evaluate(() => {
+                    const box = (selector: string) =>
+                        document
+                            .querySelector(selector)!
+                            .getBoundingClientRect();
+                    const foot = box(
+                        'app-workspace-shell-offline-banner'
+                    ).bottom;
+                    return Math.max(
+                        Math.abs(box('app-grid-list').top - foot),
+                        Math.abs(
+                            box('app-workspace-shell-context-sidebar').top -
+                                foot
+                        )
+                    );
+                });
+            await expect.poll(offNotice).toBeLessThanOrEqual(1);
+            await turnToEnds(page, -2_000);
             await page.context().setOffline(false);
-            await expect.poll(added).not.toBe('0px');
+            await expect(noticed).toHaveCount(0);
 
             // Nothing masked: « Categories », unlit.
             const categories = page.getByTestId('catalog-manage-categories');

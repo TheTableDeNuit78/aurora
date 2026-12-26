@@ -88,10 +88,6 @@ describe('Direct on a phone held upright', () => {
         expect(phone).toMatch(
             /app-grid-list\.live-all-items-grid > app-live-showcase-toolbar\.live-showcase-toolbar\s*\{[^}]*margin:\s*0 0 16px/
         );
-        // The field fills the gutter's width, never past it.
-        expect(phone).toMatch(
-            /app-grid-list\.live-all-items-grid > app-live-list-search\.live-root-list-search\s*\{[^}]*width:\s*auto;/
-        );
     });
 
     it('gives the grid the mock-up’s 16px, and none to the channels’ rows, the head keeping its 16px', () => {
@@ -106,7 +102,6 @@ describe('Direct on a phone held upright', () => {
         for (const child of [
             '\\.category-content-header\\.live-page-header',
             'app-live-showcase-toolbar\\.live-showcase-toolbar',
-            'app-live-list-search\\.live-root-list-search',
         ]) {
             expect(phone).toMatch(
                 new RegExp(

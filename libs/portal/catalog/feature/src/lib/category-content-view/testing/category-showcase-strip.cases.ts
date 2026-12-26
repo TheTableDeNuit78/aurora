@@ -17,9 +17,10 @@ export function registerShowcaseStripCases({
     render(): Promise<void>;
     query(selector: string): HTMLElement | null;
 }) {
-    // The account's "saved catalog" strip heads the page: under the
-    // bar it would hide, so the page stays IPTVnator's meanwhile.
-    it("keeps IPTVnator's page while the account's warning strip shows", async () => {
+    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: the account's "saved
+    // catalog" strip heads the page, which stays ours under it: the shell
+    // starts it below the bar.
+    it("keeps the showcase under the account's warning strip, and the title at the top as it leaves", async () => {
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
         const strip = {};
         const frames: FrameRequestCallback[] = [];
@@ -29,16 +30,18 @@ export function registerShowcaseStripCases({
         layout.showNotice(strip, true);
         try {
             await render();
-            expect(query('[data-test-id="catalog-showcase-lead"]')).toBeNull();
+            expect(
+                query('[data-test-id="catalog-showcase-lead"]')
+            ).not.toBeNull();
             expect(
                 query('.category-content-layout > .category-content-header')
-            ).not.toBeNull();
-            expect(layout.active()).toBe(false);
+            ).toBeNull();
+            expect(layout.active()).toBe(true);
 
-            // The provider is back: the showcase comes above the
-            // cards, which went down (C676 A). The title at the top is
-            // read before, put back in the render that draws the page,
-            // then once the browser has laid it out.
+            // The provider is back: the page goes up under the bar, and the
+            // line its cards scroll under goes down in it (C676 A). The
+            // title at the top is read before, put back in the render that
+            // draws the page, then once the browser has laid it out.
             const { topTitle } = getFixture().debugElement.query(
                 By.css('app-grid-list')
             ).componentInstance as MockGridListComponent;
@@ -64,7 +67,7 @@ export function registerShowcaseStripCases({
             expect(lead()).toBe(true);
             expect(layout.active()).toBe(true);
             const back = { back: title, lead: true };
-            expect(steps).toEqual([{ read: title, lead: false }, back]);
+            expect(steps).toEqual([{ read: title, lead: true }, back]);
             while (frames.length) frames.shift()?.(0);
             expect(steps.slice(2)).toEqual([back]);
 
@@ -73,7 +76,7 @@ export function registerShowcaseStripCases({
             steps.length = 0;
             layout.showNotice(strip, true);
             await render();
-            expect(lead()).toBe(false);
+            expect(lead()).toBe(true);
             expect(steps).toEqual([{ read: null, lead: true }]);
         } finally {
             frame.mockRestore();

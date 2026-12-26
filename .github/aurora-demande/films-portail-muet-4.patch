@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index ee6278b4c..9038fde10 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -180,7 +180,6 @@ export class WorkspaceShellComponent {
+     readonly catalogUnderBar = computed(
+         () =>
+             this.catalogShowcase() &&
+-            !this.catalogNoticed() &&
+             !this.catalogFixedLead() &&
+             !this.catalogLayout.topClear()
+     );

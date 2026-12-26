@@ -1,0 +1,14 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index ee6278b4c..c176f2cd6 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -209,8 +209,7 @@ export class WorkspaceShellComponent {
+             this.sheetLayout.active() &&
+             !this.contentUnderBar() &&
+             !this.facade.showContextPanel() &&
+-            !this.outageBannerShown() &&
+-            !this.catalogLayout.noticeAbove()
++            !this.outageBannerShown()
+     );
+     /** The bar loses its background while the showcase is under it. */
+     readonly barOverShowcase = computed(
