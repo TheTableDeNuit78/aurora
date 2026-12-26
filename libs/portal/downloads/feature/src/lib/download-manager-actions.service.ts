@@ -53,11 +53,25 @@ export class DownloadManagerActionsService {
     readonly pendingIds = signal<ReadonlySet<number>>(new Set());
     readonly isClearing = signal(false);
     /**
+     * The files on their way out of the disk: out of the page at the click,
+     * erased behind it. One the disk keeps comes back, with the message that
+     * says why (5-SUR-LE-DISQUE-OTER-101MS-F8).
+     */
+    private readonly leavingIds = signal<ReadonlySet<number>>(new Set());
+    /**
      * 4-22 (C553 A, question 2): put first, a download waits for the running
      * one, whose server cannot resume — its line says so while that one runs
      * (`download-queue.component.html`). Its id → the running one's.
      */
     readonly waitsBehindActive = signal<ReadonlyMap<number, number>>(new Map());
+
+    /** What the page shows of `items`: all but the files leaving the disk. */
+    staying(items: readonly DownloadItem[]): readonly DownloadItem[] {
+        const leaving = this.leavingIds();
+        return leaving.size === 0
+            ? items
+            : items.filter(({ id }) => !leaving.has(id));
+    }
 
     private noteWaitBehindActive(
         item: DownloadItem,
@@ -169,7 +183,16 @@ export class DownloadManagerActionsService {
         items: readonly DownloadItem[]
     ): Promise<void> {
         return this.withAllPending(items, async (ids) => {
+            this.leavingIds.update((leaving) => new Set([...leaving, ...ids]));
             const result = await this.fileDeletion.deleteFiles(ids);
+            // The list is read again first: a file gone never shows once more.
+            void this.downloads.loadDownloads().then(() => {
+                this.leavingIds.update((leaving) => {
+                    const next = new Set(leaving);
+                    for (const id of ids) next.delete(id);
+                    return next;
+                });
+            });
             if (!result.success) {
                 this.showActionError(result.error);
                 return;

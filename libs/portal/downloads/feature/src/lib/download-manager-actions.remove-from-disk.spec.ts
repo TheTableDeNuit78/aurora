@@ -55,8 +55,12 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
         [readonly number[]]
     >;
     let snack: jest.Mock;
+    let loadDownloads: jest.Mock<Promise<void>, []>;
     let service: DownloadManagerActionsService;
 
+    /** The files of `ids` the page still shows. */
+    const shown = (...ids: number[]) =>
+        service.staying(ids.map((id) => item(id))).map(({ id }) => id);
     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
     beforeEach(() => {
@@ -72,11 +76,12 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
             })),
         }));
         snack = jest.fn();
+        loadDownloads = jest.fn(async () => undefined);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
                 DownloadManagerActionsService,
-                { provide: DownloadsService, useValue: {} },
+                { provide: DownloadsService, useValue: { loadDownloads } },
                 { provide: DialogService, useValue: {} },
                 { provide: MatSnackBar, useValue: { open: snack } },
                 { provide: MatDialog, useValue: { open } },
@@ -107,12 +112,23 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
             total: `5,2${NBSP}Go`,
         });
         expect(deleteFiles).not.toHaveBeenCalled();
+        expect(shown(1, 2, 3)).toEqual([1, 2, 3]);
 
+        // Out of the page at the click, before the disk answers
+        // (5-SUR-LE-DISQUE-OTER-101MS-F8); erased, they stay out until the
+        // list was read again without them.
+        const reload = deferred<void>();
+        loadDownloads.mockReturnValueOnce(reload.promise);
         closed.next(true);
         expect(deleteFiles).toHaveBeenCalledWith([1, 2]);
         expect([...service.pendingIds()]).toEqual([1, 2]);
+        expect(shown(1, 2, 3)).toEqual([3]);
         await settle();
         expect(service.pendingIds().size).toBe(0);
+        expect(shown(1, 2, 3)).toEqual([3]);
+        reload.resolve();
+        await settle();
+        expect(shown(1, 2, 3)).toEqual([1, 2, 3]);
         expect(snack).toHaveBeenCalledWith(
             `2 fichiers effacés du disque (6${NBSP}Go)`,
             undefined,
@@ -126,6 +142,7 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
     ])('%s deletes nothing', async (_what, result) => {
         service.removeFromDisk([item(1)]);
         closed.next(result);
+        expect(shown(1)).toEqual([1]);
         await settle();
         expect(deleteFiles).not.toHaveBeenCalled();
         expect(snack).not.toHaveBeenCalled();
@@ -144,7 +161,10 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
         });
         service.removeFromDisk([item(1), item(2), item(3), item(4)]);
         closed.next(true);
+        expect(shown(1, 2, 3, 4)).toEqual([]);
         await settle();
+        // Kept, they are back; the first is no longer in the list read again.
+        expect(shown(2, 3, 4)).toEqual([2, 3, 4]);
 
         expect(snack).toHaveBeenCalledWith(
             `1 fichier effacé du disque (3${NBSP}Go) · 3 fichiers gardés${NBSP}: ` +
@@ -185,6 +205,7 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
             `${FR.DOWNLOADS.ACTION_FAILED}: ipc closed`
         );
         expect(service.pendingIds().size).toBe(0);
+        expect(shown(1)).toEqual([1]);
     });
 
     it('asks nothing for none, and leaves a file already being handled alone', async () => {
