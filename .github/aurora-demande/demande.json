@@ -1,74 +1,79 @@
 {
- "source": "eb555ba97418cc5d6fd3718fe5d869cb8b4c45fa",
+ "source": "ddafb2671581712312460e3e033fbf1f3456ec70",
  "lots": [
   "commit",
-  "page.json",
-  "ecran.json"
+  "autre.json"
  ],
- "base": "edd8d8664f0c65fe917881b418733891579b1029",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/hosted-categories-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-pc-film.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-playing-relay.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-tv-relay.spec.ts"
+   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
+   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
+   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
+   "libs/shared/database/src/lib/backup-setting-merge.spec.ts"
   ],
   "fausses": [
    {
-    "id": "page-attend-toujours",
+    "id": "autre-supprime-ligne",
     "specs": [
-     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
-    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
     "dit": ""
    },
    {
-    "id": "service-page-nue",
+    "id": "autre-supprime-lue",
     "specs": [
-     "apps/electron-backend/src/app/services/hosted-server.service.spec.ts"
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
     ],
-    "tombe": "3R-TEL-ACCUEIL-LENT: the phone's « Retirer » (and, idea 122, a title it puts in a list) reaches the PC at once, even while a whole mirror pass is in flight — never behind it, never while stopped",
+    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
     "dit": ""
    },
    {
-    "id": "page-detruite",
+    "id": "autre-pas-rendue",
     "specs": [
-     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
-    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
     "dit": ""
    },
    {
-    "id": "page-deja-tombee",
+    "id": "autre-sans-date",
     "specs": [
-     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
-    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
     "dit": ""
    },
    {
-    "id": "ecouteurs-laisses",
+    "id": "autre-pas-oubliee",
     "specs": [
-     "apps/electron-backend/src/app/services/hosted-mirror-home-hidden.spec.ts"
+     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],
-    "tombe": "a page that falls refuses what it was asked, where Electron never answers: the watcher goes on with the page that came back",
+    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
     "dit": ""
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts"
+   "apps/electron-backend/src/app/database/operations/download-place.operations.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position.operations.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.ts",
+   "libs/shared/database/src/index.ts",
+   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
+   "libs/shared/database/src/lib/backup-restore-items.ts",
+   "libs/shared/database/src/lib/download-places.ts"
   ]
- },
- "tours": []
+ }
 }

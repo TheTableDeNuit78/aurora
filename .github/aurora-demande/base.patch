@@ -1,325 +1,360 @@
-diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-index c7837f30b..a5b1c9d7e 100644
---- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-+++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-@@ -1,73 +1,262 @@
-+import type { APIRequestContext, Page } from '@playwright/test';
- import {
-+    addXtreamPortal,
-+    clickCategoryByNameExact,
-     closeElectronApp,
-     expect,
-+    goToDashboard,
-     launchElectronApp,
-+    openGlobalRecent,
-+    openSettings,
-+    openSettingsSection,
-+    resetMockServers,
-+    saveSettings,
-+    setSwitch,
-     test,
-+    waitForXtreamWorkspaceReady,
-+    xtreamMockServer,
- } from './electron-test-fixtures';
-+import { goBackFromDetail } from './dashboard-e2e-flows';
-+import { fetchXtreamVodFixture } from './portal-mock-fixtures';
-+import {
-+    routePlayableStreams,
-+    startAndConfirmPlayback,
-+} from './playable-stream-fixture';
-+
-+// ---------------------------------------------------------------------------
-+// Emptying « Reprendre » keeps « Parce que vous avez regardé… »
-+//
-+// Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas faire
-+// disparaitre la 4eme categorie ». The recommendations rail is seeded by the
-+// titles « Reprendre » shows, which « Vider » takes off the Home page; the
-+// titles it takes out stay seeds, across a relaunch too. And they stay in the
-+// History (C137 b, Hugo, 25 Nov 2026 at 15:52: « Vider » hides from the Home
-+// page only).
-+//
-+// TMDB is the fixture server's fictional one (`/tmdb/3`, the marketing
-+// catalog's own titles and years), with each movie's recommendations added
-+// here: every other movie of the same catalog, so they all match.
-+// ---------------------------------------------------------------------------
-+
-+const credentials = { username: 'marketing', password: 'marketing' };
-+const RESUME = 'dashboard-continue-watching-rail';
-+const RECOMMENDED = 'dashboard-tmdb-recommendations-rail';
-+
-+type CatalogMovie = { stream_id: number; name: string };
-+type MoviePick = { title: string; playlistId: string; vodId: number };
-+
-+async function fetchCatalogMovies(
-+    request: APIRequestContext
-+): Promise<CatalogMovie[]> {
-+    const response = await request.get(`${xtreamMockServer}/player_api.php`, {
-+        params: { ...credentials, action: 'get_vod_streams' },
-+    });
-+    expect(response.ok()).toBeTruthy();
-+    return (await response.json()) as CatalogMovie[];
-+}
+diff --git a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+index 5ea93784f..06d6a5389 100644
+--- a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+@@ -1,10 +1,6 @@
+ import { and, desc, eq, sql } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import type { AppDatabase } from '../database.types';
+-import {
+-    readDownloadPlaces,
+-    saveDownloadPlace,
+-} from './download-place.operations';
  
--// PROBE (window 3, 26 Dec 2026), never delivered: what the real Electron does
--// of a question whose page falls before its reply (read in 43.8.7,
--// ipc-main-internal-utils.ts), and what the main process hears of the fall.
--test('@probe @electron a question whose page falls is never answered', async ({
-+async function routeTmdb(
-+    page: Page,
-+    request: APIRequestContext,
-+    catalog: readonly CatalogMovie[]
-+): Promise<void> {
-+    await page.route('https://api.themoviedb.org/**', async (route) => {
-+        const url = new URL(route.request().url());
-+        const path = url.pathname.replace(/^\/3/, '');
-+        const upstream = await request.get(
-+            `${xtreamMockServer}/tmdb/3${path}?${url.searchParams}`
-+        );
-+        if (!upstream.ok()) {
-+            return route.fulfill({ status: 404, json: { status_code: 34 } });
-+        }
-+        const body = (await upstream.json()) as Record<string, unknown>;
-+        const movieId = path.match(/^\/movie\/(\d+)$/)?.[1];
-+        if (movieId) {
-+            body['recommendations'] = {
-+                results: catalog
-+                    .filter((movie) => movie.stream_id !== Number(movieId))
-+                    .map((movie) => ({
-+                        id: movie.stream_id,
-+                        title: movie.name,
-+                        original_title: movie.name,
-+                    })),
-+            };
-+        }
-+        return route.fulfill({ json: body });
-+    });
-+}
-+
-+async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
-+    const card = page.locator('.category-content-layout mat-card').nth(index);
-+    await expect(card).toBeVisible({ timeout: 20_000 });
-+    let title = '';
-+    await expect(async () => {
-+        title = ((await card.locator('.title').textContent()) ?? '').trim();
-+        expect(title.length).toBeGreaterThan(0);
-+    }).toPass({ timeout: 10_000 });
-+    await card.click();
-+    await page.waitForURL(/\/workspace\/xtreams\/[^/]+\/vod\/[^/]+\/[^/]+$/);
-+    const [, playlistId, vodId] =
-+        new URL(page.url()).pathname.match(
-+            /\/workspace\/xtreams\/([^/]+)\/vod\/[^/]+\/([^/]+)$/
-+        ) ?? [];
-+    await startAndConfirmPlayback(page, async () => {
-+        const playButton = page.locator('button.play-btn').first();
-+        await expect(playButton).toBeVisible({ timeout: 20_000 });
-+        await playButton.click();
-+    });
-+    // Back to the list. The header's Back steps back one level (S2-3b): the
-+    // playing detail closes its player first, then leaves for the grid.
-+    await goBackFromDetail(page);
-+    await expect(page.locator('app-web-player-view')).toHaveCount(0, {
-+        timeout: 20_000,
-+    });
-+    await expect(page.locator('app-portal-detail-shell')).toHaveCount(0, {
-+        timeout: 20_000,
-+    });
-+    return { title, playlistId, vodId: Number(vodId) };
-+}
-+
-+test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
-     dataDir,
-+    request,
- }) => {
--    test.setTimeout(120_000);
--    const app = await launchElectronApp(dataDir);
-+    test.setTimeout(240_000);
-+    await resetMockServers(request, ['xtream']);
-+    const vodFixture = await fetchXtreamVodFixture(request, credentials);
-+    const catalog = await fetchCatalogMovies(request);
-+    // Two watched, and still five or more left to recommend.
-+    expect(catalog.length).toBeGreaterThanOrEqual(8);
-+
-+    let app = await launchElectronApp(dataDir);
-     try {
--        const seen = await app.electronApp.evaluate(
--            async ({ BrowserWindow }) => {
--                const page = BrowserWindow.getAllWindows()[0].webContents;
--                const wait = (ms: number) =>
--                    new Promise((done) => setTimeout(done, ms));
--                const ask = (code: string, ms: number) =>
--                    Promise.race([
--                        page.executeJavaScript(code).then(
--                            (value) => `answered ${value}`,
--                            (error) => `refused ${error}`
--                        ),
--                        wait(ms).then(() => 'never'),
--                    ]);
--                const before = await ask('1 + 1', 10_000);
--                // Busy: the question waits behind, and the page falls.
--                void page.executeJavaScript(
--                    '(() => { const end = Date.now() + 8000; while (Date.now() < end); })()'
--                );
--                const asked = ask('1 + 1', 20_000);
--                await wait(300);
--                const heard = new Promise<{
--                    reason: string;
--                    crashed: boolean;
--                }>((done) =>
--                    page.once('render-process-gone', (_event, details) =>
--                        done({
--                            reason: details.reason,
--                            crashed: page.isCrashed(),
--                        })
--                    )
--                );
--                page.forcefullyCrashRenderer();
--                const { reason, crashed } = await heard;
--                const during = await asked;
--                // Aurora loaded its page again by itself (idea 200).
--                const after = await ask('1 + 1', 20_000);
--                return {
--                    before,
--                    reason,
--                    crashed,
--                    during,
--                    after,
--                    crashedAfter: page.isCrashed(),
--                };
--            }
-+        let page = app.mainWindow;
-+        await routeTmdb(page, request, catalog);
-+        await routePlayableStreams(page);
-+        await openSettings(page);
-+        await openSettingsSection(page, 'tmdb');
-+        await setSwitch(
-+            page.getByTestId('tmdb-enabled').getByRole('switch'),
-+            true
-         );
--        expect(seen).toEqual({
--            before: 'answered 2',
--            reason: expect.stringMatching(/^(crashed|killed)$/),
--            crashed: true,
--            during: 'never',
--            after: 'answered 2',
--            crashedAfter: false,
-+        await page.getByTestId('tmdb-api-key').fill('fictional-e2e-key');
-+        await saveSettings(page);
-+        await goToDashboard(page);
-+        await addXtreamPortal(page, credentials);
-+        await waitForXtreamWorkspaceReady(page);
-+
-+        await page.getByRole('link', { name: 'Movies', exact: true }).click();
-+        await clickCategoryByNameExact(page, vodFixture.categoryName);
-+        const watched = [
-+            await playMovieAt(page, 0),
-+            await playMovieAt(page, 1),
-+        ];
-+        for (const movie of watched) {
-+            await page.evaluate(
-+                ({ playlistId, data }) =>
-+                    window.electron.dbSavePlaybackPosition(playlistId, data),
-+                {
-+                    playlistId: movie.playlistId,
-+                    data: {
-+                        contentXtreamId: movie.vodId,
-+                        contentType: 'vod' as const,
-+                        positionSeconds: 1200,
-+                        durationSeconds: 5400,
-+                    },
-+                }
-+            );
-+        }
-+
-+        await goToDashboard(page);
-+        const resumeRail = page.locator(`[data-test-id="${RESUME}"]`);
-+        const recommended = page.locator(`[data-test-id="${RECOMMENDED}"]`);
-+        const recommendedCards = page.locator(
-+            `[data-test-id="${RECOMMENDED}-card"]`
-+        );
-+        await expect(
-+            page.locator(`[data-test-id="${RESUME}-card"]`)
-+        ).toHaveCount(2, { timeout: 20_000 });
-+        await expect(recommended).toHaveCount(1, { timeout: 40_000 });
-+        // The cards the window shows come first, the others right after the
-+        // row's first image (`dashboard-rail-first-cards.ts`), in the place
-+        // `.rail__rest` keeps: counted before, the row told 9 of its 18.
-+        await expect(recommended.locator('.rail__rest')).toHaveCount(0);
-+        const shownBefore = await recommendedCards.count();
-+        expect(shownBefore).toBeGreaterThanOrEqual(5);
-+        // Never a title already watched.
-+        for (const movie of watched) {
-+            await expect(
-+                recommendedCards.filter({ hasText: movie.title })
-+            ).toHaveCount(0);
-+        }
-+
-+        // The whole « Reprendre » row, once confirmed: it leaves at once, and
-+        // « Annuler » gives it back as it was — the old Aurora's « Vider »
-+        // (Hugo, 24 Nov 2026 at 13:31).
-+        const resumeCards = page.locator(`[data-test-id="${RESUME}-card"]`);
-+        const resumeBefore = await resumeCards.allInnerTexts();
-+        const toast = page.locator('lib-dashboard-cleared-toast');
-+        await page.getByTestId(`${RESUME}-clear-all`).click();
-+        await page.getByTestId('confirm-dialog-confirm').click();
-+        await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
-+        await expect(toast).toContainText('Removed from Home');
-+        await expect(toast).toContainText('2 titles in progress');
-+        await page.getByTestId('dashboard-cleared-toast-undo').click();
-+        await expect(toast).toHaveCount(0);
-+        await expect(resumeCards).toHaveCount(2, { timeout: 20_000 });
-+        // Their place, their progress.
-+        await expect(resumeCards).toHaveText(resumeBefore, {
-+            useInnerText: true,
-         });
-+        await page.waitForTimeout(3_000);
-+        await expect(recommendedCards).toHaveCount(shownBefore);
-+
-+        // Again; its cross closes it, and they are hidden from the Home page
-+        // then — the history keeps them.
-+        await page.getByTestId(`${RESUME}-clear-all`).click();
-+        await page.getByTestId('confirm-dialog-confirm').click();
-+        await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
-+        await page.getByTestId('dashboard-cleared-toast-close').click();
-+        await expect(toast).toHaveCount(0);
-+        // The emptied row starts a new load of the rail: let it settle
-+        // before judging the rail.
-+        await page.waitForTimeout(3_000);
-+        await expect(recommended).toHaveCount(1);
-+        await expect(recommendedCards).toHaveCount(shownBefore);
-+        for (const movie of watched) {
-+            await expect(
-+                recommendedCards.filter({ hasText: movie.title })
-+            ).toHaveCount(0);
-+        }
-+
-+        // Relaunched: « Reprendre » is still empty, the rail still there.
-+        await closeElectronApp(app);
-+        app = await launchElectronApp(dataDir);
-+        page = app.mainWindow;
-+        await routeTmdb(page, request, catalog);
-+        await goToDashboard(page);
-+        await expect(
-+            page.locator(`[data-test-id="${RECOMMENDED}"]`)
-+        ).toHaveCount(1, { timeout: 40_000 });
-+        await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
-+        await expect(
-+            page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
-+        ).toHaveCount(shownBefore);
-+
-+        // The History keeps both: « Vider » erased nothing (C137 b).
-+        await openGlobalRecent(page);
-+        const historyTitles = page.locator(
-+            'app-unified-history-days li.hist-row .hist-title'
-+        );
-+        for (const movie of watched) {
-+            await expect(
-+                historyTitles.filter({
-+                    hasText: new RegExp(
-+                        `^\\s*${movie.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`
-+                    ),
-+                })
-+            ).toHaveCount(1, { timeout: 20_000 });
-+        }
-     } finally {
-         await closeElectronApp(app);
+ type PlaylistType = 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
+ 
+@@ -28,15 +24,14 @@ type PlaybackPositionPayload = {
+  * « Imported Playlist » row for it, which brought the deleted account back
+  * and let its catalog import again under it (3B-SUPPR-COMPTE-BLOQUE; the
+  * rows already made: `placeholder-playlists.ts`). The position is dropped
+- * and the caller told: nothing is written — but a downloaded title's, kept
+- * under its download (`download-place.operations.ts`).
++ * and the caller told: nothing is written.
+  */
+ async function playlistExists(
+     db: AppDatabase,
+     playlistId: string
+ ): Promise<boolean> {
+     const existing = await db
+-        .select({ id: schema.playlists.id })
++        .select()
+         .from(schema.playlists)
+         .where(eq(schema.playlists.id, playlistId))
+         .limit(1);
+@@ -49,7 +44,7 @@ export async function savePlaybackPosition(
+     data: PlaybackPositionPayload
+ ): Promise<{ success: boolean }> {
+     if (!(await playlistExists(db, playlistId))) {
+-        return { success: await saveDownloadPlace(db, playlistId, data) };
++        return { success: false };
      }
+ 
+     const values = {
+@@ -203,23 +198,8 @@ export async function getPlaybackPosition(
+             )
+         )
+         .limit(1);
+-    if (result[0]) return result[0];
+-
+-    const places = await placesWithoutAccount(db, playlistId);
+-    return (
+-        places.find(
+-            (place) =>
+-                place.contentXtreamId === contentXtreamId &&
+-                place.contentType === contentType
+-        ) ?? null
+-    );
+-}
+ 
+-/** What its downloads kept once the account is gone; none while it is there. */
+-async function placesWithoutAccount(db: AppDatabase, playlistId: string) {
+-    return (await playlistExists(db, playlistId))
+-        ? []
+-        : readDownloadPlaces(db, playlistId);
++    return result[0] || null;
+ }
+ 
+ export async function getSeriesPlaybackPositions(
+@@ -256,11 +236,10 @@ export async function getAllPlaybackPositions(
+     db: AppDatabase,
+     playlistId: string
+ ) {
+-    const rows = await db
++    return db
+         .select()
+         .from(schema.playbackPositions)
+         .where(eq(schema.playbackPositions.playlistId, playlistId));
+-    return rows.length > 0 ? rows : placesWithoutAccount(db, playlistId);
+ }
+ 
+ /** Backup replacement must never commit deletion without all restored rows. */
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
+index 92c89a1be..8ef33ffe9 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
+@@ -116,19 +116,7 @@ interface PlaylistDeleteRun {
+ type PlaylistDeleteScenarios = Record<
+     'midContent' | 'afterCatalog' | 'afterAccountRow' | 'complete',
+     PlaylistDeleteRun
+-> & {
+-    readonly downloaded: {
+-        /** Of a downloaded film, then of one that is not. */
+-        readonly left: readonly (number | null)[];
+-        readonly watched: readonly boolean[];
+-        readonly places: readonly unknown[];
+-        readonly accounts: readonly string[];
+-        /** Of a film whose account another device deleted. */
+-        readonly elsewhere: number | null;
+-        /** Once every account is gone. */
+-        readonly kept: number;
+-    };
+-};
++>;
+ 
+ /**
+  * Runs `deletePlaylist` against Electron's native SQLite with every table
+@@ -136,8 +124,7 @@ type PlaylistDeleteScenarios = Record<
+  * content cascade is what C184 is about), the way the database worker runs
+  * it, with two content rows per transaction so each category is one group.
+  * Four fresh databases: a stop mid-content, a stop after the catalogue, a
+- * stop once the account row is gone, and a complete delete; a fifth has
+- * downloads, watched once their account is gone. A stopped
++ * stop once the account row is gone, and a complete delete. A stopped
+  * account then goes through what Préparer does since R5: the missing rows
+  * written back, the favorites relinked when the type completes, the kept
+  * history replayed. One JSON document.
+@@ -154,10 +141,8 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+         const { default: Database } = await import('better-sqlite3');
+         const { drizzle } = await import('drizzle-orm/better-sqlite3');
+         const schema = await import('@iptvnator/shared/database/schema');
+-        const { applyBackupItems, ensureBackupOutbox } = await import('@iptvnator/shared/database');
+         const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
+-        const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+-        const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
++        const { deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
+         const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
+         // [category, watched film, favorite film]: three categories for the
+@@ -259,32 +244,6 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+             };
+             base.sqlite.close();
+         }
+-        const { sqlite, db, count } = open();
+-        const download = sqlite.prepare("INSERT INTO downloads (playlist_id, xtream_id, content_type, series_xtream_id, season_number, episode_number, title, url, status) VALUES (?, ?, ?, ?, ?, ?, 'Title', 'http://panel.example/file', 'completed')");
+-        for (const [account, film] of [['p', 101], ['p', 201], ['other', 901]]) download.run(account, film, 'vod', null, null, null);
+-        // An episode of the same number as a film: each has its own place.
+-        download.run('p', 101, 'episode', 7, 1, 3);
+-        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, series_xtream_id, season_number, episode_number, position_seconds) VALUES ('p', 101, 'episode', 7, 1, 3, 300)");
+-        const watch = async (contentXtreamId) => (await savePlaybackPosition(db, 'p', { contentXtreamId, contentType: 'vod', positionSeconds: 1500, durationSeconds: 7200 })).success;
+-        const placeOf = async (film) => (await getPlaybackPosition(db, 'p', film, 'vod'))?.positionSeconds ?? null;
+-        await deletePlaylist(db, 'p');
+-        const left = [await placeOf(101), await placeOf(301)];
+-        const watched = [await watch(201), await watch(301)];
+-        const places = (await getAllPlaybackPositions(db, 'p'))
+-            .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.durationSeconds, row.seriesXtreamId, row.seasonNumber, row.episodeNumber])
+-            .sort((a, b) => a[2] - b[2]);
+-        const accounts = sqlite.prepare('SELECT id FROM playlists').all().map((row) => row.id);
+-        // The read-back of the backup deletes that account's row itself.
+-        sqlite.exec("INSERT INTO playlists (id, name, serverUrl, type, payload) VALUES ('away', 'away', 'http://panel.example', 'xtream', '{}')");
+-        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds) VALUES ('away', 101, 'vod', 1800)");
+-        download.run('away', 101, 'vod', null, null, null);
+-        ensureBackupOutbox(sqlite);
+-        applyBackupItems(sqlite, [{ kind: 'account', key: 'away', at: Date.now() + 60000, deleted: true }]);
+-        const elsewhere = (await getPlaybackPosition(db, 'away', 101, 'vod'))?.positionSeconds ?? null;
+-        await deleteAllPlaylists(db);
+-        const kept = count("SELECT count(*) AS n FROM app_state WHERE key LIKE 'download-place:%'");
+-        results.downloaded = { left, watched, places, accounts, elsewhere, kept };
+-        sqlite.close();
+         process.stdout.write(JSON.stringify(results));
+     `;
+     return JSON.parse(
+@@ -1001,21 +960,4 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
+         expect(run.replayed).toBeNull();
+         expect(run.other).toEqual(NEIGHBOUR);
+     });
+-
+-    // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3: the film stays on the disk
+-    // and played from its start each time once its account was removed.
+-    it('a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back', () => {
+-        expect(scenarios.downloaded).toEqual({
+-            left: [1200, null],
+-            watched: [true, false],
+-            places: [
+-                ['episode', 101, 300, null, 7, 1, 3],
+-                ['vod', 101, 1200, 7200, null, null, null],
+-                ['vod', 201, 1500, 7200, null, null, null],
+-            ],
+-            accounts: ['other'],
+-            elsewhere: 1800,
+-            kept: 5,
+-        });
+-    });
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+index 3076c23c3..7230f7585 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+@@ -32,7 +32,6 @@ import {
+     moveDownloadAddresses,
+     readDownloadAccount,
+ } from './download-account-address';
+-import { keepDownloadPlaces } from './download-place.operations';
+ import {
+     noteHeardFrenchWrite,
+     noteLanguageExceptionsWrite,
+@@ -648,15 +647,13 @@ async function deleteCollectedPlaylistRows(
+             continue;
+         }
+         await checkpointOperation(control);
+-        const changes = await db.transaction((tx) => {
+-            if (stage.table === schema.playbackPositions) {
+-                keepDownloadPlaces(db, playlistId);
+-            }
+-            return tx
+-                .delete(stage.table)
+-                .where(eq(stage.table.playlistId, playlistId))
+-                .run().changes;
+-        });
++        const changes = await db.transaction(
++            (tx) =>
++                tx
++                    .delete(stage.table)
++                    .where(eq(stage.table.playlistId, playlistId))
++                    .run().changes
++        );
+         // The content cascade has already taken the history of the titles
+         // deleted above, and rows added since the count go too: a finished
+         // stage reports its whole share, never past 100 % nor stuck below.
+@@ -827,7 +824,6 @@ export async function deleteAllPlaylists(
+         },
+     ] as const;
+ 
+-    keepDownloadPlaces(db);
+     let current = 0;
+     const total = deleteStages.length;
+ 
+diff --git a/libs/shared/database/src/index.ts b/libs/shared/database/src/index.ts
+index 56a0012c5..eb8969e5c 100644
+--- a/libs/shared/database/src/index.ts
++++ b/libs/shared/database/src/index.ts
+@@ -28,4 +28,3 @@ export * from './lib/backup-kind-heard-link';
+ export * from './lib/heard-read-back';
+ export * from './lib/backup-lists';
+ export * from './lib/playback-cuts-file';
+-export { DOWNLOAD_PLACE_PREFIX } from './lib/download-places';
+diff --git a/libs/shared/database/src/lib/backup-restore-items.spec.ts b/libs/shared/database/src/lib/backup-restore-items.spec.ts
+index c0d7954d5..0eeb411db 100644
+--- a/libs/shared/database/src/lib/backup-restore-items.spec.ts
++++ b/libs/shared/database/src/lib/backup-restore-items.spec.ts
+@@ -291,21 +291,10 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+         expect(out['marks']).toEqual([]);
+     });
+ 
+-    it('an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account', () => {
++    it('an account deleted remotely takes its rows; its older children do not come back', () => {
+         const out = runOnSqlite(`
+             const pc = open();
+             seed(pc);
+-            const other = key('p1', 'vod', '102');
+-            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00')");
+-            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
+-            pc.exec('DELETE FROM backup_outbox');
+-            const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
+-            // The backup's own: an older place, then a newer one.
+-            const back = [
+-                remoteOf(pc, 'account', K.account, later + 20),
+-                remoteOf(pc, 'position', K.position, later - 20),
+-                remoteOf(pc, 'position', other, later + 30, { position_seconds: 3000, updated_at: '2026-12-02 21:00:00' }),
+-            ];
+             const remote = [
+                 remoteOf(pc, 'favorite', K.favorite, later - 10, { title: 'Old' }),
+                 gone('recent', K.recent, later - 5),
+@@ -318,13 +307,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+             out.marks = marks(pc);
+             out.again = restore.applyBackupItems(pc, remote);
+             out.marksAgain = marks(pc);
+-            out.kept = kept();
+-            // Watched further while the account was gone.
+-            pc.prepare("UPDATE app_state SET value = ?, updated_at = '2026-12-01 21:00:00' WHERE key = 'download-place:7'").run(JSON.stringify({ durationSeconds: 7000, positionSeconds: 5000 }));
+-            out.returned = restore.applyBackupItems(pc, back);
+-            out.places = pc.prepare('SELECT content_xtream_id, position_seconds, duration_seconds, updated_at FROM playback_positions ORDER BY content_xtream_id').raw().all();
+-            out.keptAfter = kept();
+-            out.sent = marks(pc).map((mark) => [mark.kind, mark.key === K.position, mark.op]);
+         `);
+         expect(out['result']).toEqual({
+             ...NONE,
+@@ -332,26 +314,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+             ignored: 2,
+             waiting: 1,
+         });
+-        // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3.
+-        expect(out['kept']).toEqual([
+-            [
+-                'download-place:7',
+-                '{"durationSeconds":7000,"positionSeconds":1200}',
+-                '2026-11-30 20:30:00',
+-            ],
+-            [
+-                'download-place:8',
+-                '{"durationSeconds":null,"positionSeconds":900}',
+-                '2026-11-30 21:00:00',
+-            ],
+-        ]);
+-        expect(out['returned']).toEqual({ ...NONE, applied: 3 });
+-        expect(out['places']).toEqual([
+-            [101, 5000, 7000, '2026-12-01 21:00:00'],
+-            [102, 3000, null, '2026-12-02 21:00:00'],
+-        ]);
+-        expect(out['keptAfter']).toEqual([]);
+-        expect(out['sent']).toEqual([['position', true, 'put']]);
+         expect(out['rows']).toEqual({
+             account: null,
+             favorite: null,
+diff --git a/libs/shared/database/src/lib/backup-restore-items.ts b/libs/shared/database/src/lib/backup-restore-items.ts
+index 40e692e7c..ac5370235 100644
+--- a/libs/shared/database/src/lib/backup-restore-items.ts
++++ b/libs/shared/database/src/lib/backup-restore-items.ts
+@@ -1,10 +1,7 @@
+ import type Database from 'better-sqlite3';
+ import { readBackupItem } from './backup-items';
+ import type { BackupItemValue } from './backup-items';
+-import {
+-    applyBackupSetting,
+-    backupSettingsBefore,
+-} from './backup-kind-setting';
++import { applyBackupSetting, backupSettingsBefore } from './backup-kind-setting';
+ import type { BackupSettingsBefore } from './backup-kind-setting';
+ import { afterBackupApply, backupKindModule } from './backup-kinds';
+ import {
+@@ -25,7 +22,6 @@ import {
+     sameColumns,
+     type Bindable,
+ } from './backup-restore-columns';
+-import { giveBackAccountPlaces, keepAccountPlaces } from './download-places';
+ 
+ /**
+  * 3R-FIREBASE: the backup read back at start-up, applied to the base.
+@@ -130,8 +126,6 @@ export function applyBackupItems(
+     let resend: string[] = [];
+     /** T3: what this PC had before this read-back wrote anything. */
+     let settingsBefore: BackupSettingsBefore = { app: false, names: new Set() };
+-    /** The accounts written back: what their downloads kept goes back too. */
+-    const returned: string[] = [];
+ 
+     const accountExists = (id: string): boolean =>
+         stmt('SELECT 1 FROM playlists WHERE id = ?').get(id) !== undefined;
+@@ -154,7 +148,6 @@ export function applyBackupItems(
+         const local = readBackupItem(sqliteDb, item);
+         if (item.deleted === true) {
+             if (local === null) return 'unchanged';
+-            keepAccountPlaces(sqliteDb, item.key);
+             stmt('DELETE FROM playlists WHERE id = ?').run(item.key);
+             return 'applied';
+         }
+@@ -187,7 +180,6 @@ export function applyBackupItems(
+             stmt(
+                 `INSERT INTO playlists (${columns.join(', ')}) VALUES (${marks.join(', ')})`
+             ).run(item.key, ...values);
+-            returned.push(item.key);
+         }
+         return 'applied';
+     };
+@@ -439,8 +431,6 @@ export function applyBackupItems(
+         // The marks the triggers posted while restoring.
+         stmt(`DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE seq > ?`).run(before);
+         markBackupSettingsAgain(sqliteDb, resend);
+-        // After the positions the backup had, and marked: a newer one leaves.
+-        for (const id of returned) giveBackAccountPlaces(sqliteDb, id);
+         return kinds;
+     });
+     const appliedKinds = all();

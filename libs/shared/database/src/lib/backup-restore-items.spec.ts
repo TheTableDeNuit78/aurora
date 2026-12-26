@@ -291,10 +291,21 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
         expect(out['marks']).toEqual([]);
     });
 
-    it('an account deleted remotely takes its rows; its older children do not come back', () => {
+    it('an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account', () => {
         const out = runOnSqlite(`
             const pc = open();
             seed(pc);
+            const other = key('p1', 'vod', '102');
+            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00')");
+            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
+            pc.exec('DELETE FROM backup_outbox');
+            const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
+            // The backup's own: an older place, then a newer one.
+            const back = [
+                remoteOf(pc, 'account', K.account, later + 20),
+                remoteOf(pc, 'position', K.position, later - 20),
+                remoteOf(pc, 'position', other, later + 30, { position_seconds: 3000, updated_at: '2026-12-02 21:00:00' }),
+            ];
             const remote = [
                 remoteOf(pc, 'favorite', K.favorite, later - 10, { title: 'Old' }),
                 gone('recent', K.recent, later - 5),
@@ -307,6 +318,13 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             out.marks = marks(pc);
             out.again = restore.applyBackupItems(pc, remote);
             out.marksAgain = marks(pc);
+            out.kept = kept();
+            // Watched further while the account was gone.
+            pc.prepare("UPDATE app_state SET value = ?, updated_at = '2026-12-01 21:00:00' WHERE key = 'download-place:7'").run(JSON.stringify({ durationSeconds: 7000, positionSeconds: 5000 }));
+            out.returned = restore.applyBackupItems(pc, back);
+            out.places = pc.prepare('SELECT content_xtream_id, position_seconds, duration_seconds, updated_at FROM playback_positions ORDER BY content_xtream_id').raw().all();
+            out.keptAfter = kept();
+            out.sent = marks(pc).map((mark) => [mark.kind, mark.key === K.position, mark.op]);
         `);
         expect(out['result']).toEqual({
             ...NONE,
@@ -314,6 +332,26 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             ignored: 2,
             waiting: 1,
         });
+        // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3.
+        expect(out['kept']).toEqual([
+            [
+                'download-place:7',
+                '{"durationSeconds":7000,"positionSeconds":1200}',
+                '2026-11-30 20:30:00',
+            ],
+            [
+                'download-place:8',
+                '{"durationSeconds":null,"positionSeconds":900}',
+                '2026-11-30 21:00:00',
+            ],
+        ]);
+        expect(out['returned']).toEqual({ ...NONE, applied: 3 });
+        expect(out['places']).toEqual([
+            [101, 5000, 7000, '2026-12-01 21:00:00'],
+            [102, 3000, null, '2026-12-02 21:00:00'],
+        ]);
+        expect(out['keptAfter']).toEqual([]);
+        expect(out['sent']).toEqual([['position', true, 'put']]);
         expect(out['rows']).toEqual({
             account: null,
             favorite: null,
