@@ -1,0 +1,119 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
+--- a/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts
+@@ -64,8 +64,6 @@ interface CutLook {
+     readonly end: number;
+     readonly block: Box;
+     readonly title: Box;
+-    /** From its chip's start: rounded once, a chip rarely starts on a whole px. */
+-    readonly titleInChip: number;
+     readonly time: Box;
+     readonly marker: string;
+ }
+@@ -165,7 +163,6 @@ function lookOf(page: Page, row: number, title: string) {
+                     right: Math.round(rect?.right ?? -1),
+                 };
+             };
+-            const words = block.querySelector('.epg-guide-row__title');
+             const time = block.querySelector('.epg-guide-row__time');
+             const viewport = document.querySelector(
+                 '.epg-guide__viewport'
+@@ -180,11 +177,7 @@ function lookOf(page: Page, row: number, title: string) {
+                         ?.getBoundingClientRect().right ?? -1
+                 ),
+                 block: box(block),
+-                title: box(words),
+-                titleInChip: Math.round(
+-                    (words?.getBoundingClientRect().left ?? -1) -
+-                        block.getBoundingClientRect().left
+-                ),
++                title: box(block.querySelector('.epg-guide-row__title')),
+                 time: box(time),
+                 marker: time
+                     ? getComputedStyle(time, '::before').content
+@@ -780,7 +773,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                         await expect
+                             .poll(
+                                 async () => {
+-                                    const { block, titleInChip, time, end } =
++                                    const { block, title, time, end } =
+                                         await lookOf(
+                                             page,
+                                             chosen.row,
+@@ -794,7 +787,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                                         words:
+                                             when === 'whole words'
+                                                 ? end - time.right
+-                                                : titleInChip,
++                                                : title.left - block.left,
+                                     };
+                                 },
+                                 { message: `compact: ${when} at the end` }
+@@ -804,6 +797,67 @@ test.describe('Aurora: a programme that goes on past the visible lane says « 
+                                 words: when === 'whole words' ? 12 : 9,
+                             });
+                         await sameHeld(`${when} at the end`, 1);
++                        if (when === 'first letters') {
++                            // ESSAI : la case sur chaque 64e de pixel.
++                            const seen: number[] = [];
++                            const exact: number[] = [];
++                            for (let step = 0; step <= 64; step++) {
++                                exact.push(
++                                    await page.evaluate(
++                                        ({ row, name, step }) => {
++                                            const block = [
++                                                ...document
++                                                    .querySelectorAll(
++                                                        'app-epg-guide-row'
++                                                    )
++                                                    [
++                                                        row
++                                                    ].querySelectorAll<HTMLElement>(
++                                                        '.epg-guide-row__block'
++                                                    ),
++                                            ].find(
++                                                (one) =>
++                                                    one.getAttribute(
++                                                        'aria-label'
++                                                    ) === name
++                                            ) as HTMLElement;
++                                            block.style.marginLeft =
++                                                step < 64
++                                                    ? step / 64 + 'px'
++                                                    : '';
++                                            const title = block.querySelector(
++                                                '.epg-guide-row__title'
++                                            ) as HTMLElement;
++                                            return (
++                                                title.getBoundingClientRect()
++                                                    .left -
++                                                block.getBoundingClientRect()
++                                                    .left
++                                            );
++                                        },
++                                        {
++                                            row: chosen.row,
++                                            name: chosen.title,
++                                            step,
++                                        }
++                                    )
++                                );
++                                const look = await lookOf(
++                                    page,
++                                    chosen.row,
++                                    chosen.title
++                                );
++                                seen.push(look.title.left - look.block.left);
++                            }
++                            expect(
++                                [...new Set(seen)],
++                                'ESSAI : ' + JSON.stringify([...new Set(exact)])
++                            ).toEqual([9]);
++                            expect(
++                                JSON.stringify([...new Set(exact)]),
++                                'ESSAI : ma cause est fausse'
++                            ).toBe('');
++                        }
+                         await page.screenshot({
+                             path: test
+                                 .info()

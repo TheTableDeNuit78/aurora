@@ -1,0 +1,19 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/controls-fullscreen.ts b/libs/ui/playback/src/lib/player-controls/controls-fullscreen.ts
+--- a/libs/ui/playback/src/lib/player-controls/controls-fullscreen.ts
++++ b/libs/ui/playback/src/lib/player-controls/controls-fullscreen.ts
+@@ -13,9 +13,12 @@ export class ControlsFullscreen {
+     private stopFollowing: (() => void) | null = null;
+ 
+     private readonly onFullscreenChange = () => {
+-        this.sync();
+-        this.followOrientation();
+-        this.onChange?.();
++        // ESSAI : l'app n'entend le plein écran que plus tard.
++        setTimeout(() => {
++            this.sync();
++            this.followOrientation();
++            this.onChange?.();
++        }, 1_500);
+     };
+ 
+     constructor(
