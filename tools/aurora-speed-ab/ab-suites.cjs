@@ -48,6 +48,33 @@ const ordreDuPc = (nom, avecFilms) => [
         sousLeBord: true,
     },
 ];
+/**
+ * Direct rouvert plus de cinq minutes après (la 7, 26 déc. 2026, 10:05, le remède C) : les réponses gardées sont trop vieilles, la file les redit toutes,
+ * puis le fournisseur répond la même émission, une chaîne après l'autre. Films en témoin.
+ */
+const sixMinutesDePlus = (page) =>
+    page.evaluate(() => {
+        const avant = Date.now.bind(Date);
+        Date.now = () => avant() + 6 * 60000;
+    });
+const directPlusTard = () => [
+    { prepare: (page) => page.waitForTimeout(4000) },
+    ...alaSouris('films', 'movies', CARTE),
+    { va: T('bar-brand'), jusqua: '.rails-page' },
+    { va: onglet('live'), jusqua: 'app-grid-list mat-card.grid-card--tile' },
+    // Le fournisseur répond pour les tuiles à l'écran : deux à la fois, 0,2 s entre deux.
+    { prepare: (page) => page.waitForTimeout(12000) },
+    { va: T('bar-brand'), jusqua: '.rails-page' },
+    { prepare: sixMinutesDePlus },
+    { prepare: (page) => page.waitForTimeout(1500) },
+    {
+        geste: 'direct-plus-tard-clic',
+        ligne: 27,
+        sur: onglet('live'),
+        vu: 'app-grid-list mat-card.grid-card--tile',
+        sousLeBord: true,
+    },
+];
 
 /** Tout en bas, « fois » fois, chaque fois jusqu'aux cartes d'après (measure-listes.cjs, DESCENTES). */
 const descendre = (fois) => async (page) => {
@@ -242,6 +269,7 @@ const suites = {
     'direct-vrai-anime': { compte: 'performance', vrai: true, anime: true, tours: 'a-part', etapes: directVrai(directClic, directSouris) },
     'ordre-films': { compte: 'performance', vrai: true, anime: true, tours: 'a-part', etapes: ordreDuPc('direct-apres-films-fiche-series', true) },
     'ordre-series': { compte: 'performance', vrai: true, anime: true, tours: 'a-part', etapes: ordreDuPc('direct-apres-series', false) },
+    'direct-plus-tard': { compte: 'performance', vrai: true, anime: true, tours: 'a-part', etapes: directPlusTard() },
     // Ouvrir une fiche : a-part, la toute première d'une séance coûte 41 à 50 ms de plus (la 4, ouvrir-serie/LU-0355.md).
     fiche: {
         compte: 'performance',
