@@ -51,19 +51,14 @@ import {
 } from '../web-video-support/web-video-native-source.util';
 import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
 import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
-import {
-    hostedAudioRelayBridge,
-    StreamProbeService,
-} from '@iptvnator/services';
-import {
-    HtmlVideoAudioRelay,
-    readAudioRelayBridge,
-} from './html-video-audio-relay';
+import { StreamProbeService } from '@iptvnator/services';
+import { HtmlVideoAudioRelay } from './html-video-audio-relay';
 import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
 import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
 import { isTouchPhone } from '../player-controls/touch-phone';
 import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
+import { FileSound } from './html-video-file-sound';
 import { noPictureNotice } from './html-video-no-picture';
 import { HtmlVideoHls } from './html-video-hls';
 import { liveSoundOf } from './html-video-live-sound';
@@ -189,6 +184,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
         liveSound: liveSoundOf(() => this.channel),
         playTs: (sound) => this.playTs()?.(sound),
+        relayFile: (url) => this.fileSound.relay(url),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
@@ -198,6 +194,16 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     );
     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+    /** What mpegts.js reads that is no channel, its sound not one it plays. */
+    private readonly fileSound = new FileSound(this, {
+        mpegTs: this.mpegTs,
+        relay: () => this.getAudioRelay(),
+        // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+        reach: relaySourceReach(this.probes, (issue) =>
+            this.emitPlaybackIssue(issue)
+        ),
+        bind: (source) => this.bindControlsSource(source),
+    });
     /** The phone app, hidden: a channel gives its connection back (3.19). */
     private readonly phoneLive = followPhoneLive({
         video: () => this.videoPlayer.nativeElement,
@@ -354,9 +360,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                 sourceKind === PlaybackSourceKind.MpegTs &&
                 mpegts.isSupported()
             ) {
-                this.mpegTs.start(url, () =>
-                    this.bindControlsSource({ kind: 'mpegts' })
-                );
+                this.fileSound.start(url);
             } else if (
                 sourceKind !== PlaybackSourceKind.Native &&
                 Hls &&
@@ -391,6 +395,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     /** What played goes, its engine and its connection with it. */
     private stopSource(): void {
         this.videoSession?.newPlayback();
+        this.fileSound.reset();
         this.getAudioRelay().reset();
         this.clearControlsSource();
         this.mpegTs.stop();
@@ -493,8 +498,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             getStartTime: () => this.startTime(),
             onChange: () => this.controlsAdapter.refresh(),
             play: () => this.handlePlayOperation(),
-            // C329 a: on the phone, the PC's relay through its server.
-            bridge: () => readAudioRelayBridge() ?? hostedAudioRelayBridge(),
             warn: (...args) => debugHtmlPlayer(...args),
             // 3R-ST-FILM-PREFERENCE: a film's own subtitle shows by itself.
             showCaptions: () => this.showCaptions(),
@@ -505,10 +508,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             // C423 B: on the phone, the film starts in its wanted language.
             wantedSound: () =>
                 titleWantedSound(this.titleSource, this.preferredLanguages),
-            // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
-            ...relaySourceReach(this.probes, (issue) =>
-                this.emitPlaybackIssue(issue)
-            ),
+            ...this.fileSound.relayConfig,
         });
         return this.audioRelay;
     }

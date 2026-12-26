@@ -115,6 +115,9 @@ export function openedRelay(
         near: !!emptied?.near && relayElement.canStartNear(video, bridge),
         convertVideo: emptied?.convertVideo,
         ...(rewrapVideo ? { rewrapVideo: true } : {}),
+        ...(source.rawTs && !result.durationSeconds
+            ? { jumpsBlocked: true as const }
+            : {}),
         // C416 A: the sound chosen on the phone, alone; C423 B: else the
         // one wanted for the film, from its first frame.
         ...(track > 0 ? { audioTrack: track } : {}),

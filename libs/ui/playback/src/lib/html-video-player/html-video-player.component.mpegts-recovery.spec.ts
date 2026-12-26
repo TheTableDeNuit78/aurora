@@ -42,11 +42,11 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
         jest.useRealTimers();
     });
 
-    function playLive() {
+    function playLive(channel = LIVE_TS, isLive = true) {
         const rendered = renderSharedControls(
             HtmlVideoPlayerComponent,
             fixtures,
-            { channel: LIVE_TS, isLive: true }
+            { channel, isLive }
         );
         const issues: unknown[] = [];
         rendered.component.playbackIssue.subscribe((issue) => {
@@ -267,19 +267,25 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             });
 
         async function opens(
-            answer: object = { ok: true, token: 'tok', url: RELAY },
-            channel: Parameters<typeof moves>[2] = {}
+            answer: object | null = { ok: true, token: 'tok', url: RELAY },
+            channel: Parameters<typeof moves>[2] = {},
+            play: () => ReturnType<typeof playLive> = playLive
         ) {
             const relay = {
                 setUserAgent: jest.fn().mockResolvedValue(true),
-                openAudioRelay: jest.fn(async (_payload: object) => answer),
-                closeAudioRelay: jest.fn(async (_token: string) => undefined),
+                openAudioRelay: jest.fn<Promise<object | null>, [object]>(
+                    async () => answer
+                ),
+                closeAudioRelay: jest.fn<Promise<void>, [string]>(
+                    async () => undefined
+                ),
             };
-            Object.defineProperty(window, 'electron', {
-                configurable: true,
-                value: relay,
-            });
-            const played = playLive();
+            if (answer)
+                Object.defineProperty(window, 'electron', {
+                    configurable: true,
+                    value: relay,
+                });
+            const played = play();
             const video = played.component.videoPlayer.nativeElement;
             await moves(video, played.engine, channel);
             newSource(video);
@@ -482,6 +488,127 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
             expect(mpegTsInstances).toHaveLength(1);
             expect(engine.destroy).not.toHaveBeenCalled();
             expect(issues).toEqual([]);
+        });
+
+        // DEFAUT-REPLAY-SON-AC3-F7: no channel, a file. The films' relay
+        // reads it, from its second and with its length.
+        describe('a programme watched again', () => {
+            const REPLAY = {
+                ...TEST_CHANNEL,
+                url: 'https://example.test/timeshift/u/p/60/2026-12-26:12-00/7.ts',
+            };
+            const OPENED = { ok: true, token: 'tok', url: RELAY };
+            const START = 40;
+
+            async function replays(
+                answer: object | null = OPENED,
+                sound: Parameters<typeof moves>[2] = {}
+            ) {
+                const test = await opens(answer, sound, () => {
+                    const played = playLive(REPLAY, false);
+                    const { componentRef } = played.fixture;
+                    componentRef.setInput('startTime', () => START);
+                    componentRef.setInput('timelineSegments', [
+                        { startSeconds: 0, endSeconds: 3_600, title: null },
+                    ]);
+                    return played;
+                });
+                const ended = jest.fn();
+                test.component.playbackEnded.subscribe(ended);
+                const source = () => test.video.querySelector('source');
+                return { ...test, ended, source };
+            }
+
+            it.each([
+                ['read by its relay', { durationSeconds: 3_500 }, 3_500],
+                ['its programme says', {}, 3_600],
+            ])(
+                'goes to the films’ relay once its connection is over, with the length %s; the next time, at once',
+                async (_whose, length, durationSeconds) => {
+                    const test = await replays({ ...OPENED, ...length });
+                    const { component, engine, issues, relay, video } = test;
+                    const { mock } = relay.openAudioRelay;
+                    expect(mock.calls).toEqual([
+                        [
+                            expect.objectContaining({
+                                url: REPLAY.url,
+                                startSeconds: START,
+                            }),
+                        ],
+                    ]);
+                    expect(mock.calls[0][0]).not.toHaveProperty('live');
+                    expect(
+                        engine.destroy.mock.invocationCallOrder[0]
+                    ).toBeLessThan(mock.invocationCallOrder[0]);
+                    const heard = `${RELAY}?start=${START}&near=1`;
+                    expect(test.source()?.getAttribute('src')).toBe(heard);
+
+                    // Without a length of its own, ffmpeg starts nowhere else:
+                    // no jump, and the end of what it gives is the end.
+                    const jumps = 'durationSeconds' in length;
+                    const state = test.adapter.state();
+                    expect(state).toMatchObject({
+                        canSeek: true,
+                        durationSeconds,
+                    });
+                    expect(!state.jumpsBlocked).toBe(jumps);
+                    video.currentTime = 1_800;
+                    video.dispatchEvent(new Event('ended'));
+                    expect(test.ended).toHaveBeenCalledTimes(jumps ? 0 : 1);
+                    expect(issues).toHaveLength(jumps ? 1 : 0);
+
+                    component.playChannel(REPLAY);
+                    await settle();
+                    expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+                    expect(mock.calls).toHaveLength(2);
+                    expect(test.source()?.getAttribute('src')).toBe(heard);
+                    expect(addresses()).toEqual([REPLAY.url]);
+                }
+            );
+
+            it.each([
+                ['refused', { ok: false, reason: 'unavailable' }],
+                ['broken before its picture', OPENED],
+            ])(
+                'plays as before, mute, when its relay is %s, and is not sent there again',
+                async (_how, answer) => {
+                    const { issues, relay, source, video } =
+                        await replays(answer);
+                    video.currentTime = 0;
+                    source()?.dispatchEvent(new Event('error'));
+                    await settle();
+                    await moves(video, last());
+                    expect(addresses()).toEqual([REPLAY.url, REPLAY.url]);
+                    expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
+                    expect(issues).toEqual([]);
+                }
+            );
+
+            it('is said to be cut when its relay breaks further on: mpegts.js would start it again', async () => {
+                const { issues, video } = await replays();
+                video.currentTime = 600;
+                video.dispatchEvent(new Event('error'));
+                await settle();
+                expect(issues).toContainEqual(
+                    expect.objectContaining({ code: 'network-error' })
+                );
+                expect(addresses()).toEqual([REPLAY.url]);
+            });
+
+            it.each([
+                ['has a sound that plays', OPENED, { codec: 'mp4a.40.2' }],
+                ['is read by a browser, without a relay', null, {}],
+            ])('stays as it is when it %s', async (_why, answer, sound) => {
+                const { engine, issues, source } = await replays(answer, {
+                    seconds: 4,
+                    ...sound,
+                    sound: answer ? 512 : 0,
+                });
+                expect(engine.destroy).not.toHaveBeenCalled();
+                expect(source()).toBeNull();
+                expect(addresses()).toEqual([REPLAY.url]);
+                expect(issues).toEqual([]);
+            });
         });
     });
 
