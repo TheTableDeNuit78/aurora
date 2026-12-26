@@ -59,17 +59,3 @@ export function sheetTargetOfLink(
 export const PORTAL_SHEET_PREFETCH = new InjectionToken<PortalSheetPrefetch>(
     'PORTAL_SHEET_PREFETCH'
 );
-
-/**
- * 5-VITRINE-PLACE-DEMANDEE-AVANT-LE-CLIC-F5: asks how many places a playlist's
- * account uses, ahead of a click that starts one of its titles as its sheet
- * opens (« Lire » on a showcase): before a start, « Compte plein » waits for
- * that answer, and the sheet asks it too late. As for the sheet, it never
- * throws nor shows anything: the start asks for itself when nothing came.
- */
-export type AskPlaceAhead = (playlistId: string) => void;
-
-/** Provided by the app, its code loaded at the first use; inject it optionally. */
-export const PORTAL_PLACE_AHEAD = new InjectionToken<AskPlaceAhead>(
-    'PORTAL_PLACE_AHEAD'
-);

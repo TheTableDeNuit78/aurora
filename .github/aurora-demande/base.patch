@@ -1,0 +1,51 @@
+diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
+index 7a332e26d..668cd03bf 100644
+--- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
+@@ -1059,10 +1059,7 @@ describe('PcLibraryTabComponent, « Mes fichiers »', () => {
+             expect(titles()).toHaveLength(3);
+             expect(badge).not.toHaveBeenCalled();
+         } finally {
+-            // jsdom has none: left there undefined, the next test's cards
+-            // would find it and call it.
+-            if (matchMedia) window.matchMedia = matchMedia;
+-            else delete (window as { matchMedia?: unknown }).matchMedia;
++            window.matchMedia = matchMedia;
+         }
+     });
+ });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
+index adf510353..7d018087c 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts
+@@ -239,11 +239,8 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
+         return home.componentInstance.row;
+     }
+ 
+-    // Its code did not come: asked again with the PC's films. Once it came it
+-    // is kept, for every test after it: seen here, before them all, whatever
+-    // their order (the night's is drawn at random).
+-    beforeAll(async () => {
+-        jest.useFakeTimers();
++    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
++        // Its code did not come: asked again with the PC's films.
+         mockPcGone = true;
+         const row = cards();
+         await jest.advanceTimersByTimeAsync(14_999);
+@@ -252,16 +249,6 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
+         await jest.advanceTimersByTimeAsync(1);
+         expect(load).toHaveBeenCalledTimes(1);
+         expect(row()).toEqual([]);
+-        home.destroy();
+-        TestBed.resetTestingModule();
+-        jest.useRealTimers();
+-    });
+-
+-    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
+-        const row = cards();
+-        await jest.advanceTimersByTimeAsync(0);
+-        expect(load).toHaveBeenCalledTimes(1);
+-        expect(row()).toEqual([]);
+ 
+         /** Its date, read each time the disk is sorted. */
+         const sorted = jest.fn(() => 10);

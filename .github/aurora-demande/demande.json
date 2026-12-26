@@ -1,0 +1,37 @@
+{
+ "source": "2eb021ef489aa64f3cee7789d4b62b6fe5e518d9",
+ "lots": [
+  "commit",
+  "dashboard-pc-film-cards.spec.ts",
+  "pc-library-tab.component.spec.ts",
+  "trois-e2e.json"
+ ],
+ "base": "1b1d21a474c8aeb2123741229c7eca5b9123c53f",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts",
+   "sorte": "web"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/catalog-sorting.e2e.ts",
+   "sorte": "electron"
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
+   "sorte": "electron"
+  }
+ ],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pc-film-cards.spec.ts"
+  ]
+ }
+}

@@ -22,7 +22,7 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { SeasonContainerComponent } from '@iptvnator/ui/components';
-import { FilmAhead, PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
+import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import { SerialDetailsComponent } from './serial-details.component';
 import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
@@ -190,11 +190,6 @@ export async function configureSerialDetailsTestBed(
             ...extraProviders,
             provideAccountFullHeld(),
             provideSheetCountriesNotRead(),
-            // No film is asked ahead: jsdom loads none.
-            {
-                provide: FilmAhead,
-                useValue: { prepare: jest.fn(), ask: jest.fn() },
-            },
             {
                 provide: ActivatedRoute,
                 useValue: {

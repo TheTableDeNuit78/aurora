@@ -158,42 +158,12 @@ function toPanelItem<TEpisode extends FullscreenPanelEpisodeLike>(
             seriesProviderName,
         }),
         seasonKey,
-        overview: readOverview(episode),
+        overview: info?.plot?.trim() ?? '',
         durationLabel: formatEpisodeDuration(
             info?.duration_secs,
             info?.duration
         ),
     };
-}
-
-/**
- * The playing episode's summary, as its row says it, without building a row:
- * the player's title needs that one text the moment the episode starts.
- */
-export function playingEpisodeOverview(
-    episodesBySeason:
-        | Record<string, readonly FullscreenPanelEpisodeLike[]>
-        | null
-        | undefined,
-    playingEpisodeId: number | null
-): string {
-    if (!episodesBySeason || playingEpisodeId === null) {
-        return '';
-    }
-    // A loop, not `flatMap`: the web app compiles against es2018.
-    for (const seasonKey of sortSeasonKeys(Object.keys(episodesBySeason))) {
-        const playing = episodesBySeason[seasonKey]?.find(
-            (episode) => Number(episode.id) === playingEpisodeId
-        );
-        if (playing) {
-            return readOverview(playing);
-        }
-    }
-    return '';
-}
-
-function readOverview(episode: FullscreenPanelEpisodeLike): string {
-    return readInfo(episode)?.plot?.trim() ?? '';
 }
 
 function readInfo(episode: FullscreenPanelEpisodeLike) {

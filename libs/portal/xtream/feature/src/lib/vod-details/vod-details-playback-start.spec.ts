@@ -8,7 +8,6 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import type { PlayerContentInfo } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import type { VodResetTarget } from './vod-details-reset-target';
@@ -31,8 +30,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
     const closeSession = jest.fn().mockResolvedValue(undefined);
     /** « Compte plein »: `true` — this app reads from the account, no question. */
     const beforeStart = jest.fn();
-    /** The film asked before its player is drawn (`FilmAhead`). */
-    const askFilm = jest.fn();
     const activeSource = signal<PlayerContentInfo | null>(null);
     const currentPlaylist = signal({ id: ROUTE_PLAYLIST });
     const routeVodId = signal(ROUTE_VOD_ID);
@@ -62,16 +59,11 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
         addRecentItem.mockClear();
         closeSession.mockReset().mockResolvedValue(undefined);
         beforeStart.mockReset().mockReturnValue(true);
-        askFilm.mockReset();
 
         TestBed.configureTestingModule({
             providers: [
                 VodDetailsPlaybackService,
                 { provide: AccountFullCheckService, useValue: { beforeStart } },
-                {
-                    provide: FilmAhead,
-                    useValue: { prepare: jest.fn(), ask: askFilm },
-                },
                 {
                     provide: XtreamStore,
                     useValue: {
@@ -157,10 +149,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
     it('plays only the newest of two starts « Compte plein » held', async () => {
         const answerFirst = heldByAccountFull();
         const answerSecond = heldByAccountFull();
-        const drawnThen: unknown[] = [];
-        askFilm.mockImplementation(() =>
-            drawnThen.push(service.inlinePlayback())
-        );
         const first = service.startResolvedPlayback({
             streamUrl: 'https://example.com/one.mkv',
             title: 'Example Movie',
@@ -181,10 +169,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
             'https://example.com/two.mkv'
         );
         expect(service.playbackStartPending()).toBe(false);
-        // 5-ACCUEIL-LIRE-UN-FILM-DE-LA-VITRINE-129MS-F4: its film alone is
-        // asked for, once, before the player that takes it is drawn.
-        expect(drawnThen).toEqual([null]);
-        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
     });
 
     it('drops a start whose owner moved on while « Compte plein » asked', async () => {
@@ -232,8 +216,6 @@ describe('VodDetailsPlaybackService — the start handoff', () => {
 
         await expect(playing).resolves.toBe(false);
         expect(service.inlinePlayback()).toBeNull();
-        // Nor is its film asked for, before the answer or after.
-        expect(askFilm).not.toHaveBeenCalled();
         // Never a view either: its « playing » finds nothing to record.
         TestBed.inject(PlaybackHistoryGate).confirm({
             streamUrls: [ROUTE_STREAM],
