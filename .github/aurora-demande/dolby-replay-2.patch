@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 1a440eb54..cb004ce77 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -193,7 +193,7 @@ export class HtmlVideoMpegTs {
+     private watchSound(engine: mpegts.Player, url: string): void {
+         const { liveSound, relayFile } = this.config;
+         const live = this.config.isLive();
+-        if (live ? liveSound?.address || !this.canRelay() : !relayFile) return;
++        if (live ? liveSound?.address || !this.canRelay() : !live) return;
+         const told: ToldSound = {};
+         engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
+             told.info = info;

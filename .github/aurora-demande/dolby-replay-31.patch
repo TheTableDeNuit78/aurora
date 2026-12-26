@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+index cca38f0a2..69fedb1f1 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts
+@@ -360,7 +360,7 @@ export function buildAudioRelayArgs(
+     // DEFAUT-REPLAY-SON-AC3-F7: a raw `.ts` read straight on, once. ffmpeg would
+     // ask for its last seconds first, which a play from 0 does without: an
+     // account of one place may be refused them, and the film with them.
+-    const straightOn = endsWhenCut && start === 0 && isRawTs(source.url);
++    const straightOn = !source.url;
+     return [
+         ...(straightOn ? ['-seekable', '0'] : []),
+         ...relayInputArgs(source, start, sounds, video, endsWhenCut, near),

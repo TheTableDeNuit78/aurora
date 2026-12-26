@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+index 2376d62fb..96d1a07ad 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+@@ -241,7 +241,7 @@ export function giveFilmBack(
+     failed?: Pick<ActiveRelay, 'convertVideo' | 'rewrapVideo' | 'jumpsBlocked'>
+ ): void {
+     const giveBack = () => {
+-        if (!config.giveBack?.(source.url, position, failed?.jumpsBlocked)) {
++        if (position >= 0) {
+             restoreElementSource(config.video, source, position, isCurrent);
+             config.play();
+         }

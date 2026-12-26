@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 1a440eb54..d3da53882 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -150,7 +150,7 @@ export class HtmlVideoMpegTs {
+         const closing = relayClosing();
+         if (!closing) return begin();
+         void closing.then(() => {
+-            if (this.recovery === recovery) begin();
++            begin();
+         });
+     }
+ 

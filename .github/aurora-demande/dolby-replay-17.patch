@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+index 5e7a8c8f9..6aa39fcff 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+@@ -113,7 +113,7 @@ export function openedRelay(
+             result.durationSeconds,
+             source.knownDurationSeconds
+         ),
+-        offsetSeconds: onlyFromZero ? 0 : place.start,
++        offsetSeconds: place.start,
+         near: !!emptied?.near && relayElement.canStartNear(video, bridge),
+         convertVideo: emptied?.convertVideo,
+         ...(rewrapVideo ? { rewrapVideo: true } : {}),

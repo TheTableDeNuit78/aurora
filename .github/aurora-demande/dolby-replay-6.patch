@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index e6dacc4ab..0b2e9546e 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -395,7 +395,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** What played goes, its engine and its connection with it. */
+     private stopSource(): void {
+         this.videoSession?.newPlayback();
+-        this.fileSound.reset();
+         this.getAudioRelay().reset();
+         this.clearControlsSource();
+         this.mpegTs.stop();

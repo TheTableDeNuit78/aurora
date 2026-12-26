@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts
+index c1af6ab13..507c54f4a 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts
+@@ -263,7 +263,6 @@ export class RelaySources {
+                 return;
+             }
+             if (road.opened) {
+-                road.refused = true;
+                 road.lost();
+             }
+             response.writeHead(502).end();

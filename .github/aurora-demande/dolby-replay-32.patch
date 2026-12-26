@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
+index 90ef315ef..3050e429b 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
+@@ -188,7 +188,7 @@ export class RelayFilmMemory {
+     ): void {
+         if (!this.films) return;
+         // Its length was refused this time only: listed again, it may be read.
+-        if (isRawTs(url) && inspection.durationSeconds === null) return;
++        if (url === '') return;
+         const timer = setTimeout(() => this.keep(token), RELAY_FILM_KEEP_MS);
+         timer.unref?.();
+         this.open.set(token, { url, inspection, timer, bytes: 0 });

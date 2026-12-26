@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index e6dacc4ab..fe8382b70 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -184,7 +184,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
+         liveSound: liveSoundOf(() => this.channel),
+         playTs: (sound) => this.playTs()?.(sound),
+-        relayFile: (url) => this.fileSound.relay(url),
+     };
+     /** hls.js, back after a fatal error (H26-5-1). */
+     private readonly hls = new HtmlVideoHls(

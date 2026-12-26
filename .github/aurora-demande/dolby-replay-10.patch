@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+index 5e7a8c8f9..2bee75c80 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+@@ -103,7 +103,7 @@ export function openedRelay(
+     const { emptied, rewrapVideo, track } = how;
+     const place = emptied ?? relayElement.elementPlace(video);
+     // Asked at another second, its provider sends the first byte all the same.
+-    const onlyFromZero = source.rawTs && !result.durationSeconds;
++    const onlyFromZero = source.rawTs;
+     return {
+         token: result.token,
+         url: result.url,

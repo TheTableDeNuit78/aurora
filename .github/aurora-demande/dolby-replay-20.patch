@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 1a440eb54..724ebbb0a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -147,7 +147,7 @@ export class HtmlVideoMpegTs {
+         // What played before by a relay is over first: the account may have
+         // one place. Another source chosen since: this one never starts.
+         const { recovery } = this;
+-        const closing = relayClosing();
++        const closing = null as ReturnType<typeof relayClosing>;
+         if (!closing) return begin();
+         void closing.then(() => {
+             if (this.recovery === recovery) begin();

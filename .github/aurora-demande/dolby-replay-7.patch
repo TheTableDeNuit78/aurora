@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts
+index ebaefe46e..9bfb3d7f4 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts
+@@ -54,6 +54,7 @@ export class FileSound {
+     ) {
+         this.relayConfig = {
+             bridge: filmRelayBridge,
++            getStartTime: () => 0,
+             ...engines.reach,
+             giveBack: (...back) => this.giveBack(...back),
+         };

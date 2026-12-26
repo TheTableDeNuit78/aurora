@@ -102,6 +102,8 @@ export function openedRelay(
 ): ActiveRelay {
     const { emptied, rewrapVideo, track } = how;
     const place = emptied ?? relayElement.elementPlace(video);
+    // Asked at another second, its provider sends the first byte all the same.
+    const onlyFromZero = source.rawTs && !result.durationSeconds;
     return {
         token: result.token,
         url: result.url,
@@ -111,10 +113,11 @@ export function openedRelay(
             result.durationSeconds,
             source.knownDurationSeconds
         ),
-        offsetSeconds: place.start,
+        offsetSeconds: onlyFromZero ? 0 : place.start,
         near: !!emptied?.near && relayElement.canStartNear(video, bridge),
         convertVideo: emptied?.convertVideo,
         ...(rewrapVideo ? { rewrapVideo: true } : {}),
+        ...(onlyFromZero ? { jumpsBlocked: true as const } : {}),
         // C416 A: the sound chosen on the phone, alone; C423 B: else the
         // one wanted for the film, from its first frame.
         ...(track > 0 ? { audioTrack: track } : {}),

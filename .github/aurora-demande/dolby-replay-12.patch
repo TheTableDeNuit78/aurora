@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+index 2376d62fb..453e8e714 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+@@ -93,7 +93,7 @@ export function relayTimeline(
+               ...(active.resumedSeconds === undefined
+                   ? {}
+                   : { resumedSeconds: active.resumedSeconds }),
+-              ...(active.jumpsBlocked ? { jumpsBlocked: true } : {}),
++              
+           }
+         : null;
+ }

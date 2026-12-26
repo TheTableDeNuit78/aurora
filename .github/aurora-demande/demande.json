@@ -1,338 +1,328 @@
 {
- "source": "0ea818acd9bda08d5f0fd585e1bca8dbad067817",
+ "source": "0a0fbd1d853a471b24019dd70dbf5760bf02baf9",
  "lots": [
   "commit",
-  "fausses-github.cjs",
-  "web-player-view.component.recovery.spec.ts",
-  "web-player-view.component.external-recovery.spec.ts",
-  "html-video-player.component.mpegts-recovery.spec.ts",
-  "html-video-player.component.shared-controls.sources.spec.ts",
+  "fausses-replay.cjs",
+  "audio-relay.server.spec.ts",
+  "audio-relay-args.spec.ts",
+  "audio-relay-track-listing.spec.ts",
+  "html-video-audio-relay.spec.ts",
+  "html-video-audio-relay-cut.spec.ts",
+  "web-video-controls.adapter.commands.spec.ts",
   "html-video-player.component.spec.ts",
-  "ecran.json"
+  "html-video-player.component.shared-controls.sources.spec.ts"
  ],
- "base": "bf08377ff4c5b6a15817048cac093deb65c6ba43",
+ "base": "0ea818acd9bda08d5f0fd585e1bca8dbad067817",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "liste-d-avant",
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "L'APP D'AVANT : par sa liste, la chaîne joue sans son",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-    "de": 116,
-    "a": 117
-   }
-  },
-  {
-   "id": "latm-pas-vu",
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LE LATM PAS VU : la chaîne reste muette par sa liste",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-    "de": 125,
-    "a": 126
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.external-recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
   ],
   "fausses": [
    {
-    "id": "dolby-liste-1",
+    "id": "dolby-replay-1",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "E-AC-3",
-    "dit": "une chaîne noire pas vue"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "l'app d'avant : une émission muette n'est pas envoyée"
    },
    {
-    "id": "dolby-liste-2",
+    "id": "dolby-replay-2",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "AAC next to AC-3",
-    "dit": "une piste AAC à côté oubliée"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "jamais regardée : ce n’est pas une chaîne"
    },
    {
-    "id": "dolby-liste-3",
+    "id": "dolby-replay-3",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "never says mute of a table longer than its packet",
-    "dit": "une table coupée crue entière"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "envoyée au relais des chaînes"
    },
    {
-    "id": "dolby-liste-4",
+    "id": "dolby-replay-4",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "is found past other packets",
-    "dit": "le champ d’adaptation pas sauté"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "deux connexions à la fois"
    },
    {
-    "id": "dolby-liste-5",
+    "id": "dolby-replay-5",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "is found past other packets",
-    "dit": "la fin d’une table prise pour son début"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "la 2e fois, encore mpegts.js d’abord"
    },
    {
-    "id": "dolby-liste-6",
+    "id": "dolby-replay-6",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "is found past other packets",
-    "dit": "un décalage en tête pas vu"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "une autre lecture, jamais renvoyée"
    },
    {
-    "id": "dolby-liste-7",
+    "id": "dolby-replay-7",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "a DVB E-AC-3",
-    "dit": "la piste privée jamais lue : l’E-AC-3 des chaînes françaises"
+    "tombe": "films’ relay once its connection is over",
+    "dit": "reprise à zéro, pas à sa seconde"
    },
    {
-    "id": "dolby-liste-8",
+    "id": "dolby-replay-8",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "LATM",
-    "dit": "le LATM pas vu"
+    "tombe": "with the length its programme says",
+    "dit": "sa longueur jamais lue dans l’émission"
    },
    {
-    "id": "dolby-liste-9",
+    "id": "dolby-replay-9",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "LATM after a DVB E-AC-3",
-    "dit": "le LATM envoyé au relais"
+    "tombe": "with the length its programme says",
+    "dit": "des sauts permis sans longueur : retour à zéro"
    },
    {
-    "id": "dolby-liste-10",
+    "id": "dolby-replay-10",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "LATM after AC-3, which mpegts.js takes",
-    "dit": "l’AC-3 que mpegts.js prend avant le LATM, oubliée"
+    "tombe": "with the length read by its relay",
+    "dit": "des sauts bloqués alors que ffmpeg a lu la longueur"
    },
    {
-    "id": "dolby-liste-11",
+    "id": "dolby-replay-11",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "leaves a sound listed apart alone",
-    "dit": "un son à part pris pour la chaîne"
+    "tombe": "with the length its programme says",
+    "dit": "la barre pas prévenue des sauts bloqués"
    },
    {
-    "id": "dolby-liste-12",
+    "id": "dolby-replay-12",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "tells of its first bytes before hls.js has them, once",
-    "dit": "lue après hls.js, qui a déjà pris les octets"
+    "tombe": "with the length its programme says",
+    "dit": "le blocage pas dit au lecteur"
    },
    {
-    "id": "dolby-liste-13",
+    "id": "dolby-replay-13",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "tells of its first bytes before hls.js has them, once",
-    "dit": "dite à chaque morceau"
+    "tombe": "with the length its programme says",
+    "dit": "sa fin prise pour une coupure"
    },
    {
-    "id": "dolby-liste-14",
+    "id": "dolby-replay-14",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "reads a piece that comes whole",
-    "dit": "un morceau venu entier jamais lu"
+    "tombe": "plays as before, mute, when its relay is",
+    "dit": "relais refusé : rendue à la balise, qui ne la lit pas"
    },
    {
-    "id": "dolby-liste-15",
+    "id": "dolby-replay-15",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "never of a channel he left, nor of a film",
-    "dit": "une chaîne quittée change celle qui joue"
+    "tombe": "plays as before, mute, when its relay is",
+    "dit": "relais refusé : renvoyée au relais sans fin"
    },
    {
-    "id": "dolby-liste-16",
+    "id": "dolby-replay-16",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "E-AC-3 asks for its TS",
-    "dit": "noire sans relais : laissée noire"
+    "tombe": "is said to be cut when its relay breaks further on",
+    "dit": "relais cassé plus loin : repart du début, sans un mot"
    },
    {
-    "id": "dolby-liste-17",
+    "id": "dolby-replay-17",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "a European E-AC-3 asks for its TS",
-    "dit": "muette sans relais : envoyée pour rien"
+    "tombe": "with the length its programme says",
+    "dit": "le début joué, la barre à la seconde demandée"
    },
    {
-    "id": "dolby-liste-18",
+    "id": "dolby-replay-18",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "LATM asks for its TS",
-    "dit": "sans relais, le LATM laissé muet"
+    "tombe": "breaks further on (from 0",
+    "dit": "coupée avant la seconde demandée : prise pour « rien au départ »"
    },
    {
-    "id": "dolby-liste-19",
+    "id": "dolby-replay-19",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "asks for its TS",
-    "dit": "le lecteur ne dit rien à sa vue"
+    "tombe": "stays as it is when it is read by a browser",
+    "dit": "au navigateur, sans relais : arrêtée pour rien"
    },
    {
-    "id": "dolby-liste-20",
+    "id": "dolby-replay-20",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "goes to its TS though its picture plays",
-    "dit": "refusé dès que la chaîne a joué : muette, comme avant"
+    "tombe": "goes on from its relay once its connection is over; cut",
+    "dit": "l'app d'avant : la suivante demandée avant que le relais soit fini"
    },
    {
-    "id": "dolby-liste-21",
+    "id": "dolby-replay-21",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "goes to its TS though its picture plays",
-    "dit": "le relais pas prévenu"
+    "tombe": "left, its relay is waited for a moment at most",
+    "dit": "un relais qui ne répond pas : attendu sans fin"
    },
    {
-    "id": "dolby-liste-22",
+    "id": "dolby-replay-22",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
     ],
-    "tombe": "keeps the relay out of a TS that plays a sound",
-    "dit": "le relais prévenu pour rien"
+    "tombe": "left, its relay is waited for a moment at most",
+    "dit": "une source quittée pendant l’attente part quand même"
    },
    {
-    "id": "dolby-liste-23",
+    "id": "dolby-replay-23",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
     ],
-    "tombe": "shows the failure of a TS that has a black list",
-    "dit": "une liste noire reprise"
+    "tombe": "closing a channel is answered once",
+    "dit": "le programme répond sans attendre la fin de ffmpeg"
    },
    {
-    "id": "dolby-liste-24",
+    "id": "dolby-replay-24",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
     ],
-    "tombe": "goes to its TS though its picture plays",
-    "dit": "le .ts en panne redemandé la fois suivante"
+    "tombe": "closing a channel is answered once",
+    "dit": "le ffmpeg d’une chaîne pas suivi"
    },
    {
-    "id": "dolby-liste-25",
+    "id": "dolby-replay-25",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
     ],
-    "tombe": "goes to its TS though its picture plays",
-    "dit": "pas de retour à la liste : la panne à la place de l’image"
+    "tombe": "closing a film is answered once",
+    "dit": "le ffmpeg d’un film pas suivi"
    },
    {
-    "id": "dolby-liste-26",
+    "id": "dolby-replay-26",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "goes to its TS though its picture plays",
-    "dit": "la lecture d’avant comptée au .ts"
+    "tombe": "reads a raw .ts on an account of one place",
+    "dit": "un .ts lu sans passer par notre serveur : deux lectures à la fois"
    },
    {
-    "id": "dolby-liste-27",
+    "id": "dolby-replay-27",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "is not opened again: its TS comes first",
-    "dit": "la 2e fois, encore par la liste"
+    "tombe": "is for a film in one file",
+    "dit": "l’émission de timeshift.php, sans passer par notre serveur"
    },
    {
-    "id": "dolby-liste-28",
+    "id": "dolby-replay-28",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "is not opened again: its TS comes first",
-    "dit": "la 2e fois, pas de retour à la liste"
+    "tombe": "is for a film in one file",
+    "dit": "une liste prise pour un .ts"
    },
    {
-    "id": "dolby-liste-29",
+    "id": "dolby-replay-29",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "has its TS again when another version was played meanwhile",
-    "dit": "une autre version, puis la première : son .ts perdu"
+    "tombe": "reads a raw .ts on an account of one place",
+    "dit": "une longueur inventée, crue"
    },
    {
-    "id": "dolby-liste-30",
+    "id": "dolby-replay-30",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "ignores playing and failure from the old channel before the new render",
-    "dit": "l’ancienne chaîne envoie la nouvelle au .ts"
+    "tombe": "reads a raw .ts on an account of one place",
+    "dit": "la place refusée jamais dite"
    },
    {
-    "id": "dolby-liste-31",
+    "id": "dolby-replay-31",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "a list without its sound, refused by hls.js next",
-    "dit": "l’erreur tardive de hls.js annonce un échec"
+    "tombe": "reads a raw .ts on an account of one place",
+    "dit": "depuis 0, sa fin demandée quand même"
    },
    {
-    "id": "dolby-liste-32",
+    "id": "dolby-replay-32",
     "specs": [
-     "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "a list without its sound, refused by hls.js next",
-    "dit": "la vue pas branchée au lecteur"
+    "tombe": "reads a raw .ts on an account of one place",
+    "dit": "une liste sans longueur gardée sur le disque"
+   },
+   {
+    "id": "dolby-replay-33",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
+    ],
+    "tombe": "closes on request, and closes everything",
+    "dit": "la page jamais prévenue"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec-fixtures.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-listing.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
    "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
-   "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts"
   ]
  }
 }

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+index 54b791960..5e21b8be1 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts
+@@ -64,7 +64,7 @@ export function serveRelayLive(
+         buildAudioRelayLiveArgs(session.source)
+     );
+     session.process = child;
+-    session.over = processOver(child);
++    void processOver(child);
+     // Read, or a full pipe would stop ffmpeg; never told: it names the
+     // channel's address, and the account's password is in it.
+     child.stderr?.resume();

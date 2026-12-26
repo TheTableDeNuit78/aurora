@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts
+index ebaefe46e..b73505600 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts
+@@ -87,7 +87,7 @@ export class FileSound {
+         relay.watch({
+             ...filmForRelay(url, undefined, player.channel, player),
+             knownDurationSeconds:
+-                segmentsEnd(player.timelineSegments()) ||
++                
+                 player.knownDurationSeconds(),
+             rawTs: true,
+         });
