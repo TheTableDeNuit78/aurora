@@ -1,0 +1,140 @@
+diff --git a/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts b/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
+index 22d770b69..a964d64c8 100644
+--- a/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts
+@@ -449,40 +449,6 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
+             });
+             await expect.poll(slipped).toBeLessThan(1);
+         }
+-
+-        // Opened with no network, the banner is there while the intro still
+-        // shrinks the app (`startup-intro.ts`): counted at that size, it left
+-        // the categories column over the platforms for good.
+-        const appRoot = page.locator('app-root');
+-        await appRoot.evaluate((el) => {
+-            el.style.transform = 'scale(0.16)';
+-        });
+-        await page.context().setOffline(true);
+-        const counted = () =>
+-            page
+-                .locator('app-workspace-shell-context-sidebar')
+-                .evaluate(
+-                    (el) =>
+-                        Number.parseFloat(
+-                            getComputedStyle(el).getPropertyValue(
+-                                '--catalog-notice-height'
+-                            )
+-                        ) || 0
+-                );
+-        await expect.poll(counted).toBeGreaterThan(0);
+-        await appRoot.evaluate((el) => {
+-            el.style.transform = '';
+-        });
+-        const banner = page.locator('app-workspace-shell-offline-banner');
+-        await expect
+-            .poll(
+-                async () =>
+-                    Math.abs(
+-                        (await counted()) - (await banner.boundingBox())!.height
+-                    ),
+-                { message: 'the banner counted whole by the column, in px' }
+-            )
+-            .toBeLessThan(1);
+     } finally {
+         await closeElectronApp(app);
+         server.closeAllConnections();
+diff --git a/libs/portal/shared/util/src/lib/catalog-showcase.ts b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+index 886c59f9b..331d02ae9 100644
+--- a/libs/portal/shared/util/src/lib/catalog-showcase.ts
++++ b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+@@ -306,14 +306,13 @@ export class CatalogShowcaseLayoutService {
+                 `${untracked(this.noticeHeight)}px`
+             );
+         };
+-        // Its laid-out size, to the tenth. `offsetHeight` rounds: the column
+-        // would miss the band's foot. Its rect shrinks with the app while the
+-        // intro plays, and nothing says it again once the app is whole: with
+-        // no network from the start, the column stayed over the platforms.
+-        const observer = new ResizeObserver(([entry]) =>
+-            keep((bands) => bands.set(owner, entry.borderBoxSize[0].blockSize))
++        // Not `offsetHeight`, which rounds: the column would miss the band's foot.
++        const observer = new ResizeObserver(() =>
++            keep((bands) =>
++                bands.set(owner, band.getBoundingClientRect().height)
++            )
+         );
+-        observer.observe(band, { box: 'border-box' });
++        observer.observe(band);
+         return () => {
+             observer.disconnect();
+             keep((bands) => bands.delete(owner));
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
+index 02b871c86..6471af16b 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts
+@@ -131,11 +131,9 @@ describe('Xtream cached catalog status strip', () => {
+         const layout = TestBed.inject(CatalogShowcaseLayoutService);
+         // jsdom has no ResizeObserver: one that reports when told to.
+         const original = globalThis.ResizeObserver;
+-        const measures = new Map<Element, (entries: object[]) => void>();
++        const measures = new Map<Element, () => void>();
+         globalThis.ResizeObserver = class {
+-            constructor(
+-                private readonly measured: (entries: object[]) => void
+-            ) {}
++            constructor(private readonly measured: () => void) {}
+             observe(target: Element) {
+                 measures.set(target, this.measured);
+             }
+@@ -155,9 +153,8 @@ describe('Xtream cached catalog status strip', () => {
+             // The column goes under it (the shell's own specs).
+             const band: HTMLElement =
+                 other.nativeElement.querySelector('[role="status"]');
+-            // The intro still shrinks the app: on screen it is a sixth of it.
+-            band.getBoundingClientRect = () => ({ height: 7.8 }) as DOMRect;
+-            measures.get(band)?.([{ borderBoxSize: [{ blockSize: 48.7 }] }]);
++            band.getBoundingClientRect = () => ({ height: 48.7 }) as DOMRect;
++            measures.get(band)?.();
+             expect(layout.noticeHeight()).toBe(48.7);
+ 
+             other.destroy();
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+index 0123ea963..9b8d19960 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts
+@@ -1001,11 +1001,9 @@ describe('WorkspaceShellComponent', () => {
+     // the page, it was put back a frame after the next one had been drawn.
+     it("keeps the column's measured width from one catalogue page to the next, and under an outage, whose banner it goes under", async () => {
+         const original = globalThis.ResizeObserver;
+-        const measures = new Map<Element, (entries: object[]) => void>();
++        const measures = new Map<Element, () => void>();
+         globalThis.ResizeObserver = class {
+-            constructor(
+-                private readonly measured: (entries: object[]) => void
+-            ) {}
++            constructor(private readonly measured: () => void) {}
+             observe(target: Element) {
+                 measures.set(target, this.measured);
+             }
+@@ -1037,7 +1035,7 @@ describe('WorkspaceShellComponent', () => {
+ 
+             layout.active.set(true);
+             fixture.detectChanges();
+-            measures.get(column)?.([]);
++            measures.get(column)?.();
+             fixture.detectChanges();
+             expect(width()).toBe('312px');
+ 
+@@ -1056,10 +1054,11 @@ describe('WorkspaceShellComponent', () => {
+             const banner: HTMLElement = fixture.nativeElement.querySelector(
+                 'app-workspace-shell-offline-banner'
+             );
++            banner.getBoundingClientRect = () => ({ height: 40.6 }) as DOMRect;
+             networkOnline.set(false);
+             fixture.detectChanges();
+             expect(width()).toBe('312px');
+-            measures.get(banner)?.([{ borderBoxSize: [{ blockSize: 40.6 }] }]);
++            measures.get(banner)?.();
+             expect(under()).toBe('40.6px');
+             fixture.detectChanges();
+             expect(under()).toBe('40.6px');

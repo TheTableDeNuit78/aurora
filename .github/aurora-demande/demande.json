@@ -1,0 +1,45 @@
+{
+ "source": "4c953af8824142c4de89801f9c10f562242140fa",
+ "lots": [
+  "commit",
+  "xtream-cached-offline-notice.component.spec.ts",
+  "workspace-shell.component.spec.ts",
+  "colonne-bandeau-ecran.json"
+ ],
+ "base": "1c5afd9f7340adb9885a9558cd1df35bcc34c2e0",
+ "copie": null,
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "colonne-bandeau-retreci",
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "le bandeau compté à sa taille rétrécie par l'intro : la colonne reste sur les plateformes",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+    "de": 477,
+    "a": 486
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+  ],
+  "fausses": [],
+  "formes": [
+   "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "libs/portal/shared/util/src/lib/catalog-showcase.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-cached-offline-notice.component.spec.ts",
+   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.spec.ts"
+  ]
+ }
+}
