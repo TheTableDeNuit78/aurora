@@ -1,3 +1,58 @@
+diff --git a/apps/electron-backend-e2e/playwright.source-sync.config.ts b/apps/electron-backend-e2e/playwright.source-sync.config.ts
+index 31e0ed976..258b70d7d 100644
+--- a/apps/electron-backend-e2e/playwright.source-sync.config.ts
++++ b/apps/electron-backend-e2e/playwright.source-sync.config.ts
+@@ -33,16 +33,10 @@ export default defineConfig({
+         '**/favorites-offline-first-edit.e2e.ts',
+     ],
+     timeout: 180000,
+-    /* A click with no limit waited the 180 s out, then the closing of the
+-     * devices put its own « Test ended » over the error: the step that hangs
+-     * now stops first, and names itself. */
+-    use: { ...base.use, actionTimeout: 30000, navigationTimeout: 60000 },
+     webServer: [
+         ...mockServers,
+         {
+-            /* Without hot reload, as in apps/web-e2e: with it, a page asks for
+-             * 193 more modules, and three devices open their pages here. */
+-            command: `pnpm nx run web:serve:e2e --port=${process.env['SOURCE_SYNC_WEB_PORT']}`,
++            command: `pnpm nx run web:serve --port=${process.env['SOURCE_SYNC_WEB_PORT']}`,
+             url: frontendUrl,
+             reuseExistingServer: false,
+             cwd: workspaceRoot,
+diff --git a/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts b/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts
+index 6ada29068..7b7c11104 100644
+--- a/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts
++++ b/apps/web-e2e/src/aurora-reprise-page-cachee.e2e.ts
+@@ -88,24 +88,12 @@ test('la page passe cachée (une autre appli) : la place retenue du film s’éc
+     await video.evaluate((element) => (element as HTMLVideoElement).pause());
+     await page.clock.install();
+ 
+-    /**
+-     * Le film joue, à `seconds` : ce que la vidéo dit à l'app 4 fois par
+-     * seconde. Dit sans déplacer la vraie vidéo, en pause ici : une pause ou un
+-     * saut s'écrit aussitôt (DEFAUT-PLACE-PAUSE-PAS-ECRITE-F7), et la fin d'un
+-     * vrai saut se dirait encore une fois, en pause.
+-     */
++    /** Le lecteur à `seconds`, ce que la vidéo dit à l'app 4 fois par seconde. */
+     const lireA = (seconds: number) =>
+         video.evaluate((element, at) => {
+-            const dit = { currentTime: at, paused: false, seeking: false };
+-            for (const [nom, value] of Object.entries(dit))
+-                Object.defineProperty(element, nom, {
+-                    configurable: true,
+-                    writable: true,
+-                    value,
+-                });
+-            element.dispatchEvent(new Event('timeupdate'));
+-            for (const nom of Object.keys(dit))
+-                Reflect.deleteProperty(element, nom);
++            const media = element as HTMLVideoElement;
++            media.currentTime = at;
++            media.dispatchEvent(new Event('timeupdate'));
+         }, seconds);
+ 
+     // Plus de 15 s après la dernière écriture : celle-ci part tout de suite.
 diff --git a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts b/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
 index 7a332e26d..668cd03bf 100644
 --- a/libs/portal/downloads/feature/src/lib/pc-library/pc-library-tab.component.spec.ts
