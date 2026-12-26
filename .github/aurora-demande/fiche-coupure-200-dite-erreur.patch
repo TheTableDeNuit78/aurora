@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/xtream-renderer-error.ts b/apps/electron-backend/src/app/events/xtream-renderer-error.ts
+index 6533e49..f07e15b 100644
+--- a/apps/electron-backend/src/app/events/xtream-renderer-error.ts
++++ b/apps/electron-backend/src/app/events/xtream-renderer-error.ts
+@@ -82,7 +82,7 @@ export function toXtreamRendererError(
+         return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
+     }
+     const answered = error.response?.status;
+-    if (typeof answered === 'number' && answered >= 400) {
++    if (typeof answered === 'number') {
+         return readAs(errorResponse, () => providerHttpErrorMessage(answered));
+     }
+     // A status that is no error, and yet a failure: its body was cut.

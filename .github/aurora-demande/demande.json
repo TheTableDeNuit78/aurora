@@ -1,114 +1,56 @@
 {
- "source": "b8a5603889556e1e9a6dc71552905f5ba70d6ce1",
+ "source": "4dd4800d337c7d5bb0cca3ad83b28093d4fb1f55",
  "lots": [
   "commit",
-  "with-content.feature.retry-kept.spec.ts",
-  "with-content.feature.spec.ts",
-  "with-content.feature.connectivity-guard.spec.ts",
-  "with-content.feature.reload.spec.ts",
-  "with-content.feature.leaving.spec.ts",
-  "with-content.feature.warm-reads.spec.ts",
-  "with-content.feature.warm-status.spec.ts",
-  "with-content.import-lifecycle.spec.ts",
-  "xtream.store.spec.ts",
-  "pwa-catalog-follow.spec.ts",
-  "xtream-content-gate.component.spec.ts",
-  "fausses-catalogue.json",
-  "e2e-catalogue.json"
+  "xtream-renderer-error.spec.ts",
+  "xtream.events.spec.ts",
+  "detail-failure-cause.spec.ts",
+  "detail-failure-watch.spec.ts",
+  "request-failure-toast.spec.ts",
+  "fausses-coupure.json"
  ],
- "base": "29811beb46e69cd96b2beaf0313e448bfc44098c",
+ "base": "b8a5603889556e1e9a6dc71552905f5ba70d6ce1",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
-   "libs/portal/xtream/feature/src/lib/xtream-content-gate.component.spec.ts"
+   "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts",
+   "apps/electron-backend/src/app/events/xtream.events.spec.ts",
+   "apps/web/src/app/services/request-failure-toast.spec.ts",
+   "libs/portal/xtream/feature/src/lib/detail-failure-cause.spec.ts",
+   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
   ],
   "fausses": [
    {
-    "id": "catalogue-retour-une-fois",
+    "id": "fiche-coupure-avant-reponse",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts"
     ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "au retour du réseau, une seule demande, comme avant : ratée, « injoignable » reste jusqu’à un clic"
+    "tombe": "reads the host-unreachable message for a connection reset after it — its fields as before",
+    "dit": "coupée avant sa réponse : la page relit « [object Object] », la fiche ne redemande plus"
    },
    {
-    "id": "catalogue-retour-chargement-coupe",
+    "id": "fiche-coupure-en-route",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts"
     ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "le premier chargement, coupé par le retour, échoue après lui : personne ne redemande"
+    "tombe": "reads the host-unreachable message for a connection cut in the middle of its answer — its fields as before",
+    "dit": "coupée au milieu de la réponse : la fiche ne redemande plus"
    },
    {
-    "id": "catalogue-retour-sans-limite",
+    "id": "fiche-coupure-200-dite-erreur",
     "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
+     "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts"
     ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "un fournisseur qui tombe longtemps après le retour est redemandé quand même"
-   },
-   {
-    "id": "catalogue-retour-magasin-ferme",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "le compte fermé, la demande qui attendait part quand même"
-   },
-   {
-    "id": "catalogue-retour-sept-secondes",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "une box qui redémarre : sept secondes après le retour, plus rien ne redemande"
-   },
-   {
-    "id": "catalogue-retour-listes-sans-cesse",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "le fournisseur répond mais une liste échoue : elle se retélécharge toutes les 15 s"
-   },
-   {
-    "id": "catalogue-retour-deux-a-la-fois",
-    "specs": [
-     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
-    ],
-    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
-    "dit": "une réponse qui traîne : une 2e demande part par-dessus"
+    "tombe": "reads the host-unreachable message for a connection cut in the middle of its answer — its fields as before",
+    "dit": "comme avant : « a répondu par une erreur (200) »"
    }
   ],
   "formes": [
-   "libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
-   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts"
+   "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts",
+   "apps/electron-backend/src/app/events/xtream-renderer-error.ts",
+   "apps/electron-backend/src/app/events/xtream.events.spec.ts"
   ]
  }
 }

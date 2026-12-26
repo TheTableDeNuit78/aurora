@@ -1,161 +1,115 @@
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
-index 008e0712b..d4c2891f1 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
-@@ -1,6 +1,5 @@
- import { TestBed } from '@angular/core/testing';
- import { PortalStatusType } from '../../xtream-state';
--import { RETURN_COUNTS_FOR_MS } from './ask-catalog-after-return';
- import {
-     createContentTestProviders,
-     createContentTestStore,
-@@ -450,93 +449,6 @@ describe('withContent retry of a load that failed after some types', () => {
-             expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
-         });
- 
--        // DEFAUT-CATALOGUE-RETOUR-RESEAU-UNE-FOIS-F1: one ask, and that one
--        // lost, « injoignable » stayed until a click.
--        it('asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone', async () => {
--            jest.useFakeTimers();
--            const onLine = jest.spyOn(navigator, 'onLine', 'get');
--            let back = 0;
--            const askedAt: number[] = [];
--            const answer = (
--                status: PortalStatusType | Promise<PortalStatusType>
--            ) =>
--                checkPortalStatusMock.mockImplementation(() => {
--                    askedAt.push(Date.now() - back);
--                    return Promise.resolve(status);
--                });
--            const blink = () => {
--                onLine.mockReturnValue(false);
--                window.dispatchEvent(new Event('offline'));
--                onLine.mockReturnValue(true);
--                askedAt.length = 0;
--                back = Date.now();
--                online();
--            };
--            try {
--                // The first load is under way at the return: it fails after.
--                answer('unavailable');
--                blink();
--                await jest.advanceTimersByTimeAsync(500);
--                expect(askedAt).toEqual([]);
--                store.setContentInitBlockReason('unavailable');
--                TestBed.tick();
--                // A box that restarts: its Internet comes minutes later.
--                await jest.advanceTimersByTimeAsync(2 * RETURN_COUNTS_FOR_MS);
--                expect(askedAt).toEqual([
--                    1_500,
--                    3_500,
--                    ...Array.from({ length: 21 }, (_, k) => 7_500 + k * 15_000),
--                ]);
--                expect(store.contentInitBlockReason()).toBe('unavailable');
--
--                // One at a time, however slow the answer. It answers, and a
--                // list fails: three more downloads, not one every 15 s.
--                const slow = createDeferred<PortalStatusType>();
--                answer(slow.promise);
--                blink();
--                await jest.advanceTimersByTimeAsync(0);
--                store.setContentInitBlockReason('error');
--                TestBed.tick();
--                await jest.advanceTimersByTimeAsync(10_000);
--                expect(askedAt).toEqual([0]);
--                slow.resolve('active');
--                await jest.advanceTimersByTimeAsync(60_000);
--                expect(askedAt).toEqual([0, 11_000, 13_000, 17_000]);
--                expect(store.contentInitBlockReason()).toBe('error');
--
--                // Asked at the return, lost; the next one is answered.
--                answer('unavailable');
--                blink();
--                await jest.advanceTimersByTimeAsync(0);
--                expect(askedAt).toEqual([0]);
--                answer('active');
--                seriesFails = false;
--                await jest.advanceTimersByTimeAsync(RETURN_COUNTS_FOR_MS);
--                expect(askedAt).toEqual([0, 1_000]);
--                expect(store.contentInitBlockReason()).toBeNull();
--                expect(store.vodStreams()).toEqual(MOVIES);
--                expect(store.serialStreams()).toEqual(SERIES);
--
--                // Long after the return, it falls: that is not the network.
--                await jest.advanceTimersByTimeAsync(1);
--                answer('unavailable');
--                store.setContentInitBlockReason('unavailable');
--                TestBed.tick();
--                await jest.advanceTimersByTimeAsync(20_000);
--                expect(askedAt).toEqual([0, 1_000]);
--
--                // The store gone, the ask that waited goes with it.
--                blink();
--                await jest.advanceTimersByTimeAsync(0);
--                TestBed.resetTestingModule();
--                await jest.advanceTimersByTimeAsync(20_000);
--                expect(askedAt).toEqual([0]);
--            } finally {
--                onLine.mockRestore();
--                jest.useRealTimers();
--            }
--        });
--
-         it('asks nothing while nothing failed', async () => {
-             online();
-             await new Promise((resolve) => setTimeout(resolve, 0));
-diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-index 2b9de200a..f78e3afd7 100644
---- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-+++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
-@@ -1,4 +1,4 @@
--import { computed, inject } from '@angular/core';
-+import { computed, DestroyRef, inject } from '@angular/core';
- import {
-     patchState,
-     signalStoreFeature,
-@@ -21,6 +21,7 @@ import {
- } from '@iptvnator/shared/logging';
- import { createLogger } from '@iptvnator/portal/shared/util/logger';
- import {
-+    asksCatalogAgain,
-     DataService,
-     DatabaseService,
-     DbOperationEvent,
-@@ -52,7 +53,6 @@ import {
- } from '../../xtream-state';
- import { readChannelNamesAhead } from '../../streaming-platforms.util';
- import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
--import { askCatalogAfterReturn } from './ask-catalog-after-return';
- import { keepUnchangedRows } from './keep-unchanged-rows.util';
- import { readWithOneRetry } from './xtream-read-with-one-retry';
- 
-@@ -2452,10 +2452,27 @@ export function withContent() {
-             return methods;
-         }),
- 
--        // The network back, the lists still missing are asked again.
-+        /**
-+         * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the
-+         * network back (`online`, as the film sheet does:
-+         * detail-failure-watch.ts), a load that failed — or a provider out of
-+         * reach — asks again once by itself, wherever the user is: on Films
-+         * while only Séries failed, or away from the account. Lived in the
-+         * content gate, which saw it only from the section showing the error
-+         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1).
-+         */
-         withHooks((store) => ({
-             onInit() {
--                if (typeof window !== 'undefined') askCatalogAfterReturn(store);
-+                if (typeof window === 'undefined') return;
-+                const askAgain = (): void => {
-+                    void (asksCatalogAgain(store)
-+                        ? store.retryContentInitialization()
-+                        : store.recheckPortal());
-+                };
-+                window.addEventListener('online', askAgain);
-+                inject(DestroyRef).onDestroy(() =>
-+                    window.removeEventListener('online', askAgain)
-+                );
-             },
-         }))
+diff --git a/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts b/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts
+index 9f51dbd41..cd6702690 100644
+--- a/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts
++++ b/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts
+@@ -61,35 +61,9 @@ describe('toXtreamRendererError', () => {
+         }
      );
+ 
+-    // DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1: the sheet stopped asking for good.
+-    it.each([
+-        ['reset before the connection', failure('read', 'ECONNRESET'), false],
+-        ['reset after it', failure('socket hang up', 'ECONNRESET'), true],
+-        ['closed as it was written to', failure('write', 'EPIPE'), true],
+-        [
+-            'cut in the middle of its answer',
+-            failure('stream has been aborted', 'ERR_BAD_RESPONSE', {
+-                status: 200,
+-            }),
+-            true,
+-        ],
+-    ] as const)(
+-        'reads the host-unreachable message for a connection %s — its fields as before',
+-        (_label, error, connected) => {
+-            const rejection = toXtreamRendererError(error, connected);
+-
+-            expect(String(rejection)).toBe(HOST_UNREACHABLE_MESSAGE);
+-            expect(rejection).toEqual({
+-                type: 'ERROR',
+-                message: error.message,
+-                status: error.response?.status ?? 500,
+-            });
+-        }
+-    );
+-
+-    it('keeps the default toString for a code that is neither a timeout nor a cut', () => {
++    it('keeps the default toString for a code that is no timeout, after the connection', () => {
+         const rejection = toXtreamRendererError(
+-            failure('certificate has expired', 'CERT_HAS_EXPIRED'),
++            failure('socket hang up', 'ECONNRESET'),
+             true
+         );
+ 
+diff --git a/apps/electron-backend/src/app/events/xtream-renderer-error.ts b/apps/electron-backend/src/app/events/xtream-renderer-error.ts
+index 6533e49a0..9a9173b43 100644
+--- a/apps/electron-backend/src/app/events/xtream-renderer-error.ts
++++ b/apps/electron-backend/src/app/events/xtream-renderer-error.ts
+@@ -12,12 +12,6 @@ const XTREAM_TIMEOUT_CODES: ReadonlySet<string | undefined> = new Set([
+     'ETIMEDOUT',
+ ]);
+ 
+-/** A connection the other side cut before answering. */
+-const XTREAM_CUT_CODES: ReadonlySet<string | undefined> = new Set([
+-    'ECONNRESET',
+-    'EPIPE',
+-]);
+-
+ /** What a failed Xtream request rejects with, across IPC. */
+ export interface XtreamErrorResponse {
+     type: 'ERROR';
+@@ -56,14 +50,6 @@ function readAs(
+  *   resolved as an envelope before this) read `[object Object]` too, and its
+  *   toast blamed the connection, which had worked. It says the provider
+  *   answered with an error, and its status (`providerHttpErrorMessage`);
+- * - DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1 (the 1st window, 26 Dec 2026): a
+- *   connection cut before its whole answer came (a box that restarts, the
+- *   Internet lost meanwhile) read `[object Object]`, or « answered with an
+- *   error (200) » once the headers were here: the sheet took it for a failure
+- *   that does not come back alone and stopped asking
+- *   (`detail-failure-cause.ts`), where the phone went on. Nothing answered:
+- *   the host-unreachable message. The guard still does not count it — live
+- *   hosts cut too;
+  * - anything else keeps the default `toString()`.
+  */
+ export function toXtreamRendererError(
+@@ -82,13 +68,9 @@ export function toXtreamRendererError(
+         return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
+     }
+     const answered = error.response?.status;
+-    if (typeof answered === 'number' && answered >= 400) {
++    if (typeof answered === 'number') {
+         return readAs(errorResponse, () => providerHttpErrorMessage(answered));
+     }
+-    // A status that is no error, and yet a failure: its body was cut.
+-    if (answered !== undefined || XTREAM_CUT_CODES.has(error.code)) {
+-        return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
+-    }
+     return XTREAM_TIMEOUT_CODES.has(error.code)
+         ? readAs(errorResponse, () => errorResponse.message)
+         : errorResponse;
+diff --git a/apps/electron-backend/src/app/events/xtream.events.spec.ts b/apps/electron-backend/src/app/events/xtream.events.spec.ts
+index 118d30c1a..7af33b2b3 100644
+--- a/apps/electron-backend/src/app/events/xtream.events.spec.ts
++++ b/apps/electron-backend/src/app/events/xtream.events.spec.ts
+@@ -715,8 +715,6 @@ describe('XtreamEvents expected outcomes', () => {
+                 'ECONNABORTED',
+                 'timeout of 30000ms exceeded',
+             ],
+-            // DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1.
+-            ['a connection cut', 'ECONNRESET', 'read ECONNRESET'],
+         ])(
+             'says so where Electron reads it (%s), without the address — its fields as before',
+             async (_label, code, message) => {
+@@ -748,9 +746,9 @@ describe('XtreamEvents expected outcomes', () => {
+ 
+         it.each([
+             [
+-                'a certificate out of date',
+-                Object.assign(new Error('certificate has expired'), {
+-                    code: 'CERT_HAS_EXPIRED',
++                'a reset — live hosts do that too',
++                Object.assign(new Error('socket hang up'), {
++                    code: 'ECONNRESET',
+                 }),
+                 false,
+                 500,
