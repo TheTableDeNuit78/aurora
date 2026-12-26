@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+index 3eecff1ff..f2a2ffce1 100644
+--- a/apps/electron-backend/src/app/events/database/worker-events.utils.ts
++++ b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
+@@ -69,7 +69,7 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
+     };
+     ipcMain.handle(channel, (event, ...args: TArgs) => {
+         const answer = run(event, args);
+-        return HELD_AT_QUIT.has(channel) ? holdUntilWritten(answer) : answer;
++        return HELD_AT_QUIT.has(channel) && !channel ? holdUntilWritten(answer) : answer;
+     });
+ }
+ 

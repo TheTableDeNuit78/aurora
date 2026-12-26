@@ -1,156 +1,97 @@
 {
- "source": "8c8d69941e10174104e3e6c5a95c1a1b94dbb489",
+ "source": "51583e348a3880b5a00b8249089d0c8c1324db1b",
  "lots": [
   "commit",
-  "fausses.cjs",
   "fausses.cjs"
  ],
- "base": "622f746af42a5c8bcc272266cfcd9fd762372aaf",
+ "base": "8c8d69941e10174104e3e6c5a95c1a1b94dbb489",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/services/held-writes.spec.ts"
   ],
   "fausses": [
    {
-    "id": "films-dessins-au-repos-1",
+    "id": "favori-en-quittant-1",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/services/held-writes.spec.ts"
     ],
-    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
-    "dit": "le téléphone les dessine aussi"
+    "tombe": "a write that answers in time, were it after the whole wait",
+    "dit": "la fermeture attend moins longtemps que la base"
    },
    {
-    "id": "films-dessins-au-repos-2",
+    "id": "favori-en-quittant-2",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
     ],
-    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
-    "dit": "l’intro n’est plus attendue"
+    "tombe": "quitting waits for each short write of his on its way",
+    "dit": "l’ordre des favoris n’est plus attendu"
    },
    {
-    "id": "films-dessins-au-repos-3",
+    "id": "favori-en-quittant-3",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
     ],
-    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
-    "dit": "son code est lu du disque dès l’ouverture"
+    "tombe": "quitting waits for each short write of his on its way",
+    "dit": "un favori ajouté n’est plus attendu"
    },
    {
-    "id": "films-dessins-au-repos-4",
+    "id": "favori-en-quittant-4",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
     ],
-    "tombe": "gets the drawing programs of the posters ready at rest, after the intro, on the PC only",
-    "dit": "l’app ne le demande plus"
+    "tombe": "quitting waits for each short write of his on its way",
+    "dit": "un compte écrit n’est plus attendu"
    },
    {
-    "id": "films-dessins-au-repos-5",
+    "id": "favori-en-quittant-5",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "la boîte reste dans la page"
+    "tombe": "quitting waits for each short write of his on its way",
+    "dit": "une lecture retient la fermeture"
    },
    {
-    "id": "films-dessins-au-repos-6",
+    "id": "favori-en-quittant-6",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "un dessin raté arrête les suivants"
+    "tombe": "quitting waits for each short write of his on its way",
+    "dit": "une liste entière remplacée retient la fermeture"
    },
    {
-    "id": "films-dessins-au-repos-7",
+    "id": "favori-en-quittant-7",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "les dessins sont posés ensemble"
+    "tombe": "a resume point on its way holds the quit until the worker answered",
+    "dit": "la liste n’est jamais regardée"
    },
    {
-    "id": "films-dessins-au-repos-8",
+    "id": "favori-en-quittant-8",
     "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+     "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts"
     ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "cinq tracés : l’autre peintre"
-   },
-   {
-    "id": "films-dessins-au-repos-9",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "une seule image chacun : mis en page, jamais peint"
-   },
-   {
-    "id": "films-dessins-au-repos-10",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "l’affiche impaire n’est plus dans la liste"
-   },
-   {
-    "id": "films-dessins-au-repos-11",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "l’affiche à profil n’est plus dans la liste"
-   },
-   {
-    "id": "films-dessins-au-repos-12",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "l’étiquette HDR n’est plus dans la liste"
-   },
-   {
-    "id": "films-dessins-au-repos-13",
-    "specs": [
-     "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
-    ],
-    "tombe": "draws one poster at a time, out of reach, and leaves nothing behind, even after a failure",
-    "dit": "le groupe à demi transparent n’est plus dans la liste"
-   },
-   {
-    "id": "messages-d-un-coup-1",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "le message repart en fondu"
-   },
-   {
-    "id": "messages-d-un-coup-2",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "Material n’ôterait le message qu’au bout de 200 ms"
-   },
-   {
-    "id": "messages-d-un-coup-3",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "le message dessiné une fois de trop"
+    "tombe": "a read never holds the quit",
+    "dit": "tout retient la fermeture"
    }
   ],
   "formes": [
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.ts",
-   "libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts"
+   "apps/electron-backend/src/app/events/database/account-takeover.events.ts",
+   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
+   "apps/electron-backend/src/app/events/database/playback-position.events.ts",
+   "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts",
+   "apps/electron-backend/src/app/events/database/worker-events.utils.ts",
+   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
+   "apps/electron-backend/src/app/services/held-writes.spec.ts",
+   "apps/electron-backend/src/app/services/held-writes.ts",
+   "apps/electron-backend/src/app/workers/database-worker.types.ts",
+   "apps/electron-backend/src/app/workers/database.worker-connection.ts"
   ]
  }
 }

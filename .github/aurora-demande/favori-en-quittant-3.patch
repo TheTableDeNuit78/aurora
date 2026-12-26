@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/held-writes.ts b/apps/electron-backend/src/app/services/held-writes.ts
+index 2a8d01fa3..4cfe5154f 100644
+--- a/apps/electron-backend/src/app/services/held-writes.ts
++++ b/apps/electron-backend/src/app/services/held-writes.ts
+@@ -29,7 +29,6 @@ export const HELD_AT_QUIT: ReadonlySet<DbWorkerOperation> =
+         'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
+         'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
+         // The favourites and their order.
+-        'DB_ADD_FAVORITE',
+         'DB_REMOVE_FAVORITE',
+         'DB_REORDER_GLOBAL_FAVORITES',
+         // One row of kept state: the order of all his favourites, the foreign

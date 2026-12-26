@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/held-writes.ts b/apps/electron-backend/src/app/services/held-writes.ts
+index 2a8d01fa3..8771cc947 100644
+--- a/apps/electron-backend/src/app/services/held-writes.ts
++++ b/apps/electron-backend/src/app/services/held-writes.ts
+@@ -59,7 +59,7 @@ export const HELD_AT_QUIT: ReadonlySet<DbWorkerOperation> =
+  * write was still lost). His window is closed already, and opening Aurora
+  * again meanwhile comes back at once (`quit-hold.ts`).
+  */
+-export const HELD_WRITES_LIMIT_MS = DB_WRITE_LOCK_WAIT_MS + 500;
++export const HELD_WRITES_LIMIT_MS = DB_WRITE_LOCK_WAIT_MS - 3_500;
+ 
+ const inFlight = new Set<Promise<unknown>>();
+ 

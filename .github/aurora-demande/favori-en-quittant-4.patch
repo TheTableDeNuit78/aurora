@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/services/held-writes.ts b/apps/electron-backend/src/app/services/held-writes.ts
+index 2a8d01fa3..eb48217fd 100644
+--- a/apps/electron-backend/src/app/services/held-writes.ts
++++ b/apps/electron-backend/src/app/services/held-writes.ts
+@@ -47,7 +47,6 @@ export const HELD_AT_QUIT: ReadonlySet<DbWorkerOperation> =
+         'DB_CLEAR_VOD_SOURCE_PIN',
+         // His accounts (their own favourites too), one taking over another.
+         'DB_CREATE_PLAYLIST',
+-        'DB_UPSERT_APP_PLAYLIST',
+         'DB_UPSERT_APP_PLAYLISTS',
+         'DB_UPDATE_PLAYLIST',
+         'DB_APPLY_ACCOUNT_TAKEOVER',
