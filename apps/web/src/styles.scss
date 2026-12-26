@@ -585,6 +585,14 @@ body.dark-theme {
         scroll-behavior: auto !important;
     }
 
+    // What is dragged lands at once. The drag and drop reads how long
+    // `transform` lasts at its rank among the row's named transitions; the one
+    // duration above has no such rank, and a channel dragged in Favoris stayed in
+    // the air, its new place lost (5-FAVORIS-RANGER-SANS-ANIMATIONS-CASSE-F6).
+    .cdk-drag-preview {
+        transition-property: none !important;
+    }
+
     ::view-transition-group(*),
     ::view-transition-old(*),
     ::view-transition-new(*) {
