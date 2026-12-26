@@ -96,7 +96,7 @@
                         <span>{{ 'PORTALS.SEASON_EMPTY' | translate }}</span>
                     </li>
                 } @else {
-                    @for (item of season.episodes; track item.id) {
+                    @for (item of rows(); track item.id) {
                         <li class="episode-panel__row">
                             <button
                                 type="button"

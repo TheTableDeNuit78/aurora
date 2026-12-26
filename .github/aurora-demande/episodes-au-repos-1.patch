@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
+index f4ec246b4..d7a6ea0b1 100644
+--- a/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
++++ b/libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel.component.ts
+@@ -194,7 +194,7 @@ export class FullscreenChannelPanelComponent implements OnDestroy {
+             ) {
+                 return;
+             }
+-            onCleanup(afterTheImage(view, () => this.state.mounted.set(true)));
++            onCleanup(afterTheImage(view, () => undefined));
+         });
+         // The phone app's Back closes the panel, not the full screen.
+         effect((onCleanup) => {

@@ -769,6 +769,9 @@ const electronApi: ElectronBridgeApi = {
             referer: payload.referer,
             origin: payload.origin,
             ...(payload.convertVideo === true ? { convertVideo: true } : {}),
+            ...(payload.startSeconds
+                ? { startSeconds: payload.startSeconds }
+                : {}),
             ...(payload.rewrapVideo === true ? { rewrapVideo: true } : {}),
         }),
     closeAudioRelay: (token: string) =>
