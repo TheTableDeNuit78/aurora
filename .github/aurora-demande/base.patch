@@ -1,22 +1,26 @@
-diff --git a/apps/web-e2e/playwright.config.ts b/apps/web-e2e/playwright.config.ts
-index 56ce65a6c..62245fecb 100644
---- a/apps/web-e2e/playwright.config.ts
-+++ b/apps/web-e2e/playwright.config.ts
-@@ -16,7 +16,7 @@ const webServerCommand = isStaticPwaE2E
-     ? `pnpm nx run web:serve-static --port=${new URL(baseURL).port || '4300'}`
-     : process.env['BASE_URL']
-       ? `pnpm nx run web:serve:e2e --port=${new URL(baseURL).port || '4200'}`
--      : 'node apps/web-e2e/servir-construite.mjs';
-+      : 'pnpm nx run web:serve:e2e';
- const reuseExistingWebServer = isStaticPwaE2E ? false : !process.env['CI'];
- const webBackendPort = process.env['WEB_BACKEND_PORT'] ?? '3333';
- const storageBackendPort = process.env['STORAGE_BACKEND_PORT'] ?? '3334';
-@@ -94,7 +94,7 @@ export default defineConfig({
-             url: baseURL,
-             reuseExistingServer: reuseExistingWebServer,
-             cwd: workspaceRoot,
--            timeout: 900000,
-+            timeout: 120000,
-         },
-         /* The mocks run as one node process, not through `nx run …:serve`:
-          * Nx starts its command in a detached process group, so Playwright's
+diff --git a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
+index 8792a3cb8..a9f6e66ee 100644
+--- a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
+@@ -18,7 +18,6 @@ import {
+     waitForXtreamWorkspaceReady,
+     workspaceRoot,
+ } from './electron-test-fixtures';
+-import { noonTimezone } from './epg-guide.helpers';
+ import {
+     expectRendererReloadedOnRoute,
+     reloadFromRenderer,
+@@ -69,12 +68,7 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
+     }) => {
+         test.setTimeout(240_000);
+         await resetMockServers(request, ['xtream']);
+-        // The guide shows one day: a programme still to come that starts in its
+-        // last minutes shows a few pixels, under the guide's right margin,
+-        // where the click below lands.
+-        const app = await launchElectronApp(dataDir, {
+-            env: { TZ: noonTimezone() },
+-        });
++        const app = await launchElectronApp(dataDir);
+         const page = app.mainWindow;
+         try {
+             await page.setViewportSize({ width: 1600, height: 1000 });

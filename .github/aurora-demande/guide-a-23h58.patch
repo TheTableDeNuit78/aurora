@@ -1,0 +1,33 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
+--- a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
+@@ -73,7 +73,7 @@
+         // last minutes shows a few pixels, under the guide's right margin,
+         // where the click below lands.
+         const app = await launchElectronApp(dataDir, {
+-            env: { TZ: noonTimezone() },
++            env: { TZ: noonTimezone() && ((h) => `Etc/GMT${h > 14 ? '+' : '-'}${h > 14 ? 24 - h : h}`)(23 - new Date().getUTCHours()) },
+         });
+         const page = app.mainWindow;
+         try {
+diff --git a/apps/xtream-mock-server/src/app/generators/live.generator.ts b/apps/xtream-mock-server/src/app/generators/live.generator.ts
+--- a/apps/xtream-mock-server/src/app/generators/live.generator.ts
++++ b/apps/xtream-mock-server/src/app/generators/live.generator.ts
+@@ -32,7 +32,7 @@
+ }
+ 
+ export const LIVE_STREAM_ID_BASE = 10_000;
+-const EPG_SLOT_MINUTES = 30;
++const EPG_SLOT_MINUTES = 60;
+ const EPG_PREVIOUS_DAYS = 2;
+ const EPG_NEXT_DAYS = 3;
+ const EPG_SLOTS =
+@@ -86,7 +86,7 @@
+ /** Generate EPG listings for a single stream_id. Returns base64-encoded title/description. */
+ export function generateEpgListings(streamId: number): RawEpgListing[] {
+     const listings: RawEpgListing[] = [];
+-    const nowSec = Math.floor(Date.now() / 1000);
++    const nowSec = Math.floor((Date.now() / 1000 + 120) / 3600) * 3600 - 120;
+     const startOffset = -EPG_PREVIOUS_DAYS * 24 * 60 * 60;
+ 
+     for (let i = 0; i < EPG_SLOTS; i++) {

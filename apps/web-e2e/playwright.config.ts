@@ -16,7 +16,7 @@ const webServerCommand = isStaticPwaE2E
     ? `pnpm nx run web:serve-static --port=${new URL(baseURL).port || '4300'}`
     : process.env['BASE_URL']
       ? `pnpm nx run web:serve:e2e --port=${new URL(baseURL).port || '4200'}`
-      : 'node apps/web-e2e/servir-construite.mjs';
+      : 'pnpm nx run web:serve:e2e';
 const reuseExistingWebServer = isStaticPwaE2E ? false : !process.env['CI'];
 const webBackendPort = process.env['WEB_BACKEND_PORT'] ?? '3333';
 const storageBackendPort = process.env['STORAGE_BACKEND_PORT'] ?? '3334';
@@ -94,7 +94,7 @@ export default defineConfig({
             url: baseURL,
             reuseExistingServer: reuseExistingWebServer,
             cwd: workspaceRoot,
-            timeout: 900000,
+            timeout: 120000,
         },
         /* The mocks run as one node process, not through `nx run …:serve`:
          * Nx starts its command in a detached process group, so Playwright's
