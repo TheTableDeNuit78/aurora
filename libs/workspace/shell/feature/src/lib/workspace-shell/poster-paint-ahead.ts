@@ -74,12 +74,14 @@ const waiting: Paint = (frame) => {
     frame.append(back);
 };
 
+/** `cut`: a hair off its four sides, so that it is held inside its edges. */
 const poster =
-    (src: string, opacity = 1): Paint =>
+    (src: string, opacity = 1, cut = false): Paint =>
     async (frame) => {
         const picture = frame.ownerDocument.createElement('img');
         picture.alt = '';
         picture.style.cssText = `display:block;width:100%;height:100%;object-fit:cover;opacity:${opacity}`;
+        if (cut) picture.style.setProperty('object-view-box', 'inset(1%)');
         picture.src = src;
         await picture.decode();
         frame.append(picture);
@@ -125,6 +127,9 @@ const progress: Paint = (frame) => {
 const PAINTS: readonly Paint[] = [
     // The usual one first: what the wheel stops starts again from here.
     poster(POSTER),
+    // From elsewhere than TMDB (one French film in sixteen), in any size: cut
+    // both ways, which none of the others is.
+    poster(POSTER, 1, true),
     waiting,
     poster(CUT_POSTER),
     poster(ODD_POSTER),

@@ -317,11 +317,23 @@ describe('warmPlayerChunk', () => {
         // posters cut on their sides, one of them of an odd height, one with a
         // colour profile, the HDR tag, and two things half seen. Without one
         // of them, the first wheel asks for its program again.
+        // jsdom drops `object-view-box`, so who asks for it is noted: the one
+        // cut on its four sides, for the posters from elsewhere than TMDB.
         const posters = new Set<string>();
+        const styled = jest.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+        const cutBothWays = (style?: CSSStyleDeclaration) =>
+            styled.mock.calls.some(
+                ([name, value], n) =>
+                    styled.mock.contexts[n] === style &&
+                    name === 'object-view-box' &&
+                    value === 'inset(1%)'
+            );
         const read = async () => {
             const box = document.body.lastElementChild;
             const src = box?.querySelector('img')?.src;
-            const opacity = box?.querySelector('img')?.style.opacity;
+            const style = box?.querySelector('img')?.style;
+            const opacity = style?.opacity;
+            const cut = cutBothWays(style) ? ' cut both ways' : '';
             const seenAt = opacity === '1' ? '' : ` at ${opacity}`;
             const word = box?.querySelector(
                 'span[style*="opacity"] > span + span'
@@ -337,7 +349,7 @@ describe('warmPlayerChunk', () => {
             const profile = bytes.includes('ICCP') ? ' with a profile' : '';
             posters.add(
                 src
-                    ? `${side(14)}x${side(16)}${profile}${seenAt}`
+                    ? `${side(14)}x${side(16)}${profile}${cut}${seenAt}`
                     : word || 'none yet'
             );
         };
@@ -346,8 +358,10 @@ describe('warmPlayerChunk', () => {
         Object.assign(HTMLImageElement.prototype, { decode });
         await draw(undefined, read);
         Reflect.deleteProperty(HTMLImageElement.prototype, 'decode');
+        styled.mockRestore();
         expect([...posters]).toEqual([
             '342x513',
+            '342x513 cut both ways',
             'none yet',
             '342x456',
             '342x453',
