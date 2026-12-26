@@ -1,160 +1,30 @@
 {
- "source": "56d65283ad053eb3020bd3c0a6ac671597fdf028",
+ "source": "924a997e7308db838786fa9973e6eb5242466bf7",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "e2e.json"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "b8fd4ffd842c64f4957d761233d58cc8efd3c078",
+ "base": "56d65283ad053eb3020bd3c0a6ac671597fdf028",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
+   "e2e": "apps/web-e2e/src/f5-mesure-film.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
-   "images": []
+   "images": [
+    "mesures-film-sans-dev.png",
+    "trace-film-sans-dev.png"
+   ]
   }
  ],
- "fausses": [
-  {
-   "id": "sans-etat",
-   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "patch": "sans-etat.patch",
-   "nom": "L'ANCIEN CODE : l'état d'un favori jamais lu, la souris posée sur « Lire » ne demande rien",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-    "de": 382,
-    "a": 383
-   }
-  },
-  {
-   "id": "sans-branchement",
-   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "patch": "sans-branchement.patch",
-   "nom": "LE JETON ÔTÉ D'APP.CONFIG : la souris posée sur « Lire » ne demande plus rien",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-    "de": 382,
-    "a": 383
-   }
-  },
-  {
-   "id": "sans-immobile",
-   "e2e": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "patch": "sans-immobile.patch",
-   "nom": "LA VITRINE QUI TOURNE SOUS UNE SOURIS IMMOBILE redemande le compte",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-    "de": 405,
-    "a": 406
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts",
-   "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-draw.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.spec.ts"
+   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "accueil-fiches-1",
-    "specs": [
-     "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
-     "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts"
-    ],
-    "tombe": "reads a favourite and a title to resume in their navigation state",
-    "dit": "l'ancien code : l'état jamais lu, un favori ne dit pas son film"
-   },
-   {
-    "id": "accueil-fiches-2",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts"
-    ],
-    "tombe": "asks the places of the account ahead for « Lire »",
-    "dit": "l'ancien code, dans la vitrine"
-   },
-   {
-    "id": "accueil-fiches-3",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts"
-    ],
-    "tombe": "asks a film's or series' sheet with its card's playlist",
-    "dit": "l'ancien code, dans une rangée"
-   },
-   {
-    "id": "accueil-fiches-4",
-    "specs": [
-     "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
-     "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts"
-    ],
-    "tombe": "reads nothing from Stalker, a channel, or a list opened alone",
-    "dit": "Stalker accepté, sans numéro"
-   },
-   {
-    "id": "accueil-fiches-5",
-    "specs": [
-     "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
-     "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts"
-    ],
-    "tombe": "opens the series of an episode to resume, never the episode",
-    "dit": "une série rendue comme un film"
-   },
-   {
-    "id": "accueil-fiches-6",
-    "specs": [
-     "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
-     "libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.spec.ts"
-    ],
-    "tombe": "keeps the sheet its link names, whatever its state says",
-    "dit": "l'état gagne sur une adresse complète"
-   },
-   {
-    "id": "accueil-fiches-7",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts"
-    ],
-    "tombe": "opens the title's page from its card",
-    "dit": "le téléphone oublie l'état de son bouton"
-   },
-   {
-    "id": "accueil-fiches-8",
-    "specs": [
-     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts"
-    ],
-    "tombe": "asks the places of the account ahead for « Lire »",
-    "dit": "la place demandée pour le titre et « Voir les épisodes » aussi"
-   }
-  ],
-  "formes": [
-   "apps/web-e2e/src/aurora-telephone-hero.e2e.ts",
-   "libs/portal/shared/util/src/index.ts",
-   "libs/portal/shared/util/src/lib/navigation/sheet-opening.ts",
-   "libs/portal/shared/util/src/lib/portal-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-phone.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-title-link.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-sheet-prefetch.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

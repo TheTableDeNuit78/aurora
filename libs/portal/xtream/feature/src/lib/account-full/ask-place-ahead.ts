@@ -79,6 +79,7 @@ export function askPlaceAheadOf(
     injector: Injector,
     playlist: PlaylistMeta | undefined
 ): void {
+    if ((globalThis as { __f5p?: number }).__f5p === 0) return;
     if (injector.get(PHONE_CALM)()) return;
     injector
         .get(AccountFullCheckService)
