@@ -1,58 +1,149 @@
-import type { Page } from '@playwright/test';
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { appendFileSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
     closeElectronApp,
     launchElectronApp,
     type LaunchedElectronApp,
+    packagedRendererIndexPath,
     test,
 } from './electron-test-fixtures';
 import { waitForProfileReleased } from './support/crash-electron-app';
 
-// PROBE 5 (window 3, 26 Dec 2026), never delivered: another process holds
-// Chromium's Local Storage lock while Aurora opens. How long is too long, and
-// what becomes of what the page keeps?
+// PROBE 6 (window 3, 26 Dec 2026), never delivered: a page that reads
+// localStorage the moment it is born can be refused by the browser
+// (Chromium 150, dom_storage_context_wrapper.cc:350-355) and then sees it
+// empty for its whole life. The suite's own preload reads that early
+// (e2e-english-ui.preload.cjs); does the app, without it, ever lose too?
 const MARK_KEY = 'aurora:probe-mark';
 const ROUNDS = 4;
 // The green run, on the same machine, never counts among the rounds.
+const marked = Boolean(process.env['AURORA_VOIE_WORKERS']);
 const ROUNDS_FILE = join(
     tmpdir(),
-    `aurora-probe-lock-${process.env['AURORA_VOIE_WORKERS'] ? 'rounds' : 'once'}.txt`
+    `aurora-probe-race-${marked ? 'rounds' : 'once'}.txt`
 );
-const HOLDS = Array.from({ length: 18 }, (_, index) => (index + 1) * 500);
+const CASES = [
+    { name: 'A preload reads first, main free', early: true, busy: false },
+    { name: 'B page alone, main free', early: false, busy: false },
+    { name: 'C preload reads first, main busy', early: true, busy: true },
+    { name: 'D page alone, main busy', early: false, busy: true },
+] as const;
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-const storageDir = (dataDir: string) =>
-    join(dataDir, 'user-data', 'Local Storage', 'leveldb');
-
-/** The database's files and their sizes; erased, its folder may be gone too. */
-function storageFiles(dataDir: string): string {
-    let names: string[];
-    try {
-        names = readdirSync(storageDir(dataDir));
-    } catch (error) {
-        return `no folder (${(error as NodeJS.ErrnoException).code})`;
+/** New windows on the app's page, one after the other, for a given time. */
+function openWindows(
+    app: LaunchedElectronApp,
+    given: {
+        early: boolean;
+        busy: boolean;
+        forMs: number;
+        atMost: number;
+        key: string;
+        mark: string;
+        page: string;
     }
-    return names
-        .sort()
-        .map((name) => {
+) {
+    return app.electronApp.evaluate(
+        async ({ BrowserWindow, session }, asked) => {
+            const { defaultSession } = session;
+            const wait = (ms: number) =>
+                new Promise((done) => setTimeout(done, ms));
+            // The two preloads of the suite that touch the DOM storage.
+            const preloads = defaultSession
+                .getPreloadScripts()
+                .filter(({ id }) =>
+                    [
+                        'iptvnator-e2e-english-ui',
+                        'aurora-e2e-no-intro',
+                    ].includes(id)
+                );
+            if (!asked.early)
+                for (const { id } of preloads)
+                    defaultSession.unregisterPreloadScript(id);
+            let busy = asked.busy;
+            let spins = 0;
+            const block = () => {
+                if (!busy) return;
+                const until = performance.now() + 200;
+                while (performance.now() < until) spins += 1;
+                setTimeout(block, 5);
+            };
+            block();
+            const mainProcess =
+                BrowserWindow.getAllWindows()[0].webContents.getOSProcessId();
+            const lost: string[] = [];
+            const odd: string[] = [];
+            const times: number[] = [];
+            let ownProcess = 0;
+            const end = performance.now() + asked.forMs;
             try {
-                const { size } = lstatSync(join(storageDir(dataDir), name));
-                return `${name}=${size}`;
-            } catch {
-                return `${name}=?`;
+                while (performance.now() < end && times.length < asked.atMost) {
+                    const window = new BrowserWindow({
+                        show: false,
+                        webPreferences: {
+                            contextIsolation: true,
+                            sandbox: true,
+                        },
+                    });
+                    const read = () =>
+                        window.webContents.executeJavaScript(
+                            `localStorage.getItem(${JSON.stringify(asked.key)})`
+                        );
+                    try {
+                        const from = performance.now();
+                        await window.loadFile(asked.page);
+                        times.push(Math.round(performance.now() - from));
+                        if (window.webContents.getOSProcessId() !== mainProcess)
+                            ownProcess += 1;
+                        if ((await read()) === asked.mark) continue;
+                        await wait(3000);
+                        const later = (await read()) === asked.mark;
+                        await window.loadFile(asked.page);
+                        const reloaded = (await read()) === asked.mark;
+                        lost.push(
+                            `n${times.length} in ${times[times.length - 1]} ms, 3 s later ${later ? 'back' : 'empty'}, loaded again ${reloaded ? 'back' : 'empty'}`
+                        );
+                    } catch (error) {
+                        odd.push(String(error).slice(0, 120));
+                        if (odd.length > 20) break;
+                    } finally {
+                        window.destroy();
+                    }
+                }
+            } finally {
+                busy = false;
+                if (!asked.early)
+                    for (const { id, type, filePath } of preloads)
+                        defaultSession.registerPreloadScript({
+                            id,
+                            type,
+                            filePath,
+                        });
             }
-        })
-        .join(' ');
+            return {
+                preloads: preloads.length,
+                times,
+                ownProcess,
+                lost,
+                odd,
+                spins,
+            };
+        },
+        given
+    );
 }
 
-const readMark = (page: Page) =>
-    page.evaluate((key) => localStorage.getItem(key), MARK_KEY);
+function isAlive(pid: number): boolean {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 /** Closed, and its whole process gone: nobody holds the profile. */
 async function closeWhole(
@@ -66,78 +157,50 @@ async function closeWhole(
     while (isAlive(pid) && Date.now() < end) await pause(20);
 }
 
-function isAlive(pid: number): boolean {
-    try {
-        process.kill(pid, 0);
-        return true;
-    } catch {
-        return false;
-    }
-}
+const readMark = (app: LaunchedElectronApp) =>
+    app.mainWindow.evaluate((key) => localStorage.getItem(key), MARK_KEY);
 
-/** Holds the lock for itself alone, until « release » plus its wait. */
-async function holdLock(dataDir: string, waitMs: number) {
-    const holder = spawn(
-        'powershell.exe',
-        [
-            '-NoProfile',
-            '-Command',
-            "while (!$held) { try { $held = [IO.File]::Open($env:AURORA_PROBE_LOCK, 'Open', 'ReadWrite', 'None') } catch { Start-Sleep -Milliseconds 20 } }; 'held'; [void][Console]::In.ReadLine(); Start-Sleep -Milliseconds $env:AURORA_PROBE_WAIT; $held.Close(); 'free'",
-        ],
-        {
-            env: {
-                ...process.env,
-                AURORA_PROBE_LOCK: join(storageDir(dataDir), 'LOCK'),
-                AURORA_PROBE_WAIT: String(waitMs),
-            },
-            stdio: ['pipe', 'pipe', 'inherit'],
-            windowsHide: true,
-        }
+async function writeMark(app: LaunchedElectronApp): Promise<string> {
+    const mark = randomUUID();
+    await app.mainWindow.evaluate(
+        ([key, value]) => localStorage.setItem(key, value),
+        [MARK_KEY, mark]
     );
-    await once(holder.stdout, 'data');
-    return {
-        /** Starts the wait; answers with the ms it really took. */
-        release: async (): Promise<number> => {
-            const from = Date.now();
-            holder.stdin.write('go\n');
-            await once(holder.stdout, 'data');
-            return Date.now() - from;
-        },
-        stop: () => holder.kill(),
-    };
+    await pause(1_000);
+    return mark;
 }
 
-/** What Chromium's own counters say of the storage it opened. */
-async function storageCounters(app: LaunchedElectronApp): Promise<string[]> {
-    try {
-        const text = await app.electronApp.evaluate(
-            async ({ BrowserWindow }) => {
-                const window = new BrowserWindow({ show: false });
-                try {
-                    await window.loadURL('chrome://histograms/');
-                    return (await window.webContents.executeJavaScript(
-                        'new Promise((done) => setTimeout(() => done(document.body.innerText), 2000))'
-                    )) as string;
-                } finally {
-                    window.destroy();
-                }
+/** In a session that lost: another window's view, then the page's own again. */
+function readElsewhere(app: LaunchedElectronApp) {
+    return app.electronApp.evaluate(
+        async ({ BrowserWindow }, asked) => {
+            const [main] = BrowserWindow.getAllWindows();
+            const code = `localStorage.getItem(${JSON.stringify(asked.key)})`;
+            const window = new BrowserWindow({
+                show: false,
+                webPreferences: { contextIsolation: true, sandbox: true },
+            });
+            try {
+                await window.loadFile(asked.page);
+                const other = await window.webContents.executeJavaScript(code);
+                const ownProcess =
+                    window.webContents.getOSProcessId() !==
+                    main.webContents.getOSProcessId();
+                await main.loadFile(asked.page);
+                const again = await main.webContents.executeJavaScript(code);
+                return { other, ownProcess, again };
+            } catch (error) {
+                return {
+                    other: String(error),
+                    ownProcess: false,
+                    again: String(error),
+                };
+            } finally {
+                window.destroy();
             }
-        );
-        const blocks = text
-            .split(/(?=Histogram: )/)
-            .filter((block) => /^Histogram: \S*LocalStorage/.test(block))
-            .map((block) =>
-                block
-                    .replace(/-{2,}O?/g, ' ')
-                    .replace(/\s+/g, ' ')
-                    .slice(11, 170)
-            );
-        return blocks.length
-            ? blocks.slice(0, 18)
-            : [`no counter of the storage in ${text.length} letters`];
-    } catch (error) {
-        return [`no counters: ${String(error).slice(0, 150)}`];
-    }
+        },
+        { key: MARK_KEY, page: packagedRendererIndexPath }
+    );
 }
 
 /** The form the GitHub report keeps whole (its « direMessage »). */
@@ -152,86 +215,101 @@ function probeError(title: string, lines: readonly string[]): Error {
     );
 }
 
-test('@probe @electron Local Storage held by another process while Aurora opens', async ({
+test('@probe @electron a page that reads localStorage as soon as it is born', async ({
     dataDir,
 }, testInfo) => {
-    test.setTimeout(900_000);
-    // The bench's own mark: without it, one short look, and no word.
-    const marked = Boolean(process.env['AURORA_VOIE_WORKERS']);
+    test.setTimeout(1_800_000);
     if (!marked && testInfo.repeatEachIndex > 0)
         throw new Error('PROBE MUTE: AURORA_VOIE_WORKERS is not set');
     const round = testInfo.repeatEachIndex;
+    const tell = (line: string) =>
+        appendFileSync(ROUNDS_FILE, `${line.replace(/\s+/g, ' ')}\n`);
     let app = await launchElectronApp(dataDir);
     try {
-        for (const hold of marked ? HOLDS : HOLDS.slice(0, 2)) {
-            const mark = randomUUID();
-            await app.mainWindow.evaluate(
-                ([key, value]) => localStorage.setItem(key, value),
-                [MARK_KEY, mark]
+        // Each round starts with another case: none is always the first.
+        for (let turn = 0; turn < CASES.length; turn += 1) {
+            const { name, early, busy } = CASES[(round + turn) % CASES.length];
+            const mark = await writeMark(app);
+            const seen = await openWindows(app, {
+                early,
+                busy,
+                forMs: marked ? 150_000 : 60_000,
+                atMost: marked ? 400 : 3,
+                key: MARK_KEY,
+                mark,
+                page: packagedRendererIndexPath,
+            });
+            const sorted = [...seen.times].sort((a, b) => a - b);
+            tell(
+                `${name} r${round}: ${seen.times.length} windows, LOST ${seen.lost.length}, odd ${seen.odd.length}, own process ${seen.ownProcess}, preloads ${seen.preloads}, median ${sorted[Math.floor(sorted.length / 2)]} ms; ${[...seen.lost.slice(0, 6), ...seen.odd.slice(0, 2)].join(' / ')}`
             );
-            await closeWhole(app, dataDir);
-            const files = [storageFiles(dataDir)];
-
-            const lock = await holdLock(dataDir, hold);
-            const from = Date.now();
-            const [freed, opened] = await Promise.all([
-                lock.release(),
-                launchElectronApp(dataDir).then((next) => ({
-                    next,
-                    ready: Date.now() - from,
-                })),
-            ]).finally(lock.stop);
-            app = opened.next;
-            const now = await readMark(app.mainWindow);
-            files.push(storageFiles(dataDir));
-            const counters =
-                now !== mark && round === 0 ? await storageCounters(app) : [];
-            let fate = 'kept';
-            if (now !== mark) {
-                await closeWhole(app, dataDir);
-                app = await launchElectronApp(dataDir);
-                fate =
-                    (await readMark(app.mainWindow)) === mark
-                        ? 'back'
-                        : 'erased';
-            }
-            const lines = [
-                `${String(hold).padStart(4, '0')} r${round}: freed ${freed}, ready ${opened.ready}, ${fate}`,
-            ];
-            if (round === 0)
-                lines.push(
-                    ...files.map(
-                        (list, index) =>
-                            `${String(hold).padStart(4, '0')} r0 ${index ? 'after' : 'before'}: ${list}`
-                    ),
-                    ...counters.map(
-                        (line) => `${String(hold).padStart(4, '0')} r0 ${line}`
-                    )
-                );
-            appendFileSync(ROUNDS_FILE, `${lines.join('\n')}\n`);
+            // A probe that saw nothing must not look like a good answer.
+            if (!marked && (!seen.times.length || seen.preloads !== 2))
+                throw new Error(`PROBE BLIND: ${JSON.stringify(seen)}`);
         }
+
+        // The app itself, relaunched for real, with and without the reader.
+        const end = Date.now() + (marked ? 600_000 : 1);
+        const relaunched = {
+            'E relaunched, page alone': { count: 0, lost: [] as string[] },
+            'F relaunched, preload reads first': {
+                count: 0,
+                lost: [] as string[],
+            },
+        };
+        let alone = true;
+        do {
+            const one =
+                relaunched[
+                    alone
+                        ? 'E relaunched, page alone'
+                        : 'F relaunched, preload reads first'
+                ];
+            const mark = await writeMark(app);
+            await closeWhole(app, dataDir);
+            app = await launchElectronApp(
+                dataDir,
+                alone
+                    ? { env: { IPTVNATOR_E2E_APP_LANGUAGE: 'app-default' } }
+                    : {}
+            );
+            one.count += 1;
+            alone = !alone;
+            if ((await readMark(app)) === mark) continue;
+            // The same session, asked again: later, from another window (its
+            // own process), then from the main window loaded once more.
+            await pause(3_000);
+            const later = (await readMark(app)) === mark;
+            const elsewhere = await readElsewhere(app);
+            await closeWhole(app, dataDir);
+            app = await launchElectronApp(dataDir);
+            const next = (await readMark(app)) === mark;
+            one.lost.push(
+                `n${one.count}, 3 s later ${later ? 'back' : 'empty'}, another window ${elsewhere.other === mark ? 'back' : 'empty'} (own process ${elsewhere.ownProcess}), loaded again ${elsewhere.again === mark ? 'back' : 'empty'}, next launch ${next ? 'back' : 'empty'}`
+            );
+        } while (Date.now() < end || !alone);
+        for (const [name, { count, lost }] of Object.entries(relaunched))
+            tell(
+                `${name} r${round}: ${count} relaunches, LOST ${lost.length}; ${lost.join(' / ')}`
+            );
     } catch (error) {
         // In the rounds, a failure is told with the rest, not alone.
         if (!marked) throw error;
-        appendFileSync(
-            ROUNDS_FILE,
-            `9999 r${round} STOPPED: ${String(error).replace(/\s+/g, ' ').slice(0, 300)}\n`
-        );
+        tell(`Z r${round} STOPPED: ${String(error).slice(0, 300)}`);
     } finally {
-        appendFileSync(ROUNDS_FILE, `done r${round}\n`);
+        tell(`done r${round}`);
         await closeElectronApp(app);
     }
     if (!marked || round !== ROUNDS - 1) return;
     const read = () =>
         readFileSync(ROUNDS_FILE, 'utf8').split('\n').filter(Boolean);
     const isDone = (line: string) => line.startsWith('done');
-    const end = Date.now() + 240_000;
+    const end = Date.now() + 300_000;
     while (read().filter(isDone).length < ROUNDS && Date.now() < end)
         await pause(500);
     const all = read();
     throw probeError(
-        `LOCK, ${all.filter(isDone).length} of ${ROUNDS} rounds`,
-        // Each length's rounds together; the round 0 tells its files too.
+        `RACE, ${all.filter(isDone).length} of ${ROUNDS} rounds`,
         all.filter((line) => !isDone(line)).sort()
     );
 });
