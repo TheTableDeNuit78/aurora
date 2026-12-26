@@ -1,65 +1,43 @@
 {
- "source": "6093d78c626b871716acfa7b18959dc09e22ade9",
+ "source": "7947be0bf22906980b8746e7d5c865ac154a89b4",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "6fea2969661fbd06b07a419850bef01e302be03b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "films-sans-reponse",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LE FAUX FOURNISSEUR NE REND PAS LES FILMS : l'essai dit la demande et sa raison",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-    "de": 293,
-    "a": 300
-   }
-  },
-  {
-   "id": "reprise-perdue-au-retour",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "L'APP OUBLIE LA REPRISE AU LANCEMENT",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-    "de": 393,
-    "a": 397
-   }
-  },
-  {
-   "id": "journal-sans-le-film",
-   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LE JOURNAL DE LA BASE SANS LE FILM VISÉ",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-    "de": 393,
-    "a": 397
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
-   "apps/electron-backend-e2e/src/xtream-selection.e2e-support.ts"
-  ]
- }
+  "formes": []
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 214,
+   "fois": 100,
+   "workers": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 354,
+   "fois": 5,
+   "workers": 4
+  }
+ ]
 }

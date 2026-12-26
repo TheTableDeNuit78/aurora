@@ -16,3 +16,4 @@ getElectronUserDataPath(); // E2E: creates <dir>/user-data, as before
 app.setPath('userData', profile.userData);
 keepSeenImages(app.commandLine, profile.userData);
 keepCompiledCode(app.commandLine);
+app.commandLine.appendSwitch('enable-aggressive-domstorage-flushing');

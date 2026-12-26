@@ -91,7 +91,10 @@ export interface DashboardTmdbRailsHost {
     readonly data: {
         readonly globalFavoritesLoaded: () => boolean;
         readonly continueWatchingSettled: () => boolean;
+        /** « Cette semaine dans tes séries »'s: what the Home page shows. */
         readonly globalRecentVodItems: () => unknown;
+        /** The recommendations' seeds: those hidden from the Home page too. */
+        readonly watchedVodItems: () => unknown;
         readonly globalFavoriteItems: () => unknown;
         readonly playlists: () => unknown;
     };
@@ -165,7 +168,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
         ) {
             return;
         }
-        host.data.globalRecentVodItems();
+        host.data.watchedVodItems();
         host.data.globalFavoriteItems();
         host.data.playlists();
         // A kept seed heard in French counts once its account is read (C142 a).

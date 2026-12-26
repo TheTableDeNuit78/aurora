@@ -201,7 +201,9 @@ export class DashboardRecommendationsService {
      * « Retirer » or « Tout retirer » of « Reprendre » takes titles out of
      * the history, which seeds this rail, and emptying « Reprendre » made it
      * go (Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas
-     * faire disparaitre la 4eme categorie »). Called before the removal, it
+     * faire disparaitre la 4eme categorie »). The history itself seeds it
+     * with those only hidden from the Home page (`watchedVodItems`): this
+     * copy is for those it loses. Called before the removal, it
      * keeps them as seeds, here and across launches: at most `MAX_SEEDS`,
      * the most recently watched, pushed out by newer history as they would
      * have been in it. They stay watched too: no card recommends them. A
@@ -426,11 +428,14 @@ export class DashboardRecommendationsService {
 
     /**
      * Most recent distinct watched VOD/series usable as TMDB lookups: the
-     * history's, and those taken out of « Reprendre » (`keepAsSeeds`).
+     * history's, on the Home page or not, and those taken out of
+     * « Reprendre » (`keepAsSeeds`). Before, only those the Home page shows:
+     * « Vider » on the phone took this rail off the PC, and so did a copy
+     * not yet on the disk when Aurora ended.
      */
     private selectSeeds(): DashboardTmdbLookupItem[] {
         return mostRecentSeeds<DashboardKeptSeed>([
-            ...this.data.globalRecentVodItems(),
+            ...this.data.watchedVodItems(),
             ...this.visibleKeptSeeds(),
         ]);
     }
@@ -580,7 +585,10 @@ export class DashboardRecommendationsService {
             }
         };
 
-        this.data.globalRecentItems().forEach(add);
+        new Set([
+            ...this.data.globalRecentItems(),
+            ...this.data.watchedVodItems(),
+        ]).forEach(add);
         this.data.globalFavoriteItems().forEach(add);
         // Taken out of « Reprendre », still watched.
         this.visibleKeptSeeds().forEach(add);
