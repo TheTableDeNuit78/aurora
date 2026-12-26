@@ -24,8 +24,6 @@ export interface GridListItem {
     progress?: number;
     watchState?: PortalWatchState;
     seriesBadge?: PortalSeriesBadge | null;
-    /** « 4K dispo », with the quality tags: his provider has better than his file. */
-    offeredQuality?: string | null;
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
     [key: string]: unknown;

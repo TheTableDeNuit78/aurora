@@ -245,35 +245,4 @@ describe('VodSourceResolverService', () => {
             902
         );
     });
-
-    it('says a film’s picture and its number without a word when the account cannot', async () => {
-        const film = { contentId: 902, playlistId: 'playlist-2' };
-        const states = (info: unknown) => {
-            now += VOD_SOURCE_ANSWER_FRESH_MS;
-            getVodInfo.mockResolvedValueOnce({ ...ANSWER, info });
-            return resolver.stated(film);
-        };
-        expect(
-            await states({
-                tmdb_id: '438631',
-                video: { height: '800', width: 1920 },
-            })
-        ).toEqual({ height: 800, tmdbId: 438631, width: 1920 });
-        expect(getVodInfo).toHaveBeenLastCalledWith(
-            expect.objectContaining({ username: 'user' }),
-            902,
-            { suppressErrorLog: true }
-        );
-        const nothing = { height: null, tmdbId: null, width: null };
-        expect(await states({ tmdb_id: 0, video: ['h264'] })).toEqual(nothing);
-        expect(await states([])).toEqual(nothing);
-
-        now += VOD_SOURCE_ANSWER_FRESH_MS;
-        const warn = jest.spyOn(console, 'warn').mockReturnValue(undefined);
-        getVodInfo.mockRejectedValueOnce(new Error('down'));
-        expect(await resolver.stated(film)).toBeNull();
-        getPlaylist.mockResolvedValueOnce(null);
-        expect(await resolver.stated(film)).toBeNull();
-        expect(warn).not.toHaveBeenCalled();
-    });
 });

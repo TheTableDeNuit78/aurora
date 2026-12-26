@@ -12,10 +12,9 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { injectPcLibrarySagaRows } from './pc-library-saga-rows';
 
 /**
- * « Saga — Star Wars » at the foot of the sheet of a film he has, of « Mes
- * fichiers » or downloaded by Aurora, as on the sheet of an account's film: the
- * other films of its saga that he can open, on his disk or at his provider's.
- * None: no row.
+ * « Saga — Star Wars » at the foot of a film's sheet of « Mes fichiers », as
+ * on the sheet of an account's film: the other films of its saga that he can
+ * open, on his disk or at his provider's. None: no row.
  */
 @Component({
     selector: 'app-pc-library-saga-row',
@@ -38,19 +37,12 @@ import { injectPcLibrarySagaRows } from './pc-library-saga-rows';
 })
 export class PcLibrarySagaRowComponent {
     private readonly library = inject(PcLibraryService);
-    /** The film whose sheet is open: its key among his films. */
+    /** The film whose sheet is open. */
     readonly filmKey = input.required<string>();
 
     private readonly films = computed(
         () => pcLibraryTitles(this.library.contents()?.files ?? []).films
     );
     protected readonly sagas = injectPcLibrarySagaRows(this.films);
-    /** Before « Mes fichiers » is read, its films would be proposed to him. */
-    protected readonly row = computed(() =>
-        this.library.contents() ? this.sagas.around(this.filmKey()) : null
-    );
-
-    constructor() {
-        if (!this.library.contents()) void this.library.load();
-    }
+    protected readonly row = computed(() => this.sagas.around(this.filmKey()));
 }

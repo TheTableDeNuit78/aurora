@@ -343,9 +343,7 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         xtreamStore.selectedCategoryId.set(1);
 
         // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
-        // found, the version picked in its line, not in the category. The HD
-        // plays, and its line says so until the other one starts: ⏭ went back
-        // to it (DEFAUT-SUIVANTE-APRES-VERSION-PLEIN-ECRAN, 25 Dec 2026).
+        // found, the version picked in its line, not in the category.
         xtreamStore.selectedItem.set(hd);
         const panel = component['fullscreenChannelPanelTemplate']();
         const view = panel?.createEmbeddedView({
@@ -355,8 +353,10 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         const list: StubPortalChannelsListComponent = getDebugNode(
             view?.rootNodes.find((node) => node instanceof HTMLElement)
         )?.componentInstance;
+        const picked = () =>
+            localStorage.getItem('aurora-live-versions')?.includes('2 fhd');
         Object.defineProperty(list, 'filteredChannels', {
-            value: () => [tf1, hd],
+            value: () => [tf1, picked() ? fhd : hd],
         });
         list.versionChosen.emit({ line: hd, row: fhd });
         expect(component.activePlayback()?.streamUrl).toBe(

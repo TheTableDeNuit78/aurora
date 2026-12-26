@@ -22,11 +22,6 @@
                         | translate: { size }
                 }}</app-meta-chip>
             }
-            @if (filmQuality.quality(); as quality) {
-                <app-meta-chip data-test-id="offline-quality">{{
-                    quality
-                }}</app-meta-chip>
-            }
             @if (heading().language; as language) {
                 <app-meta-chip
                     variant="language"
@@ -144,12 +139,6 @@
                             offlineDetail.item
                         )
                     "
-                />
-                <!-- Last: it comes later, and moves no button. -->
-                <app-pc-library-better-button
-                    [film]="offlineDetail.item.id"
-                    [quality]="filmQuality.quality()"
-                    [wanted]="filmQuality.wanted()"
                 />
             }
         </ng-template>
@@ -480,11 +469,6 @@
             </section>
         }
         <div detail-extras>
-            @if (offlineDetail.kind === 'movie') {
-                <app-pc-library-saga-row
-                    [filmKey]="'aurora-' + offlineDetail.item.id"
-                />
-            }
             <!-- No actor page offline: the people stay plain entries -->
             <app-cast-crew-row
                 [cast]="castMembers()"

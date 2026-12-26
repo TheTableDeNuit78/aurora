@@ -1343,8 +1343,6 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
     downloadsOpenFileHere: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
-    downloadsVideoSize: (filePath: string) =>
-        ipcRenderer.invoke('DOWNLOADS_VIDEO_SIZE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {

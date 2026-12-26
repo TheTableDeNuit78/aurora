@@ -1,0 +1,288 @@
+diff --git a/tools/aurora-speed/fiches-ceilings-f4.json b/tools/aurora-speed/fiches-ceilings-f4.json
+index 89994a77d..1d9959a5f 100644
+--- a/tools/aurora-speed/fiches-ceilings-f4.json
++++ b/tools/aurora-speed/fiches-ceilings-f4.json
+@@ -1,5 +1,5 @@
+ {
+-    "_lire": "Les plafonds en ms des gestes d’une fiche (5-FICHES-F4 et ses tâches) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « fiches » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. Depuis le 26 déc. 2026, la nuit joue la fiche entière (33 gestes), plus la suite courte : les plafonds datés d’avant en viennent.",
++    "_lire": "Les plafonds en ms des gestes d’une fiche (5-FICHES-F4 et ses tâches) ; la fenêtre 4 seule écrit ce fichier. Médiane de 3 passages, du geste à ce qu'il change à l'écran (gestures-f4). Jugés par run-speed-locks.sh, partie « fiches » ; aucun glob ceilings-*.json ne le prend. « ligne » : celle de l'inventaire de la série 5. coutMax : normal − sans animations. reduitMax : sans animations, jugé si le témoin est sous le sien. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+     "temoin": {
+         "nom": "Réglages, ouvrir la page Général, sans animations, que cette série ne touche pas",
+         "ecran": "reglages-page",
+@@ -170,9 +170,9 @@
+             "tour": 1,
+             "mesure": "complet",
+             "coutMax": 53,
+-            "reduitMax": 550,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24, la fiche entière : normal 517 (457–638), sans animations 471 (417–539) ; la suite courte, exe 576c145707, 2026-12-25 10:00 : normal 417 (414–509), sans animations 384 (332–412) ; avant, exe edfa57931c, 2026-12-24 03:12 : sans animations 603 (467–622)",
+-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; relevé de 448 à 550 le 26 déc. 2026, 05:08 : 448 venait de la suite courte, qui joue moins de gestes avant lui ; ce temps est la réponse du fournisseur et ses affiches, l’écran est là à 22 ms ; l’ancien code (603) tombe encore"
++            "reduitMax": 448,
++            "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 417 (414–509), sans animations 384 (332–412) ; avant, exe edfa57931c, 2026-12-24 03:12 : sans animations 603 (467–622)",
++            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+         },
+         {
+             "nom": "Fiche d’une série, ouvrir une autre série de qui l’a créée",
+@@ -217,160 +217,6 @@
+             "reduitMax": 52,
+             "mesure_du": "exe 576c145707, 2026-12-25 10:00 : normal 35 (30–36), sans animations 32 (29–36)",
+             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+-        },
+-        {
+-            "nom": "Fiche d’un film, ouvrir la bulle de l’âge conseillé",
+-            "ligne": 54,
+-            "ecran": "age-ouvrir",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 30,
+-            "reduitMax": 26,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 16 (13–16), sans animations 6 (5–6)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’un film, ouvrir un des « Titres similaires »",
+-            "ligne": 53,
+-            "ecran": "similaire-ouvrir",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 24,
+-            "reduitMax": 36,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 20 (15–23), sans animations 16 (15–20)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’un film, revenir d’un des « Titres similaires »",
+-            "ligne": 54,
+-            "ecran": "similaire-retour",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 22,
+-            "reduitMax": 38,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 20 (13–23), sans animations 18 (15–20)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’un acteur, déplier sa biographie",
+-            "ligne": 50,
+-            "ecran": "acteur-biographie",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 21,
+-            "reduitMax": 22,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 3 (3–3), sans animations 2 (2–3)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’un acteur, replier sa biographie",
+-            "ligne": 50,
+-            "ecran": "acteur-biographie-replier",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 22,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 2 (2–3), sans animations 2 (2–3)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’un acteur, choisir entre ses films et ses séries",
+-            "ligne": 50,
+-            "ecran": "acteur-genre",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 23,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 2 (2–3), sans animations 3 (2–3)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’un acteur, changer les comptes où chercher ses titres",
+-            "ligne": 50,
+-            "ecran": "acteur-portee",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 24,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 4 (4–4), sans animations 4 (3–5)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, chercher un épisode",
+-            "ligne": 52,
+-            "ecran": "episode-chercher",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 24,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 4 (4–5), sans animations 4 (4–6)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, chercher un épisode par une seule lettre",
+-            "ligne": 52,
+-            "ecran": "episode-chercher-large",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 35,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 14 (12–16), sans animations 15 (12–19)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, effacer la recherche d’un épisode",
+-            "ligne": 52,
+-            "ecran": "episode-chercher-vider",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 36,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 15 (15–18), sans animations 16 (13–17)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, changer la vue des épisodes",
+-            "ligne": 52,
+-            "ecran": "episodes-vue",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 23,
+-            "reduitMax": 26,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 9 (9–11), sans animations 6 (6–7)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, remettre la vue des épisodes",
+-            "ligne": 52,
+-            "ecran": "episodes-vue-remettre",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 21,
+-            "reduitMax": 29,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 10 (9–12), sans animations 9 (7–10)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, ouvrir une des « Séries similaires »",
+-            "ligne": 53,
+-            "ecran": "serie-similaire-ouvrir",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 54,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 32 (27–42), sans animations 34 (33–38)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+-        },
+-        {
+-            "nom": "Fiche d’une série, revenir d’une des « Séries similaires »",
+-            "ligne": 54,
+-            "ecran": "serie-similaire-retour",
+-            "tour": 2,
+-            "mesure": "contenu",
+-            "coutMax": 20,
+-            "reduitMax": 52,
+-            "mesure_du": "exe 73f97395e9, 2026-12-26 04:24 : normal 32 (27–34), sans animations 32 (26–39)",
+-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
+         }
+     ],
+     "sansPlafond": [
+@@ -383,26 +229,6 @@
+             "nom": "Fiche d’un film, effacer la recherche dans ses versions",
+             "ecran": "versions-chercher-vider",
+             "raison": "la fiche mesurée a moins de huit versions : ce champ n’y est pas (vod-sources-menu.component.ts)"
+-        },
+-        {
+-            "nom": "Fiche d’un film, fermer la bulle de l’âge conseillé",
+-            "ecran": "age-fermer",
+-            "raison": "de 74 à 82 ms avec les animations, 1 ou 2 sans (26 déc. 2026, 04:24) : le fondu de sortie des info-bulles ; son plafond se pose sur la mesure d’après 5-BULLES-FERMENT-D-UN-COUP-F4, jamais sur ce fondu"
+-        },
+-        {
+-            "nom": "Fiche d’un film, mettre le son de la bande-annonce",
+-            "ecran": "annonce-son",
+-            "raison": "la fiche mesurée ne montre pas ce bouton, aux six passages du 26 déc. 2026, 04:24 : aucun temps, rien à tenir"
+-        },
+-        {
+-            "nom": "Fiche d’un film, couper le son de la bande-annonce",
+-            "ecran": "annonce-muette",
+-            "raison": "la fiche mesurée ne montre pas ce bouton, aux six passages du 26 déc. 2026, 04:24 : aucun temps, rien à tenir"
+-        },
+-        {
+-            "nom": "Fiche d’une série, ouvrir une des « Séries similaires », la 1re fois, tout affiché",
+-            "ecran": "serie-similaire-ouvrir",
+-            "raison": "493 ms sans animations, mais de 23 à 519 selon le passage (26 déc. 2026, 04:24) : la réponse du fournisseur, déjà là ou pas encore ; l’écran, lui, est là à 21 ms ; un plafond jugerait ce fournisseur, pas l’app"
+         }
+     ]
+ }
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 3cbae9d78..5d5f104cd 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -274,9 +274,9 @@ if wanted hors-accueil; then
+     hors=$?
+ fi
+ # A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
+-# its sheets only: no stream, his one place is not taken. All its 33 gestures since 26 Dec 2026, no longer the short suite: about 2 min 30 a pass.
++# its sheets only: no stream, his one place is not taken.
+ if wanted fiches; then
+-    FICHES_SUITE=fiches probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
++    FICHES_SUITE=cases probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
+     fiches=$?
+ fi
+ # A sheet opened again after its film or its episode was played here (window 2's 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3, 24 Dec 2026): how long the
+diff --git a/tools/aurora-speed/run-speed-locks.test.cjs b/tools/aurora-speed/run-speed-locks.test.cjs
+index 3f2cff870..e443f7853 100644
+--- a/tools/aurora-speed/run-speed-locks.test.cjs
++++ b/tools/aurora-speed/run-speed-locks.test.cjs
+@@ -424,7 +424,7 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
+         pages: ['pages-ceilings-f2.json', 'pages'],
+         vu: ['vu-ceilings-f4.json', 'fiche-vu'],
+         vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
+-        fiches: ['fiches-ceilings-f4.json', 'fiche-fiches'],
++        fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
+         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
+         'lancement-serveur': ['lancement-serveur-ceilings-f4.json', 'serveur'],
+@@ -1038,17 +1038,14 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it
+         spawnSync(process.execPath, [probe, ...args], {
+             encoding: 'utf8',
+             windowsHide: true,
+-            env: { ...process.env, FICHES_SUITE: 'fiches', ...env },
++            env: { ...process.env, FICHES_SUITE: 'cases', ...env },
+         });
+-    const gesturesOf = (list) => {
+-        assert.equal(list.status, 0, list.stderr);
+-        return list.stdout
+-            .trim()
+-            .split('\n')
+-            .map((line) => line.trim().split(/\s+/)[1]);
+-    };
+     const list = played(['--liste']);
+-    const gestures = gesturesOf(list);
++    assert.equal(list.status, 0, list.stderr);
++    const gestures = list.stdout
++        .trim()
++        .split('\n')
++        .map((line) => line.trim().split(/\s+/)[1]);
+     const { temoin, verrous, sansPlafond } = JSON.parse(
+         fs.readFileSync(path.join(__dirname, 'fiches-ceilings-f4.json'), 'utf8')
+     );
+@@ -1062,17 +1059,11 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it
+     }
+     held.add(temoin.ecran);
+     assert.deepEqual([...held].sort(), [...gestures].sort());
+-    // The short suite, replayed by hand: each gesture once, none of its own, and a title opened from the actor's page last, never in the
+-    // middle — the ceiling of « acteur-retour » was measured with none before it.
+-    const short = gesturesOf(played(['--liste'], { FICHES_SUITE: 'cases' }));
+-    assert.deepEqual(
+-        short.filter(
+-            (screen, i) =>
+-                !gestures.includes(screen) || short.indexOf(screen) !== i
+-        ),
+-        []
+-    );
+-    assert.deepEqual(short.slice(-2), ['acteur-titre', 'acteur-titre-retour']);
++    // Last, never in the middle: the ceiling of « acteur-retour » was measured with no title opened from the actor's page before it.
++    assert.deepEqual(gestures.slice(-2), [
++        'acteur-titre',
++        'acteur-titre-retour',
++    ]);
+     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
+     const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
+     assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);

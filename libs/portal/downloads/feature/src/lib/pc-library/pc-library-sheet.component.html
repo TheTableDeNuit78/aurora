@@ -35,11 +35,6 @@
                     'DOWNLOADS.OFFLINE_DETAIL.FILE_SIZE_NAMED'
                         | translate: { size: sizeText(file.sizeBytes) }
                 }}</app-meta-chip>
-                @if (quality(); as itsQuality) {
-                    <app-meta-chip data-testid="pc-library-quality">{{
-                        itsQuality
-                    }}</app-meta-chip>
-                }
             }
             @if (tmdb()?.year ?? shown.year; as year) {
                 <app-meta-chip>{{ year }}</app-meta-chip>
@@ -108,12 +103,6 @@
                     "
                     [sections]="filmMenu()"
                     (selected)="run($event, file)"
-                />
-                <!-- Last: it comes later, and moves no button. -->
-                <app-pc-library-better-button
-                    [film]="shown.key"
-                    [quality]="quality()"
-                    [wanted]="wanted()"
                 />
             }
         </ng-template>

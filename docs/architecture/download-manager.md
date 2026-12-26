@@ -472,12 +472,6 @@ available after restart and after the source archive expires.
   `HEAD` with `Range`. An `http:` address rather than `file:`: the sound relay
   and the film's subtitles read it as they read the provider's. A film moved or
   found again (idea 145) keeps its address (`follow`, from `pointRowAt`).
-- `DOWNLOADS_VIDEO_SIZE` answers the size of a film's picture, read in its file
-  (`audioRelay.inspectDetails`), or `null`. It refuses what
-  `DOWNLOADS_PLAY_FILE` refuses, and a list of addresses (`.m3u8`, `.mpd`):
-  to read one is to read the stream it names. The offline detail of a film
-  says its quality from it, and offers his provider's better copy as the sheet
-  of « Mes fichiers » does (`pc-library-better-quality.service.ts`).
 - `ResolvedPortalPlayback.localFile` says a playback reads the disk: a failure
   then asks nothing of the provider, and the error card offers Windows instead
   of « Copy URL ». `isLocalFilmUrl` keeps it out of « no connection ».

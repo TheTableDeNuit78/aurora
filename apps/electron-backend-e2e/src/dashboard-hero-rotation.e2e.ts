@@ -10,10 +10,6 @@ import {
     test,
     waitForXtreamWorkspaceReady,
 } from './electron-test-fixtures';
-import {
-    emulateFocusAgain,
-    showRealWindowState,
-} from './real-window-state.fixture';
 
 /** Index of the dot marked `aria-current`, i.e. the slide on screen. */
 async function activeDotIndex(page: Page): Promise<number> {
@@ -30,15 +26,6 @@ async function activeDotIndex(page: Page): Promise<number> {
  * another window takes the focus; on return the window gives the focus back to
  * the dot that was clicked. That focus is restored, not a keyboard user
  * arriving: the showcase must keep rotating.
- *
- * Windows has one foreground, and the window of a test playing beside this
- * one takes it when it opens: nothing here asks for it. A window that never
- * had it does not lose it either, and Playwright's click tells the page it has
- * the focus all the same (`RenderWidgetHostImpl::Focus`, input_handler.cc).
- * So another page, in the same window, takes the focus from this one: no
- * foreground is needed for that, and Chromium tells the page as it does when
- * its window is left (`RenderWidgetHostImpl::LostFocus`). It comes back with
- * Playwright's focus, by the same events (`FocusController::FocusHasChanged`).
  */
 async function keepsRotatingAfterAltTab(
     app: LaunchedElectronApp
@@ -55,6 +42,22 @@ async function keepsRotatingAfterAltTab(
         )
     );
 
+    // The window's real focus, not the one Playwright emulates.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setFocusEmulationEnabled', {
+        enabled: false,
+    });
+    await app.electronApp.evaluate(({ BrowserWindow }) => {
+        const main = BrowserWindow.getAllWindows().find((window) =>
+            window.isVisible()
+        );
+        (globalThis as { heroMain?: unknown }).heroMain = main;
+        main?.focus();
+    });
+    await expect
+        .poll(() => page.evaluate(() => document.hasFocus()))
+        .toBe(true);
+
     // A click on a dot leaves the focus on it, rotating.
     const target = ((await activeDotIndex(page)) + 1) % (await dots.count());
     await dots.nth(target).click();
@@ -62,55 +65,36 @@ async function keepsRotatingAfterAltTab(
     await expect(dots.nth(target)).toBeFocused();
     await expect(hero).not.toHaveClass(/hero--paused/);
 
-    // Alt+Tab away: Alt reaches the page, then another one has the focus.
+    // Alt+Tab away: Alt reaches the page, another window takes over.
     await page.keyboard.press('Alt');
-    await app.electronApp.evaluate(
-        async ({ BrowserWindow, WebContentsView }) => {
-            const main = BrowserWindow.getAllWindows().find((window) =>
-                window.isVisible()
-            );
-            if (!main) throw new Error('the window of the app is not shown');
-            const other = new WebContentsView();
-            other.setBounds({ x: 0, y: 0, width: 1, height: 1 });
-            main.contentView.addChildView(other);
-            await other.webContents.loadURL('about:blank');
-            Object.assign(globalThis, { heroMain: main, heroOther: other });
-            // Only what has the focus of the window can lose it.
-            main.webContents.focus();
-            other.webContents.focus();
-        }
-    );
-    await showRealWindowState(page);
+    await app.electronApp.evaluate(({ BrowserWindow }) => {
+        const other = new BrowserWindow({
+            width: 320,
+            height: 200,
+            skipTaskbar: true,
+        });
+        (globalThis as { heroOther?: unknown }).heroOther = other;
+        other.focus();
+    });
     await expect
         .poll(() => page.evaluate(() => document.hasFocus()))
         .toBe(false);
 
-    // …and back: the window gets its focus, then gives the dot its own.
-    await dots.nth(target).evaluate((dot) => {
-        const given: string[] = [];
-        (globalThis as { heroGiven?: string[] }).heroGiven = given;
-        window.addEventListener('focus', () => given.push('window'));
-        dot.addEventListener('focusin', () => given.push('dot'));
-    });
-    await emulateFocusAgain(page);
-    await expect
-        .poll(() =>
-            page.evaluate(
-                () => (globalThis as { heroGiven?: string[] }).heroGiven
-            )
-        )
-        .toEqual(['window', 'dot']);
-    // The other page goes once this one is back, never in the middle of a
-    // switch: a window destroyed there crashed Electron on Windows in 3 runs
-    // out of 15 (24 Nov 2026: exit code 0xC000041D,
-    // STATUS_FATAL_USER_CALLBACK_EXCEPTION).
+    // …and back: the window gives the focus back to the dot. The
+    // other window goes only once the focus is back: destroyed in
+    // the same call as the focus() (mid-switch), it crashed Electron
+    // on Windows in 3 runs out of 15 (24 Nov 2026: exit code
+    // 0xC000041D, STATUS_FATAL_USER_CALLBACK_EXCEPTION).
     await app.electronApp.evaluate(() => {
-        const { heroMain, heroOther } = globalThis as unknown as {
-            heroMain: Electron.BrowserWindow;
-            heroOther: Electron.WebContentsView;
-        };
-        heroMain.contentView.removeChildView(heroOther);
-        heroOther.webContents.close();
+        (globalThis as { heroMain?: Electron.BrowserWindow }).heroMain?.focus();
+    });
+    await expect
+        .poll(() => page.evaluate(() => document.hasFocus()))
+        .toBe(true);
+    await app.electronApp.evaluate(() => {
+        (
+            globalThis as { heroOther?: Electron.BrowserWindow }
+        ).heroOther?.destroy();
     });
     await expect(dots.nth(target)).toBeFocused();
 

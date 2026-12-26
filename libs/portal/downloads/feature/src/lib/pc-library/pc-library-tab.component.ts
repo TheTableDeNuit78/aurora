@@ -18,22 +18,21 @@ import {
     pcLibraryTitles,
     type PcLibraryTitle,
 } from '@iptvnator/portal/shared/util';
-import { injectByteSizeText, injectTranslationTick } from '@iptvnator/services';
+import { injectByteSizeText } from '@iptvnator/services';
 import {
     PcLibraryService,
     PcLibraryTmdbService,
     pcLibraryTmdbTitle,
     withPcLibraryPoster,
 } from '@iptvnator/services/pc-library';
-import { phoneUpright, SimilarRailComponent } from '@iptvnator/ui/components';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { SimilarRailComponent } from '@iptvnator/ui/components';
+import { TranslatePipe } from '@ngx-translate/core';
 import { fromEvent, startWith } from 'rxjs';
 import { foldForSearch } from '../library/download-library-layout';
 import {
     runLibraryRescan,
     type LibraryRescanState,
 } from '../library/library-rescan';
-import { PcLibraryBetterQualityService } from './pc-library-better-quality.service';
 import { pcLibraryCard } from './pc-library-cards';
 import { injectPcLibrarySagaRows } from './pc-library-saga-rows';
 
@@ -74,13 +73,8 @@ const sameJson = (a: unknown, b: unknown): boolean =>
 export class PcLibraryTabComponent {
     protected readonly library = inject(PcLibraryService);
     private readonly tmdb = inject(PcLibraryTmdbService);
-    private readonly betterQuality = inject(PcLibraryBetterQualityService);
     private readonly router = inject(Router);
-    private readonly translate = inject(TranslateService);
-    private readonly languageTick = injectTranslationTick();
     private readonly sizeText = injectByteSizeText();
-    /** Its cards draw no quality: none is looked for. */
-    private readonly phone = phoneUpright();
 
     /** A Back from a sheet finds the same titles, so its place among them. */
     private readonly left: PcLibraryLeftOn | undefined =
@@ -166,14 +160,11 @@ export class PcLibraryTabComponent {
         return titles.map((title) => {
             const { posterUrl, year } = title;
             const asked = pcLibraryTmdbTitle(title);
-            // All read when the card is drawn: a disk of a thousand films
-            // asks for those on the screen, TMDB for those without a picture
-            // beside them.
+            // Both read when the card is drawn: a disk of a thousand films
+            // asks for those on the screen, without a picture beside them.
             return withPcLibraryPoster(
-                pcLibraryCard(
-                    title,
-                    () => (posterUrl ? year : this.tmdb.year(asked)),
-                    computed(() => this.offeredQuality(title))
+                pcLibraryCard(title, () =>
+                    posterUrl ? year : this.tmdb.year(asked)
                 ),
                 () => posterUrl ?? this.tmdb.poster(asked)
             );
@@ -271,24 +262,6 @@ export class PcLibraryTabComponent {
         void this.router.navigate(
             ['/workspace', 'downloads', 'files', String(id)],
             { state: { returnUrl: this.router.url } }
-        );
-    }
-
-    /**
-     * « 4K dispo »: « 4K » alone would say it of his file. Looked for by the
-     * name TMDB gives the film, so once it has answered.
-     */
-    private offeredQuality(title: PcLibraryTitle): string | null {
-        if (title.kind !== 'film' || this.phone()) return null;
-        const asked = pcLibraryTmdbTitle(title);
-        if (!title.posterUrl && this.tmdb.waiting(asked)) return null;
-        const quality = this.betterQuality.badge(title, this.tmdb.known(asked));
-        this.languageTick();
-        return (
-            quality &&
-            this.translate.instant('DOWNLOADS.PC_FILES.BETTER_BADGE', {
-                quality,
-            })
         );
     }
 

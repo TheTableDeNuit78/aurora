@@ -1,4 +1,4 @@
-import { computed, type Injector, signal, type Signal } from '@angular/core';
+import { computed, inject, signal, type Signal } from '@angular/core';
 import {
     getPortalPlaybackProgressPercent,
     isPortalPlaybackInProgress,
@@ -7,15 +7,19 @@ import {
     type PcLibraryTitle,
 } from '@iptvnator/portal/shared/util';
 import {
+    PcLibraryPhone,
     PcLibraryService,
     PcLibraryTmdbService,
     pcLibraryTmdbTitle,
     type PcLibraryTmdbTitle,
 } from '@iptvnator/services/pc-library';
 import type { PcLibraryFile } from '@iptvnator/shared/interfaces';
-import { PC_LIBRARY_LINK } from './dashboard-pc-film-cards';
+import { keepReadFromPc } from './dashboard-pc-reads';
 import type { DashboardRailCard } from './dashboard-rail.component';
 import { RAIL_ITEM_LIMIT } from './dashboard-rail.utils';
+
+/** The whole list; a title's sheet is right under it. */
+export const PC_LIBRARY_LINK = ['/workspace', 'downloads', 'files'];
 
 /** A film he is in the middle of, or any episode of a series he follows. */
 const startedAt = ({ kind, place }: PcLibraryFile): number =>
@@ -69,32 +73,34 @@ function pcLibraryCard(
     };
 }
 
-export interface PcLibraryRow {
-    readonly cards: Signal<DashboardRailCard[]>;
-    /** Asks the PC again; false when it did not answer. Never throws. */
-    readonly read: () => Promise<boolean>;
-}
-
-/** Of `injectPcLibraryCards`, which fetches this file on the phone alone. */
-export function pcLibraryRow(injector: Injector): PcLibraryRow {
-    const library = injector.get(PcLibraryService);
-    const tmdb = injector.get(PcLibraryTmdbService);
+/**
+ * The phone's row « Mes fichiers » (Hugo, 25 Dec 2026 at 16:49): the films and
+ * series of its PC's disks, watched without the account's place. It goes when
+ * the PC stops answering (16:08: « seulement quand il detecte que le pc est
+ * allume »). None on the PC, whose Downloads have their tab.
+ */
+export function injectPcLibraryCards(): Signal<DashboardRailCard[]> {
+    const library = inject(PcLibraryService);
+    const phone = inject(PcLibraryPhone);
+    if (!phone.bridge()) return signal([]);
+    const tmdb = inject(PcLibraryTmdbService);
     // What it said last holds the row until this page has asked it.
     const there = signal(true);
-    // The whole disk is sorted once a list, not at each poster that comes.
-    const titles = computed(() =>
-        there() ? lastMovedTitles(library.contents()?.files ?? []) : []
-    );
-    return {
-        cards: computed(() =>
-            titles().map((title) =>
-                pcLibraryCard(title, (asked) => tmdb.poster(asked))
-            )
-        ),
+    keepReadFromPc({
         read: async () => {
             const answered = await library.load();
             there.set(answered);
             return answered;
         },
-    };
+        onChecked: phone.onChecked,
+    });
+    // The whole disk is sorted once a list, not at each poster that comes.
+    const titles = computed(() =>
+        there() ? lastMovedTitles(library.contents()?.files ?? []) : []
+    );
+    return computed(() =>
+        titles().map((title) =>
+            pcLibraryCard(title, (asked) => tmdb.poster(asked))
+        )
+    );
 }

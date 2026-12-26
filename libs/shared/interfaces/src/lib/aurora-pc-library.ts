@@ -2,7 +2,6 @@ import type {
     PcLibraryContents,
     PcLibraryFile,
     PcLibraryPlace,
-    PcLibraryVideoSize,
 } from './pc-library';
 
 /**
@@ -47,15 +46,6 @@ function placeOf(value: unknown): PcLibraryPlace | undefined {
     return said && at !== undefined ? { ...said, at } : undefined;
 }
 
-function videoSizeOf(value: unknown): PcLibraryVideoSize | undefined {
-    const said = (value ?? {}) as Partial<
-        Record<keyof PcLibraryVideoSize, unknown>
-    >;
-    const height = numberOf(said.height);
-    const width = numberOf(said.width);
-    return height && width ? { height, width } : undefined;
-}
-
 function fileOf(value: unknown): PcLibraryFile | null {
     if (!value || typeof value !== 'object') return null;
     const said = value as Partial<Record<keyof PcLibraryFile, unknown>>;
@@ -81,7 +71,6 @@ function fileOf(value: unknown): PcLibraryFile | null {
         sizeBytes: numberOf(said.sizeBytes) ?? 0,
         modifiedAt: numberOf(said.modifiedAt) ?? 0,
         durationSeconds: numberOf(said.durationSeconds),
-        videoSize: videoSizeOf(said.videoSize),
         posterUrl: textOf(said.posterUrl),
         playsHere: true,
         place: placeOf(said.place),

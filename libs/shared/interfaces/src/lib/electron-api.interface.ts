@@ -14,7 +14,7 @@ import type {
 } from './xtream-content-selection';
 import type { FirebaseBackupPasswordBridge } from './firebase-backup-password.interface';
 import type { FirebaseBackupFileBridge } from './firebase-backup-file.interface';
-import type { PcLibraryBridge, PcLibraryVideoSize } from './pc-library';
+import type { PcLibraryBridge } from './pc-library';
 import type {
     KeptXtreamDetailAnswer,
     XtreamDetailAnswerWrite,
@@ -1918,13 +1918,6 @@ export interface ElectronBridgeApi
     downloadsOpenFileHere?: (
         filePath: string
     ) => Promise<ElectronBridgeErrorResult & { url?: string }>;
-    /**
-     * The size of a downloaded film's picture, read in its file; `null` when
-     * it could not be. Older preloads lack it.
-     */
-    downloadsVideoSize?: (
-        filePath: string
-    ) => Promise<PcLibraryVideoSize | null>;
     downloadsClearCompleted: (
         playlistId?: string
     ) => Promise<DownloadRecoveryResult>;

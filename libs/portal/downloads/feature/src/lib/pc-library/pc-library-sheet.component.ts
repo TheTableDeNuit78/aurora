@@ -50,8 +50,6 @@ import {
     offlineRatingLabel,
 } from '../offline-detail/download-offline-detail.presentation';
 import { playOfflineOnArrival } from '../offline-detail/download-offline-playback.service';
-import { PcLibraryBetterButtonComponent } from './pc-library-better-button.component';
-import { pcLibraryQuality, pcLibraryWanted } from './pc-library-better-quality';
 import { PcLibraryPlaybackService } from './pc-library-playback.service';
 import { PcLibrarySagaRowComponent } from './pc-library-saga-row.component';
 import {
@@ -83,7 +81,6 @@ const TMDB_AWAITED_MS = 4000;
         MatIconModule,
         MatMenuModule,
         MetaChipComponent,
-        PcLibraryBetterButtonComponent,
         PcLibrarySagaRowComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
@@ -187,24 +184,6 @@ export class PcLibrarySheetComponent {
         const film = this.film();
         return film ? [{ items: this.menuOf(film) }] : [];
     });
-    /** Read on the disk, never from its name. */
-    readonly quality = computed(() => {
-        const size = this.film()?.videoSize;
-        return size ? pcLibraryQuality(size) : null;
-    });
-    /**
-     * The same while he watches, and his place moves. TMDB's title and year
-     * first: the file's name is often wrong.
-     */
-    readonly wanted = computed(
-        () => {
-            const title = this.title();
-            return title?.kind === 'film' && !this.awaited()
-                ? pcLibraryWanted(title, this.tmdb())
-                : null;
-        },
-        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
-    );
     /** TMDB's, else the file's own. */
     readonly durationLabel = computed(() => {
         const film = this.film();

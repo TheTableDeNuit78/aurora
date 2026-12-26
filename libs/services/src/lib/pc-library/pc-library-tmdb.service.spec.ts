@@ -90,10 +90,6 @@ describe('PcLibraryTmdbService', () => {
     it("asks a film by its .nfo's number, its title and its year, once for its card, its sheet and its other file", async () => {
         enrichMovie.mockResolvedValue(DUNE_PAGE);
         const sheet = service.detail(DUNE);
-        // What is known of it asks nothing.
-        expect(service.known(DUNE)).toBeNull();
-        await settle();
-        expect(enrichMovie).not.toHaveBeenCalled();
 
         expect(sheet()).toBeNull();
         expect(service.poster(DUNE)).toBeNull();
@@ -105,7 +101,6 @@ describe('PcLibraryTmdbService', () => {
         ]);
         expect(service.poster(DUNE)).toBe(`${IMAGES}/w500/dune.jpg`);
         expect(sheet()).toEqual({
-            tmdbId: 438631,
             title: 'Dune : Première partie',
             originalTitle: 'Dune',
             year: 2021,
@@ -123,7 +118,6 @@ describe('PcLibraryTmdbService', () => {
             ],
             durationMinutes: 155,
         });
-        expect(service.known(DUNE)).toBe(sheet());
     });
 
     it('asks a name TMDB does not know by its other spellings, in turn, until one is known', async () => {
@@ -148,28 +142,21 @@ describe('PcLibraryTmdbService', () => {
     it('tells a film its name did not by its length, and takes no poster away when the length comes later', async () => {
         const five = film('Transformers 5');
         const measured = { ...five, durationSeconds: 8_940 };
-        // Its .nfo tells the film: no other is looked for by its length.
-        const numbered = { ...measured, key: 'nfo', tmdbId: 7 };
         service.poster(five);
-        service.poster(numbered);
         await settle();
         expect(service.waiting(five)).toBe(false);
-        expect(service.waiting(numbered)).toBe(false);
         expect(findByLength).not.toHaveBeenCalled();
 
         findByLength.mockResolvedValue(DUNE_PAGE);
         // Its sheet keeps the place of what may still come.
         expect(service.waiting(measured)).toBe(true);
         expect(service.poster(measured)).toBeNull();
-        expect(service.poster(numbered)).toBeNull();
         await settle();
         expect(findByLength.mock.calls).toEqual([
             [{ durationSeconds: 8_940, title: 'Transformers 5' }],
         ]);
         expect(service.waiting(measured)).toBe(false);
         expect(service.poster(measured)).toBe(`${IMAGES}/w500/dune.jpg`);
-        expect(service.known(measured)?.tmdbId).toBe(438631);
-        expect(service.known(five)).toBeNull();
 
         enrichMovie.mockReset().mockResolvedValue(DUNE_PAGE);
         service.poster(DUNE);

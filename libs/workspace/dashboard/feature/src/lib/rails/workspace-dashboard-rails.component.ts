@@ -85,11 +85,11 @@ import { DashboardHeroComponent } from './dashboard-hero.component';
 import { DashboardPcFilmComponent } from './dashboard-pc-film.component';
 import { DashboardProviderNoticeComponent } from './dashboard-provider-notice.component';
 import { DashboardOfflineRailComponent } from './dashboard-offline-rail.component';
+import { injectPcFilmCards } from './dashboard-pc-film-cards';
 import {
-    injectPcFilmCards,
     injectPcLibraryCards,
     PC_LIBRARY_LINK,
-} from './dashboard-pc-film-cards';
+} from './dashboard-pc-library-cards';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';

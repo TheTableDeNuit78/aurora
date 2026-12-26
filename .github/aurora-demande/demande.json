@@ -1,20 +1,48 @@
 {
- "source": "055bf57bdabb9935b21f13bb726c130422944a18",
+ "source": "d7c206a28e8900560b8610a7c3a7e5d89bd0f01d",
  "lots": [
   "commit",
-  "jsdom-native-yield.environment.test.mjs",
-  "aurora-without-website.test.mjs"
+  "fausses.cjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "f25f4cbbab844bf3b6b42203d205d3e24819382b",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/testing/aurora-without-website.test.mjs",
-   "tools/testing/jsdom-native-yield.environment.test.mjs"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "fiche-entiere-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "each its own suite and ceilings",
+    "dit": "la nuit rejoue la suite courte"
+   },
+   {
+    "id": "fiche-entiere-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every one has its ceiling or the reason it has none",
+    "dit": "un geste joué n’a ni plafond ni raison"
+   },
+   {
+    "id": "fiche-entiere-3",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "every one has its ceiling or the reason it has none",
+    "dit": "un titre ouvert depuis l’acteur au milieu de la suite courte"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/fiches-ceilings-f4.json",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
  }
 }
