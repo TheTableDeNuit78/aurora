@@ -42,6 +42,11 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
     /** The network, as `fetch` reaches it. */
     const network = (url: string, { signal }: RequestInit = {}) =>
         new Promise((answer, fail) => {
+            // Cut already, the real one sends nothing.
+            if (signal?.aborted) {
+                fail(new Error('cut'));
+                return;
+            }
             signal?.addEventListener('abort', () => fail(new Error('cut')));
             asked.push({
                 url,
@@ -101,7 +106,7 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
                 told.push(code)
         );
         engine.attachMediaElement(document.createElement('video'));
-        ahead.load(url, () => engine.load());
+        ahead.load(url, engine);
         return { engine, told };
     }
 
@@ -179,16 +184,24 @@ describe('TsAhead (5-EMISSION-PASSEE-DEMARRE-F5)', () => {
 
     it('leaves any other request alone, and cuts the one nothing took', () => {
         ahead.ask(PROGRAMME);
-        ahead.load(PROGRAMME, () => void fetch(OTHER));
+        ahead.load(PROGRAMME, { load: () => fetch(OTHER) });
 
         expect(urls()).toEqual([PROGRAMME, OTHER]);
         expect(cut()).toEqual([true, undefined]);
         expect(page['fetch']).toBe(network);
     });
 
-    it('asks for nothing without a player to take it', () => {
-        TestBed.inject(HlsListAhead).closes(player);
+    it('asks for nothing beside a `.ts` that plays, nor without a player to take it', () => {
+        // A channel its player took to its `.ts` by itself, its list refused.
+        const { engine } = click(OTHER);
         ahead.ask(PROGRAMME);
-        expect(urls()).toEqual([]);
+        expect(urls()).toEqual([OTHER]);
+        ahead.closes(engine);
+        ahead.ask(PROGRAMME);
+        expect(urls()).toEqual([OTHER, PROGRAMME]);
+
+        TestBed.inject(HlsListAhead).closes(player);
+        ahead.ask(OTHER);
+        expect(urls()).toEqual([OTHER, PROGRAMME]);
     });
 });

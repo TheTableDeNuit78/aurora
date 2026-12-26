@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html
+index bef730b17..cfd445969 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html
+@@ -166,7 +166,6 @@
+                     type="button"
+                     mat-button
+                     data-testid="start-over"
+-                    (pointerdown)="picked.data.ahead?.($event)"
+                     (click)="choose('start-over')"
+                 >
+                     <mat-icon aria-hidden="true" svgIcon="replay" />

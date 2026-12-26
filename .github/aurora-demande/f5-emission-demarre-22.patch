@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.ts
+index 83b1c3a57..ae3b174f4 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.ts
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.ts
+@@ -151,7 +151,6 @@ export class EpgTimelineTrackComponent {
+ 
+     /** « i » only opens its details: all the rest of the block plays it. */
+     onBlockPress(event: PointerEvent, block: TimelineBlock): void {
+-        if ((event.target as Element).closest('.epg-timeline__info')) return;
+         this.blockPress.emit({ event, block });
+     }
+ 

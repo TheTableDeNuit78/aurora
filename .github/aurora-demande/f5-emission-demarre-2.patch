@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+index cc3ea24bd..dfc532954 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+@@ -56,7 +56,7 @@ export class TsAhead {
+             url,
+             cut,
+             answer: fetch(url, { ...AS_MPEGTS_ASKS, signal: cut.signal }).then(
+-                (response) => (response.ok ? response : refused()),
++                (response) => response,
+                 refused
+             ),
+         };

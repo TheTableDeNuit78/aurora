@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+index e3dfee1d4..ff700752a 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+@@ -125,7 +125,6 @@ export function askListAhead(direct: DirectNow): XtreamReplayAhead {
+             xtreamReplayStart(urls, now.playlist, program, item)?.then(
+                 ({ url }) => {
+                     if (
+-                        untracked(direct.playback) === now.playback &&
+                         isKind(url, PlaybackSourceKind.MpegTs)
+                     )
+                         streams.ask(url);

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+index cc3ea24bd..b013533f3 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+@@ -45,7 +45,6 @@ export class TsAhead {
+         if (!this.lists.playerThere || this.asked?.url === url) return;
+         // Two at once, on an account of one place, were never measured; and a
+         // channel whose list was refused plays its `.ts` without a word.
+-        if (this.engines.size) return;
+         this.drop();
+         const cut = new AbortController();
+         const refused = (): null => {

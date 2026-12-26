@@ -1,0 +1,14 @@
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts
+index 289b79b3a..ba5f39d8c 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts
+@@ -363,8 +363,7 @@ export class EpgTimelineComponent {
+     }
+ 
+     onBlockPress({ event, block }: TimelineBlockPress): void {
+-        if (this.canCatchUp(block))
+-            this.programPressed.emit({ event, program: block.program });
++        this.programPressed.emit({ event, program: block.program });
+     }
+ 
+     onBlockClick(block: TimelineBlock): void {

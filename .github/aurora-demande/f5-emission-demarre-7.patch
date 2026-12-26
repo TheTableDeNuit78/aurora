@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+index cc3ea24bd..2ac288c56 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+@@ -87,7 +87,6 @@ export class TsAhead {
+             engine.load();
+         } finally {
+             self.fetch = usual;
+-            if (!taken) asked.cut.abort();
+         }
+     }
+ 

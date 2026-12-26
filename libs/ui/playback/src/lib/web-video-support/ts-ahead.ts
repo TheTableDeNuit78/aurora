@@ -35,12 +35,17 @@ interface TsAsked {
 @Injectable({ providedIn: 'root' })
 export class TsAhead {
     private readonly lists = inject(HlsListAhead);
+    /** The `.ts` engines there, each with a stream of its own. */
+    private readonly engines = new Set<object>();
     private asked: TsAsked | null = null;
     private timer: ReturnType<typeof setTimeout> | undefined;
 
     /** The button is down on the programme at `url`. */
     ask(url: string): void {
         if (!this.lists.playerThere || this.asked?.url === url) return;
+        // Two at once, on an account of one place, were never measured; and a
+        // channel whose list was refused plays its `.ts` without a word.
+        if (this.engines.size) return;
         this.drop();
         const cut = new AbortController();
         const refused = (): null => {
@@ -59,14 +64,15 @@ export class TsAhead {
     }
 
     /**
-     * Runs `load`, in which mpegts.js asks for `url`: the stream asked
+     * Loads `engine`, in which mpegts.js asks for `url`: the stream asked
      * already, if any, is its answer. Its own loader has no other door, and
      * keeps the rest (a cut, a long pause, a jump).
      */
-    load(url: string, load: () => void): void {
+    load(url: string, engine: { load(): unknown }): void {
+        this.engines.add(engine);
         const asked = this.take(url);
         if (!asked) {
-            load();
+            engine.load();
             return;
         }
         const usual = self.fetch;
@@ -78,11 +84,16 @@ export class TsAhead {
             return asked.answer.then((answer) => answer ?? usual(input, init));
         };
         try {
-            load();
+            engine.load();
         } finally {
             self.fetch = usual;
             if (!taken) asked.cut.abort();
         }
+    }
+
+    /** `engine` is gone, and its stream with it. */
+    closes(engine: object): void {
+        this.engines.delete(engine);
     }
 
     /** mpegts.js has the stream now, and its own time to wait for it. */

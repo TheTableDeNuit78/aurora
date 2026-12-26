@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+index e3dfee1d4..f88e4cffc 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts
+@@ -113,7 +113,7 @@ export function askListAhead(direct: DirectNow): XtreamReplayAhead {
+     );
+ 
+     return (event, program, item) => {
+-        const now = isMousePress(event) ? untracked(playing) : null;
++        const now = event ? untracked(playing) : null;
+         if (
+             !now?.playback.isLive ||
+             !isKind(now.playback.streamUrl, PlaybackSourceKind.Hls)

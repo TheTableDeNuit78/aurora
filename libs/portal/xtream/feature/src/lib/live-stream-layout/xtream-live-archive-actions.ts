@@ -1,3 +1,4 @@
+import type { ReplayTry } from '@iptvnator/portal/shared/util';
 import {
     XtreamPlaylistData,
     XtreamUrlService,
@@ -64,15 +65,15 @@ export type XtreamReplayAhead = (
 ) => void;
 
 /**
- * The address that replays `program`: what its click plays, and what its press
- * asks for before (`askListAhead`). Null for a programme without its times.
+ * What replays `program`: its click plays it, its press asks for its address
+ * before (`askListAhead`). Null for a programme without its times.
  */
-export function xtreamReplayUrl(
+export function xtreamReplayStart(
     urls: XtreamUrlService,
     playlist: XtreamPlaylistData,
     program: EpgProgram,
     item: XtreamLiveChannelItem
-): Promise<string> | null {
+): Promise<ReplayTry> | null {
     const start = getProgramTimestampSeconds(
         program.start,
         program.startTimestamp
@@ -82,7 +83,7 @@ export function xtreamReplayUrl(
         program.stopTimestamp
     );
     if (!start || !stop) return null;
-    return urls.resolveCatchupUrl(
+    return urls.startCatchup(
         playlist.id,
         {
             allowedOutputFormats: playlist.allowedOutputFormats,

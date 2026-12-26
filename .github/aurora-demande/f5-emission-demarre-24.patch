@@ -1,0 +1,18 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index 034f4792b..2f931d165 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -138,13 +138,6 @@
+                 <button
+                     type="button"
+                     class="epg-guide-row__watch"
+-                    (pointerdown)="
+-                        catchUp()?.ahead?.(
+-                            $event,
+-                            channel(),
+-                            item.block.program
+-                        )
+-                    "
+                     (click)="onWatchClick($event, item)"
+                     [attr.aria-label]="'EPG.TIMELINE.WATCH' | translate"
+                 >

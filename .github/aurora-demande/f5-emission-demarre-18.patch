@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+index c99778bab..cb2fda57c 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+@@ -159,7 +159,7 @@ export function createXtreamGuideCatchUp(
+         },
+         ahead: (event, channel, program) => {
+             const item =
+-                available(channel, program) ?? airing(channel, program);
++                available(channel, program);
+             if (item) ahead?.(event, program, item);
+         },
+     };

@@ -1,30 +1,419 @@
 {
- "source": "49c6c23959eb915f3ded64ece9886994fe893bd2",
+ "source": "dfb2e86d89309656d223f735a5bdf4c16ca4c9f3",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "fausses.cjs"
  ],
- "base": "381d39f1b126e54ffe9980eb5e4d0b49ce7258bc",
+ "base": "dc7080ba9e037732d30243726f7bae831023fcb6",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-chaine.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "mesures.png",
-    "details.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-channel-names.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-programme-search.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-schedule-cache.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-guide.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-seen-quality.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-stream-failover.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-empty-state.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-journey-geometry.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-scroll.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-zoom.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.utils.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.stall.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-legacy-shortcuts.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.bridge.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.hls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native-captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-controls.native.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-diagnostics.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.remote-playback.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-read-sources.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.ends-at.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.interactions.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.jumps-refused.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.live-lag.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-keys.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.media-title.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.pause.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.picture-in-picture.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.resume.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.subtitle-settings.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "f5-emission-demarre-1",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le flux demandé à l’appui n’est pas donné au clic : demandé deux fois"
+   },
+   {
+    "id": "f5-emission-demarre-2",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "refusé à l’appui, le refus est donné pour la réponse de l’émission"
+   },
+   {
+    "id": "f5-emission-demarre-3",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un appui sans clic garde son flux ouvert"
+   },
+   {
+    "id": "f5-emission-demarre-4",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le flux pris par le lecteur est coupé quand même au bout d’une demi-seconde"
+   },
+   {
+    "id": "f5-emission-demarre-5",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur parti, son flux reste ouvert"
+   },
+   {
+    "id": "f5-emission-demarre-6",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la demande de la page reste remplacée après le départ"
+   },
+   {
+    "id": "f5-emission-demarre-7",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une demande que rien n’a prise reste ouverte"
+   },
+   {
+    "id": "f5-emission-demarre-8",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "sans lecteur pour la prendre, une émission est demandée"
+   },
+   {
+    "id": "f5-emission-demarre-9",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le lecteur ne regarde pas ce que l’appui a demandé (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-10",
+    "specs": [
+     "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une émission est demandée à côté d’un .ts que le lecteur a pris seul, sa liste refusée"
+   },
+   {
+    "id": "f5-emission-demarre-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un lecteur .ts parti compte encore : plus rien n’est demandé à l’appui"
+   },
+   {
+    "id": "f5-emission-demarre-12",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l’adresse est cherchée chez le fournisseur pendant que la chaîne joue (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-13",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une émission est demandée pendant qu’une chaîne joue en .ts : deux .ts à la fois"
+   },
+   {
+    "id": "f5-emission-demarre-14",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "autre chose joue déjà quand l’adresse arrive : demandée quand même"
+   },
+   {
+    "id": "f5-emission-demarre-15",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une émission qui n’est pas un .ts est demandée pour rien"
+   },
+   {
+    "id": "f5-emission-demarre-16",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "un doigt, ou un autre bouton de la souris, demande l’émission"
+   },
+   {
+    "id": "f5-emission-demarre-17",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "Direct n’entend pas l’appui sur une carte de la frise (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-18",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "l’appui ne dit pas l’émission en cours, qui se revoit aussi"
+   },
+   {
+    "id": "f5-emission-demarre-19",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la source du Guide ne garde pas à qui dire l’appui"
+   },
+   {
+    "id": "f5-emission-demarre-20",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "Direct ne donne pas l’appui au Guide"
+   },
+   {
+    "id": "f5-emission-demarre-21",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Revoir depuis le début », dans le lecteur, ne dit pas l’appui"
+   },
+   {
+    "id": "f5-emission-demarre-22",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "le « i » d’une carte de la frise demande l’émission, alors qu’il ouvre sa fiche"
+   },
+   {
+    "id": "f5-emission-demarre-23",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "une carte sans archive est dite aussi"
+   },
+   {
+    "id": "f5-emission-demarre-24",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Regarder » d’une carte du Guide ne dit pas l’appui (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-25",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "la fiche du Guide n’a pas de quoi dire l’appui (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-26",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Regarder depuis le début », dans la fiche, ne dit pas l’appui (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-27",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Revoir depuis le début », dans la fiche, ne dit pas l’appui (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-28",
+    "specs": [
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Revoir depuis le début », sur ce qui joue, ne dit pas l’appui (l’app d’avant)"
+   },
+   {
+    "id": "f5-emission-demarre-29",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Version », dans le lecteur : celle qui joue est redemandée à l’appui, pour rien"
+   },
+   {
+    "id": "f5-emission-demarre-30",
+    "specs": [
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts"
+    ],
+    "tombe": null,
+    "dit": "« Revoir depuis le début », dans le coin du lecteur, ne dit pas l’appui (l’app d’avant)"
+   }
+  ],
+  "formes": [
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-epg-guide-source.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-scopes.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-tune-requests.service.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-source.ts",
+   "libs/ui/epg/src/lib/epg-item-description/epg-item-description.component.ts",
+   "libs/ui/epg/src/lib/epg-program-activation-event.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.html",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline-track.component.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.ts",
+   "libs/ui/playback/src/index.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/controls-top-chrome.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html",
+   "libs/ui/playback/src/lib/player-controls/player-start-over.ts",
+   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.spec.ts",
+   "libs/ui/playback/src/lib/web-video-support/ts-ahead.ts",
+   "tools/aurora-speed/measure-chaine.cjs"
+  ]
  }
 }

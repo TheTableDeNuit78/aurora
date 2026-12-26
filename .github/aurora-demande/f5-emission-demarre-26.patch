@@ -1,0 +1,12 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html
+index bef730b17..3c20d02b2 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.html
+@@ -150,7 +150,6 @@
+                     type="button"
+                     mat-stroked-button
+                     class="now-playing__watch"
+-                    (pointerdown)="picked.data.ahead?.($event)"
+                     (click)="choose('timeshift')"
+                 >
+                     <mat-icon aria-hidden="true" svgIcon="replay" />

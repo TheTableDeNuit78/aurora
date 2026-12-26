@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
+index 7974697eb..aac9e7e3b 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-start-over.ts
+@@ -109,7 +109,7 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
+ 
+     readonly startOverAhead = (event: PointerEvent): void => {
+         const onAir = this.onAir();
+-        if (onAir) this.source()?.ahead(event, onAir.program, onAir.channel);
++        if (onAir && !event) this.source()?.ahead(event, onAir.program, onAir.channel);
+     };
+ 
+     readonly backToLive = (): void => {

@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/player-controls/player-controls.component.html b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+index ce5e6846b..085d7ebae 100644
+--- a/libs/ui/playback/src/lib/player-controls/player-controls.component.html
++++ b/libs/ui/playback/src/lib/player-controls/player-controls.component.html
+@@ -121,7 +121,6 @@
+                 type="button"
+                 class="player-controls__button"
+                 data-test-id="player-controls-start-over"
+-                (pointerdown)="topChrome.startOverAhead($event)"
+                 (click)="topChrome.startOver()"
+                 [attr.aria-label]="
+                     'EMBEDDED_MPV.PLAYER.START_OVER' | translate: { title }

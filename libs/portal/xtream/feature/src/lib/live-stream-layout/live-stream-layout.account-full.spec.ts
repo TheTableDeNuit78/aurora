@@ -9,6 +9,7 @@ import {
     sampleChannel,
     StubEpgTimelineComponent,
 } from './live-stream-layout-stubs.spec-data';
+import { replayForms } from './replay-forms.spec-data';
 
 /** Lets the `.then` after `confirmStart` run. */
 const settle = async () => {
@@ -158,8 +159,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
     it('asks for a past programme as the button goes down on it, only from a channel that plays by its list (5-EMISSION-PASSEE-DEMARRE-F5)', async () => {
         const { component, fixture, next } = open();
         const replay = 'https://example.com/timeshift.ts';
-        const resolve = jest.mocked(
-            TestBed.inject(XtreamUrlService).resolveCatchupUrl
+        const start = jest.mocked(
+            TestBed.inject(XtreamUrlService).startCatchup
         );
         const ask = jest
             .spyOn(TestBed.inject(TsAhead), 'ask')
@@ -181,7 +182,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         });
         const asked = async (press = down()) => {
             ask.mockClear();
-            resolve.mockClear();
+            start.mockClear();
             component.onProgramPressed(press);
             await settle();
             return ask.mock.calls.flat();
@@ -189,7 +190,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         const nothingAsked = async (press = down()) => {
             expect(await asked(press)).toEqual([]);
             // Not even which form its provider answers to.
-            expect(resolve).not.toHaveBeenCalled();
+            expect(start).not.toHaveBeenCalled();
         };
         const playByItsList = () => {
             xtreamStore.constructStreamUrl.mockReturnValueOnce(
@@ -202,7 +203,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         await nothingAsked();
         playByItsList();
         expect(await asked()).toEqual([replay]);
-        const [pressed] = resolve.mock.calls;
+        const [pressed] = start.mock.calls;
         // Another button, a finger, a programme without its times.
         await nothingAsked(down({ button: 2 }));
         await nothingAsked(down({ pointerType: 'touch' }));
@@ -221,9 +222,11 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         await nothingAsked();
         xtreamStore.currentPlaylist.set(account);
         // Not a `.ts`; no answer.
-        resolve.mockResolvedValueOnce('https://example.com/timeshift.m3u8');
+        start.mockResolvedValueOnce(
+            replayForms(['https://example.com/timeshift.m3u8'])
+        );
         expect(await asked()).toEqual([]);
-        resolve.mockRejectedValueOnce(new Error('offline'));
+        start.mockRejectedValueOnce(new Error('offline'));
         expect(await asked()).toEqual([]);
 
         // The ribbon tells it.
@@ -236,7 +239,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         await settle();
         expect(ask.mock.calls).toEqual([[replay]]);
 
-        // Something else plays before the provider's form is known.
+        // Something else plays before that form is read.
         ask.mockClear();
         component.onProgramPressed(down());
         component.playLive(next, true);
@@ -246,7 +249,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         await nothingAsked();
         // A past programme plays; the click asked for what its press does.
         await component['playCatchup'](journal, sampleChannel);
-        expect(resolve.mock.lastCall).toEqual(pressed);
+        expect(start.mock.lastCall).toEqual(pressed);
         expect(component.activePlayback()?.streamUrl).toBe(replay);
         await nothingAsked();
     });

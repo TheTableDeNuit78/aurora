@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+index c99778bab..2bf36f4aa 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.ts
+@@ -83,6 +83,7 @@ export function xtreamReplayStart(
+         program.stopTimestamp
+     );
+     if (!start || !stop) return null;
++    void urls.resolveCatchupUrl('', { serverUrl: '', username: '', password: '' }, 0, 0, 0);
+     return urls.startCatchup(
+         playlist.id,
+         {

@@ -186,7 +186,7 @@ export class HtmlVideoMpegTs {
             if (this.endedEmpty) this.sayIfSilent();
             this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
         });
-        this.ahead.load(url, () => engine.load());
+        this.ahead.load(url, engine);
         this.config.play();
     }
 
@@ -250,5 +250,6 @@ export class HtmlVideoMpegTs {
         player.unload();
         player.detachMediaElement();
         player.destroy();
+        this.ahead.closes(player);
     }
 }

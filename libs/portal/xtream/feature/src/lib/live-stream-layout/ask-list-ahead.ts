@@ -11,7 +11,7 @@ import { HlsListAhead, TsAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import {
     type XtreamReplayAhead,
-    xtreamReplayUrl,
+    xtreamReplayStart,
 } from './xtream-live-archive-actions';
 
 /** What Direct plays when the button goes down. */
@@ -55,7 +55,8 @@ const isMousePress = (event: PointerEvent): boolean =>
  * 5-EMISSION-PASSEE-DEMARRE-F5: what it returns asks a past programme for its
  * own buttons, which know which one they replay ({@link TsAhead}). Only from a
  * channel that plays by its list: two `.ts` streams at once, on an account of
- * one place, were never measured.
+ * one place, were never measured. The one its player took by itself, its list
+ * refused, is known there alone.
  */
 export function askListAhead(direct: DirectNow): XtreamReplayAhead {
     const lists = inject(HlsListAhead);
@@ -112,18 +113,17 @@ export function askListAhead(direct: DirectNow): XtreamReplayAhead {
     );
 
     return (event, program, item) => {
-        if (((globalThis as { __f5c?: number }).__f5c ?? 1) < 1) return;
         const now = isMousePress(event) ? untracked(playing) : null;
         if (
             !now?.playback.isLive ||
             !isKind(now.playback.streamUrl, PlaybackSourceKind.Hls)
         )
             return;
-        // The account's first replay looks for the form its provider answers
-        // to: the click joins that search, and something else may play by then.
+        // The form its provider answers to is read on this PC: something else
+        // may play by then.
         zone.runOutsideAngular(() =>
-            xtreamReplayUrl(urls, now.playlist, program, item)?.then(
-                (url) => {
+            xtreamReplayStart(urls, now.playlist, program, item)?.then(
+                ({ url }) => {
                     if (
                         untracked(direct.playback) === now.playback &&
                         isKind(url, PlaybackSourceKind.MpegTs)

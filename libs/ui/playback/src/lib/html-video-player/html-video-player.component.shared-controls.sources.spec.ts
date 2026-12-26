@@ -205,7 +205,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             url: 'https://example.test/raw.ts',
         });
         expect(ahead.mock.calls).toEqual([
-            ['https://example.test/raw.ts', expect.any(Function)],
+            ['https://example.test/raw.ts', mpegTsInstances[0]],
         ]);
 
         const internals = readHtmlPlayerInternals(component);
@@ -224,6 +224,14 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
         expect(lifecycle.indexOf('bridge:mpegts')).toBeLessThan(
             lifecycle.indexOf('mpegts:load')
         );
+
+        // Gone: a press may ask for a programme again.
+        const closes = jest.spyOn(TestBed.inject(TsAhead), 'closes');
+        component.playChannel({
+            ...TEST_CHANNEL,
+            url: 'https://example.test/movie.mp4',
+        });
+        expect(closes.mock.calls).toEqual([[mpegTsInstances[0]]]);
     });
 
     it('owns one Shaka source for DASH (.mpd) streams', () => {

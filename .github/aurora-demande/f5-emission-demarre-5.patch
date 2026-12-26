@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+index cc3ea24bd..1098a052d 100644
+--- a/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/ts-ahead.ts
+@@ -80,7 +80,6 @@ export class TsAhead {
+         self.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+             if (taken || input !== url) return usual(input, init);
+             taken = true;
+-            init?.signal?.addEventListener('abort', () => asked.cut.abort());
+             return asked.answer.then((answer) => answer ?? usual(input, init));
+         };
+         try {
