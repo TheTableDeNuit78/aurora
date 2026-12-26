@@ -214,6 +214,13 @@ export class EpgGuideViewState {
             : visible;
     }
 
+    /** The field's words; says whether they are just gone. */
+    putWords(words: string): boolean {
+        const before = this.filter();
+        this.filter.set(words);
+        return !words.trim() && before.trim() !== '';
+    }
+
     /** C65 A (2): whether that row is there without the field's words. */
     showsWithoutWords(
         channels: readonly EpgGuideChannel[],

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+index 8f5a97fc4..14128f4bc 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell.component.ts
+@@ -265,7 +265,7 @@ export class WorkspaceShellComponent {
+             router,
+             inject(DOCUMENT),
+             inject(STARTUP_INTRO_FINISHED, { optional: true }),
+-            inject(NgZone)
++            undefined as never
+         );
+ 
+         // A route swap lands in one task (workspace-route-swap.e2e.ts): the

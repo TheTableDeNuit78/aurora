@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..bc4676581 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -17,7 +17,7 @@ const FIRST_ROW = 40;
+ /** Between the two rows drawn. */
+ const ROWS_APART = 20;
+ /** Just under half a pixel, and half: a card is a pixel taller at the first. */
+-const ROUNDINGS = [31 / 64, 1 / 2];
++const ROUNDINGS = [1 / 2, 1 / 2];
+ /** Nothing is painted while the list moves: this long without a move first. */
+ export const POSTERS_STILL_MS = 300;
+ /** A list may come well after its page: looked for this many times, 9 s. */

@@ -112,6 +112,13 @@ $faint: var(--app-faint-color, #{$text-tertiary});
     flex: 1;
     min-height: 0;
     overflow: auto;
+
+    // The day keeps its width without a channel: narrower, the browser took
+    // the lane back to midnight, where it stayed once the channels were back.
+    ::ng-deep > .cdk-virtual-scroll-content-wrapper {
+        min-width: var(--epg-guide-day);
+        min-height: 1px;
+    }
 }
 
 .epg-guide__now-clip {
@@ -142,6 +149,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
 .epg-guide__no-rows {
     position: sticky;
     left: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -1,4 +1,4 @@
-import type { Injector } from '@angular/core';
+import type { Injector, NgZone } from '@angular/core';
 import { NavigationEnd, type Router } from '@angular/router';
 import { filter, take } from 'rxjs';
 import { BLACK_PICTURE } from './black-picture';
@@ -82,23 +82,29 @@ export function warmPlayerPicture(
 
 /**
  * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
- * wheel down Films asked the graphics card for, 35 ms each, asked for at rest
- * (`poster-paint-ahead.ts`, read from the disk then: nothing at startup).
+ * wheel down Films asked the graphics card for, 35 ms each, asked for at rest,
+ * then where the cards are (`poster-places.ts`, read from the disk then:
+ * nothing at startup).
  */
 export function warmPosterPaint(
     router: Pick<Router, 'events' | 'navigated'>,
     doc: Document,
     intro: Promise<unknown> | null,
+    zone: Pick<NgZone, 'runOutsideAngular'>,
     schedule: (run: () => void) => void = afterSettling,
     load: () => Promise<{
-        paintPostersAhead: (doc: Document) => Promise<void>;
-    }> = () => import('./poster-paint-ahead')
+        keepPostersPainted: (
+            doc: Document,
+            events: Router['events'],
+            zone: Pick<NgZone, 'runOutsideAngular'>
+        ) => Promise<void>;
+    }> = () => import('./poster-places')
 ): void {
     // The PC only: a phone's browser paints its own way.
     if (!window.electron) return;
     warmPlayerChunk(
         router,
-        async () => (await load()).paintPostersAhead(doc),
+        async () => (await load()).keepPostersPainted(doc, router.events, zone),
         afterIntro(intro, schedule)
     );
 }

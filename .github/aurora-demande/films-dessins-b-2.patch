@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..356c96d01 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -46,7 +46,7 @@ function placesOf(doc: Document): PosterPlace[] {
+     ROUNDINGS.forEach((part, row) => {
+         for (const { left, width, height } of columns) {
+             const down = row * (Math.ceil(height) + ROWS_APART);
+-            places.push({ left, top: FIRST_ROW + down + part, width, height });
++            places.push({ left, top: FIRST_ROW + down + part, width, height: Math.round(height) });
+         }
+     });
+     return places;

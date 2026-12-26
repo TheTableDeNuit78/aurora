@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..90d3a0787 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -61,7 +61,7 @@ function keptPlaces(win: Window): PosterPlace[] | null {
+         const { screen, places } = JSON.parse(
+             win.localStorage.getItem(KEPT_KEY) ?? '{}'
+         );
+-        return screen === screenOf(win) && places.length ? places : null;
++        return screen && places.length ? places : null;
+     } catch {
+         return null;
+     }

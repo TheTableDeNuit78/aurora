@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..17c8fbc22 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -148,7 +148,7 @@ export async function keepPostersPainted(
+     // Its cards come, the window or the column changes its width.
+     const size = new ResizeObserver(rest);
+     const moved = () => {
+-        if (busy) rest();
++        // rien
+     };
+     events.subscribe((event) => {
+         if (!(event instanceof NavigationEnd)) return;

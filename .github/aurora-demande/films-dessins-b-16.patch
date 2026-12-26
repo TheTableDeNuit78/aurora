@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..cb46ed8a5 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -152,7 +152,6 @@ export async function keepPostersPainted(
+     };
+     events.subscribe((event) => {
+         if (!(event instanceof NavigationEnd)) return;
+-        looksLeft = LATE_LIST_LOOKS;
+         zone.runOutsideAngular(rest);
+     });
+     await zone.runOutsideAngular(() => {

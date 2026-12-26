@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..e1ae5aa8d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -37,7 +37,7 @@ function placesOf(doc: Document): PosterPlace[] {
+     const cards = Array.from(doc.querySelectorAll(CARD))
+         .slice(0, CARDS)
+         .map((card) => card.getBoundingClientRect())
+-        .filter(({ width }) => width > 0);
++        .filter(({ top }) => top < innerHeight);
+     // By their left edge: a card under the mouse stands higher than its row.
+     const columns = cards.filter(
+         ({ left }, n) => cards.findIndex((card) => card.left === left) === n

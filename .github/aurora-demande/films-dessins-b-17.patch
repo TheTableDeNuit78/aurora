@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..e411699e3 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -127,7 +127,6 @@ export async function keepPostersPainted(
+         const places = placesOf(doc);
+         if (places.length) {
+             // A category of two films has fewer columns, and none of them new.
+-            if (places.every((place) => painted.has(columnOf(place)))) return;
+             if (await paintAt(places)) keepPlaces(win, places);
+             return;
+         }

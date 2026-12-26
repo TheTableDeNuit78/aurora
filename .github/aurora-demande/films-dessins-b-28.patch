@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+index 189ab2fc7..b6891d79d 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-paint-ahead.ts
+@@ -133,7 +133,6 @@ const PAINTS: readonly Paint[] = [
+     poster(POSTER_WITH_PROFILE),
+     // A film already seen: `.grid-card--seen`.
+     poster(POSTER, 0.55),
+-    progress,
+ ];
+ 
+ // The PC only (`warmPosterPaint`): Electron has `requestIdleCallback`.

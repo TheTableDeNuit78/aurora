@@ -26,11 +26,6 @@ export interface AudioRelaySourceRequest {
      * one. Never sent to the main process.
      */
     readonly knownDurationSeconds?: number | null;
-    /**
-     * A raw `.ts`: ffmpeg reads its length at its end, so one without a
-     * length can start nowhere but at its beginning. Never sent either.
-     */
-    readonly rawTs?: true;
 }
 
 export interface HtmlVideoAudioRelayConfig {
@@ -64,8 +59,6 @@ export interface HtmlVideoAudioRelayConfig {
      * an account was cut; nothing restarts before `resumeCut`.
      */
     readonly onCut?: (url: string) => void;
-    /** What the element cannot read by itself, back at `second`: true. */
-    readonly giveBack?: (url: string, second: number) => boolean;
 }
 
 export interface ActiveRelay {
@@ -89,8 +82,6 @@ export interface ActiveRelay {
     readonly audioCodec?: string;
     /** Opened from what the PC kept of the film, its first picture not here. */
     fromKept?: boolean;
-    /** It can start nowhere else ({@link AudioRelaySourceRequest.rawTs}). */
-    readonly jumpsBlocked?: true;
 }
 
 /**

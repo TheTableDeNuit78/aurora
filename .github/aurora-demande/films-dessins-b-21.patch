@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+index aaef6885d..5b4f0b9c0 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/poster-places.ts
+@@ -122,7 +122,7 @@ export async function keepPostersPainted(
+         const grid = doc.querySelector(GRID);
+         if (grid && grid !== watched) {
+             size.disconnect();
+-            size.observe((watched = grid));
++            watched = grid;
+         }
+         const places = placesOf(doc);
+         if (places.length) {
