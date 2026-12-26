@@ -50,6 +50,7 @@ import {
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
+import { replayForms } from './replay-forms.spec-data';
 import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
 
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
@@ -119,6 +120,11 @@ describe('LiveStreamLayoutComponent', () => {
         resolveCatchupUrl: jest
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
+        startCatchup: jest
+            .fn()
+            .mockResolvedValue(
+                replayForms(['https://example.com/timeshift.ts'])
+            ),
     };
     const settingsStore = {
         // Reset in beforeEach: the store is module-scoped, so a test failure
@@ -156,6 +162,7 @@ describe('LiveStreamLayoutComponent', () => {
         hasMoreContent.set(false);
         favoritesService.getFavorites.mockClear();
         xtreamUrlService.resolveCatchupUrl.mockClear();
+        xtreamUrlService.startCatchup.mockClear();
 
         epgItems.set([]);
         currentEpgItem.set(null);
@@ -810,7 +817,9 @@ describe('LiveStreamLayoutComponent', () => {
             },
         });
 
-        expect(xtreamUrlService.resolveCatchupUrl).toHaveBeenCalledWith(
+        // The channel may still play: the address is not asked for first.
+        expect(xtreamUrlService.resolveCatchupUrl).not.toHaveBeenCalled();
+        expect(xtreamUrlService.startCatchup).toHaveBeenCalledWith(
             'playlist-1',
             {
                 allowedOutputFormats: undefined,
@@ -898,8 +907,8 @@ describe('LiveStreamLayoutComponent', () => {
     });
 
     it('does not attach a pending catchup result to a newer live owner', async () => {
-        let resolveCatchup!: (url: string) => void;
-        xtreamUrlService.resolveCatchupUrl.mockReturnValueOnce(
+        let resolveCatchup!: (replay: ReturnType<typeof replayForms>) => void;
+        xtreamUrlService.startCatchup.mockReturnValueOnce(
             new Promise((resolve) => {
                 resolveCatchup = resolve;
             })
@@ -918,7 +927,9 @@ describe('LiveStreamLayoutComponent', () => {
             'https://example.com/channel-202.ts'
         );
         component.playLive(newerChannel);
-        resolveCatchup('https://stale.example/channel-101-timeshift.ts');
+        resolveCatchup(
+            replayForms(['https://stale.example/channel-101-timeshift.ts'])
+        );
         await catchup;
 
         expect(component.activePlayback()?.streamUrl).toBe(

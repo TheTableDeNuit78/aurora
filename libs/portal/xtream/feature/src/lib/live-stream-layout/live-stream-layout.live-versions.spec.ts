@@ -343,7 +343,9 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         xtreamStore.selectedCategoryId.set(1);
 
         // Picked in the list over the picture: ⏮ ⏭ go on in what its own word
-        // found, the version picked in its line, not in the category.
+        // found, the version picked in its line, not in the category. The HD
+        // plays, and its line says so until the other one starts: ⏭ went back
+        // to it (DEFAUT-SUIVANTE-APRES-VERSION-PLEIN-ECRAN, 25 Dec 2026).
         xtreamStore.selectedItem.set(hd);
         const panel = component['fullscreenChannelPanelTemplate']();
         const view = panel?.createEmbeddedView({
@@ -353,10 +355,8 @@ describe('Direct plays the version that plays, for a channel that just failed', 
         const list: StubPortalChannelsListComponent = getDebugNode(
             view?.rootNodes.find((node) => node instanceof HTMLElement)
         )?.componentInstance;
-        const picked = () =>
-            localStorage.getItem('aurora-live-versions')?.includes('2 fhd');
         Object.defineProperty(list, 'filteredChannels', {
-            value: () => [tf1, picked() ? fhd : hd],
+            value: () => [tf1, hd],
         });
         list.versionChosen.emit({ line: hd, row: fhd });
         expect(component.activePlayback()?.streamUrl).toBe(
@@ -501,6 +501,16 @@ describe('Direct plays the version that plays, for a channel that just failed', 
 
         const choices = fixture.debugElement.queryAll(
             By.css('[data-test-id="live-version-choice"]')
+        );
+        // What `askListAhead` reads as the button goes down
+        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5).
+        expect(
+            choices.map(
+                (choice) =>
+                    (choice.nativeElement as HTMLElement).dataset['liveChannel']
+            )
+        ).toEqual(
+            [france2Hd, belgian, african].map((row) => String(row.xtream_id))
         );
         // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): « fhd »,
         // still typed, found the channel that failed, not Belgium’s: its

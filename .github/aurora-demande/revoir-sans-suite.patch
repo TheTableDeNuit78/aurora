@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 658f0f6..6a5a7ee 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -1480,8 +1480,6 @@ export class LiveStreamLayoutComponent
+     onInlinePlaybackFailed(code: PlaybackDiagnosticCode): void {
+         const playback = this.activePlayback();
+         // A programme replayed: the next form of its address took its place.
+-        if (playback && this.replayTries.failed(playback.streamUrl, code))
+-            return;
+         const item = this.activeGuideItem();
+         const account = this.xtreamStore.currentPlaylist();
+         if (

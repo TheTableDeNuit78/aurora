@@ -1,0 +1,20 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index 0ab0130..8f062b5 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -248,7 +248,14 @@ export class XtreamUrlService {
+             playlistId,
+             credentials
+         );
+-        const kept = await this.keptCatchupVariant(cacheKey);
++        const kept: XtreamCatchupVariant | null = await this.getCatchupVariant(
++            playlistId,
++            credentials,
++            streamId,
++            startTimestamp,
++            stopTimestamp,
++            serverTimezone
++        );
+         const forms = kept
+             ? [kept]
+             : this.getCatchupVariantCandidates(credentials);

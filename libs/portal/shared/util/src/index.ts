@@ -51,6 +51,7 @@ export * from './lib/navigation/workspace-portal-navigation';
 export * from './lib/navigation/stalker-similar-navigation';
 export * from './lib/collection';
 export * from './lib/xtream-catchup.util';
+export * from './lib/replay-tries';
 export * from './lib/inline-playback-position-writer';
 export * from './lib/downloads/download-metadata-snapshot';
 export * from './lib/downloads/episode-download-identity';

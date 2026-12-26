@@ -1,26 +1,186 @@
 {
- "source": "29811beb46e69cd96b2beaf0313e448bfc44098c",
+ "source": "2c03fdf72bcc7880db97cf876ddb781ddf2ec0f6",
  "lots": [
   "commit",
-  "detail-failure-watch.spec.ts",
-  "network-status.service.spec.ts"
+  "live-stream-layout.component.spec.ts",
+  "live-stream-layout.catchup-timeline.spec.ts",
+  "live-stream-layout.account-full.spec.ts",
+  "live-stream-layout.back-step.spec.ts",
+  "live-stream-layout.backup-servers.spec.ts",
+  "live-stream-layout.channel-recall.spec.ts",
+  "live-stream-layout.external-ownership.spec.ts",
+  "live-stream-layout.failed-channels.spec.ts",
+  "live-stream-layout.live-twins.spec.ts",
+  "live-stream-layout.live-versions.spec.ts",
+  "live-stream-layout.player-starting.spec.ts",
+  "live-stream-layout.remote-playback.spec.ts",
+  "live-stream-layout.sidebar-levels.spec.ts",
+  "live-stream-layout.slow-start.spec.ts",
+  "live-stream-layout.tile-epg.spec.ts",
+  "live-stream-layout.tile-reclick.spec.ts",
+  "xtream-guide-favorites.spec.ts",
+  "xtream-live-archive-actions.start-over.spec.ts",
+  "xtream-url.service.spec.ts",
+  "stream-resolver.catchup.spec.ts",
+  "unified-live-tab.component.spec.ts",
+  "unified-live-catchup-timeline.spec.ts",
+  "fausses-revoir.json",
+  "e2e-revoir.json"
  ],
- "base": "183622f8af899617744d50c883ea20108b3029be",
+ "base": "c8fa1dd9e6a938414b6875759188ef7ea6966afa",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timeline.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-catchup-timezone.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-start-over.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-catchup-bar-length.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts",
-   "libs/services/src/lib/network-status.service.spec.ts"
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-favorites.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-archive-actions.start-over.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "revoir-essai-avant",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts"
+    ],
+    "tombe": "hands a replay each form in its turn, asks nothing, and keeps the one seen",
+    "dit": "comme avant : une demande cherche l'adresse avant de jouer, pendant que la chaîne joue encore"
+   },
+   {
+    "id": "revoir-gardee-sans-image",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts"
+    ],
+    "tombe": "hands a replay each form in its turn, asks nothing, and keeps the one seen",
+    "dit": "l'adresse se garde sans qu'une image l'ait prouvée"
+   },
+   {
+    "id": "revoir-sans-fin",
+    "specs": [
+     "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts"
+    ],
+    "tombe": "hands a replay each form in its turn, asks nothing, and keeps the one seen",
+    "dit": "rien ne répond : l'app redemande sans fin"
+   },
+   {
+    "id": "revoir-sans-suite",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+    ],
+    "tombe": "plays the next in the place of one without a picture, and keeps the one seen",
+    "dit": "l'adresse refusée, aucune autre n'est jouée"
+   },
+   {
+    "id": "revoir-image-oubliee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+    ],
+    "tombe": "plays the next in the place of one without a picture, and keeps the one seen",
+    "dit": "l'image vue ne garde pas l'adresse, et une coupure plus tard en change"
+   },
+   {
+    "id": "revoir-codec-reessaye",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+    ],
+    "tombe": "stops at the last one, and at a codec every form would send",
+    "dit": "un codec illisible : les autres adresses, qui envoient le même, sont demandées pour rien"
+   },
+   {
+    "id": "revoir-lente-quittee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+    ],
+    "tombe": "leaves a form that stays silent, but never while Aurora is paused, nor for a channel clicked since",
+    "dit": "une émission lente mais en train d'arriver est quittée au bout de 12 s"
+   },
+   {
+    "id": "revoir-pause-oubliee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+    ],
+    "tombe": "leaves a form that stays silent, but never while Aurora is paused, nor for a channel clicked since",
+    "dit": "le PC verrouillé, l'app passe seule à une autre adresse"
+   },
+   {
+    "id": "revoir-chaine-coupee",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts"
+    ],
+    "tombe": "leaves a form that stays silent, but never while Aurora is paused, nor for a channel clicked since",
+    "dit": "une chaîne choisie entre-temps est coupée par l'émission d'avant"
+   },
+   {
+    "id": "revoir-favoris-sans-suite",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts"
+    ],
+    "tombe": "resolves the catch-up stream with epoch seconds and switches inline playback",
+    "dit": "dans Favoris, l'adresse refusée, aucune autre n'est jouée"
+   }
+  ],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts",
-   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/detail-failure-watch.ts",
-   "libs/services/src/lib/network-status.service.spec.ts",
-   "libs/services/src/lib/network-status.service.ts"
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts",
+   "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts",
+   "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.spec-stubs.ts",
+   "libs/portal/shared/util/src/index.ts",
+   "libs/portal/shared/util/src/lib/replay-tries.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/replay-forms.spec-data.ts"
   ]
  }
 }

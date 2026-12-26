@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/replay-tries.ts b/libs/portal/shared/util/src/lib/replay-tries.ts
+index c37bd6f..8ea8f89 100644
+--- a/libs/portal/shared/util/src/lib/replay-tries.ts
++++ b/libs/portal/shared/util/src/lib/replay-tries.ts
+@@ -28,7 +28,6 @@ export const REPLAY_SILENT_MS = 12_000;
+ /** Another form sends the very same stream: it would fail the same way. */
+ const SAME_IN_EVERY_FORM: ReadonlySet<string> = new Set([
+     'drm-or-encryption',
+-    'unsupported-codec',
+ ]);
+ 
+ /**

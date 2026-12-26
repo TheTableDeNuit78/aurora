@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/replay-tries.ts b/libs/portal/shared/util/src/lib/replay-tries.ts
+index c37bd6f..d57ae02 100644
+--- a/libs/portal/shared/util/src/lib/replay-tries.ts
++++ b/libs/portal/shared/util/src/lib/replay-tries.ts
+@@ -101,7 +101,7 @@ export class ReplayTries {
+         this.timer = setTimeout(() => {
+             const { playing, player, waits } = this.host;
+             if (playing() !== this.current?.url) this.stop();
+-            else if (waits() || underWay(player())) this.watch();
++            else if (underWay(player())) this.watch();
+             else this.playNext();
+         }, REPLAY_SILENT_MS);
+     }

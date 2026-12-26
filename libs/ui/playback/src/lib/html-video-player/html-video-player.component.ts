@@ -455,7 +455,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession?.destroy();
         this.videoSession = null;
         this.mpegTs.stop();
-        this.hls.stop();
+        this.hls.destroy();
         this.shakaSession?.destroy();
         this.shakaSession = null;
         // DEFAUT-FILM-FERME-GARDE-LA-PLACE: a film read as it is kept its

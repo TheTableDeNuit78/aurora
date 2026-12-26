@@ -96,11 +96,14 @@ const SUITE = [
     },
     { calme: true },
     { survole: false },
+    // Appuyé 80 ms, comme les deux autres qui lancent une chaîne plus bas (« guide-revenir-en-direct », « direct-autre-version ») : sa liste se demande à
+    // l'appui là aussi (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5, 5-CHAINE-VERSIONS-DES-L-APPUI-F5), un clic seul ne le verrait pas.
     {
         geste: 'frise-revenir-au-direct',
         ligne: 91,
         sur: '.epg-timeline__livebtn',
         image: VIDEO,
+        appui: 80,
     },
     { calme: true },
     // ——— le Guide, une chaîne en lecture
@@ -175,6 +178,7 @@ const SUITE = [
         ligne: 90,
         sur: 'app-epg-guide .epg-guide-row__channel[aria-pressed="true"]',
         image: VIDEO,
+        appui: 80,
         neuf: true,
     },
     { calme: true, neuf: true },
@@ -202,6 +206,7 @@ const SUITE = [
         ligne: 73,
         sur: T('live-version-choice'),
         image: VIDEO,
+        appui: 80,
         facultatif: true,
     },
     { revenir: T('live-view-toggle') },

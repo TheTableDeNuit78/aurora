@@ -1,209 +1,924 @@
-diff --git a/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts b/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
-index 95a20ab41..327550fe9 100644
---- a/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
-+++ b/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
-@@ -6,10 +6,7 @@ import {
-     signal,
-     untracked,
- } from '@angular/core';
--import {
--    type ActorFilmographyCredit,
--    NetworkStatusService,
--} from '@iptvnator/services';
-+import type { ActorFilmographyCredit } from '@iptvnator/services';
- import { createCappedMetadataWait } from '@iptvnator/ui/components';
- import { askUntilBack } from '../detail-failure-watch';
- import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
-@@ -41,7 +38,6 @@ export function watchActorPerson(
-     host: ActorPersonHost
- ) {
-     const people = inject(ActorPeopleKept);
--    const network = inject(NetworkStatusService);
-     const person = signal<ActorPerson | null>(null);
-     const asking = signal(true);
-     const isLoading = createCappedMetadataWait(asking, personId, ACTOR_WAIT_MS);
-@@ -66,8 +62,7 @@ export function watchActorPerson(
-     });
-     // Asked again while the page fails, without its spinner.
-     effect((onCleanup) => {
--        if (!failed()) return;
--        onCleanup(askUntilBack(() => void ask(personId()), network));
-+        if (failed()) onCleanup(askUntilBack(() => void ask(personId())));
-     });
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts
+index c0f39066f..7f224686e 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.catchup.spec.ts
+@@ -41,14 +41,13 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
  
-     return {
-diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts
-index 8108bbf40..7b9aa32d3 100644
---- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts
-@@ -193,34 +193,6 @@ describe('watchDetailFailure', () => {
-         jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS * 3);
-         window.dispatchEvent(new Event('online'));
-         expect(asked).not.toHaveBeenCalled();
--
--        // The return cut an ask still under way: « online » was said before
--        // the sheet failed, and what is left of the return's asks is made.
--        online.mockReturnValue(false);
--        window.dispatchEvent(new Event('offline'));
--        online.mockReturnValue(true);
--        window.dispatchEvent(new Event('online'));
--        const back = Date.now();
--        const askedAt: number[] = [];
--        asked.mockImplementation(() => {
--            askedAt.push(Date.now() - back);
--            return Promise.resolve();
--        });
--        jest.advanceTimersByTime(400);
--        fail('Failed to fetch', 0);
--        TestBed.tick();
--        jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
--        expect(askedAt).toEqual(DETAIL_RETRY_AFTER_RETURN_MS);
--
--        // Long after it, a provider that falls is asked every 15 s only.
--        store.detailsError.set(null);
--        TestBed.tick();
--        askedAt.length = 0;
--        fail(HOST_UNREACHABLE_MESSAGE, 500);
--        TestBed.tick();
--        jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
--        expect(askedAt).toEqual([]);
--        asked.mockImplementation(() => Promise.resolve());
-     });
+     let service: StreamResolverService;
+     let playlistsService: { getPlaylistById: jest.Mock };
+-    let xtreamUrl: { resolveCatchupUrl: jest.Mock; startCatchup: jest.Mock };
++    let xtreamUrl: { resolveCatchupUrl: jest.Mock };
+     let dbGetAppPlaylist: jest.Mock;
+     const originalElectron = window.electron;
  
-     it('never asks again by itself for a plain failure (a 404 does not come back alone)', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-index 366bda1e5..67b5d6f78 100644
---- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-+++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
-@@ -7,7 +7,6 @@ import {
-     signal,
-     type Signal,
- } from '@angular/core';
--import { NetworkStatusService } from '@iptvnator/services';
- import { internetWorks, lacksInternet } from '@iptvnator/shared/interfaces';
- import {
-     DETAIL_FAILURE_KEY,
-@@ -31,14 +30,8 @@ export const DETAIL_RETRY_AFTER_RETURN_MS = [1_000, 3_000, 7_000];
-  * `ask`, at once when the device says the network is back, again
-  * {@link DETAIL_RETRY_AFTER_RETURN_MS} later, and every
-  * {@link DETAIL_RETRY_EVERY_MS}; what it returns ends it.
-- *
-- * Opened just after that return, it asks what is left of those: the ask the
-- * return cut fails a moment later, and « online » was already said then.
-  */
--export function askUntilBack(
--    ask: () => void,
--    network: Pick<NetworkStatusService, 'sinceReturn'>
--): () => void {
-+export function askUntilBack(ask: () => void): () => void {
-     let soon: ReturnType<typeof setTimeout>[] = [];
-     const dropSoon = () => {
-         for (const timer of soon) clearTimeout(timer);
-@@ -51,17 +44,13 @@ export function askUntilBack(
-             .catch(() => undefined);
-         ask();
-     };
--    const askSoon = (sinceReturn: number) => {
--        dropSoon();
--        soon = DETAIL_RETRY_AFTER_RETURN_MS.filter(
--            (after) => after > sinceReturn
--        ).map((after) => setTimeout(askAfterReturn, after - sinceReturn));
--    };
-     const returned = () => {
--        askSoon(0);
-+        dropSoon();
-+        soon = DETAIL_RETRY_AFTER_RETURN_MS.map((after) =>
-+            setTimeout(askAfterReturn, after)
-+        );
-         ask();
-     };
--    askSoon(network.sinceReturn());
-     window.addEventListener('online', returned);
-     const timer = setInterval(ask, DETAIL_RETRY_EVERY_MS);
-     return () => {
-@@ -104,7 +93,6 @@ export function watchDetailFailure(
-     store: DetailFailureStore,
-     retry: VodDetailRetry
- ): DetailFailureWatch {
--    const networkStatus = inject(NetworkStatusService);
-     // `online`/`offline` (not always sent): the cause is read again.
-     const network = signal(0);
-     const networkChanged = () => network.update((count) => count + 1);
-@@ -153,7 +141,7 @@ export function watchDetailFailure(
-                 // Quiet: no toast every 15 s — the sheet's line says why.
-                 if (!retry.pending())
-                     void retry.retry({ quiet: true }).catch(() => undefined);
--            }, networkStatus)
-+            })
+     beforeEach(() => {
+         playlistsService = { getPlaylistById: jest.fn(() => of(undefined)) };
+         xtreamUrl = {
+-            startCatchup: jest.fn().mockResolvedValue({ url: 'replay' }),
+             resolveCatchupUrl: jest
+                 .fn()
+                 .mockResolvedValue(
+@@ -125,14 +124,6 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
+             'Europe/London'
          );
-     });
- 
-diff --git a/libs/services/src/lib/network-status.service.spec.ts b/libs/services/src/lib/network-status.service.spec.ts
-index fd2cce2f6..090f97a18 100644
---- a/libs/services/src/lib/network-status.service.spec.ts
-+++ b/libs/services/src/lib/network-status.service.spec.ts
-@@ -20,28 +20,18 @@ describe('NetworkStatusService', () => {
-         expect(TestBed.inject(NetworkStatusService).online()).toBe(false);
-     });
- 
--    it('follows the offline and online events, and tells how long ago the network came back', () => {
--        let now = 1_000;
--        jest.spyOn(performance, 'now').mockImplementation(() => now);
-+    it('follows the offline and online events', () => {
-         onLine.mockReturnValue(true);
-         const network = TestBed.inject(NetworkStatusService);
-         expect(network.online()).toBe(true);
--        // An « online » that ends no absence is no return.
--        window.dispatchEvent(new Event('online'));
--        expect(network.sinceReturn()).toBe(Infinity);
- 
-         onLine.mockReturnValue(false);
-         window.dispatchEvent(new Event('offline'));
-         expect(network.online()).toBe(false);
--        expect(network.sinceReturn()).toBe(Infinity);
- 
--        now = 5_000;
-         onLine.mockReturnValue(true);
-         window.dispatchEvent(new Event('online'));
-         expect(network.online()).toBe(true);
--        now = 5_400;
--        window.dispatchEvent(new Event('online'));
--        expect(network.sinceReturn()).toBe(400);
-     });
- 
-     it('stops listening once destroyed', () => {
-diff --git a/libs/services/src/lib/network-status.service.ts b/libs/services/src/lib/network-status.service.ts
-index a26b7ba24..b5f393c06 100644
---- a/libs/services/src/lib/network-status.service.ts
-+++ b/libs/services/src/lib/network-status.service.ts
-@@ -41,8 +41,6 @@ export class NetworkStatusService {
-     readonly signIn = this.signInFirst.asReadonly();
-     /** False while the device has no network at all. */
-     readonly online = computed(() => this.since() === null);
--    /** `performance.now()`: the clock is often set right when it comes back. */
--    private returnedAt = -Infinity;
- 
-     constructor() {
-         const view = this.view;
-@@ -72,20 +70,7 @@ export class NetworkStatusService {
-     check(): boolean {
-         const offline = lacksInternet();
-         this.signInFirst.set(phoneApp()?.network?.state === 'signIn');
--        this.since.update((since) => {
--            if (offline) return since ?? Date.now();
--            if (since !== null) this.returnedAt = performance.now();
--            return null;
--        });
-+        this.since.update((since) => (offline ? (since ?? Date.now()) : null));
-         return !offline;
-     }
+         expect(url).toContain('/2026-09-06:20-30/');
 -
+-        // To play it: the same programme, on the same clock.
+-        await expect(
+-            service.startXtreamCatchup(item, 1_788_723_000, 1_788_726_600)
+-        ).resolves.toEqual({ url: 'replay' });
+-        expect(xtreamUrl.startCatchup.mock.calls).toEqual(
+-            xtreamUrl.resolveCatchupUrl.mock.calls
+-        );
+     });
+ 
+     it('reads the same timezone from the IndexedDB row in the PWA', async () => {
+@@ -164,9 +155,5 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
+             service.resolveXtreamCatchupUrl(item, 1_788_723_000, 1_788_726_600)
+         ).resolves.toBeNull();
+         expect(xtreamUrl.resolveCatchupUrl).not.toHaveBeenCalled();
+-        await expect(
+-            service.startXtreamCatchup(item, 1_788_723_000, 1_788_726_600)
+-        ).resolves.toBeNull();
+-        expect(xtreamUrl.startCatchup).not.toHaveBeenCalled();
+     });
+ });
+diff --git a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+index e39e95694..f206f6d29 100644
+--- a/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
++++ b/libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts
+@@ -51,7 +51,6 @@ import {
+     UnifiedCollectionItem,
+     collectionEpgKey,
+     createLogger,
+-    type ReplayTry,
+ } from '@iptvnator/portal/shared/util';
+ import { KeptLiveProgramsService } from './kept-live-programs.service';
+ 
+@@ -923,32 +922,6 @@ export class StreamResolverService {
+         };
+     }
+ 
 -    /**
--     * How long ago (ms) the network came back, `Infinity` while it never left:
--     * who starts listening just after « online » missed it, and asks here
--     * (DEFAUT-FICHE-RETOUR-RESEAU-15-S-F1).
+-     * The same programme, to play: the forms of its address, each in its
+-     * turn (`ReplayTries`). Null when credentials are missing.
 -     */
--    sinceReturn(): number {
--        return performance.now() - this.returnedAt;
+-    async startXtreamCatchup(
+-        item: UnifiedCollectionItem,
+-        startTimestamp: number,
+-        stopTimestamp: number
+-    ): Promise<ReplayTry | null> {
+-        const creds = await this.getXtreamCredentials(item.playlistId);
+-        if (!creds || !item.xtreamId) return null;
+-
+-        try {
+-            return await this.xtreamUrl.startCatchup(
+-                item.playlistId,
+-                creds,
+-                item.xtreamId,
+-                startTimestamp,
+-                stopTimestamp,
+-                creds.serverTimezone
+-            );
+-        } catch {
+-            return null;
+-        }
 -    }
+-
+     /**
+      * Resolve an Xtream archive/catch-up URL for a given programme.
+      * Returns the timeshift playback URL, or null when credentials are
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts
+index 0888c48ec..6ca7de734 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup-timeline.spec.ts
+@@ -66,7 +66,7 @@ describe('unified live catch-up timeline segments', () => {
+     const isM3uSelection = signal(false);
+     const currentM3uPrograms = signal<EpgProgram[]>([]);
+     const currentPortalEpgItems = signal<EpgItem[]>([]);
+-    let startXtreamCatchup: jest.Mock;
++    let resolveXtreamCatchupUrl: jest.Mock;
+ 
+     function setup() {
+         return TestBed.runInInjectionContext(() => {
+@@ -81,8 +81,6 @@ describe('unified live catch-up timeline segments', () => {
+                 catchup: createUnifiedLiveCatchup({
+                     ...common,
+                     generation: createUnifiedLiveSelectionGeneration(),
+-                    player: () => undefined,
+-                    playerWaits: () => false,
+                 }),
+                 epgView: createUnifiedLiveEpgView({
+                     ...common,
+@@ -96,11 +94,9 @@ describe('unified live catch-up timeline segments', () => {
+ 
+     beforeEach(() => {
+         activeTimeshift.set(null);
+-        startXtreamCatchup = jest.fn().mockResolvedValue({
+-            url: 'https://example.com/timeshift.ts',
+-            seen: jest.fn(),
+-            next: () => null,
+-        });
++        resolveXtreamCatchupUrl = jest
++            .fn()
++            .mockResolvedValue('https://example.com/timeshift.ts');
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+@@ -110,7 +106,7 @@ describe('unified live catch-up timeline segments', () => {
+                 },
+                 {
+                     provide: StreamResolverService,
+-                    useValue: { startXtreamCatchup },
++                    useValue: { resolveXtreamCatchupUrl },
+                 },
+                 { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                 {
+@@ -171,7 +167,7 @@ describe('unified live catch-up timeline segments', () => {
+         });
+         await Promise.resolve();
+ 
+-        expect(startXtreamCatchup).toHaveBeenCalled();
++        expect(resolveXtreamCatchupUrl).toHaveBeenCalled();
+         expect(epgView.catchupTimelineSegments()).toEqual([
+             { startSeconds: 0, endSeconds: HOUR, title: 'Picked' },
+         ]);
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts
+index ffa7703b9..f82ea3b4f 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts
+@@ -1,18 +1,9 @@
+-import {
+-    computed,
+-    DestroyRef,
+-    inject,
+-    Signal,
+-    WritableSignal,
+-} from '@angular/core';
++import { computed, inject, Signal, WritableSignal } from '@angular/core';
+ import { MatSnackBar } from '@angular/material/snack-bar';
+ import { TranslateService } from '@ngx-translate/core';
+ import { resolveM3uCatchupUrl } from '@iptvnator/shared/m3u-utils';
+ import { StreamResolverService } from '@iptvnator/portal/shared/data-access';
+-import {
+-    ReplayTries,
+-    UnifiedCollectionItem,
+-} from '@iptvnator/portal/shared/util';
++import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
+ import {
+     EpgArchiveCopyService,
+     EpgProgramActivationEvent,
+@@ -32,9 +23,6 @@ export interface UnifiedLiveCatchup {
+     /** Act on a programme picked in the timeline or the list view. */
+     handleProgramActivation(event: EpgProgramActivationEvent): void;
+     returnToLive(): void;
+-    /** What the player says of the address it plays. */
+-    playbackStarted(streamUrl: string): void;
+-    playbackFailed(code: string): void;
  }
+ 
+ /**
+@@ -53,25 +41,12 @@ export function createUnifiedLiveCatchup(options: {
+     currentM3uChannel: Signal<Channel | null>;
+     /** Drops a portal resolution that landed after a channel switch. */
+     generation: UnifiedLiveSelectionGeneration;
+-    player: () => HTMLElement | undefined;
+-    /** It keeps still: paused by Aurora, or its place taken. */
+-    playerWaits: () => boolean;
+ }): UnifiedLiveCatchup {
+     const archiveCopy = inject(EpgArchiveCopyService);
+     const streamResolver = inject(StreamResolverService);
+     const snackBar = inject(MatSnackBar);
+     const translate = inject(TranslateService);
+ 
+-    // DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: as in Direct.
+-    const replayTries = new ReplayTries({
+-        playing: () => options.activeTimeshift()?.url,
+-        player: options.player,
+-        waits: options.playerWaits,
+-        play: (url) =>
+-            options.activeTimeshift.update((now) => now && { ...now, url }),
+-    });
+-    inject(DestroyRef).onDestroy(() => replayTries.stop());
+-
+     const reportFailure = (): void => {
+         snackBar.open(
+             translate.instant('EPG.TIMELINE.CATCHUP_FAILED'),
+@@ -101,7 +76,7 @@ export function createUnifiedLiveCatchup(options: {
+ 
+     /**
+      * Portal (Xtream) catch-up: compute start/stop as epoch seconds and
+-     * play the provider's timeshift endpoint, each form in its turn.
++     * resolve via the provider's timeshift endpoint.
+      */
+     const activatePortalCatchup = async (
+         program: EpgProgram
+@@ -118,7 +93,7 @@ export function createUnifiedLiveCatchup(options: {
+             return;
+         }
+ 
+-        const replay = await streamResolver.startXtreamCatchup(
++        const playbackUrl = await streamResolver.resolveXtreamCatchupUrl(
+             item,
+             startEpoch,
+             stopEpoch
+@@ -126,13 +101,12 @@ export function createUnifiedLiveCatchup(options: {
+         if (generation !== options.generation.current()) {
+             return; // switched channel — discard silently
+         }
+-        if (!replay?.url) {
++        if (!playbackUrl) {
+             reportFailure();
+             return;
+         }
+ 
+-        playArchive(replay.url, program);
+-        replayTries.begin(replay);
++        playArchive(playbackUrl, program);
+     };
+ 
+     const copyArchiveUrl = (program: EpgProgram): void => {
+@@ -180,10 +154,5 @@ export function createUnifiedLiveCatchup(options: {
+             }
+         },
+         returnToLive,
+-        playbackStarted: (streamUrl) => replayTries.pictured(streamUrl),
+-        playbackFailed(code: string): void {
+-            const url = options.activeTimeshift()?.url;
+-            if (url) replayTries.failed(url, code);
+-        },
+     };
+ }
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html
+index 2c889a42a..0ed560460 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.html
+@@ -52,8 +52,6 @@
+                 [title]="activeDetail()?.playback?.title ?? ''"
+                 [playback]="inlinePlayback()"
+                 [timelineSegments]="catchupTimelineSegments()"
+-                (playbackStarted)="onPlaybackStarted($event)"
+-                (playbackFailed)="onPlaybackFailed($event)"
+             />
+             <app-live-player-phone-chrome />
+         </div>
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts
+index 44f8733a9..a69c17149 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.spec.ts
+@@ -54,7 +54,6 @@ describe('UnifiedLiveTabComponent', () => {
+         loadEpgItems: jest.Mock;
+         resolveM3uPlaybackDetail: jest.Mock;
+         resolveXtreamCatchupUrl: jest.Mock;
+-        startXtreamCatchup: jest.Mock;
+         loadM3uProgramsForItem: jest.Mock;
+         loadEpgForItems: jest.Mock;
+     };
+@@ -83,7 +82,6 @@ describe('UnifiedLiveTabComponent', () => {
+             resolveLiveDetail: jest.fn(),
+             resolveM3uPlaybackDetail: jest.fn(),
+             resolveXtreamCatchupUrl: jest.fn().mockResolvedValue(null),
+-            startXtreamCatchup: jest.fn().mockResolvedValue(null),
+             loadM3uProgramsForItem: jest.fn().mockResolvedValue([]),
+             loadEpgForItems: jest.fn().mockResolvedValue(new Map()),
+         };
+@@ -1144,7 +1142,10 @@ describe('UnifiedLiveTabComponent', () => {
+             Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
+                 supportsProviderCatchUp: false,
+             });
+-            await selectXtreamArchiveChannel();
++            await selectXtreamArchiveChannel({
++                tvArchive: 1,
++                tvArchiveDuration: 5,
++            });
+ 
+             const timeline = queryTimeline();
+             expect(timeline.archivePlaybackAvailable()).toBe(false);
+@@ -1152,15 +1153,9 @@ describe('UnifiedLiveTabComponent', () => {
+         });
+ 
+         it('resolves the catch-up stream with epoch seconds and switches inline playback', async () => {
+-            const url = 'https://example.com/timeshift';
+-            const title = () => component.activeTimeshiftProgram()?.title;
+-            const seen = jest.fn();
+-            const last = { url: `${url}.php`, seen, next: () => null };
+-            streamResolver.startXtreamCatchup.mockResolvedValue({
+-                url: `${url}.m3u8`,
+-                seen: jest.fn(),
+-                next: () => last,
+-            });
++            streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(
++                'https://example.com/timeshift.m3u8'
++            );
+             const item = await selectXtreamArchiveChannel();
+             const key = component.playbackSessionKey();
+ 
+@@ -1169,36 +1164,24 @@ describe('UnifiedLiveTabComponent', () => {
+             fixture.detectChanges();
+ 
+             const program = timeshiftEvent().program;
+-            // Not asked for first: the channel still plays, maybe on the
+-            // account's only place (DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1).
+-            const askedFirst = streamResolver.resolveXtreamCatchupUrl;
+-            expect(askedFirst).not.toHaveBeenCalled();
+-            expect(streamResolver.startXtreamCatchup).toHaveBeenCalledWith(
++            expect(streamResolver.resolveXtreamCatchupUrl).toHaveBeenCalledWith(
+                 expect.objectContaining({ xtreamId: item.xtreamId }),
+                 Math.floor(Date.parse(program.start) / 1000),
+                 Math.floor(Date.parse(program.stop) / 1000)
+             );
+-            expect(component.inlinePlayback()?.streamUrl).toBe(`${url}.m3u8`);
++            expect(component.inlinePlayback()?.streamUrl).toBe(
++                'https://example.com/timeshift.m3u8'
++            );
+             expect(component.inlinePlayback()?.isLive).toBe(false);
+             expect(component.playbackSessionKey()).toBe(key);
+-            expect(title()).toBe('Xtream Show');
++            expect(component.activeTimeshiftProgram()?.title).toBe(
++                'Xtream Show'
++            );
+             expect(snackBar.open).not.toHaveBeenCalled();
+-
+-            // No picture: the next form of the address, in its place.
+-            const view = fixture.debugElement.query(
+-                By.directive(StubWebPlayerViewComponent)
+-            ).componentInstance as StubWebPlayerViewComponent;
+-            view.playbackFailed.emit('network-error');
+-            fixture.detectChanges();
+-            const next = component.inlinePlayback();
+-            expect(next?.streamUrl).toBe(`${url}.php`);
+-            expect(title()).toBe('Xtream Show');
+-            expect(seen).not.toHaveBeenCalled();
+-            if (next) view.playbackStarted.emit(next);
+-            expect(seen).toHaveBeenCalledTimes(1);
+         });
+ 
+         it('shows feedback instead of failing silently when the provider rejects catch-up', async () => {
++            streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(null);
+             await selectXtreamArchiveChannel();
+ 
+             component.onTimelineProgramActivated(timeshiftEvent());
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+index bed6555c5..cc23cdc4d 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.component.ts
+@@ -1,15 +1,11 @@
+ import { onWallClock } from '@iptvnator/shared/epg';
+-import {
+-    isCatalogUnavailable,
+-    type ResolvedPortalPlayback,
+-} from '@iptvnator/shared/interfaces';
++import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
+ import {
+     ChangeDetectionStrategy,
+     Component,
+     computed,
+     DestroyRef,
+     effect,
+-    ElementRef,
+     forwardRef,
+     inject,
+     input,
+@@ -202,19 +198,12 @@ export class UnifiedLiveTabComponent
+             : this.epgVisibility.provider
+     );
+ 
+-    private readonly player = viewChild(WebPlayerViewComponent);
+-    private readonly playerElement = viewChild(WebPlayerViewComponent, {
+-        read: ElementRef<HTMLElement>,
+-    });
+     private readonly catchup = createUnifiedLiveCatchup({
+         activeTimeshift: this.activeTimeshift,
+         activeItem: this.activeItem,
+         isM3uSelection: this.view.isM3uSelection,
+         currentM3uChannel: this.view.currentM3uChannel,
+         generation: this.generation,
+-        player: () => this.playerElement()?.nativeElement,
+-        playerWaits: () =>
+-            !!this.player()?.pausedByAurora() || !!this.player()?.accountFull(),
+     });
+     readonly activeTimeshiftProgram = this.catchup.activeProgram;
+ 
+@@ -410,14 +399,6 @@ export class UnifiedLiveTabComponent
+         this.catchup.handleProgramActivation(event);
+     }
+ 
+-    onPlaybackStarted(playback: ResolvedPortalPlayback): void {
+-        this.catchup.playbackStarted(playback.streamUrl);
+-    }
+-
+-    onPlaybackFailed(code: string): void {
+-        this.catchup.playbackFailed(code);
+-    }
+-
+     returnToLivePlayback(): void {
+         this.catchup.returnToLive();
+     }
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.spec-stubs.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.spec-stubs.ts
+index 13cb3edd4..716152251 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.spec-stubs.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-tab.spec-stubs.ts
+@@ -99,8 +99,6 @@ export class StubWebPlayerViewComponent {
+     readonly title = input('');
+     readonly playback = input<ResolvedPortalPlayback | null>(null);
+     readonly timelineSegments = input<unknown>(null);
+-    readonly playbackStarted = output<ResolvedPortalPlayback>();
+-    readonly playbackFailed = output<string>();
+     // A tripwire: the real view lost this output (3R-LECTEURS-HTML5-SEUL-F5,
+     // U1, with its PlaybackFallbackRequest type) — emitting it must start
+     // nothing.
+diff --git a/libs/portal/shared/util/src/index.ts b/libs/portal/shared/util/src/index.ts
+index d17906f1d..d669ac155 100644
+--- a/libs/portal/shared/util/src/index.ts
++++ b/libs/portal/shared/util/src/index.ts
+@@ -51,7 +51,6 @@ export * from './lib/navigation/workspace-portal-navigation';
+ export * from './lib/navigation/stalker-similar-navigation';
+ export * from './lib/collection';
+ export * from './lib/xtream-catchup.util';
+-export * from './lib/replay-tries';
+ export * from './lib/inline-playback-position-writer';
+ export * from './lib/downloads/download-metadata-snapshot';
+ export * from './lib/downloads/episode-download-identity';
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
+index 128e56409..426c47d91 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.spec.ts
+@@ -1,6 +1,5 @@
+ import { signal, WritableSignal } from '@angular/core';
+ import { TestBed } from '@angular/core/testing';
+-import type { ReplayTry } from '@iptvnator/portal/shared/util';
+ import { DatabaseService, SettingsStore } from '@iptvnator/services';
+ import {
+     StreamFormat,
+@@ -422,51 +421,6 @@ describe('XtreamUrlService', () => {
+         expect(xtreamProbeUrl).toHaveBeenCalledTimes(asked);
+     });
+ 
+-    // DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: the form was asked for while the
+-    // channel still played, a second stream on the account's only place.
+-    it('hands a replay each form in its turn, asks nothing, and keeps the one seen', async () => {
+-        const xtreamProbeUrl = jest.fn(async () => ({ status: 200 }));
+-        window.electron = {
+-            xtreamProbeUrl,
+-        } as unknown as typeof window.electron;
+-        const replay = () =>
+-            service.startCatchup(
+-                'playlist-replay',
+-                { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
+-                45,
+-                1782532800,
+-                1782534600,
+-                'UTC'
+-            );
+-
+-        const forms: ReplayTry[] = [];
+-        let form: ReplayTry | null = await replay();
+-        while (form && forms.length < 10) {
+-            forms.push(form);
+-            form = form.next();
+-        }
+-        expect(forms.map(({ url }) => url)).toEqual([
+-            expect.stringMatching(/\/timeshift\/demo\/.+\/45\.ts$/),
+-            expect.stringMatching(/timeshift\.php\?.+&extension=ts$/),
+-            expect.stringMatching(/\/timeshift\/demo\/.+\/45\.m3u8$/),
+-            expect.stringMatching(/timeshift\.php\?.+&extension=m3u8$/),
+-            expect.stringMatching(/timeshift\.php\?.+&duration=30$/),
+-            forms[0].url,
+-        ]);
+-        expect(databaseService.setAppState).not.toHaveBeenCalled();
+-
+-        forms[1].seen();
+-        expect(databaseService.setAppState).toHaveBeenCalledTimes(1);
+-        expect(databaseService.setAppState).toHaveBeenCalledWith(
+-            'xtream-catchup-variant:v5:playlist-replay:formats:m3u8,ts',
+-            'legacy:ts'
+-        );
+-        const kept = await replay();
+-        expect(kept.url).toBe(forms[1].url);
+-        expect(kept.next()).toBeNull();
+-        expect(xtreamProbeUrl).not.toHaveBeenCalled();
+-    });
+-
+     describe('formatCatchupStartTime (via constructCatchupUrl)', () => {
+         // 2025-03-01 02:00:00 UTC = 2025-02-28 21:00:00 America/New_York
+         const timestamp = 1740794400;
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index 0ab013086..43deab2bf 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -6,7 +6,6 @@ import {
+     XtreamSerieEpisode,
+     XtreamVodDetails,
+ } from '@iptvnator/shared/interfaces';
+-import type { ReplayTry } from '@iptvnator/portal/shared/util';
+ import { DatabaseService, SettingsStore } from '@iptvnator/services';
+ import { XtreamCredentials } from './xtream-api.service';
+ import { XtreamServerMirrorsService } from './xtream-server-mirrors.service';
+@@ -199,10 +198,6 @@ export class XtreamUrlService {
+         return `${normalizedCredentials.serverUrl}/timeshift/${normalizedCredentials.username}/${normalizedCredentials.password}/${durationMinutes}/${timeString}/${streamId}.${extension ?? XTREAM_CATCHUP_EXTENSIONS.TS}`;
+     }
+ 
+-    /**
+-     * An address to copy or to download: no picture tells its form, so it is
+-     * asked for. Never to play one: see {@link startCatchup}.
+-     */
+     async resolveCatchupUrl(
+         playlistId: string,
+         credentials: XtreamCredentials,
+@@ -230,54 +225,18 @@ export class XtreamUrlService {
+         );
+     }
+ 
+-    /**
+-     * A replay to play: nothing is asked here, its picture tells which form
+-     * is the provider's (`ReplayTries`). Known already, that one alone; else
+-     * each in its turn, then the first again: what the player says of a
+-     * programme none of them gives is the answer to the usual one.
+-     */
+-    async startCatchup(
++    private async getCatchupVariant(
+         playlistId: string,
+         credentials: XtreamCredentials,
+         streamId: number,
+         startTimestamp: number,
+         stopTimestamp: number,
+         serverTimezone?: string
+-    ): Promise<ReplayTry> {
++    ): Promise<XtreamCatchupVariant> {
+         const cacheKey = this.getCatchupVariantCacheKey(
+             playlistId,
+             credentials
+         );
+-        const kept = await this.keptCatchupVariant(cacheKey);
+-        const forms = kept
+-            ? [kept]
+-            : this.getCatchupVariantCandidates(credentials);
+-        const turn = (index: number): ReplayTry => {
+-            const form = forms[index % forms.length];
+-            return {
+-                url: this.constructCatchupUrl(
+-                    credentials,
+-                    streamId,
+-                    startTimestamp,
+-                    stopTimestamp,
+-                    form,
+-                    serverTimezone
+-                ),
+-                seen: () => {
+-                    if (kept) return;
+-                    this.catchupSchemeCache.set(cacheKey, form);
+-                    void this.databaseService.setAppState(cacheKey, form);
+-                },
+-                next: () =>
+-                    kept || index === forms.length ? null : turn(index + 1),
+-            };
+-        };
+-        return turn(0);
+-    }
+-
+-    private async keptCatchupVariant(
+-        cacheKey: string
+-    ): Promise<XtreamCatchupVariant | null> {
+         const cached = this.catchupSchemeCache.get(cacheKey);
+         if (cached) {
+             return this.normalizeCatchupVariant(cached);
+@@ -287,25 +246,7 @@ export class XtreamUrlService {
+         const persistedVariant = this.parseCatchupVariant(persisted);
+         if (persistedVariant) {
+             this.catchupSchemeCache.set(cacheKey, persistedVariant);
+-        }
+-        return persistedVariant;
+-    }
+-
+-    private async getCatchupVariant(
+-        playlistId: string,
+-        credentials: XtreamCredentials,
+-        streamId: number,
+-        startTimestamp: number,
+-        stopTimestamp: number,
+-        serverTimezone?: string
+-    ): Promise<XtreamCatchupVariant> {
+-        const cacheKey = this.getCatchupVariantCacheKey(
+-            playlistId,
+-            credentials
+-        );
+-        const kept = await this.keptCatchupVariant(cacheKey);
+-        if (kept) {
+-            return kept;
++            return persistedVariant;
+         }
+ 
+         const inFlightRequest = this.catchupSchemeRequests.get(cacheKey);
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+index 79d360c53..3f6878269 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts
+@@ -31,7 +31,6 @@ import { LiveSessionStarts } from './live-session-failures';
+ import { XtreamStreamFailoverService } from './xtream-stream-failover.service';
+ import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
+ import { eachRowItsLine } from './live-lines.test-fixture';
+-import { replayForms } from './replay-forms.spec-data';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import {
+     playlist,
+@@ -200,8 +199,8 @@ export function setupLiveStreamLayoutNativeFixture() {
+                     provide: XtreamUrlService,
+                     useValue: {
+                         constructAutoLiveTsUrl: jest.fn(() => undefined),
+-                        startCatchup: jest.fn(async () =>
+-                            replayForms(['https://example.com/timeshift.ts'])
++                        resolveCatchupUrl: jest.fn(
++                            async () => 'https://example.com/timeshift.ts'
+                         ),
+                     },
+                 },
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts
+index b97d10623..c2d59bde7 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts
+@@ -1,10 +1,6 @@
+ import { ComponentFixture, TestBed } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+-import {
+-    LiveLayoutSidebarStateService,
+-    REPLAY_SILENT_MS,
+-} from '@iptvnator/portal/shared/util';
+-import { XtreamUrlService } from '@iptvnator/portal/xtream/data-access';
++import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
+ import type { EpgProgram } from '@iptvnator/shared/interfaces';
+ import { LiveStreamLayoutComponent } from './live-stream-layout.component';
+ import { setupLiveStreamLayoutNativeFixture } from './live-stream-layout-native.test-fixture';
+@@ -14,7 +10,6 @@ import {
+     sampleChannel,
+     StubWebPlayerViewComponent,
+ } from './live-stream-layout-stubs.spec-data';
+-import { replayForms } from './replay-forms.spec-data';
+ 
+ /**
+  * Catch-up programmes on the player's seek bar. Split from
+@@ -123,102 +118,4 @@ describe('LiveStreamLayoutComponent catch-up timeline segments', () => {
+         fixture.detectChanges();
+         expect(webPlayer().timelineSegments()).toBeNull();
+     });
+-
+-    // DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1 (26 Dec 2026): the form of the
+-    // address was asked for while the channel played on the account's only
+-    // place. It plays now, and the next one only when no picture comes.
+-    describe('the forms of a replay’s address', () => {
+-        const FORMS = ['a', 'b', 'c'].map((n) => `https://example.com/${n}.ts`);
+-        const seen = jest.fn();
+-
+-        beforeEach(() => seen.mockClear());
+-        afterEach(() => jest.useRealTimers());
+-
+-        async function replay(): Promise<void> {
+-            epgItems.set([epgItem('Archived Show', 0, 1)]);
+-            const { startCatchup } = TestBed.inject(XtreamUrlService);
+-            (startCatchup as jest.Mock).mockResolvedValueOnce(
+-                replayForms(FORMS, seen)
+-            );
+-            component.playLive(sampleChannel, true);
+-            fixture.detectChanges();
+-            await component.onProgramActivated({
+-                type: 'timeshift',
+-                program: { ...component.controlledEpgPrograms()[0] },
+-            });
+-            fixture.detectChanges();
+-        }
+-        const fail = (code: 'network-error' | 'unsupported-codec') => {
+-            webPlayer().playbackFailed.emit(code);
+-            fixture.detectChanges();
+-        };
+-        const picture = () => {
+-            const playback = component.activePlayback();
+-            if (!playback) throw new Error('Nothing is playing.');
+-            webPlayer().playbackStarted.emit(playback);
+-        };
+-
+-        it('plays the next in the place of one without a picture, and keeps the one seen', async () => {
+-            await replay();
+-            expect(component.activeStreamUrl()).toBe(FORMS[0]);
+-
+-            fail('network-error');
+-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
+-            expect(component.activeCatchupProgram()?.title).toBe(
+-                'Archived Show'
+-            );
+-            expect(seen).not.toHaveBeenCalled();
+-
+-            picture();
+-            expect(seen.mock.calls).toEqual([[FORMS[1]]]);
+-            // Cut once it played: its address is not at fault.
+-            fail('network-error');
+-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
+-        });
+-
+-        it('stops at the last one, and at a codec every form would send', async () => {
+-            await replay();
+-            for (let turn = 0; turn < 5; turn++) fail('network-error');
+-            expect(component.activeStreamUrl()).toBe(FORMS[2]);
+-
+-            await replay();
+-            fail('unsupported-codec');
+-            fail('network-error');
+-            expect(component.activeStreamUrl()).toBe(FORMS[0]);
+-            expect(seen).not.toHaveBeenCalled();
+-        });
+-
+-        it('leaves a form that stays silent, but never while Aurora is paused, nor for a channel clicked since', async () => {
+-            jest.useFakeTimers();
+-            await replay();
+-            webPlayer().pausedByAurora.mockReturnValue(true);
+-            jest.advanceTimersByTime(REPLAY_SILENT_MS);
+-            expect(component.activeStreamUrl()).toBe(FORMS[0]);
+-
+-            webPlayer().pausedByAurora.mockReturnValue(false);
+-            jest.advanceTimersByTime(REPLAY_SILENT_MS);
+-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
+-
+-            // Slow, but its programme comes: this form is the right one.
+-            fixture.detectChanges();
+-            const video = document.createElement('video');
+-            const reads = jest
+-                .spyOn(video, 'readyState', 'get')
+-                .mockReturnValue(HTMLMediaElement.HAVE_METADATA);
+-            jest.spyOn(video, 'paused', 'get').mockReturnValue(false);
+-            fixture.debugElement
+-                .query(By.directive(StubWebPlayerViewComponent))
+-                .nativeElement.append(video);
+-            jest.advanceTimersByTime(3 * REPLAY_SILENT_MS);
+-            expect(component.activeStreamUrl()).toBe(FORMS[1]);
+-            reads.mockReturnValue(HTMLMediaElement.HAVE_NOTHING);
+-
+-            component.playLive(sampleChannel, true);
+-            fixture.detectChanges();
+-            const channel = component.activeStreamUrl();
+-            jest.advanceTimersByTime(3 * REPLAY_SILENT_MS);
+-            expect(component.activeStreamUrl()).toBe(channel);
+-            expect(FORMS).not.toContain(channel);
+-        });
+-    });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts
+index 71b711b40..f19d4b572 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts
+@@ -50,7 +50,6 @@ import {
+     StubPortalChannelsListComponent,
+     StubWebPlayerViewComponent,
+ } from './live-stream-layout-stubs.spec-data';
+-import { replayForms } from './replay-forms.spec-data';
+ import { provideEmptyLiveTileEpgQueue } from './live-tile-epg.test-fixture';
+ 
+ const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
+@@ -120,11 +119,6 @@ describe('LiveStreamLayoutComponent', () => {
+         resolveCatchupUrl: jest
+             .fn()
+             .mockResolvedValue('https://example.com/timeshift.ts'),
+-        startCatchup: jest
+-            .fn()
+-            .mockResolvedValue(
+-                replayForms(['https://example.com/timeshift.ts'])
+-            ),
+     };
+     const settingsStore = {
+         // Reset in beforeEach: the store is module-scoped, so a test failure
+@@ -162,7 +156,6 @@ describe('LiveStreamLayoutComponent', () => {
+         hasMoreContent.set(false);
+         favoritesService.getFavorites.mockClear();
+         xtreamUrlService.resolveCatchupUrl.mockClear();
+-        xtreamUrlService.startCatchup.mockClear();
+ 
+         epgItems.set([]);
+         currentEpgItem.set(null);
+@@ -817,9 +810,7 @@ describe('LiveStreamLayoutComponent', () => {
+             },
+         });
+ 
+-        // The channel may still play: the address is not asked for first.
+-        expect(xtreamUrlService.resolveCatchupUrl).not.toHaveBeenCalled();
+-        expect(xtreamUrlService.startCatchup).toHaveBeenCalledWith(
++        expect(xtreamUrlService.resolveCatchupUrl).toHaveBeenCalledWith(
+             'playlist-1',
+             {
+                 allowedOutputFormats: undefined,
+@@ -907,8 +898,8 @@ describe('LiveStreamLayoutComponent', () => {
+     });
+ 
+     it('does not attach a pending catchup result to a newer live owner', async () => {
+-        let resolveCatchup!: (replay: ReturnType<typeof replayForms>) => void;
+-        xtreamUrlService.startCatchup.mockReturnValueOnce(
++        let resolveCatchup!: (url: string) => void;
++        xtreamUrlService.resolveCatchupUrl.mockReturnValueOnce(
+             new Promise((resolve) => {
+                 resolveCatchup = resolve;
+             })
+@@ -927,9 +918,7 @@ describe('LiveStreamLayoutComponent', () => {
+             'https://example.com/channel-202.ts'
+         );
+         component.playLive(newerChannel);
+-        resolveCatchup(
+-            replayForms(['https://stale.example/channel-101-timeshift.ts'])
+-        );
++        resolveCatchup('https://stale.example/channel-101-timeshift.ts');
+         await catchup;
+ 
+         expect(component.activePlayback()?.streamUrl).toBe(
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index 658f0f673..5aab587e4 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -62,7 +62,6 @@ import {
+     persistLiveEpgPanelState,
+     persistPortalChannelSortMode,
+     injectListSearchTerm,
+-    ReplayTries,
+     restoreLiveEpgPanelState,
+     restorePortalChannelSortMode,
+ } from '@iptvnator/portal/shared/util';
+@@ -639,14 +638,6 @@ export class LiveStreamLayoutComponent
+     } | null = null;
+     /** 3R-WARN-DES-ECHEC: the last playback whose picture came. */
+     private livePictureFor: ResolvedPortalPlayback | null = null;
+-    /** DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: the programme replayed. */
+-    private readonly replayTries = new ReplayTries({
+-        playing: () => this.activePlayback()?.streamUrl,
+-        player: () => this.inlinePlayerElement()?.nativeElement,
+-        waits: () => this.nothingStartsAlone(),
+-        play: (streamUrl) =>
+-            this.panelPlayback.update((now) => now && { ...now, streamUrl }),
+-    });
+     /**
+      * The row whose stream plays under the channel's tile — a twin (idea 3),
+      * a version (C236 a) —; null while the channel's own stream plays.
+@@ -1276,7 +1267,6 @@ export class LiveStreamLayoutComponent
+         this.dropLiveStarting();
+         this.livePictureFor = playback;
+         this.tuneRequests.confirmInline();
+-        this.replayTries.pictured(playback.streamUrl);
+         // Its picture came: it works here (C236 a) — a catch-up programme
+         // says nothing of the channel itself.
+         const item = this.playingLiveRow();
+@@ -1479,9 +1469,6 @@ export class LiveStreamLayoutComponent
+      */
+     onInlinePlaybackFailed(code: PlaybackDiagnosticCode): void {
+         const playback = this.activePlayback();
+-        // A programme replayed: the next form of its address took its place.
+-        if (playback && this.replayTries.failed(playback.streamUrl, code))
+-            return;
+         const item = this.activeGuideItem();
+         const account = this.xtreamStore.currentPlaylist();
+         if (
+@@ -1602,12 +1589,12 @@ export class LiveStreamLayoutComponent
+      * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
+      */
+     private nothingTakesOver(): boolean {
+-        return !!this.panelCatchupProgram() || this.nothingStartsAlone();
+-    }
+-
+-    private nothingStartsAlone(): boolean {
+         const player = this.inlinePlayer();
+-        return !!player?.pausedByAurora() || !!player?.accountFull();
++        return (
++            !!this.panelCatchupProgram() ||
++            !!player?.pausedByAurora() ||
++            !!player?.accountFull()
++        );
+     }
+ 
+     /**
+@@ -1922,7 +1909,6 @@ export class LiveStreamLayoutComponent
+     }
+ 
+     ngOnDestroy(): void {
+-        this.replayTries.stop();
+         this.tuneRequests.invalidate();
+         this.dropLiveStarting();
+     }
+@@ -2051,8 +2037,7 @@ export class LiveStreamLayoutComponent
+             displayedChannels ?? this.channelNavigation.displayedChannels(),
+             displayedChannels ? 'replace' : 'on-channel-change'
+         );
+-        // Nothing is asked of the provider here: the channel still plays.
+-        const replay = await this.xtreamUrlService.startCatchup(
++        const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
+             playlist.id,
+             {
+                 allowedOutputFormats: playlist.allowedOutputFormats,
+@@ -2071,7 +2056,7 @@ export class LiveStreamLayoutComponent
+         }
+ 
+         const playback: ResolvedPortalPlayback = {
+-            streamUrl: replay.url,
++            streamUrl: catchupUrl,
+             title: this.getCatchupPlaybackTitle(item, program),
+             thumbnail: item.poster_url ?? item.stream_icon ?? null,
+             isLive: false,
+@@ -2085,7 +2070,6 @@ export class LiveStreamLayoutComponent
+         this.activeGuideItem.set(item);
+         this.panelCatchupProgram.set(program);
+         this.panelPlayback.set(playback);
+-        this.replayTries.begin(replay);
+     }
+ 
+     private selectGuideLiveItem(item: XtreamLiveChannelItem): void {

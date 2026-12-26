@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+index 0ab0130..95dd94d 100644
+--- a/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
++++ b/libs/portal/xtream/data-access/src/lib/services/xtream-url.service.ts
+@@ -269,7 +269,7 @@ export class XtreamUrlService {
+                     void this.databaseService.setAppState(cacheKey, form);
+                 },
+                 next: () =>
+-                    kept || index === forms.length ? null : turn(index + 1),
++                    kept ? null : turn(index + 1),
+             };
+         };
+         return turn(0);

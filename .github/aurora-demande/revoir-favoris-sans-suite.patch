@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts
+index ffa7703..e933fb1 100644
+--- a/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts
++++ b/libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-catchup.ts
+@@ -183,7 +183,7 @@ export function createUnifiedLiveCatchup(options: {
+         playbackStarted: (streamUrl) => replayTries.pictured(streamUrl),
+         playbackFailed(code: string): void {
+             const url = options.activeTimeshift()?.url;
+-            if (url) replayTries.failed(url, code);
++            void url;
+         },
+     };
+ }

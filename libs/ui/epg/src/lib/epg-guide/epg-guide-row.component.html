@@ -91,6 +91,9 @@
             class="epg-guide-row__block"
             role="button"
             data-epg-guide-grid
+            [attr.data-live-channel]="
+                item.block.when === 'now' ? channel().id : null
+            "
             [attr.tabindex]="blockTabIndex(index)"
             (focus)="focusRequested.emit(index)"
             [attr.data-tier]="item.tier"

@@ -44,6 +44,7 @@
                         [class.player-settings__option--selected]="
                             version.selected
                         "
+                        [attr.data-live-channel]="version.id"
                         (click)="settings().chooseVersion(version.id)"
                     >
                         <span>{{

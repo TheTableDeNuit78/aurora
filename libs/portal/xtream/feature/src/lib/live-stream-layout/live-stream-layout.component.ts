@@ -62,6 +62,7 @@ import {
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
     injectListSearchTerm,
+    ReplayTries,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -638,6 +639,14 @@ export class LiveStreamLayoutComponent
     } | null = null;
     /** 3R-WARN-DES-ECHEC: the last playback whose picture came. */
     private livePictureFor: ResolvedPortalPlayback | null = null;
+    /** DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: the programme replayed. */
+    private readonly replayTries = new ReplayTries({
+        playing: () => this.activePlayback()?.streamUrl,
+        player: () => this.inlinePlayerElement()?.nativeElement,
+        waits: () => this.nothingStartsAlone(),
+        play: (streamUrl) =>
+            this.panelPlayback.update((now) => now && { ...now, streamUrl }),
+    });
     /**
      * The row whose stream plays under the channel's tile — a twin (idea 3),
      * a version (C236 a) —; null while the channel's own stream plays.
@@ -756,8 +765,8 @@ export class LiveStreamLayoutComponent
         });
         // The next channel's list, as the button goes down on it.
         askListAhead({
-            playing: () =>
-                this.activePlayback()?.isLive ? this.activeLiveItemId() : null,
+            playback: this.activePlayback,
+            channel: this.activeLiveItemId,
             failed: (id) => this.liveStarts.failed(id),
         });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
@@ -1267,6 +1276,7 @@ export class LiveStreamLayoutComponent
         this.dropLiveStarting();
         this.livePictureFor = playback;
         this.tuneRequests.confirmInline();
+        this.replayTries.pictured(playback.streamUrl);
         // Its picture came: it works here (C236 a) — a catch-up programme
         // says nothing of the channel itself.
         const item = this.playingLiveRow();
@@ -1354,19 +1364,24 @@ export class LiveStreamLayoutComponent
      * very same name that took over is that version too; one of another name
      * starts as itself: its line then says it. `queue`: picked in the
      * player, what ⏮ ⏭ go on with; the list open meanwhile stays. `listed`:
-     * the list it was picked in, over the picture; its line shows it by then.
+     * the list it was picked in, over the picture, as he saw it: the line of
+     * the channel playing says its old version until this one starts, and ⏭
+     * went back to that one (DEFAUT-SUIVANTE-APRES-VERSION-PLEIN-ECRAN, 25
+     * Dec 2026).
      */
     chooseLiveVersion(
         choice: LiveVersionChoice,
         queue?: readonly XtreamLiveChannelItem[],
-        listed?: () => readonly XtreamLiveChannelItem[]
+        listed?: readonly XtreamLiveChannelItem[]
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
+        const line = choice.line as XtreamLiveChannelItem;
         // Read before this choice is kept: the line may show another one's.
-        const category = this.channelNavigation.categoryToOpen(
-            choice.line as XtreamLiveChannelItem,
-            row
-        );
+        const category = this.channelNavigation.categoryToOpen(line, row);
+        const zapped =
+            queue ??
+            (listed &&
+                this.channelNavigation.queueWithVersion(line, row, listed));
         this.channelVersions.choose(row);
         const playing = this.playingLiveCopy();
         const standIn = this.liveStandIn();
@@ -1383,7 +1398,7 @@ export class LiveStreamLayoutComponent
             return;
         }
         this.startAsked = { category, picked: true };
-        this.playLive(row, true, queue ?? listed?.(), !!queue);
+        this.playLive(row, true, zapped, !!queue);
     }
 
     /** The player's « Version »; none under a programme replayed. */
@@ -1464,6 +1479,9 @@ export class LiveStreamLayoutComponent
      */
     onInlinePlaybackFailed(code: PlaybackDiagnosticCode): void {
         const playback = this.activePlayback();
+        // A programme replayed: the next form of its address took its place.
+        if (playback && this.replayTries.failed(playback.streamUrl, code))
+            return;
         const item = this.activeGuideItem();
         const account = this.xtreamStore.currentPlaylist();
         if (
@@ -1584,12 +1602,12 @@ export class LiveStreamLayoutComponent
      * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
      */
     private nothingTakesOver(): boolean {
+        return !!this.panelCatchupProgram() || this.nothingStartsAlone();
+    }
+
+    private nothingStartsAlone(): boolean {
         const player = this.inlinePlayer();
-        return (
-            !!this.panelCatchupProgram() ||
-            !!player?.pausedByAurora() ||
-            !!player?.accountFull()
-        );
+        return !!player?.pausedByAurora() || !!player?.accountFull();
     }
 
     /**
@@ -1904,6 +1922,7 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnDestroy(): void {
+        this.replayTries.stop();
         this.tuneRequests.invalidate();
         this.dropLiveStarting();
     }
@@ -2032,7 +2051,8 @@ export class LiveStreamLayoutComponent
             displayedChannels ?? this.channelNavigation.displayedChannels(),
             displayedChannels ? 'replace' : 'on-channel-change'
         );
-        const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
+        // Nothing is asked of the provider here: the channel still plays.
+        const replay = await this.xtreamUrlService.startCatchup(
             playlist.id,
             {
                 allowedOutputFormats: playlist.allowedOutputFormats,
@@ -2051,7 +2071,7 @@ export class LiveStreamLayoutComponent
         }
 
         const playback: ResolvedPortalPlayback = {
-            streamUrl: catchupUrl,
+            streamUrl: replay.url,
             title: this.getCatchupPlaybackTitle(item, program),
             thumbnail: item.poster_url ?? item.stream_icon ?? null,
             isLive: false,
@@ -2065,6 +2085,7 @@ export class LiveStreamLayoutComponent
         this.activeGuideItem.set(item);
         this.panelCatchupProgram.set(program);
         this.panelPlayback.set(playback);
+        this.replayTries.begin(replay);
     }
 
     private selectGuideLiveItem(item: XtreamLiveChannelItem): void {

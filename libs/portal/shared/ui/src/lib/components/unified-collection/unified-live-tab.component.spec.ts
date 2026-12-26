@@ -54,6 +54,7 @@ describe('UnifiedLiveTabComponent', () => {
         loadEpgItems: jest.Mock;
         resolveM3uPlaybackDetail: jest.Mock;
         resolveXtreamCatchupUrl: jest.Mock;
+        startXtreamCatchup: jest.Mock;
         loadM3uProgramsForItem: jest.Mock;
         loadEpgForItems: jest.Mock;
     };
@@ -82,6 +83,7 @@ describe('UnifiedLiveTabComponent', () => {
             resolveLiveDetail: jest.fn(),
             resolveM3uPlaybackDetail: jest.fn(),
             resolveXtreamCatchupUrl: jest.fn().mockResolvedValue(null),
+            startXtreamCatchup: jest.fn().mockResolvedValue(null),
             loadM3uProgramsForItem: jest.fn().mockResolvedValue([]),
             loadEpgForItems: jest.fn().mockResolvedValue(new Map()),
         };
@@ -1142,10 +1144,7 @@ describe('UnifiedLiveTabComponent', () => {
             Object.assign(TestBed.inject(RuntimeCapabilitiesService), {
                 supportsProviderCatchUp: false,
             });
-            await selectXtreamArchiveChannel({
-                tvArchive: 1,
-                tvArchiveDuration: 5,
-            });
+            await selectXtreamArchiveChannel();
 
             const timeline = queryTimeline();
             expect(timeline.archivePlaybackAvailable()).toBe(false);
@@ -1153,9 +1152,15 @@ describe('UnifiedLiveTabComponent', () => {
         });
 
         it('resolves the catch-up stream with epoch seconds and switches inline playback', async () => {
-            streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(
-                'https://example.com/timeshift.m3u8'
-            );
+            const url = 'https://example.com/timeshift';
+            const title = () => component.activeTimeshiftProgram()?.title;
+            const seen = jest.fn();
+            const last = { url: `${url}.php`, seen, next: () => null };
+            streamResolver.startXtreamCatchup.mockResolvedValue({
+                url: `${url}.m3u8`,
+                seen: jest.fn(),
+                next: () => last,
+            });
             const item = await selectXtreamArchiveChannel();
             const key = component.playbackSessionKey();
 
@@ -1164,24 +1169,36 @@ describe('UnifiedLiveTabComponent', () => {
             fixture.detectChanges();
 
             const program = timeshiftEvent().program;
-            expect(streamResolver.resolveXtreamCatchupUrl).toHaveBeenCalledWith(
+            // Not asked for first: the channel still plays, maybe on the
+            // account's only place (DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1).
+            const askedFirst = streamResolver.resolveXtreamCatchupUrl;
+            expect(askedFirst).not.toHaveBeenCalled();
+            expect(streamResolver.startXtreamCatchup).toHaveBeenCalledWith(
                 expect.objectContaining({ xtreamId: item.xtreamId }),
                 Math.floor(Date.parse(program.start) / 1000),
                 Math.floor(Date.parse(program.stop) / 1000)
             );
-            expect(component.inlinePlayback()?.streamUrl).toBe(
-                'https://example.com/timeshift.m3u8'
-            );
+            expect(component.inlinePlayback()?.streamUrl).toBe(`${url}.m3u8`);
             expect(component.inlinePlayback()?.isLive).toBe(false);
             expect(component.playbackSessionKey()).toBe(key);
-            expect(component.activeTimeshiftProgram()?.title).toBe(
-                'Xtream Show'
-            );
+            expect(title()).toBe('Xtream Show');
             expect(snackBar.open).not.toHaveBeenCalled();
+
+            // No picture: the next form of the address, in its place.
+            const view = fixture.debugElement.query(
+                By.directive(StubWebPlayerViewComponent)
+            ).componentInstance as StubWebPlayerViewComponent;
+            view.playbackFailed.emit('network-error');
+            fixture.detectChanges();
+            const next = component.inlinePlayback();
+            expect(next?.streamUrl).toBe(`${url}.php`);
+            expect(title()).toBe('Xtream Show');
+            expect(seen).not.toHaveBeenCalled();
+            if (next) view.playbackStarted.emit(next);
+            expect(seen).toHaveBeenCalledTimes(1);
         });
 
         it('shows feedback instead of failing silently when the provider rejects catch-up', async () => {
-            streamResolver.resolveXtreamCatchupUrl.mockResolvedValue(null);
             await selectXtreamArchiveChannel();
 
             component.onTimelineProgramActivated(timeshiftEvent());

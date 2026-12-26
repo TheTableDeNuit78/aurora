@@ -446,7 +446,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             expect(hlsInstances[0].stopLoad).not.toHaveBeenCalled();
         });
 
-        it('takes the list asked as the button went down, asked only while a channel plays (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+        it('takes the list asked as the button went down, asked only while this player is there (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
             const { HlsListAhead } =
                 await import('../web-video-support/hls-list-ahead');
             const asked: string[] = [];
@@ -459,8 +459,8 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
                 manifestLoadPolicy: { default: { maxLoadTimeMs: 1 } },
             } as never);
             const next = other('second');
-            const press = () => {
-                TestBed.inject(HlsListAhead).ask(next.url);
+            const press = ({ url } = next) => {
+                TestBed.inject(HlsListAhead).ask(url);
                 return asked.splice(0);
             };
 
@@ -475,8 +475,19 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
             new pLoader(MockHls.DefaultConfig).load(next);
             expect(asked).toEqual([]);
 
+            // A past programme plays, without hls.js: back to live is asked
+            // too (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
+            mpegTsIsSupported.mockReturnValue(true);
+            watch({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/timeshift/1.ts',
+            });
+            expect(hlsInstances).toHaveLength(2);
+            expect(press()).toEqual([next.url]);
+
+            // Another one: the same would not be asked twice anyway.
             close();
-            expect(press()).toEqual([]);
+            expect(press(other('third'))).toEqual([]);
         });
     });
 
