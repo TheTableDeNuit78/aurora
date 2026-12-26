@@ -1,8 +1,8 @@
 diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-index e63f53993..c2781f271 100644
+index bdcc315fd..c2781f271 100644
 --- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
 +++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-@@ -1,220 +1,262 @@
+@@ -1,237 +1,262 @@
 -import type { Page } from '@playwright/test';
 -import { spawn } from 'node:child_process';
 -import { randomUUID } from 'node:crypto';
@@ -42,7 +42,11 @@ index e63f53993..c2781f271 100644
 -// what becomes of what the page keeps?
 -const MARK_KEY = 'aurora:probe-mark';
 -const ROUNDS = 4;
--const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-lock-rounds.txt');
+-// The green run, on the same machine, never counts among the rounds.
+-const ROUNDS_FILE = join(
+-    tmpdir(),
+-    `aurora-probe-lock-${process.env['AURORA_VOIE_WORKERS'] ? 'rounds' : 'once'}.txt`
+-);
 -const HOLDS = Array.from({ length: 18 }, (_, index) => (index + 1) * 500);
 +// ---------------------------------------------------------------------------
 +// Emptying « Reprendre » keeps « Parce que vous avez regardé… »
@@ -68,9 +72,15 @@ index e63f53993..c2781f271 100644
 +type CatalogMovie = { stream_id: number; name: string };
 +type MoviePick = { title: string; playlistId: string; vodId: number };
  
--/** The database's files and their sizes. */
+-/** The database's files and their sizes; erased, its folder may be gone too. */
 -function storageFiles(dataDir: string): string {
--    return readdirSync(storageDir(dataDir))
+-    let names: string[];
+-    try {
+-        names = readdirSync(storageDir(dataDir));
+-    } catch (error) {
+-        return `no folder (${(error as NodeJS.ErrnoException).code})`;
+-    }
+-    return names
 -        .sort()
 -        .map((name) => {
 -            try {
@@ -355,24 +365,6 @@ index e63f53993..c2781f271 100644
 +        });
 +        await page.waitForTimeout(3_000);
 +        await expect(recommendedCards).toHaveCount(shownBefore);
-+
-+        // Again; its cross closes it, and they are hidden from the Home page
-+        // then — the history keeps them.
-+        await page.getByTestId(`${RESUME}-clear-all`).click();
-+        await page.getByTestId('confirm-dialog-confirm').click();
-+        await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
-+        await page.getByTestId('dashboard-cleared-toast-close').click();
-+        await expect(toast).toHaveCount(0);
-+        // Had the emptied row taken seeds away, the rail would load again:
-+        // time for it to settle before judging it.
-+        await page.waitForTimeout(3_000);
-+        await expect(recommended).toHaveCount(1);
-+        await expect(recommendedCards).toHaveCount(shownBefore);
-+        for (const movie of watched) {
-+            await expect(
-+                recommendedCards.filter({ hasText: movie.title })
-+            ).toHaveCount(0);
-+        }
  
 -            const lock = await holdLock(dataDir, hold);
 -            const from = Date.now();
@@ -405,6 +397,36 @@ index e63f53993..c2781f271 100644
 -                    ...files.map(
 -                        (list, index) =>
 -                            `${String(hold).padStart(4, '0')} r0 ${index ? 'after' : 'before'}: ${list}`
+-                    ),
+-                    ...counters.map(
+-                        (line) => `${String(hold).padStart(4, '0')} r0 ${line}`
+-                    )
+-                );
+-            appendFileSync(ROUNDS_FILE, `${lines.join('\n')}\n`);
++        // Again; its cross closes it, and they are hidden from the Home page
++        // then — the history keeps them.
++        await page.getByTestId(`${RESUME}-clear-all`).click();
++        await page.getByTestId('confirm-dialog-confirm').click();
++        await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
++        await page.getByTestId('dashboard-cleared-toast-close').click();
++        await expect(toast).toHaveCount(0);
++        // Had the emptied row taken seeds away, the rail would load again:
++        // time for it to settle before judging it.
++        await page.waitForTimeout(3_000);
++        await expect(recommended).toHaveCount(1);
++        await expect(recommendedCards).toHaveCount(shownBefore);
++        for (const movie of watched) {
++            await expect(
++                recommendedCards.filter({ hasText: movie.title })
++            ).toHaveCount(0);
+         }
+-    } catch (error) {
+-        // In the rounds, a failure is told with the rest, not alone.
+-        if (!marked) throw error;
+-        appendFileSync(
+-            ROUNDS_FILE,
+-            `9999 r${round} STOPPED: ${String(error).replace(/\s+/g, ' ').slice(0, 300)}\n`
++
 +        // Relaunched: « Reprendre » is still empty, the rail still there.
 +        await closeElectronApp(app);
 +        app = await launchElectronApp(dataDir);
@@ -423,23 +445,18 @@ index e63f53993..c2781f271 100644
 +        await openGlobalRecent(page);
 +        const historyTitles = page.locator(
 +            'app-unified-history-days li.hist-row .hist-title'
-+        );
+         );
 +        for (const movie of watched) {
 +            await expect(
 +                historyTitles.filter({
 +                    hasText: new RegExp(
 +                        `^\\s*${movie.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`
-                     ),
--                    ...counters.map(
--                        (line) => `${String(hold).padStart(4, '0')} r0 ${line}`
--                    )
--                );
--            appendFileSync(ROUNDS_FILE, `${lines.join('\n')}\n`);
++                    ),
 +                })
 +            ).toHaveCount(1, { timeout: 20_000 });
-         }
--        appendFileSync(ROUNDS_FILE, `done r${round}\n`);
++        }
      } finally {
+-        appendFileSync(ROUNDS_FILE, `done r${round}\n`);
          await closeElectronApp(app);
      }
 -    if (!marked || round !== ROUNDS - 1) return;

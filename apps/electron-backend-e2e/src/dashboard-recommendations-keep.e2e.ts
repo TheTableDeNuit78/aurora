@@ -18,7 +18,11 @@ import { waitForProfileReleased } from './support/crash-electron-app';
 // what becomes of what the page keeps?
 const MARK_KEY = 'aurora:probe-mark';
 const ROUNDS = 4;
-const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-lock-rounds.txt');
+// The green run, on the same machine, never counts among the rounds.
+const ROUNDS_FILE = join(
+    tmpdir(),
+    `aurora-probe-lock-${process.env['AURORA_VOIE_WORKERS'] ? 'rounds' : 'once'}.txt`
+);
 const HOLDS = Array.from({ length: 18 }, (_, index) => (index + 1) * 500);
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -26,9 +30,15 @@ const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const storageDir = (dataDir: string) =>
     join(dataDir, 'user-data', 'Local Storage', 'leveldb');
 
-/** The database's files and their sizes. */
+/** The database's files and their sizes; erased, its folder may be gone too. */
 function storageFiles(dataDir: string): string {
-    return readdirSync(storageDir(dataDir))
+    let names: string[];
+    try {
+        names = readdirSync(storageDir(dataDir));
+    } catch (error) {
+        return `no folder (${(error as NodeJS.ErrnoException).code})`;
+    }
+    return names
         .sort()
         .map((name) => {
             try {
@@ -200,8 +210,15 @@ test('@probe @electron Local Storage held by another process while Aurora opens'
                 );
             appendFileSync(ROUNDS_FILE, `${lines.join('\n')}\n`);
         }
-        appendFileSync(ROUNDS_FILE, `done r${round}\n`);
+    } catch (error) {
+        // In the rounds, a failure is told with the rest, not alone.
+        if (!marked) throw error;
+        appendFileSync(
+            ROUNDS_FILE,
+            `9999 r${round} STOPPED: ${String(error).replace(/\s+/g, ' ').slice(0, 300)}\n`
+        );
     } finally {
+        appendFileSync(ROUNDS_FILE, `done r${round}\n`);
         await closeElectronApp(app);
     }
     if (!marked || round !== ROUNDS - 1) return;
