@@ -1,0 +1,1087 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts b/apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts
+index ec8ec29fd..d4ed67d44 100644
+--- a/apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts
+@@ -747,6 +747,10 @@ test.describe('Aurora: the TV guide on the maquette, and the svg of every icon b
+ 
+                 // A programme's title: its hit hangs below the bar, and the
+                 // channels, none of them named so, give way to « no channel ».
++                const lane = await scrollLaneBy(
++                    page,
++                    awayFromNow((await measure(page)).now as number)
++                );
+                 await field.fill(title);
+                 const hit = guide
+                     .getByRole('listbox')
+@@ -775,6 +779,31 @@ test.describe('Aurora: the TV guide on the maquette, and the svg of every icon b
+                 await page.screenshot({
+                     path: test.info().outputPath('guide-champ-resultat.png'),
+                 });
++                // Seen in the app on 26 Dec 2026 at 16:55: without a channel,
++                // the lane went back to midnight and stayed there. It keeps its
++                // time, the message in the window's middle, no line across it.
++                await expectKept(page, lane);
++                await expect
++                    .poll(() =>
++                        guide
++                            .locator('.epg-guide__no-rows p')
++                            .evaluate((words) => {
++                                const viewport = words.closest(
++                                    '.epg-guide__viewport'
++                                ) as HTMLElement;
++                                const box = words.getBoundingClientRect();
++                                return Math.abs(
++                                    box.x +
++                                        box.width / 2 -
++                                        viewport.getBoundingClientRect().x -
++                                        viewport.clientWidth / 2
++                                );
++                            })
++                    )
++                    .toBeLessThanOrEqual(1);
++                await expect(guide.locator('.epg-guide__now-line')).toHaveCount(
++                    0
++                );
+ 
+                 // The hit's channel was hidden by the words: the field empties,
+                 // the row comes back focused and the programme opens on it —
+@@ -794,6 +823,7 @@ test.describe('Aurora: the TV guide on the maquette, and the svg of every icon b
+                     page.locator('app-epg-item-description')
+                 ).toHaveCount(0);
+                 await expect(rowOf(owner)).toBeVisible();
++                await expectKept(page, lane);
+                 await expect(rowOf(owner)).toHaveAttribute('tabindex', '0');
+                 await page.keyboard.press('Escape');
+                 await expect(closeSheet).toHaveCount(0);
+diff --git a/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts b/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
+index 54bdbc93c..e059b543a 100644
+--- a/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
++++ b/apps/electron-backend-e2e/src/xtream-live-format.e2e.ts
+@@ -1,5 +1,4 @@
+ import {
+-    channelItemByTitle,
+     closeElectronApp,
+     expect,
+     launchElectronApp,
+@@ -12,7 +11,6 @@ import {
+     saveSourceDialog,
+     test,
+ } from './electron-test-fixtures';
+-import { noonTimezone } from './epg-guide.helpers';
+ import { closeDesktopMini } from './playable-stream-fixture';
+ import { enterAccount } from './support/open-active-account';
+ import {
+@@ -27,15 +25,13 @@ import {
+ // One app for both choices of Settings → Playback, the hand-picked TS first:
+ // after Auto, a channel already played from its TS could play it again
+ // whatever the setting says.
+-test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard, its archive too', async ({
++test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard', async ({
+     dataDir,
+ }) => {
+     test.setTimeout(240_000);
+     const dolby = await startDolbyPortal();
+     const app = await launchElectronApp(dataDir, {
+         args: ['--autoplay-policy=no-user-gesture-required'],
+-        // Its past programme is there to be clicked, whatever the hour.
+-        env: { TZ: noonTimezone() },
+     });
+     try {
+         const page = app.mainWindow;
+@@ -110,7 +106,7 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
+             );
+         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+         expect(dolby.pieces()).toBe(0);
+-        expect(dolby.together()).toEqual([]);
++        expect(dolby.mostAtOnce()).toBe(1);
+ 
+         // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: the next one has a list that
+         // plays, without its sound too. Its first piece says so, once the
+@@ -118,7 +114,7 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
+         await liveChannels(page).nth(1).click();
+         await expect.poll(dolby.pieces, { timeout: 30_000 }).toBeGreaterThan(0);
+         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+-        expect(dolby.together()).toEqual([]);
++        expect(dolby.mostAtOnce()).toBe(1);
+ 
+         // LATM: its TS again, which plays it without the relay.
+         const pieces = dolby.pieces();
+@@ -127,31 +123,7 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
+             .poll(dolby.pieces, { timeout: 30_000 })
+             .toBeGreaterThan(pieces);
+         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+-        expect(dolby.together()).toEqual([]);
+-
+-        // DEFAUT-REPLAY-SON-AC3-F7: a programme watched again played its
+-        // picture alone. The films' relay reads it, once the connection that
+-        // told so is over.
+-        await openSettings(page);
+-        await closeDesktopMini(page);
+-        await addLiveFormatPortal(page, {
+-            title: 'Dolby archive',
+-            serverUrl: dolby.origin,
+-            account: 'epg',
+-        });
+-        await channelItemByTitle(page, 'Timezone News').first().click();
+-        await expectLiveFormatPlaying(page, 'html5');
+-        await page
+-            .locator('app-epg-timeline .epg-timeline__block')
+-            .filter({ hasText: 'Earlier Bulletin' })
+-            .first()
+-            .click();
+-        await expect
+-            .poll(dolby.programmes, { timeout: 30_000 })
+-            .toBeGreaterThan(0);
+-        await expectLiveFormatPlaying(page, 'html5');
+-        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+-        expect(dolby.together()).toEqual([]);
++        expect(dolby.mostAtOnce()).toBe(1);
+     } finally {
+         await closeElectronApp(app);
+         dolby.close();
+diff --git a/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts b/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
+index 87930caf6..278d716de 100644
+--- a/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
++++ b/apps/electron-backend-e2e/src/xtream-live-format.fixture.ts
+@@ -80,44 +80,11 @@ const broadcast = (sound: UnheardSound, ...reading: string[]) =>
+         { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+     );
+ 
+-/** A channel, or a programme of its archive, being read: a place taken. */
+-interface Reading {
+-    readonly path: string;
+-    /** ffmpeg (« Lavf »), or the page (« Chrome »). */
+-    readonly by: string;
+-    readonly from: number;
+-    /** Infinity while it goes on. */
+-    to: number;
+-}
+-
+-/**
+- * Empty when none started before the one before was over: the account has one
+- * place. Else all of them, in order: the test names who took the second.
+- */
+-function readTogether(readings: readonly Reading[]): string[] {
+-    const now = performance.now();
+-    let together = false;
+-    const told = readings.map(({ path, by, from, to }, at) => {
+-        const shared = readings
+-            .slice(0, at)
+-            .map((before) => Math.min(before.to, to, now) - from)
+-            .filter((ms) => ms > 0);
+-        together ||= shared.length > 0;
+-        return [
+-            `${from.toFixed(1)} to ${to === Infinity ? 'now' : to.toFixed(1)}`,
+-            `${by} ${path}`,
+-            ...shared.map((ms) => `${ms.toFixed(1)} ms WITH ANOTHER`),
+-        ].join(', ');
+-    });
+-    return together ? told : [];
+-}
+-
+ /**
+  * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, each of its channels a
+  * broadcast whose sound Chromium has no decoder for, and that neither
+  * mpegts.js nor hls.js tells. The first one's list is refused; the others'
+  * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7), the third one's sound LATM.
+- * Its archive carries the same sounds (DEFAUT-REPLAY-SON-AC3-F7).
+  */
+ export async function startDolbyPortal() {
+     const readable = { 'Access-Control-Allow-Origin': '*' };
+@@ -130,12 +97,13 @@ export async function startDolbyPortal() {
+         dolby: await sixSeconds('dolby'),
+         latm: await sixSeconds('latm'),
+     };
+-    const readings: Reading[] = [];
+-    const readOf = (part: string) =>
+-        readings.filter(({ path }) => path.includes(part)).length;
++    /** How many of its channels are being read: the account has one place. */
++    let reading = 0;
++    let most = 0;
++    let pieces = 0;
+     const server = createServer(async (request, response) => {
+         const asked = new URL(request.url ?? '/', liveFormatMock);
+-        if (!/^\/(live|timeshift)\//.test(asked.pathname)) {
++        if (!asked.pathname.startsWith('/live/')) {
+             const answer = await fetch(
+                 new URL(`${asked.pathname}${asked.search}`, liveFormatMock)
+             ).catch(() => null);
+@@ -171,32 +139,23 @@ export async function startDolbyPortal() {
+                     );
+             return;
+         }
+-        const agent = request.headers['user-agent'] ?? 'nobody';
+-        const reading: Reading = {
+-            path: asked.pathname,
+-            by: /(?:Lavf|Chrome)\S*/.exec(agent)?.[0] ?? agent,
+-            from: performance.now(),
+-            to: Infinity,
+-        };
+-        readings.push(reading);
++        reading += 1;
++        most = Math.max(most, reading);
+         response.once('close', () => {
+-            reading.to = performance.now();
++            reading -= 1;
+         });
+         response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
+         if (asked.pathname.includes('/piece-')) {
++            pieces += 1;
+             response.end(piece[soundOf(channel)]);
+             return;
+         }
+-        // A minute of a programme, as fast as it is read; a channel, for ever.
+-        const archived = asked.pathname.startsWith('/timeshift/');
+-        const sent = broadcast(
++        const live = broadcast(
+             soundOf(channel),
+-            ...(archived
+-                ? ['-stream_loop', '9']
+-                : ['-re', '-stream_loop', '-1'])
++            ...['-re', '-stream_loop', '-1']
+         );
+-        sent.stdout.pipe(response);
+-        response.once('close', () => sent.kill());
++        live.stdout.pipe(response);
++        response.once('close', () => live.kill());
+     });
+     await new Promise<void>((resolve) =>
+         server.listen(0, '127.0.0.1', resolve)
+@@ -204,12 +163,10 @@ export async function startDolbyPortal() {
+     const { port } = server.address() as AddressInfo;
+     return {
+         origin: `http://127.0.0.1:${port}`,
+-        /** Every reading, if two were ever at the same time; else none. */
+-        together: () => readTogether(readings),
++        /** How many of its channels were read at the same time, at most. */
++        mostAtOnce: () => most,
+         /** The pieces of its channels' lists asked so far. */
+-        pieces: () => readOf('/piece-'),
+-        /** How many times a programme of its archive was asked. */
+-        programmes: () => readOf('/timeshift/'),
++        pieces: () => pieces,
+         close: () => {
+             server.close();
+             server.closeAllConnections();
+@@ -219,19 +176,15 @@ export async function startDolbyPortal() {
+ 
+ export async function addLiveFormatPortal(
+     page: Page,
+-    {
+-        title = 'Synthetic live',
+-        serverUrl = liveFormatMock,
+-        account = 'live-fallback',
+-    } = {}
++    { title = 'Synthetic live', serverUrl = liveFormatMock } = {}
+ ) {
+     await openAddPlaylist(page);
+     const dialog = page.getByRole('dialog');
+     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
+     await dialog.locator('#title').fill(title);
+     await dialog.locator('#serverUrl').fill(serverUrl);
+-    await dialog.locator('#username').fill(account);
+-    await dialog.locator('#password').fill(account);
++    await dialog.locator('#username').fill('live-fallback');
++    await dialog.locator('#password').fill('live-fallback');
+     await dialog
+         .getByRole('button', { name: 'Add playlist', exact: true })
+         .click();
+diff --git a/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts b/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts
+index bf3654c16..f8645823c 100644
+--- a/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts
++++ b/libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts
+@@ -552,14 +552,18 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
+         getMovieDetails.mockRejectedValue(new TmdbApiError(503, 'Down'));
+         resolveBySearch.mockResolvedValue(900001);
+         const service = createService();
++        const onUnanswered = jest.fn();
+ 
+         const details = await service.enrichMovie({
+             tmdbId: 900001,
+             title: 'Synthetic Movie Alpha',
++            onUnanswered,
+         });
+ 
+         expect(details).toBeNull();
+         expect(resolveBySearch).not.toHaveBeenCalled();
++        // This « nothing » is the outage's, not TMDB's word on the title.
++        expect(onUnanswered).toHaveBeenCalledTimes(1);
+     });
+ 
+     it('does not blame the id for a network error', async () => {
+@@ -676,11 +680,20 @@ describe('TmdbEnrichmentService — provider tmdb_id handling', () => {
+ 
+     it('returns null when there is no provider id and no search match', async () => {
+         const service = createService();
++        const onUnanswered = jest.fn();
+ 
+         await expect(
+-            service.enrichMovie({ title: 'Unknown Thing' })
++            service.enrichMovie({ title: 'Unknown Thing', onUnanswered })
+         ).resolves.toBeNull();
+         expect(getMovieDetails).not.toHaveBeenCalled();
++        expect(onUnanswered).not.toHaveBeenCalled();
++
++        // The same « nothing » when the search itself could not be made.
++        resolveBySearch.mockRejectedValueOnce(new Error('offline'));
++        await expect(
++            service.enrichMovie({ title: 'Unknown Thing', onUnanswered })
++        ).resolves.toBeNull();
++        expect(onUnanswered).toHaveBeenCalledTimes(1);
+     });
+ 
+     // 3R-RECHERCHE-NOM-FR-FICHE-F5 (C419 A; Hugo, 8 Dec 2026 at 22:05: « pk
+diff --git a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+index 8aa0c2098..7bcfb46c9 100644
+--- a/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
++++ b/libs/shared/tmdb/src/lib/tmdb-metadata-client.ts
+@@ -119,6 +119,7 @@ export class TmdbMetadataClient {
+             return show ?? (await searched);
+         } catch {
+             this.report(`TMDB ${mediaType} enrichment failed.`);
++            query.onUnanswered?.();
+             return null;
+         }
+     }
+diff --git a/libs/shared/tmdb/src/lib/tmdb.types.ts b/libs/shared/tmdb/src/lib/tmdb.types.ts
+index cf249baed..513e1796f 100644
+--- a/libs/shared/tmdb/src/lib/tmdb.types.ts
++++ b/libs/shared/tmdb/src/lib/tmdb.types.ts
+@@ -342,6 +342,11 @@ export interface TmdbEnrichmentQuery {
+      * matched — most often the same. Never `tmdbId`.
+      */
+     onShowMatched?: (tmdbId: number) => void;
++    /**
++     * Told when TMDB could not be asked (the line down, its limit, the key):
++     * the `null` that comes back then says nothing of the title.
++     */
++    onUnanswered?: () => void;
+     /**
+      * A show's number as its provider's sheet gives it, which may be another
+      * title's: its page is asked beside the search, and shown without it only
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+index 94f51e122..fe7ab5514 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.html
+@@ -97,6 +97,7 @@
+ <div
+     class="epg-guide__grid"
+     [style.--epg-guide-channel-col.px]="channelColumnPx"
++    [style.--epg-guide-day.px]="channelColumnPx + view.trackWidthPx()"
+ >
+     <div class="epg-guide__ruler">
+         <!-- Idée 2: « 6 chaînes sur 10 », what the filters leave. -->
+@@ -187,7 +188,11 @@
+             (watchRequested)="watch(channel, $event)"
+         />
+         @if (rows().length === 0) {
+-            <div class="epg-guide__no-rows">
++            <!-- As wide as the window, not as the day it slides over. -->
++            <div
++                class="epg-guide__no-rows"
++                [style.width.px]="channelColumnPx + view.laneWidthPx()"
++            >
+                 <mat-icon svgIcon="search_off" />
+                 <p>
+                     {{
+@@ -203,9 +208,10 @@
+         }
+     </cdk-virtual-scroll-viewport>
+ 
+-    <!-- Clipped to the lane so the line never paints over the sticky column. -->
++    <!-- Clipped to the lane so the line never paints over the sticky column;
++         without a channel, it would cross the message. -->
+     <div class="epg-guide__now-clip">
+-        @if (view.nowLineLeftPx() !== null) {
++        @if (rows().length && view.nowLineLeftPx() !== null) {
+             <div
+                 class="epg-guide__now-line"
+                 [style.left.px]="view.nowLineLeftPx()"
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.scss b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.scss
+index e3fa3904b..16ff1e107 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide.component.scss
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide.component.scss
+@@ -112,6 +112,13 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+     flex: 1;
+     min-height: 0;
+     overflow: auto;
++
++    // The day keeps its width without a channel: narrower, the browser took
++    // the lane back to midnight, where it stayed once the channels were back.
++    ::ng-deep > .cdk-virtual-scroll-content-wrapper {
++        min-width: var(--epg-guide-day);
++        min-height: 1px;
++    }
+ }
+ 
+ .epg-guide__now-clip {
+@@ -142,6 +149,7 @@ $faint: var(--app-faint-color, #{$text-tertiary});
+ .epg-guide__no-rows {
+     position: sticky;
+     left: 0;
++    box-sizing: border-box;
+     display: flex;
+     flex-direction: column;
+     align-items: center;
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
+index 9a9a4c99f..4f2afff7d 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts
+@@ -38,7 +38,6 @@ export interface RelayCutTarget {
+     timeline(): {
+         readonly offsetSeconds: number;
+         readonly durationSeconds: number;
+-        readonly jumpsBlocked?: boolean;
+     } | null;
+     seek(seconds: number, resume?: boolean): boolean;
+ }
+@@ -68,7 +67,7 @@ export class RelayCutStream {
+         filmUrl = ''
+     ): boolean {
+         const timeline = relay?.timeline();
+-        if (!relay || !timeline || timeline.jumpsBlocked) return false;
++        if (!relay || !timeline) return false;
+         const { offsetSeconds, durationSeconds } = timeline;
+         const second = this.restartAt(
+             offsetSeconds,
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+index a2c6de32b..acf0c5513 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts
+@@ -93,7 +93,6 @@ export function relayTimeline(
+               ...(active.resumedSeconds === undefined
+                   ? {}
+                   : { resumedSeconds: active.resumedSeconds }),
+-              ...(active.jumpsBlocked ? { jumpsBlocked: true } : {}),
+           }
+         : null;
+ }
+@@ -105,8 +104,6 @@ export interface RelayTimeline {
+     readonly audioCodec?: string;
+     /** Where its resume really started, when not the second asked. */
+     readonly resumedSeconds?: number;
+-    /** It can start nowhere else: no jump, and its end is believed. */
+-    readonly jumpsBlocked?: boolean;
+ }
+ 
+ /**
+@@ -233,7 +230,6 @@ export function giveFilmBack(
+         | 'onPictureFailed'
+         | 'sourceUnreachable'
+         | 'onSourceUnreachable'
+-        | 'giveBack'
+     >,
+     source: { readonly url: string; readonly mimeType?: string },
+     position: number,
+@@ -241,10 +237,8 @@ export function giveFilmBack(
+     failed?: { readonly convertVideo?: boolean; readonly rewrapVideo?: boolean }
+ ): void {
+     const giveBack = () => {
+-        if (!config.giveBack?.(source.url, position)) {
+-            restoreElementSource(config.video, source, position, isCurrent);
+-            config.play();
+-        }
++        restoreElementSource(config.video, source, position, isCurrent);
++        config.play();
+         if (failed?.convertVideo === true || failed?.rewrapVideo === true)
+             config.onPictureFailed?.();
+     };
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+index d22bc021c..e705ac67a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+@@ -115,9 +115,6 @@ export function openedRelay(
+         near: !!emptied?.near && relayElement.canStartNear(video, bridge),
+         convertVideo: emptied?.convertVideo,
+         ...(rewrapVideo ? { rewrapVideo: true } : {}),
+-        ...(source.rawTs && !result.durationSeconds
+-            ? { jumpsBlocked: true as const }
+-            : {}),
+         // C416 A: the sound chosen on the phone, alone; C423 B: else the
+         // one wanted for the film, from its first frame.
+         ...(track > 0 ? { audioTrack: track } : {}),
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
+index 78ecad673..5cf13759a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts
+@@ -26,11 +26,6 @@ export interface AudioRelaySourceRequest {
+      * one. Never sent to the main process.
+      */
+     readonly knownDurationSeconds?: number | null;
+-    /**
+-     * A raw `.ts`: ffmpeg reads its length at its end, so one without a
+-     * length can start nowhere but at its beginning. Never sent either.
+-     */
+-    readonly rawTs?: true;
+ }
+ 
+ export interface HtmlVideoAudioRelayConfig {
+@@ -64,8 +59,6 @@ export interface HtmlVideoAudioRelayConfig {
+      * an account was cut; nothing restarts before `resumeCut`.
+      */
+     readonly onCut?: (url: string) => void;
+-    /** What the element cannot read by itself, back at `second`: true. */
+-    readonly giveBack?: (url: string, second: number) => boolean;
+ }
+ 
+ export interface ActiveRelay {
+@@ -89,8 +82,6 @@ export interface ActiveRelay {
+     readonly audioCodec?: string;
+     /** Opened from what the PC kept of the film, its first picture not here. */
+     fromKept?: boolean;
+-    /** It can start nowhere else ({@link AudioRelaySourceRequest.rawTs}). */
+-    readonly jumpsBlocked?: true;
+ }
+ 
+ /**
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+index 3a9457147..bf8b3bbe7 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts
+@@ -47,8 +47,6 @@ export interface HtmlVideoMpegTsConfig {
+     readonly liveSound?: LiveSoundRelay;
+     /** The channel may have a `.ts`, for a list played without its sound. */
+     readonly playTs?: (sound: ListedSound) => void;
+-    /** A programme watched again, or a film, plays without its sound. */
+-    readonly relayFile?: (url: string) => void;
+ }
+ 
+ /** What a stream the provider closed for good tells the panel. */
+@@ -176,13 +174,10 @@ export class HtmlVideoMpegTs {
+ 
+     /**
+      * A channel whose picture plays without the sound it has goes to its
+-     * relay. The relay is not watched, nor a channel it gave nothing. What is
+-     * no channel goes to the films' (`FileSound`).
++     * relay. The relay is not watched, nor a channel it gave nothing.
+      */
+     private watchSound(engine: mpegts.Player, url: string): void {
+-        const { liveSound, relayFile } = this.config;
+-        const live = this.config.isLive();
+-        if (live ? liveSound?.address || !this.canRelay() : !relayFile) return;
++        if (this.config.liveSound?.address || !this.canRelay()) return;
+         const told: ToldSound = {};
+         engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
+             told.info = info;
+@@ -198,8 +193,7 @@ export class HtmlVideoMpegTs {
+             // refused the place just given back is asked again.
+             this.recovery?.markPlaying();
+             rememberSoundlessFilm(url);
+-            if (live) this.relay(url);
+-            else relayFile?.(url);
++            this.relay(url);
+         });
+     }
+ 
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
+index 6f3f3479b..0276be3a2 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts
+@@ -42,11 +42,11 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+         jest.useRealTimers();
+     });
+ 
+-    function playLive(channel = LIVE_TS, isLive = true) {
++    function playLive() {
+         const rendered = renderSharedControls(
+             HtmlVideoPlayerComponent,
+             fixtures,
+-            { channel, isLive }
++            { channel: LIVE_TS, isLive: true }
+         );
+         const issues: unknown[] = [];
+         rendered.component.playbackIssue.subscribe((issue) => {
+@@ -267,25 +267,19 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+             });
+ 
+         async function opens(
+-            answer: object | null = { ok: true, token: 'tok', url: RELAY },
+-            channel: Parameters<typeof moves>[2] = {},
+-            play: () => ReturnType<typeof playLive> = playLive
++            answer: object = { ok: true, token: 'tok', url: RELAY },
++            channel: Parameters<typeof moves>[2] = {}
+         ) {
+             const relay = {
+                 setUserAgent: jest.fn().mockResolvedValue(true),
+-                openAudioRelay: jest.fn<Promise<object | null>, [object]>(
+-                    async () => answer
+-                ),
+-                closeAudioRelay: jest.fn<Promise<void>, [string]>(
+-                    async () => undefined
+-                ),
++                openAudioRelay: jest.fn(async (_payload: object) => answer),
++                closeAudioRelay: jest.fn(async (_token: string) => undefined),
+             };
+-            if (answer)
+-                Object.defineProperty(window, 'electron', {
+-                    configurable: true,
+-                    value: relay,
+-                });
+-            const played = play();
++            Object.defineProperty(window, 'electron', {
++                configurable: true,
++                value: relay,
++            });
++            const played = playLive();
+             const video = played.component.videoPlayer.nativeElement;
+             await moves(video, played.engine, channel);
+             newSource(video);
+@@ -489,127 +483,6 @@ describe('HtmlVideoPlayerComponent MPEG-TS live recovery', () => {
+             expect(engine.destroy).not.toHaveBeenCalled();
+             expect(issues).toEqual([]);
+         });
+-
+-        // DEFAUT-REPLAY-SON-AC3-F7: no channel, a file. The films' relay
+-        // reads it, from its second and with its length.
+-        describe('a programme watched again', () => {
+-            const REPLAY = {
+-                ...TEST_CHANNEL,
+-                url: 'https://example.test/timeshift/u/p/60/2026-12-26:12-00/7.ts',
+-            };
+-            const OPENED = { ok: true, token: 'tok', url: RELAY };
+-            const START = 40;
+-
+-            async function replays(
+-                answer: object | null = OPENED,
+-                sound: Parameters<typeof moves>[2] = {}
+-            ) {
+-                const test = await opens(answer, sound, () => {
+-                    const played = playLive(REPLAY, false);
+-                    const { componentRef } = played.fixture;
+-                    componentRef.setInput('startTime', () => START);
+-                    componentRef.setInput('timelineSegments', [
+-                        { startSeconds: 0, endSeconds: 3_600, title: null },
+-                    ]);
+-                    return played;
+-                });
+-                const ended = jest.fn();
+-                test.component.playbackEnded.subscribe(ended);
+-                const source = () => test.video.querySelector('source');
+-                return { ...test, ended, source };
+-            }
+-
+-            it.each([
+-                ['read by its relay', { durationSeconds: 3_500 }, 3_500],
+-                ['its programme says', {}, 3_600],
+-            ])(
+-                'goes to the films’ relay once its connection is over, with the length %s; the next time, at once',
+-                async (_whose, length, durationSeconds) => {
+-                    const test = await replays({ ...OPENED, ...length });
+-                    const { component, engine, issues, relay, video } = test;
+-                    const { mock } = relay.openAudioRelay;
+-                    expect(mock.calls).toEqual([
+-                        [
+-                            expect.objectContaining({
+-                                url: REPLAY.url,
+-                                startSeconds: START,
+-                            }),
+-                        ],
+-                    ]);
+-                    expect(mock.calls[0][0]).not.toHaveProperty('live');
+-                    expect(
+-                        engine.destroy.mock.invocationCallOrder[0]
+-                    ).toBeLessThan(mock.invocationCallOrder[0]);
+-                    const heard = `${RELAY}?start=${START}&near=1`;
+-                    expect(test.source()?.getAttribute('src')).toBe(heard);
+-
+-                    // Without a length of its own, ffmpeg starts nowhere else:
+-                    // no jump, and the end of what it gives is the end.
+-                    const jumps = 'durationSeconds' in length;
+-                    const state = test.adapter.state();
+-                    expect(state).toMatchObject({
+-                        canSeek: true,
+-                        durationSeconds,
+-                    });
+-                    expect(!state.jumpsBlocked).toBe(jumps);
+-                    video.currentTime = 1_800;
+-                    video.dispatchEvent(new Event('ended'));
+-                    expect(test.ended).toHaveBeenCalledTimes(jumps ? 0 : 1);
+-                    expect(issues).toHaveLength(jumps ? 1 : 0);
+-
+-                    component.playChannel(REPLAY);
+-                    await settle();
+-                    expect(relay.closeAudioRelay.mock.calls).toEqual([['tok']]);
+-                    expect(mock.calls).toHaveLength(2);
+-                    expect(test.source()?.getAttribute('src')).toBe(heard);
+-                    expect(addresses()).toEqual([REPLAY.url]);
+-                }
+-            );
+-
+-            it.each([
+-                ['refused', { ok: false, reason: 'unavailable' }],
+-                ['broken before its picture', OPENED],
+-            ])(
+-                'plays as before, mute, when its relay is %s, and is not sent there again',
+-                async (_how, answer) => {
+-                    const { issues, relay, source, video } =
+-                        await replays(answer);
+-                    video.currentTime = 0;
+-                    source()?.dispatchEvent(new Event('error'));
+-                    await settle();
+-                    await moves(video, last());
+-                    expect(addresses()).toEqual([REPLAY.url, REPLAY.url]);
+-                    expect(relay.openAudioRelay).toHaveBeenCalledTimes(1);
+-                    expect(issues).toEqual([]);
+-                }
+-            );
+-
+-            it('is said to be cut when its relay breaks further on: mpegts.js would start it again', async () => {
+-                const { issues, video } = await replays();
+-                video.currentTime = 600;
+-                video.dispatchEvent(new Event('error'));
+-                await settle();
+-                expect(issues).toContainEqual(
+-                    expect.objectContaining({ code: 'network-error' })
+-                );
+-                expect(addresses()).toEqual([REPLAY.url]);
+-            });
+-
+-            it.each([
+-                ['has a sound that plays', OPENED, { codec: 'mp4a.40.2' }],
+-                ['is read by a browser, without a relay', null, {}],
+-            ])('stays as it is when it %s', async (_why, answer, sound) => {
+-                const { engine, issues, source } = await replays(answer, {
+-                    seconds: 4,
+-                    ...sound,
+-                    sound: answer ? 512 : 0,
+-                });
+-                expect(engine.destroy).not.toHaveBeenCalled();
+-                expect(source()).toBeNull();
+-                expect(addresses()).toEqual([REPLAY.url]);
+-                expect(issues).toEqual([]);
+-            });
+-        });
+     });
+ 
+     // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: it played, then its
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index e6dacc4ab..40090b093 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -51,14 +51,19 @@ import {
+ } from '../web-video-support/web-video-native-source.util';
+ import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
+ import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
+-import { StreamProbeService } from '@iptvnator/services';
+-import { HtmlVideoAudioRelay } from './html-video-audio-relay';
++import {
++    hostedAudioRelayBridge,
++    StreamProbeService,
++} from '@iptvnator/services';
++import {
++    HtmlVideoAudioRelay,
++    readAudioRelayBridge,
++} from './html-video-audio-relay';
+ import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
+ import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
+ import { isTouchPhone } from '../player-controls/touch-phone';
+ import { titleWantedSound } from './html-video-wanted-sound';
+ import { HtmlVideoElementSession } from './html-video-element-session';
+-import { FileSound } from './html-video-file-sound';
+ import { noPictureNotice } from './html-video-no-picture';
+ import { HtmlVideoHls } from './html-video-hls';
+ import { liveSoundOf } from './html-video-live-sound';
+@@ -184,7 +189,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
+         liveSound: liveSoundOf(() => this.channel),
+         playTs: (sound) => this.playTs()?.(sound),
+-        relayFile: (url) => this.fileSound.relay(url),
+     };
+     /** hls.js, back after a fatal error (H26-5-1). */
+     private readonly hls = new HtmlVideoHls(
+@@ -194,16 +198,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     );
+     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
+     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
+-    /** What mpegts.js reads that is no channel, its sound not one it plays. */
+-    private readonly fileSound = new FileSound(this, {
+-        mpegTs: this.mpegTs,
+-        relay: () => this.getAudioRelay(),
+-        // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+-        reach: relaySourceReach(this.probes, (issue) =>
+-            this.emitPlaybackIssue(issue)
+-        ),
+-        bind: (source) => this.bindControlsSource(source),
+-    });
+     /** The phone app, hidden: a channel gives its connection back (3.19). */
+     private readonly phoneLive = followPhoneLive({
+         video: () => this.videoPlayer.nativeElement,
+@@ -360,7 +354,9 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+                 sourceKind === PlaybackSourceKind.MpegTs &&
+                 mpegts.isSupported()
+             ) {
+-                this.fileSound.start(url);
++                this.mpegTs.start(url, () =>
++                    this.bindControlsSource({ kind: 'mpegts' })
++                );
+             } else if (
+                 sourceKind !== PlaybackSourceKind.Native &&
+                 Hls &&
+@@ -395,7 +391,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** What played goes, its engine and its connection with it. */
+     private stopSource(): void {
+         this.videoSession?.newPlayback();
+-        this.fileSound.reset();
+         this.getAudioRelay().reset();
+         this.clearControlsSource();
+         this.mpegTs.stop();
+@@ -498,6 +493,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             getStartTime: () => this.startTime(),
+             onChange: () => this.controlsAdapter.refresh(),
+             play: () => this.handlePlayOperation(),
++            // C329 a: on the phone, the PC's relay through its server.
++            bridge: () => readAudioRelayBridge() ?? hostedAudioRelayBridge(),
+             warn: (...args) => debugHtmlPlayer(...args),
+             // 3R-ST-FILM-PREFERENCE: a film's own subtitle shows by itself.
+             showCaptions: () => this.showCaptions(),
+@@ -508,7 +505,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             // C423 B: on the phone, the film starts in its wanted language.
+             wantedSound: () =>
+                 titleWantedSound(this.titleSource, this.preferredLanguages),
+-            ...this.fileSound.relayConfig,
++            // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
++            ...relaySourceReach(this.probes, (issue) =>
++                this.emitPlaybackIssue(issue)
++            ),
+         });
+         return this.audioRelay;
+     }
+diff --git a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+index cbbd2a96c..8bdd19883 100644
+--- a/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
++++ b/libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts
+@@ -105,8 +105,6 @@ export interface WebVideoTimeline {
+      * chosen on the bar, not a step from here (C658 B).
+      */
+     seek(seconds: number, pointed?: boolean): void;
+-    /** The source can start nowhere else: its jumps go (C491 A). */
+-    readonly jumpsBlocked?: boolean;
+     /** A burst of jumps holds the element empty until its last restart (C1). */
+     readonly restarting?: boolean;
+     /** While restarting: whether that restart plays. */
+@@ -240,8 +238,7 @@ export class WebVideoControlsAdapter implements PlayerController {
+         // C491 A: a film its server lets jump nowhere would land each jump on
+         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
+         const jumpsBlocked =
+-            canSeek &&
+-            (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
++            canSeek && timeline === null && canJumpNowhere(video);
+         const liveHeld =
+             isLive && timeline === null ? readLiveHeld(video) : null;
+ 
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts
+index a62bdf140..b236d7775 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts
+@@ -214,19 +214,23 @@ export function dashboardTmdbLookupKey(item: DashboardTmdbLookupItem): string {
+         : `${item.type}:${item.title}`;
+ }
+ 
+-/** What TMDB says for one attempt: the home page asks it nowhere else. */
++/**
++ * What TMDB says for one attempt: the home page asks it nowhere else.
++ * `onUnanswered`: it could not be asked (`TmdbEnrichmentQuery`).
++ */
+ export function askDashboardTmdb(
+     enrichment: Pick<
+         TmdbEnrichmentService,
+         'enrichMovie' | 'enrichTv' | 'getDetailsForMatch'
+     >,
+-    attempt: DashboardTmdbAttempt
++    attempt: DashboardTmdbAttempt,
++    onUnanswered?: () => void
+ ): Promise<TmdbDetails | null> {
+     const { mediaType, title, originalTitle, tmdbId, year } = attempt;
+     if (attempt.chosen && tmdbId !== undefined) {
+         return enrichment.getDetailsForMatch(mediaType, tmdbId);
+     }
+-    const query = { title, originalTitle, tmdbId, year };
++    const query = { title, originalTitle, tmdbId, year, onUnanswered };
+     return mediaType === 'tv'
+         ? enrichment.enrichTv(query)
+         : enrichment.enrichMovie(query);
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+index aca81ed74..3771d279e 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts
+@@ -428,12 +428,22 @@ describe('DashboardHeroSlidesPresenter', () => {
+                 tmdbAnswers.set('en-US//Film 2', null);
+                 tmdbAnswers.set('en-US//Film 4', answer(4));
+                 tmdbAnswers.set('en-US//Film 5', answer(5, false));
++                // 5-FILMS-5E-VIGNETTE-APRES-LES-AUTRES-F6: TMDB does not know
++                // it, and said so before: its place is the next one's at once.
++                tmdbAnswers.set('en-US//Film 6', null);
+                 const asked = () => decodeImage.mock.calls.map(([url]) => url);
+                 // Wide images of their own: the showcase keeps to them.
+                 const presenter = create(
+                     1024,
+                     filmsOwn(
+-                        added([noWide(1), wide(2), wide(3), wide(4), noWide(5)])
++                        added([
++                            noWide(1),
++                            wide(2),
++                            noWide(6),
++                            wide(3),
++                            wide(4),
++                            noWide(5),
++                        ])
+                     ),
+                     true
+                 );
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts
+index 9c89f79cb..3e172813d 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts
+@@ -201,12 +201,15 @@ describe('DashboardHeroTmdbService', () => {
+         const automatic = key();
+         await service.getExtras(item);
+ 
++        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
++        expect(key()).not.toBe(automatic);
++        // Its page not read before the click: no answer, the click asks again.
++        await expect(service.getExtrasAhead(item)).resolves.toBeNull();
++        expect(service.answers.has(key())).toBe(false);
+         getDetailsForMatch.mockResolvedValue({
+             ...tvDetails,
+             backdrop_path: '/his.jpg',
+         });
+-        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
+-        expect(key()).not.toBe(automatic);
+         const his = await service.getExtras(item);
+         expect(his?.backdropUrl).toContain('/his.jpg');
+         expect(getDetailsForMatch).toHaveBeenCalledWith('tv', 76479);
+@@ -315,10 +318,34 @@ describe('DashboardHeroTmdbService', () => {
+         expect([...service.answers]).toEqual([[service.keyFor(boys), extras]]);
+     });
+ 
+-    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, TMDB's
+-    // answer is « nothing » too.
+-    it('leaves « nothing » heard before the click for the click to ask again', async () => {
+-        enrichTv.mockResolvedValueOnce(null);
++    // 5-FILMS-5E-VIGNETTE-APRES-LES-AUTRES-F6: forgotten, a title TMDB does
++    // not know held a place of the showcase after the click, until TMDB had
++    // said so again; the thumbnail that took it came after the four others.
++    it('keeps « nothing » heard before the click: TMDB does not know the title', async () => {
++        enrichTv.mockResolvedValue(null);
++        const service = createService();
++        const unknown = { title: 'Vengeance', type: 'series' } as const;
++
++        await expect(service.getExtrasAhead(unknown)).resolves.toBeNull();
++        expect([...service.answers]).toEqual([[service.keyFor(unknown), null]]);
++        await expect(service.getExtras(unknown)).resolves.toBeNull();
++        expect(enrichTv).toHaveBeenCalledTimes(1);
++    });
++
++    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, what comes
++    // back is « nothing » too.
++    it.each<[string, (query: { onUnanswered?: () => void }) => Promise<null>]>([
++        [
++            'TMDB out of reach',
++            async ({ onUnanswered }) => {
++                onUnanswered?.();
++                return null;
++            },
++        ],
++        ['a request that breaks', () => Promise.reject(new Error('broken'))],
++    ])('leaves the click to ask again: %s before it', async (_, ask) => {
++        jest.spyOn(console, 'warn').mockImplementation();
++        enrichTv.mockImplementationOnce(ask);
+         const service = createService();
+         const boys = { title: 'The Boys', type: 'series' } as const;
+ 
+@@ -374,6 +401,7 @@ describe('DashboardHeroTmdbService', () => {
+                 originalTitle: 'Kholod',
+                 tmdbId: 318354,
+                 year: 2026,
++                onUnanswered: expect.any(Function),
+             });
+             expect(extras?.backdropUrl).toContain('/serial.jpg');
+         });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts
+index d5a8acc54..f3356dd5a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts
+@@ -64,10 +64,10 @@ export class DashboardHeroTmdbService {
+         string,
+         DashboardHeroTmdbExtras | null
+     >();
+-    /** Asked before the click, with no answer: the click asks again. */
+-    private readonly silentAhead = new Set<string>();
+     /** The lookups TMDB gave nothing for, by `lookupKey`. */
+     private readonly unanswered = new FailedUntilBack();
++    /** What TMDB could not be asked, by `keyFor`: no answer of its own. */
++    private readonly notAsked = new Set<string>();
+ 
+     /**
+      * What TMDB answered in this session, by `keyFor`: a showcase opened
+@@ -118,7 +118,9 @@ export class DashboardHeroTmdbService {
+         }
+ 
+         const lookup = this.lookupKey(item);
+-        const pending = this.loadExtras(attempts).then((extras) => {
++        const pending = this.loadExtras(attempts, () =>
++            this.notAsked.add(key)
++        ).then((extras) => {
+             this.answered.set(key, extras);
+             if (!extras) this.unanswered.add(lookup);
+             return extras;
+@@ -128,9 +130,11 @@ export class DashboardHeroTmdbService {
+     }
+ 
+     /**
+-     * The same, asked before a showcase is opened. « Nothing » is also what
+-     * comes back with the line down: it is not kept as TMDB's answer, and is
+-     * asked once only.
++     * The same, asked before a showcase is opened. TMDB's « nothing » is kept
++     * like any answer: the title's place goes to the next with the click, not
++     * once TMDB has said it again. With the line down « nothing » comes back
++     * too: that one is not kept, the click asks again, and it is asked once
++     * only before it.
+      */
+     async getExtrasAhead(
+         item: DashboardHeroTmdbItem
+@@ -139,12 +143,11 @@ export class DashboardHeroTmdbService {
+         if (this.memo.has(key) || !this.enrichment.isEnabled()) {
+             return this.getExtras(item);
+         }
+-        if (this.silentAhead.has(key)) {
++        if (this.notAsked.has(key)) {
+             return null;
+         }
+         const extras = await this.getExtras(item);
+-        if (!extras) {
+-            this.silentAhead.add(key);
++        if (!extras && this.notAsked.has(key)) {
+             this.memo.delete(key);
+             this.answered.delete(key);
+         }
+@@ -152,22 +155,27 @@ export class DashboardHeroTmdbService {
+     }
+ 
+     private async loadExtras(
+-        attempts: readonly DashboardTmdbAttempt[]
++        attempts: readonly DashboardTmdbAttempt[],
++        onUnanswered: () => void
+     ): Promise<DashboardHeroTmdbExtras | null> {
+         try {
+             for (const attempt of attempts) {
+                 const details = await askDashboardTmdb(
+                     this.enrichment,
+-                    attempt
++                    attempt,
++                    onUnanswered
+                 );
+                 if (details) {
+                     return toHeroExtras(details);
+                 }
++                // A number he chose is a title TMDB has: a failure too.
++                if (attempt.chosen) onUnanswered();
+             }
+ 
+             return null;
+         } catch (error) {
+             console.warn('Dashboard hero TMDB extras failed:', error);
++            onUnanswered();
+             return null;
+         }
+     }

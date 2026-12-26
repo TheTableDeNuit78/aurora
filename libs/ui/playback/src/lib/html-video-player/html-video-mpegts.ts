@@ -13,6 +13,7 @@ import {
     isSoundlessFilm,
     rememberSoundlessFilm,
 } from './html-video-audio-relay-sound';
+import type { ListedSound } from './html-video-list-sound';
 import {
     isDroppedSound,
     type LiveSoundRelay,
@@ -44,6 +45,10 @@ export interface HtmlVideoMpegTsConfig {
     readonly onAnsweredEmpty?: () => void;
     /** Reads a channel whose sound the browser drops, in its place. */
     readonly liveSound?: LiveSoundRelay;
+    /** The channel may have a `.ts`, for a list played without its sound. */
+    readonly playTs?: (sound: ListedSound) => void;
+    /** A programme watched again, or a film, plays without its sound. */
+    readonly relayFile?: (url: string) => void;
 }
 
 /** What a stream the provider closed for good tells the panel. */
@@ -171,10 +176,13 @@ export class HtmlVideoMpegTs {
 
     /**
      * A channel whose picture plays without the sound it has goes to its
-     * relay. The relay is not watched, nor a channel it gave nothing.
+     * relay. The relay is not watched, nor a channel it gave nothing. What is
+     * no channel goes to the films' (`FileSound`).
      */
     private watchSound(engine: mpegts.Player, url: string): void {
-        if (this.config.liveSound?.address || !this.canRelay()) return;
+        const { liveSound, relayFile } = this.config;
+        const live = this.config.isLive();
+        if (live ? liveSound?.address || !this.canRelay() : !relayFile) return;
         const told: ToldSound = {};
         engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
             told.info = info;
@@ -190,7 +198,8 @@ export class HtmlVideoMpegTs {
             // refused the place just given back is asked again.
             this.recovery?.markPlaying();
             rememberSoundlessFilm(url);
-            this.relay(url);
+            if (live) this.relay(url);
+            else relayFile?.(url);
         });
     }
 

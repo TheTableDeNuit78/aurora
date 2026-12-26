@@ -133,8 +133,8 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
             path.join(__dirname, 'main-folder.sh'),
             path.join(speed, 'main-folder.sh')
         );
-        for (const file of ceilings) {
-            fs.writeFileSync(path.join(speed, file), '{}');
+        for (const [file, text = '{}'] of ceilings.map((c) => [c].flat())) {
+            fs.writeFileSync(path.join(speed, file), text);
         }
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
@@ -158,6 +158,7 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
                     `echo "${name.split('-')[0]} \${SPEED_CEILINGS:-none}" >> "$TRACE.ceilings"\n` +
                     `[ "\${MESURE_DEMARRAGE_SEUL:-}\${MESURE_SERVEUR_TELEPHONE:-}\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = 11measure.cjsphone-server-on.cjs ] && nom=$nom-serveur-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${CACHEE_EXE:+-exe}\${AURORA_MAIN:+-main}" = measure-cachee.cjs-exe-main ] && nom=$nom-cachee-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
+                    `nom=$nom\${SPEED_ROUNDS:+-tours-$SPEED_ROUNDS}\n` +
                     `echo "$nom" >> "$TRACE"\nexit ${codes[name] || 0}\n`
             );
         }
@@ -548,6 +549,13 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
             r.out
         );
         assert.equal(r.code, 0);
+        // Its ceilings posed on four rounds: one launch a side, and the probe is told
+        const four = run([`--parties=${part}`], {}, [[file, '{ "tours": 4 }']]);
+        assert.deepEqual(
+            four.ran,
+            [...both.map((x) => `${x}-tours-4`), `juge-${part}`],
+            four.out
+        );
         const fell = { [`juge-${part}`]: 1 };
         assert.equal(run([`--parties=import,${part}`], fell, [file]).code, 1);
         assert.equal(
@@ -819,9 +827,25 @@ test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, 
         places: 'gestes-place',
     };
     for (const [part, probe] of Object.entries(onThisPc)) {
-        assert.ok(
-            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
-        );
+        // A ceiling on a gesture the stored probe no longer plays would fall every night (window 4, 26 Dec 2026)
+        const stored = require(`./gestures-f4/${probe}/sonde.cjs`);
+        const played = (
+            stored.GESTES ??
+            stored.PLACES ??
+            stored.TETE.gestes
+        ).map((gesture) => gesture.geste);
+        assert.ok(played.length);
+        const posed = path.join(__dirname, `${part}-ceilings-f4.json`);
+        if (fs.existsSync(posed)) {
+            const { verrous } = JSON.parse(fs.readFileSync(posed, 'utf8'));
+            assert.deepEqual(
+                verrous
+                    .map((lock) => lock.ecran)
+                    .filter((screen) => !played.includes(screen)),
+                [],
+                part
+            );
+        }
         const file = [`${part}-ceilings-f4.json`];
         const only = [`--parties=${part}`];
         const r = run(only, {}, file);

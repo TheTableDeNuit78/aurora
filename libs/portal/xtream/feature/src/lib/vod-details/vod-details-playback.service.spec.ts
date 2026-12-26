@@ -26,7 +26,6 @@ import type {
     XtreamVodDetails,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { FilmAhead } from '@iptvnator/ui/playback';
 import { AccountFullCheckService } from '../account-full/account-full-check.service';
 import { VodDetailsPlaybackService } from './vod-details-playback.service';
 import { VodDetailsTvCastService } from './vod-details-tv-cast.service';
@@ -145,10 +144,6 @@ describe('VodDetailsPlaybackService — external session ownership', () => {
                 VodDetailsTvCastService,
                 { provide: AccountFullCheckService, useValue: { beforeStart } },
                 { provide: TvCastService, useValue: tvCast },
-                {
-                    provide: FilmAhead,
-                    useValue: { prepare: jest.fn(), ask: jest.fn() },
-                },
                 {
                     provide: XtreamStore,
                     useValue: {

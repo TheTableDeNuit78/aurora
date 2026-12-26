@@ -1,30 +1,60 @@
 {
- "source": "924a997e7308db838786fa9973e6eb5242466bf7",
+ "source": "caa1fb1e5299e2db1cf3a37271026d5e580ba90a",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "html-video-player.component.mpegts-recovery.spec.ts",
+  "ecran.json"
  ],
- "base": "56d65283ad053eb3020bd3c0a6ac671597fdf028",
+ "base": "f3b1442d44713d8c5ae82309ce484ac8b7af86f6",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/f5-mesure-film.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "mesures-film-sans-dev.png",
-    "trace-film-sans-dev.png"
-   ]
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "replay-sans-relais",
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "L'APP D'AVANT : une émission revue, au son Dolby, joue sans son",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+    "de": 153,
+    "a": 154
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/account-full/ask-place-ahead.spec.ts"
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-epg-guide-display.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "apps/electron-backend-e2e/src/xtream-live-format.fixture.ts",
+   "libs/services/src/lib/tmdb/tmdb-enrichment.service.spec.ts",
+   "libs/shared/tmdb/src/lib/tmdb-metadata-client.ts",
+   "libs/shared/tmdb/src/lib/tmdb.types.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.scss",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
+   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.films.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts"
+  ]
  }
 }

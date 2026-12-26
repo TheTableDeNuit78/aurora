@@ -107,12 +107,12 @@
                                     class="rail__channel-logo"
                                     [class.rail__channel-logo--fallback]="
                                         !card.imageUrl ||
-                                        failedImages()[card.id]
+                                        failedImages.has(card.id)
                                     "
                                 >
                                     @if (
                                         card.imageUrl &&
-                                        !failedImages()[card.id]
+                                        !failedImages.has(card.id)
                                     ) {
                                         <img
                                             [src]="card.imageUrl"

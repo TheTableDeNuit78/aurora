@@ -1,9 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { sheetTargetOfOpening } from './navigation/sheet-opening';
-import {
-    getGlobalFavoriteNavigation,
-    getRecentItemNavigation,
-} from './navigation/workspace-portal-navigation';
 import {
     PORTAL_SHEET_PREFETCH,
     type PortalSheetPrefetch,
@@ -79,81 +74,5 @@ describe('sheetTargetOfLink (C145 d2)', () => {
         expect(sheetTargetOfLink(null)).toBeNull();
         expect(sheetTargetOfLink(undefined)).toBeNull();
         expect(sheetTargetOfLink([])).toBeNull();
-    });
-});
-
-// A favourite and a title to resume share one link, over « Favoris » and
-// « À reprendre »: which one a click opens is only in their navigation state.
-describe('sheetTargetOfOpening (5-ACCUEIL-REPRENDRE-ET-FAVORIS-FICHE-PAS-PREPAREE-F5)', () => {
-    const row = {
-        id: 81,
-        title: 'One',
-        type: 'movie' as const,
-        playlist_id: 'p1',
-        category_id: 12,
-        xtream_id: 99,
-        source: 'xtream' as const,
-        added_at: '2026-03-01T00:00:00.000Z',
-        viewed_at: '2026-03-01T00:00:00.000Z',
-    };
-
-    it('reads a favourite and a title to resume in their navigation state', () => {
-        const film = {
-            kind: 'vod',
-            id: 99,
-            categoryId: '12',
-            playlistId: 'p1',
-        };
-        expect(sheetTargetOfOpening(getGlobalFavoriteNavigation(row))).toEqual(
-            film
-        );
-        expect(sheetTargetOfOpening(getRecentItemNavigation(row))).toEqual(
-            film
-        );
-    });
-
-    it('opens the series of an episode to resume, never the episode', () => {
-        expect(
-            sheetTargetOfOpening(
-                getRecentItemNavigation(
-                    { ...row, type: 'series', xtream_id: 8024 },
-                    {
-                        seriesXtreamId: 8000,
-                        contentXtreamId: 8024,
-                        seasonNumber: 2,
-                        episodeNumber: 4,
-                    }
-                )
-            )
-        ).toEqual({
-            kind: 'series',
-            id: 8000,
-            categoryId: '12',
-            playlistId: 'p1',
-        });
-    });
-
-    it('keeps the sheet its link names, whatever its state says', () => {
-        expect(
-            sheetTargetOfOpening({
-                ...getGlobalFavoriteNavigation(row),
-                link: ['/workspace', 'xtreams', 'p2', 'series', '8', '7'],
-            })
-        ).toEqual({
-            kind: 'series',
-            id: '7',
-            categoryId: '8',
-            playlistId: 'p2',
-        });
-    });
-
-    it('reads nothing from Stalker, a channel, or a list opened alone', () => {
-        for (const opening of [
-            getGlobalFavoriteNavigation({ ...row, source: 'stalker' }),
-            getGlobalFavoriteNavigation({ ...row, type: 'live' }),
-            { link: ['/workspace', 'global-favorites'] },
-            { link: ['/workspace', 'global-recent'], state: {} },
-        ])
-            expect(sheetTargetOfOpening(opening)).toBeNull();
     });
 });

@@ -24,6 +24,7 @@ $phone-turned: '(hover: none) and (pointer: coarse) and (max-height: 499px)';
     // a cut its round alone.
     :host(.portal-inline-player--mini) .player-shell__viewport {
         --player-reconnecting-words: none;
+        --player-reconnecting-raise: 0px;
 
         pointer-events: none;
     }

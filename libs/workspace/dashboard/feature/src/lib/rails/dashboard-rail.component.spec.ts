@@ -19,6 +19,7 @@ import {
     DashboardRailComponent,
 } from './dashboard-rail.component';
 import {
+    cutThenBack,
     type FakeResizeObserver,
     fakeResizeObserver,
 } from './dashboard-rail.spec-helpers';
@@ -636,6 +637,14 @@ describe('DashboardRailComponent', () => {
             expect(await breakPicture(0)).toBeUndefined();
             // A channel's logo keeps its one address.
             expect(await breakPicture(1)).toBeUndefined();
+
+            // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: a cut broke them;
+            // the network back, they are asked for again. Twelve series of
+            // fourteen stayed on their icon.
+            cutThenBack();
+            fixture.detectChanges();
+            expect(picture(0)?.getAttribute('src')).toBe(own('girl'));
+            expect(picture(1)?.getAttribute('src')).toBe(own('tf1'));
         });
 
         it('tells a site is alive at its first picture drawn, and leaves one another row found dead', async () => {

@@ -1063,6 +1063,8 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
         onChange.mockClear();
         startsAt(596);
         expect(relay.timeline()?.offsetSeconds).toBe(596);
+        // DEFAUT-REPRISE-BARRE-TROIS-SECONDES-AVANT-F4: « Tu reprends à » too.
+        expect(relay.timeline()?.resumedSeconds).toBe(596);
         expect(onChange).toHaveBeenCalled();
         expect(cueTimes(french)).toEqual([
             [5, 7],
@@ -1072,6 +1074,8 @@ describe('HtmlVideoAudioRelay film subtitles', () => {
         expect(seek(640, true)).toBe(`${RELAY}?start=640&near=1`);
         startsAt(638);
         expect(relay.timeline()?.offsetSeconds).toBe(638);
+        // A jump is no resume: what was said of it stays.
+        expect(relay.timeline()?.resumedSeconds).toBe(596);
 
         // Closer, the viewer looks for a scene; or a step, a cut's restart.
         expect(seek(660, true)).toBe(`${RELAY}?start=660`);

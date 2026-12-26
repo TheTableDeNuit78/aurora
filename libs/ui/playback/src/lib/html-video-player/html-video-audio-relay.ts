@@ -366,6 +366,7 @@ export class HtmlVideoAudioRelay {
         active.fromKept = false;
         const said = relayElement.relayStartSaid(this.config.video, active);
         if (said === null) return;
+        if (!active.jumped) active.resumedSeconds = said;
         this.startsAt(active, said);
         this.config.onChange();
     }

@@ -11,11 +11,8 @@ import { PicturesKept } from '@iptvnator/ui/components';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
 import { DASHBOARD_HERO_SCREEN_PIXELS } from '../rails/dashboard-hero-image-decoder';
 import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
-import {
-    DashboardHeroTmdbService,
-    type DashboardHeroTmdbExtras,
-} from '../rails/dashboard-hero-tmdb.service';
-import { dashboardHeroBackdropUrl } from '../rails/dashboard-image-quality';
+import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
+import { dashboardHeroWideImages } from '../rails/dashboard-hero-wide-images';
 import { CatalogHeroKept } from './catalog-hero-kept';
 import {
     CATALOG_HERO_READ,
@@ -71,9 +68,11 @@ export class CatalogHeroAhead {
         let places = 0;
         for (const { item } of sources) {
             if (places === CATALOG_HERO_TITLES || !resting()) return;
-            const url = this.wideImage(
+            // The one the showcase shows, in its order.
+            const [url] = dashboardHeroWideImages(
                 item,
-                await this.tmdb.getExtrasAhead(item)
+                await this.tmdb.getExtrasAhead(item),
+                this.screenPixels
             );
             // No wide image: its place goes to the next, as on the page.
             if (!url) continue;
@@ -108,20 +107,6 @@ export class CatalogHeroAhead {
         if (revision === null) this.readOn.delete(page);
         else this.readOn.set(page, revision);
         return titles;
-    }
-
-    /** The one the showcase shows, in its order (`artworkFor`). */
-    private wideImage(
-        item: Pick<PortalAddedItem, 'backdrop_url'>,
-        extras: DashboardHeroTmdbExtras | null
-    ): string | undefined {
-        return [
-            extras?.textlessBackdropUrl,
-            item.backdrop_url,
-            extras?.backdropUrl,
-        ]
-            .map((url) => dashboardHeroBackdropUrl(url, this.screenPixels))
-            .find((url) => !!url);
     }
 
     /** Loaded, not decoded: a decode here would take from the page shown. */

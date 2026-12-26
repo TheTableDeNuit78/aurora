@@ -1,4 +1,5 @@
 import {
+    channelItemByTitle,
     closeElectronApp,
     expect,
     launchElectronApp,
@@ -11,6 +12,7 @@ import {
     saveSourceDialog,
     test,
 } from './electron-test-fixtures';
+import { noonTimezone } from './epg-guide.helpers';
 import { closeDesktopMini } from './playable-stream-fixture';
 import { enterAccount } from './support/open-active-account';
 import {
@@ -25,13 +27,15 @@ import {
 // One app for both choices of Settings → Playback, the hand-picked TS first:
 // after Auto, a channel already played from its TS could play it again
 // whatever the setting says.
-test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard', async ({
+test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard, its archive too', async ({
     dataDir,
 }) => {
     test.setTimeout(240_000);
     const dolby = await startDolbyPortal();
     const app = await launchElectronApp(dataDir, {
         args: ['--autoplay-policy=no-user-gesture-required'],
+        // Its past programme is there to be clicked, whatever the hour.
+        env: { TZ: noonTimezone() },
     });
     try {
         const page = app.mainWindow;
@@ -105,7 +109,49 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
                 ) => v.webkitAudioDecodedByteCount ?? 0
             );
         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
-        expect(dolby.mostAtOnce()).toBe(1);
+        expect(dolby.pieces()).toBe(0);
+        expect(dolby.together()).toEqual([]);
+
+        // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: the next one has a list that
+        // plays, without its sound too. Its first piece says so, once the
+        // channel before is gone: its TS is read instead, never with it.
+        await liveChannels(page).nth(1).click();
+        await expect.poll(dolby.pieces, { timeout: 30_000 }).toBeGreaterThan(0);
+        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(dolby.together()).toEqual([]);
+
+        // LATM: its TS again, which plays it without the relay.
+        const pieces = dolby.pieces();
+        await liveChannels(page).nth(2).click();
+        await expect
+            .poll(dolby.pieces, { timeout: 30_000 })
+            .toBeGreaterThan(pieces);
+        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(dolby.together()).toEqual([]);
+
+        // DEFAUT-REPLAY-SON-AC3-F7: a programme watched again played its
+        // picture alone. The films' relay reads it, once the connection that
+        // told so is over.
+        await openSettings(page);
+        await closeDesktopMini(page);
+        await addLiveFormatPortal(page, {
+            title: 'Dolby archive',
+            serverUrl: dolby.origin,
+            account: 'epg',
+        });
+        await channelItemByTitle(page, 'Timezone News').first().click();
+        await expectLiveFormatPlaying(page, 'html5');
+        await page
+            .locator('app-epg-timeline .epg-timeline__block')
+            .filter({ hasText: 'Earlier Bulletin' })
+            .first()
+            .click();
+        await expect
+            .poll(dolby.programmes, { timeout: 30_000 })
+            .toBeGreaterThan(0);
+        await expectLiveFormatPlaying(page, 'html5');
+        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(dolby.together()).toEqual([]);
     } finally {
         await closeElectronApp(app);
         dolby.close();

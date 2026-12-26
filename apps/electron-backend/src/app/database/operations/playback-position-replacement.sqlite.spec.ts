@@ -44,6 +44,7 @@ describe('atomic playback-position replacement against SQLite', () => {
                 )
                 .join(', ')});
             INSERT INTO playlists (id) VALUES ('target'), ('other');
+            CREATE TABLE app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT);
             CREATE TABLE playback_positions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,

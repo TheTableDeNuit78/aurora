@@ -131,9 +131,11 @@ describe('Xtream cached catalog status strip', () => {
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
         // jsdom has no ResizeObserver: one that reports when told to.
         const original = globalThis.ResizeObserver;
-        const measures = new Map<Element, () => void>();
+        const measures = new Map<Element, (entries: object[]) => void>();
         globalThis.ResizeObserver = class {
-            constructor(private readonly measured: () => void) {}
+            constructor(
+                private readonly measured: (entries: object[]) => void
+            ) {}
             observe(target: Element) {
                 measures.set(target, this.measured);
             }
@@ -153,8 +155,9 @@ describe('Xtream cached catalog status strip', () => {
             // The column goes under it (the shell's own specs).
             const band: HTMLElement =
                 other.nativeElement.querySelector('[role="status"]');
-            band.getBoundingClientRect = () => ({ height: 48.7 }) as DOMRect;
-            measures.get(band)?.();
+            // The intro still shrinks the app: on screen it is a sixth of it.
+            band.getBoundingClientRect = () => ({ height: 7.8 }) as DOMRect;
+            measures.get(band)?.([{ borderBoxSize: [{ blockSize: 48.7 }] }]);
             expect(layout.noticeHeight()).toBe(48.7);
 
             other.destroy();

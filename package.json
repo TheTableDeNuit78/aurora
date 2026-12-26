@@ -217,7 +217,7 @@
         "cookie": "2.0.1",
         "cors": "2.8.6",
         "electron": "^43.8.7",
-        "electron-builder": "^26.15.7",
+        "electron-builder": "^26.18.1",
         "esbuild": "0.28.2",
         "eslint": "^10.17.0",
         "eslint-config-prettier": "^10.2.0",

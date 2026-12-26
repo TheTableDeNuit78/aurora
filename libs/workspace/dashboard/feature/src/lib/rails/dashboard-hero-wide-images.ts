@@ -1,23 +1,23 @@
-import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
+import { dashboardRowWideImage } from '@iptvnator/workspace/dashboard/data-access';
 import type { DashboardHeroTmdbExtras } from './dashboard-hero-tmdb.service';
 import { dashboardHeroBackdropUrl } from './dashboard-image-quality';
 
-type Item = Pick<PortalActivityItem, 'backdrop_url'>;
+type Item = Parameters<typeof dashboardRowWideImage>[0];
 type Extras = Pick<
     DashboardHeroTmdbExtras,
     'backdropUrl' | 'textlessBackdropUrl'
 >;
 
 /**
- * The wide images that may carry text, in Hugo's order: the provider's, then
- * TMDB's, each at the size the screen needs to keep it sharp.
+ * The wide images that may carry text, in Hugo's order: the provider's (the
+ * row's), then TMDB's, each at the size the screen needs to keep it sharp.
  */
 export function dashboardHeroWideCandidates(
     item: Item,
     extras: Extras | null,
     screenPixels: number
 ): string[] {
-    return [item.backdrop_url, extras?.backdropUrl]
+    return [dashboardRowWideImage(item), extras?.backdropUrl]
         .map((url) => dashboardHeroBackdropUrl(url, screenPixels))
         .filter((url): url is string => !!url);
 }

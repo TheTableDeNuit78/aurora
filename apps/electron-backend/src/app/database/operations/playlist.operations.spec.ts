@@ -53,7 +53,7 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
         const statements = [
             ...__databaseConnectionTestHooks.createTableStatements,
             ...__databaseConnectionTestHooks.columnMigrationStatements,
-        ].filter((statement) => /TABLE IF NOT EXISTS (playlists|downloads)\\b|ALTER TABLE (playlists|downloads)\\b/.test(statement));
+        ].filter((statement) => /TABLE IF NOT EXISTS (playlists|downloads|app_state)\\b|ALTER TABLE (playlists|downloads)\\b/.test(statement));
         for (const statement of statements) {
             try { sqlite.exec(statement); } catch { /* column already in the base table */ }
         }
@@ -123,6 +123,17 @@ type PlaylistDeleteScenarios = Record<
         readonly watched: readonly boolean[];
         readonly places: readonly unknown[];
         readonly accounts: readonly string[];
+        /** The account written again, before the file's positions come. */
+        readonly back: readonly unknown[];
+        /** What leaves for the backup then: type, id, its own date (ms). */
+        readonly backMarks: readonly unknown[];
+        /** After the file's positions, then after the same file once more. */
+        readonly restored: readonly unknown[];
+        readonly again: readonly unknown[];
+        /** The dates of the first, the last watched first. */
+        readonly restoredDates: readonly unknown[];
+        /** Of a film whose account another device deleted. */
+        readonly elsewhere: number | null;
         /** Once every account is gone. */
         readonly kept: number;
     };
@@ -143,18 +154,22 @@ type PlaylistDeleteScenarios = Record<
 function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
     const moduleUrl = (file: string) =>
         JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
-    const connectionUrl = JSON.stringify(
-        pathToFileURL(
-            resolve(process.cwd(), 'libs/shared/database/src/lib/connection.ts')
-        ).href
-    );
+    // By file: a script run with --eval does not see what an index re-exports.
+    const databaseUrl = (file: string) =>
+        JSON.stringify(
+            pathToFileURL(
+                resolve(process.cwd(), 'libs/shared/database/src/lib', file)
+            ).href
+        );
     const script = `
         const { default: Database } = await import('better-sqlite3');
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
         const schema = await import('@iptvnator/shared/database/schema');
-        const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
-        const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
-        const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
+        const { __databaseConnectionTestHooks: hooks } = await import(${databaseUrl('connection.ts')});
+        const { BACKUP_KEY_SEPARATOR, ensureBackupOutbox, readBackupMarks } = await import(${databaseUrl('backup-outbox.ts')});
+        const { applyBackupItems } = await import(${databaseUrl('backup-restore-items.ts')});
+        const { deleteAllPlaylists, deletePlaylist, upsertAppPlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+        const { getAllPlaybackPositions, getPlaybackPosition, getRecentPlaybackPositions, replaceAllPlaybackPositions, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
         const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
         // [category, watched film, favorite film]: three categories for the
@@ -271,9 +286,43 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
             .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.durationSeconds, row.seriesXtreamId, row.seasonNumber, row.episodeNumber])
             .sort((a, b) => a[2] - b[2]);
         const accounts = sqlite.prepare('SELECT id FROM playlists').all().map((row) => row.id);
+        // A backup file brings it back: written before it left for one film
+        // and the episode (which it does not date), after for the other film.
+        ensureBackupOutbox(sqlite);
+        const watchedOn = sqlite.prepare("UPDATE app_state SET updated_at = ? WHERE key = (SELECT 'download-place:' || id FROM downloads WHERE playlist_id = 'p' AND content_type = ? AND xtream_id = ?)");
+        watchedOn.run('2026-12-20 20:00:00', 'vod', 101);
+        watchedOn.run('2026-12-20 21:00:00', 'vod', 201);
+        watchedOn.run('2026-12-20 22:00:00', 'episode', 101);
+        const file = [
+            { contentXtreamId: 101, contentType: 'vod', positionSeconds: 600, durationSeconds: 7200, audioCodec: 'ac3', updatedAt: '2026-12-19 20:00:00' },
+            { contentXtreamId: 201, contentType: 'vod', positionSeconds: 2400, durationSeconds: 7200, updatedAt: '2026-12-21T10:00:00.000Z' },
+            { contentXtreamId: 101, contentType: 'episode', seriesXtreamId: 7, seasonNumber: 1, episodeNumber: 3, positionSeconds: 100 },
+            { contentXtreamId: 301, contentType: 'vod', positionSeconds: 900, durationSeconds: 7200, updatedAt: '2026-12-18 20:00:00' },
+        ];
+        const positions = async () => (await getAllPlaybackPositions(db, 'p'))
+            .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.audioCodec])
+            .sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+        await upsertAppPlaylist(db, { _id: 'p', title: 'p', serverUrl: 'http://panel.example', username: 'u', password: 'w' });
+        const back = await positions();
+        const backMarks = readBackupMarks(sqlite, 100)
+            .filter((mark) => mark.kind === 'position' && mark.key.startsWith('p' + BACKUP_KEY_SEPARATOR))
+            .map((mark) => [...mark.key.split(BACKUP_KEY_SEPARATOR).slice(1), new Date(mark.changedAt).toISOString()])
+            .sort();
+        await replaceAllPlaybackPositions(db, 'p', file);
+        const restored = await positions();
+        const restoredDates = (await getRecentPlaybackPositions(db, 'p')).map((row) => [row.contentType, row.contentXtreamId, row.updatedAt]);
+        // The account never left since: the same file replaces everything.
+        await replaceAllPlaybackPositions(db, 'p', file);
+        const again = await positions();
+        // The read-back of the backup deletes that account's row itself.
+        sqlite.exec("INSERT INTO playlists (id, name, serverUrl, type, payload) VALUES ('away', 'away', 'http://panel.example', 'xtream', '{}')");
+        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds) VALUES ('away', 101, 'vod', 1800)");
+        download.run('away', 101, 'vod', null, null, null);
+        applyBackupItems(sqlite, [{ kind: 'account', key: 'away', at: Date.now() + 60000, deleted: true }]);
+        const elsewhere = (await getPlaybackPosition(db, 'away', 101, 'vod'))?.positionSeconds ?? null;
         await deleteAllPlaylists(db);
         const kept = count("SELECT count(*) AS n FROM app_state WHERE key LIKE 'download-place:%'");
-        results.downloaded = { left, watched, places, accounts, kept };
+        results.downloaded = { left, watched, places, accounts, back, backMarks, restored, restoredDates, again, elsewhere, kept };
         sqlite.close();
         process.stdout.write(JSON.stringify(results));
     `;
@@ -995,7 +1044,7 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
     // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3: the film stays on the disk
     // and played from its start each time once its account was removed.
     it('a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back', () => {
-        expect(scenarios.downloaded).toEqual({
+        expect(scenarios.downloaded).toMatchObject({
             left: [1200, null],
             watched: [true, false],
             places: [
@@ -1004,7 +1053,44 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
                 ['vod', 201, 1500, 7200, null, null, null],
             ],
             accounts: ['other'],
-            kept: 4,
+            elsewhere: 1800,
+            kept: 5,
         });
+    });
+
+    // DEFAUT-PLACE-TELECHARGEE-COMPTE-REMIS-F3: the film watched on without its
+    // account lost its place once a backup file brought the account back.
+    it('an account brought back by a backup file gives its downloads their places, and the newest stays; one that never left takes the file whole', () => {
+        const { back, backMarks, restored, restoredDates, again } =
+            scenarios.downloaded;
+        expect(back).toEqual([
+            ['episode', 101, 300, null],
+            ['vod', 101, 1200, null],
+            ['vod', 201, 1500, null],
+        ]);
+        expect(backMarks).toEqual([
+            ['episode', '101', '2026-12-20T22:00:00.000Z'],
+            ['vod', '101', '2026-12-20T20:00:00.000Z'],
+            ['vod', '201', '2026-12-20T21:00:00.000Z'],
+        ]);
+        // The film's sound is the file's: the place kept says none.
+        expect(restored).toEqual([
+            ['episode', 101, 300, null],
+            ['vod', 101, 1200, 'ac3'],
+            ['vod', 201, 2400, null],
+            ['vod', 301, 900, null],
+        ]);
+        expect(restoredDates).toEqual([
+            ['vod', 201, '2026-12-21 10:00:00'],
+            ['episode', 101, '2026-12-20 22:00:00'],
+            ['vod', 101, '2026-12-20 20:00:00'],
+            ['vod', 301, '2026-12-18 20:00:00'],
+        ]);
+        expect(again).toEqual([
+            ['episode', 101, 100, null],
+            ['vod', 101, 600, 'ac3'],
+            ['vod', 201, 2400, null],
+            ['vod', 301, 900, null],
+        ]);
     });
 });
