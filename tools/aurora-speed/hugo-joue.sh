@@ -69,6 +69,32 @@ joue_dit() {
 jeu_garde() {
     node -e 'const fs = require("fs"); let g = null; try { g = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch {} const age = g && typeof g.t === "number" ? Date.now() - g.t : -1; process.exit(g && g.jeu === true && age >= 0 && age < 60000 ? 0 : 1);' "$HUGO_JOUE_GARDE" 2>/dev/null
 }
+# A game seen, then left open while he looks elsewhere, is still his game (window 6, 26 Dec 2026, 5-MESURE-JEU-LEGER-PAS-VU-F6; Hugo at 01:31:
+# « faudrait corrige les trucs sil continue alors qu'il y a une erreur ou rien mesure »): out of full screen, mode-jeu does not see a light game
+# (Milfheim: 2.2 % of the GPU, it looks from 20 on). At 01:31 a measure left as he wrote to us, and was thrown away when he went back: 54 s, and
+# one of its four tries. So the last game seen is kept by its program's name; while that program lives, he plays — 30 min at most since a read
+# last saw it (HUGO_JOUE_OUVERT_S): a game forgotten open does not hold a whole night. Only a game seen in full screen: one seen by its GPU is seen
+# as long as it takes it, and a browser that took it for a minute is no game left open.
+HUGO_JOUE_VU=$MAIN/.aurora/jeu-vu-mesures.txt
+retenir_jeu() { # <what names it: a decision line, or mode-jeu's guard>
+    local qui
+    case "$1" in *'en plein écran'*) ;; *) return 0 ;; esac
+    qui=$(sed -n 's/.*"qui": *"\([^"]*\)".*/\1/p' <<< "$1" | head -n 1)
+    [ -z "$qui" ] || printf '%s\n%s\n' "$(date +%s)" "$qui" 2>/dev/null > "$HUGO_JOUE_VU"
+}
+jeu_ouvert() {
+    local t="" qui="" age
+    { read -r t; IFS= read -r qui; } 2>/dev/null < "$HUGO_JOUE_VU"
+    case "$t" in '' | *[!0-9]*) return 1 ;; esac
+    [ -n "$qui" ] || return 1
+    age=$(($(date +%s) - t))
+    [ "$age" -ge 0 ] && [ "$age" -lt "${HUGO_JOUE_OUVERT_S:-1800}" ] || return 1
+    if ! tasklist //FI "IMAGENAME eq $qui.exe" //NH //FO CSV 2>/dev/null | grep -qiF "\"$qui.exe\""; then
+        rm -f "$HUGO_JOUE_VU"
+        return 1
+    fi
+    echo "joue : $qui, vu il y a $((age / 60)) min, est encore ouvert" >&2
+}
 # Succeeds only when a pause took place.
 respirer_ici() {
     local moi="" dit
@@ -84,6 +110,7 @@ joue_lu() {
     JOUE_VU=""
     if jeu_garde; then
         JOUE_VU=1
+        retenir_jeu "$(tr -d '\r\n' 2>/dev/null < "$HUGO_JOUE_GARDE")"
         echo "joue : un jeu gardé il y a moins de 60 s ($(head -c 300 "$HUGO_JOUE_GARDE" 2>/dev/null))" >&2
         return 0
     fi
@@ -109,13 +136,18 @@ joue_lu() {
             case "$r" in
                 *'"jeu":true'*)
                     JOUE_VU=1
+                    retenir_jeu "$r"
                     echo "joue : un jeu vu à la lecture $i$lignes" >&2
                     return 0
                     ;;
                 *'"incomplet":true'*) ;;
                 *'"jeu":false'*)
                     libres=$((libres + 1))
-                    [ "$libres" -ge 2 ] && return 1
+                    if [ "$libres" -ge 2 ]; then
+                        jeu_ouvert || return 1
+                        JOUE_VU=1
+                        return 0
+                    fi
                     ;;
             esac
         done <<< "$sortie"

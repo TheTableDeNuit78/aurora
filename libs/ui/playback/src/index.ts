@@ -23,4 +23,3 @@ export * from './lib/web-player-view/playing-anywhere.service';
 export * from './lib/web-player-view/playing-streams.service';
 export * from './lib/web-player-view/seen-this-evening.service';
 export * from './lib/web-video-support/hls-list-ahead';
-export { TsAhead } from './lib/web-video-support/ts-ahead';

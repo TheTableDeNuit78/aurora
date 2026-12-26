@@ -88,13 +88,11 @@ const SUITE = [
     // « Regarder » ne se montre qu'au survol de son émission, et pas au zoom « jour », trop étroit.
     { touche: '.epg-timeline__zoom[data-zoom-level="day"]' },
     { survole: '.epg-timeline__block.is-past' },
-    // Appuyé 80 ms, comme « guide-depuis-le-debut » et « guide-regarder » plus bas : l'émission se demande à l'appui (5-EMISSION-PASSEE-DEMARRE-F5).
     {
         geste: 'frise-revoir-une-emission',
         ligne: 91,
         sur: '.epg-timeline__block.is-past .epg-timeline__watch',
         image: VIDEO,
-        appui: 80,
     },
     { calme: true },
     { survole: false },
@@ -147,7 +145,6 @@ const SUITE = [
         ligne: 90,
         sur: '.now-playing__actions [data-testid="start-over"]',
         image: VIDEO,
-        appui: 80,
     },
     { calme: true },
     {
@@ -173,7 +170,6 @@ const SUITE = [
         ligne: 89,
         sur: REGARDER,
         image: VIDEO,
-        appui: 80,
         neuf: true,
     },
     { calme: true, neuf: true },

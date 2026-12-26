@@ -32,10 +32,8 @@ import {
 } from '../epg-date';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import { epgListen } from '../epg-listen';
-import type {
-    EpgProgramActivationEvent,
-    EpgProgramPress,
-} from '../epg-program-activation-event';
+import { midnightPasses } from '../epg-midnight';
+import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import {
     EpgTimelineSummary,
@@ -57,10 +55,7 @@ import {
     TimelineZoomController,
     timelineZoomLabelKey,
 } from './epg-timeline-zoom.controller';
-import {
-    EpgTimelineTrackComponent,
-    type TimelineBlockPress,
-} from './epg-timeline-track.component';
+import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import {
     buildTimelineAxis,
     buildTimelineBlocks,
@@ -120,7 +115,6 @@ export class EpgTimelineComponent {
     /** The host can open a multi-channel guide; renders the Guide button. */
     readonly guideAvailable = input(false);
 
-    readonly programPressed = output<EpgProgramPress>();
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly returnToLive = output<void>();
     readonly selectedDateChange = output<string>();
@@ -239,9 +233,10 @@ export class EpgTimelineComponent {
     readonly nowLabel = computed(() => formatClockTime(this.nowMs()));
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
-    readonly isViewToday = computed(
-        () => this.viewDayKey() === getTodayEpgDateKey()
-    );
+    readonly isViewToday = computed(() => {
+        this.nowMs();
+        return this.viewDayKey() === getTodayEpgDateKey();
+    });
 
     readonly renderState = computed<RenderState>(() => {
         if (this.loading()) {
@@ -312,7 +307,11 @@ export class EpgTimelineComponent {
 
     constructor() {
         effect((onCleanup) => {
-            onCleanup(onWallClock(30_000, () => this.nowMs.set(Date.now())));
+            const tick = () => {
+                if (midnightPasses(this.nowMs, this.isViewToday))
+                    this.scroll.goOnToToday();
+            };
+            onCleanup(onWallClock(30_000, tick));
         });
 
         // Auto-focus the current programme whenever a channel's EPG (re)loads
@@ -362,15 +361,18 @@ export class EpgTimelineComponent {
         );
     }
 
-    onBlockPress({ event, block }: TimelineBlockPress): void {
-        if (this.canCatchUp(block))
-            this.programPressed.emit({ event, program: block.program });
-    }
-
     onBlockClick(block: TimelineBlock): void {
         this.selectedKey.set(block.key);
-        if (this.canCatchUp(block)) this.onWatch(block);
-        else if (block.when === 'now') this.returnToLive.emit();
+        if (this.canCatchUp(block)) {
+            this.programActivated.emit({
+                program: block.program,
+                type: 'timeshift',
+            });
+            return;
+        }
+        if (block.when === 'now') {
+            this.returnToLive.emit();
+        }
     }
 
     onWatch(block: TimelineBlock): void {

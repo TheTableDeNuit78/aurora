@@ -47,6 +47,9 @@ export async function leaveMoviesUnfinished(page: Page, playlistId: string) {
 /** Observe real main-process API requests without recording credentials. */
 export async function recordCatalogRequests() {
     const actions: string[] = [];
+    // What this server could not answer: the app only says that the catalog is
+    // not valid, the reason is known here.
+    const failures: string[] = [];
     const userAgents = new Map<string, string>();
     const responses = new Map<string, unknown>();
     let heldAction: string | null = null;
@@ -54,13 +57,14 @@ export async function recordCatalogRequests() {
     let heldResponse: Promise<void> = Promise.resolve();
     let releaseResponse: (() => void) | undefined;
     const server = createServer(async (request, response) => {
+        let action: string | null = null;
         try {
             const incoming = new URL(request.url ?? '/', xtreamMockServer);
             // Only path/query may come from the client, never the destination.
             const url = new URL(xtreamMockServer);
             url.pathname = incoming.pathname;
             url.search = incoming.search;
-            const action = url.searchParams.get('action');
+            action = url.searchParams.get('action');
             if (action) {
                 actions.push(action);
                 userAgents.set(action, request.headers['user-agent'] ?? '');
@@ -82,11 +86,15 @@ export async function recordCatalogRequests() {
                 return;
             }
             const upstream = await fetch(url);
+            const body = await upstream.text();
+            if (!upstream.ok) failures.push(`${action}: ${upstream.status}`);
             response.writeHead(upstream.status, {
                 'Content-Type': 'application/json',
             });
-            response.end(await upstream.text());
-        } catch {
+            response.end(body);
+        } catch (error) {
+            const cause = error instanceof Error ? error.cause : undefined;
+            failures.push(`${action}: ${String(cause ?? error)}`);
             response.writeHead(502).end();
         }
     });
@@ -98,6 +106,7 @@ export async function recordCatalogRequests() {
         throw new Error('No local mock port');
     return {
         actions,
+        failures,
         userAgents,
         respond(action: string, body: unknown) {
             responses.set(action, body);

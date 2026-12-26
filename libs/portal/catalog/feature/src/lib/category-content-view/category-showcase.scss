@@ -239,8 +239,9 @@
     @include toolbar.list-search;
 }
 
-// IPTVnator's header (no showcase: an account notice above): the field
-// between the title and the lists, its own row when narrow.
+// IPTVnator's header (no showcase: another provider than Xtream, or an app
+// without its loader): the field between the title and the lists, its own row
+// when narrow.
 .category-content-header--list-search:not(.catalog-toolbar) {
     grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto;
     grid-template-areas: 'meta search controls';
@@ -288,9 +289,9 @@
     // its page, which always scrolled until it was whole; here a box without a
     // picture does it, from the lead's end (no `top`: its own place), as tall
     // as the column. Not while titles are still to come: the next ones are
-    // asked for near the page's end (`InfiniteScrollDirective`). Nor under an
-    // outage banner: the column is then whole beside the page, and the shell
-    // no longer gives `--workspace-under-bar`.
+    // asked for near the page's end (`InfiniteScrollDirective`). Nor without the
+    // shell's column, which alone comes with `--workspace-under-bar` (under a
+    // notice, 0px: the page is whole below the bar).
     app-grid-list.category-content-grid--ended,
     .category-content-layout--showcase:not(:has(> app-grid-list)) {
         position: relative;

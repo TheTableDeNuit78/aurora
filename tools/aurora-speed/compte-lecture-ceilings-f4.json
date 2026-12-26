@@ -1,0 +1,31 @@
+{
+    "_lire": "Les plafonds en ms de la mesure du compte « lecture » (5-DIRECT-1RE-CHAINE-PLACE-AVANT-F4 ; la fenêtre 4 seule écrit ce fichier), chez le vrai fournisseur : elle prend sa seule place, donc seulement sur le oui de Hugo, jamais au contrôle de la nuit. Médiane de 3 passages avec les animations, depuis le clic. Jugés à la fin de cette mesure : node tools/aurora-speed/check-speed-locks.mjs <normal> <normal> tools/aurora-speed/compte-lecture-ceilings-f4.json (le même dossier deux fois). Chaque nuit, sans son compte : la cause est tenue par ask-place-ahead.spec.ts, les changements de chaîne par chaine-ceilings-f5.json. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Direct, changer de chaîne, le lecteur déjà à l’écran (la machine seule)",
+        "ecran": "changement-1",
+        "tour": 1,
+        "mesure": "lecteur",
+        "reduitMax": 41,
+        "mesure_du": "exe 73f97395e9, 2026-12-26 05:03 : normal 21 (21–23)"
+    },
+    "verrous": [
+        {
+            "nom": "Direct, ouvrir la première chaîne, le lecteur à l’écran",
+            "ecran": "chaine-ouverte",
+            "tour": 1,
+            "mesure": "lecteur",
+            "normalMax": 103,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:03 : normal 83 (62–88)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; rien du fournisseur dedans"
+        },
+        {
+            "nom": "Direct, ouvrir la première chaîne, sa première image",
+            "ecran": "chaine-ouverte",
+            "tour": 1,
+            "mesure": "image",
+            "normalMax": 623,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:03 : normal 534 (474–6278)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; la réponse du fournisseur est dedans : un seul passage lent ne le fait pas tomber, c'est la médiane des trois qui compte"
+        }
+    ]
+}

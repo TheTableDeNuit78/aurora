@@ -61,12 +61,10 @@ describe('PlayerControlsComponent — « Revoir depuis le début » (idea 17)', 
     const programTitle = signal<string | null>('Le 20h');
     const replaying = signal(false);
     const startOver = jest.fn();
-    const startOverAhead = jest.fn();
     const backToLive = jest.fn();
     const host: PlayerStartOverHost = {
         programTitle,
         startOver,
-        startOverAhead,
         replaying,
         backToLive,
     };
@@ -136,7 +134,6 @@ describe('PlayerControlsComponent — « Revoir depuis le début » (idea 17)', 
         programTitle.set('Le 20h');
         replaying.set(false);
         startOver.mockClear();
-        startOverAhead.mockClear();
         backToLive.mockClear();
     });
 
@@ -161,11 +158,6 @@ describe('PlayerControlsComponent — « Revoir depuis le début » (idea 17)', 
         expect(corner()?.firstElementChild).toBe(button);
         expect(cornerIsWide()).toBe(false);
 
-        // Told as the button goes down on it (5-EMISSION-PASSEE-DEMARRE-F5).
-        const press = new MouseEvent('pointerdown', { bubbles: true });
-        button?.dispatchEvent(press);
-        expect(startOverAhead.mock.calls).toEqual([[press]]);
-        expect(startOver).not.toHaveBeenCalled();
         button?.click();
         expect(startOver).toHaveBeenCalledTimes(1);
 

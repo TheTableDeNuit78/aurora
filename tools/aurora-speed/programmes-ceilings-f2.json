@@ -1,0 +1,53 @@
+{
+    "_lire": "Les plafonds du programme des chaînes pendant le défilement (measure-programmes.cjs ; la fenêtre 2 seule écrit ce fichier). « attente » : le milieu, sur les chaînes d’une descente, du temps où une chaîne à l’écran n’a pas encore son programme ; « arret » : ce qui manque encore quand la liste s’arrête. Le guide est fait sur ce PC. Jugés par run-speed-locks.sh, partie « programmes ». Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+    "temoin": {
+        "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que le Direct ne touche pas",
+        "ecran": "reglages-page",
+        "tour": 1,
+        "mesure": "contenu",
+        "reduitMax": 53,
+        "mesure_du": "l'exe 73f97395e, 26 déc. 2026, 07:06 : 33 (30–38)"
+    },
+    "verrous": [
+        {
+            "nom": "Direct en tuiles, descendu sans s’arrêter : une chaîne qui passe a son programme",
+            "ligne": 1,
+            "ecran": "direct-tuiles-programme",
+            "tour": 1,
+            "mesure": "attente",
+            "reduitMax": 20,
+            "commit": "5-DIRECT-TUILES-PROGRAMME-300-MS-F6 (45be9a5675)",
+            "mesure_du": "sans animations, 26 déc. 2026, 07:06 : l'exe a0763ea68 279 (279–279) (1 passage), l'exe 73f97395e 0 (0–0) (3 passages) (avant-1224-1111, apres-1226-0634)"
+        },
+        {
+            "nom": "La liste du Direct à côté d’une chaîne, descendue sans s’arrêter : une chaîne qui passe a son programme",
+            "ligne": 1,
+            "ecran": "direct-lignes-programme",
+            "tour": 1,
+            "mesure": "attente",
+            "reduitMax": 20,
+            "commit": "5-DIRECT-LIGNES-PROGRAMME-300-MS-F6 (2e79805296)",
+            "mesure_du": "sans animations, 26 déc. 2026, 07:06 : l'exe a0763ea68 pas mesuré (son geste a raté), l'exe 73f97395e 0 (0–0) (3 passages) (avant-1224-1111, apres-1226-0634)"
+        },
+        {
+            "nom": "L’Accueil, la flèche de « En direct » : une carte qui arrive à l’écran a « en ce moment »",
+            "ligne": 1,
+            "ecran": "accueil-en-cours",
+            "tour": 1,
+            "mesure": "attente",
+            "reduitMax": 20,
+            "commit": "5-ACCUEIL-EN-COURS-GUIDE-DU-PC-F7 (c3365189ab, b640e28133)",
+            "mesure_du": "sans animations, 26 déc. 2026 : l'exe 73f97395e 0 (0–0), du clic à la dernière carte écrite 339 (337–339), témoin 33 (30–38) (3 passages) (apres-1226-0634) ; le défaut remis, sur GitHub : 420"
+        },
+        {
+            "nom": "Direct, une catégorie ouverte : du clic au programme de sa dernière chaîne à l’écran",
+            "ligne": 1,
+            "ecran": "direct-categorie-programme",
+            "tour": 1,
+            "mesure": "tous",
+            "reduitMax": 47,
+            "commit": "5-DIRECT-PROGRAMMES-GUIDE-DU-PC-F3 (1c5694493d)",
+            "mesure_du": "sans animations, 26 déc. 2026 : l'exe 73f97395e 27 (25–30), la liste elle-même 17 (15–17) (3 passages) (apres-1226-0634) ; pas d'« avant » : sous 80 ms, le plafond seul"
+        }
+    ]
+}
