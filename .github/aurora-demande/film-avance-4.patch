@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index cf577e7b1..c3896ce63 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -123,7 +123,7 @@ export class FilmAhead {
+         asked.leave();
+         const { video, said } = asked;
+         for (const { name, value } of Array.from(own.nativeElement.attributes))
+-            video.setAttribute(name, value);
++            void [name, value];
+         video.controls = !sharedControls;
+         if (sharedControls) video.setAttribute('disableremoteplayback', '');
+         // Its `autoplay` is there now: Chromium goes on loading it whole.

@@ -258,6 +258,11 @@ describe('FilmAhead (5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4)', () => {
         });
 
         it('leaves to its player a film whose sounds the element does not list', () => {
+            // jsdom's own element has a list, empty.
+            Object.defineProperty(HTMLVideoElement.prototype, 'audioTracks', {
+                configurable: true,
+                value: undefined,
+            });
             setElectron(relay);
             ahead.ask(film());
             expect(loaded).toEqual([]);
