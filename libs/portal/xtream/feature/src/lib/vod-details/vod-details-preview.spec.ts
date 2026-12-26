@@ -1,3 +1,4 @@
+import { tellTmdbTitleChoice, tmdbMatchTitleKey } from '@iptvnator/services';
 import type { VodMoreMenuSection } from '@iptvnator/ui/components';
 import {
     greyedMenuSections,
@@ -29,20 +30,41 @@ describe('vodCatalogPreview', () => {
     });
 
     it("takes the provider's list item, its own year and backdrop first", () => {
-        const info = vodCatalogPreview({
+        const row = {
             name: 'Heat',
             stream_icon: 'icon.png',
             rating_imdb: '8.3',
             rating: '6',
             release_year: 1995,
             backdrop_url: 'wide.jpg',
-        });
+        };
+        const info = vodCatalogPreview(row);
 
         expect(info?.name).toBe('Heat');
         expect(info?.movie_image).toBe('icon.png');
         expect(info?.rating_imdb).toBe('8.3');
         expect(info?.releasedate).toBe('1995');
         expect(info?.backdrop_path).toEqual(['wide.jpg']);
+
+        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: put right on this sheet,
+        // the film no longer opens under the first match's backdrop.
+        const key = tmdbMatchTitleKey('movie', 'Heat') as string;
+        const choice = { mode: 'manual', tmdbId: 2, title: 'Heat' } as const;
+        localStorage.setItem(key, JSON.stringify(choice));
+        tellTmdbTitleChoice({ mediaType: 'movie', title: 'Heat', choice });
+        const kept = vodCatalogPreview(
+            { ...row, backdrop_url: undefined },
+            { backdrop_url: 'wide.jpg' }
+        );
+        expect(vodCatalogPreview(row)?.backdrop_path).toEqual([]);
+        expect(kept?.backdrop_path).toEqual([]);
+        expect(kept?.movie_image).toBe('icon.png');
+        localStorage.removeItem(key);
+        tellTmdbTitleChoice({
+            mediaType: 'movie',
+            title: 'Heat',
+            choice: null,
+        });
     });
 
     it('says no rating for an unrated zero, and nothing without a row or a name', () => {

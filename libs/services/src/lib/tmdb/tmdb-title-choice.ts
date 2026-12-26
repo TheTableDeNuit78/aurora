@@ -132,6 +132,27 @@ export function tmdbTitleChoice(
     return choice;
 }
 
+/**
+ * DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: the wide image kept in a title's
+ * row, unless his choice turned down the match it comes from. A row keeps the
+ * first one it was given and never another. A film's comes from its sheet
+ * alone, so from the match he then put right. A series' mostly comes from its
+ * provider's list (18,252 of Hugo's 25,790, 26 Dec 2026): « Données du
+ * fournisseur » keeps it. « Choisir dans TMDB » asks for the chosen title's
+ * own image, never the row's. Reactive, as `tmdbTitleChoice`.
+ */
+export function rowWideImage(
+    mediaType: TmdbMediaType,
+    title: string,
+    url: string | null | undefined
+): string | undefined {
+    if (!url) return undefined;
+    const mode = tmdbTitleChoice(mediaType, title)?.mode;
+    const turnedDown =
+        mode === 'manual' || (mode === 'provider' && mediaType === 'movie');
+    return turnedDown ? undefined : url;
+}
+
 /** A choice just saved for a title, as the cards hear it. */
 export interface TmdbTitleChoiceSaved {
     readonly mediaType: TmdbMediaType;
