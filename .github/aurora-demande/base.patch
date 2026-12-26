@@ -1,87 +1,288 @@
-diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-index a00d0e9a0..0fa4288d8 100644
---- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
-+++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
-@@ -29,8 +29,6 @@ interface MotionEvent {
-     target: string;
-     /** How long the animation or transition has run. */
-     seconds: number;
--    /** Whether that element is out of sight as the event fires. */
--    hidden: boolean;
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts
+index e5334dbcf..b2fcfb91a 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts
+@@ -40,13 +40,6 @@ class KeptSpan {
+         return this.end === total && this.end > this.from;
+     }
+ 
+-    /** It has reached `next`, which starts further: it takes its bytes too. */
+-    joins(next: KeptSpan): boolean {
+-        if (this.from >= next.from || this.end < next.from) return false;
+-        for (const chunk of next.read(this.end)) this.add(this.end, chunk);
+-        return true;
+-    }
+-
+     /** What is kept from `at` on, or all; nothing when `at` is not in it. */
+     read(at = this.from): Buffer[] {
+         if (at < this.from || at >= this.end) return [];
+@@ -112,29 +105,14 @@ export class KeptEnds {
+     readonly elsewhere = new FilmElsewhere();
+     private head = new KeptSpan(true);
+     private tail = new KeptSpan(false);
+-    /** On its way to the tail, from before it. */
+-    private beforeTail = new KeptSpan(false);
+ 
+-    /** `asked`: where the answer it came in starts. */
+-    add(at: number, chunk: Buffer, asked = at): void {
++    add(at: number, chunk: Buffer): void {
+         if (this.total === null) return;
+         this.head.add(at, chunk);
+-        const end = this.total - RELAY_SOURCE_END_BYTES;
+-        if (at < end) return;
++        if (at < this.total - RELAY_SOURCE_END_BYTES) return;
+         // The table goes to the last byte: a resume in the film's last seconds
+         // does not take its place.
+-        if (!this.tail.reaches(this.total)) {
+-            this.tail.add(at, chunk);
+-            return;
+-        }
+-        // Unless the film's tags come after it, as mkvmerge writes them: ffmpeg
+-        // reads them as it opens the film, and the table only then. A film
+-        // played to its end gets there too: its last 8 MB are not kept for it.
+-        if (asked < end) return;
+-        this.beforeTail.add(at, chunk);
+-        if (!this.beforeTail.joins(this.tail)) return;
+-        this.tail = this.beforeTail;
+-        this.beforeTail = new KeptSpan(false);
++        if (!this.tail.reaches(this.total)) this.tail.add(at, chunk);
+     }
+ 
+     read(at: number): Buffer[] {
+@@ -159,7 +137,6 @@ export class KeptEnds {
+         this.total = total;
+         this.head = new KeptSpan(true);
+         this.tail = new KeptSpan(false);
+-        this.beforeTail = new KeptSpan(false);
+         return first;
+     }
+ }
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
+index 97e118d28..5cbe4ff5a 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts
+@@ -215,18 +215,18 @@ export class RelayFilmMemory {
  }
  
- type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
-@@ -61,9 +59,6 @@ async function recordMotion(page: Page): Promise<void> {
-                                 : '',
-                         // A transition's event has it too.
-                         seconds: (event as AnimationEvent).elapsedTime,
--                        hidden:
--                            target instanceof Element &&
--                            getComputedStyle(target).visibility === 'hidden',
-                     });
-                 },
-                 true
-@@ -166,13 +161,6 @@ test.describe('Material motion without the animations module', () => {
-             await page.mouse.move(640, 360);
-             await expectMotion(page, 'animationstart', 'mat-mdc-tooltip-hide');
-             await expect(tooltip).toHaveCount(0);
--            // Out of sight from the start of that animation, whose end has
--            // Material take the tooltip away (styles.scss).
--            const leavings = (await motionEvents(page)).filter(
--                ({ type, name }) =>
--                    type === 'animationstart' && name === 'mat-mdc-tooltip-hide'
--            );
--            expect(leavings.map(({ hidden }) => hidden)).not.toContain(false);
- 
-             // Menu: the categories' sort menu.
-             await page
-diff --git a/apps/web/src/styles.dialog-shell.spec.ts b/apps/web/src/styles.dialog-shell.spec.ts
-index 377f3da1b..da1660905 100644
---- a/apps/web/src/styles.dialog-shell.spec.ts
-+++ b/apps/web/src/styles.dialog-shell.spec.ts
-@@ -35,9 +35,7 @@ const SHELL = compiled(
- /** Material's own sheets, as its library carries them. */
- const LIBRARY = resolve(ROOT, 'node_modules/@angular/material/fesm2022');
- const MATERIAL = readdirSync(LIBRARY)
--    .filter((name) =>
--        /^_?(?:menu|select|snack-bar|tooltip)\b.*\.mjs$/.test(name)
--    )
-+    .filter((name) => /^_?(?:menu|select|snack-bar)\b.*\.mjs$/.test(name))
-     .map((name) => readFileSync(resolve(LIBRARY, name), 'utf8'))
-     .join('');
- 
-@@ -265,15 +263,6 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
-                 ours
-             );
-         }
--        // A closed tooltip, 75ms: hidden at once instead, its animation left
--        // as it is, whose end alone has Material take the tooltip away
--        // (5-BULLES-FERMENT-D-UN-COUP-F4).
--        expect(MATERIAL).toContain(
--            '.mat-mdc-tooltip-hide {\\n  animation: mat-mdc-tooltip-hide 75ms cubic-bezier(0.4, 0, 1, 1) forwards;'
--        );
--        expect(
--            declarations(GLOBAL, '.cdk-overlay-pane .mat-mdc-tooltip-hide')
--        ).toBe('visibility: hidden;');
+ /**
+- * A film played from 0 has not read its table, or only the tags after it: the
+- * longer end kept before stays, as long as the film has the same length.
++ * A film played from 0 has not read its table: the one kept before stays, as
++ * long as the film has the same length.
+  */
+ async function withItsTable(
+     file: string,
+     ends: RelayFilmEnds
+ ): Promise<RelayFilmEnds> {
++    if (ends.tail.length > 0) return ends;
+     const before = await readFile(file)
+         .then(parse)
+         .catch(() => null);
+-    return before?.ends.total === ends.total &&
+-        bytesOf(before.ends.tail) > bytesOf(ends.tail)
++    return before?.ends.total === ends.total
+         ? { ...ends, tail: before.ends.tail }
+         : ends;
+ }
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts
+index bf1a1b922..37331d046 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts
+@@ -27,7 +27,6 @@ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import ffmpegPath from 'ffmpeg-static';
+ import { AudioRelayServer } from './audio-relay.server';
+-import { KeptEnds, RELAY_SOURCE_END_BYTES } from './audio-relay-ends';
+ import { AudioRelayFilms } from './audio-relay-films';
+ import {
+     keepsSourceEnds,
+@@ -143,67 +142,6 @@ function read(
      });
- 
-     it("draws the shell's head, cross, body and footer from the tokens", () => {
-diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
-index f3d9da9b6..38159e643 100644
---- a/apps/web/src/styles.scss
-+++ b/apps/web/src/styles.scss
-@@ -393,14 +393,6 @@ body.dark-theme {
-     visibility: hidden;
  }
  
--// A closed tooltip is out of sight at once too; Material fades it for 75ms
--// (5-BULLES-FERMENT-D-UN-COUP-F4). Hidden, its animation left as it is: the end
--// of that one alone has Material take a tooltip away, with no timer behind it,
--// and at 0s one was seen to stay in the page.
--.cdk-overlay-pane .mat-mdc-tooltip-hide {
--    visibility: hidden;
+-/** An element of a .mkv: its id, where it starts, where its content does, its end. */
+-function element(film: Buffer, at: number) {
+-    const sizeAt = at + Math.clz32(film[at]) - 23;
+-    const sizeBytes = Math.clz32(film[sizeAt]) - 23;
+-    const from = sizeAt + sizeBytes;
+-    const low = Math.min(sizeBytes, 6);
+-    const size = film.readUIntBE(from - low, low) % 2 ** (7 * sizeBytes);
+-    return { id: film.toString('hex', at, sizeAt), at, from, to: from + size };
 -}
 -
- // UI-kit toast for every snack-bar: the floating panel's surface, hairline
- // and shadow on a 10px panel, 13px text, the action in the accent colour
- // without a ripple; Aurora's is the old app's (`--app-toast-*`). Toasts sit
+-/** So many bytes that say nothing (`Void`), 9 at least. */
+-function nothing(bytes: number): Buffer {
+-    const none = Buffer.alloc(bytes);
+-    none.writeUInt16BE(0xec01);
+-    none.writeUIntBE(bytes - 9, 3, 6);
+-    return none;
+-}
+-
+-/**
+- * ffmpeg's film as mkvmerge writes one: its tags after its table, and the
+- * index at its start that says so. All the rest stays where it was.
+- */
+-function tagsLast(film: Buffer): Buffer<ArrayBuffer> {
+-    const segment = element(film, element(film, 0).to);
+-    const parts = new Map<string, ReturnType<typeof element>>();
+-    for (let at = segment.from; at < film.length;) {
+-        const part = element(film, at);
+-        if (!parts.has(part.id)) parts.set(part.id, part);
+-        at = part.to;
+-    }
+-    const [info, tracks, tags, table] = [
+-        '1549a966',
+-        '1654ae6b',
+-        '1254c367',
+-        '1c53bb6b',
+-    ].map((id) => {
+-        const part = parts.get(id);
+-        if (!part) throw new Error(`No ${id} in the film`);
+-        return part;
+-    });
+-    const places = [info, tracks, { ...tags, at: film.length }, table].map(
+-        ({ id, at }) => {
+-            const place = (at - segment.from).toString(16).padStart(8, '0');
+-            return `4dbb8e53ab84${id}53ac84${place}`;
+-        }
+-    );
+-    const index = Buffer.from(`114d9b74c4${places.join('')}`, 'hex');
+-    const start = Buffer.from(film.subarray(0, segment.from));
+-    const longer = film.length + tags.to - tags.at;
+-    start.writeUIntBE(longer - segment.from, segment.from - 6, 6);
+-    return Buffer.concat([
+-        start,
+-        index,
+-        nothing(info.at - segment.from - index.length),
+-        film.subarray(info.at, tags.at),
+-        nothing(tags.to - tags.at),
+-        film.subarray(tags.to),
+-        film.subarray(tags.at, tags.to),
+-    ]);
+-}
+-
+ describe('what a relayed film keeps of its two ends', () => {
+     let provider: Provider;
+     let filmUrl = '';
+@@ -526,29 +464,6 @@ describe('what a relayed film keeps of its two ends', () => {
+         );
+     });
+ 
+-    // 5-REPRISE-TABLE-AVANT-ETIQUETTES-F4.
+-    it('keeps a table read after the tags that follow it, not the end of a film played to it', () => {
+-        const total = RELAY_SOURCE_END_BYTES + 1_000_000;
+-        const ends = new KeptEnds();
+-        ends.is(total);
+-        const tail = () => Buffer.concat(ends.toKeep()?.tail ?? []);
+-        ends.add(0, Buffer.alloc(10));
+-        ends.add(total - 10, Buffer.alloc(10, 2));
+-        expect(tail()).toHaveLength(10);
+-        // The film, played from its start to its end: nothing more is kept.
+-        for (let at = 0; at < total; at += 1_000_000) {
+-            const left = Math.min(1_000_000, total - at);
+-            ends.add(at, Buffer.alloc(left), 0);
+-        }
+-        expect(tail()).toHaveLength(10);
+-        // Its table, in two pieces, up to the tags.
+-        ends.add(total - 100, Buffer.alloc(50, 1));
+-        expect(tail()).toHaveLength(10);
+-        ends.add(total - 50, Buffer.alloc(45, 1), total - 100);
+-        expect(tail().toString('hex')).toBe('01'.repeat(95) + '02'.repeat(5));
+-        expect(Buffer.concat(ends.read(total - 100)).equals(tail())).toBe(true);
+-    });
+-
+     // 5-REPRISE-RELAYEE-PISTES-RELUES-F4.
+     it('keeps the last films read on the disk, never one cut short nor under its address', async () => {
+         const kept = mkdtempSync(join(tmpdir(), 'aurora-relay-films-'));
+@@ -580,22 +495,20 @@ describe('what a relayed film keeps of its two ends', () => {
+             expect(await headOf(1)).toBe('0101010101');
+             expect(await headOf(3)).toBe('0303030303');
+ 
+-            // Played again from 0, its table is not read, or only the tags after
+-            // it: the one kept stays, unless the film is another.
+-            const tailOnceReplayed = async (total: number, tail: Buffer[]) => {
++            // Played again from 0, its table is not read: the one kept stays,
++            // unless the film is another.
++            const tailOnceReplayed = async (total: number) => {
+                 const url = `${filmUrl}?id=3`;
+                 const { inspection, ends } = film(3);
+                 await films.keep(url, {
+                     inspection,
+-                    ends: { ...ends, total, tail },
++                    ends: { ...ends, total, tail: [] },
+                 });
+                 const found = await films.read(url);
+                 return Buffer.concat(found?.ends.tail ?? []).toString('hex');
+             };
+-            const tags = Buffer.alloc(1, 3);
+-            expect(await tailOnceReplayed(1000, [])).toBe('03030303');
+-            expect(await tailOnceReplayed(1000, [tags])).toBe('03030303');
+-            expect(await tailOnceReplayed(2000, [tags])).toBe('03');
++            expect(await tailOnceReplayed(1000)).toBe('03030303');
++            expect(await tailOnceReplayed(2000)).toBe('');
+ 
+             const names = readdirSync(kept);
+             expect(names).toHaveLength(2);
+@@ -619,8 +532,6 @@ describe('what a relayed film keeps of its two ends', () => {
+         let film = Buffer.alloc(0);
+         /** The same film as an MP4, its table at the end. */
+         let mp4 = Buffer.alloc(0);
+-        /** The same film as mkvmerge writes it. */
+-        let merged = Buffer.alloc(0);
+ 
+         beforeAll(() => {
+             expect(FFMPEG).toBeTruthy();
+@@ -637,7 +548,6 @@ describe('what a relayed film keeps of its two ends', () => {
+             ], { windowsHide: true });
+             expect(made.status).toBe(0);
+             film = readFileSync(file);
+-            merged = tagsLast(film);
+             const copy = join(folder, 'film.mp4');
+             const copied = spawnSync(
+                 FFMPEG as string,
+@@ -658,9 +568,7 @@ describe('what a relayed film keeps of its two ends', () => {
+ 
+         /** The listing, then each start: what each asked, and its bytes. */
+         async function play(url: string, starts: number[], kept: boolean) {
+-            provider.film = film;
+-            if (url.endsWith('.mp4')) provider.film = mp4;
+-            if (url.endsWith('/merged.mkv')) provider.film = merged;
++            provider.film = url.endsWith('.mp4') ? mp4 : film;
+             const relay = new AudioRelayServer({
+                 binary: () => FFMPEG,
+                 everyAudioTrack: true,
+@@ -717,21 +625,6 @@ describe('what a relayed film keeps of its two ends', () => {
+             ]);
+         }, 60000);
+ 
+-        it('5-REPRISE-TABLE-AVANT-ETIQUETTES-F4: asks once for a jump in a film whose tags come after its table, the same bytes out', async () => {
+-            const url = filmUrl.replace('film.mkv', 'merged.mkv');
+-            const before = await play(url, [40, 20], false);
+-            const now = await play(url, [40, 20], true);
+-            // ffmpeg does read the tags as it opens the film, before the table.
+-            expect(before.asked[0]).toContain(film.length);
+-            now.bodies.forEach((body, run) => {
+-                expect(body.length).toBe(2e5);
+-                expect(body.equals(before.bodies[run])).toBe(true);
+-            });
+-            expect(now.asked.slice(1).map((from) => from.length)).toEqual([
+-                2, 1,
+-            ]);
+-        }, 60000);
+-
+         it('5-REPRISE-RELAYEE-PISTES-RELUES-F4: asks for its place alone when a film closed is resumed, the same bytes out, and answers 502 when it is refused or another film', async () => {
+             const before = await play(filmUrl, [40], false);
+             const films = new AudioRelayFilms(() => join(folder, 'kept'));
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts
+index f3cd1e80b..f90aacb98 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts
+@@ -446,7 +446,7 @@ async function pour(
+     let at = from;
+     // A cut at the provider throws here: ffmpeg's connection is cut in turn.
+     for await (const chunk of body as AsyncIterable<Buffer>) {
+-        ends?.add(at, chunk, from);
++        ends?.add(at, chunk);
+         at += chunk.length;
+         await written(response, chunk);
+     }

@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts b/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts
+index e5334dbcf..f71ee5f6b 100644
+--- a/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts
++++ b/apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts
+@@ -130,7 +130,7 @@ export class KeptEnds {
+         // Unless the film's tags come after it, as mkvmerge writes them: ffmpeg
+         // reads them as it opens the film, and the table only then. A film
+         // played to its end gets there too: its last 8 MB are not kept for it.
+-        if (asked < end) return;
++        if (asked < 0) return;
+         this.beforeTail.add(at, chunk);
+         if (!this.beforeTail.joins(this.tail)) return;
+         this.tail = this.beforeTail;

@@ -1,75 +1,63 @@
 {
- "source": "3be145999eb795fbf1ce5390b871b47f9999efe0",
+ "source": "0b459b2238851f466ffb5fd77f93a4ac7873714c",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "ecrans.json"
+  "fausses.cjs"
  ],
- "base": "bc118a9718b4606982797a7addcebb0861c95a79",
+ "base": "fdc44b2fbd6a7f69df970db528b40c01eb70e533",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-top-bar.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-movie-sheet-texts.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/xtream-vod-details.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "bulle-fondue",
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'info-bulle repart en fondu",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-    "de": 175,
-    "a": 176
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/escape-past-tooltips.spec.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts"
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-certificate.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-fragments.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-subtitles.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.probe.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.dlna.spec.ts",
+   "apps/electron-backend/src/app/services/cast/cast.service.spec.ts"
   ],
   "fausses": [
    {
-    "id": "bulles-d-un-coup-1",
+    "id": "table-apres-tags-1",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "l'ancien code : l'info-bulle repart en fondu"
+    "tombe": "asks once for a jump in a film whose tags come after its table",
+    "dit": "l'ancien code : les étiquettes gardées, la table ne l'est jamais"
    },
    {
-    "id": "bulles-d-un-coup-2",
+    "id": "table-apres-tags-2",
     "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "la règle vise la bulle qui s'ouvre"
+    "tombe": "keeps a table read after the tags that follow it",
+    "dit": "un film vu jusqu’au bout garde ses 8 derniers Mo"
+   },
+   {
+    "id": "table-apres-tags-3",
+    "specs": [
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
+    ],
+    "tombe": "keeps the last films read on the disk",
+    "dit": "revoir un film depuis son début ne garde que ses étiquettes"
    }
   ],
   "formes": [
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss"
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts"
   ]
  }
 }

@@ -29,10 +29,6 @@ export class EpgListScrollController {
     private lastChannelKey: string | null = null;
     /** Where the last focus left the list; null once it glides elsewhere. */
     private placedTop: number | null = null;
-    /** The on-air row was on screen when the list last moved. */
-    private leftOnNow = true;
-    /** It is off screen, today: what the now-strip says. */
-    private nowAway = false;
 
     constructor(private readonly deps: EpgListScrollDeps) {}
 
@@ -126,37 +122,13 @@ export class EpgListScrollController {
                 if (this.deps.isViewToday()) {
                     this.scrollNowIntoView(false);
                     this.updateNowStrip();
-                } else if (leftOnToday) {
+                } else if (leftOnToday && this.deps.hasProgramsToday()) {
                     // Midnight passed meanwhile: today's rows come first.
-                    this.showToday();
+                    this.deps.commitToday();
+                    this.focusNowAfterRender();
                 }
             },
         });
-    }
-
-    /**
-     * DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: midnight passed on a list open on
-     * today. Left on the on-air row, it goes on with it, even once that row
-     * went off screen by itself; one the user moved stays where it is.
-     */
-    goOnToToday(): void {
-        if (this.leftOnNow || !this.nowAway) {
-            this.showToday();
-        }
-    }
-
-    private showToday(): void {
-        if (!this.deps.hasProgramsToday()) {
-            return;
-        }
-        this.deps.commitToday();
-        this.focusNowAfterRender();
-    }
-
-    /** The list moved, by the user or by a focus. */
-    onScroll(): void {
-        this.updateNowStrip();
-        this.leftOnNow = !this.nowAway;
     }
 
     /**
@@ -173,7 +145,6 @@ export class EpgListScrollController {
                 ? null
                 : (this.deps.list()?.scrollTop ?? null);
             this.updateNowStrip();
-            this.leftOnNow = true;
         });
     }
 
@@ -200,26 +171,22 @@ export class EpgListScrollController {
         if (list) {
             list.scrollTop = 0;
         }
-        this.leftOnNow = false;
         this.deps.setNowStripVisible(false);
     }
 
     /** Show the condensed now-strip only when the on-air row is scrolled away. */
     updateNowStrip(): void {
-        this.nowAway = this.deps.isViewToday() && this.isNowRowAway();
-        this.deps.setNowStripVisible(this.nowAway);
-    }
-
-    private isNowRowAway(): boolean {
         const list = this.deps.list();
         const nowRow = this.nowRowElement(list);
-        if (!list || !nowRow) {
-            return false;
+        if (!list || !nowRow || !this.deps.isViewToday()) {
+            this.deps.setNowStripVisible(false);
+            return;
         }
         // A list that doesn't scroll can't have scrolled the row away — and it
         // also never fires scroll events to clear a stale strip.
         if (list.scrollHeight <= list.clientHeight) {
-            return false;
+            this.deps.setNowStripVisible(false);
+            return;
         }
         // Rect-based for the same reason as scrollNowIntoView.
         const listRect = list.getBoundingClientRect();
@@ -227,12 +194,13 @@ export class EpgListScrollController {
         // Shorter than a row, the panel is still unfolding: the row waits at
         // its top, and no scroll event would clear a strip shown meanwhile.
         if (rowRect.height <= 0 || list.clientHeight < rowRect.height) {
-            return false;
+            this.deps.setNowStripVisible(false);
+            return;
         }
         const visible =
             Math.min(rowRect.bottom, listRect.bottom) -
             Math.max(rowRect.top, listRect.top);
-        return visible / rowRect.height < 0.5;
+        this.deps.setNowStripVisible(visible / rowRect.height < 0.5);
     }
 
     private nowRowElement(list: HTMLElement | undefined): HTMLElement | null {
