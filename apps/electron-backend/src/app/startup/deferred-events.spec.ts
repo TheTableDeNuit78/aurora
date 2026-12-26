@@ -44,11 +44,17 @@ jest.mock('../database/connection', () => ({
 jest.mock('../events/database.events', () =>
     mockEvents('bootstrapDatabaseEvents')
 );
+jest.mock('../events/database/download-game', () => ({
+    askGameBeforeStarting: jest.fn(),
+}));
 jest.mock('../events/database/download-icon', () => ({
     showDownloadsOnIcon: jest.fn(),
 }));
 jest.mock('../events/database/download-relocate-journal', () => ({
     settleLeftMoves: jest.fn(async () => undefined),
+}));
+jest.mock('../events/database/download-runtime', () => ({
+    holdDownloads: jest.fn(),
 }));
 jest.mock('../events/database/downloads.events', () => ({
     resetStaleDownloads: jest.fn(),
@@ -90,12 +96,25 @@ jest.mock('../events/connectivity-guard.events', () => ({
 jest.mock('../events/error-report.events', () => ({
     registerErrorReportHandlers: jest.fn(),
 }));
+jest.mock('../events/pc-library.events', () => ({
+    registerPcLibraryEvents: jest.fn(),
+    setPcLibraryWindow: jest.fn(),
+}));
+jest.mock('../services/pc-library/pc-library.instance', () => ({
+    pcLibrary: { of: 'the app' },
+}));
 jest.mock('../services/debug-trace', () => ({ traceStartupPhase: jest.fn() }));
 jest.mock('../services/database-worker-client', () => ({
     databaseWorkerClient: {
         prewarm: jest.fn(),
         shutdown: jest.fn(),
     },
+}));
+jest.mock('../services/game/game-mode', () => ({
+    followGames: jest.fn(),
+    isGameRunning: jest.fn(),
+    registerGameMode: jest.fn(),
+    stopGameMode: jest.fn(),
 }));
 jest.mock('../services/held-writes', () => ({
     settleHeldWrites: jest.fn(() => null),
@@ -198,6 +217,13 @@ describe('deferred startup without automatic updates', () => {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
         } = require('../events/error-report.events');
         expect(registerErrorReportHandlers).toHaveBeenCalledTimes(1);
+        const {
+            registerPcLibraryEvents,
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+        } = require('../events/pc-library.events');
+        expect(registerPcLibraryEvents.mock.calls).toEqual([
+            [{ of: 'the app' }],
+        ]);
     });
 
     it('registers Windows’ notice of the waited titles on the live main window (4-15-B)', () => {
@@ -218,10 +244,11 @@ describe('deferred startup without automatic updates', () => {
         delete App.mainWindow;
     });
 
-    it('binds the downloads’ news and their taskbar icon (idea 197) to each main window made', () => {
+    it('binds the downloads’ news, their taskbar icon (idea 197) and « Mes fichiers » to each main window made', () => {
         const deferred = require('./deferred-events');
         const downloads = require('../events/database/downloads.events');
         const icon = require('../events/database/download-icon');
+        const files = require('../events/pc-library.events');
         const App = require('../app').default;
 
         deferred.bootstrapDeferredEvents();
@@ -230,7 +257,11 @@ describe('deferred startup without automatic updates', () => {
             App.onMainWindowCreated.mock.calls.map(
                 ([listener]: [unknown]) => listener
             )
-        ).toEqual([downloads.setMainWindow, icon.showDownloadsOnIcon]);
+        ).toEqual([
+            downloads.setMainWindow,
+            icon.showDownloadsOnIcon,
+            files.setPcLibraryWindow,
+        ]);
     });
 
     it('starts the database worker while the window loads, once, before the database is initialised', async () => {
@@ -257,6 +288,36 @@ describe('deferred startup without automatic updates', () => {
         await deferred.finishStartupAfterFirstLoad();
         expect(databaseWorkerClient.prewarm).toHaveBeenCalledTimes(1);
         expect(initDatabase).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes the downloads wait for the end of a game (idea 148) before the first can start, and lets none go as Aurora closes', () => {
+        const deferred = require('./deferred-events');
+        const databaseEvents = require('../events/database.events').default;
+        const downloads = require('../events/database/download-game');
+        const {
+            holdDownloads,
+        } = require('../events/database/download-runtime');
+        const game = require('../services/game/game-mode');
+        const relay = require('../events/audio-relay.events');
+
+        deferred.bootstrapDeferredEvents();
+        expect(game.registerGameMode).toHaveBeenCalledTimes(1);
+        expect(downloads.askGameBeforeStarting.mock.calls).toEqual([
+            [game.isGameRunning],
+        ]);
+        expect(game.followGames.mock.calls).toEqual([[holdDownloads]]);
+        expect(
+            downloads.askGameBeforeStarting.mock.invocationCallOrder[0]
+        ).toBeLessThan(
+            databaseEvents.bootstrapDatabaseEvents.mock.invocationCallOrder[0]
+        );
+        expect(game.stopGameMode).not.toHaveBeenCalled();
+
+        // First: what it held would start as the rest stops.
+        deferred.shutdownDeferredServices();
+        expect(game.stopGameMode.mock.invocationCallOrder[0]).toBeLessThan(
+            relay.shutdownAudioRelay.mock.invocationCallOrder[0]
+        );
     });
 
     it('registers the audio relay, and stops its ffmpeg with the other services', () => {

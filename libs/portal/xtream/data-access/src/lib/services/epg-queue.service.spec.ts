@@ -31,7 +31,6 @@ describe('EpgQueueService', () => {
         ) => Promise<void>;
         shouldFetch: (streamId: number) => boolean;
         xmltvPreviewByStreamId: Map<number, EpgItem>;
-        epgChannelByStreamId: Map<number, string>;
     };
 
     beforeEach(() => {
@@ -122,11 +121,17 @@ describe('EpgQueueService', () => {
     });
 
     // 3R-GUIDE-SOURCE-AJOUTEE-CHAINE-QUI-JOUE-F4: the empty answer held a
-    // channel without its programme for five minutes after the import.
+    // channel without its programme for five minutes after the import; a guide
+    // that has stopped does the same (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR).
     it('forgets its empty answers when a source’s programmes are in, and keeps the others', async () => {
         await priv().fetchEpg(credentials, 42);
         xtreamApi.getShortEpg.mockResolvedValue([listing('On air', -15, 30)]);
         await priv().fetchEpg(credentials, 43);
+        xtreamApi.getShortEpg.mockResolvedValue([
+            listing('Six days ago', -8640, 35),
+        ]);
+        await priv().fetchEpg(credentials, 45);
+        expect(service.getCached(45)).toHaveLength(1);
         let answer!: (items: EpgItem[]) => void;
         xtreamApi.getShortEpg.mockReturnValueOnce(
             new Promise<EpgItem[]>((resolve) => (answer = resolve))
@@ -144,6 +149,7 @@ describe('EpgQueueService', () => {
         expect(service.getCached(42)).toBeNull();
         expect(service.getCached(43)).toHaveLength(1);
         expect(service.getCached(44)).toBeNull();
+        expect(service.getCached(45)).toBeNull();
     });
 
     it('keeps using the cheap short EPG without an offset and drops the cache when the offset changes', async () => {
@@ -287,8 +293,16 @@ describe('EpgQueueService', () => {
         expect(priv().shouldFetch(202)).toBe(true);
     });
 
-    it('falls back to pre-fetched XMLTV when Xtream returns empty', async () => {
-        xtreamApi.getShortEpg.mockResolvedValue([]);
+    // DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR: a guide that has stopped says no
+    // more than an empty one.
+    it.each([
+        ['nothing', (): EpgItem[] => []],
+        [
+            'a guide that has stopped',
+            (): EpgItem[] => [listing('Six days ago', -8640, 35)],
+        ],
+    ])('falls back to fetched XMLTV when Xtream says %s', async (_, said) => {
+        xtreamApi.getShortEpg.mockResolvedValue(said());
         const xmltvItem = seedXmltvPreview(303, 'rtl.de');
 
         await priv().fetchEpg(credentials, 303);
@@ -338,6 +352,45 @@ describe('EpgQueueService', () => {
             'rtl.de',
             'sat1.de',
         ]);
+    });
+
+    // Idea 44: the version shown has no guide, its sister's is asked for.
+    it('asks the provider for the version lent, and keeps the answer under the channel’s own number', async () => {
+        const items = [makeEpgItem('tf1.hd', 'Le 20h')];
+        xtreamApi.getShortEpg.mockResolvedValue(items);
+        const enqueue = (guideStreamId?: number, ...before: number[]) =>
+            service.enqueue(
+                [
+                    ...before.map((streamId) => ({
+                        streamId,
+                        epgChannelId: 'tf1',
+                    })),
+                    { streamId: 102, epgChannelId: 'tf1.hd', guideStreamId },
+                ],
+                new Set([...before, 102]),
+                credentials
+            );
+        const asked = () => xtreamApi.getShortEpg.mock.lastCall?.[1];
+
+        await enqueue(202);
+        await jest.runAllTimersAsync();
+        expect(asked()).toBe(202);
+        expect(service.getCached(102)).toEqual(items);
+        expect(service.getCached(202)).toBeNull();
+
+        // Its guide changed while it waits its turn: its sister's all the same.
+        service.invalidate(102);
+        await enqueue(202, 7);
+        expect(asked()).toBe(7);
+        service.invalidate(102);
+        await jest.runAllTimersAsync();
+        expect(asked()).toBe(202);
+
+        // Its own guide again: itself.
+        service.invalidate(102);
+        await enqueue();
+        await jest.runAllTimersAsync();
+        expect(asked()).toBe(102);
     });
 
     it('uses XMLTV directly when the user prefers uploaded EPG', async () => {
@@ -430,6 +483,21 @@ describe('EpgQueueService', () => {
             await service.enqueue(entries(6), new Set([5, 6]), credentials);
             await runQueueFor(2000);
             expect(asked().slice(5)).toEqual([6]);
+        });
+
+        // The lock of the cause (5-DIRECT-TUILES-VIDES-NOM-DE-GUIDE-D-ABORD-F8).
+        it('asks first for the rows showing nothing, those with a guide to their name ahead', async () => {
+            fallback.getCurrentProgramsBatch.mockResolvedValue({
+                ch1: makeEpgItem('ch1', 'ch1 on PC'),
+                ch2: makeEpgItem('ch2', 'ch2 on PC'),
+            });
+            await service.enqueue(
+                [...entries(1, 2), { streamId: 3 }, ...entries(4)],
+                new Set([1, 2, 3, 4]),
+                credentials
+            );
+            await runQueueFor(3000);
+            expect(asked()).toEqual([4, 3, 1, 2]);
         });
 
         it('keeps the programme of this PC when the provider fails', async () => {
@@ -559,6 +627,24 @@ describe('EpgQueueService', () => {
             await priv().fetchEpg(credentials, 1);
             jest.advanceTimersByTime(FIVE_MINUTES);
             expect(recalled()).toEqual(['Really on air']);
+        });
+
+        // Idea 44: the list hands no entry for a row that shows something.
+        it('is asked for again where it was heard: the version lent', async () => {
+            const asked = () =>
+                xtreamApi.getShortEpg.mock.calls.map(([, id]) => id);
+            await service.enqueue(
+                [{ ...row, guideStreamId: 201 }],
+                new Set([1]),
+                credentials
+            );
+            jest.advanceTimersByTime(FIVE_MINUTES);
+            await service.enqueue([2], new Set([2]), credentials);
+            await runQueueFor(500);
+            expect(recalled()).toEqual(['Film', 'News']);
+            await service.enqueue([], new Set([1]), credentials);
+            await runQueueFor(500);
+            expect(asked().slice(-2)).toEqual([2, 201]);
         });
 
         it('is said before this PC’s guide, until the provider answers', async () => {
@@ -841,7 +927,6 @@ describe('EpgQueueService', () => {
         );
 
         expect(priv().xmltvPreviewByStreamId.has(100)).toBe(false);
-        expect(priv().epgChannelByStreamId.has(100)).toBe(false);
     });
 
     it('prunes XMLTV preview when its cache entry has expired (TTL-aware)', async () => {
@@ -869,7 +954,6 @@ describe('EpgQueueService', () => {
         await service.enqueue([], new Set([]), credentials);
 
         expect(priv().xmltvPreviewByStreamId.has(100)).toBe(false);
-        expect(priv().epgChannelByStreamId.has(100)).toBe(false);
     });
 
     it('does not re-emit on empty→empty transitions', async () => {
@@ -887,15 +971,18 @@ describe('EpgQueueService', () => {
     });
 });
 
+/** An hour, half of it gone. */
 function makeEpgItem(channelId: string, title: string): EpgItem {
+    const start = new Date(Date.now() - 30 * 60_000).toISOString();
+    const stop = new Date(Date.now() + 30 * 60_000).toISOString();
     return {
         id: `${channelId}|x`,
         epg_id: '',
         title,
         lang: '',
-        start: '2026-05-07T08:00:00Z',
-        end: '2026-05-07T09:00:00Z',
-        stop: '2026-05-07T09:00:00Z',
+        start,
+        end: stop,
+        stop,
         description: '',
         channel_id: channelId,
         start_timestamp: '0',

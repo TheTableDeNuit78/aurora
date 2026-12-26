@@ -1,5 +1,6 @@
 @use '../../styles/content-grid' as grid;
 @use '../grid-list/grid-card-language' as language;
+@use '../../../../../../../ui/styles/hover-at-rest' as at-rest;
 
 .content-card {
     @include grid.content-card;
@@ -60,7 +61,16 @@
     }
 }
 
-.content-card:hover .cover-title-overlay,
+.content-card#{at-rest.hover('.content-card')} .cover-title-overlay,
 .content-card__activation:focus-visible .cover-title-overlay {
     opacity: 1;
+}
+
+// The list on the move under the mouse: the card answers at once
+// (`scrolling-boxes.ts`).
+:host-context(.is-scrolling) {
+    .content-card,
+    .content-card .thumbnail-wrapper .cover-title-overlay {
+        transition: none;
+    }
 }

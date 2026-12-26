@@ -75,7 +75,7 @@ function start(first: DownloadItem[]) {
             [key, ...Object.values(params ?? {})].join('|'),
     };
     /** In front of him, Windows is told nothing. */
-    const pc = { inFront: false };
+    const pc = { inFront: false, gameOver: Promise.resolve(false) };
     const shown: DownloadNotice[] = [];
     let clicked: ((action: number | null) => void) | undefined;
     const stop = jest.fn();
@@ -91,6 +91,7 @@ function start(first: DownloadItem[]) {
             if (!pc.inFront) shown.push(notice);
             return !pc.inFront;
         },
+        whenGameOver: () => pc.gameOver,
         onDownloadNoticeClicked: (callback) => {
             clicked = callback;
             return stop;
@@ -409,6 +410,23 @@ describe('startDownloadNotices', () => {
         );
 
         expect(page.said()).toEqual([`${NOTICE}.FILM / Film 1`]);
+    });
+
+    // Idea 148, « Pendant un jeu, Aurora se fait oublier ».
+    it('says nothing over a game, then all of it once, at its end', async () => {
+        const page = start([row(1, 'downloading')]);
+        await page.ready;
+        let over: (waited: boolean) => void = () => undefined;
+        page.pc.gameOver = new Promise((resolve) => (over = resolve));
+
+        await page.list(row(1, 'completed'));
+        await page.list(row(1, 'completed'), row(2, 'downloading'));
+        await page.list(row(1, 'completed'), row(2, 'completed'));
+        expect(page.shown).toEqual([]);
+
+        over(true);
+        await page.pass(0);
+        expect(page.said()).toEqual([`${NOTICE}.MANY|2 / Film 1, Film 2`]);
     });
 
     it('stops with the app, and does nothing without the PC', async () => {

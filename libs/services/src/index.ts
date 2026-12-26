@@ -9,7 +9,7 @@ export * from './lib/lazy-snack-bar/lazy-snack-bar';
 export * from './lib/database-electron.service';
 export * from './lib/downloads.models';
 export * from './lib/downloads.service';
-export type { SettledDownload } from './lib/settled-downloads';
+export * from './lib/settled-downloads';
 export * from './lib/download-speed-test.service';
 export * from './lib/download-file-deletion.service';
 export * from './lib/download-queue-order.service';
@@ -19,6 +19,8 @@ export * from './lib/playback-position-runtime-bridge.service';
 export * from './lib/playback-position.service';
 export * from './lib/tv-bar-gate';
 export * from './lib/tv-cast.service';
+export * from './lib/pc-playing-film.service';
+export * from './lib/phone-film.service';
 // C329 a: the phone's sound, through the PC's relay.
 export * from './lib/hosted-audio-relay-bridge';
 export * from './lib/playlist-delete-cleanup.token';

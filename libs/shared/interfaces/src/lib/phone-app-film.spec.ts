@@ -3,6 +3,7 @@ import {
     createPhoneAppFilmTeller,
     forgetUnplayedPhoneAppFilm,
     FULL_PLAYER_STATE_KEY,
+    letGoFilm,
     PhoneAppFilmTeller,
 } from './phone-app-film';
 import type { PlaybackPositionData } from './playback-position.interface';
@@ -109,5 +110,28 @@ describe('createPhoneAppFilmTeller', () => {
         film.forget();
         forgetUnplayedPhoneAppFilm();
         expect(tell).not.toHaveBeenCalled();
+    });
+
+    it('lets the film go with its last second, on a PC too, then nothing more (idea 174)', () => {
+        delete page.AuroraPhone;
+        film.tell('a', at(100));
+        // The player's way out: its very second, then it forgets the film.
+        const gone = letGoFilm(() => {
+            film.tell('a', at(101), true);
+            film.forget();
+        });
+        expect(gone).toEqual({
+            playlistId: 'a',
+            position: at(101),
+            at: expect.any(Number),
+            url: '/xtreams/a/vod/1/42?q=x',
+            state: { navigationId: 3 },
+        });
+
+        // Written just before, it says nothing on its way out: the last told.
+        film.tell('a', at(200));
+        expect(letGoFilm(() => film.forget())?.position).toEqual(at(200));
+        // A channel tells nothing.
+        expect(letGoFilm(() => undefined)).toBeNull();
     });
 });

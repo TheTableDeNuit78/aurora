@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { newServerPage } from './server-storage-pwa.helpers';
 
 /**
@@ -14,6 +14,9 @@ export const AURORA_STORAGE_BACKEND_URL = `http://localhost:${
 }`;
 
 /** A fresh « device » whose runtime config points at Aurora's backend. */
-export function newAuroraServerPage(browser: Browser): Promise<Page> {
-    return newServerPage(browser, AURORA_STORAGE_BACKEND_URL);
+export function newAuroraServerPage(
+    browser: Browser,
+    screen?: BrowserContextOptions
+): Promise<Page> {
+    return newServerPage(browser, AURORA_STORAGE_BACKEND_URL, screen);
 }

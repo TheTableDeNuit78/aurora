@@ -44,6 +44,8 @@
                 [style.height.px]="middle.px"
             ></div>
         }
+        @let versionHint =
+            channelVersion() ? ('CHANNELS.CHOOSE_VERSION' | translate) : '';
         @for (
             cell of gridWindow.rendered();
             track gridWindow.trackKey($index, cell);
@@ -155,7 +157,7 @@
                             } @else {
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
-                                    [innerHTML]="placeholderIcon()"
+                                    [libAuroraIcon]="getPlaceholderIcon()"
                                 ></span>
                             }
                             @if (starting) {
@@ -192,6 +194,28 @@
                                     data-test-id="channel-row-4k"
                                     aria-hidden="true"
                                     >4K</span
+                                >
+                            }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
                                 >
                             }
                             @if (seen) {
@@ -261,10 +285,10 @@
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [innerHTML]="
+                                    [libAuroraIcon]="
                                         channelIsFavorite
-                                            ? starIcon
-                                            : starBorderIcon
+                                            ? 'star'
+                                            : 'star_border'
                                     "
                                 ></span>
                             </span>
@@ -379,6 +403,28 @@
                                     >4K</span
                                 >
                             }
+                            <!-- Idea 44: its version, and the menu of the others.
+                                 A click target never focusable, as the star. -->
+                            @if (tile.version !== null) {
+                                &ngsp;<span
+                                    role="button"
+                                    class="channel-version"
+                                    data-test-id="channel-version"
+                                    aria-haspopup="menu"
+                                    [attr.aria-label]="
+                                        versionHint +
+                                        (tile.version
+                                            ? ' · ' + tile.version
+                                            : '')
+                                    "
+                                    [attr.title]="versionHint"
+                                    (click)="onVersionClick($event, item)"
+                                    (dblclick)="$event.stopPropagation()"
+                                    (keydown.enter)="$event.stopPropagation()"
+                                    (keydown.space)="$event.stopPropagation()"
+                                    >{{ tile.version }}</span
+                                >
+                            }
                             @if (unavailable) {
                                 <!-- The « ⚠ » of a favourite channel gone
                                      from the catalogue: not in the logo, so it
@@ -484,8 +530,8 @@
                             <span
                                 class="mat-icon notranslate mat-icon-no-color"
                                 aria-hidden="true"
-                                [innerHTML]="
-                                    tileIsFavorite ? starIcon : starBorderIcon
+                                [libAuroraIcon]="
+                                    tileIsFavorite ? 'star' : 'star_border'
                                 "
                             ></span>
                         </span>
@@ -517,7 +563,7 @@
                             } @else {
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
-                                    [innerHTML]="placeholderIcon()"
+                                    [libAuroraIcon]="getPlaceholderIcon()"
                                 ></span>
                             }
                         </span>
@@ -577,10 +623,8 @@
                                 <span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [innerHTML]="
-                                        rowIsFavorite
-                                            ? starIcon
-                                            : starBorderIcon
+                                    [libAuroraIcon]="
+                                        rowIsFavorite ? 'star' : 'star_border'
                                     "
                                 ></span>
                             </span>
@@ -764,7 +808,7 @@
                                 ><span
                                     class="mat-icon notranslate mat-icon-no-color"
                                     aria-hidden="true"
-                                    [innerHTML]="chevronIcon"
+                                    libAuroraIcon="chevron_right"
                                 ></span></span
                         ></span>
                         <!-- The star, bottom left of the poster (C68 A): on the
@@ -801,13 +845,52 @@
                                     <span
                                         class="mat-icon notranslate mat-icon-no-color"
                                         aria-hidden="true"
-                                        [innerHTML]="
+                                        [libAuroraIcon]="
                                             cardIsFavorite
-                                                ? starIcon
-                                                : starBorderIcon
+                                                ? 'star'
+                                                : 'star_border'
                                         "
-                                    ></span> </span
-                            ></span>
+                                    ></span>
+                                </span>
+                                @if (listedIds(); as listed) {
+                                    <!-- Idea 122: its bookmark, beside the
+                                         star and drawn as it is. -->
+                                    @let cardIsListed =
+                                        listed.has(cardFavoriteId);
+                                    @let listHint =
+                                        (cardIsListed
+                                            ? 'TITLE_LISTS.LISTED'
+                                            : 'TITLE_LISTS.ADD'
+                                        ) | translate;
+                                    <span
+                                        role="button"
+                                        class="grid-card-fav grid-card-list"
+                                        [class.is-on]="cardIsListed"
+                                        data-test-id="grid-card-list"
+                                        [attr.aria-pressed]="cardIsListed"
+                                        [attr.aria-label]="listHint"
+                                        [attr.title]="listHint"
+                                        (click)="onListClick($event, item)"
+                                        (dblclick)="$event.stopPropagation()"
+                                        (keydown.enter)="
+                                            $event.stopPropagation()
+                                        "
+                                        (keydown.space)="
+                                            $event.stopPropagation()
+                                        "
+                                    >
+                                        <span
+                                            class="mat-icon notranslate mat-icon-no-color"
+                                            aria-hidden="true"
+                                            [libAuroraIcon]="
+                                                cardIsListed
+                                                    ? 'bookmark'
+                                                    : 'bookmark_border'
+                                            "
+                                        ></span>
+                                    </span>
+                                }
+                            </span>
                         }
                         @if (i.watchState === 'watched') {
                             <!-- The old `.cardSeen`'s hint (films.md:477); a
@@ -876,7 +959,7 @@
                             <span
                                 class="mat-icon notranslate mat-icon-no-color"
                                 aria-hidden="true"
-                                [innerHTML]="starIcon"
+                                libAuroraIcon="star"
                             ></span
                             >{{ rating }}
                         </div>

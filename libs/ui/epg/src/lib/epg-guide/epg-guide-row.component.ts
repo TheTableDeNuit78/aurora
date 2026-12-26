@@ -1,12 +1,15 @@
 import { DatePipe } from '@angular/common';
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
+    ElementRef,
     input,
+    linkedSignal,
     output,
-    signal,
     Signal,
+    viewChildren,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -21,12 +24,30 @@ import {
     EPG_GUIDE_ZOOM_DEFAULT,
     EpgGuideDayAxis,
     EpgGuideDensity,
+    guideBlocksCutLeft,
     guideBlocksCutRight,
     guideBlocksNear,
+    type GuideHeldWords,
     guideTrackWidthPx,
+    guideWordsHeld,
 } from './epg-guide-layout.util';
 import type { EpgGuideRowStatus } from './epg-guide-rows';
 import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+
+const sameKeys = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((key, i) => key === b[i]);
+
+/** An opening guide says where it will be, then where it is: a hair apart. */
+const nearPx = (a = NaN, b = NaN) => Object.is(a, b) || Math.abs(a - b) <= 0.5;
+const sameWords = (
+    a: ReadonlyMap<string, GuideHeldWords>,
+    b: ReadonlyMap<string, GuideHeldWords>
+) =>
+    a.size === b.size &&
+    [...a].every(([key, { start, end }]) => {
+        const other = b.get(key);
+        return nearPx(start, other?.start) && nearPx(end, other?.end);
+    });
 
 /**
  * One channel row: the sticky channel cell and the lane with positioned
@@ -68,12 +89,21 @@ export class EpgGuideRowComponent {
     readonly focusedBlock = input<number | null>(null);
     /**
      * Where the visible lane ends. The signal itself, not its value: a scroll
-     * changes it on every frame, and a row only redraws when another of its
-     * programmes crosses the edge (`rightCut`).
+     * changes it on every frame, and a row only marks its programmes again
+     * when another one crosses the edge (`rightCut`).
      */
     readonly visibleEnd = input<Signal<number>>();
-    /** Where it starts, the signal too: the row draws what is near (`drawn`). */
+    /**
+     * Where it starts, the signal too: the row draws what is near (`drawn`) and
+     * marks what began before it (`leftCut`).
+     */
     readonly visibleStart = input<Signal<number>>();
+    /** Where it started when it last rested, the signal too (`held`). */
+    readonly restStart = input<Signal<number>>();
+    /** And where it ended then (`held`). */
+    readonly restEnd = input<Signal<number>>();
+    /** Whether the guide is on the page (`EpgGuideKeptDirective`), a signal too. */
+    readonly shown = input<Signal<boolean>>();
     /**
      * True when this row owns the grid's single `tabindex="0"` — the shell
      * hands it to the focused row, else the playing one, else the first, so
@@ -97,9 +127,15 @@ export class EpgGuideRowComponent {
     /**
      * The address whose picture did not load. Kept by address, not as a
      * flag: a row given another channel shows its logo again, with nothing
-     * to reset.
+     * to reset. A guide opened again asks for it once more, as a new one.
      */
-    private readonly failedLogo = signal<string | null>(null);
+    private readonly failedLogo = linkedSignal<
+        boolean | undefined,
+        string | null
+    >({
+        source: () => this.shown()?.(),
+        computation: () => null,
+    });
     /** The channel's logo; none if it failed to load: then its letters. */
     readonly logoAddresses = computed(() => {
         const url = this.channel().logoUrl;
@@ -138,13 +174,34 @@ export class EpgGuideRowComponent {
     readonly trackWidthPx = computed(() =>
         guideTrackWidthPx(this.axis(), this.hourWidthPx())
     );
+    /** The programmes begun before the visible lane (« ‹ 20:00 – 20:45 »). */
+    readonly leftCut = computed(
+        () =>
+            guideBlocksCutLeft(
+                this.blocks(),
+                this.visibleStart()?.() ?? 0,
+                this.visibleEnd()?.() ?? 0
+            ),
+        { equal: sameKeys }
+    );
+    /**
+     * Their words, beside the channel column while the lane rests; in compact
+     * rows, those of the programmes across its end too, before that end.
+     */
+    readonly held = computed(
+        () =>
+            guideWordsHeld(
+                this.blocks(),
+                this.restStart()?.() ?? 0,
+                this.restEnd()?.() ?? 0,
+                this.density()
+            ),
+        { equal: sameWords }
+    );
     /** The programmes that go on past the visible lane (« 22:40 – 23:05 › »). */
     readonly rightCut = computed(
         () => guideBlocksCutRight(this.blocks(), this.visibleEnd()?.() ?? 0),
-        {
-            equal: (a, b) =>
-                a.length === b.length && a.every((key, i) => key === b[i]),
-        }
+        { equal: sameKeys }
     );
     /**
      * The hatched band of Idée 2 (`guide-tv.html`, `.vide`): from the end of
@@ -190,6 +247,26 @@ export class EpgGuideRowComponent {
     readonly channelTabIndex = computed(() =>
         this.roving() && this.focusedBlock() === null ? 0 : -1
     );
+
+    /** The cards of `drawn`, in its order. */
+    private readonly cards = viewChildren<ElementRef<HTMLElement>>('card');
+
+    constructor() {
+        // On the cards, not in the template: there, each programme crossing an
+        // edge had its whole row checked again, all along a scroll sideways.
+        afterRenderEffect({
+            write: () => {
+                const drawn = this.drawn();
+                const left = this.leftCut();
+                const right = this.rightCut();
+                this.cards().forEach(({ nativeElement: { classList } }, i) => {
+                    const key = drawn[i]?.item.key ?? '';
+                    classList.toggle('is-cut-left', left.includes(key));
+                    classList.toggle('is-cut-right', right.includes(key));
+                });
+            },
+        });
+    }
 
     blockTabIndex(index: number): number {
         return this.roving() && this.focusedBlock() === index ? 0 : -1;

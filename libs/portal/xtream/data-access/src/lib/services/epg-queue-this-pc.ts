@@ -15,6 +15,12 @@ export interface EpgQueueEntry {
     epgChannelId?: string | null;
     /** Owning playlist — required to resolve manual EPG mappings. */
     playlistId?: string | null;
+    /**
+     * Idea 44: the version of the channel whose guide this one shows, having
+     * none of its own; the provider is asked for that stream's instead. A
+     * guide tied by hand to the channel itself goes first.
+     */
+    guideStreamId?: number | null;
 }
 
 const logger = createLogger('EpgQueueService');
@@ -48,6 +54,27 @@ export function programmeOf(
     programmes: ReadonlyMap<string, EpgItem>
 ): EpgItem | undefined {
     return programmes.get(epgChannelId?.trim() ?? '');
+}
+
+/**
+ * Whose turn comes first at the provider: the rows showing nothing, those
+ * with a guide to their name ahead — for the others it has most often
+ * nothing to say —, then the rows that show this PC's programme, which most
+ * answers only confirm.
+ */
+export function askedFirst(
+    ids: Iterable<number>,
+    entries: ReadonlyArray<EpgQueueEntry>,
+    showing: ReadonlySet<number>
+): number[] {
+    const named = new Set(
+        entries
+            .filter(({ epgChannelId }) => epgChannelId?.trim())
+            .map(({ streamId }) => streamId)
+    );
+    const turn = (id: number): number =>
+        showing.has(id) ? 2 : named.has(id) ? 0 : 1;
+    return [...ids].sort((a, b) => turn(a) - turn(b));
 }
 
 /**
@@ -96,6 +123,7 @@ export async function resolveManualMappings(
                     `Mapped stream ${entry.streamId}: ${entry.epgChannelId ?? '(none)'} → ${mapped}`
                 );
                 entry.epgChannelId = mapped;
+                entry.guideStreamId = null;
             }
         }
     } catch {

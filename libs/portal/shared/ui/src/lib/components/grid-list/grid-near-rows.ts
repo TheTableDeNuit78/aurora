@@ -1,5 +1,9 @@
 import { gridTopLine } from './grid-top-title';
-import { countColumns, GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
+import {
+    countColumns,
+    GRID_WINDOW_KILL_SWITCH_KEY,
+    gridCards,
+} from './grid-window';
 
 /**
  * 5-FICHE-QUITTEE-LISTE-REVIENT-F3 (Hugo, 22 Dec 2026: every answer of the
@@ -143,6 +147,41 @@ export class GridRowHeights {
         return true;
     }
 
+    /**
+     * The `tracks` read for the rows `drawn`, spacers included. True when one
+     * of them is news; null when they are not those rows.
+     */
+    learnRows(
+        { look, columns }: GridRowsLayout,
+        tracks: readonly number[],
+        drawn: { items: readonly object[]; window: GridRowsWindow }
+    ): boolean | null {
+        const { items } = drawn;
+        const { parts, spacers } = drawn.window;
+        const rows = parts.reduce(
+            (sum, { start, end }) => sum + Math.ceil((end - start) / columns),
+            spacers.filter((px) => px > 0).length
+        );
+        if (tracks.length !== rows) return null;
+        let news = false;
+        let row = 0;
+        for (const [part, { start, end }] of parts.entries()) {
+            if (spacers[part] > 0) row++;
+            for (let at = start; at < end; at += columns) {
+                const height = tracks[row++];
+                // Other columns: the cards there are no whole rows.
+                const isRow =
+                    start % columns === 0 &&
+                    Math.min(items.length, at + columns) <= end;
+                const told = isRow
+                    ? this.learn(look, gridRowName(items, at, columns), height)
+                    : this.guess(look, height);
+                news ||= told;
+            }
+        }
+        return news;
+    }
+
     of(look: string, row: string): number {
         return (
             this.heights.get(`${look}|${row}`) ?? this.tallest.get(look) ?? 0
@@ -179,6 +218,21 @@ export function gridRowAt(tops: readonly number[], y: number): number {
         else high = middle - 1;
     }
     return low;
+}
+
+/** The rows on screen, even in part: all of them without a height to fill. */
+export function screenGridRows(
+    tops: readonly number[],
+    y: number,
+    viewportHeight: number
+): NearRows {
+    const rows = Math.max(0, tops.length - 1);
+    if (!rows || !Number.isFinite(viewportHeight))
+        return { start: 0, end: rows };
+    return {
+        start: gridRowAt(tops, y),
+        end: gridRowAt(tops, y + viewportHeight) + 1,
+    };
 }
 
 /**
@@ -266,11 +320,6 @@ export function sameGridRows(a: GridRowsWindow, b: GridRowsWindow): boolean {
     );
 }
 
-export function gridCards(grid: HTMLElement | null): HTMLElement[] {
-    const cards = grid?.querySelectorAll<HTMLElement>(':scope > mat-card');
-    return Array.from(cards ?? []);
-}
-
 /** Top of the grid's first row within the scroll content. */
 export function gridOffsetIn(host: HTMLElement, grid: HTMLElement): number {
     const hostTop = host.getBoundingClientRect().top + host.clientTop;
@@ -287,7 +336,7 @@ export function readGridRows(
     grid: HTMLElement
 ): { layout: GridRowsLayout; tracks: readonly number[] } | null {
     const view = host.ownerDocument.defaultView;
-    const cards = grid.querySelectorAll<HTMLElement>(':scope > mat-card');
+    const cards = gridCards(grid);
     if (!view || !(cards[0]?.offsetHeight > 0)) return null;
     const style = view.getComputedStyle(grid);
     const rows = style.gridTemplateRows?.trim().split(/\s+/) ?? [];
@@ -311,6 +360,48 @@ export function readGridRows(
             ? rows.map((row) => Number.parseFloat(row))
             : [],
     };
+}
+
+/**
+ * 5-FILMS-RETOUR-GRILLE-DEJA-CONNUE-F3 (Hugo, 25 Dec 2026: what takes more
+ * than 80 ms, as short as it can be). A page made anew drew one card and had
+ * the browser lay the whole page out for it, only to learn its columns, then
+ * lay it out again with the rows: 7 to 18 ms of every way back to Films. The
+ * layout the last page had is taken instead, and read again once the rows are
+ * drawn: a wrong one costs one more draw, as a window made wider does.
+ */
+export class LastGridLayout {
+    private last: {
+        readonly drawnFor: string;
+        readonly layout: GridRowsLayout;
+    } | null = null;
+
+    keep(host: HTMLElement, layout: GridRowsLayout): void {
+        this.last = { drawnFor: this.of(host), layout };
+    }
+
+    /** Null in another window size, cover size or look than the last one. */
+    take(host: HTMLElement): GridRowsLayout | null {
+        return this.last?.drawnFor === this.of(host) ? this.last.layout : null;
+    }
+
+    /**
+     * What the columns come from, read without laying the page out. A grid
+     * drawn ahead of the click (`grid-rehearsal.ts`) is no page: its box has
+     * its own width.
+     */
+    private of(host: HTMLElement): string {
+        const { ownerDocument, classList } = host;
+        const view = ownerDocument.defaultView;
+        return [
+            view?.outerWidth,
+            view?.outerHeight,
+            view?.devicePixelRatio,
+            ownerDocument.documentElement.dataset['coverSize'],
+            !!host.closest('[data-rehearsal]'),
+            ...LOOK_CLASSES.filter((name) => classList.contains(name)),
+        ].join('|');
+    }
 }
 
 export function sameGridRowsLayout(

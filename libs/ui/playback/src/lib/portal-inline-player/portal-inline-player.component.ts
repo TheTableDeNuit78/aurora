@@ -64,6 +64,7 @@ import {
 } from './portal-inline-player-aspect';
 import { inlinePlayerHeading } from './inline-player-heading';
 import { inlinePauseDetails } from './inline-player-pause';
+import { tellPcFilm } from './inline-player-pc-film';
 import { UpNextRailComponent } from './up-next-rail.component';
 import type { UpNextRailItem } from './up-next-rail.util';
 import { IdleControlsVisibility } from './idle-controls-visibility';
@@ -423,13 +424,12 @@ export class PortalInlinePlayerComponent {
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
-            if (element) {
-                onCleanup(
-                    observeVideoAspect(element, (aspect) =>
-                        this.videoAspect.set(aspect)
-                    )
-                );
-            }
+            if (!element) return;
+            onCleanup(
+                observeVideoAspect(element, (aspect) =>
+                    this.videoAspect.set(aspect)
+                )
+            );
         });
         effect((onCleanup) => {
             const element = this.stageViewport()?.nativeElement;
@@ -457,6 +457,8 @@ export class PortalInlinePlayerComponent {
                 this.miniLink.holdBack(locked ? () => this.lock.touch() : null)
             );
         });
+        // Idea 174: on the PC, what plays is its phone's to go on with.
+        tellPcFilm(this.playback, this.heading);
         inject(DestroyRef).onDestroy(() => {
             this.headerControls.dispose();
             this.phone.dispose();

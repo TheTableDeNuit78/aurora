@@ -11,7 +11,10 @@ import {
     lookupCatalogTitle,
 } from './tmdb-similar.util';
 
-type HiddenTitleIndexes = Readonly<Record<HiddenTitleType, CatalogTitleIndex>>;
+/** TMDB proposes no channel of Direct. */
+type ProposedType = Exclude<HiddenTitleType, 'live'>;
+
+type HiddenTitleIndexes = Readonly<Record<ProposedType, CatalogTitleIndex>>;
 
 const NONE: readonly never[] = [];
 
@@ -21,7 +24,7 @@ const indexes = new WeakMap<readonly HiddenTitle[], HiddenTitleIndexes>();
 function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
     let kept = indexes.get(titles);
     if (!kept) {
-        const indexOf = (type: HiddenTitleType) =>
+        const indexOf = (type: ProposedType) =>
             buildCatalogTitleIndex(
                 titles
                     .filter((title) => title.type === type)
@@ -49,7 +52,7 @@ function indexesOf(titles: readonly HiddenTitle[]): HiddenTitleIndexes {
  * and its namesake of 1984 stays. Call from an injection context.
  */
 export function injectShownRecommendations<T extends TmdbRecommendation>(
-    type: HiddenTitleType,
+    type: ProposedType,
     recommendations: () => readonly T[] | null | undefined
 ): Signal<readonly T[]> {
     const hidden = inject(XtreamHiddenTitlesService);

@@ -11,7 +11,12 @@ import {
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { buildXtreamNavigationTarget } from '@iptvnator/portal/shared/util';
-import { isHevcName, XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import {
+    isChannelHidden,
+    isHevcName,
+    XtreamHiddenTitlesService,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access';
 import {
     EpgPreferencesService,
     injectTranslationTick,
@@ -72,9 +77,9 @@ class OnTvLastFound {
  * The channel a programme opens on: the account's first, but not in HEVC when
  * another shows it too — not every player decodes that one.
  */
-function channelToOpen({
-    channels,
-}: ProgrammeSearchHit): ProgrammeSearchChannel {
+function channelToOpen(
+    channels: readonly ProgrammeSearchChannel[]
+): ProgrammeSearchChannel | undefined {
     return channels.find(({ title }) => !isHevcName(title)) ?? channels[0];
 }
 
@@ -102,6 +107,12 @@ export function injectSearchOnTv(
     const languageTick = injectTranslationTick();
     const answer = signal<Found | null>(null);
     const languageChanges = signal(0);
+    const hiddenChannels = inject(XtreamHiddenTitlesService).channels;
+    /** Those he hid by hand too, where the page leaves out what he hid. */
+    const channelsOf = ({ channels }: ProgrammeSearchHit) =>
+        page.excludeHidden()
+            ? channels.filter((row) => !isChannelHidden(row, hiddenChannels()))
+            : channels;
     onContentLanguageChange(() => languageChanges.update((n) => n + 1));
 
     const offsetMinutes = () =>
@@ -127,12 +138,27 @@ export function injectSearchOnTv(
             : null;
     });
 
+    /**
+     * 5-RECHERCHE-TELE-ATTENTE-APRES-LES-TITRES-F6: when what is searched last
+     * changed, a letter most often. The pause runs from there, while the
+     * titles are read; counted from their answer, it came after their time.
+     */
+    const changedAt = computed(() => {
+        languageChanges();
+        page.term();
+        page.playlistId();
+        page.live();
+        page.excludeHidden();
+        return performance.now();
+    });
+
     // Back from the channel: the page opens on titles found before, and the
     // guide is read at once. Never a term being typed: read at its third
     // letter, the guide was read twice.
     let foundBefore: string | null | undefined;
     effect((onCleanup) => {
-        languageChanges();
+        // Read before anything is left out: at the letter, not at the answer.
+        const since = changedAt();
         const term = page.term();
         if (foundBefore === undefined) foundBefore = page.answeredTerm();
         const playlistId = page.playlistId();
@@ -142,7 +168,9 @@ export function injectSearchOnTv(
         if (page.answeredTerm() !== term) return;
         if (!injector.get(EpgPreferencesService).enabled()) return;
         let current = true;
-        const pause = term === foundBefore ? 0 : SEARCH_PAUSE_MS;
+        const waited = Math.round(performance.now() - since);
+        const pause =
+            term === foundBefore ? 0 : Math.max(0, SEARCH_PAUSE_MS - waited);
         const timer = setTimeout(async () => {
             foundBefore = null;
             try {
@@ -248,7 +276,8 @@ export function injectSearchOnTv(
             // A letter more is typed: what still holds it stays meanwhile.
             if (stopMs <= Date.now() || !titleMatchesTerm(hit.title, term))
                 continue;
-            const channel = channelToOpen(hit);
+            const channel = channelToOpen(channelsOf(hit));
+            if (!channel) continue;
             const startMs = epgDisplayTimeMs(Date.parse(hit.start), offset);
             rows.push({
                 id: `${channel.xtreamId}@${hit.start}`,
