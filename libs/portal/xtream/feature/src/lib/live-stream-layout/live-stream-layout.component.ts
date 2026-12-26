@@ -1,8 +1,9 @@
 import {
     activateXtreamArchiveAction,
-    getProgramTimestampSeconds,
     supportsXtreamArchive,
     xtreamArchiveDays,
+    type XtreamReplayAhead,
+    xtreamReplayStart,
 } from './xtream-live-archive-actions';
 import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
 import { NgTemplateOutlet } from '@angular/common';
@@ -86,6 +87,7 @@ import {
     EpgArchiveCopyService,
     EpgListViewComponent,
     EpgProgramActivationEvent,
+    type EpgProgramPress,
     EpgTimelineComponent,
     getTodayEpgDateKey,
 } from '@iptvnator/ui/epg';
@@ -302,6 +304,7 @@ export class LiveStreamLayoutComponent
     readonly categories = this.xtreamStore.getCategoriesBySelectedType;
     readonly categoryItemCounts = this.xtreamStore.getCategoryItemCounts;
     readonly epgItems = this.xtreamStore.epgItems;
+    readonly currentEpgItem = this.xtreamStore.currentEpgItem;
     readonly isSelectedTypeContentLoading = injectHeldAside(() =>
         this.xtreamStore.selectedTypeContentLoading()
     );
@@ -447,21 +450,9 @@ export class LiveStreamLayoutComponent
     private readonly livePageLead = viewChild('livePageLead', {
         read: ElementRef<HTMLElement>,
     });
-    /**
-     * The programme on air at the page's clock: the store's own
-     * `currentEpgItem` keeps the one that has ended until the guide is read
-     * again, and the panel's header went on naming it
-     * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
-     */
-    private readonly programmeOnAir = computed(() =>
-        findCurrentEpgItem(
-            this.epgItems(),
-            epgProviderClockMs(this.currentTimeMs(), this.epgOffsetMinutes())
-        )
-    );
     readonly liveEpgPanelSummary = computed(() =>
         this.toLiveEpgPanelSummary(
-            this.activeCatchupProgram() ?? this.programmeOnAir()
+            this.activeCatchupProgram() ?? this.currentEpgItem()
         )
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>
@@ -597,6 +588,8 @@ export class LiveStreamLayoutComponent
     private readonly tuneRequests = inject(XtreamTuneRequests);
     private readonly channelRecall = inject(XtreamLiveChannelRecall);
     private readonly startOver = inject(XtreamLiveStartOver);
+    /** What the buttons of a past programme tell as they go down. */
+    private readonly replayAhead: XtreamReplayAhead;
     private readonly accountFull = inject(AccountFullCheckService);
     private readonly streamFailover = inject(XtreamStreamFailoverService);
     private readonly inlinePlayer =
@@ -762,6 +755,7 @@ export class LiveStreamLayoutComponent
                 !this.livePanels.isCategoriesRailFolded() &&
                 (this.phone() || !this.isSidebarCollapsed())
         ),
+        tiles: this.liveTilesShown,
         lead: this.livePageLead,
     });
 
@@ -773,8 +767,9 @@ export class LiveStreamLayoutComponent
             startable: signal(true),
             channels: true,
         });
-        // The next channel's list, as the button goes down on it.
-        askListAhead({
+        // The next channel's list, as the button goes down on it; and a past
+        // programme's stream, from its own buttons.
+        this.replayAhead = askListAhead({
             playback: this.activePlayback,
             channel: this.activeLiveItemId,
             failed: (id) => this.liveStarts.failed(id),
@@ -814,6 +809,7 @@ export class LiveStreamLayoutComponent
             nowMs: () => this.currentTimeMs(),
             offsetMinutes: () => this.epgOffsetMinutes(),
             play: (program, channel) => void this.playCatchup(program, channel),
+            ahead: this.replayAhead,
             backToLive: () => this.returnToLivePlayback(),
         });
         // Back from Films by the mini: the store's selection is Direct's
@@ -850,6 +846,7 @@ export class LiveStreamLayoutComponent
             playArchive: (program, item, channels) => {
                 void this.playCatchup(program, item, channels);
             },
+            replayAhead: this.replayAhead,
         });
         effect(() =>
             this.guideSource.setPlayback(
@@ -1789,6 +1786,12 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
+    /** The button goes down on a card of the ribbon that its click replays. */
+    onProgramPressed({ event, program }: EpgProgramPress): void {
+        const item = this.selectedLiveItem();
+        if (item?.xtream_id) this.replayAhead(event, program, item);
+    }
+
     /** Direct's one sort (C64 A): the toolbar's list and the list's menu. */
     setLiveChannelSortMode(mode: PortalChannelSortMode): void {
         this.liveChannelSortMode.set(mode);
@@ -2042,16 +2045,13 @@ export class LiveStreamLayoutComponent
             return;
         }
 
-        const startTimestamp = getProgramTimestampSeconds(
-            program.start,
-            program.startTimestamp
+        const start = xtreamReplayStart(
+            this.xtreamUrlService,
+            playlist,
+            program,
+            item
         );
-        const stopTimestamp = getProgramTimestampSeconds(
-            program.stop,
-            program.stopTimestamp
-        );
-
-        if (!startTimestamp || !stopTimestamp) {
+        if (!start) {
             return;
         }
 
@@ -2062,20 +2062,7 @@ export class LiveStreamLayoutComponent
             displayedChannels ? 'replace' : 'on-channel-change'
         );
         // Nothing is asked of the provider here: the channel still plays.
-        const replay = await this.xtreamUrlService.startCatchup(
-            playlist.id,
-            {
-                allowedOutputFormats: playlist.allowedOutputFormats,
-                serverUrl: playlist.serverUrl,
-                username: playlist.username,
-                password: playlist.password,
-                userAgent: playlist.userAgent?.trim() || undefined,
-            },
-            item.xtream_id,
-            startTimestamp,
-            stopTimestamp,
-            playlist.serverTimezone
-        );
+        const replay = await start;
         if (!this.tuneRequests.isCurrent(request)) {
             return;
         }

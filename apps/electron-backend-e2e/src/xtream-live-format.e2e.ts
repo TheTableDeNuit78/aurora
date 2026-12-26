@@ -19,17 +19,15 @@ import {
     expectLiveFormatPlaying,
     liveChannels,
     observeLiveFormatMedia,
-    startDolbyPortal,
 } from './xtream-live-format.fixture';
 
 // One app for both choices of Settings → Playback, the hand-picked TS first:
 // after Auto, a channel already played from its TS could play it again
 // whatever the setting says.
-test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS; a Dolby channel is heard', async ({
+test('@electron @xtream live format, chosen TS then Auto: TS alone, then a failing segment to playable TS', async ({
     dataDir,
 }) => {
-    test.setTimeout(240_000);
-    const dolby = await startDolbyPortal();
+    test.setTimeout(180_000);
     const app = await launchElectronApp(dataDir, {
         args: ['--autoplay-policy=no-user-gesture-required'],
     });
@@ -84,30 +82,7 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
         expect(media.filter((r) => r.file === '10000.ts')).toEqual([
             { file: '10000.ts', status: 200 },
         ]);
-
-        // DEFAUT-CHAINE-SON-AC3-F7: this channel played without its sound.
-        // The app's ffmpeg reads it, the account's one place never taken
-        // twice.
-        await openSettings(page);
-        await closeDesktopMini(page);
-        await addLiveFormatPortal(page, {
-            title: 'Dolby live',
-            serverUrl: dolby.origin,
-        });
-        await liveChannels(page).first().click();
-        const video = await expectLiveFormatPlaying(page, 'html5');
-        const soundBytes = () =>
-            video.evaluate(
-                (
-                    v: HTMLVideoElement & {
-                        webkitAudioDecodedByteCount?: number;
-                    }
-                ) => v.webkitAudioDecodedByteCount ?? 0
-            );
-        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
-        expect(dolby.mostAtOnce()).toBe(1);
     } finally {
         await closeElectronApp(app);
-        dolby.close();
     }
 });

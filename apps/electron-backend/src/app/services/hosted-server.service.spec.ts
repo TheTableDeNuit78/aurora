@@ -99,11 +99,7 @@ const ready = { ready: true, instanceId: 'synthetic-instance' } as const;
 describe('desktop hosted server lifecycle', () => {
     let directory: string;
     const mainFrame = {};
-    const webContents = Object.assign(new EventEmitter(), {
-        mainFrame,
-        send: jest.fn(),
-        isCrashed: () => false,
-    });
+    const webContents = { mainFrame, send: jest.fn() };
     const event = { sender: webContents, senderFrame: mainFrame };
     const settings = new Map<string, unknown>();
 
@@ -1263,13 +1259,9 @@ describe('desktop hosted server lifecycle', () => {
                 await wait(100);
                 expect(lists()).toHaveLength(2);
 
-                // The page falls before it answers the whole pass…
-                executeJavaScript.mockReturnValueOnce(new Promise(() => null));
                 release();
                 await settle();
-                webContents.emit('render-process-gone');
-                await settle();
-                // …which goes to its end all the same: it takes the lists too.
+                // A whole pass takes the lists too.
                 expect(lists().length).toBeGreaterThan(2);
                 await control('stop');
                 const after = fetch.mock.calls.length;

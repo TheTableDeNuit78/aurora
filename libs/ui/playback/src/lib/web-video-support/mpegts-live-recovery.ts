@@ -183,17 +183,6 @@ export class MpegTsLiveRecovery {
         this.playedSinceRestart = true;
     }
 
-    /**
-     * DEFAUT-CHAINE-SANS-SON-COUPEE-FIGEE-F7: mpegts.js tells no media of a
-     * channel without a sound it knows, so nobody calls {@link markPlaying}:
-     * cut, it stayed frozen. The picture its engine played tells it. Not that
-     * of an engine already stopped: a try put off is not a stream that held.
-     */
-    private markSeen(): void {
-        if (!this.inCharge && this.options.secondsPlayed() > 0)
-            this.markPlaying();
-    }
-
     /** True when the error is taken in charge: no failure to show. */
     handleError(
         type: unknown,
@@ -201,7 +190,6 @@ export class MpegTsLiveRecovery {
         info: unknown,
         fail: () => void = () => undefined
     ): boolean {
-        this.markSeen();
         return this.handle(
             {
                 event: 'error',
@@ -219,7 +207,6 @@ export class MpegTsLiveRecovery {
      * stays frozen with no message.
      */
     handleEnd(fail: () => void = () => undefined): boolean {
-        this.markSeen();
         const restarts = this.handle({ event: 'end' }, fail);
         if (
             !restarts &&
@@ -239,7 +226,6 @@ export class MpegTsLiveRecovery {
     rest(close: () => void, fail: () => void): void {
         if (this.disposed || !this.options.isLive()) return;
         if (this.inCharge) return;
-        this.markSeen();
         const rests = this.options.pausedCut?.rests(this.place, {
             restart: () => this.options.restart(),
             tryLater: () => this.handle({ event: 'end' }, fail),

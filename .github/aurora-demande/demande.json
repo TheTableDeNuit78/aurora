@@ -1,36 +1,24 @@
 {
- "source": "80ecb45d68d527faf03516c8cd5530a22e860d71",
+ "source": "b62b1ee36335b311f839d89b5275ecc7a992feea",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "measure-gestes.test.cjs",
+  "check-speed-locks.test.mjs"
  ],
- "base": "16e9730c193b99615a4eeb4e337135b082ffc859",
+ "base": "f302efb747a752b9ec7f245f91e9deb41ca31a30",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/f5-mesure-trace.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "etapes-moyen.png",
-    "trace-moyen.png",
-    "profil-moyen.png",
-    "ecran-moyen.png",
-    "etapes-gros.png",
-    "trace-gros.png",
-    "profil-gros.png",
-    "ecran-gros.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "tools/aurora-speed/direct-guide-ceilings-f5.json",
+   "tools/aurora-speed/measure-direct-guide.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs"
+  ]
  }
 }

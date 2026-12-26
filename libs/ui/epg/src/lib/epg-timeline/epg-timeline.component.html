@@ -219,6 +219,7 @@
                         [selectedKey]="selectedKey()"
                         [activeProgram]="activeProgram()"
                         [currentLocale]="currentLocale()"
+                        (blockPress)="onBlockPress($event)"
                         (blockClick)="onBlockClick($event)"
                         (watchClick)="onWatch($event)"
                         (infoClick)="openDetails($event)"

@@ -329,14 +329,24 @@
                         </div>
                         <!-- The old toolbar, right of the column (T12 D4); the
                          column folded, it stays whole over the tiles. -->
-                        <app-live-showcase-toolbar
-                            class="live-showcase-toolbar"
-                            [count]="liveRootItemCount()"
-                            [sortMode]="liveChannelSortMode()"
-                            (sortModeChange)="setLiveChannelSortMode($event)"
-                            [view]="liveView.view()"
-                            (viewChange)="liveView.set($event)"
-                        />
+                        @if (liveShowcase.toolbar()) {
+                            <app-live-showcase-toolbar
+                                class="live-showcase-toolbar"
+                                [count]="liveRootItemCount()"
+                                [sortMode]="liveChannelSortMode()"
+                                (sortModeChange)="
+                                    setLiveChannelSortMode($event)
+                                "
+                                [view]="liveView.view()"
+                                (viewChange)="liveView.set($event)"
+                            />
+                        } @else {
+                            <!-- Under an account notice there is no toolbar:
+                             the field still heads the tiles (C70 A). -->
+                            <app-live-list-search
+                                class="live-root-list-search"
+                            />
+                        }
                     </ng-template>
                     <!-- On a phone held upright the head scrolls with the
                      channels, inside the grid (`direct.html`; Hugo, 8 Dec
@@ -494,6 +504,7 @@
                 [collapsed]="isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+                (programPressed)="onProgramPressed($event)"
                 (programActivated)="onProgramActivated($event)"
                 (returnToLive)="returnToLivePlayback()"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"

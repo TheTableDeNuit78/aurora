@@ -1,0 +1,328 @@
+diff --git a/tools/aurora-speed/direct-guide-ceilings-f5.json b/tools/aurora-speed/direct-guide-ceilings-f5.json
+index 5d0d0755a..742debd95 100644
+--- a/tools/aurora-speed/direct-guide-ceilings-f5.json
++++ b/tools/aurora-speed/direct-guide-ceilings-f5.json
+@@ -147,20 +147,21 @@
+             "ecran": "guide-ouvrir",
+             "tour": 1,
+             "mesure": "contenu",
++            "coutMax": 20,
+             "reduitMax": 98,
+             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 69 (60–77), sans animations 84 (75–85)",
+-            "raison": "une 1re fois n'a qu'un temps par passage : l'écart des animations y va de −39 à +24 ms d'une série à l'autre, il tomberait sans que l'app ait changé ; la limite avec animations du 25 déc. 2026 (119) la garde à sa place (relu par la 7, 26 déc. 2026)",
+-            "normalMax": 119
++            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, l’ouvrir, la 1re fois, les chaînes que ton PC connaît",
++            "nom": "Guide TV, l’ouvrir, la 1re fois, tout affiché",
+             "ligne": 84,
+             "ecran": "guide-ouvrir",
+             "tour": 1,
+-            "mesure": "duPC",
+-            "reduitMax": 132,
+-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 77 (75–85), sans animations 112 (75–124)",
+-            "raison": "« tout affiché » (307 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "mesure": "complet",
++            "coutMax": 20,
++            "reduitMax": 307,
++            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 224 (208–235), sans animations 263 (258–273)",
++            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+         },
+         {
+             "nom": "Guide TV, l’ouvrir",
+@@ -174,14 +175,14 @@
+             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, l’ouvrir, les chaînes que ton PC connaît",
++            "nom": "Guide TV, l’ouvrir, tout affiché",
+             "ligne": 84,
+             "ecran": "guide-ouvrir",
+             "tour": 2,
+-            "mesure": "duPC",
++            "mesure": "complet",
+             "reduitMax": 65,
+-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 64 (55–72), sans animations 45 (40–62)",
+-            "raison": "« tout affiché » (65 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 64 (55–72), sans animations 45 (40–63)",
++            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
+         },
+         {
+             "nom": "Guide TV, passer au jour suivant",
+@@ -239,14 +240,14 @@
+             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, taper une lettre dans la recherche, les chaînes que ton PC connaît",
++            "nom": "Guide TV, taper une lettre dans la recherche, tout affiché",
+             "ligne": 87,
+             "ecran": "guide-lettre",
+             "tour": 2,
+-            "mesure": "duPC",
++            "mesure": "complet",
+             "reduitMax": 34,
+             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 11 (10–13), sans animations 14 (8–20)",
+-            "raison": "« tout affiché » (34 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
+         },
+         {
+             "nom": "Guide TV, chercher une émission, la 1re fois",
+@@ -293,14 +294,14 @@
+             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, vider la recherche, les chaînes que ton PC connaît",
++            "nom": "Guide TV, vider la recherche, tout affiché",
+             "ligne": 87,
+             "ecran": "guide-chercher-vider",
+             "tour": 2,
+-            "mesure": "duPC",
++            "mesure": "complet",
+             "reduitMax": 30,
+             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 13 (11–13), sans animations 10 (10–11)",
+-            "raison": "« tout affiché » (30 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
+         },
+         {
+             "nom": "Guide TV, chercher un autre mot",
+@@ -413,14 +414,14 @@
+             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, le rouvrir aussitôt, les chaînes que ton PC connaît",
++            "nom": "Guide TV, le rouvrir aussitôt, tout affiché",
+             "ligne": 84,
+             "ecran": "guide-rouvrir",
+             "tour": 2,
+-            "mesure": "duPC",
++            "mesure": "complet",
+             "reduitMax": 35,
+             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 31 (21–34), sans animations 19 (13–20)",
+-            "raison": "« tout affiché » (35 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
+         },
+         {
+             "nom": "Guide TV, le refermer",
+@@ -476,14 +477,14 @@
+             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, choisir les chaînes montrées, les chaînes que ton PC connaît",
++            "nom": "Guide TV, choisir les chaînes montrées, tout affiché",
+             "ligne": 88,
+             "ecran": "guide-portee-choisir",
+             "tour": 2,
+-            "mesure": "duPC",
+-            "reduitMax": 57,
+-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 33 (32–40), sans animations 37 (34–39)",
+-            "raison": "« tout affiché » (65 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "mesure": "complet",
++            "reduitMax": 65,
++            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 33 (32–40), sans animations 45 (42–47)",
++            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
+         },
+         {
+             "nom": "Guide TV, défiler loin d’un coup, les chaînes que ton PC connaît",
+@@ -508,14 +509,14 @@
+             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
+         },
+         {
+-            "nom": "Guide TV, ouvrir un résultat de la recherche, les chaînes que ton PC connaît",
++            "nom": "Guide TV, ouvrir un résultat de la recherche, tout affiché",
+             "ligne": 87,
+             "ecran": "guide-resultat-ouvrir",
+             "tour": 2,
+-            "mesure": "duPC",
+-            "reduitMax": 66,
+-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 60 (46–83), sans animations 46 (46–50)",
+-            "raison": "« tout affiché » (96 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
++            "mesure": "complet",
++            "reduitMax": 96,
++            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 66 (49–86), sans animations 50 (48–534)",
++            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
+         },
+         {
+             "nom": "Direct, ouvrir le programme d’une chaîne",
+diff --git a/tools/aurora-speed/measure-direct-guide.cjs b/tools/aurora-speed/measure-direct-guide.cjs
+index 2bf41a27a..4d24f5a76 100644
+--- a/tools/aurora-speed/measure-direct-guide.cjs
++++ b/tools/aurora-speed/measure-direct-guide.cjs
+@@ -20,14 +20,8 @@ const T = (id) => `[data-test-id="${id}"]`;
+ // par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
+ // par « arret » : de vrais crans de souris, puis du dernier pas de la liste jusqu'à ce que plus aucune ligne à l'écran n'attende (« plein », ou « dit » qu'elle n'a rien).
+ //   Aucune n'attendait, ou aucune n'a d'émission : plus loin, « places » fois au plus.
+-// duPC : en plus, « duPC », le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790,
+-//   26 déc. 2026) : aucune limite du Guide TV ne se pose sur lui, sauf la recherche d'une émission, faite dans la base de ce PC.
++// duPC : en plus, « duPC », quand les lignes que ce PC connaît ont toutes leurs émissions ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790, 26 déc. 2026).
+ // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
+-const LIGNES_DU_PC = {
+-    duPC: true,
+-    lignes: 'app-epg-guide-row',
+-    plein: '.epg-guide-row__block',
+-};
+ const SUITE = [
+     {
+         va: '[data-test-id="bar-tab-live"], [data-test-id="rail-more-tab-live"]',
+@@ -157,7 +151,6 @@ const SUITE = [
+         ligne: 84,
+         sur: '[data-test-id="xtream-epg-guide"]',
+         vu: 'app-epg-guide .epg-guide-row__block',
+-        ...LIGNES_DU_PC,
+     },
+     {
+         geste: 'guide-jour-suivant',
+@@ -193,7 +186,6 @@ const SUITE = [
+         par: 'ecrire',
+         texte: 'z',
+         montre: '.epg-guide-row__name',
+-        ...LIGNES_DU_PC,
+     },
+     {
+         va: '.guide-toolbar__input--search button',
+@@ -213,7 +205,6 @@ const SUITE = [
+         ligne: 87,
+         sur: '.guide-toolbar__input--search button',
+         parti: '.epg-guide__search-results',
+-        ...LIGNES_DU_PC,
+     },
+     {
+         geste: 'guide-chercher-autre',
+@@ -280,7 +271,6 @@ const SUITE = [
+         ligne: 84,
+         sur: '[data-test-id="xtream-epg-guide"]',
+         vu: 'app-epg-guide .epg-guide-row__block',
+-        ...LIGNES_DU_PC,
+     },
+     {
+         geste: 'guide-refermer',
+@@ -331,7 +321,9 @@ const SUITE = [
+         ligne: 88,
+         sur: '.guide-toolbar__scope-menu [role="menuitemradio"][aria-checked="false"]',
+         montre: '.epg-guide__corner',
+-        ...LIGNES_DU_PC,
++        duPC: true,
++        lignes: 'app-epg-guide-row',
++        plein: '.epg-guide-row__block',
+         neuf: true,
+     },
+     // Every channel is listed only here: each opening goes back to the category of Direct.
+@@ -368,7 +360,6 @@ const SUITE = [
+         ligne: 87,
+         sur: '.epg-guide__search-result',
+         vu: '.now-playing__close-sheet, mat-dialog-container',
+-        ...LIGNES_DU_PC,
+         neuf: true,
+     },
+     {
+@@ -577,27 +568,22 @@ function gesteDansLaPage({
+                     fois > 1 ? `${ligne} (${fois} fois)` : ligne
+                 );
+         };
+-        /**
+-         * Le dernier bloc d'émission arrivé ou parti dans une ligne que ce PC connaît ; aucun après « contenu », c'est lui ; aucune de ces lignes pleine à l'écran, rien.
+-         * Un bloc qui part compte aussi : à la 2e ouverture, c'est lui qui finit l'écran (26 déc. 2026). Cherché une fois le geste fini.
+-         */
++        /** La dernière émission arrivée dans une ligne que ce PC connaît ; pleines dès « contenu », c'est lui ; aucune à l'écran, rien. Cherchée une fois le geste fini. */
+         const dernierDuPC = () => {
+-            const sue = (l) => l && connues.includes(chaine(l));
+-            const bloc = (n) =>
+-                n.nodeType === 1 &&
+-                (n.matches(plein) || n.querySelector(plein));
++            const sue = (n) => {
++                const l = n.nodeType === 1 && n.closest(lignes);
++                return (
++                    l &&
++                    connues.includes(chaine(l)) &&
++                    (n.matches(plein) || n.querySelector(plein))
++                );
++            };
+             const quand = vus
+-                .filter(([, , noeuds, ou]) =>
+-                    [...noeuds].some(
+-                        (n) =>
+-                            bloc(n) &&
+-                            sue(n.closest(lignes) ?? ou.closest(lignes))
+-                    )
+-                )
++                .filter(([, signe, [n]]) => signe === '+' && sue(n))
+                 .map(([arrivee]) => arrivee);
+             if (quand.length) return Math.round(Math.max(...quand));
+             return [...document.querySelectorAll(lignes)].some(
+-                (l) => vis(l) && sue(l) && l.querySelector(plein)
++                (l) => vis(l) && sue(l)
+             )
+                 ? r.contenu
+                 : null;
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index 8628a1f04..a4fd84a54 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -881,7 +881,7 @@ test('what the page does as soon as the handle is taken counts too: its first fr
+     assert.ok(said.mediane < 100, `the drag itself: ${said.mediane}`);
+ });
+ 
+-test('no ceiling of this probe reads « complet », which the short wait no longer says; none of the TV guide waits for the provider', () => {
++test('no ceiling of this probe reads « complet », which the short wait no longer says', () => {
+     const at = (name) => path.join(__dirname, name);
+     const files = new Set(
+         fs
+@@ -908,34 +908,6 @@ test('no ceiling of this probe reads « complet », which the short wait no long
+     assert.ok(read.length > 0);
+     for (const [name, measures] of read)
+         assert.ok(!measures.includes('complet'), name);
+-
+-    // The TV guide: wherever the provider may answer, the time judged is that of the rows this PC knows, and the probe takes it. Looking for a
+-    // programme reads this PC's own.
+-    const { SUITE } = require('./measure-direct-guide.cjs');
+-    const { verrous } = JSON.parse(
+-        fs.readFileSync(at('direct-guide-ceilings-f5.json'), 'utf8')
+-    );
+-    const judged = (measure) =>
+-        [
+-            ...new Set(
+-                verrous
+-                    .filter(
+-                        ({ ecran, mesure }) =>
+-                            ecran.startsWith('guide-') && mesure === measure
+-                    )
+-                    .map(({ ecran }) => ecran)
+-            ),
+-        ].sort();
+-    assert.deepEqual(judged('complet'), [
+-        'guide-chercher',
+-        'guide-chercher-autre',
+-    ]);
+-    assert.deepEqual(
+-        judged('duPC'),
+-        SUITE.filter((e) => e.duPC)
+-            .map((e) => e.geste)
+-            .sort()
+-    );
+ });
+ 
+ test('the TV guide scrolled far at once: timed when the rows read on this PC have their programmes, never on those already in memory; by the wheel, from its last step until no row on screen waits', async () => {
+@@ -1168,23 +1140,6 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
+         // Not one known row on screen: no time at all, never the provider's.
+         top = 800;
+         assert.equal((await jump(page, choose, known)).duPC, null);
+-        // A known row that loses a programme later still moves: the time is that one, still not the provider's.
+-        top = 430;
+-        provider = (at) => {
+-            window.setTimeout(
+-                () =>
+-                    box
+-                        .querySelector('[data-live-channel="433"]')
+-                        .nextElementSibling.remove(),
+-                250
+-            );
+-            window.setTimeout(() => fill([at]), 400);
+-        };
+-        const less = await jump(page, choose, known);
+-        assert.ok(
+-            less.duPC >= 230 && less.duPC <= less.complet - 50,
+-            `${less.duPC} ms, the provider at ${less.complet}`
+-        );
+ 
+         // A list that cannot scroll shows its first rows, ready before.
+         end = 400;

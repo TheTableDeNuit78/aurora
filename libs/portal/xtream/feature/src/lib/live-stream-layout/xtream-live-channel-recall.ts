@@ -34,26 +34,16 @@ export class LiveChannelMemory {
         return list.length > 1 ? list[list.length - 2] : null;
     }
 
-    /**
-     * `versions`: every row of that channel. Another one of them picked is
-     * still that channel: « previous » gave M6's old version back, not the
-     * channel before M6 (DEFAUT-CHAINE-PRECEDENTE-MEME-CHAINE, 25 Dec 2026).
-     */
-    record(
-        account: string,
-        channel: XtreamLiveChannelItem,
-        versions: readonly XtreamLiveChannelItem[] = [channel]
-    ): void {
+    record(account: string, channel: XtreamLiveChannelItem): void {
         const list = this.channels(account);
         if (list[list.length - 1]?.xtream_id === channel.xtream_id) return;
-        const own = new Set(versions.map(({ xtream_id }) => xtream_id));
-        own.add(channel.xtream_id);
         const next = new Map(this.lists());
         next.set(
             account,
-            [...list.filter((kept) => !own.has(kept.xtream_id)), channel].slice(
-                -LIVE_CHANNEL_MEMORY_SIZE
-            )
+            [
+                ...list.filter((kept) => kept.xtream_id !== channel.xtream_id),
+                channel,
+            ].slice(-LIVE_CHANNEL_MEMORY_SIZE)
         );
         this.lists.set(next);
     }
@@ -99,15 +89,10 @@ export class XtreamLiveChannelRecall implements PlayerChannelRecallHost {
         this.tune = tune;
     }
 
-    /**
-     * A channel Direct has just started. Its versions are one channel while
-     * they share one line; with that setting off, each is its own.
-     */
+    /** A channel Direct has just started. */
     record(channel: XtreamLiveChannelItem): void {
         const account = this.account();
-        if (!account || !channel.xtream_id) return;
-        const versions = this.store.liveLines().rowsOf(channel);
-        this.memory.record(account, channel, versions);
+        if (account && channel.xtream_id) this.memory.record(account, channel);
     }
 
     readonly goBack = (): void => {

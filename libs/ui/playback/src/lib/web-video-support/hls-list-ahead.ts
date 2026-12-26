@@ -57,6 +57,11 @@ export class HlsListAhead {
         this.players.delete(player);
     }
 
+    /** The app's own player is there: MPV would take nothing asked ahead. */
+    get playerThere(): boolean {
+        return this.players.size > 0;
+    }
+
     /** The button is down on the channel at `url`. */
     ask(url: string): void {
         const [config] = this.players.values();

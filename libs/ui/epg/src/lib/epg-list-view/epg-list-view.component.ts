@@ -154,10 +154,9 @@ export class EpgListViewComponent {
     });
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
-    readonly isViewToday = computed(() => {
-        this.nowMs();
-        return this.viewDayKey() === getTodayEpgDateKey();
-    });
+    readonly isViewToday = computed(
+        () => this.viewDayKey() === getTodayEpgDateKey()
+    );
 
     readonly renderState = computed<RenderState>(() => {
         if (this.loading()) {
