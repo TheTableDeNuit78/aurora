@@ -1,4 +1,3 @@
-import { inject } from '@angular/core';
 import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
@@ -7,18 +6,6 @@ import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { SilentStream } from '../web-video-support/silent-stream';
-import { TsAhead } from '../web-video-support/ts-ahead';
-import {
-    forgetSoundlessFilm,
-    isSoundlessFilm,
-    rememberSoundlessFilm,
-} from './html-video-audio-relay-sound';
-import {
-    isDroppedSound,
-    type LiveSoundRelay,
-    type ToldSound,
-    watchDroppedSound,
-} from './html-video-live-sound';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -42,8 +29,6 @@ export interface HtmlVideoMpegTsConfig {
     readonly onHeld?: (why?: 'silent') => void;
     /** An empty answer the element will never say itself. */
     readonly onAnsweredEmpty?: () => void;
-    /** Reads a channel whose sound the browser drops, in its place. */
-    readonly liveSound?: LiveSoundRelay;
 }
 
 /** What a stream the provider closed for good tells the panel. */
@@ -72,14 +57,11 @@ const EMPTY_ANSWER_SAID_MS = 50;
  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
  * reconnects only a file of known size: a live channel that played and that
  * the provider then cuts or closes starts again on a new engine (H26-5-1b,
- * {@link MpegTsLiveRecovery}); one that never played shows the panel. Built
- * in the player's injection context.
+ * {@link MpegTsLiveRecovery}); one that never played shows the panel.
  */
 export class HtmlVideoMpegTs {
     /** The engine playing now; null between channels. */
     player: mpegts.Player | null = null;
-    /** What the button's press asked for already. */
-    private readonly ahead = inject(TsAhead);
     private recovery: MpegTsLiveRecovery | null = null;
     private longPause: LongPause | null = null;
     private silence: SilentStream | null = null;
@@ -88,9 +70,6 @@ export class HtmlVideoMpegTs {
     /** See {@link answeredEmpty}. */
     private endedEmpty = false;
     private emptyTimer: ReturnType<typeof setTimeout> | undefined;
-    private unwatchSound: (() => void) | null = null;
-    /** The engine is about to go: what it still says is not the channel's. */
-    private replacing = false;
 
     constructor(private readonly config: HtmlVideoMpegTsConfig) {}
 
@@ -132,10 +111,7 @@ export class HtmlVideoMpegTs {
                     )
             )
         );
-        // Known to be mute this session: no connection opened for nothing.
-        if (isSoundlessFilm(url) && this.canRelay())
-            this.relay(url, beforeLoad);
-        else this.startEngine(url, beforeLoad);
+        this.startEngine(url, beforeLoad);
     }
 
     /** Another source, or none: the engine goes and no restart waits. */
@@ -145,77 +121,14 @@ export class HtmlVideoMpegTs {
         this.recovery?.dispose();
         this.recovery = null;
         this.destroyEngine();
-        this.config.liveSound?.close();
-    }
-
-    private canRelay(): boolean {
-        return this.config.isLive() && !!this.config.liveSound?.available;
-    }
-
-    /**
-     * DEFAUT-CHAINE-SON-AC3-F7: the channel goes on from its relay. Opening it
-     * connects nobody; the engine that reads it does, the one before it gone:
-     * the account may have one place. No relay: the channel stays as it was.
-     */
-    private relay(url: string, beforeLoad?: () => void): void {
-        const { recovery } = this;
-        void this.config.liveSound?.open(url).then((opened) => {
-            // Another channel, or none, came since; or it was cut, and its
-            // restart, on its way, reads the relay.
-            if (this.recovery !== recovery || recovery?.inCharge) return;
-            if (!opened && this.player) return;
-            this.destroyEngine();
-            this.startEngine(url, beforeLoad);
-        });
-    }
-
-    /**
-     * A channel whose picture plays without the sound it has goes to its
-     * relay. The relay is not watched, nor a channel it gave nothing.
-     */
-    private watchSound(engine: mpegts.Player, url: string): void {
-        if (this.config.liveSound?.address || !this.canRelay()) return;
-        const told: ToldSound = {};
-        engine.on(mpegts.Events.MEDIA_INFO, (info: ToldSound['info']) => {
-            told.info = info;
-        });
-        engine.on(
-            mpegts.Events.PES_PRIVATE_DATA_DESCRIPTOR,
-            ({ descriptor }: { descriptor: Uint8Array }) => {
-                told.leftOut ||= isDroppedSound(descriptor);
-            }
-        );
-        this.unwatchSound = watchDroppedSound(this.config.video(), told, () => {
-            // Its picture plays, even if mpegts.js never told it: a relay
-            // refused the place just given back is asked again.
-            this.recovery?.markPlaying();
-            rememberSoundlessFilm(url);
-            this.relay(url);
-        });
-    }
-
-    /**
-     * Its relay gave nothing, and ffmpeg tells no reason: the channel itself
-     * is asked, mute as before, or its provider's own answer for the panel.
-     * Never inside the engine's own event: it still reads the bytes it got.
-     */
-    private leaveRelay(url: string): void {
-        const { recovery } = this;
-        this.replacing = true;
-        setTimeout(() => {
-            if (this.recovery !== recovery) return;
-            this.destroyEngine();
-            this.startEngine(url);
-        });
     }
 
     private startEngine(url: string, beforeLoad?: () => void): void {
-        this.replacing = false;
         const engine = mpegts.createPlayer(
             {
                 type: 'mpegts',
                 isLive: this.config.isLive(),
-                url: this.config.liveSound?.address ?? url,
+                url: url,
             },
             // Asked for at once: by default, it waits until the element has
             // opened its media source, once the page is drawn. What comes
@@ -227,7 +140,7 @@ export class HtmlVideoMpegTs {
         engine.attachMediaElement(this.config.video());
         beforeLoad?.();
         // A replaced engine's late events are not the channel's.
-        const current = () => this.player === engine && !this.replacing;
+        const current = () => this.player === engine;
         const fail = (error: {
             type: string;
             details: string;
@@ -239,17 +152,9 @@ export class HtmlVideoMpegTs {
                 this.config.emitPlaybackIssue,
                 engine.mediaInfo
             );
-        // Read by its relay, which gave none of the channel's media, again.
-        const relayGone = () =>
-            !parsed &&
-            !this.recovery?.inCharge &&
-            !!this.config.liveSound?.fails(this.hasShown());
         const failed = (type: string, details: string, info: unknown): void => {
             if (!current()) return;
             this.silence?.stop();
-            // Silent, it gave its place up: the restart asks for it first.
-            if (relayGone() && info !== NOTHING_RECEIVED.info)
-                return this.leaveRelay(url);
             const failNow = () => fail({ type, details, info });
             if (!this.recovery?.handleError(type, details, info, failNow))
                 failNow();
@@ -261,28 +166,22 @@ export class HtmlVideoMpegTs {
                 if (this.hasShown()) return failed(type, details, info);
                 // Its headers, never a picture: another version may have one.
                 this.silence?.stop();
-                // Its relay was silent too, or alone: not asked first again.
-                forgetSoundlessFilm(url);
                 fail(NOTHING_RECEIVED);
             });
         engine.on(mpegts.Events.MEDIA_INFO, () => {
             if (!current()) return;
             parsed = true;
             this.recovery?.markPlaying();
-            // Read by its relay, the channel has a sound the browser plays.
-            this.config.liveSound?.prove();
         });
         engine.on(mpegts.Events.LOADING_COMPLETE, () => {
             if (!current()) return;
             this.silence?.stop();
-            if (relayGone()) return this.leaveRelay(url);
             // Complete: a 2xx read to its end (a refusal is an ERROR).
             this.endedEmpty = !parsed;
             if (this.endedEmpty) this.sayIfSilent();
             this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
         });
-        this.watchSound(engine, url);
-        this.ahead.load(url, engine);
+        engine.load();
         this.config.play();
     }
 
@@ -337,8 +236,6 @@ export class HtmlVideoMpegTs {
         this.player = null;
         this.silence?.stop();
         this.silence = null;
-        this.unwatchSound?.();
-        this.unwatchSound = null;
         this.endedEmpty = false;
         clearTimeout(this.emptyTimer);
         if (!player) {
@@ -348,6 +245,5 @@ export class HtmlVideoMpegTs {
         player.unload();
         player.detachMediaElement();
         player.destroy();
-        this.ahead.closes(player);
     }
 }

@@ -107,7 +107,6 @@ export function injectSearchOnTv(
     const languageTick = injectTranslationTick();
     const answer = signal<Found | null>(null);
     const languageChanges = signal(0);
-    const hourTick = signal(0);
     const hiddenChannels = inject(XtreamHiddenTitlesService).channels;
     /** Those he hid by hand too, where the page leaves out what he hid. */
     const channelsOf = ({ channels }: ProgrammeSearchHit) =>
@@ -264,34 +263,8 @@ export function injectSearchOnTv(
             .navigate(target.link, { state: target.state });
     };
 
-    /**
-     * DEFAUT-RECHERCHE-EMISSION-FINIE-F3: « en ce moment, jusqu'à 22:05 »
-     * stayed after 22:05, until a letter was typed. The rows are said again
-     * when a programme found starts or ends, and at midnight, when « demain »
-     * becomes « aujourd'hui ». Nothing is asked again.
-     */
-    effect((onCleanup) => {
-        hourTick();
-        const said = found();
-        if (!said) return;
-        const offset = offsetMinutes();
-        const nowMs = Date.now();
-        let next = new Date(nowMs).setHours(24, 0, 0, 0);
-        for (const { start, stop } of said.hits)
-            for (const date of [start, stop]) {
-                const ms = epgDisplayTimeMs(Date.parse(date), offset);
-                if (ms > nowMs && ms < next) next = ms;
-            }
-        const timer = setTimeout(
-            () => hourTick.update((n) => n + 1),
-            next - nowMs
-        );
-        onCleanup(() => clearTimeout(timer));
-    });
-
     return computed(() => {
         languageTick();
-        hourTick();
         const said = found();
         if (!said || !isSearched() || said.playlistId !== page.playlistId())
             return null;

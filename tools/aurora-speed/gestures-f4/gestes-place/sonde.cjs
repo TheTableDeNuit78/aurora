@@ -134,37 +134,13 @@ async function ouvrirUneCategorie(page, n) {
     await pause(2500);
 }
 
-/** Ce que la rangée des favoris, étroite, peut défiler (px) ; 0 : pas encore de rangée. */
-const resteADefiler = (page) =>
-    page.evaluate(
-        ({ rangee, f }) => {
-            const [bloc, r] = [
-                document.querySelector(`[data-test-id="${f}"]`),
-                document.querySelector(rangee),
-            ];
-            if (!bloc || !r) return 0;
-            bloc.style.width = '420px';
-            return r.scrollWidth - r.clientWidth;
-        },
-        { rangee: RANGEE, f: FAVORIS }
-    );
-
-/**
- * Des favoris, la rangée étroite et menée à sa fin : ce que fait aurora-home-star.e2e.ts. Quatre au moins, puis jusqu'à avoir de quoi défiler : dans une
- * fenêtre basse (681 px), quatre affiches de 112 px ne laissent que 64 px (places-apres, 26 déc. 2026, 02:31).
- */
+/** Quatre favoris au moins, la rangée étroite et menée à sa fin : ce que fait aurora-home-star.e2e.ts. */
 async function preparerLaRangee(page) {
     await aller(page, ACCUEIL, '.rails-page');
     const cartes = () => page.locator(`${RANGEE} [data-card-id]`).count();
-    for (
-        let i = 0;
-        (await cartes()) < 4 || (await resteADefiler(page)) < 150;
-        i++
-    ) {
-        if (i === 10)
-            throw new Error(
-                `la rangée des favoris n’a jamais de quoi défiler : ${await cartes()} cartes, ${await resteADefiler(page)} px`
-            );
+    for (let i = 0; (await cartes()) < 4; i++) {
+        if (i === 6)
+            throw new Error('la rangée des favoris n’a jamais quatre cartes');
         await toucherUneEtoile(page);
         // Les favoris sont datés à la seconde : chacun la sienne.
         await pause(1500);

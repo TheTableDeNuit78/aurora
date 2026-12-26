@@ -1,131 +1,33 @@
 {
- "source": "050211f58bcf1af528c1498e10159db556260503",
+ "source": "e66b0293e61966686c2eb70fea2c2b8a1848ddf8",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "jest.json",
+  "preuve-ecran.json"
  ],
- "base": "06eb105fba17d6cfef4023eeb2348b0b453df3bd",
+ "base": "9559d7743d1a3ef00f8fcf6afc8bccb7630e3908",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-selection-partial-write.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-entrance.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-sheet.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.back-step.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.backup-servers.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.catchup-timeline.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.channel-recall.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.external-ownership.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.failed-channels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-twins.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.player-starting.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.remote-playback.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.slow-start.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
+   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "direct-remede-c-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts the answer on its tile, never walks a tile back",
-    "dit": "une réponse redite refait toute la grille (l’app d’avant)"
-   },
-   {
-    "id": "direct-remede-c-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts the answer on its tile, never walks a tile back",
-    "dit": "une barre qui a bougé de moins d’un pixel la refait aussi"
-   },
-   {
-    "id": "direct-remede-c-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "moves the bar every minute",
-    "dit": "la barre ne bouge plus jamais"
-   },
-   {
-    "id": "direct-remede-c-4",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts the answer on its tile, never walks a tile back",
-    "dit": "une émission prolongée garde son ancienne fin"
-   },
-   {
-    "id": "direct-remede-c-5",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts the answer on its tile, never walks a tile back",
-    "dit": "une émission renommée garde son ancien nom"
-   },
-   {
-    "id": "direct-remede-c-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts the answer on its tile, never walks a tile back",
-    "dit": "une émission qui commence reste sans barre"
-   },
-   {
-    "id": "direct-remede-c-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts what this PC knows under its tiles before the grid has drawn them",
-    "dit": "la minute vide une tuile sur laquelle un défilement passe"
-   },
-   {
-    "id": "direct-remede-c-8",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts what this PC knows under its tiles before the grid has drawn them",
-    "dit": "une tuile posée d’avance, jamais à l’écran, garde une barre figée"
-   },
-   {
-    "id": "direct-remede-c-9",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts what this PC knows under its tiles before the grid has drawn them",
-    "dit": "une tuile sous un défilement garde la barre du départ"
-   },
-   {
-    "id": "direct-remede-c-10",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts the answer on its tile, never walks a tile back",
-    "dit": "une émission repoussée garde son ancien début"
-   },
-   {
-    "id": "direct-remede-c-11",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "puts what this PC knows under its tiles before the grid has drawn them",
-    "dit": "au repos, une tuile posée d’avance d’une vieille réponse n’est plus redemandée"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts"
+   "apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs",
+   "apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs",
+   "apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs",
+   "apps/electron-backend-e2e/src/e2e-main-loader.cjs",
+   "apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs",
+   "apps/electron-backend-e2e/src/electron-test-fixtures.ts",
+   "apps/electron-backend-e2e/src/source-sync.e2e.ts"
   ]
  }
 }

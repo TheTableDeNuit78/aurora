@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { TILE_PASSING_GAP_MS } from '@iptvnator/portal/shared/ui';
 import {
     EpgQueueService,
-    XtreamFullEpgService,
     type XtreamLiveLines,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -55,9 +54,7 @@ const tile = (id: number | string, epg = 'tf1.fr') => ({
 
 @Component({ selector: 'app-tiles-host', template: '' })
 class TilesHostComponent {
-    /** What the grid is about to draw. */
-    readonly list = signal<readonly Record<string, unknown>[]>([]);
-    readonly epg: LiveTileEpg = injectLiveTileEpg(this.list);
+    readonly epg: LiveTileEpg = injectLiveTileEpg();
 }
 
 describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88 A)', () => {
@@ -85,7 +82,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
     let sourceImported: Subject<string>;
     let now: number;
     let liveLines: ReturnType<typeof signal<XtreamLiveLines>>;
-    let readAhead: jest.Mock;
 
     function create(supportsProviderEpg = true) {
         TestBed.configureTestingModule({
@@ -95,7 +91,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
                     useValue: { currentPlaylist: playlist, liveLines },
                 },
                 { provide: EpgQueueService, useValue: queue },
-                { provide: XtreamFullEpgService, useValue: { readAhead } },
                 {
                     provide: EpgRefreshCoordinator,
                     useValue: {
@@ -165,7 +160,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         sourceChanged = new Subject();
         sourceImported = new Subject();
         liveLines = signal(eachRowItsLine());
-        readAhead = jest.fn().mockResolvedValue(undefined);
     });
 
     afterEach(() => jest.restoreAllMocks());
@@ -222,73 +216,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         ).toEqual([101]);
     });
 
-    // The lock of the cause (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1): told
-    // once the grid was laid out, what this PC knew had every tile drawn and
-    // laid out twice before Direct's first picture.
-    it('puts what this PC knows under its tiles before the grid has drawn them, and changes nothing once it has', () => {
-        cache.set(103, [JOURNAL]);
-        cache.set(104, [JOURNAL]);
-        cache.set(105, [JOURNAL]);
-        old.set(101, [JOURNAL, FILM]);
-        const { fixture, epg } = create();
-        const page = [tile(101), tile(102), tile(103), tile('pas-un-id')];
-        fixture.componentInstance.list.set([...page, tile(104), tile(105)]);
-        TestBed.tick();
-        const drawn = epg.programs();
-        expect(titles(epg)).toEqual({
-            '101': 'Le Journal',
-            '103': 'Le Journal',
-            '104': 'Le Journal',
-            '105': 'Le Journal',
-        });
-        expect(queue.enterAccount).toHaveBeenCalledWith('compte-1');
-        expect(queue.enqueue).not.toHaveBeenCalled();
-
-        // Behind an old answer, this PC's guide is read all the same.
-        epg.onPassing([tile(101), tile(103)]);
-        expect(
-            queue.showFromThisPc.mock.lastCall?.[0].map(
-                (entry: { streamId: number }) => entry.streamId
-            )
-        ).toEqual([101]);
-
-        // And its provider is asked, once.
-        epg.onVisible(page);
-        epg.onVisible(page);
-        expect(epg.programs()).toBe(drawn);
-        expect(
-            queue.enqueue.mock.calls.map(([entries]) =>
-                entries.map((entry: { streamId: number }) => entry.streamId)
-            )
-        ).toEqual([[101, 102], [102]]);
-
-        // The minute: 104, not on screen, waits for its tile to come; 105,
-        // which a scroll is passing over, stays, and its bar moves.
-        epg.onPassing([tile(105)]);
-        now = BASE + 30 * 60_000;
-        collect?.();
-        expect(titles(epg)).toEqual({
-            '101': 'Le Journal',
-            '103': 'Le Journal',
-            '105': 'Le Journal',
-        });
-        expect(epg.programs()?.get('105')?.progress).toBeCloseTo(75);
-        epg.onPassing([tile(104)]);
-        expect(titles(epg)['104']).toBe('Le Journal');
-
-        // 20:41, a scroll there and back (the grid tells nothing of it): the
-        // list made again puts the old answer's next one under 101, and the
-        // minute asks its provider all the same.
-        epg.onPassing(page);
-        now = BASE + 41 * 60_000;
-        fixture.componentInstance.list.set([...page]);
-        TestBed.tick();
-        expect(titles(epg)['101']).toBe('Le Film');
-        expect(
-            collect?.()?.staleEntries.map((entry) => entry.streamId)
-        ).toContain(101);
-    });
-
     // Idea 44: of a channel's versions, the one shown may have no guide.
     it('asks for the guide of the version that has one, under the tile’s own number', () => {
         liveLines.set(
@@ -322,18 +249,9 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
                 guideStreamId: 202,
             },
         ]);
-
-        // And before the click that opens it, for the player's first image.
-        epg.onAboutToOpen(tile(102, ''));
-        epg.onAboutToOpen(tile(101));
-        epg.onAboutToOpen(tile('pas-un-id'));
-        expect(readAhead.mock.calls).toEqual([
-            ['compte-1', 102, 'tf1.hd'],
-            ['compte-1', 101, 'tf1.fr'],
-        ]);
     });
 
-    it('puts the answer on its tile, never walks a tile back to a finished programme, and draws nothing again for one it shows', () => {
+    it('puts the answer on its tile, and never walks a tile back to a finished programme', () => {
         const { epg } = create();
         epg.onVisible([tile(102)]);
         results.next({ streamId: 102, items: [FILM] });
@@ -344,29 +262,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         results.next({ streamId: 102, items: [item('Avant', -60, -30)] });
         results.next({ streamId: 103, items: [item('Avant', -60, -30)] });
         expect(titles(epg)).toEqual({ '102': 'Le Film' });
-
-        // The lock of the cause (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1):
-        // the old answers said again, then their provider's, each had the
-        // whole grid checked again for the same picture.
-        results.next({ streamId: 101, items: [JOURNAL] });
-        const drawn = epg.programs();
-        now += 5_000;
-        results.next({ streamId: 101, items: [{ ...JOURNAL }] });
-        results.next({ streamId: 102, items: [{ ...FILM }] });
-        expect(epg.programs()).toBe(drawn);
-
-        // Its end or its start moved, its name changed, its bar begun: told.
-        const film = () => epg.programs()?.get('102');
-        results.next({ streamId: 102, items: [item('Le Film', 40, 120)] });
-        expect(film()?.program.stopTimestamp).toBe(BASE / 1000 + 120 * 60);
-        results.next({ streamId: 102, items: [item('Le Film', 45, 120)] });
-        expect(film()?.program.startTimestamp).toBe(BASE / 1000 + 45 * 60);
-        const renamed = item('Le Film (VF)', 45, 120);
-        results.next({ streamId: 102, items: [renamed] });
-        expect(film()?.program.title).toBe('Le Film (VF)');
-        now = BASE + 45 * 60_000 + 4_500;
-        results.next({ streamId: 102, items: [renamed] });
-        expect(film()?.progress).toBeCloseTo(0.1);
     });
 
     it('moves the bar every minute, swaps a finished programme from the cache, asks again once, and names it no more after five minutes', () => {
@@ -476,11 +371,9 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         const { epg } = create();
         epg.onPassing([tile(101), tile(102)]);
         epg.onVisible([tile(101), tile(102)]);
-        epg.onAboutToOpen(tile(101));
         results.next({ streamId: 102, items: [FILM] });
 
         expect(epg.programs()).toBeNull();
-        expect(readAhead).not.toHaveBeenCalled();
         expect(queue.showFromThisPc).not.toHaveBeenCalled();
         expect(queue.getCached).not.toHaveBeenCalled();
         expect(queue.enqueue).not.toHaveBeenCalled();

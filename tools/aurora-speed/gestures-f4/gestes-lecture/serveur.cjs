@@ -3,8 +3,6 @@
 //   node serveur.cjs <port>           sert, jusqu'à ce qu'on l'arrête ; « prêt » quand il écoute
 // Le compte de la copie : ses fiches seulement ; tout le reste est une panne (503), et la copie garde son catalogue tel quel.
 // Un compte « mesure-… » : un petit catalogue, et `get_series` retenu jusqu'à /mesure?lacher=<compte>, pour que l'écran de chargement reste.
-// Un seul serveur pour toute la série : /mesure?neuf=1, en tête de chaque passage, oublie les comptes lâchés (la série du 26 déc. à 07:48 est
-// tombée à son 2e passage : « mesure-1 », lâché au 1er, n'était plus retenu, et son écran de chargement passait sans attendre).
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
@@ -219,8 +217,6 @@ function servir(port) {
                 .end(JSON.stringify(o));
         if (q.method === 'OPTIONS') return r.writeHead(204, tete).end();
         if (u.pathname === '/mesure') {
-            // Un passage commence : ses comptes neufs portent les mêmes noms qu'au passage d'avant, et doivent être retenus encore.
-            if (u.searchParams.has('neuf')) laches.clear();
             const compte = u.searchParams.get('lacher');
             if (compte) {
                 laches.add(compte);

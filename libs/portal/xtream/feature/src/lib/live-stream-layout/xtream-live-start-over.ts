@@ -4,7 +4,6 @@ import type { PlayerStartOverHost } from '@iptvnator/ui/playback';
 import {
     canStartOverXtreamProgramme,
     getProgramTimestampSeconds,
-    type XtreamReplayAhead,
 } from './xtream-live-archive-actions';
 import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
 
@@ -29,8 +28,6 @@ export interface XtreamLiveStartOverSource {
         program: EpgProgram,
         channel: XtreamLiveChannelItem
     ) => void;
-    /** The button goes down on it (`askListAhead`). */
-    readonly ahead: XtreamReplayAhead;
     /** Direct's « Retour au direct ». */
     readonly backToLive: () => void;
 }
@@ -105,11 +102,6 @@ export class XtreamLiveStartOver implements PlayerStartOverHost {
         const onAir = this.onAir();
         if (onAir && this.programTitle())
             this.source()?.play(onAir.program, onAir.channel);
-    };
-
-    readonly startOverAhead = (event: PointerEvent): void => {
-        const onAir = this.onAir();
-        if (onAir) this.source()?.ahead(event, onAir.program, onAir.channel);
     };
 
     readonly backToLive = (): void => {

@@ -1,319 +1,329 @@
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-index d27d86842..1bd9975b6 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
-@@ -501,7 +501,7 @@ export class LiveStreamLayoutComponent
-      */
-     private startAsked: LiveStartAsked | null = null;
-     /** The programme on air under each tile on screen (C88 A). */
--    readonly liveTileEpg = injectLiveTileEpg(() => this.liveRootItems());
-+    readonly liveTileEpg = injectLiveTileEpg();
-     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
-     readonly liveView = createLiveTilesView();
-     /** What the player saw of the channels he started here (C179, C236 a). */
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
-index 83279f879..a4a8023bb 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
-@@ -55,9 +55,7 @@ const tile = (id: number | string, epg = 'tf1.fr') => ({
+diff --git a/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs b/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
+index e39e48381..c8e5fcef5 100644
+--- a/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
++++ b/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
+@@ -4,13 +4,10 @@
+ // 3O-PRESSE-PAPIERS-ECRIVAINS-F2, the 2nd window, 14 Dec 2026), on a fake
+ // page: its function runs in a fresh vm context, as executeInMainWorld runs it
+ // in the page's world (serialized: nothing from the preload's scope).
+-// At the end, every preload of these e2e: when it asks for DOM storage.
+ // Run: node --test apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
+-const { readdirSync, readFileSync } = require('node:fs');
+ const Module = require('node:module');
+-const { join } = require('node:path');
+ const vm = require('node:vm');
  
- @Component({ selector: 'app-tiles-host', template: '' })
- class TilesHostComponent {
--    /** What the grid is about to draw. */
--    readonly list = signal<readonly Record<string, unknown>[]>([]);
--    readonly epg: LiveTileEpg = injectLiveTileEpg(this.list);
-+    readonly epg: LiveTileEpg = injectLiveTileEpg();
- }
- 
- describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88 A)', () => {
-@@ -222,73 +220,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
-         ).toEqual([101]);
-     });
- 
--    // The lock of the cause (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1): told
--    // once the grid was laid out, what this PC knew had every tile drawn and
--    // laid out twice before Direct's first picture.
--    it('puts what this PC knows under its tiles before the grid has drawn them, and changes nothing once it has', () => {
--        cache.set(103, [JOURNAL]);
--        cache.set(104, [JOURNAL]);
--        cache.set(105, [JOURNAL]);
--        old.set(101, [JOURNAL, FILM]);
--        const { fixture, epg } = create();
--        const page = [tile(101), tile(102), tile(103), tile('pas-un-id')];
--        fixture.componentInstance.list.set([...page, tile(104), tile(105)]);
--        TestBed.tick();
--        const drawn = epg.programs();
--        expect(titles(epg)).toEqual({
--            '101': 'Le Journal',
--            '103': 'Le Journal',
--            '104': 'Le Journal',
--            '105': 'Le Journal',
+ /** A page: Document and Clipboard prototypes whose originals note their calls. */
+@@ -150,90 +147,3 @@ test('a frame without a main world is left alone, without an error', () => {
+     assert.doesNotThrow(() => loadPreload(page, { throws: true }));
+     assert.equal(vm.runInContext('window.__auroraE2eCopies', page), undefined);
+ });
+-
+-/**
+- * Loads `file` in a page being born, `kept` already in its DOM storage: what
+- * was asked of that storage before the page is parsed, and what it holds then.
+- */
+-function openPage(file, kept = {}) {
+-    const page = fakePage();
+-    const asked = [];
+-    const stored = {};
+-    for (const name of ['localStorage', 'sessionStorage']) {
+-        stored[name] = { ...kept };
+-        Object.defineProperty(page, name, {
+-            get() {
+-                asked.push(name);
+-                return {
+-                    getItem: (key) => stored[name][key] ?? null,
+-                    setItem: (key, value) => {
+-                        stored[name][key] = String(value);
+-                    },
+-                };
+-            },
 -        });
--        expect(queue.enterAccount).toHaveBeenCalledWith('compte-1');
--        expect(queue.enqueue).not.toHaveBeenCalled();
--
--        // Behind an old answer, this PC's guide is read all the same.
--        epg.onPassing([tile(101), tile(103)]);
--        expect(
--            queue.showFromThisPc.mock.lastCall?.[0].map(
--                (entry: { streamId: number }) => entry.streamId
--            )
--        ).toEqual([101]);
--
--        // And its provider is asked, once.
--        epg.onVisible(page);
--        epg.onVisible(page);
--        expect(epg.programs()).toBe(drawn);
--        expect(
--            queue.enqueue.mock.calls.map(([entries]) =>
--                entries.map((entry: { streamId: number }) => entry.streamId)
--            )
--        ).toEqual([[101, 102], [102]]);
--
--        // The minute: 104, not on screen, waits for its tile to come; 105,
--        // which a scroll is passing over, stays, and its bar moves.
--        epg.onPassing([tile(105)]);
--        now = BASE + 30 * 60_000;
--        collect?.();
--        expect(titles(epg)).toEqual({
--            '101': 'Le Journal',
--            '103': 'Le Journal',
--            '105': 'Le Journal',
--        });
--        expect(epg.programs()?.get('105')?.progress).toBeCloseTo(75);
--        epg.onPassing([tile(104)]);
--        expect(titles(epg)['104']).toBe('Le Journal');
--
--        // 20:41, a scroll there and back (the grid tells nothing of it): the
--        // list made again puts the old answer's next one under 101, and the
--        // minute asks its provider all the same.
--        epg.onPassing(page);
--        now = BASE + 41 * 60_000;
--        fixture.componentInstance.list.set([...page]);
--        TestBed.tick();
--        expect(titles(epg)['101']).toBe('Le Film');
--        expect(
--            collect?.()?.staleEntries.map((entry) => entry.streamId)
--        ).toContain(101);
+-    }
+-    const frames = [];
+-    const parsed = [];
+-    page.top = page.window;
+-    page.performance = performance;
+-    page.requestAnimationFrame = (frame) => frames.push(frame);
+-    page.MutationObserver = class {
+-        observe() {
+-            // No intro comes in this page.
+-        }
+-    };
+-    page.document.querySelector = () => null;
+-    page.document.addEventListener = (type, listener) => {
+-        if (type === 'readystatechange') parsed.push(listener);
+-    };
+-    page.require = () => ({
+-        contextBridge: { executeInMainWorld: ({ func }) => func() },
 -    });
--
-     // Idea 44: of a channel's versions, the one shown may have no guide.
-     it('asks for the guide of the version that has one, under the tile’s own number', () => {
-         liveLines.set(
-@@ -333,7 +264,7 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
-         ]);
-     });
- 
--    it('puts the answer on its tile, never walks a tile back to a finished programme, and draws nothing again for one it shows', () => {
-+    it('puts the answer on its tile, and never walks a tile back to a finished programme', () => {
-         const { epg } = create();
-         epg.onVisible([tile(102)]);
-         results.next({ streamId: 102, items: [FILM] });
-@@ -344,29 +275,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
-         results.next({ streamId: 102, items: [item('Avant', -60, -30)] });
-         results.next({ streamId: 103, items: [item('Avant', -60, -30)] });
-         expect(titles(epg)).toEqual({ '102': 'Le Film' });
--
--        // The lock of the cause (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1):
--        // the old answers said again, then their provider's, each had the
--        // whole grid checked again for the same picture.
--        results.next({ streamId: 101, items: [JOURNAL] });
--        const drawn = epg.programs();
--        now += 5_000;
--        results.next({ streamId: 101, items: [{ ...JOURNAL }] });
--        results.next({ streamId: 102, items: [{ ...FILM }] });
--        expect(epg.programs()).toBe(drawn);
--
--        // Its end or its start moved, its name changed, its bar begun: told.
--        const film = () => epg.programs()?.get('102');
--        results.next({ streamId: 102, items: [item('Le Film', 40, 120)] });
--        expect(film()?.program.stopTimestamp).toBe(BASE / 1000 + 120 * 60);
--        results.next({ streamId: 102, items: [item('Le Film', 45, 120)] });
--        expect(film()?.program.startTimestamp).toBe(BASE / 1000 + 45 * 60);
--        const renamed = item('Le Film (VF)', 45, 120);
--        results.next({ streamId: 102, items: [renamed] });
--        expect(film()?.program.title).toBe('Le Film (VF)');
--        now = BASE + 45 * 60_000 + 4_500;
--        results.next({ streamId: 102, items: [renamed] });
--        expect(film()?.progress).toBeCloseTo(0.1);
-     });
- 
-     it('moves the bar every minute, swaps a finished programme from the cache, asks again once, and names it no more after five minutes', () => {
-diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
-index 90176a78d..5dbfa8207 100644
---- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
-+++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
-@@ -74,26 +74,6 @@ export interface LiveTileEpg {
-     readonly onAboutToOpen: (item: Record<string, unknown>) => void;
- }
- 
--/** The page's first tiles, as many as a list's first page. */
--const DRAWN_AHEAD = 50;
--/** In hundredths of a tile's bar, about a pixel. */
--const BAR_STEP = 0.5;
--
--/** The same title over the same bar: nothing of the tile would change. */
--function drawsTheSame(
--    held: GridTileProgram | undefined,
--    next: GridTileProgram
--): boolean {
--    return (
--        held !== undefined &&
--        held.program.title === next.program.title &&
--        held.program.startTimestamp === next.program.startTimestamp &&
--        held.program.stopTimestamp === next.program.stopTimestamp &&
--        // No bar yet is not a bar at its start.
--        Math.abs((held.progress ?? -1) - (next.progress ?? -1)) < BAR_STEP
--    );
+-    vm.runInContext(readFileSync(join(__dirname, file), 'utf8'), page);
+-    // A frame may be painted before the end of the parsing.
+-    for (const frame of frames.splice(0)) frame();
+-    const askedAtBirth = [...asked];
+-    for (const listener of parsed) listener();
+-    return { askedAtBirth, stored };
 -}
 -
- /** The tiles the queue can ask for: a provider stream id, a positive integer. */
- function tileChannels(
-     items: readonly Record<string, unknown>[],
-@@ -126,15 +106,8 @@ function tileChannels(
-  * picks (a programme on air or the next; never walking a tile back to a
-  * finished one, #767), in the provider's clock with the display offset. The
-  * guide turned off in the settings asks for nothing.
-- *
-- * `list`: what the grid is about to draw. What this PC knows of its first
-- * tiles is under them before they are drawn: told by `onVisible` alone, once
-- * the grid is laid out, it had every tile drawn and laid out a second time
-- * before Direct's first picture (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1).
-  */
--export function injectLiveTileEpg(
--    list: () => readonly Record<string, unknown>[] = () => []
--): LiveTileEpg {
-+export function injectLiveTileEpg(): LiveTileEpg {
-     const store = inject(XtreamStore);
-     const queue = inject(EpgQueueService);
-     const coordinator = inject(EpgRefreshCoordinator);
-@@ -154,8 +127,6 @@ export function injectLiveTileEpg(
-     let visible: TileChannel[] = [];
-     /** Those on screen now, a scroll under way or not. */
-     let onScreen: TileChannel[] = [];
--    /** Shown before the grid was drawn, not known to be on screen yet. */
--    const drawnAhead = new Set<number>();
- 
-     const clockMs = (): number =>
-         epgProviderClockMs(
-@@ -169,22 +140,16 @@ export function injectLiveTileEpg(
-             store.liveLines().guideLenderOf(item as unknown as LiveLineRow)
-         );
- 
--    /**
--     * The whole grid is checked again for each new map: none is made for what
--     * its tiles show already. The queue says an old answer again while its
--     * provider is asked, and the provider then says the same.
--     */
-     const set = (changes: Map<string, GridTileProgram | null>): void => {
--        const current = untracked(shown);
--        let next: Map<string, GridTileProgram> | null = null;
--        for (const [key, value] of changes) {
--            const held = current.get(key);
--            if (value ? drawsTheSame(held, value) : !held) continue;
--            next ??= new Map(current);
--            if (value) next.set(key, value);
--            else next.delete(key);
--        }
--        if (next) shown.set(next);
-+        if (changes.size === 0) return;
-+        shown.update((current) => {
-+            const next = new Map(current);
-+            for (const [key, value] of changes) {
-+                if (value) next.set(key, value);
-+                else next.delete(key);
-+            }
-+            return next;
-+        });
-     };
-     const entryFor = (program: EpgProgram): GridTileProgram => ({
-         program,
-@@ -225,8 +190,7 @@ export function injectLiveTileEpg(
-         onScreen: () => onScreen,
-         entryOf: (channel, playlistId) =>
-             epgQueueEntryFor(channel, playlistId, channel.lender),
--        // This PC's guide is read behind an old answer, drawn ahead or not.
--        lacks: (streamId) => drawnAhead.has(streamId) || lacks(streamId),
-+        lacks,
-         show,
-         failed: (error) => logger.warn('Guide of this PC not read', error),
-         gapMs: TILE_PASSING_GAP_MS,
-@@ -264,8 +228,7 @@ export function injectLiveTileEpg(
-         for (const channel of channels) {
-             const streamId = channel.xtream_id;
-             let items = queue.getCached(streamId);
--            const ahead = drawnAhead.delete(streamId);
--            if (items === null && (ahead || lacks(streamId))) {
-+            if (items === null && lacks(streamId)) {
-                 uncached.push(channel);
-                 // Direct opened again after a film: what was heard last and is
-                 // still on shows in the first picture, and is asked again
-@@ -278,23 +241,6 @@ export function injectLiveTileEpg(
-         request(uncached, channels);
-     };
- 
--    /** Nothing is asked for here: `load` does, for the tiles on screen. */
--    const drawAhead = (items: readonly Record<string, unknown>[]): void => {
--        const account = playlist();
--        if (items.length === 0 || !isOn() || !account) return;
--        queue.enterAccount(account.id);
--        const known = new Map<number, EpgItem[]>();
--        for (const item of items.slice(0, DRAWN_AHEAD)) {
--            const streamId = Number(item['xtream_id']);
--            if (!lacks(streamId)) continue;
--            const heard = queue.getCached(streamId) ?? queue.recall(streamId);
--            if (!heard) continue;
--            known.set(streamId, heard);
--            drawnAhead.add(streamId);
--        }
--        show(known);
--    };
--
-     const onResult = ({
-         streamId,
-         items,
-@@ -309,21 +255,8 @@ export function injectLiveTileEpg(
- 
-     /** On screen or not (the list's method of the same name). */
-     const dropProgramsLongOver = (now: number): void => {
--        const over = new Map<string, GridTileProgram | null>();
--        const current = untracked(shown);
--        // At rest, a tile is filled again below and its provider asked: only
--        // those a scroll brought are passing, back where it began or not.
--        const passing = new Set(onScreen.map(({ xtream_id }) => xtream_id));
--        for (const { xtream_id } of visible) passing.delete(xtream_id);
--        // Drawn ahead and not on screen, its bar would stand still: it fills
--        // again, as the others, when its tile comes. Under a scroll, it moves.
--        for (const streamId of drawnAhead) {
--            const held = current.get(String(streamId));
--            const kept = passing.has(streamId) && held;
--            over.set(String(streamId), kept ? entryFor(kept.program) : null);
--            if (!kept) drawnAhead.delete(streamId);
--        }
--        for (const [key, { program }] of current) {
-+        const over = new Map<string, null>();
-+        for (const [key, { program }] of untracked(shown)) {
-             if (isEpgProgramLongOver(program, now)) over.set(key, null);
-         }
-         set(over);
-@@ -397,7 +330,6 @@ export function injectLiveTileEpg(
-     // tiles on screen are picked again; another account, other ids.
-     const repick = () => {
-         shown.set(new Map());
--        drawnAhead.clear();
-         load(visible);
-     };
-     const sources = inject(EpgSourceSettingsService);
-@@ -421,12 +353,6 @@ export function injectLiveTileEpg(
-         applied = key;
-         untracked(repick);
-     });
--    // After the one above, which empties the tiles of another account. An
--    // effect of the page runs before the grid under it is drawn.
--    effect(() => {
--        const items = list();
--        untracked(() => drawAhead(items));
+-// DEFAUT-LOCALSTORAGE-FERMETURE-F3 (e2e-main-loader.cjs says why).
+-const STORED_FOR_THE_APP = {
+-    'e2e-english-ui.preload.cjs': {
+-        localStorage: { 'iptvnator:preferred-language': 'en' },
+-    },
+-    'e2e-no-intro.preload.cjs': { sessionStorage: { 'aurora:intro': 'off' } },
+-    'e2e-intro-witness.preload.cjs': {
+-        sessionStorage: {
+-            'aurora:e2e-intro:webdriver': '0',
+-            'aurora:intro': 'on',
+-        },
+-    },
+-};
+-for (const file of readdirSync(__dirname).filter((name) =>
+-    name.endsWith('.preload.cjs')
+-)) {
+-    test(`${file} leaves DOM storage alone until the page is parsed`, () => {
+-        const { askedAtBirth, stored } = openPage(file);
+-        assert.deepEqual(askedAtBirth, []);
+-        assert.deepEqual(stored, {
+-            localStorage: {},
+-            sessionStorage: {},
+-            ...STORED_FOR_THE_APP[file],
+-        });
 -    });
+-}
+-
+-test('a language or an intro the page already stored is kept', () => {
+-    const kept = { 'iptvnator:preferred-language': 'fr', 'aurora:intro': 'on' };
+-    for (const file of [
+-        'e2e-english-ui.preload.cjs',
+-        'e2e-no-intro.preload.cjs',
+-    ]) {
+-        assert.deepEqual(openPage(file, kept).stored, {
+-            localStorage: kept,
+-            sessionStorage: kept,
+-        });
+-    }
+-});
+diff --git a/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs b/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs
+index 0ea7536c4..cb833eb58 100644
+--- a/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs
+@@ -1,25 +1,15 @@
+ 'use strict';
  
-     return {
-         programs: () => (enabled() ? shown() : null),
+-// Frame preload registered by e2e-main-loader.cjs. DOM storage is shared with
+-// the page's world, so the renderer reads this hint on its cold start: stored
+-// once the page is parsed, right before its deferred scripts (never sooner:
+-// e2e-main-loader.cjs says why). Main frame only.
++// Frame preload registered by e2e-main-loader.cjs. It runs before the page's
++// own scripts; DOM storage is shared with the page's world, so the renderer
++// reads this hint on its cold start. Main frame only.
+ (() => {
+     const key = 'iptvnator:preferred-language';
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            try {
+-                if (
+-                    window.top === window &&
+-                    window.localStorage.getItem(key) === null
+-                ) {
+-                    window.localStorage.setItem(key, 'en');
+-                }
+-            } catch {
+-                // about:blank and other opaque origins have no storage.
+-            }
+-        },
+-        { once: true }
+-    );
++    try {
++        if (window.top === window && window.localStorage.getItem(key) === null) {
++            window.localStorage.setItem(key, 'en');
++        }
++    } catch {
++        // about:blank and other opaque origins have no storage.
++    }
+ })();
+diff --git a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+index 8c0c3b74a..6dbfb0e51 100644
+--- a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+@@ -10,8 +10,6 @@
+ // It also turns the intro on: under Playwright `navigator.webdriver` is
+ // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
+ // for automation unless `aurora:intro` says 'on', as the web e2e does.
+-// It writes nothing before the page is parsed (e2e-main-loader.cjs says why):
+-// the intro only comes with the page's deferred scripts, after that.
+ // Main frame only.
+ (() => {
+     if (window.top !== window) return;
+@@ -25,6 +23,12 @@
+             // about:blank and other opaque origins have no storage.
+         }
+     };
++    note('webdriver', navigator.webdriver ? 1 : 0);
++    try {
++        window.sessionStorage.setItem('aurora:intro', 'on');
++    } catch {
++        // No storage: the gate decides alone.
++    }
+     let root = null;
+     let started = false;
+     new MutationObserver((changes) => {
+@@ -119,25 +123,10 @@
+             }
+         }
+         note('hero', JSON.stringify(hero));
+-        if (
+-            hero.changeAt !== null ||
+-            (goneAt !== null && now - goneAt > 20000)
+-        ) {
++        if (hero.changeAt !== null || (goneAt !== null && now - goneAt > 20000)) {
+             return;
+         }
+         requestAnimationFrame(frame);
+     };
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            note('webdriver', navigator.webdriver ? 1 : 0);
+-            try {
+-                window.sessionStorage.setItem('aurora:intro', 'on');
+-            } catch {
+-                // No storage: the gate decides alone.
+-            }
+-            requestAnimationFrame(frame);
+-        },
+-        { once: true }
+-    );
++    requestAnimationFrame(frame);
+ })();
+diff --git a/apps/electron-backend-e2e/src/e2e-main-loader.cjs b/apps/electron-backend-e2e/src/e2e-main-loader.cjs
+index 14a20d44b..5d191229b 100644
+--- a/apps/electron-backend-e2e/src/e2e-main-loader.cjs
++++ b/apps/electron-backend-e2e/src/e2e-main-loader.cjs
+@@ -23,13 +23,6 @@
+  * language hint `en` when the profile has none, before the renderer's own
+  * scripts run. A profile that already holds a hint keeps it, so a test that
+  * switches language and relaunches sees its own choice.
+- * No preload here asks for DOM storage at the birth of the page
+- * (DEFAUT-LOCALSTORAGE-FERMETURE-F3): Chromium can refuse it to a document the
+- * browser has not registered yet ("race condition between committing the new
+- * document and binding the DOM Storage", dom_storage_context_wrapper.cc), and
+- * that page then reads it empty, and keeps nothing, for as long as it lives.
+- * They wait for `readystatechange`, between the parsing of the page and its
+- * deferred scripts: the moment the app itself first asks.
+  * `IPTVNATOR_E2E_APP_LANGUAGE=app-default` leaves the app's own default, for
+  * a test of the first-start language.
+  *
+diff --git a/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs b/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs
+index 0397d35f8..65759d84a 100644
+--- a/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs
+@@ -5,26 +5,18 @@
+ // this suite's tests click and measure from the first frame; Playwright's
+ // Electron launch does not promise `navigator.webdriver`, which the intro's
+ // gate also reads. DOM storage is shared with the page's world, so this
+-// switch is read by `shouldPlayStartupIntro` before the app boots. It is set
+-// once the page is parsed, right before its deferred scripts (never sooner:
+-// e2e-main-loader.cjs says why). A value already set (a test that asks for the
+-// intro) is kept. Main frame only.
++// switch is read by `shouldPlayStartupIntro` before the app boots. A value
++// already set (a test that asks for the intro) is kept. Main frame only.
+ (() => {
+     const key = 'aurora:intro';
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            try {
+-                if (
+-                    window.top === window &&
+-                    window.sessionStorage.getItem(key) === null
+-                ) {
+-                    window.sessionStorage.setItem(key, 'off');
+-                }
+-            } catch {
+-                // about:blank and other opaque origins have no storage.
+-            }
+-        },
+-        { once: true }
+-    );
++    try {
++        if (
++            window.top === window &&
++            window.sessionStorage.getItem(key) === null
++        ) {
++            window.sessionStorage.setItem(key, 'off');
++        }
++    } catch {
++        // about:blank and other opaque origins have no storage.
++    }
+ })();
+diff --git a/apps/electron-backend-e2e/src/electron-test-fixtures.ts b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
+index 37f7697e5..c029eb3be 100644
+--- a/apps/electron-backend-e2e/src/electron-test-fixtures.ts
++++ b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
+@@ -86,27 +86,17 @@ export const e2eContentTraceMainPath = join(
+  * while this suite was written in English. The Electron windows get the
+  * English hint from e2e-english-ui.preload.cjs; a PWA page that a test opens
+  * itself gets it with `await context.addInitScript(startInEnglish)` right after
+- * `browser.newContext()`. A page that already stored a language keeps it. Like
+- * the preload, never at the birth of the page (e2e-main-loader.cjs says why).
++ * `browser.newContext()`. A page that already stored a language keeps it.
+  */
+ export function startInEnglish(): void {
+     const key = 'iptvnator:preferred-language';
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            try {
+-                if (
+-                    window.top === window &&
+-                    localStorage.getItem(key) === null
+-                ) {
+-                    localStorage.setItem(key, 'en');
+-                }
+-            } catch {
+-                // about:blank and other opaque origins have no storage.
+-            }
+-        },
+-        { once: true }
+-    );
++    try {
++        if (window.top === window && localStorage.getItem(key) === null) {
++            localStorage.setItem(key, 'en');
++        }
++    } catch {
++        // about:blank and other opaque origins have no storage.
++    }
+ }
+ 
+ export const m3uFixturePath = join(
+diff --git a/apps/electron-backend-e2e/src/source-sync.e2e.ts b/apps/electron-backend-e2e/src/source-sync.e2e.ts
+index b45a643bc..8e2c3b00a 100644
+--- a/apps/electron-backend-e2e/src/source-sync.e2e.ts
++++ b/apps/electron-backend-e2e/src/source-sync.e2e.ts
+@@ -69,17 +69,11 @@ async function browserClient(page: Page, apiUrl: string, token = '') {
+         const { instanceId } = await (
+             await fetch(`${apiUrl}/v1/instance`)
+         ).json();
+-        // Never at the birth of the page: e2e-main-loader.cjs says why.
+         await page.addInitScript(
+             ({ apiUrl, instanceId, token }) =>
+-                document.addEventListener(
+-                    'readystatechange',
+-                    () =>
+-                        sessionStorage.setItem(
+-                            `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
+-                            token
+-                        ),
+-                    { once: true }
++                sessionStorage.setItem(
++                    `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
++                    token
+                 ),
+             { apiUrl, instanceId, token }
+         );

@@ -119,7 +119,6 @@ describe('HtmlVideoAudioRelay', () => {
             userAgent: 'VLC/3.0',
             referer: null,
             origin: null,
-            startSeconds: 600,
         });
         expect(sourceOf(video)).toBe(`${RELAY}?start=600`);
         expect(video.querySelector('source')?.getAttribute('type')).toBe(
@@ -425,7 +424,6 @@ describe('HtmlVideoAudioRelay, the sound the provider announces (C329 a)', () =>
             userAgent: 'VLC/3.0',
             referer: null,
             origin: null,
-            startSeconds: 600,
         });
         expect(sourceOf(video)).toBe(`${RELAY}?start=600`);
         expect(load).toHaveBeenCalledTimes(2);

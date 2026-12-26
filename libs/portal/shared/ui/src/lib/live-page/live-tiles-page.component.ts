@@ -23,6 +23,7 @@ import {
 } from '../components/grid-list/grid-list.component';
 import { InfiniteScrollDirective } from '../directives/infinite-scroll.directive';
 import { createLiveCatalogShowcase } from './live-catalog-showcase';
+import { LiveListSearchComponent } from './live-list-search.component';
 import { LivePageHeaderComponent } from './live-page-header.component';
 import { LiveShowcaseToolbarComponent } from './live-showcase-toolbar.component';
 import { createLiveTilesView, injectLiveLanguage } from './live-tiles-view';
@@ -45,6 +46,7 @@ const RENDER_CHUNK = 50;
     imports: [
         GridListComponent,
         InfiniteScrollDirective,
+        LiveListSearchComponent,
         LivePageHeaderComponent,
         LiveShowcaseToolbarComponent,
         NgTemplateOutlet,
@@ -159,6 +161,7 @@ export class LiveTilesPageComponent<T extends object> {
                 !this.railFolded() &&
                 (this.phone() || !this.panelsHidden())
         ),
+        tiles: computed(() => !this.loading()),
         lead: this.lead,
     });
 

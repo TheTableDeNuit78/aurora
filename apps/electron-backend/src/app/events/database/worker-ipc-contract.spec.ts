@@ -341,44 +341,6 @@ describe('database worker IPC contract', () => {
         }
     );
 
-    it('3R-POSITION-ARRET, DEFAUT-FAVORI-PERDU-EN-QUITTANT-F8: quitting waits for each short write of his on its way — a resume point, a star, a history row, an account — and for nothing else', async () => {
-        // The same module instance as the handlers' (reset before each test).
-        const { settleHeldWrites } = await import('../../services/held-writes');
-        const held = new Set<string>();
-        for (const { operation, args } of workerIpcContractCases) {
-            const page = getHandler(operation)(createIpcEvent(), ...args);
-            if (settleHeldWrites() !== null) held.add(operation);
-            await page;
-            // Answered: the quit is not held by it any more.
-            expect([operation, settleHeldWrites()]).toEqual([operation, null]);
-        }
-        // Not here: a read, a cache, a long write (an import, an account
-        // deleted, a whole list replaced).
-        expect([...held].sort()).toEqual([
-            'DB_ADD_FAVORITE',
-            'DB_ADD_RECENT_ITEM',
-            'DB_APPLY_ACCOUNT_TAKEOVER',
-            'DB_CLEAR_PLAYBACK_POSITION',
-            'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
-            'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
-            'DB_CLEAR_RECENTLY_VIEWED',
-            'DB_CLEAR_VOD_SOURCE_PIN',
-            'DB_CREATE_PLAYLIST',
-            'DB_REMOVE_FAVORITE',
-            'DB_REMOVE_RECENT_ITEM',
-            'DB_REMOVE_RECENT_ITEMS_BATCH',
-            'DB_REORDER_GLOBAL_FAVORITES',
-            'DB_SAVE_PLAYBACK_POSITION',
-            'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
-            'DB_SET_APP_STATE',
-            'DB_SET_VOD_SOURCE_PIN',
-            'DB_UPDATE_CATEGORY_VISIBILITY',
-            'DB_UPDATE_PLAYLIST',
-            'DB_UPSERT_APP_PLAYLIST',
-            'DB_UPSERT_APP_PLAYLISTS',
-        ]);
-    });
-
     it('waits for the migrated schema before dispatching to the worker', async () => {
         // The renderer loads BEFORE `initDatabase()` in main.ts, and the
         // worker opens the database file without running any migration. So a

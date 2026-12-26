@@ -333,17 +333,6 @@ export class EpgGuideNowPlayingComponent implements OnInit, OnDestroy {
         this.giveFocusBack(this.closeGuideButton()?.nativeElement ?? null);
     }
 
-    /** The button goes down on it (`EpgGuideCatchUp.ahead`). */
-    startOverAhead(event: PointerEvent): void {
-        const target = this.startOverTarget();
-        if (target)
-            this.source?.catchUp?.ahead?.(
-                event,
-                target.channel,
-                target.program
-            );
-    }
-
     /** « Fermer la fiche »: back to the programme that plays. */
     closeSheet(): void {
         const entry = this.entry();

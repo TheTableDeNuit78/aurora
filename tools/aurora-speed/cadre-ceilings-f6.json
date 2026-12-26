@@ -488,43 +488,10 @@
             "ecran": "onglet-movies",
             "tour": 1,
             "mesure": "complet",
-            "reduitMax": 200,
-            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 168 (158–214), sans animations 171 (149–181). Avant : 20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
-            "raison": "26 déc. 2026 à 07:29 : 368 → 200, avec animations 361 → 214, la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 575 (484–672), sans animations 577 (514–609), elle tombe. Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)",
-            "normalMax": 214
-        },
-        {
-            "nom": "Favoris, les ouvrir par la barre, la 1re fois, tout affiché",
-            "ligne": 8,
-            "ecran": "onglet-favorites",
-            "tour": 1,
-            "mesure": "complet",
-            "coutMax": 20,
-            "reduitMax": 51,
-            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 31 (30–37), sans animations 31 (31–34)",
-            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3) ; aussi 5-TEMOIN-SANS-ANIMATIONS-PLUS-LENT-F3 ; l'app d'avant cbb7d011a6 : normal 60 (59–84), sans animations 68 (66–76), elle tombe"
-        },
-        {
-            "nom": "Historique, l’ouvrir par la barre, la 1re fois, tout affiché",
-            "ligne": 8,
-            "ecran": "onglet-history",
-            "tour": 1,
-            "mesure": "complet",
-            "coutMax": 23,
-            "reduitMax": 38,
-            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 21 (17–24), sans animations 18 (16–22)",
-            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-HISTORIQUE-REPRENDRE-DES-LA-1RE-IMAGE-F3) ; l'app d'avant cbb7d011a6 : normal 47 (40–49), sans animations 46 (36–48), elle tombe"
-        },
-        {
-            "nom": "Séries, la grande image du haut est là, plus rien ne bouge",
-            "ligne": 8,
-            "ecran": "onglet-series",
-            "tour": 1,
-            "mesure": "complet",
-            "coutMax": 48,
-            "reduitMax": 93,
-            "mesure_du": "exe 73f97395e9, le 26 déc. 2026 à 07:29 : normal 101 (82–109), sans animations 73 (72–81)",
-            "raison": "posé le 26 déc. 2026 à 07:29 à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) (5-SERIES-BOUGE-ENCORE-450MS-F8) ; l'app d'avant cbb7d011a6 : normal 536 (533–565), sans animations 562 (530–577), elle tombe"
+            "normalMax": 361,
+            "reduitMax": 368,
+            "mesure_du": "20261225-0719-f2-cadre : normal 309 (302–353), sans animations 315 (250–364) ; témoin 59 pour 53, machine chargée : un maximum (577 le 24 déc., avant la correction)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         }
     ]
 }

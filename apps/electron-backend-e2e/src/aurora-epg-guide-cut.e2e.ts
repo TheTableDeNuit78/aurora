@@ -64,8 +64,6 @@ interface CutLook {
     readonly end: number;
     readonly block: Box;
     readonly title: Box;
-    /** From its chip's start: rounded once, a chip rarely starts on a whole px. */
-    readonly titleInChip: number;
     readonly time: Box;
     readonly marker: string;
 }
@@ -165,7 +163,6 @@ function lookOf(page: Page, row: number, title: string) {
                     right: Math.round(rect?.right ?? -1),
                 };
             };
-            const words = block.querySelector('.epg-guide-row__title');
             const time = block.querySelector('.epg-guide-row__time');
             const viewport = document.querySelector(
                 '.epg-guide__viewport'
@@ -180,11 +177,7 @@ function lookOf(page: Page, row: number, title: string) {
                         ?.getBoundingClientRect().right ?? -1
                 ),
                 block: box(block),
-                title: box(words),
-                titleInChip: Math.round(
-                    (words?.getBoundingClientRect().left ?? -1) -
-                        block.getBoundingClientRect().left
-                ),
+                title: box(block.querySelector('.epg-guide-row__title')),
                 time: box(time),
                 marker: time
                     ? getComputedStyle(time, '::before').content
@@ -780,7 +773,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says Â« â€
                         await expect
                             .poll(
                                 async () => {
-                                    const { block, titleInChip, time, end } =
+                                    const { block, title, time, end } =
                                         await lookOf(
                                             page,
                                             chosen.row,
@@ -794,7 +787,7 @@ test.describe('Aurora: a programme that goes on past the visible lane says Â« â€
                                         words:
                                             when === 'whole words'
                                                 ? end - time.right
-                                                : titleInChip,
+                                                : title.left - block.left,
                                     };
                                 },
                                 { message: `compact: ${when} at the end` }
