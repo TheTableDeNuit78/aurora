@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
+index 48a9c5ce4..902a552e9 100644
+--- a/libs/shared/interfaces/src/lib/account-stream.util.ts
++++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
+@@ -49,7 +49,7 @@ function accountOfReplayScript(address: URL): StreamAccount | null {
+     const server = /^(.*?)\/+streaming\/timeshift\.php$/.exec(address.pathname);
+     const username = address.searchParams.get('username');
+     const password = address.searchParams.get('password');
+-    if (!server || !username || !password) return null;
++    if (!server) return null;
+     return { serverUrl: address.origin + server[1], username, password };
+ }
+ 

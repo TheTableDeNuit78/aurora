@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
+index 48a9c5ce4..fd5358687 100644
+--- a/libs/shared/interfaces/src/lib/account-stream.util.ts
++++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
+@@ -19,7 +19,7 @@ export function playsOnAccount(url: string | null | undefined): boolean {
+         return (
+             /^https?:$/.test(address.protocol) &&
+             (ACCOUNT_STREAM_PATH.test(address.pathname) ||
+-                accountOfReplayScript(address) !== null)
++                !address)
+         );
+     } catch {
+         return false;

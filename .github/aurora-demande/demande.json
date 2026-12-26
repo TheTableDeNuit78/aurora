@@ -1,328 +1,62 @@
 {
- "source": "0a0fbd1d853a471b24019dd70dbf5760bf02baf9",
+ "source": "22d968bec002c4694b7d9ff581a54ac64f36ad68",
  "lots": [
   "commit",
-  "fausses-replay.cjs",
-  "audio-relay.server.spec.ts",
-  "audio-relay-args.spec.ts",
-  "audio-relay-track-listing.spec.ts",
-  "html-video-audio-relay.spec.ts",
-  "html-video-audio-relay-cut.spec.ts",
-  "web-video-controls.adapter.commands.spec.ts",
-  "html-video-player.component.spec.ts",
-  "html-video-player.component.shared-controls.sources.spec.ts"
+  "fausses-php.cjs"
  ],
- "base": "0ea818acd9bda08d5f0fd585e1bca8dbad067817",
+ "base": "0a0fbd1d853a471b24019dd70dbf5760bf02baf9",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.commands.spec.ts"
+   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
   ],
   "fausses": [
    {
-    "id": "dolby-replay-1",
+    "id": "replay-php-1",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "l'app d'avant : une émission muette n'est pas envoyée"
+    "tombe": "a place is taken by http://panel.example/streaming/timeshift.php",
+    "dit": "l'app d'avant : la place pas vue"
    },
    {
-    "id": "dolby-replay-2",
+    "id": "replay-php-2",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "jamais regardée : ce n’est pas une chaîne"
+    "tombe": "a server under a path: https://x.example/tv/streaming/timeshift.php",
+    "dit": "l'app d'avant : le compte pas lu"
    },
    {
-    "id": "dolby-replay-3",
+    "id": "replay-php-3",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "envoyée au relais des chaînes"
+    "tombe": "nobody loses a place for http://panel.example/streaming/timeshift.php",
+    "dit": "sans compte dans l’adresse, une place quand même"
    },
    {
-    "id": "dolby-replay-4",
+    "id": "replay-php-4",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "deux connexions à la fois"
+    "tombe": "a server under a path: https://x.example/tv/streaming/timeshift.php",
+    "dit": "le chemin du serveur perdu"
    },
    {
-    "id": "dolby-replay-5",
+    "id": "replay-php-5",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+     "libs/shared/interfaces/src/lib/account-stream.util.spec.ts"
     ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "la 2e fois, encore mpegts.js d’abord"
-   },
-   {
-    "id": "dolby-replay-6",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "une autre lecture, jamais renvoyée"
-   },
-   {
-    "id": "dolby-replay-7",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "films’ relay once its connection is over",
-    "dit": "reprise à zéro, pas à sa seconde"
-   },
-   {
-    "id": "dolby-replay-8",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length its programme says",
-    "dit": "sa longueur jamais lue dans l’émission"
-   },
-   {
-    "id": "dolby-replay-9",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length its programme says",
-    "dit": "des sauts permis sans longueur : retour à zéro"
-   },
-   {
-    "id": "dolby-replay-10",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length read by its relay",
-    "dit": "des sauts bloqués alors que ffmpeg a lu la longueur"
-   },
-   {
-    "id": "dolby-replay-11",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length its programme says",
-    "dit": "la barre pas prévenue des sauts bloqués"
-   },
-   {
-    "id": "dolby-replay-12",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length its programme says",
-    "dit": "le blocage pas dit au lecteur"
-   },
-   {
-    "id": "dolby-replay-13",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length its programme says",
-    "dit": "sa fin prise pour une coupure"
-   },
-   {
-    "id": "dolby-replay-14",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "plays as before, mute, when its relay is",
-    "dit": "relais refusé : rendue à la balise, qui ne la lit pas"
-   },
-   {
-    "id": "dolby-replay-15",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "plays as before, mute, when its relay is",
-    "dit": "relais refusé : renvoyée au relais sans fin"
-   },
-   {
-    "id": "dolby-replay-16",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "is said to be cut when its relay breaks further on",
-    "dit": "relais cassé plus loin : repart du début, sans un mot"
-   },
-   {
-    "id": "dolby-replay-17",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "with the length its programme says",
-    "dit": "le début joué, la barre à la seconde demandée"
-   },
-   {
-    "id": "dolby-replay-18",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "breaks further on (from 0",
-    "dit": "coupée avant la seconde demandée : prise pour « rien au départ »"
-   },
-   {
-    "id": "dolby-replay-19",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "stays as it is when it is read by a browser",
-    "dit": "au navigateur, sans relais : arrêtée pour rien"
-   },
-   {
-    "id": "dolby-replay-20",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "goes on from its relay once its connection is over; cut",
-    "dit": "l'app d'avant : la suivante demandée avant que le relais soit fini"
-   },
-   {
-    "id": "dolby-replay-21",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "left, its relay is waited for a moment at most",
-    "dit": "un relais qui ne répond pas : attendu sans fin"
-   },
-   {
-    "id": "dolby-replay-22",
-    "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
-    ],
-    "tombe": "left, its relay is waited for a moment at most",
-    "dit": "une source quittée pendant l’attente part quand même"
-   },
-   {
-    "id": "dolby-replay-23",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
-    ],
-    "tombe": "closing a channel is answered once",
-    "dit": "le programme répond sans attendre la fin de ffmpeg"
-   },
-   {
-    "id": "dolby-replay-24",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
-    ],
-    "tombe": "closing a channel is answered once",
-    "dit": "le ffmpeg d’une chaîne pas suivi"
-   },
-   {
-    "id": "dolby-replay-25",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
-    ],
-    "tombe": "closing a film is answered once",
-    "dit": "le ffmpeg d’un film pas suivi"
-   },
-   {
-    "id": "dolby-replay-26",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "reads a raw .ts on an account of one place",
-    "dit": "un .ts lu sans passer par notre serveur : deux lectures à la fois"
-   },
-   {
-    "id": "dolby-replay-27",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "is for a film in one file",
-    "dit": "l’émission de timeshift.php, sans passer par notre serveur"
-   },
-   {
-    "id": "dolby-replay-28",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "is for a film in one file",
-    "dit": "une liste prise pour un .ts"
-   },
-   {
-    "id": "dolby-replay-29",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "reads a raw .ts on an account of one place",
-    "dit": "une longueur inventée, crue"
-   },
-   {
-    "id": "dolby-replay-30",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "reads a raw .ts on an account of one place",
-    "dit": "la place refusée jamais dite"
-   },
-   {
-    "id": "dolby-replay-31",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "reads a raw .ts on an account of one place",
-    "dit": "depuis 0, sa fin demandée quand même"
-   },
-   {
-    "id": "dolby-replay-32",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
-    ],
-    "tombe": "reads a raw .ts on an account of one place",
-    "dit": "une liste sans longueur gardée sur le disque"
-   },
-   {
-    "id": "dolby-replay-33",
-    "specs": [
-     "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
-    ],
-    "tombe": "closes on request, and closes everything",
-    "dit": "la page jamais prévenue"
+    "tombe": "a server under a path: http://x.example//streaming/timeshift.php",
+    "dit": "un « / » de trop après le serveur, gardé"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
-   "apps/electron-backend/src/app/events/audio-relay.events.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-args.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-element.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-listing.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-live.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
-   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-bridge.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-file-sound.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-mpegts.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts"
+   "libs/shared/interfaces/src/lib/account-stream.util.spec.ts",
+   "libs/shared/interfaces/src/lib/account-stream.util.ts"
   ]
  }
 }

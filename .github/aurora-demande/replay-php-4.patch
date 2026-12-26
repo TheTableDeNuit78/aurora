@@ -1,0 +1,13 @@
+diff --git a/libs/shared/interfaces/src/lib/account-stream.util.ts b/libs/shared/interfaces/src/lib/account-stream.util.ts
+index 48a9c5ce4..55fd77d12 100644
+--- a/libs/shared/interfaces/src/lib/account-stream.util.ts
++++ b/libs/shared/interfaces/src/lib/account-stream.util.ts
+@@ -50,7 +50,7 @@ function accountOfReplayScript(address: URL): StreamAccount | null {
+     const username = address.searchParams.get('username');
+     const password = address.searchParams.get('password');
+     if (!server || !username || !password) return null;
+-    return { serverUrl: address.origin + server[1], username, password };
++    return { serverUrl: address.origin, username, password };
+ }
+ 
+ /** What comes before the user name and the password in an Xtream address. */
