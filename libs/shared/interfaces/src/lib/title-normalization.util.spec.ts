@@ -30,6 +30,23 @@ describe('normalizeTitleKeys', () => {
                 trailingYear: 1999,
             }
         );
+        // « HQ » after the year marks one more copy of the film…
+        const ballerina = normalizeTitleKeys('FR - Ballerina (2025)');
+        expect(ballerina.exact).toBe('ballerina');
+        for (const copy of ['(2025) HQ', '[2025]HQ', '(2025) HQ ']) {
+            expect(normalizeTitleKeys(`FR - Ballerina ${copy}`)).toEqual(
+                ballerina
+            );
+        }
+        // …anywhere else it is the name's own, and « LQ » is never dropped.
+        for (const [title, kept] of [
+            ['EN - The Fall of HQ Trivia (2023)', 'the fall of hq trivia'],
+            ['Mission HQ (2022)', 'mission hq'],
+            ['Mission HQ', 'mission hq'],
+            ['FR - Ballerina (2025) LQ', 'ballerina lq'],
+        ]) {
+            expect(normalizeTitleKeys(title).exact).toBe(kept);
+        }
     });
 
     it('never strips a year that IS the whole title', () => {

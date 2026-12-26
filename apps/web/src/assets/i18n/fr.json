@@ -153,7 +153,6 @@
                 "DELETING_FAVORITES": "Suppression des favoris…",
                 "DELETING_RECENT": "Suppression des éléments récemment consultés…",
                 "DELETING_PROGRESS": "Suppression de la progression de lecture…",
-                "DELETING_DOWNLOADS": "Suppression des téléchargements…",
                 "DELETING_CONTENT": "Suppression du contenu en cache…",
                 "DELETING_CATEGORIES": "Suppression des catégories…",
                 "DELETING_PLAYLIST": "Suppression de l'enregistrement de la source…"
@@ -421,8 +420,8 @@
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Chaque requête sera exécutée indépendamment. Les serveurs indisponibles peuvent mettre plus de temps à signaler une erreur.",
         "CARD_HIDDEN_TITLES": "Titres masqués",
         "HIDDEN_TITLES": "Les titres que tu as masqués",
-        "HIDDEN_TITLES_DESCRIPTION": "Clic droit sur une affiche de Films ou de Séries, puis « Masquer ce titre » : il quitte cet écran, sur tous tes comptes. « Réafficher » le rend.",
-        "HIDDEN_TITLES_DESCRIPTION_PHONE": "Garde le doigt appuyé sur une affiche de Films ou de Séries, puis « Masquer ce titre » : il quitte cet écran, sur tous tes comptes. « Réafficher » le rend.",
+        "HIDDEN_TITLES_DESCRIPTION": "Clic droit sur une affiche de Films ou de Séries, puis « Masquer ce titre », ou sur une chaîne de Direct, puis « Masquer cette chaîne » : le titre, ou la chaîne avec toutes ses versions, quitte cet écran, sur tous tes comptes. « Réafficher » le rend.",
+        "HIDDEN_TITLES_DESCRIPTION_PHONE": "Garde le doigt appuyé sur une affiche de Films ou de Séries, puis « Masquer ce titre », ou sur une chaîne de Direct, puis « Masquer cette chaîne » : le titre, ou la chaîne avec toutes ses versions, quitte cet écran, sur tous tes comptes. « Réafficher » le rend.",
         "HIDDEN_TITLES_EMPTY": "Aucun titre n’est masqué.",
         "HIDDEN_TITLES_COUNT": "{{count}} titre(s) masqué(s)",
         "HIDDEN_TITLES_SHOW": "Réafficher",
@@ -699,8 +698,6 @@
             "CONSEQUENCE_FAVORITES_ONE": "Les favoris enregistrés pour cette source",
             "CONSEQUENCE_RECENTLY_VIEWED": "L’historique de ce que tu as regardé",
             "CONSEQUENCE_PLAYBACK": "Les positions de lecture enregistrées",
-            "CONSEQUENCE_DOWNLOADS": "Les entrées d’historique de téléchargement liées à ces sources",
-            "CONSEQUENCE_DOWNLOADS_ONE": "Les entrées d’historique de téléchargement liées à cette source",
             "CONSEQUENCE_XTREAM_CACHE": "Les catégories Xtream importées et le contenu mis en cache localement",
             "BACKUP_HINT": "Utilise d’abord Exporter si tu veux une sauvegarde restaurable avant la suppression.",
             "CONFIRM": "Tout supprimer"
@@ -1058,6 +1055,7 @@
         "ADD_FAVORITE": "Ajouter aux favoris",
         "SHOW_DETAILS": "Afficher les détails de la chaîne",
         "MAP_EPG": "Choisir le bon guide",
+        "HIDE_CHANNEL": "Masquer cette chaîne",
         "FAVORITES_UPDATED": "Les favoris ont été mis à jour !",
         "SELECT_CHANNEL_PLAYBACK": "Sélectionne une chaîne pour démarrer la lecture",
         "SORT_CHANNELS": "Trier les chaînes",
@@ -1871,7 +1869,11 @@
             "ALL_MISSING": "Tes dossiers sont introuvables. Rebranche ton disque, puis touche « Rescanner ».",
             "FAILED": "Aurora n’a pas pu lire tes dossiers.",
             "PHONE_EMPTY": "Rien à regarder ici pour l’instant. Sur ton PC, ouvre Téléchargements, « Mes fichiers », et ajoute un dossier.",
-            "SEEN_SERIES": "Tu as vu cette série"
+            "SEEN_SERIES": "Tu as vu cette série",
+            "SAGAS": "Sagas",
+            "SAGAS_SORTING": "Aurora range tes films par saga…",
+            "SAGAS_NONE": "Aucun de tes films ne fait partie d’une saga à compléter.",
+            "BETTER_BADGE": "{{quality}} dispo"
         },
         "OFFLINE": "Hors ligne",
         "ON_PC": "Sur ton PC",
@@ -2089,7 +2091,10 @@
             "WATCHED": "Vu",
             "NOT_FOUND_TITLE": "Fichier introuvable",
             "NOT_FOUND_BODY": "Il n’est plus sur ton disque, ou son disque est débranché.",
-            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier."
+            "NOT_OPENED": "Aurora n’a pas pu ouvrir ce fichier.",
+            "BETTER_STATED": "En {{quality}} chez ton fournisseur",
+            "BETTER_ANNOUNCED": "Annoncé en {{quality}} chez ton fournisseur",
+            "BETTER_HINT": "Ton fichier est en {{file}}. Ouvre la fiche de ton fournisseur, pour le lire ou le télécharger."
         },
         "OFFLINE_DETAIL": {
             "AVAILABLE": "Disponible hors ligne",

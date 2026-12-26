@@ -8,6 +8,7 @@ import {
 } from './audio-relay-args';
 import {
     type AudioRelayVerdict,
+    type AudioRelayVideoSize,
     audioRelayVerdict,
     parseAudioRelayBitRate,
     parseAudioRelayDuration,
@@ -17,7 +18,11 @@ import { listedSubtitles } from './audio-relay-subtitles';
 import { listedAudioTracks } from './audio-relay-track-listing';
 import type { RelayProcess, SpawnRelayProcess } from './audio-relay.server';
 
-/** What the track listing found: the verdict, and the film's length. */
+/**
+ * What the track listing found: the verdict, and the film's length.
+ * `audio-relay-films.ts` keeps it on the disk: another shape, or a track read
+ * another way, raises its `VERSION`.
+ */
 export interface AudioRelayInspection {
     readonly verdict: AudioRelayVerdict;
     readonly durationSeconds: number | null;
@@ -25,6 +30,8 @@ export interface AudioRelayInspection {
     readonly bitRateKbps?: number | null;
     /** The picture's codec: an MPEG-TS carries only some as they are. */
     readonly video?: string | null;
+    /** Its size, once read (the quality of a film of « Mes fichiers »). */
+    readonly videoSize?: AudioRelayVideoSize;
     /** Its subtitle tracks (`filmSubtitles` only), once read. */
     readonly subtitles?: readonly AudioRelaySubtitleTrack[];
     /** No subtitle to show, but others (`listedSubtitles`). */
@@ -71,6 +78,7 @@ export function listRelaySource(
                 durationSeconds: read ? parseAudioRelayDuration(stderr) : null,
                 bitRateKbps: read ? parseAudioRelayBitRate(stderr) : null,
                 video: probe?.video ?? null,
+                ...(probe?.videoSize ? { videoSize: probe.videoSize } : {}),
                 ...(read && lister.filmSubtitles
                     ? listedSubtitles(stderr)
                     : {}),

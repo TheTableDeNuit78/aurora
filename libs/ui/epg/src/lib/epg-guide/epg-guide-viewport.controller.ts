@@ -392,8 +392,13 @@ export class EpgGuideViewportController {
             .subscribe(() => callback());
     }
 
-    /** Put the now-line into view, and the playing channel's row with it. */
-    scrollToNow(nowLeftPx: number | null, animate: boolean): void {
+    /** Put the now-line into view, and the playing channel's row with it
+     * (`withRows`; without, the rows shown stay). */
+    scrollToNow(
+        nowLeftPx: number | null,
+        animate: boolean,
+        withRows = true
+    ): void {
         this.arriving = false;
         const viewport = this.host.viewport();
         if (!viewport || nowLeftPx === null) {
@@ -409,7 +414,7 @@ export class EpgGuideViewportController {
                     nowLeftPx,
                     this.host.channelColumnPx()
                 ),
-                top: this.activeRowTop() ?? undefined,
+                top: withRows ? (this.activeRowTop() ?? undefined) : undefined,
             },
             animate
         );

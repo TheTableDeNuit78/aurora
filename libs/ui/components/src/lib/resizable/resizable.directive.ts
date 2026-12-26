@@ -392,6 +392,9 @@ export class ResizableDirective
     private endResize(): void {
         if (!this.isResizing()) return;
 
+        // Let go while the mouse still moves, the last width comes in the same
+        // frame: laid out here, still held. After, the column would slide to it.
+        this.renderedWidth();
         this.letGo();
         // A click on the handle is not a resize: persisting would save the
         // width this sidebar clamped instead of the shared one.

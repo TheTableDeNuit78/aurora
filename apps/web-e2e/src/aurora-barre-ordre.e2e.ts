@@ -182,25 +182,32 @@ test('@barre-ordre @barre ce qui passe sous « ⋯ » suit l’ordre choisi, « 
     await expect(onglets(page)).toHaveText([...choisi, 'Comptes']);
     await page.setViewportSize(ETROITE);
 
-    // Les derniers du cadre partent les premiers, dans l'ordre choisi :
-    // Accueil, au bout, d'abord ; « Comptes » reste, épinglé.
+    // « Comptes » reste, épinglé.
     const caches = page.locator('.bar-tab.is-overflowing');
     await expect(caches).not.toHaveCount(0);
-    const nomsCaches = (await caches.allTextContents()).map((t) => t.trim());
-    expect(nomsCaches).toEqual(choisi.slice(-nomsCaches.length));
-    expect(nomsCaches).toContain('Accueil');
     await expect(page.getByTestId('bar-tab-accounts')).toBeInViewport({
         ratio: 1,
     });
 
-    // « ⋯ » les liste d'abord, dans le même ordre.
+    // Les derniers du cadre partent les premiers, dans l'ordre choisi :
+    // Accueil, au bout, d'abord ; « ⋯ » les liste d'abord, dans le même ordre.
+    // Sur une machine chargée, la barre les cache en deux temps (Accueil, puis
+    // Historique) : la barre et la liste se relisent ensemble, jamais l'une
+    // avant l'autre (5-ESSAI-BARRE-ORDRE-153-A-DEUX-INSTABLE-F4).
     await page.locator('[data-test-id="rail-more"]').click();
     const panneau = page.locator('[data-test-id="rail-more-panel"]');
     await expect(panneau).toBeVisible();
-    const noms = await panneau
-        .locator('a.rail-more-link')
-        .evaluateAll((els) =>
-            els.map((e) => e.querySelector('span')?.textContent?.trim())
+    await expect(async () => {
+        const nomsCaches = (await caches.allTextContents()).map((t) =>
+            t.trim()
         );
-    expect(noms.slice(0, nomsCaches.length)).toEqual(nomsCaches);
+        const noms = await panneau
+            .locator('a.rail-more-link')
+            .evaluateAll((els) =>
+                els.map((e) => e.querySelector('span')?.textContent?.trim())
+            );
+        expect(nomsCaches).toContain('Accueil');
+        expect(nomsCaches).toEqual(choisi.slice(-nomsCaches.length));
+        expect(noms.slice(0, nomsCaches.length)).toEqual(nomsCaches);
+    }).toPass({ timeout: 5_000 });
 });

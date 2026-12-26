@@ -20,9 +20,11 @@ import {
 import { of, Subject } from 'rxjs';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import {
+    type HiddenTitle,
     hiddenTitleKeysOf,
     SearchFilters,
     XtreamContentItem,
+    XtreamHiddenTitlesService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -648,6 +650,47 @@ describe('SearchResultsComponent — where the layout puts each part', () => {
                         .querySelector('[data-test-id="search-near"]')
                         ?.textContent?.trim()
                 ).toBe('PORTALS.SEARCH_VIEW.NEAR_TITLES_TOO');
+
+                // DEFAUT-RECHERCHE-EMISSION-FINIE-F3: left open, nothing typed
+                // and nothing asked, the rows follow the hour.
+                dbSearchProgrammes.mockClear();
+                const until = (date: string) => Date.parse(date) - Date.now();
+                expect(await pause(page, until(at(23, 22, 5)) - 1)).toEqual(
+                    KOH_LANTA
+                );
+                expect(await pause(page, 1)).toEqual([KOH_LANTA[1]]);
+                expect(await pause(page, until(at(24, 0)))).toEqual([
+                    'Koh-Lanta : le choc: W9, aujourd’hui à 20:55',
+                ]);
+                expect(await pause(page, until(at(24, 20, 55)))).toEqual([
+                    'Koh-Lanta : le choc: W9, jusqu’à 23:00',
+                ]);
+                expect(await pause(page, until(at(24, 23)))).toEqual([]);
+                expect(dbSearchProgrammes).not.toHaveBeenCalled();
+            });
+
+            it('opens on no channel hidden by hand where « Sans ce que tu as caché » is ticked (C704 A)', async () => {
+                const page = open(TERM);
+                const hiding = TestBed.inject(XtreamHiddenTitlesService);
+                type(page, 'koh');
+                answer(page, []);
+                expect(await pause(page)).toEqual(KOH_LANTA);
+                const hiddenOnes = ['TF1 FHD', 'W9'].map((name) =>
+                    hiding.hide('live', name)
+                );
+                try {
+                    // Unticked, the search answers all that is typed.
+                    fixture.detectChanges();
+                    expect(onTv(page)).toEqual(KOH_LANTA);
+                    fixture.componentInstance.excludeHidden.set(true);
+                    fixture.detectChanges();
+                    expect(await pause(page)).toEqual([]);
+                    hiding.unhide(hiddenOnes[1] as HiddenTitle);
+                    fixture.detectChanges();
+                    expect(onTv(page)).toEqual([KOH_LANTA[1]]);
+                } finally {
+                    hiding.unhideAll('live');
+                }
             });
 
             it('reads the guide at once when the page opens on what was found before: Back from the channel finds the group there', async () => {

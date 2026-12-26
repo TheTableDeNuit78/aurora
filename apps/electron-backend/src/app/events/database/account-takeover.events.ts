@@ -6,9 +6,6 @@ import type { AccountTakeoverChoice } from '@iptvnator/shared/interfaces';
 import { pcActivityChanged } from '../../services/hosted-mirror-signal';
 import { handleWorkerRequest } from './worker-events.utils';
 
-/** Quitting waits for it (`held-writes.ts`). */
-const HELD_AT_QUIT = true;
-
 handleWorkerRequest(
     'DB_PREVIEW_ACCOUNT_TAKEOVER',
     (from: string, to: string) => ({ from, to })
@@ -23,6 +20,5 @@ handleWorkerRequest(
         choices,
     }),
     undefined,
-    pcActivityChanged,
-    HELD_AT_QUIT
+    pcActivityChanged
 );

@@ -16,7 +16,7 @@ import {
     type TypedXtreamCollectionRef,
     FavoriteItem,
     XtreamFullEpgService,
-    XtreamPlaylistData,
+    XtreamHiddenTitlesService,
     XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
@@ -33,65 +33,16 @@ import {
     XtreamLiveChannelItem,
     XtreamLiveChannelNavigationService,
 } from './xtream-live-channel-navigation.service';
-
-const playlist: XtreamPlaylistData = {
-    id: 'synthetic-portal',
-    name: 'Synthetic Portal',
-    type: 'xtream',
-    serverUrl: 'https://provider.example',
-    username: 'sample',
-    password: 'sample',
-};
-const one = {
-    id: 11,
-    xtream_id: 101,
-    category_id: 7,
-    title: 'Synthetic Channel A',
-    epg_channel_id: 'sample.a',
-};
-const two = {
-    id: 12,
-    xtream_id: 102,
-    category_id: 8,
-    title: 'Synthetic Channel B',
-};
-const hidden = {
-    id: 13,
-    xtream_id: 103,
-    category_id: 9,
-    title: 'Synthetic Hidden',
-};
-const category = (id: number, name: string, hidden = false) => ({
-    id,
-    category_id: String(id),
-    xtream_id: id * 10,
-    category_name: name,
+import {
+    categories,
+    category,
+    favoriteOf,
     hidden,
-});
-const categories = [
-    category(7, 'Synthetic Group A'),
-    category(8, 'Synthetic Group B'),
-    category(9, 'Synthetic Hidden Group', true),
-];
-/** The row kept for a live channel marked as a favorite. */
-function favoriteOf({ id, xtream_id, category_id }: typeof two) {
-    return { content_id: id, xtream_id, category_id, type: 'live' as const };
-}
-function program(id: number, start = 100, stop = 200): EpgItem {
-    return {
-        id: `sample-${id}`,
-        channel_id: `sample-${id}`,
-        epg_id: '',
-        lang: '',
-        title: 'Synthetic Programme',
-        description: 'Synthetic description',
-        start: new Date(start * 1000).toISOString(),
-        end: new Date(stop * 1000).toISOString(),
-        stop: new Date(stop * 1000).toISOString(),
-        start_timestamp: String(start),
-        stop_timestamp: String(stop),
-    };
-}
+    one,
+    playlist,
+    program,
+    two,
+} from './xtream-epg-guide-source.spec-data';
 
 describe('XtreamEpgGuideSourceService', () => {
     const currentPlaylist = signal(playlist);
@@ -243,10 +194,16 @@ describe('XtreamEpgGuideSourceService', () => {
             category: null,
         };
         const play = jest.fn();
-        service.bind(jest.fn(), undefined, play);
+        const ahead = jest.fn();
+        service.bind(jest.fn(), undefined, play, ahead);
         const catchUp = service.catchUp!;
         expect(catchUp.canWatch(channel, programme)).toBe(true);
         expect(catchUp.canWatch(noArchive, programme)).toBe(false);
+        // As the button goes down on it (5-EMISSION-PASSEE-DEMARRE-F5).
+        const press = new MouseEvent('pointerdown') as PointerEvent;
+        catchUp.ahead?.(press, noArchive, programme);
+        catchUp.ahead?.(press, channel, programme);
+        expect(ahead.mock.calls).toEqual([[press, programme, archived]]);
         for (const other of [
             { startTimestamp: start - 86400 },
             { stopTimestamp: start + 7200 },
@@ -778,6 +735,31 @@ describe('XtreamEpgGuideSourceService', () => {
         await settleFavorites();
         service.setScope('favorites');
         expect(service.channels()).toEqual([]);
+    });
+
+    it('lists and searches no channel he hid, but in his favorites (C704 A)', async () => {
+        const hiding = TestBed.inject(XtreamHiddenTitlesService);
+        const names = () => service.channels().map(({ name }) => name);
+        await settleFavorites();
+        hiding.hide('live', two.title);
+        try {
+            expect(names()).toEqual([one.title]);
+            service.setScope('8');
+            expect(names()).toEqual([]);
+            // Searched from there, it is not found elsewhere either.
+            load.mockResolvedValue([program(102)]);
+            expect(await service.searchPrograms('programme')).toMatchObject([
+                { channelId: '101' },
+            ]);
+            expect(load.mock.calls.map((call) => call[1])).toEqual([101]);
+
+            service.setScope('favorites');
+            expect(names()).toEqual([two.title]);
+        } finally {
+            hiding.unhideAll('live');
+        }
+        service.setScope('all');
+        expect(names()).toEqual([one.title, two.title]);
     });
 
     it('keeps duplicate stream copies in their respective categories and plays the scoped copy', () => {

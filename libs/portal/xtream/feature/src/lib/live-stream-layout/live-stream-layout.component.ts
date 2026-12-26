@@ -1,8 +1,9 @@
 import {
     activateXtreamArchiveAction,
-    getProgramTimestampSeconds,
     supportsXtreamArchive,
     xtreamArchiveDays,
+    type XtreamReplayAhead,
+    xtreamReplayStart,
 } from './xtream-live-archive-actions';
 import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
 import { NgTemplateOutlet } from '@angular/common';
@@ -32,6 +33,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { OnTouchPipe } from '@iptvnator/pipes';
 import {
+    ChannelContextMenuComponent,
     MenuItemRadioCheckDirective,
     MenuItemRadioDirective,
     phoneUpright,
@@ -61,6 +63,7 @@ import {
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
     injectListSearchTerm,
+    ReplayTries,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -84,6 +87,7 @@ import {
     EpgArchiveCopyService,
     EpgListViewComponent,
     EpgProgramActivationEvent,
+    type EpgProgramPress,
     EpgTimelineComponent,
     getTodayEpgDateKey,
 } from '@iptvnator/ui/epg';
@@ -126,6 +130,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { injectLiveChannelHiding } from './live-channel-hiding';
 import { injectLiveChannelVersions } from './live-channel-versions';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import {
@@ -174,6 +179,12 @@ const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 const LIVE_VERSION_CHOICES = 6;
 /** 3R-SONDE-ATTENTE-VISIBLE: no tile starts (one set: set again, no change). */
 const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
+
+/** See `startAsked`. */
+interface LiveStartAsked {
+    readonly category: number | null;
+    readonly picked: boolean;
+}
 
 @Component({
     selector: 'app-live-stream-layout',
@@ -244,6 +255,7 @@ const NO_LIVE_STARTING: ReadonlySet<string> = new Set<string>();
         LivePlayerPhoneDirective,
         LiveShowcaseToolbarComponent,
         LiveVersionMenuComponent,
+        ChannelContextMenuComponent,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
@@ -292,7 +304,6 @@ export class LiveStreamLayoutComponent
     readonly categories = this.xtreamStore.getCategoriesBySelectedType;
     readonly categoryItemCounts = this.xtreamStore.getCategoryItemCounts;
     readonly epgItems = this.xtreamStore.epgItems;
-    readonly currentEpgItem = this.xtreamStore.currentEpgItem;
     readonly isSelectedTypeContentLoading = injectHeldAside(() =>
         this.xtreamStore.selectedTypeContentLoading()
     );
@@ -438,9 +449,21 @@ export class LiveStreamLayoutComponent
     private readonly livePageLead = viewChild('livePageLead', {
         read: ElementRef<HTMLElement>,
     });
+    /**
+     * The programme on air at the page's clock: the store's own
+     * `currentEpgItem` keeps the one that has ended until the guide is read
+     * again, and the panel's header went on naming it
+     * (DEFAUT-PANNEAU-EMISSION-FINIE-F2).
+     */
+    private readonly programmeOnAir = computed(() =>
+        findCurrentEpgItem(
+            this.epgItems(),
+            epgProviderClockMs(this.currentTimeMs(), this.epgOffsetMinutes())
+        )
+    );
     readonly liveEpgPanelSummary = computed(() =>
         this.toLiveEpgPanelSummary(
-            this.activeCatchupProgram() ?? this.currentEpgItem()
+            this.activeCatchupProgram() ?? this.programmeOnAir()
         )
     );
     readonly liveEpgPanelSummaryLabelKey = computed(() =>
@@ -468,11 +491,15 @@ export class LiveStreamLayoutComponent
         this.liveRootFavorites,
         () => this.liveRootItems()
     );
-    /** The version just picked in a menu, and the category of its line. */
-    private versionAsked: {
-        readonly row: XtreamLiveChannelItem;
-        readonly category: number;
-    } | null = null;
+    /** « Masquer cette chaîne », on a tile's right click (C704 A). */
+    protected readonly channelHiding = injectLiveChannelHiding();
+    /**
+     * What the next `playLive` opens on the left, null to leave that list as
+     * it is: the category of its line for a version just picked in a menu
+     * (`picked`), its own for a channel handed over by another screen,
+     * whatever word is still typed.
+     */
+    private startAsked: LiveStartAsked | null = null;
     /** The programme on air under each tile on screen (C88 A). */
     readonly liveTileEpg = injectLiveTileEpg();
     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
@@ -572,6 +599,8 @@ export class LiveStreamLayoutComponent
     private readonly tuneRequests = inject(XtreamTuneRequests);
     private readonly channelRecall = inject(XtreamLiveChannelRecall);
     private readonly startOver = inject(XtreamLiveStartOver);
+    /** What the buttons of a past programme tell as they go down. */
+    private readonly replayAhead: XtreamReplayAhead;
     private readonly accountFull = inject(AccountFullCheckService);
     private readonly streamFailover = inject(XtreamStreamFailoverService);
     private readonly inlinePlayer =
@@ -625,6 +654,14 @@ export class LiveStreamLayoutComponent
     } | null = null;
     /** 3R-WARN-DES-ECHEC: the last playback whose picture came. */
     private livePictureFor: ResolvedPortalPlayback | null = null;
+    /** DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: the programme replayed. */
+    private readonly replayTries = new ReplayTries({
+        playing: () => this.activePlayback()?.streamUrl,
+        player: () => this.inlinePlayerElement()?.nativeElement,
+        waits: () => this.nothingStartsAlone(),
+        play: (streamUrl) =>
+            this.panelPlayback.update((now) => now && { ...now, streamUrl }),
+    });
     /**
      * The row whose stream plays under the channel's tile — a twin (idea 3),
      * a version (C236 a) —; null while the channel's own stream plays.
@@ -729,7 +766,6 @@ export class LiveStreamLayoutComponent
                 !this.livePanels.isCategoriesRailFolded() &&
                 (this.phone() || !this.isSidebarCollapsed())
         ),
-        tiles: this.liveTilesShown,
         lead: this.livePageLead,
     });
 
@@ -741,10 +777,11 @@ export class LiveStreamLayoutComponent
             startable: signal(true),
             channels: true,
         });
-        // The next channel's list, as the button goes down on it.
-        askListAhead({
-            playing: () =>
-                this.activePlayback()?.isLive ? this.activeLiveItemId() : null,
+        // The next channel's list, as the button goes down on it; and a past
+        // programme's stream, from its own buttons.
+        this.replayAhead = askListAhead({
+            playback: this.activePlayback,
+            channel: this.activeLiveItemId,
             failed: (id) => this.liveStarts.failed(id),
         });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
@@ -782,6 +819,7 @@ export class LiveStreamLayoutComponent
             nowMs: () => this.currentTimeMs(),
             offsetMinutes: () => this.epgOffsetMinutes(),
             play: (program, channel) => void this.playCatchup(program, channel),
+            ahead: this.replayAhead,
             backToLive: () => this.returnToLivePlayback(),
         });
         // Back from Films by the mini: the store's selection is Direct's
@@ -818,6 +856,7 @@ export class LiveStreamLayoutComponent
             playArchive: (program, item, channels) => {
                 void this.playCatchup(program, item, channels);
             },
+            replayAhead: this.replayAhead,
         });
         effect(() =>
             this.guideSource.setPlayback(
@@ -946,6 +985,10 @@ export class LiveStreamLayoutComponent
                 return;
             }
 
+            this.startAsked = {
+                category: this.channelNavigation.categoryOf(item),
+                picked: false,
+            };
             this.playLive(
                 item,
                 undefined,
@@ -1069,6 +1112,8 @@ export class LiveStreamLayoutComponent
         onConfirmed?: () => void,
         keepStarting = false
     ): void {
+        const asked = this.startAsked;
+        this.startAsked = null;
         const request = this.tuneRequests.begin();
         const playlist = this.xtreamStore.currentPlaylist();
         const account = playlist && { ...playlist, _id: playlist.id };
@@ -1100,6 +1145,7 @@ export class LiveStreamLayoutComponent
                         startPlayback,
                         displayedChannels,
                         remote,
+                        asked,
                         onConfirmed
                     );
                     this.slowStart.placeGiven();
@@ -1132,6 +1178,7 @@ export class LiveStreamLayoutComponent
             startPlayback,
             displayedChannels,
             remote,
+            asked,
             onConfirmed
         );
     }
@@ -1141,11 +1188,9 @@ export class LiveStreamLayoutComponent
         startPlayback: boolean,
         displayedChannels: readonly XtreamLiveChannelItem[] | undefined,
         remote: boolean,
+        asked: LiveStartAsked | null,
         onConfirmed?: () => void
     ): void {
-        const asked =
-            this.versionAsked?.row === item ? this.versionAsked : null;
-        this.versionAsked = null;
         const streamUrl = this.guide.isOpen()
             ? this.xtreamStore.constructStreamUrl(item, (signal) =>
                   this.readGuideSchedule(item, signal)
@@ -1165,7 +1210,9 @@ export class LiveStreamLayoutComponent
         // under its own tile, title and guide — as a twin takes over (idea 3).
         // Never in place of the version he just picked himself (idea 44).
         const standIn =
-            streamUrl && !asked ? this.workingLiveVersionOf(item) : null;
+            streamUrl && !asked?.picked
+                ? this.workingLiveVersionOf(item)
+                : null;
         const playedUrl = standIn
             ? this.xtreamStore.constructStreamUrl(standIn, undefined, false)
             : streamUrl;
@@ -1246,6 +1293,7 @@ export class LiveStreamLayoutComponent
         this.dropLiveStarting();
         this.livePictureFor = playback;
         this.tuneRequests.confirmInline();
+        this.replayTries.pictured(playback.streamUrl);
         // Its picture came: it works here (C236 a) — a catch-up programme
         // says nothing of the channel itself.
         const item = this.playingLiveRow();
@@ -1333,18 +1381,24 @@ export class LiveStreamLayoutComponent
      * very same name that took over is that version too; one of another name
      * starts as itself: its line then says it. `queue`: picked in the
      * player, what ⏮ ⏭ go on with; the list open meanwhile stays. `listed`:
-     * the list it was picked in, over the picture; its line shows it by then.
+     * the list it was picked in, over the picture, as he saw it: the line of
+     * the channel playing says its old version until this one starts, and ⏭
+     * went back to that one (DEFAUT-SUIVANTE-APRES-VERSION-PLEIN-ECRAN, 25
+     * Dec 2026).
      */
     chooseLiveVersion(
         choice: LiveVersionChoice,
         queue?: readonly XtreamLiveChannelItem[],
-        listed?: () => readonly XtreamLiveChannelItem[]
+        listed?: readonly XtreamLiveChannelItem[]
     ): void {
         const row = choice.row as XtreamLiveChannelItem;
+        const line = choice.line as XtreamLiveChannelItem;
         // Read before this choice is kept: the line may show another one's.
-        const category = this.channelNavigation.categoryOf(
-            choice.line as XtreamLiveChannelItem
-        );
+        const category = this.channelNavigation.categoryToOpen(line, row);
+        const zapped =
+            queue ??
+            (listed &&
+                this.channelNavigation.queueWithVersion(line, row, listed));
         this.channelVersions.choose(row);
         const playing = this.playingLiveCopy();
         const standIn = this.liveStandIn();
@@ -1360,8 +1414,8 @@ export class LiveStreamLayoutComponent
             this.tuneRequests.invalidate();
             return;
         }
-        this.versionAsked = { row, category };
-        this.playLive(row, true, queue ?? listed?.(), !!queue);
+        this.startAsked = { category, picked: true };
+        this.playLive(row, true, zapped, !!queue);
     }
 
     /** The player's « Version »; none under a programme replayed. */
@@ -1442,6 +1496,9 @@ export class LiveStreamLayoutComponent
      */
     onInlinePlaybackFailed(code: PlaybackDiagnosticCode): void {
         const playback = this.activePlayback();
+        // A programme replayed: the next form of its address took its place.
+        if (playback && this.replayTries.failed(playback.streamUrl, code))
+            return;
         const item = this.activeGuideItem();
         const account = this.xtreamStore.currentPlaylist();
         if (
@@ -1562,12 +1619,12 @@ export class LiveStreamLayoutComponent
      * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
      */
     private nothingTakesOver(): boolean {
+        return !!this.panelCatchupProgram() || this.nothingStartsAlone();
+    }
+
+    private nothingStartsAlone(): boolean {
         const player = this.inlinePlayer();
-        return (
-            !!this.panelCatchupProgram() ||
-            !!player?.pausedByAurora() ||
-            !!player?.accountFull()
-        );
+        return !!player?.pausedByAurora() || !!player?.accountFull();
     }
 
     /**
@@ -1739,6 +1796,12 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
+    /** The button goes down on a card of the ribbon that its click replays. */
+    onProgramPressed({ event, program }: EpgProgramPress): void {
+        const item = this.selectedLiveItem();
+        if (item?.xtream_id) this.replayAhead(event, program, item);
+    }
+
     /** Direct's one sort (C64 A): the toolbar's list and the list's menu. */
     setLiveChannelSortMode(mode: PortalChannelSortMode): void {
         this.liveChannelSortMode.set(mode);
@@ -1882,6 +1945,7 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnDestroy(): void {
+        this.replayTries.stop();
         this.tuneRequests.invalidate();
         this.dropLiveStarting();
     }
@@ -1962,13 +2026,15 @@ export class LiveStreamLayoutComponent
     /**
      * `categoryId`: its line's, for a version just picked, often filed
      * elsewhere (idea 44); clicked again since, it opens the same one. An
-     * open category that shows this very row keeps the screen.
+     * open category that shows this very row keeps the screen. Null: the list
+     * searched, where this channel is not, stays.
      */
     private selectLiveItemCategory(
         item: XtreamLiveChannelItem,
-        categoryId = this.channelNavigation.categoryOf(item)
+        categoryId = this.channelNavigation.categoryToOpen(item)
     ): void {
-        if (!Number.isFinite(categoryId) || categoryId <= 0) return;
+        if (!categoryId || !Number.isFinite(categoryId) || categoryId < 0)
+            return;
         const open = this.selectedCategoryId();
         const shown: readonly unknown[] =
             open && Number(open) !== categoryId
@@ -1989,16 +2055,13 @@ export class LiveStreamLayoutComponent
             return;
         }
 
-        const startTimestamp = getProgramTimestampSeconds(
-            program.start,
-            program.startTimestamp
+        const start = xtreamReplayStart(
+            this.xtreamUrlService,
+            playlist,
+            program,
+            item
         );
-        const stopTimestamp = getProgramTimestampSeconds(
-            program.stop,
-            program.stopTimestamp
-        );
-
-        if (!startTimestamp || !stopTimestamp) {
+        if (!start) {
             return;
         }
 
@@ -2008,26 +2071,14 @@ export class LiveStreamLayoutComponent
             displayedChannels ?? this.channelNavigation.displayedChannels(),
             displayedChannels ? 'replace' : 'on-channel-change'
         );
-        const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
-            playlist.id,
-            {
-                allowedOutputFormats: playlist.allowedOutputFormats,
-                serverUrl: playlist.serverUrl,
-                username: playlist.username,
-                password: playlist.password,
-                userAgent: playlist.userAgent?.trim() || undefined,
-            },
-            item.xtream_id,
-            startTimestamp,
-            stopTimestamp,
-            playlist.serverTimezone
-        );
+        // Nothing is asked of the provider here: the channel still plays.
+        const replay = await start;
         if (!this.tuneRequests.isCurrent(request)) {
             return;
         }
 
         const playback: ResolvedPortalPlayback = {
-            streamUrl: catchupUrl,
+            streamUrl: replay.url,
             title: this.getCatchupPlaybackTitle(item, program),
             thumbnail: item.poster_url ?? item.stream_icon ?? null,
             isLive: false,
@@ -2041,6 +2092,7 @@ export class LiveStreamLayoutComponent
         this.activeGuideItem.set(item);
         this.panelCatchupProgram.set(program);
         this.panelPlayback.set(playback);
+        this.replayTries.begin(replay);
     }
 
     private selectGuideLiveItem(item: XtreamLiveChannelItem): void {

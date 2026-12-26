@@ -769,7 +769,11 @@ const electronApi: ElectronBridgeApi = {
             referer: payload.referer,
             origin: payload.origin,
             ...(payload.convertVideo === true ? { convertVideo: true } : {}),
+            ...(payload.startSeconds
+                ? { startSeconds: payload.startSeconds }
+                : {}),
             ...(payload.rewrapVideo === true ? { rewrapVideo: true } : {}),
+            ...(payload.live === true ? { live: true } : {}),
         }),
     closeAudioRelay: (token: string) =>
         ipcRenderer.invoke('AUDIO_RELAY_CLOSE', token),
@@ -1343,6 +1347,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
     downloadsOpenFileHere: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
+    downloadsVideoSize: (filePath: string) =>
+        ipcRenderer.invoke('DOWNLOADS_VIDEO_SIZE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {

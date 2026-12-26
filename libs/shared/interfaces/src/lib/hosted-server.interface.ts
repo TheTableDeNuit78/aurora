@@ -66,6 +66,8 @@ export const HOSTED_SERVER_PORT = 4334;
 
 export type HostedServerCommand =
     | 'status'
+    /** The start is about to be asked: the server gets ready, unseen. */
+    | 'prepare'
     | 'stop'
     | 'forget-previous-address'
     | { start: true; lanAddress?: string };
@@ -99,7 +101,8 @@ export type HostedServerWorkerMessage =
     | { audioRelayRequest: HostedAudioRelayRequest };
 
 /**
- * What the PC sends its server: `stop`, the relay's answers, its TMDB key
+ * What the PC sends its server: `stop`, where a prepared one listens (the
+ * shared address, or '' for this PC alone), the relay's answers, its TMDB key
  * (3R-TEL-ACTEUR-TMDB-F5; null: none, or TMDB off on the PC), or its own
  * stops (C407 D: the whole list each time, oldest first), with what its
  * players read now (4-IDEE-13-COMPTE-PLEIN-DIT-TON-TELEPHONE-F1, 2/2: absent,
@@ -110,6 +113,7 @@ export type HostedServerWorkerMessage =
  */
 export type HostedServerParentMessage =
     | 'stop'
+    | { listen: string }
     | { audioRelayAnswer: HostedAudioRelayAnswer }
     | { tmdbKey: string | null }
     | {

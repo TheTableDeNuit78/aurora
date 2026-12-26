@@ -15,6 +15,7 @@ import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import type { DownloadItemAction } from '../download-actions';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
 import type { DownloadOfflineDetailComponent } from '../offline-detail/download-offline-detail.component';
+import { PcLibrarySagaRowComponent } from '../pc-library/pc-library-saga-row.component';
 import { download } from './download-item.fixture';
 
 /** The player's bindings on the sheet; its engines have their own suites. */
@@ -50,6 +51,32 @@ export const OFFLINE_PLAYER_STUB = {
         ],
     },
 };
+
+/** The films of its saga have their own cases, in « Mes fichiers »’s suite. */
+@Component({ selector: 'app-pc-library-saga-row', template: '' })
+class StubSagaRowComponent {
+    readonly filmKey = input.required<string>();
+}
+
+/** The same, on the sheet of a film Aurora downloaded: its saga too. */
+export const OFFLINE_STUBS = {
+    remove: {
+        imports: [
+            ...OFFLINE_PLAYER_STUB.remove.imports,
+            PcLibrarySagaRowComponent,
+        ],
+    },
+    add: {
+        imports: [...OFFLINE_PLAYER_STUB.add.imports, StubSagaRowComponent],
+        providers: OFFLINE_PLAYER_STUB.add.providers,
+    },
+};
+
+/** The film whose saga ends the sheet. */
+export const sagaOf = ({ debugElement }: ComponentFixture<unknown>) =>
+    debugElement
+        .queryAll(By.directive(StubSagaRowComponent))
+        .map(({ componentInstance }) => componentInstance.filmKey());
 
 /** What these cases read from the suite's fixture, fresh per case. */
 export interface OfflinePlaybackState {

@@ -38,8 +38,12 @@ const layout = {
     shorter: 0,
     /** The line the cards scroll under: the header grows a row, narrower. */
     line: LINE,
+    /** What the header lost of its height: the grid starts that much higher. */
+    lost: 0,
     hidden: false,
     cuts: false,
+    /** Scrolled by whole pixels, as a browser does. */
+    whole: false,
 };
 /** How many cards were on the page each time a card's height was asked. */
 let laidOut: number[] = [];
@@ -74,7 +78,11 @@ function rowsOf(grid: Element): { height: number; nodes: Element[] }[] {
         rows.push({ height, nodes: cards });
         cards = [];
     };
-    for (const child of Array.from(grid.children)) {
+    // From card to card, as the grid reads them (`gridCards`): each place asked
+    // reads every card, and `children` is a proxy in jsdom, half the time of a
+    // whole list read.
+    let child = grid.firstElementChild;
+    for (; child; child = child.nextElementSibling) {
         if (child.tagName === 'MAT-CARD') {
             cards.push(child);
             if (cards.length === layout.columns) close();
@@ -202,6 +210,7 @@ describe('GridListComponent, the rows near the screen', () => {
             },
             set: (value: number) => {
                 scrollTop = within(value);
+                if (layout.whole) scrollTop = Math.floor(scrollTop);
             },
         });
         host.scrollTo = ((to: ScrollToOptions) => {
@@ -261,8 +270,10 @@ describe('GridListComponent, the rows near the screen', () => {
         layout.width = 600;
         layout.shorter = 0;
         layout.line = LINE;
+        layout.lost = 0;
         layout.hidden = false;
         layout.cuts = false;
+        layout.whole = false;
         laidOut = [];
         FakeResizeObserver.all = [];
         globalThis.ResizeObserver =
@@ -294,8 +305,10 @@ describe('GridListComponent, the rows near the screen', () => {
         ).mockImplementation(function (this: HTMLElement) {
             const grid = this.closest<HTMLElement>('.grid-list__grid');
             if (!grid || layout.hidden) return rect(0, 0);
-            let top = OFFSET - host.scrollTop;
-            if (this === grid) return rect(top, total());
+            let top = OFFSET - layout.lost - host.scrollTop;
+            if (this === grid) {
+                return { ...rect(top, total()), width: layout.width };
+            }
             for (const row of rowsOf(grid)) {
                 if (row.nodes.includes(this)) return rect(top, row.height);
                 top += row.height + GAP;
@@ -322,7 +335,9 @@ describe('GridListComponent, the rows near the screen', () => {
     });
 
     it('draws the rows near the screen only, the page as tall as with every card', async () => {
-        const list = movies(300, 10_000);
+        // Enough for rows gone on both sides of title 120: the first test pays
+        // for the file's start too, and it took 15 s on a busy machine.
+        const list = movies(160, 10_000);
         await create(list);
         TestBed.tick();
         // The lock on the cause: for its first picture, the row on screen.
@@ -348,7 +363,7 @@ describe('GridListComponent, the rows near the screen', () => {
         // The lock on the cause: never the whole list in the page.
         expect(cards().length).toBeLessThan(45);
         expect(spacers()).toBe(2);
-        expect(total()).toBe(trueTop(300) - GAP);
+        expect(total()).toBe(trueTop(160) - GAP);
         // Every title where it is with every card drawn.
         expect(topOf(120)).toBe(LINE);
         expect(topOf(124) - topOf(120)).toBe(trueTop(124) - trueTop(120));
@@ -699,6 +714,98 @@ describe('GridListComponent, the rows near the screen', () => {
                 places().every((place, at) => at % 5 || place % 5 === 0)
             ).toBe(true);
             expect(cards().length).toBeLessThan(75);
+
+            // Three a row, 160 is the second of its own; four again, it is
+            // still the one held: 159, the first, ends the row above there.
+            // The header grows a row, then loses it: told between two widths,
+            // it leaves the title where it is on the screen.
+            for (const [columns, first, line] of [
+                [3, 159, LINE + 18],
+                [4, 160, LINE],
+            ]) {
+                layout.columns = columns;
+                layout.line = line;
+                FakeResizeObserver.resized();
+                await render();
+                expect(atTop()).toBe(first);
+                expect(topOf(160)).toBe(LINE - 40);
+            }
+
+            // A column that slides: the event of the last scroll comes first,
+            // on a page laid out anew. The header has lost its row there, its
+            // line not told yet, and a column of cards came in the same frame.
+            for (const [columns, width, lost] of [
+                [5, 640, 18],
+                [4, 600, 0],
+            ]) {
+                Object.assign(layout, { columns, width, lost });
+                host.dispatchEvent(new Event('scroll'));
+                FakeResizeObserver.resized();
+                await render();
+                expect(topOf(160)).toBe(LINE - 40);
+            }
+
+            // Its lead grown above it, the grid as wide: nothing tells it but
+            // the next scroll. The title went down with it, and that is where
+            // other columns keep it; back up with it the same.
+            for (const [columns, width, lost, top] of [
+                [5, 640, -30, LINE - 10],
+                [4, 600, 0, LINE - 40],
+            ]) {
+                layout.lost = lost;
+                host.dispatchEvent(new Event('scroll'));
+                expect(topOf(160)).toBe(top);
+                Object.assign(layout, { columns, width });
+                FakeResizeObserver.resized();
+                await render();
+                expect(topOf(160)).toBe(top);
+            }
+
+            // Width after width, the part of a pixel lost never adds up.
+            layout.whole = true;
+            for (let step = 1; step <= 40; step++) {
+                layout.width = 600 - step;
+                layout.shorter = step * 0.3;
+                FakeResizeObserver.resized();
+                await render();
+            }
+            expect(Math.abs(topOf(160) - (LINE - 40))).toBeLessThanOrEqual(1);
+
+            // The header's row, told once the page rests, leaves another row at
+            // the top: 10px of 168 went under it, or 2px of the row above 160
+            // came out. Nobody scrolled: the columns back, the list is where
+            // it was, dragged there and back in two goes too.
+            layout.whole = false;
+            const { active } = TestBed.inject(ColumnDrag);
+            for (const [place, over, columns, line, shorter] of [
+                [168, 274, 3, LINE + 18, 0],
+                [168, 274, 3, LINE + 18, 20],
+                [160, 0, 5, LINE - 18, 0],
+            ]) {
+                for (const dragged of [false, true]) {
+                    Object.assign(layout, { width: 600, shorter: 0 });
+                    FakeResizeObserver.resized();
+                    await scrollTo(OFFSET + trueTop(place) - LINE + over);
+                    expect(atTop()).toBe(place);
+                    for (const next of [
+                        { columns, line, shorter },
+                        { columns: 4, line: LINE, shorter: 0 },
+                    ]) {
+                        active.set(dragged);
+                        await render();
+                        layout.columns = next.columns;
+                        layout.shorter = next.shorter;
+                        FakeResizeObserver.resized();
+                        await render();
+                        active.set(false);
+                        await render();
+                        layout.line = next.line;
+                        FakeResizeObserver.resized();
+                        await render();
+                    }
+                    expect(topOf(place)).toBe(LINE - over);
+                }
+            }
         }
     );
 
@@ -784,6 +891,17 @@ describe('GridListComponent, the rows near the screen', () => {
         await pixel(578, 5.5);
         await render();
         expect(topOf(160)).toBe(LINE - 40);
+
+        // A few px more in the same row, whoever scrolled: 160 is still the
+        // one held, from where it now is, once the columns are back.
+        await scrollTo(host.scrollTop + 6);
+        layout.columns = 4;
+        await pixel(579.5, 5.125);
+        expect(atTop()).toBe(160);
+        expect(topOf(160)).toBe(LINE - 46);
+        layout.columns = 3;
+        await pixel(578, 5.5);
+        await render();
         laidOut = [];
 
         // Scrolled by a hand meanwhile: the title it leaves there is held.
