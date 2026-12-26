@@ -139,6 +139,12 @@ function setup() {
         'schema-generation.cjs',
     ])
         write(speed, f, fs.readFileSync(path.join(SPEED, f)));
+    if (process.env.INTERNET_COUPE)
+        write(
+            speed,
+            'internet-coupe.cjs',
+            fs.readFileSync(process.env.INTERNET_COUPE)
+        );
     write(speed, 'pass.sh', fs.readFileSync(PASS_SH));
     write(speed, 'measure.cjs', MEASURE);
     write(
@@ -600,6 +606,15 @@ test('the Internet cut, as the journal of Windows dates it: two in the pass of 0
     assert.deepEqual(later(...lost(1)), [['01:30:00', 'open']]);
     assert.deepEqual(later(lost(0)[1]), []);
     assert.deepEqual(later(...lost(0, '{autre}')), []);
+    // The other interface alone, the card's own events gone from the journal: no cut can be told.
+    assert.deepEqual(
+        cutsBetween(
+            changesOf(journal(...lost(1, '{autre}'))),
+            Date.parse(at('02:00:00.000')),
+            Date.parse(at('02:01:00.000'))
+        ),
+        []
+    );
 });
 
 test(
@@ -673,11 +688,19 @@ test(
             const calme = fs.readFileSync(journal);
             const vide = path.join(s.t, 'standin/journal-vide.xml');
             fs.writeFileSync(vide, '');
+            const autre = path.join(s.t, 'standin/journal-autre.xml');
+            fs.writeFileSync(
+                autre,
+                ncsi('2026-12-26T00:30:00Z', 0, 1, '{autre}')
+            );
             const coupes = [
                 [{ STANDIN_COUPE: '1' }, [0, 1, true]],
                 [{ STANDIN_COUPE: '2' }, [6, 2, false]],
                 [{ STANDIN_COUPE: '2', GARDER_PROFIL: '1' }, [6, 1, false]],
                 [{ INTERNET_JOURNAL: vide }, [0, 0, true]],
+                [{ INTERNET_JOURNAL: autre }, [0, 0, true]],
+                // the first event the journal kept is the loss itself (window 4's review)
+                [{ INTERNET_JOURNAL: vide, STANDIN_COUPE: '1' }, [0, 0, true]],
             ];
             for (const [env, attendu] of coupes) {
                 fs.writeFileSync(journal, calme);
@@ -700,12 +723,18 @@ test(
                     attendu[0] === 6,
                     e.out
                 );
+                // Nobody could tell, in the last three alone: the pass says why.
+                assert.equal(
+                    /personne ne peut le dire/.test(
+                        fs.readFileSync(
+                            path.join(s.t, 'out/internet-1.txt'),
+                            'utf8'
+                        )
+                    ),
+                    'INTERNET_JOURNAL' in env,
+                    JSON.stringify(env)
+                );
             }
-            // The last one: nobody could tell, and the pass says why.
-            assert.match(
-                fs.readFileSync(path.join(s.t, 'out/internet-1.txt'), 'utf8'),
-                /personne ne peut le dire/
-            );
         } finally {
             s.done();
         }

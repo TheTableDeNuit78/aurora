@@ -4,7 +4,10 @@
 // Read in the journal where Windows dates each loss and each return (NCSI, event 4042), once the exe is closed: nothing beside the measure, one
 // place for every probe, and a cut in the middle is seen. The page cannot tell: each probe closes the exe itself.
 // Cut: no interface of this PC has the Internet left, on IPv4 or IPv6. A provider that is silent while the Internet holds is not seen here.
-// Exit 3, the reason on stderr: nobody can tell (no journal, or nothing written since this PC started). Nothing is judged then.
+// A cut begins only once an interface was seen with the Internet: the journal loses its oldest events (1 MB), and with the network card's gone, a
+// virtual card alone, never on the Internet, would read as a cut without end — every pass thrown away (window 5's review, 26 Dec 2026).
+// Exit 3, the reason on stderr: nobody can tell (no journal, or no interface seen with the Internet between this PC's start and <from>: the first
+// event kept may be the loss itself). Nothing is judged then.
 // INTERNET_JOURNAL: a file read in the journal's place (the tests).
 'use strict';
 const { spawnSync } = require('node:child_process');
@@ -48,10 +51,12 @@ function cutsBetween(changes, from, to) {
     const levels = new Map();
     const cuts = [];
     let start = null;
+    let seen = false;
     for (const { at, of, level } of changes) {
         levels.set(of, level);
         const cut = ![...levels.values()].includes(INTERNET);
-        if (cut) start ??= at;
+        seen ||= !cut;
+        if (cut && seen) start ??= at;
         else if (start !== null) {
             cuts.push([start, at]);
             start = null;
@@ -106,10 +111,16 @@ if (require.main === module) {
     if (Number.isFinite(from) && Number.isFinite(to)) {
         try {
             const changes = changesOf(readJournal());
-            if (!changes.length)
-                throw new Error('rien depuis le démarrage du PC');
             const cuts = cutsBetween(changes, from, to);
             if (cuts.length) console.log(say(cuts));
+            else if (
+                !changes.some(
+                    ({ at, level }) => level === INTERNET && at <= from
+                )
+            )
+                throw new Error(
+                    'internet pas vu avant, depuis le démarrage du PC'
+                );
         } catch (e) {
             console.error(`internet : personne ne peut le dire (${e.message})`);
             process.exitCode = 3;

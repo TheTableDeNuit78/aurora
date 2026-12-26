@@ -107,13 +107,14 @@ const CEILINGS = [
 const TOLD = `p=$(basename "$2"); p=\${p%normal}; p=\${p%reduit}; p=\${p%-}; p=\${p:-ecrans}
 mot=mesure
 case " \${STANDIN_RIEN:-} " in *" $p "* | " tout ") mot=rien ;; esac
-[ -z "\${STANDIN_JOUE:-}" ] || mot=joue
+[ -z "\${STANDIN_JOUE:-}" ] || [ "$STANDIN_JOUE" = "$p" ] || mot=joue
 if [ "$1" = 1 ] && [ "\${2%reduit}" = "$2" ] || [ "\${STANDIN_RIEN:-}" != tout ]; then echo "$mot $p" >> "$SPEED_SUITE"; fi
 `;
 
 /**
  * Runs the script on stand-ins;`codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. `given`: what the stand-in
- * of pass.sh tells the control of its launches (SPEED_SUITE), like the real one — STANDIN_JOUE: he plays; STANDIN_RIEN: the parts, « a b », that
+ * of pass.sh tells the control of its launches (SPEED_SUITE), like the real one — STANDIN_JOUE: he plays in every part but the one it names (« 1 »
+ * names none); STANDIN_RIEN: the parts, « a b », that
  * measure nothing at any pass, or « tout »: none does, and the passes after the first do not start. Without them: measured.
  */
 function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
@@ -180,8 +181,16 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
                 },
             }
         );
+        const series = path.join(main, '.aurora', 'speed-locks');
+        const told = fs.existsSync(series)
+            ? path.join(series, fs.readdirSync(series)[0], 'lancements.txt')
+            : '';
         return {
             code: r.status,
+            // what each launch gave (SPEED_SUITE): « mesure guide », « joue gestes »
+            told: fs.existsSync(told)
+                ? fs.readFileSync(told, 'utf8').split('\n').filter(Boolean)
+                : [],
             ran: fs.readFileSync(trace, 'utf8').split('\n').filter(Boolean),
             ceilings: fs.existsSync(`${trace}.ceilings`)
                 ? fs
@@ -251,15 +260,23 @@ test('every part tells its passes the ceilings it is judged on, so that a third 
         told = [];
     }
     assert.deepEqual(told, [], 'passes nobody judges');
-    // Every part of the list but those without a pass: the sound, the list, the import, the phone (2), the background, « Actualiser », the guide,
-    // the names, the engine, the base.
+    // Every part of the list but those without a pass.
+    const benches = [
+        ...['son', 'liste', 'import', 'telephone', 'fond', 'actualiser'],
+        ...['guide', 'noms', 'moteur', 'base', 'ouverture'],
+    ];
     const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
-    assert.equal(parts, all.length - 11, r.ceilings.join(' | '));
+    assert.equal(parts, all.length - benches.length, r.ceilings.join(' | '));
+    // Those tell what they gave themselves, or a stop after them would say that nothing was measured (window 4's review, 26 Dec 2026).
+    assert.deepEqual(
+        [...new Set(r.told)].filter((x) => benches.includes(x.split(' ')[1])),
+        benches.map((part) => `mesure ${part}`)
+    );
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=guide'], { guide: 1 }).code, 1);
-    assert.equal(run(['--parties=son,liste'], { liste: 5 }).code, 5);
+    assert.equal(run(['--parties=liste'], { liste: 5 }).code, 5);
     assert.equal(run(['--parties=series'], { 'juge-series': 3 }).code, 3);
     assert.equal(run([], { 'juge-ecrans': 1, guide: 5 }).code, 1);
     assert.equal(run([], { 'juge-gestes': 1 }).code, 1);
@@ -317,10 +334,39 @@ test('nothing measured in two parts in a row, or he plays: the control stops the
     assert.match(left(none)[0], /^rien mesuré dans deux parties de suite/);
     assert.deepEqual(left(none)[1], all.slice(2).sort());
 
+    // six launches refused in one part are one part: he may have closed his game since
     const plays = run([], { passage: 5 }, CEILINGS, { STANDIN_JOUE: '1' });
-    assert.deepEqual(plays.ran, [...SIX_PASSES, 'juge-ecrans'], plays.out);
+    assert.deepEqual(plays.ran, none.ran, plays.out);
     assert.equal(plays.code, 5);
-    assert.deepEqual(left(plays), ['Hugo joue', all.slice(1).sort()]);
+    assert.deepEqual(left(plays), ['Hugo joue', all.slice(2).sort()]);
+    // a part was judged before: 4, never the 5 that throws the whole series away; every code here is 0, the parts left out alone give the 4
+    const after = run([], {}, CEILINGS, { STANDIN_JOUE: 'ecrans' });
+    // Series refused, then five benches measured, then the gestures refused: not in a row
+    assert.deepEqual(
+        after.ran,
+        EVERYTHING.slice(0, EVERYTHING.indexOf('juge-direct') + 1),
+        after.out
+    );
+    assert.equal(after.code, 4);
+    assert.equal(left(after)[0], 'Hugo joue');
+    assert.ok(!left(after)[1].includes('ecrans'), after.out);
+    // a bench judged before he plays counts like a pass measured, held (0), fallen (1) or on a loaded machine (3)
+    for (const code of [0, 1, 3]) {
+        const bench = run(
+            ['--parties=guide,gestes,direct,noms'],
+            { guide: code },
+            CEILINGS,
+            { STANDIN_JOUE: '1' }
+        );
+        assert.equal(bench.code, 4, bench.out);
+        assert.deepEqual(left(bench), ['Hugo joue', ['noms']]);
+    }
+    // a bench he refuses (5), or plays beside (6): two in a row stop the control; alone after a part judged, it throws nothing away
+    const refused = run(['--parties=noms,moteur,base'], { noms: 5, moteur: 6 });
+    assert.equal(refused.code, 5, refused.out);
+    assert.deepEqual(left(refused), ['Hugo joue', ['base']]);
+    const late = run(['--parties=son,liste'], { liste: 5 });
+    assert.equal(late.code, 4, late.out);
 
     // two probes that fall, each at all its passes, parts that measure between them
     const two = run([], {}, CEILINGS, { STANDIN_RIEN: 'ecrans direct' });

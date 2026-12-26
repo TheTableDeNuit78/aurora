@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index c774fcf5c..aefd7187e 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -544,7 +544,7 @@ fi
+ [ "$code" = 0 ] && code=$cachee
+ if [ -n "$PAS_JOUEES" ]; then
+     echo "ARRÊT : $ARRET ; parties pas jouées : $PAS_JOUEES"
+-    [ "$ARRET" != "Hugo joue" ] || grep -q '^mesure ' "$SPEED_SUITE" || exit 5
++    [ "$ARRET" != "Hugo joue" ] || exit 5
+     failed=1
+ fi
+ # He refused a bench (5), or played beside it (6), once a part was measured: that part keeps its word too, and a lock that fell after it is read.
