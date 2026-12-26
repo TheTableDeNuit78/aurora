@@ -447,7 +447,6 @@
                     type="button"
                     class="live-versions__choice"
                     data-test-id="live-version-choice"
-                    [attr.data-live-channel]="choice.row.xtream_id"
                     (click)="playLiveVersion(choice.row)"
                 >
                     {{ choice.label }}
@@ -504,7 +503,6 @@
                 [collapsed]="isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                (programPressed)="onProgramPressed($event)"
                 (programActivated)="onProgramActivated($event)"
                 (returnToLive)="returnToLivePlayback()"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"

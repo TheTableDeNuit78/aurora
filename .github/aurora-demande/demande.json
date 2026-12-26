@@ -1,20 +1,44 @@
 {
- "source": "87940bf109008a48b9c2f8a5c1b8fa8c18827548",
+ "source": "e663d7b38e6bffa280de8bea6384bd4841336619",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs"
+  "check-speed-locks.test.mjs",
+  "fausses-places.cjs"
  ],
- "base": "f302efb747a752b9ec7f245f91e9deb41ca31a30",
+ "base": "ce40df02f6455417df82f41c6787fb5d9f056693",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "places-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured",
+    "dit": "la rangée des favoris n’est plus jouée par la sonde rangée, sa limite reste"
+   },
+   {
+    "id": "places-2",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "window 4's gestures on a provider of this PC: measured by f4-passages.sh, then judged; without their ceilings, nothing measured",
+    "dit": "la liste des chaînes n’est plus jouée par la sonde rangée, sa limite reste"
+   }
+  ],
   "formes": [
-   "tools/aurora-speed/direct-guide-ceilings-f5.json"
+   "tools/aurora-speed/gestures-f4/gestes-lecture/dans-la-page.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/serveur.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-lecture/sonde.cjs",
+   "tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs",
+   "tools/aurora-speed/places-ceilings-f4.json",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

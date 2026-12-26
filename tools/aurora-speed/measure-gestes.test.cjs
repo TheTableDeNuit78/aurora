@@ -965,9 +965,7 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         return path.join(folder, name);
     };
     const { window } = new JSDOM(
-        `<style>* { opacity: 1 }</style>
-        <div class="guide-toolbar__scope-menu"><button role="menuitemradio" aria-checked="false"></button></div>
-        <app-epg-guide><div class="epg-guide__corner">One</div><div class="epg-guide__viewport"></div></app-epg-guide>`,
+        '<app-epg-guide><div class="epg-guide__viewport"></div></app-epg-guide>',
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
     const channels = [];
@@ -1029,7 +1027,8 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         const asked = [];
         const page = {
             evaluate: (probe, given) => {
-                if (given.rang) asked.push([given.rang, given.connues.join()]);
+                if (given.connues)
+                    asked.push([given.rang, given.connues.join()]);
                 return window.eval(`(${probe})(${JSON.stringify(given)})`);
             },
             mouse: {
@@ -1105,41 +1104,13 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         const rows = (top) => Array.from({ length: 9 }, (_, n) => top + n);
         const never = await roll(700, () => undefined, { delai: 300 });
         assert.match(never.erreur, /attendent toujours/);
-        const full = await roll(720, (top) => fill(rows(top)), { places: 1 });
+        const full = await roll(720, (top) => fill(rows(top)));
         assert.match(full.erreur, /n’attendait/);
         assert.equal(full.contenu, null);
-        const none = (top) =>
-            window.setTimeout(() => fill(rows(top), 'empty'), 100);
-        const bare = await roll(740, none, { places: 1 });
-        assert.match(bare.erreur, /n’a eu d’émissions/);
-        // The first place has nothing to show, the next one, eight rows farther, has: that one is timed.
-        const farther = await roll(
-            760,
-            (top) =>
-                top <= 768
-                    ? none(top)
-                    : window.setTimeout(() => fill(rows(top)), 200),
-            { places: 2 }
+        const bare = await roll(740, (top) =>
+            window.setTimeout(() => fill(rows(top), 'empty'), 100)
         );
-        assert.equal(farther.erreur, undefined);
-        assert.equal(farther.pleines, 8);
-        assert.ok(farther.contenu >= 150, `${farther.contenu} ms`);
-
-        // « Toutes les chaînes »: the provider answers last, for a row this PC does not know; the time kept beside is that of the known ones.
-        const choose = SUITE[SUITE.indexOf(step) - 1];
-        const corner = window.document.querySelector(choose.montre);
-        let top = 430;
-        window.document.querySelector(choose.sur).onclick = () => {
-            corner.textContent += '.';
-            box.scrollTop = top * 50;
-        };
-        provider = (at) => window.setTimeout(() => fill([at]), 400);
-        const all = await jump(page, choose, known);
-        assert.ok(all.duPC >= 100 && all.duPC < 350, `${all.duPC} ms`);
-        assert.ok(all.complet >= 380, `${all.complet} ms`);
-        // Not one known row on screen: no time at all, never the provider's.
-        top = 800;
-        assert.equal((await jump(page, choose, known)).duPC, null);
+        assert.match(bare.erreur, /n’a eu d’émissions/);
 
         // A list that cannot scroll shows its first rows, ready before.
         end = 400;
@@ -1153,7 +1124,7 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         );
         // Never twice at one place: its rows would be known already, those the
         // wheel went through too.
-        assert.deepEqual(asked.slice(2), [[560 + 7 * 130, read]]);
+        assert.deepEqual(asked.slice(2), [[560 + 5 * 130, read]]);
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();

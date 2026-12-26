@@ -49,7 +49,6 @@ function render(options: {
     source?: boolean;
 }) {
     const startOver = jest.fn();
-    const ahead = jest.fn();
     const canStartOver = jest.fn(() => options.canStartOver ?? true);
     const source = {
         channels: signal([NOVA, HORIZON]),
@@ -63,7 +62,6 @@ function render(options: {
             canWatch: () => true,
             watch: jest.fn(),
             canStartOver,
-            ahead,
             ...(options.withStartOver === false ? {} : { startOver }),
         },
     } as unknown as EpgGuideSource;
@@ -97,7 +95,6 @@ function render(options: {
         fixture,
         host,
         startOver,
-        ahead,
         canStartOver,
         button: () =>
             host.querySelector(
@@ -109,18 +106,10 @@ function render(options: {
 describe('EpgGuideNowPlayingComponent, start over what plays (#27)', () => {
     it('offers « Revoir depuis le début » for the programme on air of the playing channel', () => {
         const on = programme(-20, 40);
-        const { button, startOver, ahead, canStartOver } = render({
-            program: on,
-        });
+        const { button, startOver, canStartOver } = render({ program: on });
 
         expect(button()?.textContent).toContain('EPG.GUIDE.START_OVER');
         expect(canStartOver).toHaveBeenCalledWith(NOVA, on);
-
-        // As the button goes down on it (5-EMISSION-PASSEE-DEMARRE-F5).
-        const press = new MouseEvent('pointerdown', { bubbles: true });
-        button()?.dispatchEvent(press);
-        expect(ahead.mock.calls).toEqual([[press, NOVA, on]]);
-        expect(startOver).not.toHaveBeenCalled();
 
         button()?.click();
 

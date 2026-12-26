@@ -714,9 +714,25 @@ test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, 
         places: 'gestes-place',
     };
     for (const [part, probe] of Object.entries(onThisPc)) {
-        assert.ok(
-            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
-        );
+        // A ceiling on a gesture the stored probe no longer plays would fall every night (window 4, 26 Dec 2026)
+        const stored = require(`./gestures-f4/${probe}/sonde.cjs`);
+        const played = (
+            stored.GESTES ??
+            stored.PLACES ??
+            stored.TETE.gestes
+        ).map((gesture) => gesture.geste);
+        assert.ok(played.length);
+        const posed = path.join(__dirname, `${part}-ceilings-f4.json`);
+        if (fs.existsSync(posed)) {
+            const { verrous } = JSON.parse(fs.readFileSync(posed, 'utf8'));
+            assert.deepEqual(
+                verrous
+                    .map((lock) => lock.ecran)
+                    .filter((screen) => !played.includes(screen)),
+                [],
+                part
+            );
+        }
         const file = [`${part}-ceilings-f4.json`];
         const only = [`--parties=${part}`];
         const r = run(only, {}, file);

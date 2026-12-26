@@ -1112,16 +1112,9 @@ supports these catch-up variants:
 2. Legacy `/streaming/timeshift.php?username=...&password=...&stream=...&start=...&duration=...`
    with optional `extension=ts` or `extension=m3u8`.
 
-To play a programme, nothing is probed: the channel may still play, and an
-account often has one connection. `XtreamUrlService.startCatchup` hands the
-variants in order and `ReplayTries` (`@iptvnator/portal/shared/util`) plays
-them in the player, one at a time: the next takes over when the one before
-fails before its first picture, or has sent nothing to play after 12 s. The
-variant whose picture came is cached as the playlist-level choice.
-
-To copy or download an address, which shows no picture, Electron probes concrete
-catch-up variants before caching that choice. The cache key includes the
-playlist id and the normalized `allowed_output_formats` advertised by the provider, so a catch-up variant
+Electron probes concrete catch-up variants before caching a playlist-level
+choice. The cache key includes the playlist id and the normalized
+`allowed_output_formats` advertised by the provider, so a catch-up variant
 detected before account capabilities are known cannot force stale MPEG-TS URLs
 after the portal later reports HLS-only playback. The probe uses a short range
 `GET`, follows only validated redirects, and accepts only `200` or `206` as

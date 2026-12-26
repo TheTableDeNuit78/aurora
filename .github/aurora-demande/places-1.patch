@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs b/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs
+index 5ec1c6d37..3d877d780 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs
+@@ -31,7 +31,7 @@ const PLIE =
+ const LOIN = 30;
+ 
+ const RANG = {
+-    geste: 'rangee-debut',
++    geste: 'rangee-autre',
+     ligne: 24,
+     nom: 'Accueil, une rangée défilée à qui on ajoute un favori',
+     cadre: RANGEE,

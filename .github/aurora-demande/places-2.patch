@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs b/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs
+index 5ec1c6d37..dc295539e 100644
+--- a/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs
++++ b/tools/aurora-speed/gestures-f4/gestes-place/sonde.cjs
+@@ -56,7 +56,7 @@ const LISTE = {
+     axe: 'y',
+ };
+ const COLONNE = {
+-    geste: 'colonne-chaine',
++    geste: 'colonne-autre',
+     ligne: 72,
+     nom: 'Direct, la liste des chaînes ouverte sur celle qui joue',
+     contenu: '.scroll-viewport-portals [data-test-id="channel-item"]',

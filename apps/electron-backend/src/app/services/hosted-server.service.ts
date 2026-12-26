@@ -1,6 +1,5 @@
 import {
     ipcMain,
-    utilityProcess,
     type BrowserWindow,
     type IpcMainInvokeEvent,
     type UtilityProcess,
@@ -47,8 +46,13 @@ import { hostedCatalogPush } from './hosted-catalog-push';
 import { hostedRecentPush } from './hosted-recent-push';
 import { createHostedTv } from './hosted-tv-relay';
 import { workerCategoryRelay } from './hosted-categories-relay';
-import { hostedServerDataDir, hostedServerPaths } from './hosted-server-paths';
-import { hostedServerStatus } from './hosted-server-status';
+import { hostedServerDataDir } from './hosted-server-paths';
+import {
+    dropPreparedServer,
+    hostedServerProcess,
+    prepareServerProcess,
+} from './hosted-server-process';
+import { hostedServerBuilt, hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
 import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
 import { hostedPcStops, registerHostedPcStops } from './hosted-pc-stops';
@@ -61,6 +65,7 @@ import {
     HOSTED_SERVER_LAN_ADDRESS,
     HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
+    type StoreType,
 } from './store.service';
 import {
     hostedLanAddressFor,
@@ -234,30 +239,23 @@ let transition = Promise.resolve();
 /** What the page shows of the server (`hosted-server-status.ts`). */
 const status = () => hostedServerStatus(state);
 
+/**
+ * Each write rewrites the whole settings file and waits for the disk: what a
+ * start finds already kept is not written again.
+ */
+function keep<K extends keyof StoreType>(key: K, value: StoreType[K]): void {
+    if (store.get(key) !== value) store.set(key, value);
+}
+
 async function start(lanAddress: string): Promise<void> {
-    if (child || status().state === 'unavailable') return;
+    if (child || !hostedServerBuilt()) return;
     state = { state: 'starting' };
     const lanHost = hostedLanAddressFor(lanAddress, privateAddresses());
     let failure: HostedServerStatus['error'] = 'startup';
     try {
-        const { entry, assets } = hostedServerPaths();
         // 3R-TEL-CODE6: 6 digits, the same at every start.
         const code = readHostedAccessCode(hostedServerDataDir());
-        const process = utilityProcess.fork(entry, [], {
-            env: {
-                ...globalThis.process.env,
-                IPTVNATOR_STORAGE: 'server',
-                IPTVNATOR_DATA_DIR: hostedServerDataDir(),
-                // The E2E data root would take precedence over the hosted directory.
-                IPTVNATOR_E2E_DATA_DIR: '',
-                IPTVNATOR_ACCESS_TOKEN: code,
-                IPTVNATOR_HOSTED_ASSETS: assets,
-                IPTVNATOR_HOSTED_LAN: lanHost,
-                PORT: String(PORT),
-            },
-            stdio: 'ignore',
-            serviceName: 'IPTVnator Hosted Server',
-        });
+        const process = hostedServerProcess(code, lanHost);
         child = process;
         // C329 a: the phone's sound relay; closed when the server exits.
         // Idea 137: with what is downloaded here, asked the same way, and
@@ -310,7 +308,7 @@ async function start(lanAddress: string): Promise<void> {
         // sharing cut (no address asked), the phone still knows the saved one.
         const previous = store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
         const sharedBefore = store.get(HOSTED_SERVER_LAN_ADDRESS, '');
-        store.set(
+        keep(
             HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
             lanAddress
                 ? previousLanAddressAfterStart(sharedBefore, lanHost, previous)
@@ -318,8 +316,8 @@ async function start(lanAddress: string): Promise<void> {
         );
         // The address taken in place of a gone one is the one kept from now
         // on; with none on the network for now, the chosen one stays.
-        store.set(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
-        store.set(HOSTED_SERVER_ENABLED, true);
+        keep(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
+        keep(HOSTED_SERVER_ENABLED, true);
         setHostedServerSession({ instanceId, code });
         state = {
             state: 'running',
@@ -401,6 +399,7 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
 }
 
 export function stopHostedServerOnQuit(): void {
+    dropPreparedServer();
     child?.kill();
 }
 
@@ -418,6 +417,15 @@ export function registerHostedServerEvents(
     ipcMain.handle(HOSTED_SERVER_CONTROL, (event, command: unknown) => {
         checkSender(event);
         if (command === 'status') return status();
+        // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: « Démarrer » is about to be
+        // clicked.
+        if (command === 'prepare') {
+            if (!child && hostedServerBuilt())
+                prepareServerProcess(
+                    readHostedAccessCode(hostedServerDataDir())
+                );
+            return status();
+        }
         // « C’est fait »: not a transition, the server keeps running.
         if (command === 'forget-previous-address') {
             store.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');

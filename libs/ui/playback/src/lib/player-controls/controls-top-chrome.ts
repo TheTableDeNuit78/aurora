@@ -97,10 +97,6 @@ export class ControlsTopChrome {
         this.startOverHost?.startOver();
     }
 
-    startOverAhead(event: PointerEvent): void {
-        this.startOverHost?.startOverAhead?.(event);
-    }
-
     goBackToLive(): void {
         this.startOverHost?.backToLive();
     }
