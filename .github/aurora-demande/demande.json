@@ -1,103 +1,53 @@
 {
- "source": "e11ea200a09890559e42e5be18ae4444291d292b",
+ "source": "c23900fa7034595554ef96ac6d910a2d936b316c",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs",
-  "measure-gestes.test.cjs",
-  "run-speed-locks.test.cjs",
-  "fausses.cjs"
+  "styles.phone-scrollbar.spec.ts",
+  "ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "app-d-avant",
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "L’APP D’AVANT : la chaîne tirée reste en l’air",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+    "de": 268,
+    "a": 269
+   }
+  },
+  {
+   "id": "avant-la-3",
+   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "nom": "L’APP D’AVANT LE 25 DÉC. : elle reste en l’air aussi (le défaut est plus vieux que la règle de la 3)",
+   "lieu": {
+    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+    "de": 268,
+    "a": 269
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/web/src/styles.phone-scrollbar.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "tours-1",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "as many as SPEED_ROUNDS says",
-    "dit": "SPEED_ROUNDS ignoré : deux tours quoi qu’on demande"
-   },
-   {
-    "id": "tours-2",
-    "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
-    ],
-    "tombe": "as many as SPEED_ROUNDS says",
-    "dit": "un nombre faux pris quand même"
-   },
-   {
-    "id": "tours-3",
-    "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "the 2nd round and the later ones judged together",
-    "dit": "les tours de plus jamais lus par le juge"
-   },
-   {
-    "id": "tours-4",
-    "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "the 2nd round and the later ones judged together",
-    "dit": "les tours de plus comptés au 1er tour, à froid"
-   },
-   {
-    "id": "tours-5",
-    "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "the 2nd round and the later ones judged together",
-    "dit": "le 2e tour raté, remplacé en silence par les suivants"
-   },
-   {
-    "id": "tours-6",
-    "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "the 2nd round and the later ones judged together",
-    "dit": "jugé sur une ou deux valeurs sans le dire"
-   },
-   {
-    "id": "tours-7",
-    "specs": [
-     "tools/aurora-speed/check-speed-locks.test.mjs"
-    ],
-    "tombe": "the 2nd round and the later ones judged together",
-    "dit": "trop peu de valeurs, et la commande sort juste"
-   },
-   {
-    "id": "tours-8",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "le rejeu garde trois lancements quand les plafonds demandent quatre tours"
-   },
-   {
-    "id": "tours-9",
-    "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
-    ],
-    "tombe": "the other suites of window 1's gestures",
-    "dit": "le rejeu ne dit pas les tours à la sonde"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "tools/aurora-speed/check-speed-locks.mjs",
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/measure-gestes.cjs",
-   "tools/aurora-speed/measure-gestes.test.cjs",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
+   "apps/web/src/styles.scss"
   ]
  }
 }
