@@ -1,0 +1,329 @@
+diff --git a/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs b/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
+index e39e48381..c8e5fcef5 100644
+--- a/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
++++ b/apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
+@@ -4,13 +4,10 @@
+ // 3O-PRESSE-PAPIERS-ECRIVAINS-F2, the 2nd window, 14 Dec 2026), on a fake
+ // page: its function runs in a fresh vm context, as executeInMainWorld runs it
+ // in the page's world (serialized: nothing from the preload's scope).
+-// At the end, every preload of these e2e: when it asks for DOM storage.
+ // Run: node --test apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs
+ const test = require('node:test');
+ const assert = require('node:assert/strict');
+-const { readdirSync, readFileSync } = require('node:fs');
+ const Module = require('node:module');
+-const { join } = require('node:path');
+ const vm = require('node:vm');
+ 
+ /** A page: Document and Clipboard prototypes whose originals note their calls. */
+@@ -150,90 +147,3 @@ test('a frame without a main world is left alone, without an error', () => {
+     assert.doesNotThrow(() => loadPreload(page, { throws: true }));
+     assert.equal(vm.runInContext('window.__auroraE2eCopies', page), undefined);
+ });
+-
+-/**
+- * Loads `file` in a page being born, `kept` already in its DOM storage: what
+- * was asked of that storage before the page is parsed, and what it holds then.
+- */
+-function openPage(file, kept = {}) {
+-    const page = fakePage();
+-    const asked = [];
+-    const stored = {};
+-    for (const name of ['localStorage', 'sessionStorage']) {
+-        stored[name] = { ...kept };
+-        Object.defineProperty(page, name, {
+-            get() {
+-                asked.push(name);
+-                return {
+-                    getItem: (key) => stored[name][key] ?? null,
+-                    setItem: (key, value) => {
+-                        stored[name][key] = String(value);
+-                    },
+-                };
+-            },
+-        });
+-    }
+-    const frames = [];
+-    const parsed = [];
+-    page.top = page.window;
+-    page.performance = performance;
+-    page.requestAnimationFrame = (frame) => frames.push(frame);
+-    page.MutationObserver = class {
+-        observe() {
+-            // No intro comes in this page.
+-        }
+-    };
+-    page.document.querySelector = () => null;
+-    page.document.addEventListener = (type, listener) => {
+-        if (type === 'readystatechange') parsed.push(listener);
+-    };
+-    page.require = () => ({
+-        contextBridge: { executeInMainWorld: ({ func }) => func() },
+-    });
+-    vm.runInContext(readFileSync(join(__dirname, file), 'utf8'), page);
+-    // A frame may be painted before the end of the parsing.
+-    for (const frame of frames.splice(0)) frame();
+-    const askedAtBirth = [...asked];
+-    for (const listener of parsed) listener();
+-    return { askedAtBirth, stored };
+-}
+-
+-// DEFAUT-LOCALSTORAGE-FERMETURE-F3 (e2e-main-loader.cjs says why).
+-const STORED_FOR_THE_APP = {
+-    'e2e-english-ui.preload.cjs': {
+-        localStorage: { 'iptvnator:preferred-language': 'en' },
+-    },
+-    'e2e-no-intro.preload.cjs': { sessionStorage: { 'aurora:intro': 'off' } },
+-    'e2e-intro-witness.preload.cjs': {
+-        sessionStorage: {
+-            'aurora:e2e-intro:webdriver': '0',
+-            'aurora:intro': 'on',
+-        },
+-    },
+-};
+-for (const file of readdirSync(__dirname).filter((name) =>
+-    name.endsWith('.preload.cjs')
+-)) {
+-    test(`${file} leaves DOM storage alone until the page is parsed`, () => {
+-        const { askedAtBirth, stored } = openPage(file);
+-        assert.deepEqual(askedAtBirth, []);
+-        assert.deepEqual(stored, {
+-            localStorage: {},
+-            sessionStorage: {},
+-            ...STORED_FOR_THE_APP[file],
+-        });
+-    });
+-}
+-
+-test('a language or an intro the page already stored is kept', () => {
+-    const kept = { 'iptvnator:preferred-language': 'fr', 'aurora:intro': 'on' };
+-    for (const file of [
+-        'e2e-english-ui.preload.cjs',
+-        'e2e-no-intro.preload.cjs',
+-    ]) {
+-        assert.deepEqual(openPage(file, kept).stored, {
+-            localStorage: kept,
+-            sessionStorage: kept,
+-        });
+-    }
+-});
+diff --git a/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs b/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs
+index 0ea7536c4..cb833eb58 100644
+--- a/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs
+@@ -1,25 +1,15 @@
+ 'use strict';
+ 
+-// Frame preload registered by e2e-main-loader.cjs. DOM storage is shared with
+-// the page's world, so the renderer reads this hint on its cold start: stored
+-// once the page is parsed, right before its deferred scripts (never sooner:
+-// e2e-main-loader.cjs says why). Main frame only.
++// Frame preload registered by e2e-main-loader.cjs. It runs before the page's
++// own scripts; DOM storage is shared with the page's world, so the renderer
++// reads this hint on its cold start. Main frame only.
+ (() => {
+     const key = 'iptvnator:preferred-language';
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            try {
+-                if (
+-                    window.top === window &&
+-                    window.localStorage.getItem(key) === null
+-                ) {
+-                    window.localStorage.setItem(key, 'en');
+-                }
+-            } catch {
+-                // about:blank and other opaque origins have no storage.
+-            }
+-        },
+-        { once: true }
+-    );
++    try {
++        if (window.top === window && window.localStorage.getItem(key) === null) {
++            window.localStorage.setItem(key, 'en');
++        }
++    } catch {
++        // about:blank and other opaque origins have no storage.
++    }
+ })();
+diff --git a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+index 8c0c3b74a..6dbfb0e51 100644
+--- a/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs
+@@ -10,8 +10,6 @@
+ // It also turns the intro on: under Playwright `navigator.webdriver` is
+ // true, and the gate (apps/web/src/app/intro/intro-gate.ts) skips the intro
+ // for automation unless `aurora:intro` says 'on', as the web e2e does.
+-// It writes nothing before the page is parsed (e2e-main-loader.cjs says why):
+-// the intro only comes with the page's deferred scripts, after that.
+ // Main frame only.
+ (() => {
+     if (window.top !== window) return;
+@@ -25,6 +23,12 @@
+             // about:blank and other opaque origins have no storage.
+         }
+     };
++    note('webdriver', navigator.webdriver ? 1 : 0);
++    try {
++        window.sessionStorage.setItem('aurora:intro', 'on');
++    } catch {
++        // No storage: the gate decides alone.
++    }
+     let root = null;
+     let started = false;
+     new MutationObserver((changes) => {
+@@ -119,25 +123,10 @@
+             }
+         }
+         note('hero', JSON.stringify(hero));
+-        if (
+-            hero.changeAt !== null ||
+-            (goneAt !== null && now - goneAt > 20000)
+-        ) {
++        if (hero.changeAt !== null || (goneAt !== null && now - goneAt > 20000)) {
+             return;
+         }
+         requestAnimationFrame(frame);
+     };
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            note('webdriver', navigator.webdriver ? 1 : 0);
+-            try {
+-                window.sessionStorage.setItem('aurora:intro', 'on');
+-            } catch {
+-                // No storage: the gate decides alone.
+-            }
+-            requestAnimationFrame(frame);
+-        },
+-        { once: true }
+-    );
++    requestAnimationFrame(frame);
+ })();
+diff --git a/apps/electron-backend-e2e/src/e2e-main-loader.cjs b/apps/electron-backend-e2e/src/e2e-main-loader.cjs
+index 14a20d44b..5d191229b 100644
+--- a/apps/electron-backend-e2e/src/e2e-main-loader.cjs
++++ b/apps/electron-backend-e2e/src/e2e-main-loader.cjs
+@@ -23,13 +23,6 @@
+  * language hint `en` when the profile has none, before the renderer's own
+  * scripts run. A profile that already holds a hint keeps it, so a test that
+  * switches language and relaunches sees its own choice.
+- * No preload here asks for DOM storage at the birth of the page
+- * (DEFAUT-LOCALSTORAGE-FERMETURE-F3): Chromium can refuse it to a document the
+- * browser has not registered yet ("race condition between committing the new
+- * document and binding the DOM Storage", dom_storage_context_wrapper.cc), and
+- * that page then reads it empty, and keeps nothing, for as long as it lives.
+- * They wait for `readystatechange`, between the parsing of the page and its
+- * deferred scripts: the moment the app itself first asks.
+  * `IPTVNATOR_E2E_APP_LANGUAGE=app-default` leaves the app's own default, for
+  * a test of the first-start language.
+  *
+diff --git a/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs b/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs
+index 0397d35f8..65759d84a 100644
+--- a/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs
++++ b/apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs
+@@ -5,26 +5,18 @@
+ // this suite's tests click and measure from the first frame; Playwright's
+ // Electron launch does not promise `navigator.webdriver`, which the intro's
+ // gate also reads. DOM storage is shared with the page's world, so this
+-// switch is read by `shouldPlayStartupIntro` before the app boots. It is set
+-// once the page is parsed, right before its deferred scripts (never sooner:
+-// e2e-main-loader.cjs says why). A value already set (a test that asks for the
+-// intro) is kept. Main frame only.
++// switch is read by `shouldPlayStartupIntro` before the app boots. A value
++// already set (a test that asks for the intro) is kept. Main frame only.
+ (() => {
+     const key = 'aurora:intro';
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            try {
+-                if (
+-                    window.top === window &&
+-                    window.sessionStorage.getItem(key) === null
+-                ) {
+-                    window.sessionStorage.setItem(key, 'off');
+-                }
+-            } catch {
+-                // about:blank and other opaque origins have no storage.
+-            }
+-        },
+-        { once: true }
+-    );
++    try {
++        if (
++            window.top === window &&
++            window.sessionStorage.getItem(key) === null
++        ) {
++            window.sessionStorage.setItem(key, 'off');
++        }
++    } catch {
++        // about:blank and other opaque origins have no storage.
++    }
+ })();
+diff --git a/apps/electron-backend-e2e/src/electron-test-fixtures.ts b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
+index 37f7697e5..c029eb3be 100644
+--- a/apps/electron-backend-e2e/src/electron-test-fixtures.ts
++++ b/apps/electron-backend-e2e/src/electron-test-fixtures.ts
+@@ -86,27 +86,17 @@ export const e2eContentTraceMainPath = join(
+  * while this suite was written in English. The Electron windows get the
+  * English hint from e2e-english-ui.preload.cjs; a PWA page that a test opens
+  * itself gets it with `await context.addInitScript(startInEnglish)` right after
+- * `browser.newContext()`. A page that already stored a language keeps it. Like
+- * the preload, never at the birth of the page (e2e-main-loader.cjs says why).
++ * `browser.newContext()`. A page that already stored a language keeps it.
+  */
+ export function startInEnglish(): void {
+     const key = 'iptvnator:preferred-language';
+-    document.addEventListener(
+-        'readystatechange',
+-        () => {
+-            try {
+-                if (
+-                    window.top === window &&
+-                    localStorage.getItem(key) === null
+-                ) {
+-                    localStorage.setItem(key, 'en');
+-                }
+-            } catch {
+-                // about:blank and other opaque origins have no storage.
+-            }
+-        },
+-        { once: true }
+-    );
++    try {
++        if (window.top === window && localStorage.getItem(key) === null) {
++            localStorage.setItem(key, 'en');
++        }
++    } catch {
++        // about:blank and other opaque origins have no storage.
++    }
+ }
+ 
+ export const m3uFixturePath = join(
+diff --git a/apps/electron-backend-e2e/src/source-sync.e2e.ts b/apps/electron-backend-e2e/src/source-sync.e2e.ts
+index b45a643bc..8e2c3b00a 100644
+--- a/apps/electron-backend-e2e/src/source-sync.e2e.ts
++++ b/apps/electron-backend-e2e/src/source-sync.e2e.ts
+@@ -69,17 +69,11 @@ async function browserClient(page: Page, apiUrl: string, token = '') {
+         const { instanceId } = await (
+             await fetch(`${apiUrl}/v1/instance`)
+         ).json();
+-        // Never at the birth of the page: e2e-main-loader.cjs says why.
+         await page.addInitScript(
+             ({ apiUrl, instanceId, token }) =>
+-                document.addEventListener(
+-                    'readystatechange',
+-                    () =>
+-                        sessionStorage.setItem(
+-                            `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
+-                            token
+-                        ),
+-                    { once: true }
++                sessionStorage.setItem(
++                    `iptvnator:server-token:${JSON.stringify([apiUrl, instanceId])}`,
++                    token
+                 ),
+             { apiUrl, instanceId, token }
+         );

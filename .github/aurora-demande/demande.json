@@ -1,25 +1,58 @@
 {
- "source": "262fd146663afd1f35b155ebc4de7ed5c14a2ad6",
+ "source": "e49ff9037f2363a85ae0d4744ddd07ef757938c8",
  "lots": [
   "commit",
   "jest.json",
-  "ecran.json"
+  "ecran-synchro.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/electron-backend-e2e/src/source-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/activity-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/history-provider-sync.e2e.ts",
+   "sorte": "synchro",
+   "telephone": false
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/favorites-offline-first-edit.e2e.ts",
+   "sorte": "synchro",
    "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/e2e-clipboard.preload.test.cjs",
+   "apps/electron-backend-e2e/src/e2e-english-ui.preload.cjs",
+   "apps/electron-backend-e2e/src/e2e-intro-witness.preload.cjs",
+   "apps/electron-backend-e2e/src/e2e-main-loader.cjs",
+   "apps/electron-backend-e2e/src/e2e-no-intro.preload.cjs",
+   "apps/electron-backend-e2e/src/electron-test-fixtures.ts",
+   "apps/electron-backend-e2e/src/source-sync.e2e.ts"
+  ]
  }
 }
