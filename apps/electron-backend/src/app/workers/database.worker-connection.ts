@@ -113,7 +113,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
     const filePath = getIptvnatorDatabasePath();
     sqlite = new Database(filePath, {
         verbose: isSqlTraceEnabled()
-            ? (sql: string) => traceSqlStatement('sql-worker', sql)
+            ? (sql?: unknown) => traceSqlStatement('sql-worker', sql)
             : undefined,
     });
     if (sqlStatementCount) {

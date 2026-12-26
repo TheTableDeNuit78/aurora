@@ -115,7 +115,7 @@ const homeHidden = hostedHomeHidden({
     session: ownSession,
     page: mainPage,
     accounts: sharedXtreamAccounts,
-    memory: () => store.get(HOSTED_MIRROR_HOME_HIDDEN, undefined),
+    memory: () => store.get(HOSTED_MIRROR_HOME_HIDDEN),
     keep: (memory) => store.set(HOSTED_MIRROR_HOME_HIDDEN, memory),
 });
 

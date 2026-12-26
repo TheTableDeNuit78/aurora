@@ -195,7 +195,7 @@ export class CastService {
                       .catch((): CastChannel | null => null);
         if (!channel && !control) {
             const ready = await prepared;
-            if ('reason' in ready) return { ok: false, reason: ready.reason };
+            if (ready.reason) return { ok: false, reason: ready.reason };
             relay.close(ready.token.token);
             return { ok: false, reason: 'no-device' };
         }
@@ -285,7 +285,7 @@ export class CastService {
             : new DlnaSession({ ...common, control: control as DlnaControl });
         void session.prepare();
         const ready = await prepared;
-        if ('reason' in ready) {
+        if (ready.reason) {
             // The page hears it at once; the player opened on the TV closes behind.
             void session.abandon();
             return { ok: false, reason: ready.reason };

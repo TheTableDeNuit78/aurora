@@ -100,7 +100,9 @@ export function subtitleRequestHeaders(
     filmHeaders: Record<string, string> | undefined
 ): Record<string, string> {
     const all = filmHeaders ?? {};
-    const agent = all['User-Agent'] ? { 'User-Agent': all['User-Agent'] } : {};
+    const agent: Record<string, string> = all['User-Agent']
+        ? { 'User-Agent': all['User-Agent'] }
+        : {};
     try {
         return new URL(filmUrl).host === new URL(subtitleUrl).host
             ? { ...all }
@@ -216,7 +218,7 @@ export async function writeDownloadSubtitles(
                 subtitle.url,
                 film.headers
             );
-            const agent = headers['User-Agent']
+            const agent: Record<string, string> = headers['User-Agent']
                 ? { 'User-Agent': headers['User-Agent'] }
                 : {};
             const body = await deps.fetchBytes(

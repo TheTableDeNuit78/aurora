@@ -229,7 +229,14 @@ export function startPreloadPerformanceCall(
         );
     }
 
+    // A refresh without its operation was refused above.
     return event.method === PRELOAD_PERFORMANCE_METHOD.REFRESH_PLAYLIST
-        ? startRefresh(calls, sequences, event, playlistId, operationId)
+        ? startRefresh(
+              calls,
+              sequences,
+              event,
+              playlistId,
+              operationId as string
+          )
         : startDatabaseCall(calls, sequences, event, playlistId, operationId);
 }
