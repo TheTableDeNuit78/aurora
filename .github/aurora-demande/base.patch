@@ -1,388 +1,217 @@
-diff --git a/apps/electron-backend/src/app/events/database/account-takeover.events.ts b/apps/electron-backend/src/app/events/database/account-takeover.events.ts
-index 70bebf6fb..24b9378a2 100644
---- a/apps/electron-backend/src/app/events/database/account-takeover.events.ts
-+++ b/apps/electron-backend/src/app/events/database/account-takeover.events.ts
-@@ -6,6 +6,9 @@ import type { AccountTakeoverChoice } from '@iptvnator/shared/interfaces';
- import { pcActivityChanged } from '../../services/hosted-mirror-signal';
- import { handleWorkerRequest } from './worker-events.utils';
+diff --git a/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts b/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts
+index db1e3d1b4..308c57371 100644
+--- a/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts
+@@ -55,12 +55,8 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+         [readonly number[]]
+     >;
+     let snack: jest.Mock;
+-    let loadDownloads: jest.Mock<Promise<void>, []>;
+     let service: DownloadManagerActionsService;
  
-+/** Quitting waits for it (`held-writes.ts`). */
-+const HELD_AT_QUIT = true;
-+
- handleWorkerRequest(
-     'DB_PREVIEW_ACCOUNT_TAKEOVER',
-     (from: string, to: string) => ({ from, to })
-@@ -20,5 +23,6 @@ handleWorkerRequest(
-         choices,
-     }),
-     undefined,
--    pcActivityChanged
-+    pcActivityChanged,
-+    HELD_AT_QUIT
- );
-diff --git a/apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts b/apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts
-index 1f2031d00..b77dbbfc7 100644
---- a/apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts
-@@ -4,15 +4,18 @@
-  * answered; a read never does (a pass for nothing).
-  */
- const mockRegistered = new Map<string, unknown>();
-+const mockHeldAtQuit = new Map<string, unknown>();
+-    /** The files of `ids` the page still shows. */
+-    const shown = (...ids: number[]) =>
+-        service.staying(ids.map((id) => item(id))).map(({ id }) => id);
+     const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
  
- jest.mock('./worker-events.utils', () => ({
-     handleWorkerRequest: (
-         channel: string,
-         _build: unknown,
-         _before?: unknown,
--        after?: unknown
-+        after?: unknown,
-+        heldAtQuit?: unknown
-     ) => {
-         mockRegistered.set(channel, after);
-+        mockHeldAtQuit.set(channel, heldAtQuit);
-     },
- }));
- 
-@@ -70,3 +73,28 @@ describe('the PC’s writes reach its server mirror (T3 step 3)', () => {
-             ]);
-     });
- });
-+
-+describe('quitting waits for a resume point on its way (3R-POSITION-ARRET)', () => {
-+    it('holds the quit for each resume point and watched mark, and for nothing else', () => {
-+        const held = [...mockHeldAtQuit.entries()]
-+            .filter(([, heldAtQuit]) => heldAtQuit === true)
-+            .map(([channel]) => channel)
-+            .sort();
-+        expect(held).toEqual([
-+            'DB_CLEAR_PLAYBACK_POSITION',
-+            'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
-+            'DB_SAVE_PLAYBACK_POSITION',
-+            'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
-+        ]);
-+        // A read, a favourite or a whole-list replace never holds it.
-+        for (const channel of [
-+            'DB_GET_PLAYBACK_POSITION',
-+            'DB_ADD_FAVORITE',
-+            'DB_REPLACE_ALL_PLAYBACK_POSITIONS',
-+        ])
-+            expect([channel, mockHeldAtQuit.get(channel)]).toEqual([
-+                channel,
-+                undefined,
-+            ]);
-+    });
-+});
-diff --git a/apps/electron-backend/src/app/events/database/playback-position.events.ts b/apps/electron-backend/src/app/events/database/playback-position.events.ts
-index cc2fda6c8..8d2442ec2 100644
---- a/apps/electron-backend/src/app/events/database/playback-position.events.ts
-+++ b/apps/electron-backend/src/app/events/database/playback-position.events.ts
-@@ -9,6 +9,9 @@ import {
-     pcPositionSaved,
- } from '../../services/hosted-mirror-signal';
- 
-+/** A resume point or a watched mark: quitting waits for it (`held-writes.ts`). */
-+const HELD_AT_QUIT = true;
-+
- // T3 step 3 (Hugo, 30 Nov 2026 at 20:04: « au moment où je quitte […] ça
- // doit bien enregistrer la dernière position »): each resume point the PC
- // writes reaches its own server too — the last one included; while a title
-@@ -21,7 +24,8 @@ handleWorkerRequest(
-         data,
-     }),
-     undefined,
--    pcPositionSaved
-+    pcPositionSaved,
-+    HELD_AT_QUIT
- );
- 
- handleWorkerRequest(
-@@ -69,7 +73,8 @@ handleWorkerRequest(
-         contentType,
-     }),
-     undefined,
--    pcActivityChanged
-+    pcActivityChanged,
-+    HELD_AT_QUIT
- );
- 
- handleWorkerRequest(
-@@ -79,7 +84,8 @@ handleWorkerRequest(
-         items,
-     }),
-     undefined,
--    pcActivityChanged
-+    pcActivityChanged,
-+    HELD_AT_QUIT
- );
- 
- handleWorkerRequest(
-@@ -92,7 +98,8 @@ handleWorkerRequest(
-         items,
-     }),
-     undefined,
--    pcActivityChanged
-+    pcActivityChanged,
-+    HELD_AT_QUIT
- );
- 
- handleWorkerRequest(
-diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts
-index 9c43ec81c..c6317d81e 100644
---- a/apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts
-@@ -1,7 +1,6 @@
- /**
-- * 3R-POSITION-ARRET: a write of `HELD_AT_QUIT` keeps the quit waiting while it
-- * travels to the database worker; any other request never does (which ones:
-- * `worker-ipc-contract.spec.ts`).
-+ * 3R-POSITION-ARRET: a write marked « held at quit » keeps the quit waiting
-+ * while it travels to the database worker; any other request never does.
-  */
- const mockHandlers = new Map<
-     string,
-@@ -55,7 +54,8 @@ describe('handleWorkerRequest — held at quit (3R-POSITION-ARRET)', () => {
-             'DB_SAVE_PLAYBACK_POSITION',
-             (playlistId: string, data: unknown) => ({ playlistId, data }),
-             undefined,
--            after
-+            after,
-+            true
-         );
-         const worker = answerLater();
-         const page = mockHandlers.get('DB_SAVE_PLAYBACK_POSITION')?.(
-@@ -90,7 +90,10 @@ describe('handleWorkerRequest — held at quit (3R-POSITION-ARRET)', () => {
+     beforeEach(() => {
+@@ -76,12 +72,11 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+             })),
+         }));
+         snack = jest.fn();
+-        loadDownloads = jest.fn(async () => undefined);
+         TestBed.configureTestingModule({
+             imports: [TranslateModule.forRoot()],
+             providers: [
+                 DownloadManagerActionsService,
+-                { provide: DownloadsService, useValue: { loadDownloads } },
++                { provide: DownloadsService, useValue: {} },
+                 { provide: DialogService, useValue: {} },
+                 { provide: MatSnackBar, useValue: { open: snack } },
+                 { provide: MatDialog, useValue: { open } },
+@@ -112,23 +107,12 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+             total: `5,2${NBSP}Go`,
          });
-         handleWorkerRequest(
-             'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
--            (playlistId: string, items: unknown[]) => ({ playlistId, items })
-+            (playlistId: string, items: unknown[]) => ({ playlistId, items }),
-+            undefined,
-+            undefined,
-+            true
+         expect(deleteFiles).not.toHaveBeenCalled();
+-        expect(shown(1, 2, 3)).toEqual([1, 2, 3]);
+ 
+-        // Out of the page at the click, before the disk answers
+-        // (5-SUR-LE-DISQUE-OTER-101MS-F8); erased, they stay out until the
+-        // list was read again without them.
+-        const reload = deferred<void>();
+-        loadDownloads.mockReturnValueOnce(reload.promise);
+         closed.next(true);
+         expect(deleteFiles).toHaveBeenCalledWith([1, 2]);
+         expect([...service.pendingIds()]).toEqual([1, 2]);
+-        expect(shown(1, 2, 3)).toEqual([3]);
+         await settle();
+         expect(service.pendingIds().size).toBe(0);
+-        expect(shown(1, 2, 3)).toEqual([3]);
+-        reload.resolve();
+-        await settle();
+-        expect(shown(1, 2, 3)).toEqual([1, 2, 3]);
+         expect(snack).toHaveBeenCalledWith(
+             `2 fichiers effacés du disque (6${NBSP}Go)`,
+             undefined,
+@@ -142,7 +126,6 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+     ])('%s deletes nothing', async (_what, result) => {
+         service.removeFromDisk([item(1)]);
+         closed.next(result);
+-        expect(shown(1)).toEqual([1]);
+         await settle();
+         expect(deleteFiles).not.toHaveBeenCalled();
+         expect(snack).not.toHaveBeenCalled();
+@@ -161,10 +144,7 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+         });
+         service.removeFromDisk([item(1), item(2), item(3), item(4)]);
+         closed.next(true);
+-        expect(shown(1, 2, 3, 4)).toEqual([]);
+         await settle();
+-        // Kept, they are back; the first is no longer in the list read again.
+-        expect(shown(2, 3, 4)).toEqual([2, 3, 4]);
+ 
+         expect(snack).toHaveBeenCalledWith(
+             `1 fichier effacé du disque (3${NBSP}Go) · 3 fichiers gardés${NBSP}: ` +
+@@ -205,7 +185,6 @@ describe('DownloadManagerActionsService.removeFromDisk', () => {
+             `${FR.DOWNLOADS.ACTION_FAILED}: ipc closed`
          );
-         const worker = answerLater();
-         const page = mockHandlers.get('DB_SAVE_PLAYBACK_POSITIONS_BATCH')?.(
-@@ -109,7 +112,7 @@ describe('handleWorkerRequest — held at quit (3R-POSITION-ARRET)', () => {
-         errors.mockRestore();
+         expect(service.pendingIds().size).toBe(0);
+-        expect(shown(1)).toEqual([1]);
      });
  
--    it('a read never holds the quit', async () => {
-+    it('a request not marked (a read) never holds the quit', async () => {
-         handleWorkerRequest(
-             'DB_GET_PLAYBACK_POSITION',
-             (playlistId: string) => ({ playlistId })
-diff --git a/apps/electron-backend/src/app/events/database/worker-events.utils.ts b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
-index 3eecff1ff..8af8b977a 100644
---- a/apps/electron-backend/src/app/events/database/worker-events.utils.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-events.utils.ts
-@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
- import { getDatabase } from '../../database/connection';
- import { databaseWorkerClient } from '../../services/database-worker-client';
- import { askAWorkerOfItsOwn } from '../../services/database-worker-of-its-own';
--import { HELD_AT_QUIT, holdUntilWritten } from '../../services/held-writes';
-+import { holdUntilWritten } from '../../services/held-writes';
- import type {
-     DbOperationEvent,
-     DbOwnWorkerOperation,
-@@ -50,7 +50,9 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
-         ...args: TArgs
-     ) => void,
-     /** Told once the worker answered (not when it threw). */
--    afterRequest?: () => void
-+    afterRequest?: () => void,
-+    /** Quitting waits for this write (`held-writes.ts`): a resume point. */
-+    heldAtQuit = false
- ): void {
-     const run = async (event: Electron.IpcMainInvokeEvent, args: TArgs) => {
-         try {
-@@ -69,7 +71,7 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
+     it('asks nothing for none, and leaves a file already being handled alone', async () => {
+diff --git a/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts b/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
+index 83f5ca34d..6c228c6e7 100644
+--- a/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
++++ b/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
+@@ -52,12 +52,6 @@ export class DownloadManagerActionsService {
+ 
+     readonly pendingIds = signal<ReadonlySet<number>>(new Set());
+     readonly isClearing = signal(false);
+-    /**
+-     * The files on their way out of the disk: out of the page at the click,
+-     * erased behind it. One the disk keeps comes back, with the message that
+-     * says why (5-SUR-LE-DISQUE-OTER-101MS-F8).
+-     */
+-    private readonly leavingIds = signal<ReadonlySet<number>>(new Set());
+     /**
+      * 4-22 (C553 A, question 2): put first, a download waits for the running
+      * one, whose server cannot resume — its line says so while that one runs
+@@ -65,14 +59,6 @@ export class DownloadManagerActionsService {
+      */
+     readonly waitsBehindActive = signal<ReadonlyMap<number, number>>(new Map());
+ 
+-    /** What the page shows of `items`: all but the files leaving the disk. */
+-    staying(items: readonly DownloadItem[]): readonly DownloadItem[] {
+-        const leaving = this.leavingIds();
+-        return leaving.size === 0
+-            ? items
+-            : items.filter(({ id }) => !leaving.has(id));
+-    }
+-
+     private noteWaitBehindActive(
+         item: DownloadItem,
+         waits: boolean | undefined
+@@ -183,16 +169,7 @@ export class DownloadManagerActionsService {
+         items: readonly DownloadItem[]
+     ): Promise<void> {
+         return this.withAllPending(items, async (ids) => {
+-            this.leavingIds.update((leaving) => new Set([...leaving, ...ids]));
+             const result = await this.fileDeletion.deleteFiles(ids);
+-            // The list is read again first: a file gone never shows once more.
+-            void this.downloads.loadDownloads().then(() => {
+-                this.leavingIds.update((leaving) => {
+-                    const next = new Set(leaving);
+-                    for (const id of ids) next.delete(id);
+-                    return next;
+-                });
+-            });
+             if (!result.success) {
+                 this.showActionError(result.error);
+                 return;
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+index 9d0d43fa5..b1cb83cf8 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.spec.ts
+@@ -60,7 +60,6 @@ interface ExpectedDownloadsComponent {
+     readonly categories: () => readonly XtreamCategory[];
+     readonly model: () => {
+         readonly active: readonly { readonly item: DownloadItem }[];
+-        readonly disk: readonly unknown[];
+         readonly activeCount: number;
+         readonly trackedBytes: number;
      };
-     ipcMain.handle(channel, (event, ...args: TArgs) => {
-         const answer = run(event, args);
--        return HELD_AT_QUIT.has(channel) ? holdUntilWritten(answer) : answer;
-+        return heldAtQuit ? holdUntilWritten(answer) : answer;
-     });
- }
+@@ -102,7 +101,7 @@ describe('DownloadsComponent', () => {
+     let dialogConfigs: ConfirmConfig[];
+     let dialogActionListener:
+         ((action: { type: string; item: DownloadItem }) => void) | undefined;
+-    let dialogClosed: Subject<boolean | undefined>;
++    let dialogClosed: Subject<void>;
+     let dialogActionUnsubscribe: jest.Mock;
+     let dialogSetInput: jest.Mock;
+     let dialogClose: jest.Mock;
+@@ -176,7 +175,7 @@ describe('DownloadsComponent', () => {
+             navigate: jest.fn(async () => true),
+         };
+         dialogConfigs = [];
+-        dialogClosed = new Subject<boolean | undefined>();
++        dialogClosed = new Subject<void>();
+         dialogActionUnsubscribe = jest.fn();
+         dialogSetInput = jest.fn();
+         dialogClose = jest.fn();
+@@ -961,24 +960,20 @@ describe('DownloadsComponent', () => {
+     // the list alone — « Retirer » asks to delete it, the row goes with it.
+     it('removes a finished file on the disk from the disk, never from the list alone', () => {
+         const item = download(8, { status: 'completed' });
+-        downloads.set([item, download(9, { status: 'completed' })]);
  
-diff --git a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
-index 299c384fd..4fea586ad 100644
---- a/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
-+++ b/apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts
-@@ -341,44 +341,6 @@ describe('database worker IPC contract', () => {
-         }
-     );
+         component.runAction({ type: 'remove', item });
  
--    it('3R-POSITION-ARRET, DEFAUT-FAVORI-PERDU-EN-QUITTANT-F8: quitting waits for each short write of his on its way — a resume point, a star, a history row, an account — and for nothing else', async () => {
--        // The same module instance as the handlers' (reset before each test).
--        const { settleHeldWrites } = await import('../../services/held-writes');
--        const held = new Set<string>();
--        for (const { operation, args } of workerIpcContractCases) {
--            const page = getHandler(operation)(createIpcEvent(), ...args);
--            if (settleHeldWrites() !== null) held.add(operation);
--            await page;
--            // Answered: the quit is not held by it any more.
--            expect([operation, settleHeldWrites()]).toEqual([operation, null]);
--        }
--        // Not here: a read, a cache, a long write (an import, an account
--        // deleted, a whole list replaced).
--        expect([...held].sort()).toEqual([
--            'DB_ADD_FAVORITE',
--            'DB_ADD_RECENT_ITEM',
--            'DB_APPLY_ACCOUNT_TAKEOVER',
--            'DB_CLEAR_PLAYBACK_POSITION',
--            'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
--            'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
--            'DB_CLEAR_RECENTLY_VIEWED',
--            'DB_CLEAR_VOD_SOURCE_PIN',
--            'DB_CREATE_PLAYLIST',
--            'DB_REMOVE_FAVORITE',
--            'DB_REMOVE_RECENT_ITEM',
--            'DB_REMOVE_RECENT_ITEMS_BATCH',
--            'DB_REORDER_GLOBAL_FAVORITES',
--            'DB_SAVE_PLAYBACK_POSITION',
--            'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
--            'DB_SET_APP_STATE',
--            'DB_SET_VOD_SOURCE_PIN',
--            'DB_UPDATE_CATEGORY_VISIBILITY',
--            'DB_UPDATE_PLAYLIST',
--            'DB_UPSERT_APP_PLAYLIST',
--            'DB_UPSERT_APP_PLAYLISTS',
+         expect(dialogConfigs).toEqual([]);
+-        expect(matDialog.open.mock.calls).toMatchObject([
+-            [
+-                expect.any(Function),
+-                { data: { files: [{ title: 'Download 8' }] } },
+-            ],
 -        ]);
--    });
++        expect(matDialog.open).toHaveBeenCalledTimes(1);
++        expect(matDialog.open).toHaveBeenCalledWith(
++            expect.any(Function),
++            expect.objectContaining({
++                data: expect.objectContaining({
++                    files: [expect.objectContaining({ title: 'Download 8' })],
++                }),
++            })
++        );
+         expect(downloadsService.removeDownload).not.toHaveBeenCalled();
 -
-     it('waits for the migrated schema before dispatching to the worker', async () => {
-         // The renderer loads BEFORE `initDatabase()` in main.ts, and the
-         // worker opens the database file without running any migration. So a
-diff --git a/apps/electron-backend/src/app/services/held-writes.spec.ts b/apps/electron-backend/src/app/services/held-writes.spec.ts
-index 5c5c560ba..7056f6384 100644
---- a/apps/electron-backend/src/app/services/held-writes.spec.ts
-+++ b/apps/electron-backend/src/app/services/held-writes.spec.ts
-@@ -7,7 +7,6 @@ import {
-     holdUntilWritten,
-     settleHeldWrites,
- } from './held-writes';
--import { DB_WRITE_LOCK_WAIT_MS } from '../workers/database-worker.types';
- 
- function deferred<T>() {
-     let resolve!: (value: T) => void;
-@@ -91,15 +90,11 @@ describe('held writes (3R-POSITION-ARRET)', () => {
-         expect(settleHeldWrites()).toBeNull();
+-        // Confirmed, its row is out at once, the disk's answer not yet there
+-        // (5-SUR-LE-DISQUE-OTER-101MS-F8); the other one stays.
+-        downloadsService.isAvailable.set(false);
+-        dialogClosed.next(true);
+-        expect(component.model().disk).toHaveLength(1);
      });
  
--    it('a write that answers in time, were it after the whole wait of a base another worker writes (DEFAUT-FAVORI-PERDU-EN-QUITTANT-F8), is waited for and leaves no timer behind', async () => {
-+    it('a write that answers in time leaves no timer behind', async () => {
-         jest.useFakeTimers();
-         const write = deferred<void>();
-         holdUntilWritten(write.promise);
-         const waiting = settleHeldWrites();
--        let done = false;
--        void waiting?.then(() => (done = true));
--        await jest.advanceTimersByTimeAsync(DB_WRITE_LOCK_WAIT_MS);
--        expect(done).toBe(false);
-         expect(jest.getTimerCount()).toBe(1);
+     it.each(['remove', 'clear'])(
+@@ -1233,7 +1228,7 @@ describe('DownloadsComponent', () => {
+         downloads.set([]);
+         expect(membersInput?.()).toEqual([]);
  
-         write.resolve();
-diff --git a/apps/electron-backend/src/app/services/held-writes.ts b/apps/electron-backend/src/app/services/held-writes.ts
-index 2a8d01fa3..a7682c48c 100644
---- a/apps/electron-backend/src/app/services/held-writes.ts
-+++ b/apps/electron-backend/src/app/services/held-writes.ts
-@@ -9,57 +9,9 @@
-  * the worker shuts down and the write would be lost. The quit waits for the
-  * writes held here, never longer than `HELD_WRITES_LIMIT_MS`.
-  */
--import {
--    DB_WRITE_LOCK_WAIT_MS,
--    type DbWorkerOperation,
--} from '../workers/database-worker.types';
+-        dialogClosed.next(undefined);
++        dialogClosed.next();
+         expect(dialogActionUnsubscribe).toHaveBeenCalledTimes(1);
+     });
  
--/**
-- * What the quit waits for: every short write of something of his.
-- * DEFAUT-FAVORI-PERDU-EN-QUITTANT-F8: only the resume points were held; a
-- * star, a history row or an account written while the guide or the catalog
-- * held the base was lost, without a word, if Aurora closed then. Never a long
-- * one (an import, an account deleted): the quit would wait for nothing.
-- */
--export const HELD_AT_QUIT: ReadonlySet<DbWorkerOperation> =
--    new Set<DbWorkerOperation>([
--        // The resume points and the watched marks.
--        'DB_SAVE_PLAYBACK_POSITION',
--        'DB_CLEAR_PLAYBACK_POSITION',
--        'DB_SAVE_PLAYBACK_POSITIONS_BATCH',
--        'DB_CLEAR_PLAYBACK_POSITIONS_BATCH',
--        // The favourites and their order.
--        'DB_ADD_FAVORITE',
--        'DB_REMOVE_FAVORITE',
--        'DB_REORDER_GLOBAL_FAVORITES',
--        // One row of kept state: the order of all his favourites, the foreign
--        // categories he shows.
--        'DB_SET_APP_STATE',
--        // The history.
--        'DB_ADD_RECENT_ITEM',
--        'DB_REMOVE_RECENT_ITEM',
--        'DB_REMOVE_RECENT_ITEMS_BATCH',
--        'DB_CLEAR_RECENTLY_VIEWED',
--        'DB_CLEAR_PLAYLIST_RECENT_ITEMS',
--        // The categories he hides or shows, the version he chose for a film.
--        'DB_UPDATE_CATEGORY_VISIBILITY',
--        'DB_SET_VOD_SOURCE_PIN',
--        'DB_CLEAR_VOD_SOURCE_PIN',
--        // His accounts (their own favourites too), one taking over another.
--        'DB_CREATE_PLAYLIST',
--        'DB_UPSERT_APP_PLAYLIST',
--        'DB_UPSERT_APP_PLAYLISTS',
--        'DB_UPDATE_PLAYLIST',
--        'DB_APPLY_ACCOUNT_TAKEOVER',
--    ]);
--
--/**
-- * The quit never waits longer than this for the held writes: past the whole
-- * wait the base may give one while another worker writes (1.5 s before: such a
-- * write was still lost). His window is closed already, and opening Aurora
-- * again meanwhile comes back at once (`quit-hold.ts`).
-- */
--export const HELD_WRITES_LIMIT_MS = DB_WRITE_LOCK_WAIT_MS + 500;
-+/** The quit never waits longer than this for the held writes. */
-+export const HELD_WRITES_LIMIT_MS = 1_500;
- 
- const inFlight = new Set<Promise<unknown>>();
- 
-diff --git a/apps/electron-backend/src/app/workers/database-worker.types.ts b/apps/electron-backend/src/app/workers/database-worker.types.ts
-index ded4e2881..b8b7394b3 100644
---- a/apps/electron-backend/src/app/workers/database-worker.types.ts
-+++ b/apps/electron-backend/src/app/workers/database-worker.types.ts
-@@ -92,13 +92,6 @@ export const DB_WORKER_OPERATIONS = [
- 
- export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];
- 
--/**
-- * How long a write of the database worker waits for another worker's to end
-- * (its `busy_timeout`) before it fails; the quit waits past it for what is his
-- * (`held-writes.ts`).
-- */
--export const DB_WRITE_LOCK_WAIT_MS = 5_000;
--
- /**
-  * Worker operations only the main process asks for, with no renderer channel:
-  * the French-sound listening's candidates carry each source's credentials,
-diff --git a/apps/electron-backend/src/app/workers/database.worker-connection.ts b/apps/electron-backend/src/app/workers/database.worker-connection.ts
-index 71b328bc2..36ffeac1d 100644
---- a/apps/electron-backend/src/app/workers/database.worker-connection.ts
-+++ b/apps/electron-backend/src/app/workers/database.worker-connection.ts
-@@ -4,7 +4,6 @@ import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils'
- import { parentPort, workerData } from 'worker_threads';
- import type { AppDatabase } from '../database/database.types';
- import { registerContentLanguageFunctions } from '../database/content-language-filter';
--import { DB_WRITE_LOCK_WAIT_MS } from './database-worker.types';
- import {
-     getNativeModuleSearchPaths,
-     getWorkerDataNativeModuleSearchPaths,
-@@ -124,7 +123,7 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
-     registerContentLanguageFunctions(sqlite);
-     sqlite.pragma('foreign_keys = ON');
-     sqlite.pragma('journal_mode = WAL');
--    sqlite.pragma(`busy_timeout = ${DB_WRITE_LOCK_WAIT_MS}`);
-+    sqlite.pragma('busy_timeout = 5000');
-     sqlite.pragma('synchronous = NORMAL');
-     sqlite.pragma('cache_size = -64000');
-     sqlite.pragma('temp_store = MEMORY');
+diff --git a/libs/portal/downloads/feature/src/lib/downloads.component.ts b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+index aad8f2791..bbe2bab9a 100644
+--- a/libs/portal/downloads/feature/src/lib/downloads.component.ts
++++ b/libs/portal/downloads/feature/src/lib/downloads.component.ts
+@@ -218,7 +218,7 @@ export class DownloadsComponent {
+     readonly selectedCategoryId = this.collectionCtx.selectedCategoryId;
+     readonly model = computed(() =>
+         buildDownloadManagerViewModel({
+-            downloads: this.actions.staying(this.downloadsService.downloads()),
++            downloads: this.downloadsService.downloads(),
+             playlists: this.playlistItems(),
+             scopePlaylistId: this.playlistId() || undefined,
+             filter: this.selectedCategoryId(),

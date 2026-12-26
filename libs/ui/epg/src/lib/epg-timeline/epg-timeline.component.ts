@@ -32,6 +32,7 @@ import {
 } from '../epg-date';
 import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import { epgListen } from '../epg-listen';
+import { midnightPasses } from '../epg-midnight';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
 import {
@@ -232,9 +233,10 @@ export class EpgTimelineComponent {
     readonly nowLabel = computed(() => formatClockTime(this.nowMs()));
 
     readonly viewDate = computed(() => parseEpgDateKey(this.viewDayKey()));
-    readonly isViewToday = computed(
-        () => this.viewDayKey() === getTodayEpgDateKey()
-    );
+    readonly isViewToday = computed(() => {
+        this.nowMs();
+        return this.viewDayKey() === getTodayEpgDateKey();
+    });
 
     readonly renderState = computed<RenderState>(() => {
         if (this.loading()) {
@@ -305,7 +307,11 @@ export class EpgTimelineComponent {
 
     constructor() {
         effect((onCleanup) => {
-            onCleanup(onWallClock(30_000, () => this.nowMs.set(Date.now())));
+            const tick = () => {
+                if (midnightPasses(this.nowMs, this.isViewToday))
+                    this.scroll.goOnToToday();
+            };
+            onCleanup(onWallClock(30_000, tick));
         });
 
         // Auto-focus the current programme whenever a channel's EPG (re)loads

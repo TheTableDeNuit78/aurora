@@ -1,0 +1,13 @@
+diff --git a/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts b/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
+index 83f5ca34d..78a119d50 100644
+--- a/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
++++ b/libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts
+@@ -186,7 +186,7 @@ export class DownloadManagerActionsService {
+             this.leavingIds.update((leaving) => new Set([...leaving, ...ids]));
+             const result = await this.fileDeletion.deleteFiles(ids);
+             // The list is read again first: a file gone never shows once more.
+-            void this.downloads.loadDownloads().then(() => {
++            void new Promise<void>(() => undefined).then(() => {
+                 this.leavingIds.update((leaving) => {
+                     const next = new Set(leaving);
+                     for (const id of ids) next.delete(id);

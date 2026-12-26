@@ -1,97 +1,57 @@
 {
- "source": "51583e348a3880b5a00b8249089d0c8c1324db1b",
+ "source": "b7d4c158b126d5b44750f43d1da5e2a2f9cfe78d",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "8c8d69941e10174104e3e6c5a95c1a1b94dbb489",
+ "base": "6db1ba68a5467f32afe0e8e59ce928bacde78a08",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "apps/electron-backend/src/app/services/held-writes.spec.ts"
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "favori-en-quittant-1",
+    "id": "oter-du-disque-1",
     "specs": [
-     "apps/electron-backend/src/app/services/held-writes.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
     ],
-    "tombe": "a write that answers in time, were it after the whole wait",
-    "dit": "la fermeture attend moins longtemps que la base"
+    "tombe": "asks once, listing each chosen file",
+    "dit": "la ligne attend la réponse du disque"
    },
    {
-    "id": "favori-en-quittant-2",
+    "id": "oter-du-disque-2",
     "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
     ],
-    "tombe": "quitting waits for each short write of his on its way",
-    "dit": "l’ordre des favoris n’est plus attendu"
+    "tombe": "asks once, listing each chosen file",
+    "dit": "un fichier effacé revient un instant, avant la liste relue"
    },
    {
-    "id": "favori-en-quittant-3",
+    "id": "oter-du-disque-3",
     "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
     ],
-    "tombe": "quitting waits for each short write of his on its way",
-    "dit": "un favori ajouté n’est plus attendu"
+    "tombe": "says what went and which files stayed",
+    "dit": "un fichier gardé ne revient jamais"
    },
    {
-    "id": "favori-en-quittant-4",
+    "id": "oter-du-disque-4",
     "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
+     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
     ],
-    "tombe": "quitting waits for each short write of his on its way",
-    "dit": "un compte écrit n’est plus attendu"
-   },
-   {
-    "id": "favori-en-quittant-5",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
-    ],
-    "tombe": "quitting waits for each short write of his on its way",
-    "dit": "une lecture retient la fermeture"
-   },
-   {
-    "id": "favori-en-quittant-6",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts"
-    ],
-    "tombe": "quitting waits for each short write of his on its way",
-    "dit": "une liste entière remplacée retient la fermeture"
-   },
-   {
-    "id": "favori-en-quittant-7",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts"
-    ],
-    "tombe": "a resume point on its way holds the quit until the worker answered",
-    "dit": "la liste n’est jamais regardée"
-   },
-   {
-    "id": "favori-en-quittant-8",
-    "specs": [
-     "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts"
-    ],
-    "tombe": "a read never holds the quit",
-    "dit": "tout retient la fermeture"
+    "tombe": "removes a finished file on the disk from the disk",
+    "dit": "la page montre encore ce qui part"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/events/database/account-takeover.events.ts",
-   "apps/electron-backend/src/app/events/database/hosted-activity-signal.events.spec.ts",
-   "apps/electron-backend/src/app/events/database/playback-position.events.ts",
-   "apps/electron-backend/src/app/events/database/worker-events.utils.spec.ts",
-   "apps/electron-backend/src/app/events/database/worker-events.utils.ts",
-   "apps/electron-backend/src/app/events/database/worker-ipc-contract.spec.ts",
-   "apps/electron-backend/src/app/services/held-writes.spec.ts",
-   "apps/electron-backend/src/app/services/held-writes.ts",
-   "apps/electron-backend/src/app/workers/database-worker.types.ts",
-   "apps/electron-backend/src/app/workers/database.worker-connection.ts"
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
+   "libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
+   "libs/portal/downloads/feature/src/lib/downloads.component.ts"
   ]
  }
 }
