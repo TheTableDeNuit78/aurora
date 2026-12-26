@@ -1,9 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, NEVER, of } from 'rxjs';
+import { EpgTimelineTrackComponent } from './epg-timeline-track.component';
 import { EpgTimelineComponent } from './epg-timeline.component';
 import { TimelineBlock } from './epg-timeline.utils';
 import { TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN } from './epg-timeline.utils';
@@ -188,9 +190,12 @@ describe('EpgTimelineComponent', () => {
         expect(component.canCatchUp(past as TimelineBlock)).toBe(false);
     });
 
-    it('emits a timeshift activation when a catch-up block is clicked', () => {
+    it('emits a timeshift activation when a catch-up block is clicked, told before as the button goes down on it', () => {
+        const earlier = programAt(-180, 60, 'Earlier');
         setInputs({
-            programs: [programAt(-180, 60, 'Earlier')],
+            programs: [earlier],
+            // Drawn: just after midnight, it is on the day before.
+            selectedDate: localDateKey(earlier.start),
             archivePlaybackAvailable: true,
             archiveDownloadAvailable: true,
             archiveDays: 7,
@@ -202,6 +207,23 @@ describe('EpgTimelineComponent', () => {
 
         component.onBlockClick(past as TimelineBlock);
         expect(events).toEqual(['timeshift']);
+
+        // 5-EMISSION-PASSEE-DEMARRE-F5: what the click plays, asked before.
+        fixture.detectChanges();
+        const track: EpgTimelineTrackComponent = fixture.debugElement.query(
+            By.directive(EpgTimelineTrackComponent)
+        ).componentInstance;
+        const told: unknown[] = [];
+        component.programPressed.subscribe((press) => told.push(press));
+        const press = {
+            event: new MouseEvent('pointerdown') as PointerEvent,
+            block: past as TimelineBlock,
+        };
+        track.blockPress.emit(press);
+        expect(told).toEqual([{ event: press.event, program: earlier }]);
+        setInputs({ archivePlaybackAvailable: false });
+        track.blockPress.emit(press);
+        expect(told).toHaveLength(1);
     });
 
     it('emits returnToLive when the on-now block, or its button, is clicked', () => {
