@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/run-speed-locks.sh b/tools/aurora-speed/run-speed-locks.sh
+index 399f459e9..07e0628d0 100644
+--- a/tools/aurora-speed/run-speed-locks.sh
++++ b/tools/aurora-speed/run-speed-locks.sh
+@@ -58,7 +58,7 @@ arret() {
+ }
+ wanted() {
+     case ",$PARTS," in *",$1,"*) ;; *) return 1 ;; esac
+-    arret || return 0
++    return 0
+     case ",$PAS_JOUEES," in *",$1,"*) ;; *) PAS_JOUEES=${PAS_JOUEES:+$PAS_JOUEES,}$1 ;; esac
+     return 1
+ }

@@ -33,9 +33,13 @@ if (r === 'muet') console.error('place : encore prise');
 else console.log(JSON.stringify({ jeu: r === 'true', raison: 'stand-in' }));
 `;
 // STANDIN_GENERATION: the generation the stand-in exe leaves in the profile's base (bytes 60-63 of its SQLite header), as an exe
-// newer than the copy does when it migrates it.
+// newer than the copy does when it migrates it. STANDIN_RIEN: the probe falls before it writes anything, on these last words.
 const MEASURE = `'use strict';
 const fs = require('node:fs');
+if (process.env.STANDIN_RIEN) {
+    console.error(process.env.STANDIN_RIEN);
+    process.exit(1);
+}
 if (process.env.STANDIN_GENERATION) {
     const fd = fs.openSync(process.env.STANDIN_BASE, 'r+');
     const b = Buffer.alloc(4);
@@ -561,6 +565,34 @@ test(
             assert.equal(refait.code, 0, refait.out);
             const suite = s.pass(2);
             assert.equal(suite.code, 0, suite.out);
+            // window 6, 26 Dec 2026: a first pass that wrote NOTHING stops the next ones, PASS_MALGRE=1 or not — and never leaves the file of
+            // the pass played there before; what each launch gave is told to run-speed-locks.sh
+            const told = path.join(s.t, 'lancements.txt');
+            const all = { PASS_MALGRE: '1', SPEED_SUITE: slash(told) };
+            const muet = s.pass(1, {
+                ...all,
+                STANDIN_RIEN: 'ERREUR CDP 9340 jamais prêt (60 s)\n',
+            });
+            assert.equal(muet.code, 1, muet.out);
+            assert.match(muet.out, /RIEN MESURÉ — ERREUR CDP 9340 jamais/);
+            assert.ok(!fs.existsSync(path.join(s.t, 'out/passage-1.json')));
+            fs.rmSync(second);
+            for (const env of [all, {}]) {
+                const p = s.pass(2, env);
+                assert.equal(p.code, 8, p.out);
+                assert.match(
+                    p.out,
+                    /pas parti — au passage 1, rien n'a été mesuré : ERREUR CDP 9340 jamais prêt \(60 s\)\./
+                );
+                assert.ok(!fs.existsSync(second));
+            }
+            // mended, the first pass again: the next ones start
+            assert.equal(s.pass(1, all).code, 0);
+            assert.equal(s.pass(2, all).code, 0);
+            assert.deepEqual(
+                fs.readFileSync(told, 'utf8').trim().split(/\r?\n/),
+                ['rien out', 'mesure out', 'mesure out']
+            );
         } finally {
             s.done();
         }
@@ -603,8 +635,22 @@ test(
                     fs.rmSync(folder, { recursive: true });
             }
             assert.equal(pass('gestes-reduit', {}, 2).code, 8);
-            const malgre = pass('gestes-reduit', { PASS_MALGRE: '1' });
+            const told = path.join(s.t, 'lancements.txt');
+            const malgre = pass('gestes-reduit', {
+                PASS_MALGRE: '1',
+                SPEED_SUITE: slash(told),
+            });
             assert.equal(malgre.code, 5, malgre.out);
+            assert.equal(fs.readFileSync(told, 'utf8').trim(), 'joue gestes');
+            // the twin wrote nothing at all: not even with PASS_MALGRE=1, in this very measure only
+            const rien = path.join(s.t, 'gestes-normal', 'rien-1.txt');
+            fs.writeFileSync(rien, 'ERREUR CDP 9340 jamais prêt (60 s)\n');
+            const muet = pass('gestes-reduit', { PASS_MALGRE: '1' });
+            assert.equal(muet.code, 8, muet.out);
+            assert.match(
+                muet.out,
+                /au passage 1 de « gestes-normal », rien n'a été mesuré : ERREUR CDP/
+            );
             // a twin of the time before, another heavy than a measure, no lock: nothing is known of this measure, it starts
             holds(Date.now() + 60_000);
             const before = pass('gestes-reduit');

@@ -65,19 +65,35 @@ fi
 # freins actuel et ceux que vous trouvez si vous avez des solutions ect code les »): the same gestures with or without animations, in the folder
 # beside, « …normal » and « …reduit ». In the night of the 24th they went all the same after a first pass that had failed: about 29 min of the 109
 # lost to failed measures. Only the twin of this very measure: missing-steps.cjs reads when it began, in the heavy lock.
+# A first pass that wrote NOTHING — the app that never opened, a probe that fell before its file — stops them even with PASS_MALGRE=1: there is no
+# other step to want (window 6, 26 Dec 2026, 5-MESURE-RIEN-ECRIT-CONTINUE-F6; Hugo at 01:31: « faudrait corrige les trucs sil continue alors qu'il
+# y a une erreur ou rien mesure »). Of the 149 series kept, 3 first passes wrote nothing, and none of their 6 next passes did; the 5 with a few
+# failed steps were worth going on. A pass thrown away for a game (6) or a migration (7) leaves no such note.
+MANQUE=""
+OU="au passage 1"
+case "$OUT" in
+    *normal) JUMEAU=${OUT%normal}reduit ;;
+    *reduit) JUMEAU=${OUT%reduit}normal ;;
+    *avec-animations) JUMEAU=${OUT%avec-animations}sans-animations ;;
+    *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
+    *) JUMEAU="" ;;
+esac
+rm -f "$OUT/rien-$N.txt"
+if [ "$N" != 1 ] && [ -f "$OUT/rien-1.txt" ]; then
+    MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/rien-1.txt" 2>/dev/null)
+elif [ -n "$JUMEAU" ] && [ -f "$JUMEAU/rien-1.txt" ]; then
+    MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/rien-1.txt" "$MAIN/.aurora/lourd.json" 2>/dev/null)
+    OU="au passage 1 de « ${JUMEAU##*/} »"
+fi
+if [ -n "$MANQUE" ]; then
+    echo "passage $N : pas parti — $OU, rien n'a été mesuré : $MANQUE. À corriger d'abord"
+    exit 8
+fi
 if [ -z "${PASS_MALGRE:-}" ]; then
-    MANQUE=""
     OU="au passage 1"
     if [ "$N" != 1 ] && [ -f "$OUT/passage-1.json" ]; then
         MANQUE=$(node "$HERE/missing-steps.cjs" "$OUT/passage-1.json" 2>/dev/null)
     fi
-    case "$OUT" in
-        *normal) JUMEAU=${OUT%normal}reduit ;;
-        *reduit) JUMEAU=${OUT%reduit}normal ;;
-        *avec-animations) JUMEAU=${OUT%avec-animations}sans-animations ;;
-        *sans-animations) JUMEAU=${OUT%sans-animations}avec-animations ;;
-        *) JUMEAU="" ;;
-    esac
     if [ -z "$MANQUE" ] && [ -n "$JUMEAU" ] && [ -f "$JUMEAU/passage-1.json" ]; then
         MANQUE=$(node "$HERE/missing-steps.cjs" "$JUMEAU/passage-1.json" "$MAIN/.aurora/lourd.json" 2>/dev/null)
         OU="au passage 1 de « ${JUMEAU##*/} »"
@@ -90,7 +106,17 @@ fi
 # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
 # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
 . "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres joue_dit > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-if joue_avant; then echo "$(joue_dit joue) : pas de mesure"; exit 5; fi
+# SPEED_SUITE=<file>, given by run-speed-locks.sh: what each launch gave, one line (« mesure », « rien » or « joue », then its part), so that a whole
+# control stops when the app opens in no part, or when he plays (its arret()).
+PARTIE=${OUT##*/}
+PARTIE=${PARTIE%normal}
+PARTIE=${PARTIE%reduit}
+PARTIE=${PARTIE%-}
+noter_suite() { [ -z "${SPEED_SUITE:-}" ] || echo "$1 ${PARTIE:-ecrans}" >> "$SPEED_SUITE"; }
+if joue_avant; then
+    [ -z "${JOUE_VU:-}" ] || noter_suite joue
+    echo "$(joue_dit joue) : pas de mesure"; exit 5
+fi
 # The copy at the exe's own schema generation, when one is kept beside (window 4, 23 Dec 2026): the exe of 12:14 (generation 7) threw
 # every pass away on the copy at 6, and an exe before it refuses a base at 7 — one copy cannot serve a « before » and its « after ».
 COPIE_DE=$MAIN/.aurora/profil-copie
@@ -176,6 +202,8 @@ if [ "${PASS_BASSE:-0}" != 1 ] && [[ $BASSE =~ ^[1-9][0-9]*$ ]]; then CLASSE=(ni
     echo "code $?"
 ) > "$OUT/exe-$N.txt" 2>&1 &
 EXE=$!
+# What is read after the probe is this pass's own: never the file of a pass played before in the same folder.
+rm -f "$OUT/passage-$N.json"
 OPTION=""
 [ "${SANS_ANIMATIONS:-0}" = 1 ] && OPTION=--sans-animations
 if [ -n "${SPEED_PROBE:-}" ]; then
@@ -191,7 +219,10 @@ else
     for i in $(seq 1 600); do kill -0 $EXE 2>/dev/null || break; sleep 0.1; done
 fi
 kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
-if joue_apres; then echo "$(joue_dit "a joué") pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6; fi
+if joue_apres; then
+    [ -z "${JOUE_VU:-}" ] || noter_suite joue
+    echo "$(joue_dit "a joué") pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6
+fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
 # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
 GEN_APRES=$(node "$HERE/schema-generation.cjs" "$PROFIL" 2>/dev/null)
@@ -204,5 +235,17 @@ case "$GEN_AVANT/$GEN_APRES" in
         fi
         ;;
 esac
+if [ -f "$OUT/passage-$N.json" ]; then
+    noter_suite mesure
+else
+    # The probe's last word, for the next passes and whoever reads the series.
+    DERNIER=$(grep -av '^[[:space:]]*$' "$OUT/passage-$N.txt" 2>/dev/null | tail -n 1 | tr -d '\r' | cut -c1-200)
+    # Never « ${DERNIER:-… n'a …} »: bash reads that apostrophe as a quote, up to the next one, lines below included.
+    [ -n "$DERNIER" ] || DERNIER="la sonde n'a rien dit, code $code"
+    echo "$DERNIER" > "$OUT/rien-$N.txt"
+    noter_suite rien
+    [ "$code" != 0 ] || code=1
+    echo "passage $N : RIEN MESURÉ — $DERNIER"
+fi
 echo "passage $N : mesure code $code, fin $(date +%T)"
 exit $code

@@ -1,38 +1,62 @@
 {
- "source": "235c77e189cebbb2a52ff0b65e1880b1c41426cb",
+ "source": "f38f2adde9af306aee7058fafd7901f9e92117a2",
  "lots": [
   "commit",
-  "measure-gestes.test.cjs",
-  "fausses-sonde.cjs"
+  "run-speed-locks.test.cjs",
+  "hugo-joue.test.cjs",
+  "fausses-github.cjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "235c77e189cebbb2a52ff0b65e1880b1c41426cb",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "tools/aurora-speed/hugo-joue.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
   "fausses": [
    {
-    "id": "sonde-changement-tardif-1",
+    "id": "mesures-sans-perte-1",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works",
-    "dit": "le temps de la mise en page oublié dans « complet »"
+    "tombe": "nothing measured in two parts in a row, or he plays: the control stops there and names what it left out; one part alone: the others go on",
+    "dit": "le contrôle entier ne s’arrête jamais"
    },
    {
-    "id": "sonde-changement-tardif-2",
+    "id": "mesures-sans-perte-2",
     "specs": [
-     "tools/aurora-speed/measure-gestes.test.cjs"
+     "tools/aurora-speed/run-speed-locks.test.cjs"
     ],
-    "tombe": "a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works",
-    "dit": "la sonde des chaînes s’arrête avant son calme"
+    "tombe": "nothing measured in two parts in a row, or he plays: the control stops there and names what it left out; one part alone: the others go on",
+    "dit": "une seule partie qui ne mesure rien arrête les autres"
+   },
+   {
+    "id": "mesures-sans-perte-3",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "a game seen in full screen, then left open: he still plays while its program lives, 30 min at most",
+    "dit": "le jeu laissé ouvert n’est pas lu"
+   },
+   {
+    "id": "mesures-sans-perte-4",
+    "specs": [
+     "tools/aurora-speed/hugo-joue.test.cjs"
+    ],
+    "tombe": "a game seen in full screen, then left open: he still plays while its program lives, 30 min at most",
+    "dit": "un jeu vu par la carte graphique est retenu aussi"
    }
   ],
   "formes": [
-   "tools/aurora-speed/measure-gestes.test.cjs"
+   "tools/aurora-speed/hugo-joue.sh",
+   "tools/aurora-speed/hugo-joue.test.cjs",
+   "tools/aurora-speed/missing-steps.cjs",
+   "tools/aurora-speed/pass.sh",
+   "tools/aurora-speed/pass.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ]
  }
 }

@@ -103,8 +103,20 @@ const CEILINGS = [
     'background-click-ceilings-f3.json',
 ];
 
-/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. */
-function run(args, codes = {}, ceilings = CEILINGS) {
+/** What the stand-in of pass.sh writes in SPEED_SUITE, one line a launch: its word, then its part. */
+const TOLD = `p=$(basename "$2"); p=\${p%normal}; p=\${p%reduit}; p=\${p%-}; p=\${p:-ecrans}
+mot=mesure
+case " \${STANDIN_RIEN:-} " in *" $p "* | " tout ") mot=rien ;; esac
+[ -z "\${STANDIN_JOUE:-}" ] || mot=joue
+if [ "$1" = 1 ] && [ "\${2%reduit}" = "$2" ] || [ "\${STANDIN_RIEN:-}" != tout ]; then echo "$mot $p" >> "$SPEED_SUITE"; fi
+`;
+
+/**
+ * Runs the script on stand-ins;`codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. `given`: what the stand-in
+ * of pass.sh tells the control of its launches (SPEED_SUITE), like the real one — STANDIN_JOUE: he plays; STANDIN_RIEN: the parts, « a b », that
+ * measure nothing at any pass, or « tout »: none does, and the passes after the first do not start. Without them: measured.
+ */
+function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-speed-locks-'));
     try {
         const speed = path.join(root, 'copie', 'tools', 'aurora-speed');
@@ -124,7 +136,8 @@ function run(args, codes = {}, ceilings = CEILINGS) {
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
                 path.join(speed, file),
-                `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+                (file === 'pass.sh' ? TOLD : '') +
+                    `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
                     `[ "\${MESURE_DIRECT_D_ABORD:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-abord-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${MESURE_HORS_ACCUEIL:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-hors-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
@@ -163,6 +176,7 @@ function run(args, codes = {}, ceilings = CEILINGS) {
                     ...process.env,
                     AURORA_MAIN: slash(main),
                     TRACE: slash(trace),
+                    ...given,
                 },
             }
         );
@@ -280,6 +294,38 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
+});
+
+// 5-MESURE-RIEN-ECRIT-CONTINUE-F6 (window 6, 26 Dec 2026), Hugo at 01:31: « faudrait corrige les trucs sil continue alors qu'il y a une erreur ou rien
+// mesure ». The whole control went on through its forty parts when the app no longer opened, or while he played.
+test('nothing measured in two parts in a row, or he plays: the control stops there and names what it left out; one part alone: the others go on', () => {
+    const sh = fs.readFileSync(SOURCE, 'utf8');
+    const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
+    // why it stopped, then the parts left out, sorted: the script does not play them in the order of its list
+    const left = (r) => {
+        const said = /^ARRÊT : (.+) ; parties pas jouées : (.+)$/m.exec(r.out);
+        return said && [said[1], said[2].split(',').sort()];
+    };
+
+    const none = run([], { passage: 1 }, CEILINGS, { STANDIN_RIEN: 'tout' });
+    assert.deepEqual(
+        none.ran,
+        [...SIX_PASSES, 'juge-ecrans', ...THREE_PASSES, 'juge-series'],
+        none.out
+    );
+    assert.equal(none.code, 4);
+    assert.match(left(none)[0], /^rien mesuré dans deux parties de suite/);
+    assert.deepEqual(left(none)[1], all.slice(2).sort());
+
+    const plays = run([], { passage: 5 }, CEILINGS, { STANDIN_JOUE: '1' });
+    assert.deepEqual(plays.ran, [...SIX_PASSES, 'juge-ecrans'], plays.out);
+    assert.equal(plays.code, 5);
+    assert.deepEqual(left(plays), ['Hugo joue', all.slice(1).sort()]);
+
+    // two probes that fall, each at all its passes, parts that measure between them
+    const two = run([], {}, CEILINGS, { STANDIN_RIEN: 'ecrans direct' });
+    assert.deepEqual(two.ran, EVERYTHING, two.out);
+    assert.equal(left(two), null);
 });
 
 test('a part without its ceilings says so, measures nothing and holds no other part back', () => {

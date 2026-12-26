@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/hugo-joue.sh b/tools/aurora-speed/hugo-joue.sh
+index 71ff489d9..1f7422945 100644
+--- a/tools/aurora-speed/hugo-joue.sh
++++ b/tools/aurora-speed/hugo-joue.sh
+@@ -144,7 +144,7 @@ joue_lu() {
+                 *'"jeu":false'*)
+                     libres=$((libres + 1))
+                     if [ "$libres" -ge 2 ]; then
+-                        jeu_ouvert || return 1
++                        return 1
+                         JOUE_VU=1
+                         return 0
+                     fi

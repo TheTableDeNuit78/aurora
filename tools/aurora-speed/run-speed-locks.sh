@@ -23,7 +23,7 @@
 # lock fell, 2 no e2e build, 3 loaded, 5 Hugo plays), else the import's when the list held too (1 a lock fell, 2 the bench failed,
 # 3 loaded, 5 Hugo plays, 6 he played meanwhile), else the backdrop fill's when the import held too (the same codes), else the
 # in-place update's when the backdrop fill held too (the same codes), else the guide refresh's when the in-place update held too
-# (the same codes), or 4 when a pass failed; 64: an unknown or empty part, nothing run.
+# (the same codes), or 4 when a pass failed, 5 when he plays and parts were left out; 64: an unknown or empty part, nothing run.
 set -u
 ALL_PARTS=ecrans,series,son,lecteur,cadre,colonne,liste,import,m3u,telephone,fond,actualiser,guide,gestes,gestes-2,gestes-3,gestes-4,gestes-5,gestes-rouvrir,pages,vitrine,fiches,fiches-rouvertes,places,lecture,listes,molette,vu,telechargement,direct,direct-abord,hors-accueil,chaine,defile,premier-clic,programmes,chargement,noms,moteur,base,ouverture,lancement-serveur,cachee
 PARTS=$ALL_PARTS
@@ -41,7 +41,27 @@ for part in ${PARTS//,/ }; do
         *) echo "run-speed-locks.sh : partie inconnue « $part » (parmi : $ALL_PARTS) — rien lancé" >&2; exit 64 ;;
     esac
 done
-wanted() { case ",$PARTS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+# A control that can give nothing more stops there (window 6, 26 Dec 2026, 5-MESURE-RIEN-ECRIT-CONTINUE-F6; Hugo at 01:32: « le but est de moins
+# perdre de temps possible »): pass.sh writes what each launch gave in $SPEED_SUITE. Two launches in a row where he plays, or nothing measured in two
+# different parts in a row (the app does not open: a minute a pass, for some forty parts) — one part alone that measures nothing is its own
+# probe's trouble, the others go on. The parts already judged keep their word; the ones left out are said at the end.
+ARRET="" PAS_JOUEES=""
+arret() {
+    local a="" b=""
+    [ -z "$ARRET" ] || return 0
+    { read -r a; read -r b; } < <(tail -n 2 "$SPEED_SUITE" 2>/dev/null)
+    case "$a|$b" in
+        joue\ *\|joue\ *) ARRET="Hugo joue" ;;
+        rien\ *\|rien\ *) [ "$a" = "$b" ] || ARRET="rien mesuré dans deux parties de suite, l'app ne s'ouvre pas ou la sonde tombe (voir $OUT/*/rien-1.txt)" ;;
+    esac
+    [ -n "$ARRET" ]
+}
+wanted() {
+    case ",$PARTS," in *",$1,"*) ;; *) return 1 ;; esac
+    arret || return 0
+    case ",$PAS_JOUEES," in *",$1,"*) ;; *) PAS_JOUEES=${PAS_JOUEES:+$PAS_JOUEES,}$1 ;; esac
+    return 1
+}
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$HERE/main-folder.sh"
@@ -51,6 +71,7 @@ OUT=$MAIN/.aurora/speed-locks/$(date +%Y%m%d-%H%M)-${2:-exe}
 mkdir -p "$OUT"
 # A step that failed in a first pass does not stop the next ones here: the locks of every other step are judged (pass.sh, 23 Dec 2026).
 export PASS_MALGRE=1
+export SPEED_SUITE=$OUT/lancements.txt
 echo "exe : $EXE ; sortie : $OUT ; parties : $PARTS"
 failed=0
 code=0 premiere=0 son=0 lecteur=0 cadre=0 colonne=0 liste=0 import=0 m3u=0 telephone=0 fond=0 actualiser=0 guide=0 gestes=0 gestes2=0 gestes3=0 gestes4=0 gestes5=0 rouvrir=0 pages=0 vitrine=0 fiches=0 rouvertes=0 places=0 lecture=0 listes=0 molette=0 vu=0 telechargement=0 direct=0 abord=0 hors=0 chaine=0 defile=0 premierclic=0 programmes=0 chargement=0 noms=0 moteur=0 base=0 ouverture=0 serveur=0 cachee=0
@@ -499,5 +520,9 @@ fi
 [ "$code" = 0 ] && code=$ouverture
 [ "$code" = 0 ] && code=$serveur
 [ "$code" = 0 ] && code=$cachee
+if [ -n "$PAS_JOUEES" ]; then
+    echo "ARRÊT : $ARRET ; parties pas jouées : $PAS_JOUEES"
+    [ "$ARRET" != "Hugo joue" ] || exit 5
+fi
 [ $failed = 1 ] && { echo "UN PASSAGE A RATÉ : voir $OUT/*/passage-*.txt"; exit 4; }
 exit $code
