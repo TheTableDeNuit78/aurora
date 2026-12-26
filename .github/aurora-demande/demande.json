@@ -1,124 +1,34 @@
 {
- "source": "5f8530e878ab02d480994383f8fc7fc3f2de0b18",
+ "source": "039f59e9b6ecde70b20ce36d867737ba3eb949f0",
  "lots": [
   "commit",
   "player-controls.component.resume.spec.ts",
-  "e2e.json"
+  "e2e-st.json"
  ],
- "base": "494bc573dc96eefb32538c43afca5b7a5bbd316f",
+ "base": "95fc8cb890e5bbf4eeec284605f9318edb7811d8",
  "copie": null,
  "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  },
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
    "sorte": "web",
    "telephone": false,
    "machine": 1,
    "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 3,
-   "images": []
   }
  ],
  "fausses": [
-  {
-   "id": "seconde-gardee",
-   "e2e": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "patch": "seconde-gardee.patch",
-   "nom": "L'APP D'AVANT 11ecfe0a5e : le message dit la seconde gardée, pas celle de la barre",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
-    "de": 211,
-    "a": 213
-   }
-  },
   {
    "id": "jamais-rappelees",
    "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "machine": 4,
+   "machine": 2,
    "patch": "jamais-rappelees.patch",
    "nom": "L'AIDE D'AVANT, les commandes effacées depuis 4 s : le bouton ne se touche plus",
    "lieu": {
     "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 241,
-    "a": 253
-   }
-  },
-  {
-   "id": "favori-perdu",
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 5,
-   "patch": "favori-perdu.patch",
-   "nom": "LE FAVORI PERDU au rechargement : aucune carte, sous aucun des deux noms",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-    "de": 499,
-    "a": 500
-   }
-  },
-  {
-   "id": "sans-fin",
-   "e2e": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6,
-   "patch": "sans-fin.patch",
-   "nom": "UNE DEMANDE SANS FIN : l'essai la nomme en 30 s",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-    "de": 102,
-    "a": 104
-   }
-  },
-  {
-   "id": "telephone-pas-relie",
-   "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 4,
-   "patch": "telephone-pas-relie.patch",
-   "nom": "L'ESSAI D'AVANT, le PC lent à accepter le code : la page quittée trop tôt, un téléphone sans compte",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-    "de": 210,
-    "a": 211
-   }
-  },
-  {
-   "id": "retrait-pas-ecrit",
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 6,
-   "patch": "retrait-pas-ecrit.patch",
-   "nom": "L'ESSAI D'AVANT, le retrait écrit 3 s après le clic : la page quittée trop tôt, l'ancien favori resté",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-    "de": 163,
-    "a": 184
+    "de": 218,
+    "a": 230
    }
   }
  ],
@@ -128,10 +38,7 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-player-resume-restart.e2e.ts",
-   "apps/web-e2e/src/aurora-reduced-motion.e2e.ts",
-   "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
-   "apps/web-e2e/src/xtream-favorites-restore.e2e.ts"
+   "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts"
   ]
  },
  "tours": [
@@ -139,46 +46,19 @@
    "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 301,
+   "ligne": 278,
    "fois": 10,
-   "workers": 2,
-   "machine": 7
+   "workers": 1,
+   "machine": 3
   },
   {
    "e2e": "apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts",
    "sorte": "web",
    "telephone": false,
-   "ligne": 301,
+   "ligne": 278,
    "fois": 10,
-   "workers": 2,
-   "machine": 8
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 76,
-   "fois": 10,
-   "workers": 2,
-   "machine": 9
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 76,
-   "fois": 10,
-   "workers": 2,
-   "machine": 10
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-favorites-restore.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 517,
-   "fois": 10,
-   "workers": 2,
-   "machine": 7
+   "workers": 1,
+   "machine": 4
   }
  ]
 }

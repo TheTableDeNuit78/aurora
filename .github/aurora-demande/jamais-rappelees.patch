@@ -1,7 +1,7 @@
 diff --git a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
 --- a/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
 +++ b/apps/web-e2e/src/aurora-telephone-sous-titres.e2e.ts
-@@ -239,8 +239,8 @@
+@@ -216,8 +216,8 @@
  async function toucherCommande(page: Page, bouton: Locator): Promise<void> {
      const barre = page.locator('.player-controls__bar');
      await expect(async () => {
