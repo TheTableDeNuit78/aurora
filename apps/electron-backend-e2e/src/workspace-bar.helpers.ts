@@ -182,6 +182,37 @@ async function landingOf(link: Locator): Promise<string | null> {
 }
 
 /**
+ * Clicks `link` and says whether a link got the click. Playwright looks at
+ * what is under the pointer as it presses, never as it releases: Aurora's
+ * loading screen, up as soon as the import of an account just added starts,
+ * came between the two and took the release; the browser gave the click to
+ * the page, `click()` said done, and « Live TV » never opened
+ * (aurora-categories-resize-reset.e2e.ts, 25 Dec 2026). Only such a click is
+ * made again: one the app got and did not follow still fails its test.
+ * (The web e2e's own copy does the same.)
+ */
+async function clickReachesLink(
+    page: Page,
+    link: Locator,
+    options: { timeout?: number }
+): Promise<boolean> {
+    const got = await page.evaluateHandle(() => {
+        const click = { link: false };
+        window.addEventListener(
+            'click',
+            ({ target }) => {
+                click.link =
+                    target instanceof Element && target.closest('a') !== null;
+            },
+            { capture: true, once: true }
+        );
+        return click;
+    });
+    await link.click(options);
+    return got.evaluate((click) => click.link);
+}
+
+/**
  * Clicks a screen of the bar and returns once the app is on it. A click
  * alone returned before the route: the next step read the page left behind —
  * the palette, which builds its commands as it opens, opened still on
@@ -195,8 +226,13 @@ async function clickAndLand(
     options: { timeout?: number }
 ): Promise<void> {
     const landing = await landingOf(link);
-    await link.click(options);
-    if (!landing) return;
+    if (!landing) {
+        await link.click(options);
+        return;
+    }
+    for (let press = 1; press <= 3; press += 1) {
+        if (await clickReachesLink(page, link, options)) break;
+    }
     await page
         .locator(`${landing}, mat-dialog-container`)
         .first()
