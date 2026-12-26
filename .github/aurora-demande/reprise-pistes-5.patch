@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+index 278068d01..a88d2dfc1 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts
+@@ -468,7 +468,7 @@ export class HtmlVideoAudioRelay {
+         if (!active || !source) return;
+         const position = active.offsetSeconds + this.config.video.currentTime;
+         this.closeActive();
+-        if (active.fromKept)
++        if (active.fromKept && !this.attempted)
+             return this.emptyAndTakeOver(startReadAnew(active));
+         this.config.warn?.('Audio relay failed; playing the source as is');
+         this.config.onChange();

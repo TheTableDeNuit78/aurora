@@ -1,48 +1,105 @@
 {
- "source": "d7c206a28e8900560b8610a7c3a7e5d89bd0f01d",
+ "source": "c6f947283e916ecab443f70efd93577435217cc1",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "f25f4cbbab844bf3b6b42203d205d3e24819382b",
+ "base": "8c8d69941e10174104e3e6c5a95c1a1b94dbb489",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-certificate.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-kept.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-subtitles.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-track-listing.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-convert.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-video-rewrap.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.reach.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.probe.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/hosted-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-cut.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-element.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-jumps.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-lines.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-sound.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-tracks.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.reach.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-cut-watch.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-element-session.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player-relay-controls.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-relay-source.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fiche-entiere-1",
+    "id": "reprise-pistes-1",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "each its own suite and ceilings",
-    "dit": "la nuit rejoue la suite courte"
+    "tombe": "asks for its place alone when a film closed is resumed",
+    "dit": "l'ancien code : rien n'est retrouvé du film"
    },
    {
-    "id": "fiche-entiere-2",
+    "id": "reprise-pistes-2",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts"
     ],
-    "tombe": "every one has its ceiling or the reason it has none",
-    "dit": "un geste joué n’a ni plafond ni raison"
+    "tombe": "asks for its place alone when a film closed is resumed",
+    "dit": "un autre film à la même adresse continue celui d’avant"
    },
    {
-    "id": "fiche-entiere-3",
+    "id": "reprise-pistes-3",
     "specs": [
-     "tools/aurora-speed/run-speed-locks.test.cjs"
+     "apps/electron-backend/src/app/events/audio-relay.events.spec.ts"
     ],
-    "tombe": "every one has its ceiling or the reason it has none",
-    "dit": "un titre ouvert depuis l’acteur au milieu de la suite courte"
+    "tombe": "resumes a film from what the PC kept of it, and lists it in every other case",
+    "dit": "le film gardé sert aussi depuis son début"
+   },
+   {
+    "id": "reprise-pistes-4",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts"
+    ],
+    "tombe": "is opened once more with its film listed again",
+    "dit": "la page ne dit plus sa seconde"
+   },
+   {
+    "id": "reprise-pistes-5",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts"
+    ],
+    "tombe": "is opened once more with its film listed again",
+    "dit": "un départ gardé qui échoue ne se rouvre pas"
    }
   ],
   "formes": [
-   "tools/aurora-speed/fiches-ceilings-f4.json",
-   "tools/aurora-speed/run-speed-locks.sh",
-   "tools/aurora-speed/run-speed-locks.test.cjs"
+   "apps/electron-backend/src/app/events/audio-relay.events.spec.ts",
+   "apps/electron-backend/src/app/events/audio-relay.events.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-ends.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-films.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.spec.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay-source.ts",
+   "apps/electron-backend/src/app/services/audio-relay/audio-relay.server.ts",
+   "libs/shared/interfaces/src/lib/vod-source.interface.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.known-length.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-audio-relay.types.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture-rewrap.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-no-picture.spec.ts",
+   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts"
   ]
  }
 }

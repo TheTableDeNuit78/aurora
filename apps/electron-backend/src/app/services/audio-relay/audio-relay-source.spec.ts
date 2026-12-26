@@ -5,7 +5,14 @@
  * them, which must be what they saw without it.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import {
     createServer,
     get,
@@ -20,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import { AudioRelayServer } from './audio-relay.server';
+import { AudioRelayFilms } from './audio-relay-films';
 import {
     keepsSourceEnds,
     RELAY_SOURCE_PREFIX,
@@ -456,6 +464,54 @@ describe('what a relayed film keeps of its two ends', () => {
         );
     });
 
+    // 5-REPRISE-RELAYEE-PISTES-RELUES-F4.
+    it('keeps the last films read on the disk, never one cut short nor under its address', async () => {
+        const kept = mkdtempSync(join(tmpdir(), 'aurora-relay-films-'));
+        try {
+            const films = new AudioRelayFilms(() => kept, 2);
+            const film = (byte: number) => ({
+                inspection: { verdict: 'relay' as const, durationSeconds: 60 },
+                ends: {
+                    total: 1000,
+                    type: 'video/x-matroska',
+                    head: [Buffer.alloc(3, byte), Buffer.alloc(2, byte)],
+                    tail: [Buffer.alloc(4, byte)],
+                },
+            });
+            // Their dates tell which one was read last.
+            const later = () => new Promise((wait) => setTimeout(wait, 30));
+            for (const id of [1, 2]) {
+                await films.keep(`${filmUrl}?id=${id}`, film(id));
+                await later();
+            }
+            const headOf = async (id: number) => {
+                const found = await films.read(`${filmUrl}?id=${id}`);
+                await later();
+                return found && Buffer.concat(found.ends.head).toString('hex');
+            };
+            expect(await headOf(1)).toBe('0101010101');
+            await films.keep(`${filmUrl}?id=3`, film(3));
+            expect(await headOf(2)).toBeNull();
+            expect(await headOf(1)).toBe('0101010101');
+            expect(await headOf(3)).toBe('0303030303');
+
+            const names = readdirSync(kept);
+            expect(names).toHaveLength(2);
+            for (const name of names) {
+                expect(name).toMatch(/^[0-9a-f]{64}$/);
+                const file = join(kept, name);
+                const bytes = readFileSync(file);
+                expect(bytes.includes('film.mkv')).toBe(false);
+                writeFileSync(file, bytes.subarray(0, -1));
+            }
+            expect(await headOf(1)).toBeNull();
+            await films.forget(`${filmUrl}?id=3`);
+            expect(readdirSync(kept)).toHaveLength(1);
+        } finally {
+            rmSync(kept, { recursive: true, force: true });
+        }
+    });
+
     describe('with the bundled ffmpeg', () => {
         let folder = '';
         let film = Buffer.alloc(0);
@@ -552,6 +608,56 @@ describe('what a relayed film keeps of its two ends', () => {
                 2,
                 1,
             ]);
+        }, 60000);
+
+        it('5-REPRISE-RELAYEE-PISTES-RELUES-F4: asks for its place alone when a film closed is resumed, the same bytes out, and answers 502 when it is refused or another film', async () => {
+            const before = await play(filmUrl, [40], false);
+            const films = new AudioRelayFilms(() => join(folder, 'kept'));
+            const relayed = () =>
+                new AudioRelayServer({
+                    binary: () => FFMPEG,
+                    everyAudioTrack: true,
+                    sources: unhurried(),
+                    films,
+                });
+            const source = { url: filmUrl };
+
+            const first = relayed();
+            const listed = await first.inspectDetails(source);
+            const opened = await first.open(source, 1);
+            first.remember(opened?.token ?? '', listed);
+            await read(`${opened?.url}?start=40`, {}, 2e5);
+            first.shutdown();
+
+            /** Another run of the app: nothing of the film in memory. */
+            const resume = async () => {
+                const relay = relayed();
+                provider.asked = [];
+                try {
+                    expect(await relay.recall(source)).toEqual(listed);
+                    const again = await relay.open(source, 1);
+                    const from = `${again?.url}?start=40`;
+                    const { status, body } = await read(from, {}, 2e5);
+                    return { status, body, asked: provider.asked.length };
+                } finally {
+                    relay.shutdown();
+                }
+            };
+            const resumed = await resume();
+            expect(resumed.asked).toBe(1);
+            expect(resumed.body.subarray(0, 2e5).equals(before.bodies[0])).toBe(
+                true
+            );
+
+            provider.instead = (_req, res) => {
+                res.writeHead(403).end('no');
+                return true;
+            };
+            expect((await resume()).status).toBe(502);
+            // The same address, another film: never the head of the first.
+            provider.instead = () => false;
+            provider.film = Buffer.concat([film, Buffer.alloc(9)]);
+            expect((await resume()).status).toBe(502);
         }, 60000);
 
         // ffmpeg, refused a place of a film it holds open, reads on from where

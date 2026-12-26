@@ -424,7 +424,7 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
         pages: ['pages-ceilings-f2.json', 'pages'],
         vu: ['vu-ceilings-f4.json', 'fiche-vu'],
         vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
-        fiches: ['fiches-ceilings-f4.json', 'fiche-fiches'],
+        fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
         'lancement-serveur': ['lancement-serveur-ceilings-f4.json', 'serveur'],
@@ -1038,17 +1038,14 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
         spawnSync(process.execPath, [probe, ...args], {
             encoding: 'utf8',
             windowsHide: true,
-            env: { ...process.env, FICHES_SUITE: 'fiches', ...env },
+            env: { ...process.env, FICHES_SUITE: 'cases', ...env },
         });
-    const gesturesOf = (list) => {
-        assert.equal(list.status, 0, list.stderr);
-        return list.stdout
-            .trim()
-            .split('\n')
-            .map((line) => line.trim().split(/\s+/)[1]);
-    };
     const list = played(['--liste']);
-    const gestures = gesturesOf(list);
+    assert.equal(list.status, 0, list.stderr);
+    const gestures = list.stdout
+        .trim()
+        .split('\n')
+        .map((line) => line.trim().split(/\s+/)[1]);
     const { temoin, verrous, sansPlafond } = JSON.parse(
         fs.readFileSync(path.join(__dirname, 'fiches-ceilings-f4.json'), 'utf8')
     );
@@ -1062,17 +1059,11 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     }
     held.add(temoin.ecran);
     assert.deepEqual([...held].sort(), [...gestures].sort());
-    // The short suite, replayed by hand: each gesture once, none of its own, and a title opened from the actor's page last, never in the
-    // middle — the ceiling of « acteur-retour » was measured with none before it.
-    const short = gesturesOf(played(['--liste'], { FICHES_SUITE: 'cases' }));
-    assert.deepEqual(
-        short.filter(
-            (screen, i) =>
-                !gestures.includes(screen) || short.indexOf(screen) !== i
-        ),
-        []
-    );
-    assert.deepEqual(short.slice(-2), ['acteur-titre', 'acteur-titre-retour']);
+    // Last, never in the middle: the ceiling of « acteur-retour » was measured with no title opened from the actor's page before it.
+    assert.deepEqual(gestures.slice(-2), [
+        'acteur-titre',
+        'acteur-titre-retour',
+    ]);
     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
     const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
     assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);

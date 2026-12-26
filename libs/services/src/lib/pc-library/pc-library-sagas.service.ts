@@ -33,7 +33,7 @@ export interface PcLibrarySagaFilm {
     readonly title: string;
     readonly year: number | null;
     readonly posterUrl: string | null;
-    /** On his disk: its key in « Mes fichiers ». */
+    /** He has it: its key among his films. */
     readonly key?: string;
     /** Else, where he has it; `null`: nowhere. Absent: not known yet. */
     readonly offer?: PcLibrarySagaOffer | null;
@@ -53,6 +53,13 @@ export interface PcLibrarySagas {
     readonly sorting: boolean;
 }
 
+/** The films he has, whatever put them on his disk. */
+export interface PcLibraryHisFilms {
+    readonly films: readonly PcLibraryTmdbTitle[];
+    /** None is still to come. */
+    readonly listed: boolean;
+}
+
 /** A film hidden by hand is not proposed. */
 export type PcLibraryHiddenFilm = (film: TmdbRecommendation) => boolean;
 
@@ -70,7 +77,7 @@ interface OwnFilm {
 /** His films, as TMDB tells them. */
 interface Disk {
     readonly groups: ReadonlyMap<number, Group>;
-    /** TMDB has answered for every film. */
+    /** Every film is known, and TMDB has answered for each. */
     readonly told: boolean;
     /** Those it has no page of: each may be any film of its name. */
     readonly unknown: readonly PcLibraryTmdbTitle[];
@@ -119,11 +126,8 @@ export class PcLibrarySagasService {
      * Those he has two films of, or one and another to get: one film alone,
      * with nothing to add to it, is already in « Films ».
      */
-    all(
-        films: readonly PcLibraryTmdbTitle[],
-        isHidden: PcLibraryHiddenFilm
-    ): PcLibrarySagas {
-        const disk = this.diskOf(films);
+    all(his: PcLibraryHisFilms, isHidden: PcLibraryHiddenFilm): PcLibrarySagas {
+        const disk = this.diskOf(his);
         let sorting = !disk.told;
         const sagas: PcLibrarySaga[] = [];
         for (const group of disk.groups.values()) {
@@ -140,13 +144,13 @@ export class PcLibrarySagasService {
     /** The other films of one film's saga, for its sheet. */
     around(
         key: string,
-        films: readonly PcLibraryTmdbTitle[],
+        his: PcLibraryHisFilms,
         isHidden: PcLibraryHiddenFilm
     ): PcLibrarySaga | null {
-        const open = films.find((film) => film.key === key);
+        const open = his.films.find((film) => film.key === key);
         const page = open && this.tmdb.film(open);
         if (!page?.saga) return null;
-        const disk = this.diskOf(films);
+        const disk = this.diskOf(his);
         const group = disk.groups.get(page.saga.id);
         if (!group) return null;
         const { saga } = this.whole(group, disk, isHidden, 'sheet');
@@ -156,10 +160,10 @@ export class PcLibrarySagasService {
         };
     }
 
-    private diskOf(films: readonly PcLibraryTmdbTitle[]): Disk {
+    private diskOf({ films, listed }: PcLibraryHisFilms): Disk {
         const groups = new Map<number, Group>();
         const unknown: PcLibraryTmdbTitle[] = [];
-        let told = true;
+        let told = listed;
         for (const title of films) {
             const page = this.tmdb.film(title);
             if (!page) {

@@ -81,7 +81,7 @@ const flush = async () => {
 };
 
 describe('HtmlVideoAudioRelay, the length known from an earlier viewing (3R-REPRISE-BANDEAU-ABSENT)', () => {
-    it('B1: takes the known length when the probe gives none, and sends nothing new to the main process', async () => {
+    it('B1: takes the known length when the probe gives none, and sends nothing of it to the main process', async () => {
         const { video } = createVideo();
         const bridge = createBridge({ ok: true, token: 'abc', url: RELAY });
         const { relay } = createRelay(video, bridge, 14);
@@ -102,6 +102,7 @@ describe('HtmlVideoAudioRelay, the length known from an earlier viewing (3R-REPR
             userAgent: 'VLC/3.0',
             referer: null,
             origin: null,
+            startSeconds: 14,
         });
         expect(sourceOf(video)).toBe(`${RELAY}?start=14`);
         expect(relay.timeline()).toEqual({
@@ -187,10 +188,66 @@ describe('HtmlVideoAudioRelay, the length known from an earlier viewing (3R-REPR
             userAgent: 'VLC/3.0',
             referer: null,
             origin: null,
+            startSeconds: 14,
         });
         expect(relay.timeline()).toEqual({
             offsetSeconds: 14,
             durationSeconds: 0,
         });
+    });
+});
+
+describe('HtmlVideoAudioRelay, a resume from what the PC kept of the film (5-REPRISE-RELAYEE-PISTES-RELUES-F4)', () => {
+    async function resumeAt(second: number) {
+        const { video } = createVideo();
+        const bridge = createBridge({ ok: true, token: 'abc', url: RELAY });
+        bridge.openAudioRelay.mockResolvedValueOnce({
+            ok: true,
+            token: 'kept',
+            url: RELAY,
+            fromKept: true,
+        });
+        const { relay } = createRelay(video, bridge, second);
+        relay.watch({ url: FILM, audioCodec: 'eac3' });
+        relay.openBeforeLoad();
+        await flush();
+        return {
+            video,
+            bridge,
+            fail: async () => {
+                video
+                    .querySelector('source')
+                    ?.dispatchEvent(new Event('error'));
+                await flush();
+            },
+            /** The second said at each opening; undefined: listed. */
+            said: () =>
+                bridge.openAudioRelay.mock.calls.map(
+                    ([payload]) => payload.startSeconds
+                ),
+        };
+    }
+
+    it('that does not start is opened once more with its film listed again', async () => {
+        const refused = await resumeAt(600);
+        expect(refused.said()).toEqual([600]);
+        await refused.fail();
+        expect(refused.bridge.closeAudioRelay).toHaveBeenCalledWith('kept');
+        expect(refused.said()).toEqual([600, undefined]);
+        expect(sourceOf(refused.video)).toBe(`${RELAY}?start=600`);
+        // Listed, and it fails again: the film goes back as it was, as ever.
+        await refused.fail();
+        expect(refused.said()).toHaveLength(2);
+        expect(sourceOf(refused.video)).toBe(FILM);
+
+        // Started, then broken while playing: the same, at once.
+        const broken = await resumeAt(600);
+        broken.video.dispatchEvent(new Event('loadedmetadata'));
+        await broken.fail();
+        expect(broken.said()).toEqual([600]);
+        expect(sourceOf(broken.video)).toBe(FILM);
+
+        // From its first second, the film is listed.
+        expect((await resumeAt(0)).said()).toEqual([undefined]);
     });
 });

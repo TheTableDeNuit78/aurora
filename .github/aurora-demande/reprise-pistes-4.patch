@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+index a534eda43..557f9aae3 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-audio-relay-start.ts
+@@ -134,7 +134,7 @@ export function relayPayload(
+     emptied: EmptiedStart | undefined,
+     rewrapVideo: boolean
+ ): AudioRelayOpenPayload {
+-    const resumes = emptied && emptied.start > 0 && !emptied.readAnew;
++    const resumes = emptied && emptied.start < 0 && !emptied.readAnew;
+     return {
+         ...filmPayload(source),
+         ...(emptied?.convertVideo ? { convertVideo: true } : {}),

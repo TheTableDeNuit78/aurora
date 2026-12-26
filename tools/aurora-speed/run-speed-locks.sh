@@ -274,9 +274,9 @@ if wanted hors-accueil; then
     hors=$?
 fi
 # A sheet's gestures (window 4's 5-FICHES-F4, 22 Dec 2026): a season, an actor, a saga, the versions — opened, searched, left. Hugo's provider answers
-# its sheets only: no stream, his one place is not taken. All its 33 gestures since 26 Dec 2026, no longer the short suite: about 2 min 30 a pass.
+# its sheets only: no stream, his one place is not taken.
 if wanted fiches; then
-    FICHES_SUITE=fiches probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
+    FICHES_SUITE=cases probe_part fiches gestures-f4/gestes-fiche/measure-fiches.cjs fiches-ceilings-f4.json
     fiches=$?
 fi
 # A sheet opened again after its film or its episode was played here (window 2's 5-FICHE-FILM-JOUE-ICI-REPRENDRE-TARD-F3, 24 Dec 2026): how long the

@@ -2,7 +2,6 @@ import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { PcFilmsService } from '@iptvnator/services/pc-films';
 import {
-    PcLibraryPhone,
     PcLibraryService,
     PcLibraryTmdbService,
     type PcLibraryTmdbTitle,
@@ -12,8 +11,19 @@ import type {
     PcLibraryContents,
     PcLibraryFile,
 } from '@iptvnator/shared/interfaces';
-import { injectPcFilmCards } from './dashboard-pc-film-cards';
-import { injectPcLibraryCards } from './dashboard-pc-library-cards';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+    injectPcFilmCards,
+    injectPcLibraryCards,
+} from './dashboard-pc-film-cards';
+
+/** The PC goes away as the phone fetches the row's code. */
+let mockPcGone = false;
+jest.mock('./dashboard-pc-library-cards', () => {
+    if (mockPcGone) throw new Error('Failed to fetch the module');
+    return jest.requireActual('./dashboard-pc-library-cards');
+});
 
 const film = (id: number, extra: Partial<AuroraPcFilm> = {}): AuroraPcFilm => ({
     id,
@@ -216,9 +226,9 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
             providers: [
                 { provide: PcLibraryService, useValue: { contents, load } },
                 {
-                    provide: PcLibraryPhone,
+                    provide: PcFilmsService,
                     useValue: {
-                        bridge: () => (onPhone ? {} : null),
+                        available: () => onPhone,
                         onChecked: () => () => undefined,
                     },
                 },
@@ -229,8 +239,14 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
         return home.componentInstance.row;
     }
 
-    it('shows a card a film and one a series, the last watched or added first, each to its sheet', () => {
+    it('shows a card a film and one a series, the last watched or added first, each to its sheet', async () => {
+        // Its code did not come: asked again with the PC's films.
+        mockPcGone = true;
         const row = cards();
+        await jest.advanceTimersByTimeAsync(14_999);
+        expect(load).not.toHaveBeenCalled();
+        mockPcGone = false;
+        await jest.advanceTimersByTimeAsync(1);
         expect(load).toHaveBeenCalledTimes(1);
         expect(row()).toEqual([]);
 
@@ -333,7 +349,11 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
 
     it('goes when the PC stops answering, and comes back with it', async () => {
         holds(file('Dune', 1));
-        const row = cards();
+        cards();
+        await jest.advanceTimersByTimeAsync(0);
+        home.destroy();
+        home = TestBed.createComponent(HomeOfFilesComponent);
+        const { row } = home.componentInstance;
         // Known from the page before: there at once.
         expect(row()).toHaveLength(1);
 
@@ -352,5 +372,16 @@ describe('« Mes fichiers » on the phone (Hugo, 25 Dec 2026)', () => {
         await jest.advanceTimersByTimeAsync(60_000);
         expect(row()).toEqual([]);
         expect(load).not.toHaveBeenCalled();
+
+        // Nor its code: one plain import and the PC's Home waits for it.
+        const readAtStart = readdirSync(__dirname).filter(
+            (name) =>
+                /(?<!\.spec)\.ts$/.test(name) &&
+                name !== 'dashboard-pc-library-cards.ts' &&
+                /^import (?!type )[^;]*(dashboard-pc-library-cards|services\/pc-library)';/m.test(
+                    readFileSync(join(__dirname, name), 'utf8')
+                )
+        );
+        expect(readAtStart).toEqual([]);
     });
 });

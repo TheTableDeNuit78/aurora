@@ -157,9 +157,7 @@ export async function runStreamProbe(
                 : {}),
         },
         timeout: PROBE_TIMEOUT_MS,
-        // A HEAD too: some servers send a body with its answer. Read as text,
-        // the request fails on those bytes and the answer is lost (status 0).
-        responseType: 'stream',
+        responseType: method === 'GET' ? 'stream' : undefined,
         validateStatus: () => true,
     };
 

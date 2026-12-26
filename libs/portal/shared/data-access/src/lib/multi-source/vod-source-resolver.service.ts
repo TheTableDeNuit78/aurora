@@ -5,11 +5,13 @@ import {
     XtreamUrlService,
     type IXtreamDataSource,
     type XtreamCredentials,
+    type XtreamRequestOptions,
 } from '@iptvnator/portal/xtream/data-access';
-import type {
-    ResolvedPortalPlayback,
-    VodSourceCandidate,
-    XtreamVodDetails,
+import {
+    getXtreamVodInfo,
+    type ResolvedPortalPlayback,
+    type VodSourceCandidate,
+    type XtreamVodDetails,
 } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
@@ -52,17 +54,39 @@ type SourcePlaylist = NonNullable<
     Awaited<ReturnType<IXtreamDataSource['getPlaylist']>>
 >;
 
-/** What a version needs to play: its account, and what the account says. */
-interface PreparedSource {
+interface SourceAccount {
     playlist: SourcePlaylist;
     credentials: XtreamCredentials;
+}
+
+/** What a version needs to play: its account, and what the account says. */
+interface PreparedSource extends SourceAccount {
     urlService: XtreamUrlService;
     vodDetails: XtreamVodDetails;
     metadata: ProviderVodMetadata;
 }
 
-function sourceKey(candidate: VodSourceCandidate): string {
+/** A film of an account. */
+type SourceFilm = Pick<VodSourceCandidate, 'contentId' | 'playlistId'>;
+
+/** What an account says of a film without playing it; null: not said. */
+export interface StatedVodFacts {
+    readonly height: number | null;
+    readonly width: number | null;
+    readonly tmdbId: number | null;
+}
+
+function sourceKey(candidate: SourceFilm): string {
     return `${candidate.playlistId}:${candidate.contentId}`;
+}
+
+/** Panels write a number as a number or as text; 0 and "" say nothing. */
+function statedNumber(value: unknown): number | null {
+    const said =
+        typeof value === 'number' || typeof value === 'string'
+            ? Number(value)
+            : NaN;
+    return Number.isFinite(said) && said > 0 ? said : null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -196,6 +220,37 @@ export class VodSourceResolverService {
         };
     }
 
+    /**
+     * The film's picture and its number, as its account states them: a
+     * request for its page, never its stream, so the account's place stays
+     * free. Asked behind a sheet, it fails in silence: null.
+     */
+    async stated(source: SourceFilm): Promise<StatedVodFacts | null> {
+        const deps = this.getXtreamDeps();
+        const account =
+            deps &&
+            (await this.loadAccount(deps.dataSource, source.playlistId));
+        if (!account) {
+            return null;
+        }
+        try {
+            const details = await this.askVodInfo(
+                deps.api,
+                account.credentials,
+                source,
+                { suppressErrorLog: true }
+            );
+            const { height, width } = providerVodMetadataOf(details);
+            return {
+                height: statedNumber(height),
+                width: statedNumber(width),
+                tmdbId: statedNumber(getXtreamVodInfo(details)?.tmdb_id),
+            };
+        } catch {
+            return null;
+        }
+    }
+
     private async prepare(
         candidate: VodSourceCandidate
     ): Promise<PreparedSource | null> {
@@ -210,25 +265,17 @@ export class VodSourceResolverService {
             return null;
         }
 
-        const playlist = await this.loadPlaylist(
+        const account = await this.loadAccount(
             deps.dataSource,
             candidate.playlistId
         );
-        if (!playlist) {
+        if (!account) {
             return null;
         }
 
-        const credentials: XtreamCredentials = {
-            serverUrl: playlist.serverUrl,
-            username: playlist.username,
-            password: playlist.password,
-            userAgent: playlist.userAgent?.trim() || undefined,
-            allowedOutputFormats: playlist.allowedOutputFormats,
-        };
-
         const details = await this.loadVodDetails(
             deps.api,
-            credentials,
+            account.credentials,
             candidate
         );
         if (!details) {
@@ -236,8 +283,7 @@ export class VodSourceResolverService {
         }
 
         return {
-            playlist,
-            credentials,
+            ...account,
             urlService: deps.urlService,
             ...details,
         };
@@ -250,7 +296,8 @@ export class VodSourceResolverService {
     private askVodInfo(
         api: XtreamApiService,
         credentials: XtreamCredentials,
-        candidate: VodSourceCandidate
+        candidate: SourceFilm,
+        options?: XtreamRequestOptions
     ): Promise<XtreamVodDetails> {
         const now = Date.now();
         for (const [key, { at }] of this.answers) {
@@ -267,7 +314,9 @@ export class VodSourceResolverService {
         const kept = this.answers.get(key);
         if (kept) return kept.answer;
 
-        const answer = api.getVodInfo(credentials, candidate.contentId);
+        const answer = options
+            ? api.getVodInfo(credentials, candidate.contentId, options)
+            : api.getVodInfo(credentials, candidate.contentId);
         const asked = { at: now, answer };
         this.answers.set(key, asked);
         const forget = () => {
@@ -277,6 +326,25 @@ export class VodSourceResolverService {
             if (!details?.movie_data?.container_extension) forget();
         }, forget);
         return answer;
+    }
+
+    private async loadAccount(
+        dataSource: IXtreamDataSource,
+        playlistId: string
+    ): Promise<SourceAccount | null> {
+        const playlist = await this.loadPlaylist(dataSource, playlistId);
+        return (
+            playlist && {
+                playlist,
+                credentials: {
+                    serverUrl: playlist.serverUrl,
+                    username: playlist.username,
+                    password: playlist.password,
+                    userAgent: playlist.userAgent?.trim() || undefined,
+                    allowedOutputFormats: playlist.allowedOutputFormats,
+                },
+            }
+        );
     }
 
     private async loadPlaylist(
