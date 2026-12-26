@@ -46,6 +46,8 @@ import {
 import { injectDashboardHeroSecondImage } from './dashboard-hero-second-image';
 import { DashboardHeroSlidesPresenter } from './dashboard-hero-slides.presenter';
 import { HERO_ROTATION_MS } from './dashboard-hero-slides.utils';
+import { DashboardHeroStillDirective } from './dashboard-hero-still';
+import { DashboardHeroThumbnails } from './dashboard-hero-thumbnails';
 import { DashboardHeroVignetteDirective } from './dashboard-hero-vignette.directive';
 import type { DashboardHeroSlide } from './dashboard-hero.utils';
 
@@ -94,6 +96,7 @@ function heroSlideTitleKey(id: string): string {
     selector: 'lib-dashboard-hero',
     imports: [
         DashboardHeroPhoneComponent,
+        DashboardHeroStillDirective,
         DashboardHeroVignetteDirective,
         MatIcon,
         MetaChipComponent,
@@ -115,6 +118,11 @@ function heroSlideTitleKey(id: string): string {
 export class DashboardHeroComponent {
     readonly presenter = inject(DashboardHeroSlidesPresenter);
     readonly slides = this.presenter.slides;
+    /** The PC's row of thumbnails; a phone has its bars. */
+    readonly thumbnails = new DashboardHeroThumbnails(
+        this,
+        this.presenter.thumbnails
+    );
     readonly rotationMs = HERO_ROTATION_MS;
     /** A phone held upright: the titles as cards the finger slides. */
     readonly phone = touchPhone();
@@ -152,6 +160,10 @@ export class DashboardHeroComponent {
         computation: ({ slides, introPlaying }, previous) => {
             if (introPlaying) {
                 return slides[0]?.id ?? null;
+            }
+            const arrived = this.thumbnails.arrived(slides);
+            if (arrived) {
+                return arrived;
             }
             const currentId = previous?.value ?? null;
             if (currentId && slides.some((slide) => slide.id === currentId)) {
@@ -478,14 +490,12 @@ export class DashboardHeroComponent {
         if (event.target !== event.currentTarget) {
             return;
         }
-        const count = this.slides().length;
         if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-            if (count < 2) {
+            if (this.thumbnails.all().length < 2) {
                 return;
             }
             event.preventDefault();
-            const step = event.key === 'ArrowRight' ? 1 : -1;
-            this.show((this.activeIndex() + step + count) % count);
+            this.thumbnails.turn(event.key === 'ArrowRight' ? 1 : -1);
             return;
         }
         if (event.key === 'Enter') {
@@ -504,19 +514,4 @@ export class DashboardHeroComponent {
 
     /** The slide's text stands over a picture: a 16:9 backdrop or a live stage. */
     readonly isOnArt = isOnArt;
-
-    /** Roving arrows between the dots, like a tab list. */
-    onDotKeydown(event: KeyboardEvent, index: number): void {
-        const count = this.slides().length;
-        const step =
-            event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-        if (step === 0 || count < 2) {
-            return;
-        }
-        event.preventDefault();
-        const next = (index + step + count) % count;
-        this.show(next);
-        const group = (event.currentTarget as HTMLElement).parentElement;
-        group?.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
-    }
 }

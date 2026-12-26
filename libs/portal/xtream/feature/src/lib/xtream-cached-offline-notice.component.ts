@@ -4,9 +4,11 @@ import {
     computed,
     DestroyRef,
     effect,
+    ElementRef,
     inject,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,6 +33,7 @@ const NOTICE_STATES = {
     template: `
         @if (notice(); as state) {
             <div
+                #band
                 class="xtream-cached-offline-notice"
                 [class.xtream-cached-offline-notice--error]="
                     state.tone === 'error'
@@ -101,13 +104,22 @@ export class XtreamCachedOfflineNoticeComponent {
         };
     });
 
+    private readonly band = viewChild<ElementRef<HTMLElement>>('band');
+
     constructor() {
-        // Films' showcase layout runs under the bar, where this strip would
-        // hide: the page keeps IPTVnator's layout while it shows.
+        // Films, Series and Direct run under the bar, where this strip would
+        // hide: they start below the bar while it shows, their categories
+        // column below the strip.
         const layout = inject(CatalogShowcaseLayoutService);
         effect(() => {
             const shown = this.notice() !== null;
             untracked(() => layout.showNotice(this, shown));
+        });
+        effect((onCleanup) => {
+            const band = this.band()?.nativeElement;
+            if (band) {
+                onCleanup(untracked(() => layout.watchNotice(this, band)));
+            }
         });
         inject(DestroyRef).onDestroy(() => layout.showNotice(this, false));
     }
@@ -125,7 +137,15 @@ export class XtreamCachedOfflineNoticeComponent {
             );
             // A source switch/edit during the reset must not check a new account.
             if (this.xtreamStore.currentPlaylist() !== playlist) return;
-            await this.xtreamStore.checkPortalStatus();
+            const status = await this.xtreamStore.checkPortalStatus();
+            // The sections the outage left without their lists load now, the
+            // page on screen first of all; nothing when each has its own.
+            if (
+                status === 'active' &&
+                this.xtreamStore.currentPlaylist()?.id === playlist.id
+            ) {
+                void this.xtreamStore.initializeContent();
+            }
         } finally {
             this.isChecking.set(false);
         }

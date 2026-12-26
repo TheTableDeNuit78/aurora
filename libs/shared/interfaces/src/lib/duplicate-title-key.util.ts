@@ -1,7 +1,7 @@
 import { extractSeasonFromTitle } from './season-marker.util';
 import {
     LANGUAGE_PREFIX,
-    normalizeTitleKeys,
+    normalizeTitleKeysWithCopyMark,
     WRAPPED_TAG_PREFIX,
 } from './title-normalization.util';
 
@@ -26,7 +26,8 @@ const BRACKETED_YEAR = /[([{]\s*(19\d{2}|20\d{2})\s*[)\]}]/;
  * - the release year stays: the old key dropped it and merged "Dune (1984)"
  *   with "Dune (2021)". A row without a year never joins one with a year;
  * - the season stays ("The Boys s04" and "s05" list other episodes), where
- *   `normalizeTitle` strips it.
+ *   `normalizeTitle` strips it;
+ * - « HQ » after the year stays: the marked copy keeps its own line.
  */
 export function duplicateTitleKey(raw: string | null | undefined): string {
     if (!raw) {
@@ -36,7 +37,7 @@ export function duplicateTitleKey(raw: string | null | undefined): string {
         raw.match(WRAPPED_TAG_PREFIX)?.[0] ??
         raw.match(LANGUAGE_PREFIX)?.[0] ??
         '';
-    const keys = normalizeTitleKeys(raw);
+    const keys = normalizeTitleKeysWithCopyMark(raw);
     const bracketed = raw.match(BRACKETED_YEAR);
     // With a bracketed tag, a trailing number belongs to the name
     // ("Blade Runner 2049 (2017)"); without one, it is the release tag.

@@ -23,10 +23,14 @@ import { MOCK_SERVER } from './xtream-series-playback.fixture';
  * aurora-telephone-categories-gerer.e2e.ts. Données synthétiques.
  */
 const PORTAL = { id: 'phone-portal-down', title: 'Phone portal down' };
+/** Le même, dont le PC n'a encore posé aucune liste. */
+const SANS_LISTE = {
+    id: 'phone-portal-down-late',
+    title: 'Phone portal down, lists late',
+};
 const ACCOUNT = { username: 'user1', password: 'pass1' };
 const CODE = 'phone-portal-down-code';
 const TELEPHONE = { width: 390, height: 844 };
-const CATALOG = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${PORTAL.id}`;
 const PORT = new URL(AURORA_STORAGE_BACKEND_URL).port;
 /** Ce que le PC répond quand le fournisseur ne laisse entrer personne. */
 const PANNE = {
@@ -39,7 +43,11 @@ const CHAINES = ['Synthetic News', 'Synthetic Sport'];
 const FILMS = ['Synthetic Film A', 'Synthetic Film B'];
 
 /** Un catalogue comme le PC le pose : ses ids, une catégorie, ses titres. */
-function pcCatalog(type: 'live' | 'movie', titles: readonly string[]) {
+function pcCatalog(
+    type: 'live' | 'movie',
+    titles: readonly string[],
+    portal: typeof PORTAL
+) {
     return {
         version: `down-${type}`,
         type,
@@ -47,7 +55,7 @@ function pcCatalog(type: 'live' | 'movie', titles: readonly string[]) {
             {
                 id: 7,
                 name: type === 'live' ? 'FR | Infos' : 'FR | Action',
-                playlist_id: PORTAL.id,
+                playlist_id: portal.id,
                 type: type === 'live' ? 'live' : 'movies',
                 xtream_id: 301,
                 hidden: false,
@@ -77,33 +85,45 @@ function pcCatalog(type: 'live' | 'movie', titles: readonly string[]) {
 async function putCatalog(
     request: APIRequestContext,
     type: 'live' | 'movie',
-    titles: readonly string[]
+    titles: readonly string[],
+    portal = PORTAL
 ): Promise<void> {
     const { instanceId } = await (
         await request.get(`${AURORA_STORAGE_BACKEND_URL}/v1/instance`)
     ).json();
-    const put = await request.put(`${CATALOG}/${type}`, {
+    const catalog = `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${portal.id}`;
+    const put = await request.put(`${catalog}/${type}`, {
         headers: {
             'x-aurora-mirror': '1',
             'x-iptvnator-instance-id': instanceId,
             'content-type': 'application/json',
             'content-encoding': 'gzip',
         },
-        data: gzipSync(JSON.stringify(pcCatalog(type, titles))),
+        data: gzipSync(JSON.stringify(pcCatalog(type, titles, portal))),
     });
     expect(put.status()).toBe(204);
 }
 
-async function seedPortal(request: APIRequestContext): Promise<void> {
+async function seedPortal(
+    request: APIRequestContext,
+    portal = PORTAL
+): Promise<void> {
     await request.delete(
-        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${portal.id}`
     );
+    // Le PC oublie les listes d'un compte effacé quand on les redemande
+    // (`aurora-catalog-router.ts`) : sinon un essai rejoué retrouve celles
+    // du premier passage.
+    const oubliees = await request.get(
+        `${AURORA_STORAGE_BACKEND_URL}/v1/aurora/catalog/${portal.id}`
+    );
+    expect(oubliees.status()).toBe(404);
     const created = await request.put(
-        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${PORTAL.id}`,
+        `${AURORA_STORAGE_BACKEND_URL}/v1/playlists/${portal.id}`,
         {
             data: {
-                _id: PORTAL.id,
-                title: PORTAL.title,
+                _id: portal.id,
+                title: portal.title,
                 serverUrl: MOCK_SERVER,
                 ...ACCOUNT,
             },
@@ -116,9 +136,11 @@ async function seedPortal(request: APIRequestContext): Promise<void> {
  * Un téléphone servi par le PC ; le fournisseur en panne : chaque requête
  * Xtream reçoit la réponse du PC qui le dit. Les requêtes vues sont comptées.
  */
-async function newPhoneProviderDown(
-    browser: Browser
-): Promise<{ page: Page; xtream: string[] }> {
+async function newPhoneProviderDown(browser: Browser): Promise<{
+    page: Page;
+    xtream: string[];
+    fournisseur: { enPanne: boolean };
+}> {
     const context = await browser.newContext({
         serviceWorkers: 'block',
         viewport: TELEPHONE,
@@ -136,18 +158,21 @@ async function newPhoneProviderDown(
     // Rien vers Internet : ni TMDB ni affiches.
     await page.route('https://**', (route) => route.abort());
     const xtream: string[] = [];
+    const fournisseur = { enPanne: true };
     await page.route(
         (url) => url.port === PORT && url.pathname === '/xtream',
         (route) => {
             xtream.push(
                 new URL(route.request().url()).searchParams.get('action') ?? ''
             );
-            return route.fulfill({ json: PANNE });
+            return fournisseur.enPanne
+                ? route.fulfill({ json: PANNE })
+                : route.continue();
         }
     );
     await page.goto(`/#c=${CODE}`);
     await expect.poll(() => new URL(page.url()).hash).toBe('');
-    return { page, xtream };
+    return { page, xtream, fournisseur };
 }
 
 /** L'écran tel quel ; une page déjà fermée ne fait pas tomber l'essai. */
@@ -244,21 +269,13 @@ test.describe('@telephone le portail indisponible : le catalogue du PC reste aff
                     await expect(cartes).toHaveCount(FILMS.length, {
                         timeout: 30_000,
                     });
-                    // Sous la bande « Portal unavailable », la vitrine s'éteint
-                    // (category-content-showcase.ts : !layout.noticeAbove()) : les
-                    // cartes sont celles d'IPTVnator, sans `title` ; leur nom est
-                    // écrit sous l'affiche, ou sur elle quand seules les affiches
-                    // restent.
+                    // La page reste la nôtre sous la bande
+                    // (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7) : ses cartes
+                    // ont leur `title`, celles d'IPTVnator n'en ont pas.
                     expect(
                         (
                             await cartes.evaluateAll((liste) =>
-                                liste.map((c) =>
-                                    (
-                                        c.querySelector(
-                                            'mat-card-actions .title, .cover-title-overlay__text'
-                                        )?.textContent ?? ''
-                                    ).trim()
-                                )
+                                liste.map((c) => c.getAttribute('title') ?? '')
                             )
                         ).sort()
                     ).toEqual([...FILMS].sort());
@@ -272,6 +289,98 @@ test.describe('@telephone le portail indisponible : le catalogue du PC reste aff
                         description: await releveGrilles(page),
                     });
                 }
+            });
+        } finally {
+            await page.context().close();
+        }
+    });
+
+    /**
+     * DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 déc. 2026) : le fournisseur
+     * en panne et rien encore du PC, le téléphone montre son erreur ; la liste
+     * du PC arrive ensuite. Avant, « rien » était gardé toute la séance :
+     * l'erreur restait, « Réessayer » compris.
+     */
+    test('la liste du PC arrivée après l’erreur est prise toute seule, dans Direct puis dans Films', async ({
+        browser,
+        request,
+    }) => {
+        test.setTimeout(150_000);
+        await seedPortal(request, SANS_LISTE);
+        const { page, xtream, fournisseur } =
+            await newPhoneProviderDown(browser);
+        const tuiles = page.locator(
+            'app-grid-list#live-channel-tiles mat-card.grid-card--tile'
+        );
+        const cartes = page.locator(
+            'app-grid-list .grid-list__grid > mat-card'
+        );
+        try {
+            await test.step('sans liste, Direct dit que le portail est indisponible', async () => {
+                await page.goto(`/workspace/xtreams/${SANS_LISTE.id}/live`);
+                await expect(
+                    page.locator('app-playlist-error-view')
+                ).toContainText('Portal unavailable', { timeout: 30_000 });
+                await capture(page, 'direct-sans-liste.png');
+            });
+
+            await test.step('la liste de Direct arrive : ses chaînes viennent seules', async () => {
+                await putCatalog(request, 'live', CHAINES, SANS_LISTE);
+                try {
+                    // Un passage toutes les 15 s, puis l'état du fournisseur.
+                    await expect(tuiles).toHaveCount(CHAINES.length, {
+                        timeout: 25_000,
+                    });
+                } finally {
+                    await capture(page, 'direct-liste-arrivee.png');
+                }
+                await expect(
+                    page.locator('app-playlist-error-view')
+                ).toHaveCount(0);
+            });
+
+            await test.step('Films, encore sans liste, prend la sienne de même', async () => {
+                await page.getByTestId('bottom-tab-movies').tap();
+                await expect(page).toHaveURL(/\/vod/);
+                await expect(tuiles).toHaveCount(0);
+                await expect(cartes).toHaveCount(0);
+                await capture(page, 'films-sans-liste.png');
+                await putCatalog(request, 'movie', FILMS, SANS_LISTE);
+                try {
+                    await expect(cartes).toHaveCount(FILMS.length, {
+                        timeout: 25_000,
+                    });
+                } finally {
+                    await capture(page, 'films-liste-arrivee.png');
+                }
+            });
+            // Tout vient du PC : aucune liste demandée au fournisseur.
+            expect(
+                xtream.filter((action) => /_streams|_categories/.test(action))
+            ).toEqual([]);
+
+            // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 : une section jamais
+            // lue restait vide, le fournisseur revenu et « Check again » dit.
+            await test.step('le fournisseur revenu, Séries se charge', async () => {
+                const bandeau = page.getByTestId('xtream-offline-warning');
+                await page.getByTestId('bottom-tab-series').tap();
+                await expect(page).toHaveURL(/\/series/);
+                await expect(bandeau).toBeVisible();
+                await expect(cartes).toHaveCount(0);
+                fournisseur.enPanne = false;
+                await bandeau.getByRole('button').tap();
+                await expect(bandeau).toHaveCount(0);
+                try {
+                    await expect(cartes.first()).toBeVisible({
+                        timeout: 25_000,
+                    });
+                } finally {
+                    await capture(page, 'series-fournisseur-revenu.png');
+                }
+                expect(xtream).toContain('get_series');
+                // Ce que le PC a donné reste, sans être redemandé.
+                expect(xtream).not.toContain('get_live_streams');
+                expect(xtream).not.toContain('get_vod_streams');
             });
         } finally {
             await page.context().close();

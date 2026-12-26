@@ -9,6 +9,7 @@
     [class.content-under-bar]="contentUnderBar()"
     [class.catalog-showcase]="catalogShowcase()"
     [class.catalog-showcase--fixed]="catalogShowcase() && catalogFixedLead()"
+    [class.catalog-showcase--noticed]="catalogNoticed()"
     [class.sheet-under-bar]="sheetUnderBar()"
     [style.--catalog-column-width]="catalogColumnWidth()"
     appPlaylistDropZone
@@ -47,6 +48,7 @@
         [overShowcase]="barOverShowcase()"
         [tabs]="bar.tabs()"
         [activeTab]="bar.activeTab()"
+        [openingTab]="bar.openingTab()"
         [moreLinks]="bar.moreLinks()"
         [downloadsCount]="facade.activeDownloadsCount()"
         [isSettingsRoute]="facade.isSettingsRoute()"
@@ -124,6 +126,9 @@
                 [style.--catalog-lead-height]="
                     catalogShowcase() ? catalogLeadHeight() : null
                 "
+                [style.--catalog-notice-height]="
+                    catalogNoticed() ? catalogNoticeHeight() : null
+                "
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"
                 [attr.role]="drawerOpen ? 'dialog' : null"
@@ -147,7 +152,7 @@
         <div class="workspace-content-frame">
             <!-- No network at all (4-29): a row of its own above the
                  scroller, so full-height pages keep their height. -->
-            <app-workspace-shell-offline-banner />
+            <app-workspace-shell-offline-banner #outageBanner />
             <!-- tabindex="-1": programmatic focus target for the drawer-close
                  fallback when the toggle is gone (navigated to a route without
                  a context panel); not in the Tab order. -->
@@ -181,6 +186,7 @@
             [attr.inert]="drawerOpen && !categoryPage ? '' : null"
             [tabs]="bar.tabs()"
             [activeTab]="bar.activeTab()"
+            [openingTab]="bar.openingTab()"
             (tabSelected)="contextDrawer.close(); bar.open($event)"
         />
     }

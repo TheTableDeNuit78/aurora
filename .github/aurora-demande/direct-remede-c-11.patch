@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 90176a78d..65f76fc1e 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -314,7 +314,7 @@ export function injectLiveTileEpg(
+         // At rest, a tile is filled again below and its provider asked: only
+         // those a scroll brought are passing, back where it began or not.
+         const passing = new Set(onScreen.map(({ xtream_id }) => xtream_id));
+-        for (const { xtream_id } of visible) passing.delete(xtream_id);
++        if (onScreen === visible) passing.clear();
+         // Drawn ahead and not on screen, its bar would stand still: it fills
+         // again, as the others, when its tile comes. Under a scroll, it moves.
+         for (const streamId of drawnAhead) {

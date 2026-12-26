@@ -200,6 +200,7 @@
              is left (4b-1): the programme on air, as the guide's sheet. -->
         <div
             class="video-player"
+            [class.video-player--docking]="guide.opening()"
             [appLivePlayerPhone]="streamUrl"
             [livePlayerTitle]="activePlayback()?.title ?? ''"
             [livePlayerProgramme]="guideNowPlayingProgram()"
@@ -222,6 +223,7 @@
                 [playback]="activePlayback()"
                 [timelineSegments]="catchupTimelineSegments()"
                 [accountInUse]="accountInUse()"
+                [anotherVersion]="anotherVersion"
                 (playbackStarted)="onInlinePlaybackStarted($event)"
                 (playbackFailed)="onInlinePlaybackFailed($event)"
                 (playbackReconnecting)="onInlinePlaybackReconnecting()"
@@ -249,14 +251,15 @@
         @if (!phonePlayer()) {
             <ng-container *ngTemplateOutlet="liveVersions" />
         }
-        @if (guide.isOpen()) {
-            <app-epg-guide
-                class="epg-guide-host"
-                tabindex="-1"
-                [arrival]="guide.arrival()"
-                (close)="guide.close()"
-            />
-        }
+        <!-- 5-GUIDE-ROUVRIR-PLEIN-F5: closed, it leaves the page and stays built. -->
+        <app-epg-guide
+            *appEpgGuideKept="guide.isOpen(); for: guide.keptFor(); let shown"
+            class="epg-guide-host"
+            tabindex="-1"
+            [arrival]="guide.arrival()"
+            [shown]="shown"
+            (close)="guide.close()"
+        />
         @if (supportsProviderEpg && !guide.isOpen() && !phonePlayer()) {
             <div
                 class="epg epg--inline"
@@ -326,24 +329,14 @@
                         </div>
                         <!-- The old toolbar, right of the column (T12 D4); the
                          column folded, it stays whole over the tiles. -->
-                        @if (liveShowcase.toolbar()) {
-                            <app-live-showcase-toolbar
-                                class="live-showcase-toolbar"
-                                [count]="liveRootItemCount()"
-                                [sortMode]="liveChannelSortMode()"
-                                (sortModeChange)="
-                                    setLiveChannelSortMode($event)
-                                "
-                                [view]="liveView.view()"
-                                (viewChange)="liveView.set($event)"
-                            />
-                        } @else {
-                            <!-- Under an account notice there is no toolbar:
-                             the field still heads the tiles (C70 A). -->
-                            <app-live-list-search
-                                class="live-root-list-search"
-                            />
-                        }
+                        <app-live-showcase-toolbar
+                            class="live-showcase-toolbar"
+                            [count]="liveRootItemCount()"
+                            [sortMode]="liveChannelSortMode()"
+                            (sortModeChange)="setLiveChannelSortMode($event)"
+                            [view]="liveView.view()"
+                            (viewChange)="liveView.set($event)"
+                        />
                     </ng-template>
                     <!-- On a phone held upright the head scrolls with the
                      channels, inside the grid (`direct.html`; Hugo, 8 Dec
@@ -382,9 +375,13 @@
                         (versionMenuRequested)="
                             versionMenu.open($any($event.item), $event.button)
                         "
+                        (cardMenuRequested)="
+                            channelHiding.openMenu($event, channelMenu)
+                        "
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         [tilesPassing]="liveTileEpg.onPassing"
+                        [tileAboutToOpen]="liveTileEpg.onAboutToOpen"
                         [seenQuality]="seenQualityText"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
                         (itemClicked)="onLiveRootItemClick($event)"
@@ -401,6 +398,11 @@
                     <app-live-version-menu
                         #versionMenu
                         (chosen)="chooseLiveVersion($event)"
+                    />
+                    <app-channel-context-menu
+                        #channelMenu
+                        [showHide]="true"
+                        (hideChannel)="channelHiding.hideAsked()"
                     />
                 </div>
             }
@@ -436,6 +438,7 @@
                     type="button"
                     class="live-versions__choice"
                     data-test-id="live-version-choice"
+                    [attr.data-live-channel]="choice.row.xtream_id"
                     (click)="playLiveVersion(choice.row)"
                 >
                     {{ choice.label }}
@@ -492,6 +495,7 @@
                 [collapsed]="isLiveEpgPanelCollapsed()"
                 [summary]="liveEpgPanelSummary()"
                 [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+                (programPressed)="onProgramPressed($event)"
                 (programActivated)="onProgramActivated($event)"
                 (returnToLive)="returnToLivePlayback()"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
@@ -516,7 +520,13 @@
         (playbackRequested)="
             onLiveTileClick($event, fullscreenList.filteredChannels())
         "
-        (versionChosen)="chooseLiveVersion($event)"
+        (versionChosen)="
+            chooseLiveVersion(
+                $event,
+                undefined,
+                fullscreenList.filteredChannels()
+            )
+        "
     />
 </ng-template>
 

@@ -1,5 +1,8 @@
 import type { Express, RequestHandler } from 'express';
-import type { AuroraElsewhereStop } from '@iptvnator/shared/interfaces';
+import type {
+    AuroraElsewhereStop,
+    AuroraOthersSeen,
+} from '@iptvnator/shared/interfaces';
 import type { AuroraPlayingFilm } from '@iptvnator/shared/interfaces/aurora-playing-film';
 import { createAccessGuard } from './access-guard';
 import { createInstanceRouter } from './instance-router';
@@ -14,6 +17,7 @@ import { createFavoriteRouter } from './favorites-router';
 import { createActivityRouter } from './activity-router';
 import { createAuroraHomeHiddenRouter } from './aurora-home-hidden-router';
 import { createAuroraPhoneFilmRouter } from './aurora-phone-film-router';
+import { createAuroraTitleListsRouter } from './aurora-title-lists-router';
 import { createAuroraPlayingRouter } from './aurora-playing-router';
 import { createAuroraCutsRouter } from './aurora-cuts-router';
 import { createAuroraCatalogRouter } from './aurora-catalog-router';
@@ -34,6 +38,8 @@ export interface ServerStorageMountOptions {
     readonly pcPlaying?: () => readonly string[];
     /** The places the PC knows lost, as its page gave them (the same). */
     readonly pcLost?: () => readonly AuroraElsewhereStop[];
+    /** Who the PC saw on an account this evening (the same). */
+    readonly pcSeen?: () => readonly AuroraOthersSeen[];
     /** Idea 174: the film the PC plays now, null when none. */
     readonly pcFilm?: () => AuroraPlayingFilm | null;
     /** The server stops: the requests it keeps open end at once. */
@@ -68,6 +74,8 @@ export function mountServerStorage(
         app.use('/v1', createActivityRouter(options.storage));
         // C277 b1: « Retirer de ton accueil », shared by the PC and its phone.
         app.use('/v1', createAuroraHomeHiddenRouter(options.storage));
+        // Idea 122: his lists of films and series, the same way.
+        app.use('/v1', createAuroraTitleListsRouter(options.storage));
         // T3, step 5: what the phone reads, for the PC's downloads.
         app.use(
             '/v1',
@@ -77,7 +85,8 @@ export function mountServerStorage(
                 options.pcStops,
                 options.pcPlaying,
                 options.pcLost,
-                options.pcFilm
+                options.pcFilm,
+                options.pcSeen
             )
         );
         // Idea 174, the other way: « Continuer ici » on the PC.

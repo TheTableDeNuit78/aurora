@@ -71,6 +71,7 @@ describe('PortalChannelsListComponent', () => {
     const storeSignals = {
         selectItemsFromSelectedCategory: selectedChannels,
         liveVersionRows: selectedChannels,
+        liveRowsBeforeSearch: selectedChannels,
         liveLines: () => eachRowItsLine(),
         getCategoriesBySelectedType: liveCategories,
         selectedItem,
@@ -452,10 +453,22 @@ describe('PortalChannelsListComponent', () => {
         selectedChannels.set([
             { title: 'Cartoon Network', xtream_id: 50 },
             { title: 'Boomerang', xtream_id: 51 },
+            { title: 'M6', xtream_id: 52 },
         ]);
         currentPlaylist.set(demoPlaylist);
-        epgQueueService.getCached.mockImplementation((streamId: number) =>
-            streamId === 50 ? [current] : null
+        // The guide of the third stopped six days ago
+        // (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR).
+        const stopped = buildProgram(
+            'Six Days Old',
+            '2026-03-30T12:15:00.000Z',
+            '2026-03-30T12:50:00.000Z'
+        );
+        const cached = new Map([
+            [50, [current]],
+            [52, [stopped]],
+        ]);
+        epgQueueService.getCached.mockImplementation(
+            (streamId: number) => cached.get(streamId) ?? null
         );
 
         fixture.detectChanges();
@@ -470,9 +483,9 @@ describe('PortalChannelsListComponent', () => {
         const rows = fixture.debugElement
             .queryAll(By.directive(ChannelListItemComponent))
             .map((row) => row.injector.get(ChannelListItemComponent));
-        expect(rows).toHaveLength(2);
+        expect(rows).toHaveLength(3);
         const titles = rows.map((row) => row.epgProgram()?.title ?? null);
-        expect(titles).toEqual(['Current Show', null]);
+        expect(titles).toEqual(['Current Show', null, null]);
         // …read from the cache only: nothing was asked of the provider, and
         // the row nobody knows is not given anything.
         expect(epgQueueService.enqueue).not.toHaveBeenCalled();
@@ -488,51 +501,22 @@ describe('PortalChannelsListComponent', () => {
             expect.objectContaining({ serverUrl: 'http://demo.example' })
         );
         expect(component.epgPrograms.get(50)?.title).toBe('Current Show');
+        expect(component.epgPrograms.has(52)).toBe(false);
     });
 
     it('re-picks a channel current program once its end time passes, without a scroll or re-entry (#767)', async () => {
-        jest.useFakeTimers();
-        const firstStartTimestamp = Math.floor(
-            Date.parse('2026-04-05T05:30:00.000Z') / 1000
+        await renderSingleChannel(fixture, '2026-04-05T05:45:00.000Z');
+
+        const firstProgram = buildProgram(
+            'Current Show',
+            '2026-04-05T05:30:00.000Z',
+            '2026-04-05T06:00:00.000Z'
         );
-        const firstStopTimestamp = Math.floor(
-            Date.parse('2026-04-05T06:00:00.000Z') / 1000
+        const secondProgram = buildProgram(
+            'Next Show',
+            '2026-04-05T06:00:00.000Z',
+            '2026-04-05T06:30:00.000Z'
         );
-        const secondStartTimestamp = firstStopTimestamp;
-        const secondStopTimestamp = Math.floor(
-            Date.parse('2026-04-05T06:30:00.000Z') / 1000
-        );
-
-        jest.setSystemTime(new Date('2026-04-05T05:45:00.000Z'));
-
-        selectedTypeContentLoading.set(false);
-        selectedChannels.set([
-            {
-                title: 'Cartoon Network',
-                xtream_id: 50,
-            },
-        ]);
-        currentPlaylist.set(demoPlaylist);
-
-        fixture.detectChanges();
-        await renderViewport(fixture);
-
-        const firstProgram = buildEpgItem({
-            id: 'first',
-            title: 'Current Show',
-            start: '2026-04-05T05:30:00.000Z',
-            stop: '2026-04-05T06:00:00.000Z',
-            startTimestamp: firstStartTimestamp,
-            stopTimestamp: firstStopTimestamp,
-        });
-        const secondProgram = buildEpgItem({
-            id: 'second',
-            title: 'Next Show',
-            start: '2026-04-05T06:00:00.000Z',
-            stop: '2026-04-05T06:30:00.000Z',
-            startTimestamp: secondStartTimestamp,
-            stopTimestamp: secondStopTimestamp,
-        });
 
         epgResults$.next({
             streamId: 50,
@@ -568,36 +552,16 @@ describe('PortalChannelsListComponent', () => {
         // The queue's own cache is short-lived (a 5 minute TTL); a channel
         // left on screen without a scroll event needs the periodic refresh
         // to re-fetch it, not just re-pick from a cache entry that is gone.
-        jest.useFakeTimers();
-        jest.setSystemTime(new Date('2026-04-05T05:45:00.000Z'));
-
-        selectedTypeContentLoading.set(false);
-        selectedChannels.set([
-            {
-                title: 'Cartoon Network',
-                xtream_id: 50,
-            },
-        ]);
-        currentPlaylist.set(demoPlaylist);
-
-        fixture.detectChanges();
-        await renderViewport(fixture);
+        await renderSingleChannel(fixture, '2026-04-05T05:45:00.000Z');
 
         epgResults$.next({
             streamId: 50,
             items: [
-                buildEpgItem({
-                    id: 'first',
-                    title: 'Current Show',
-                    start: '2026-04-05T05:30:00.000Z',
-                    stop: '2026-04-05T06:00:00.000Z',
-                    startTimestamp: Math.floor(
-                        Date.parse('2026-04-05T05:30:00.000Z') / 1000
-                    ),
-                    stopTimestamp: Math.floor(
-                        Date.parse('2026-04-05T06:00:00.000Z') / 1000
-                    ),
-                }),
+                buildProgram(
+                    'Current Show',
+                    '2026-04-05T05:30:00.000Z',
+                    '2026-04-05T06:00:00.000Z'
+                ),
             ],
         });
         fixture.detectChanges();
@@ -608,7 +572,8 @@ describe('PortalChannelsListComponent', () => {
         epgQueueService.getCached.mockReturnValue(null);
         epgQueueService.enqueue.mockClear();
 
-        jest.advanceTimersByTime(20 * 60 * 1000);
+        // 06:03: over for less than the five minutes a refill is given.
+        jest.advanceTimersByTime(18 * 60 * 1000);
 
         expect(epgQueueService.enqueue).toHaveBeenCalledWith(
             expect.arrayContaining([expect.objectContaining({ streamId: 50 })]),
@@ -623,18 +588,11 @@ describe('PortalChannelsListComponent', () => {
         epgResults$.next({
             streamId: 50,
             items: [
-                buildEpgItem({
-                    id: 'second',
-                    title: 'Next Show',
-                    start: '2026-04-05T06:00:00.000Z',
-                    stop: '2026-04-05T06:30:00.000Z',
-                    startTimestamp: Math.floor(
-                        Date.parse('2026-04-05T06:00:00.000Z') / 1000
-                    ),
-                    stopTimestamp: Math.floor(
-                        Date.parse('2026-04-05T06:30:00.000Z') / 1000
-                    ),
-                }),
+                buildProgram(
+                    'Next Show',
+                    '2026-04-05T06:00:00.000Z',
+                    '2026-04-05T06:30:00.000Z'
+                ),
             ],
         });
         fixture.detectChanges();
@@ -726,8 +684,7 @@ describe('PortalChannelsListComponent', () => {
         expect(component.epgPrograms.get(50)?.title).toBe('Early Show');
 
         // 05:45 -> 06:03: both cached programs are now over. The row must not
-        // rewind to the oldest one, which is what the preview pick returns
-        // when nothing is on air.
+        // rewind to the oldest one.
         jest.advanceTimersByTime(18 * 60 * 1000);
 
         expect(component.epgPrograms.get(50)?.title).toBe('Short Show');
@@ -754,10 +711,11 @@ describe('PortalChannelsListComponent', () => {
         expect(component.epgPrograms.get(50)?.title).toBe('Live Show');
     });
 
-    it('keeps the last program when a refill answers with the same stale guide', async () => {
+    it('keeps the last program when a refill answers with the same stale guide, then empties the row', async () => {
         // The provider has simply stopped publishing for this channel, so the
-        // refill returns the window that is already over. Feeding that through
-        // the first-paint fallback would walk the row back to the oldest entry.
+        // refill returns the window that is already over: it must not walk the
+        // row back to the oldest entry, nor leave the last one there for days
+        // (DEFAUT-LIGNE-EMISSION-D-UN-AUTRE-JOUR).
         await renderSingleChannel(fixture, '2026-04-05T05:45:00.000Z');
 
         const early = buildProgram(
@@ -774,6 +732,8 @@ describe('PortalChannelsListComponent', () => {
             streamId === 50 ? [early, short] : null
         );
         epgResults$.next({ streamId: 50, items: [early, short] });
+        // A row off the screen.
+        epgResults$.next({ streamId: 51, items: [early] });
         fixture.detectChanges();
 
         jest.advanceTimersByTime(18 * 60 * 1000);
@@ -784,6 +744,34 @@ describe('PortalChannelsListComponent', () => {
         fixture.detectChanges();
 
         expect(component.epgPrograms.get(50)?.title).toBe('Short Show');
+        expect(component.epgPrograms.has(51)).toBe(true);
+
+        // 06:08: over for more than five minutes, and nothing came after it.
+        jest.advanceTimersByTime(5 * 60 * 1000);
+        expect(component.epgPrograms.size).toBe(0);
+        expect(component.currentProgramsProgress.size).toBe(0);
+        fixture.detectChanges();
+        const row = fixture.debugElement.query(
+            By.directive(ChannelListItemComponent)
+        ).componentInstance as ChannelListItemComponent;
+        expect(row.epgProgram()).toBeNull();
+
+        // The same with no row on screen: a search that finds nothing.
+        epgResults$.next({
+            streamId: 50,
+            items: [
+                buildProgram(
+                    'Late Show',
+                    '2026-04-05T06:05:00.000Z',
+                    '2026-04-05T06:10:00.000Z'
+                ),
+            ],
+        });
+        selectedChannels.set([]);
+        fixture.detectChanges();
+        expect(component.epgPrograms.get(50)?.title).toBe('Late Show');
+        jest.advanceTimersByTime(8 * 60 * 1000);
+        expect(component.epgPrograms.size).toBe(0);
     });
 
     it('refills an exhausted guide at most once per cache lifetime', async () => {
@@ -802,12 +790,18 @@ describe('PortalChannelsListComponent', () => {
         );
         epgResults$.next({ streamId: 50, items: [finished] });
         fixture.detectChanges();
+        // The row says it has no programme, and asks no more often for that.
+        const { epgPrograms } = fixture.componentInstance;
+        expect(epgPrograms.has(50)).toBe(false);
 
         jest.advanceTimersByTime(4 * 60 * 1000);
         expect(epgQueueService.invalidate).toHaveBeenCalledTimes(1);
+        expect(epgQueueService.enqueue).toHaveBeenCalledTimes(1);
 
         jest.advanceTimersByTime(2 * 60 * 1000);
         expect(epgQueueService.invalidate).toHaveBeenCalledTimes(2);
+        expect(epgQueueService.enqueue).toHaveBeenCalledTimes(2);
+        expect(epgPrograms.has(50)).toBe(false);
     });
 
     it('shares the refill floor between the sidebar list and its fullscreen copy', async () => {
@@ -880,9 +874,9 @@ describe('PortalChannelsListComponent', () => {
 
     it('does not walk a row back when the selected channel guide has run out', async () => {
         // Selecting a row loads the provider's full guide. When that guide
-        // holds only finished programmes, the first-paint fallback would pick
-        // the earliest of them and undo what the refresh advanced to.
-        await renderSingleChannel(fixture, '2026-04-05T06:03:00.000Z');
+        // holds only finished programmes, none of them may undo what the
+        // refresh advanced to, nor fill the row once it is emptied.
+        await renderSingleChannel(fixture, '2026-04-05T06:01:00.000Z');
 
         const early = buildProgram(
             'Early Show',
@@ -899,11 +893,18 @@ describe('PortalChannelsListComponent', () => {
         const component = fixture.componentInstance;
         expect(component.epgPrograms.get(50)?.title).toBe('Short Show');
 
+        jest.advanceTimersByTime(2 * 60 * 1000); // 06:03
         selectedItem.set({ xtream_id: 50 });
         epgItems.set([early, short]);
         fixture.detectChanges();
 
         expect(component.epgPrograms.get(50)?.title).toBe('Short Show');
+
+        jest.advanceTimersByTime(5 * 60 * 1000); // 06:08
+        epgItems.set([early, short]);
+        fixture.detectChanges();
+
+        expect(component.epgPrograms.has(50)).toBe(false);
     });
 
     it('leaves a channel the provider has no EPG for alone', async () => {
@@ -1014,8 +1015,9 @@ describe('PortalChannelsListComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         fixture.detectChanges();
+        // Found by what Direct reads as the button goes down (`askListAhead`).
         const channelRow = fixture.debugElement
-            .query(By.directive(ChannelListItemComponent))
+            .query(By.css('app-channel-list-item[data-live-channel="50"]'))
             .injector.get(ChannelListItemComponent);
         expect(virtualScroll.itemSize).toBe(52);
         expect(channelRow.showEpg()).toBe(false);

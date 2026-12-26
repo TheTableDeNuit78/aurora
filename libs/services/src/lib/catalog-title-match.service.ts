@@ -47,24 +47,18 @@ export function groupTitleMatchesByKey(
     return grouped;
 }
 
-/**
- * The catalog row this lookup should resolve to, or null.
- *
- * Aliases are tried in order, but ranking is by EVIDENCE across all of
- * them at once — a bad hit under the first alias must not veto a good one
- * under the second. A row whose stripped year IS the lookup's wins: that
- * is positive evidence for this exact film, while an untagged row merely
- * fails to contradict one ("Dune" could be either cut, so resolving a
- * 2021 lookup to it when "Dune 2021" also exists throws better evidence
- * away). Untagged rows come next — the only tier reachable when the
- * lookup's own year is unknown — then anything else year-compatible.
- * Alias order survives as the tiebreaker within a tier.
- */
-export function pickTitleMatch(
+/** A row that may be the title looked up, and the year it states. */
+export interface CompatibleTitleMatch {
+    readonly row: CatalogTitleMatch;
+    readonly year: number | null;
+}
+
+/** Every row a lookup may resolve to, in the order of its aliases. */
+export function compatibleTitleMatches(
     lookup: CatalogTitleLookup,
     grouped: ReadonlyMap<string, CatalogTitleMatch[]>
-): CatalogTitleMatch | null {
-    const compatible: { row: CatalogTitleMatch; year: number | null }[] = [];
+): CompatibleTitleMatch[] {
+    const compatible: CompatibleTitleMatch[] = [];
     const seenKeys = new Set<string>();
     for (const title of lookup.titles) {
         const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
@@ -82,7 +76,27 @@ export function pickTitleMatch(
             }
         }
     }
+    return compatible;
+}
 
+/**
+ * The catalog row this lookup should resolve to, or null.
+ *
+ * Aliases are tried in order, but ranking is by EVIDENCE across all of
+ * them at once — a bad hit under the first alias must not veto a good one
+ * under the second. A row whose stripped year IS the lookup's wins: that
+ * is positive evidence for this exact film, while an untagged row merely
+ * fails to contradict one ("Dune" could be either cut, so resolving a
+ * 2021 lookup to it when "Dune 2021" also exists throws better evidence
+ * away). Untagged rows come next — the only tier reachable when the
+ * lookup's own year is unknown — then anything else year-compatible.
+ * Alias order survives as the tiebreaker within a tier.
+ */
+export function pickTitleMatch(
+    lookup: CatalogTitleLookup,
+    grouped: ReadonlyMap<string, CatalogTitleMatch[]>
+): CatalogTitleMatch | null {
+    const compatible = compatibleTitleMatches(lookup, grouped);
     const best =
         (lookup.year !== null
             ? compatible.find((hit) => hit.year === lookup.year)
@@ -214,7 +228,16 @@ export class CatalogTitleMatchService {
         return hasWorker() || (local !== null && local.isAvailable());
     }
 
+    /** The rows found; a lookup that failed answers none too. */
     async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
+        return (await this.lookUpTitles(titles)) ?? [];
+    }
+
+    /**
+     * As `matchTitles`, but `null` when the library could not be read: that
+     * says nothing of what it holds, and the caller may ask again.
+     */
+    async lookUpTitles(titles: string[]): Promise<CatalogTitleMatch[] | null> {
         if (!this.isAvailable || titles.length === 0) {
             return [];
         }
@@ -232,9 +255,8 @@ export class CatalogTitleMatchService {
             try {
                 return await local.match(unique);
             } catch (error) {
-                // As the worker's: an empty answer is a failed lookup.
                 console.warn('Title matching on this device failed:', error);
-                return [];
+                return null;
             }
         }
         const matches: CatalogTitleMatch[] = [];
@@ -250,10 +272,9 @@ export class CatalogTitleMatchService {
                     ))
                 );
             } catch (error) {
-                // All or nothing, as with one request: callers treat an
-                // empty answer as a failed lookup they may run again.
+                // All or nothing, as with one request.
                 console.warn('Cross-playlist title matching failed:', error);
-                return [];
+                return null;
             }
         }
         return matches;

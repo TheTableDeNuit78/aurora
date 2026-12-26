@@ -61,6 +61,7 @@ import {
     normalizeDownloadFilter,
 } from './download-manager.viewmodel';
 import { DownloadDiskTabComponent } from './library/download-disk-tab.component';
+import { PcLibraryTabComponent } from './pc-library/pc-library-tab.component';
 import { DownloadRelocationBarComponent } from './library/download-relocation-bar.component';
 import {
     type LibraryRescanState,
@@ -103,6 +104,7 @@ const FILTER_KEYS = {
         MatDialogModule,
         MatIcon,
         MatTooltip,
+        PcLibraryTabComponent,
         TranslatePipe,
     ],
 })
@@ -174,16 +176,15 @@ export class DownloadsComponent {
     readonly routeFilter = queryParamSignal(this.route, 'filter', (value) =>
         normalizeDownloadFilter(value)
     );
-    /** « En cours » and « Sur le disque » (C205 b): `downloads-tabs.ts`. */
-    private readonly tabs = new DownloadsTabs(
+    /** Its tabs (C205 b): `downloads-tabs.ts`. */
+    protected readonly tabs = new DownloadsTabs(
         this.route,
         this.router,
         () => this.model().tabCounts,
-        () => this.libraryLoaded()
+        () => this.libraryLoaded(),
+        () => this.isAvailable()
     );
     readonly tab = this.tabs.tab;
-    readonly diskTab = this.tabs.diskTab;
-    readonly activeTabCount = this.tabs.activeCount;
     readonly hasScopedActive = this.tabs.hasActive;
     /** The disk tab waits for the downloads and the sources. */
     readonly libraryLoaded = computed(
@@ -217,7 +218,7 @@ export class DownloadsComponent {
     readonly selectedCategoryId = this.collectionCtx.selectedCategoryId;
     readonly model = computed(() =>
         buildDownloadManagerViewModel({
-            downloads: this.downloadsService.downloads(),
+            downloads: this.actions.staying(this.downloadsService.downloads()),
             playlists: this.playlistItems(),
             scopePlaylistId: this.playlistId() || undefined,
             filter: this.selectedCategoryId(),

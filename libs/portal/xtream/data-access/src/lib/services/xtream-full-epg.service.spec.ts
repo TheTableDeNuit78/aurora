@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import type { Subject } from 'rxjs';
+import {
+    EpgSourceSettingsService,
+    RuntimeCapabilitiesService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { XtreamApiService } from './xtream-api.service';
 import { XtreamFullEpgService } from './xtream-full-epg.service';
 import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
@@ -13,6 +18,12 @@ describe('XtreamFullEpgService', () => {
     const getFullEpg = jest.fn(async () => []);
     const getProgramsForChannel = jest.fn(async () => []);
     const idsOnThisPc = jest.fn(async () => new Set(['synthetic.here']));
+    const getEpgMappingsBatch = jest.fn(async () => ({
+        'xtream:synthetic-portal:102': ' synthetic.mapped ',
+    }));
+    const getProgramsForChannels = jest.fn(
+        async () => new Map<string, string[]>()
+    );
     let importedFirst = true;
     const credentials = {
         id: 'synthetic-portal',
@@ -30,7 +41,7 @@ describe('XtreamFullEpgService', () => {
         });
         Object.defineProperty(window, 'electron', {
             configurable: true,
-            value: { getEpgMapping },
+            value: { getEpgMapping, getEpgMappingsBatch },
         });
         TestBed.configureTestingModule({
             providers: [
@@ -49,6 +60,7 @@ describe('XtreamFullEpgService', () => {
                     provide: XtreamXmltvFallbackService,
                     useValue: {
                         getProgramsForChannel,
+                        getProgramsForChannels,
                         idsOnThisPc,
                         resolveCurrentEpg:
                             XtreamXmltvFallbackService.prototype
@@ -129,6 +141,31 @@ describe('XtreamFullEpgService', () => {
         importedFirst = false;
         expect(service.answeredHere(ids)).toBeNull();
         expect(idsOnThisPc).toHaveBeenCalledTimes(1);
+
+        // Their programmes, whichever comes first: one reading of this PC, the
+        // guide tied by hand ahead of the channel's own, no provider.
+        const hours = { fromMs: 100_000, toMs: 200_000 };
+        const channels = [101, 102, 103].map((streamId) => ({
+            streamId,
+            epgChannelId: streamId === 103 ? null : 'synthetic.here',
+            playlistId: credentials.id,
+        }));
+        getProgramsForChannels.mockResolvedValueOnce(
+            new Map([
+                ['synthetic.here', ['own']],
+                ['synthetic.mapped', ['tied']],
+            ])
+        );
+        const read = await service.schedulesHere(channels, hours);
+        expect([...read]).toEqual([
+            [101, ['own']],
+            [102, ['tied']],
+        ]);
+        expect(getProgramsForChannels.mock.calls).toEqual([
+            [['synthetic.here', 'synthetic.mapped', null], hours],
+        ]);
+        expect(channels[1].epgChannelId).toBe('synthetic.here');
+        expect(getFullEpg).not.toHaveBeenCalled();
     });
 
     it('says when the imported guide answered without the provider, and only then', async () => {
@@ -180,6 +217,67 @@ describe('XtreamFullEpgService', () => {
         });
         answer(theirs as never);
         expect(await result).toBe(theirs);
+    });
+
+    // 5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8
+    describe('what is read before the click', () => {
+        const here = [{ title: 'On This PC' }] as never;
+        const service = () => TestBed.inject(XtreamFullEpgService);
+        const rest = (streamId: number) =>
+            service().readAhead(credentials.id, streamId, 'synthetic.original');
+        const known = (streamId: number) =>
+            service().knownAhead(credentials.id, streamId);
+
+        it('is the guide tied by hand to the channel, the provider never asked, and opens it without another read', async () => {
+            getProgramsForChannel.mockResolvedValueOnce(here);
+            await rest(101);
+            expect(getProgramsForChannel).toHaveBeenCalledWith(
+                'synthetic.mapped'
+            );
+            expect(getFullEpg).not.toHaveBeenCalled();
+            expect(known(101)).toBe(here);
+            expect(service().knownAhead('synthetic-other', 101)).toBeNull();
+
+            const load = () =>
+                service().load(credentials, 101, 'synthetic.original');
+            expect(await load()).toBe(here);
+            expect(getProgramsForChannel).toHaveBeenCalledTimes(1);
+
+            // Tied to another guide since: that one is read.
+            getEpgMapping.mockResolvedValue({ epgChannelId: 'synthetic.new' });
+            await load();
+            expect(getProgramsForChannel).toHaveBeenLastCalledWith(
+                'synthetic.new'
+            );
+        });
+
+        it('is the last channel’s alone, however late another answers', async () => {
+            const answers: ((items: never) => void)[] = [];
+            const late = () =>
+                new Promise<never[]>((resolve) => answers.push(resolve));
+            getProgramsForChannel
+                .mockImplementationOnce(late)
+                .mockImplementationOnce(late);
+            const asked = [rest(101), rest(102)];
+            await new Promise((resolve) => setTimeout(resolve));
+            answers[1](here);
+            await asked[1];
+            answers[0]([] as never);
+            await asked[0];
+            expect(known(101)).toBeNull();
+            expect(known(102)).toBe(here);
+        });
+
+        it.each(['changed$', 'edited$', 'imported$'] as const)(
+            'is forgotten once the guides of this PC change: %s',
+            async (change) => {
+                getProgramsForChannel.mockResolvedValueOnce(here);
+                await rest(101);
+                const sources = TestBed.inject(EpgSourceSettingsService);
+                (sources[change] as Subject<unknown>).next(null);
+                expect(known(101)).toBeNull();
+            }
+        );
     });
 
     it('does not start a schedule lookup if the consumer leaves before the mapping returns', async () => {

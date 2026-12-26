@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 90176a78d..96a23a986 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -179,7 +179,7 @@ export function injectLiveTileEpg(
+         let next: Map<string, GridTileProgram> | null = null;
+         for (const [key, value] of changes) {
+             const held = current.get(key);
+-            if (value ? drawsTheSame(held, value) : !held) continue;
++            if (value ? drawsTheSame(held, value) && !key : !held) continue;
+             next ??= new Map(current);
+             if (value) next.set(key, value);
+             else next.delete(key);

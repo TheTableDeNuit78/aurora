@@ -1,4 +1,9 @@
 import { expect, type Page } from '@playwright/test';
+import ffmpegPath from 'ffmpeg-static';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import {
     openSettings,
     openSettingsSection,
@@ -48,12 +53,77 @@ export async function configureLiveFormat(
     await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
 }
 
-export async function addLiveFormatPortal(page: Page) {
+/**
+ * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, its lists refused and each of
+ * its channels a broadcast whose sound is E-AC-3, named the European way:
+ * Chromium has no decoder for it, and mpegts.js does not tell it.
+ */
+export async function startDolbyPortal() {
+    const readable = { 'Access-Control-Allow-Origin': '*' };
+    let open = 0;
+    let most = 0;
+    const server = createServer(async (request, response) => {
+        const asked = new URL(request.url ?? '/', liveFormatMock);
+        if (!asked.pathname.startsWith('/live/')) {
+            const answer = await fetch(
+                new URL(`${asked.pathname}${asked.search}`, liveFormatMock)
+            ).catch(() => null);
+            response
+                .writeHead(answer?.status ?? 502, {
+                    'content-type': 'application/json',
+                })
+                .end(await answer?.text());
+            return;
+        }
+        if (!asked.pathname.endsWith('.ts')) {
+            response.writeHead(404, readable).end();
+            return;
+        }
+        most = Math.max(most, ++open);
+        const broadcast = spawn(
+            ffmpegPath ?? 'ffmpeg',
+            [
+                ...['-loglevel', 'error', '-re', '-stream_loop', '-1', '-i'],
+                join(
+                    __dirname,
+                    '../../xtream-mock-server/src/fixtures/live.mpegts'
+                ),
+                ...['-c:v', 'copy', '-c:a', 'eac3'],
+                ...['-mpegts_flags', 'system_b', '-f', 'mpegts', 'pipe:1'],
+            ],
+            { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+        );
+        response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
+        broadcast.stdout.pipe(response);
+        response.once('close', () => {
+            open -= 1;
+            broadcast.kill();
+        });
+    });
+    await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve)
+    );
+    const { port } = server.address() as AddressInfo;
+    return {
+        origin: `http://127.0.0.1:${port}`,
+        /** How many of its channels were read at the same time. */
+        mostAtOnce: () => most,
+        close: () => {
+            server.close();
+            server.closeAllConnections();
+        },
+    };
+}
+
+export async function addLiveFormatPortal(
+    page: Page,
+    { title = 'Synthetic live', serverUrl = liveFormatMock } = {}
+) {
     await openAddPlaylist(page);
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: /Xtream credentials/i }).click();
-    await dialog.locator('#title').fill('Synthetic live');
-    await dialog.locator('#serverUrl').fill(liveFormatMock);
+    await dialog.locator('#title').fill(title);
+    await dialog.locator('#serverUrl').fill(serverUrl);
     await dialog.locator('#username').fill('live-fallback');
     await dialog.locator('#password').fill('live-fallback');
     await dialog

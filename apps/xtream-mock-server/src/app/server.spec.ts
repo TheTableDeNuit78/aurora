@@ -876,7 +876,7 @@ describe('Xtream mock server factory', () => {
         }
     });
 
-    it('keeps a non-EPG timezone stream empty across repeated short-EPG requests', async () => {
+    it('keeps a non-EPG timezone stream empty across repeated short-EPG requests, and answers a stopped guide with its last programme', async () => {
         const running = await startLoopbackServer(
             createXtreamMockApp({ host: '127.0.0.1', port: 0 })
         );
@@ -891,6 +891,14 @@ describe('Xtream mock server factory', () => {
 
             expect(firstResponse.epg_listings).toHaveLength(0);
             expect(secondResponse.epg_listings).toHaveLength(0);
+
+            const stopped = await fetch(
+                requestUrl.replace('stream_id=10001', 'stream_id=10002')
+            ).then((response) => response.json());
+            expect(stopped.epg_listings).toHaveLength(1);
+            expect(
+                Number(stopped.epg_listings[0].stop_timestamp) * 1000
+            ).toBeLessThan(Date.now() - 5 * 24 * 60 * 60 * 1000);
         } finally {
             await running.close();
         }

@@ -306,9 +306,9 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(listSearch.input).toHaveBeenCalledWith('canal');
     });
 
-    // C70 A: under an account notice the page keeps IPTVnator's layout, with
-    // no toolbar; the field still heads the tiles there.
-    it('keeps the field over the tiles when a notice takes the toolbar away', () => {
+    // DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7: an account notice took the
+    // toolbar away, and the column with it.
+    it('keeps the toolbar and the column under an account notice', () => {
         selectedCategoryId.set(null);
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
         const notice = {};
@@ -316,11 +316,13 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
 
         fixture.detectChanges();
 
-        expect(query('app-live-showcase-toolbar')).toBeNull();
-        const field = query('.live-all-items-content > app-live-list-search');
-        expect(field?.nextElementSibling?.tagName.toLowerCase()).toBe(
+        const bar = query(
+            '.live-all-items-content--showcase > app-live-showcase-toolbar'
+        );
+        expect(bar?.nextElementSibling?.tagName.toLowerCase()).toBe(
             'app-grid-list'
         );
+        expect(layout.active()).toBe(true);
         layout.showNotice(notice, false);
     });
 
@@ -824,15 +826,36 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
     });
 
     it('hands focus to the floating restore handle at player-only and back to show-categories on expand', async () => {
+        // The shortcut, as the page hears it, then the level it asks for. The
+        // panels still slide when focus lands: a tooltip opened then stayed
+        // over the picture, where its button had been (24 Dec 2026).
+        const tooltip = () => document.querySelector('.mat-mdc-tooltip-panel');
+        const pressCtrlB = () =>
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'b',
+                    ctrlKey: true,
+                    bubbles: true,
+                })
+            );
         playChannel();
         service.hideCategories('portal');
         fixture.detectChanges();
         (document.activeElement as HTMLElement | null)?.blur();
 
+        pressCtrlB();
         service.collapse('portal');
         fixture.detectChanges();
         await new Promise<void>((resolve) => queueMicrotask(() => resolve()));
-        expect(document.activeElement).toBe(query('.sidebar-restore'));
+        const restore = query('.sidebar-restore');
+        expect(document.activeElement).toBe(restore);
+        expect(tooltip()).toBeNull();
+
+        // Reached with the keyboard, the same button still says what it does.
+        restore?.blur();
+        pressCtrlB();
+        restore?.focus();
+        expect(tooltip()).not.toBeNull();
 
         // The handle is removed with the expand, so focus is lost again.
         service.expand('portal');
@@ -841,6 +864,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         expect(document.activeElement).toBe(
             query('[data-test-id="live-show-categories"]')
         );
+        expect(tooltip()).toBeNull();
     });
 
     it('hands focus to show-categories when the first category selection folds the rail on the live root', async () => {

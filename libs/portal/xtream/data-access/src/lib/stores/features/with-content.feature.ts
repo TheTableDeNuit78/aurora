@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject } from '@angular/core';
+import { computed, inject } from '@angular/core';
 import {
     patchState,
     signalStoreFeature,
@@ -37,6 +37,7 @@ import {
     XtreamCategoryFromDb,
 } from '../../data-sources/xtream-data-source.interface';
 import { ASKED_MS } from '../../data-sources/catalog-read-ahead';
+import { workOutRowsAhead } from '../../data-sources/catalog-rows-ahead';
 import {
     XtreamApiService,
     XtreamCredentials,
@@ -51,6 +52,7 @@ import {
 } from '../../xtream-state';
 import { readChannelNamesAhead } from '../../streaming-platforms.util';
 import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+import { askCatalogAfterReturn } from './ask-catalog-after-return';
 import { keepUnchangedRows } from './keep-unchanged-rows.util';
 import { readWithOneRetry } from './xtream-read-with-one-retry';
 
@@ -198,7 +200,6 @@ export function withContent() {
         playlistId?: () => string | null;
         portalStatus?: () => PortalStatusType;
         checkPortalStatus?: () => Promise<PortalStatusType>;
-        selectedContentType?: () => ContentType | undefined;
     };
 
     return signalStoreFeature(
@@ -309,6 +310,14 @@ export function withContent() {
             // initialization that follows neither reads nor shows it again.
             let shownWarm: { playlistId: string; type: ContentType } | null =
                 null;
+            // DEFAUT-TEL-LISTE-DU-PC-JAMAIS-REPRISE-F3 (24 Dec 2026): the page
+            // open, told by the route (`setOpenScope`). `withSelection` joins
+            // the store after this feature, which never sees its type: read
+            // here it was always undefined, and a retry took the three lists.
+            let openScope: XtreamCachedContentScope | null = null;
+            // The lists a read of several found nowhere: not « ready », or
+            // their page stays empty once they come, nor read at each page.
+            const missingLists = new Set<ContentType>();
             const takeWarmContentRead = (
                 playlistId: string,
                 type: ContentType
@@ -613,7 +622,13 @@ export function withContent() {
             ): boolean => {
                 const types = getTypesForCacheScope(scope);
                 const loadStates = store.contentLoadStateByType();
-                return types.every((type) => loadStates[type] === 'ready');
+                return types.every(
+                    (type) =>
+                        loadStates[type] === 'ready' ||
+                        (types.length > 1 &&
+                            loadStates[type] === 'idle' &&
+                            missingLists.has(type))
+                );
             };
 
             const blockCacheForPendingRestore = (
@@ -733,6 +748,11 @@ export function withContent() {
                     };
 
                     for (const entry of cachedEntries) {
+                        if (types.length > 1 && !entry.content.length) {
+                            missingLists.add(entry.type);
+                            nextLoadStates[entry.type] = 'idle';
+                            continue;
+                        }
                         nextLoadStates[entry.type] = 'ready';
 
                         switch (entry.type) {
@@ -1077,6 +1097,14 @@ export function withContent() {
                     },
                     () => ({ items: content.length })
                 );
+                // Read elsewhere than behind the resting home, its titles are
+                // worked out from here, not in one go at the click.
+                if (type !== 'live') {
+                    workOutRowsAhead(
+                        toStreamType(type),
+                        rows as readonly object[]
+                    );
+                }
                 updateContentTypeLoadState(type, 'ready');
             };
 
@@ -1123,10 +1151,19 @@ export function withContent() {
                 // already running. The workspace session currently syncs from
                 // multiple entry points during bootstrap, and without this guard
                 // Electron can duplicate the same Xtream load work.
+                // DEFAUT-FILMS-VIDE-AU-RETOUR-D-INTERNET-F3 (24 Dec 2026):
+                // opened without the network, the saved lists of the section
+                // on screen said « initialized » for all three; the network
+                // back, Films and Séries stayed empty. Done is every type
+                // 'ready': the others load now, beside those shown.
+                const initialized = store.isContentInitialized();
+                const isReady = (type: ContentType): boolean =>
+                    store.contentLoadStateByType()[type] === 'ready';
                 if (
                     (!ignoreBlockedState && store.contentInitBlockReason()) ||
                     store.isCancellingImport() ||
-                    store.isContentInitialized() ||
+                    (initialized &&
+                        importTypes.filter(isEnabled).every(isReady)) ||
                     store.activeImportSessionId()
                 ) {
                     return;
@@ -1142,14 +1179,13 @@ export function withContent() {
                 const failure = typesLoadedBeforeFailure;
                 typesLoadedBeforeFailure = null;
                 const keptTypes = new Set<ContentType>(
-                    failure?.playlistId === ctx.playlistId
-                        ? importTypes.filter(
-                              (type) =>
-                                  failure.types.has(type) &&
-                                  store.contentLoadStateByType()[type] ===
-                                      'ready'
-                          )
-                        : []
+                    importTypes.filter(
+                        (type) =>
+                            isReady(type) &&
+                            (initialized ||
+                                (failure?.playlistId === ctx.playlistId &&
+                                    failure.types.has(type)))
+                    )
                 );
                 // The page shown while the provider answered is kept the same
                 // way; only its completion mark is still rewritten.
@@ -1176,6 +1212,7 @@ export function withContent() {
                 activeImportAbortController = importController;
                 sessionRemoteWorkTypes.clear();
                 patchState(store, {
+                    isContentInitialized: false,
                     isImporting: false,
                     isCancellingImport: false,
                     importCount: 0,
@@ -1745,10 +1782,7 @@ export function withContent() {
                         while (pending.length) {
                             throwIfImportCancelled(options?.importSessionId);
                             const openPage = openPageFirst
-                                ? pending.indexOf(
-                                      getPortalStore().selectedContentType?.() ??
-                                          pending[0]
-                                  )
+                                ? pending.indexOf(openScope as ContentType)
                                 : 0;
                             const [type] = pending.splice(
                                 Math.max(openPage, 0),
@@ -1878,6 +1912,13 @@ export function withContent() {
                                 : state.contentInitBlockReason,
                     }));
                     return isBlocked;
+                },
+
+                /** The page open, null for one that reads no list. */
+                openScope: (): XtreamCachedContentScope | null => openScope,
+
+                setOpenScope(scope: XtreamCachedContentScope | null): void {
+                    openScope = scope;
                 },
 
                 async hasUsableOfflineCache(
@@ -2109,8 +2150,9 @@ export function withContent() {
                         'unavailable';
                     const blockReason = resolveInitBlockReason(portalStatus);
                     const ctx = getCredentialsFromStore();
-                    const cacheScope =
-                        getPortalStore().selectedContentType?.() ?? null;
+                    const cacheScope = openScope;
+                    missingLists.clear();
+                    if (ctx) dataSource.forgetMissingLists?.(ctx.playlistId);
 
                     if (blockReason) {
                         if (
@@ -2144,6 +2186,34 @@ export function withContent() {
                     }
 
                     await runContentInitialization(true);
+                },
+
+                /**
+                 * Saved lists show, the provider was out of reach, the network
+                 * is back: asked again. It answers: the sections left without
+                 * their lists load. Else nothing moves, where a retry would
+                 * block the account, the lists shown included.
+                 */
+                async recheckPortal(): Promise<void> {
+                    const portal = getPortalStore();
+                    const ctx = getCredentialsFromStore();
+                    if (
+                        !ctx ||
+                        !store.isContentInitialized() ||
+                        portal.portalStatus?.() !== 'unavailable'
+                    ) {
+                        return;
+                    }
+                    await resetHostConnectivityGuard(
+                        dataService,
+                        ctx.credentials.serverUrl
+                    );
+                    if (
+                        (await portal.checkPortalStatus?.()) === 'active' &&
+                        getCredentialsFromStore()?.playlistId === ctx.playlistId
+                    ) {
+                        await runContentInitialization();
+                    }
                 },
 
                 async cancelImport(): Promise<void> {
@@ -2337,6 +2407,7 @@ export function withContent() {
                                 ),
                                 vodStreamsPlaylistId: ctx.playlistId,
                             });
+                            workOutRowsAhead('movie', store.vodStreams());
                         } else {
                             patchState(store, {
                                 serialStreams: keepUnchangedRows(
@@ -2345,6 +2416,7 @@ export function withContent() {
                                 ),
                                 serialStreamsPlaylistId: ctx.playlistId,
                             });
+                            workOutRowsAhead('series', store.serialStreams());
                         }
                     }
                 },
@@ -2372,6 +2444,7 @@ export function withContent() {
                     warmContentPrefetch = null;
                     shownWarm = null;
                     typesLoadedBeforeFailure = null;
+                    missingLists.clear();
                     patchState(store, initialContentState);
                 },
             };
@@ -2379,29 +2452,10 @@ export function withContent() {
             return methods;
         }),
 
-        /**
-         * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the
-         * network back (`online`, as the film sheet does:
-         * detail-failure-watch.ts), a load that failed — or a provider out of
-         * reach — asks again once by itself, wherever the user is: on Films
-         * while only Séries failed, or away from the account. Lived in the
-         * content gate, which saw it only from the section showing the error
-         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1). Never for a verdict of the
-         * provider (expired, inactive, too large) nor a cancelled import.
-         */
+        // The network back, the lists still missing are asked again.
         withHooks((store) => ({
             onInit() {
-                if (typeof window === 'undefined') return;
-                const askAgain = (): void => {
-                    if (!store.isContentBlocked()) return;
-                    const reason = store.contentInitBlockReason() ?? 'error';
-                    if (reason !== 'error' && reason !== 'unavailable') return;
-                    void store.retryContentInitialization();
-                };
-                window.addEventListener('online', askAgain);
-                inject(DestroyRef).onDestroy(() =>
-                    window.removeEventListener('online', askAgain)
-                );
+                if (typeof window !== 'undefined') askCatalogAfterReturn(store);
             },
         }))
     );

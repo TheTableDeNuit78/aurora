@@ -110,6 +110,26 @@ export function generateEpgListings(streamId: number): RawEpgListing[] {
     return listings;
 }
 
+/**
+ * A guide its provider stopped filling six days ago: `get_short_epg` and
+ * `get_simple_data_table` both still answer with its last programme, long
+ * over.
+ */
+export function generateStoppedEpgListings(streamId: number): RawEpgListing[] {
+    const startTimestamp = Math.floor(Date.now() / 1000) - 6 * 24 * 60 * 60;
+    return [
+        buildEpgListing({
+            id: `${streamId}-stopped`,
+            epgId: `channel-${streamId}.mock`,
+            title: 'Last Week Premiere',
+            description: 'Last programme of a guide that has stopped.',
+            startTimestamp,
+            stopTimestamp: startTimestamp + 2 * 60 * 60,
+            channelId: `channel-${streamId}.mock`,
+        }),
+    ];
+}
+
 /** The programme on air in {@link generateClockAlignedEpgListings}, from its even hour, before the margins. */
 const CLOCK_ALIGNED_ON_AIR_MINUTES = 210;
 /** How far that programme starts before its even hour and runs past its length. */

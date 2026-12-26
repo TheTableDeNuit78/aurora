@@ -2,15 +2,24 @@
     <!-- The old Aurora's `PageHeader`: the title alone on the left. -->
     <header class="downloads__header" data-test-id="downloads-header">
         <h1 id="downloads-title" class="downloads__title">
-            {{ 'DOWNLOADS.TITLE' | translate }}
+            {{
+                (!isAvailable() && tab() === 'files'
+                    ? 'DOWNLOADS.TABS.FILES'
+                    : 'DOWNLOADS.TITLE'
+                ) | translate
+            }}
         </h1>
 
-        @if (isAvailable()) {
+        <!-- The downloads' folder: « Mes fichiers » has its own. -->
+        @if (isAvailable() && tab() !== 'files') {
             <div class="downloads__header-actions">
                 <!-- C200 b: the page's own field while the bar's
                      magnifier looks through the whole account; « Sur le
                      disque » has its own title filter. -->
-                @if (!diskTab() && showPageSearch() && listSearch; as list) {
+                @if (
+                    tab() === 'active' && showPageSearch() && listSearch;
+                    as list
+                ) {
                     <app-list-search-field
                         class="downloads__search"
                         [value]="list.query()"
@@ -72,7 +81,7 @@
                 </button>
                 <!-- « Effacer les échoués » (C214 a): what failed, was
                      canceled or left the disk — never a file on the disk. -->
-                @if (!diskTab() && model().hasClearable) {
+                @if (tab() === 'active' && model().hasClearable) {
                     <button
                         type="button"
                         class="downloads__btn"
@@ -87,57 +96,38 @@
         }
     </header>
 
-    @if (isAvailable()) {
-        <!-- C205 b: one « Téléchargements », two tabs; the Library page is
-             « Sur le disque » now (C215 a). -->
+    @if (tabs.buttons().length > 1) {
+        <!-- C205 b: one « Téléchargements » and its tabs; the Library page
+             is « Sur le disque » now (C215 a). -->
         <div
             class="downloads__tabs"
             role="tablist"
             data-test-id="downloads-tabs"
             [attr.aria-label]="'DOWNLOADS.TABS.LABEL' | translate"
         >
-            <button
-                #activeTabButton
-                type="button"
-                role="tab"
-                id="downloads-tab-active"
-                class="downloads__tab"
-                data-test-id="downloads-tab-active"
-                aria-controls="downloads-panel-active"
-                [class.is-selected]="!diskTab()"
-                [attr.aria-selected]="!diskTab()"
-                [attr.tabindex]="diskTab() ? -1 : 0"
-                (click)="chooseTab('active')"
-                (keydown.arrowRight)="chooseTab('disk'); diskTabButton.focus()"
-                (keydown.arrowLeft)="chooseTab('disk'); diskTabButton.focus()"
-            >
-                {{ 'DOWNLOADS.TABS.ACTIVE' | translate }}
-                <span class="downloads__tab-count">{{ activeTabCount() }}</span>
-            </button>
-            <button
-                #diskTabButton
-                type="button"
-                role="tab"
-                id="downloads-tab-disk"
-                class="downloads__tab"
-                data-test-id="downloads-tab-disk"
-                aria-controls="downloads-panel-disk"
-                [class.is-selected]="diskTab()"
-                [attr.aria-selected]="diskTab()"
-                [attr.tabindex]="diskTab() ? 0 : -1"
-                (click)="chooseTab('disk')"
-                (keydown.arrowRight)="
-                    chooseTab('active'); activeTabButton.focus()
-                "
-                (keydown.arrowLeft)="
-                    chooseTab('active'); activeTabButton.focus()
-                "
-            >
-                {{ 'DOWNLOADS.TABS.DISK' | translate }}
-                <span class="downloads__tab-count">{{
-                    model().tabCounts.disk
-                }}</span>
-            </button>
+            @for (button of tabs.buttons(); track button.tab) {
+                <button
+                    type="button"
+                    role="tab"
+                    class="downloads__tab"
+                    [id]="'downloads-tab-' + button.tab"
+                    [attr.data-test-id]="'downloads-tab-' + button.tab"
+                    [attr.aria-controls]="'downloads-panel-' + button.tab"
+                    [class.is-selected]="tab() === button.tab"
+                    [attr.aria-selected]="tab() === button.tab"
+                    [attr.tabindex]="tab() === button.tab ? 0 : -1"
+                    (click)="chooseTab(button.tab)"
+                    (keydown.arrowRight)="tabs.move($event, 1)"
+                    (keydown.arrowLeft)="tabs.move($event, -1)"
+                >
+                    {{ button.labelKey | translate }}
+                    @if (button.count !== null) {
+                        <span class="downloads__tab-count">{{
+                            button.count
+                        }}</span>
+                    }
+                </button>
+            }
         </div>
     }
 
@@ -150,7 +140,9 @@
         />
     }
 
-    @if (diskTab() && isAvailable()) {
+    @if (tab() === 'files') {
+        <app-pc-library-tab />
+    } @else if (tab() === 'disk' && isAvailable()) {
         <app-download-disk-tab
             [entities]="model().disk"
             [loaded]="libraryLoaded()"

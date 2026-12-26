@@ -29,6 +29,7 @@
                     trackBy: trackBy;
                     templateCacheSize: 0
                 "
+                [attr.data-live-channel]="item.xtream_id"
                 [name]="item.title || item.name || ''"
                 [logo]="item.stream_icon ?? item.poster_url"
                 [selected]="
@@ -51,7 +52,9 @@
                 [catchupDays]="catchupDays(item)"
                 [showFavoriteButton]="true"
                 [showProgramInfoButton]="true"
-                [showDetailsContextMenu]="supportsEpgMapping"
+                [showDetailsContextMenu]="
+                    supportsEpgMapping || channelHiding.canHide(item)
+                "
                 [isFavorite]="isFavoriteShown(item)"
                 [version]="versionOf(item)"
                 (versionClicked)="versionMenu.open(item, $event)"
@@ -68,8 +71,10 @@
         />
 
         <app-channel-context-menu
-            [showMapEpg]="true"
+            [showMapEpg]="supportsEpgMapping"
+            [showHide]="channelHiding.canHide(contextMenuChannel())"
             (mapEpg)="openEpgMapping()"
+            (hideChannel)="channelHiding.hide(contextMenuChannel())"
         />
     } @else {
         <div class="empty-search-state">

@@ -12,6 +12,8 @@ export interface GridListItem {
     stream_id?: number | string;
     category_id?: number | string;
     poster_url?: string;
+    /** No poster TMDB gives its name alone: it may be another film's. */
+    ownPosterOnly?: boolean;
     cover?: string;
     stream_icon?: string;
     title?: string;
@@ -22,6 +24,8 @@ export interface GridListItem {
     progress?: number;
     watchState?: PortalWatchState;
     seriesBadge?: PortalSeriesBadge | null;
+    /** « 4K dispo », with the quality tags: his provider has better than his file. */
+    offeredQuality?: string | null;
     tv_archive?: number | string | null;
     tv_archive_duration?: number | string | null;
     [key: string]: unknown;

@@ -3,6 +3,7 @@ import {
     addXtreamPortal,
     closeElectronApp,
     expect,
+    fillLiveSidebarListSearch,
     launchElectronApp,
     resetMockServers,
     test,
@@ -209,6 +210,76 @@ test.describe('Aurora: a channel sent twice under one name (idea 3)', () => {
             await page.screenshot({
                 path: testInfo.outputPath('direct-version-choisie.png'),
             });
+
+            // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at
+            // 22:49): over every channel, « 4k » finds that 4K; the HD chosen
+            // on the line found plays, and the line says it.
+            await page
+                .locator(
+                    'app-workspace-context-panel .category-item[aria-current="true"]:visible'
+                )
+                .click();
+            await expect(rows).toHaveCount(4);
+            await fillLiveSidebarListSearch(page, '4k');
+            await expect(rows).toHaveCount(1);
+            await expect(rowVersion).toHaveText('4K');
+            await rowVersion.click();
+            await versionOptions.filter({ hasText: 'HD' }).click();
+            await expect
+                .poll(() => streams, { timeout: 60_000 })
+                .toContainEqual({ id: '10003', status: 200 });
+            await expectLiveFormatPlaying(page, 'html5');
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-recherche-version.png'),
+            });
+            await expect(rowVersion).toHaveText('HD');
+            await expect(rows).toHaveCount(1);
+            await fillLiveSidebarListSearch(page, '');
+
+            // DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): over
+            // every channel, « m6 » typed on the left; the full screen's
+            // list, with its own word, plays a channel « m6 » does not find.
+            // Its category opened under « m6 », empty: the list stays.
+            const chosenCategory = page.locator(
+                'app-workspace-context-panel .category-item[aria-current="true"]:visible'
+            );
+            await chosenCategory.click();
+            await expect(chosenCategory).toHaveCount(0);
+            await fillLiveSidebarListSearch(page, 'm6');
+            await expect(rows).toHaveCount(1);
+            const inFullscreen = () =>
+                page.evaluate(() => document.fullscreenElement !== null);
+            await page.locator('app-web-player-view').hover();
+            await page
+                .getByRole('button', { name: 'Enter fullscreen' })
+                .click();
+            await expect.poll(inFullscreen).toBe(true);
+            // The document has its full screen a frame before it says so; the app
+            // hears C from then on, its list, still shut, on the page.
+            const picturePanel = page.getByTestId('fullscreen-channel-panel');
+            await expect(picturePanel).toBeAttached();
+            await page.keyboard.press('c');
+            await page
+                .getByTestId('fullscreen-channel-panel-search')
+                .fill('tf1');
+            const pictureRows = picturePanel.getByTestId('channel-item');
+            await expect(pictureRows).toHaveCount(1);
+            await pictureRows.click();
+            await expect
+                .poll(() => streams, { timeout: 60_000 })
+                .toContainEqual({ id: '10001', status: 200 });
+            await expectLiveFormatPlaying(page, 'html5');
+            await page.evaluate(() => document.exitFullscreen());
+            await expect.poll(inFullscreen).toBe(false);
+            await expect(pictureRows).toHaveCount(0);
+            await page.mouse.move(0, 0);
+            await page.screenshot({
+                path: testInfo.outputPath('direct-plein-ecran-mot-garde.png'),
+            });
+            await expect(rows).toHaveCount(1);
+            await expect(rows).toContainText('M6');
+            await fillLiveSidebarListSearch(page, '');
 
             // Defect (n), seen by the fifth window on 23 Nov 2026 at 05:07:
             // the guide's « All channels » listed each twin, where Direct

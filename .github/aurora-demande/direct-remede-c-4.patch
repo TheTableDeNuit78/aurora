@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 90176a78d..5ac58fee7 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -88,7 +88,7 @@ function drawsTheSame(
+         held !== undefined &&
+         held.program.title === next.program.title &&
+         held.program.startTimestamp === next.program.startTimestamp &&
+-        held.program.stopTimestamp === next.program.stopTimestamp &&
++        held.program.stopTimestamp !== -1 &&
+         // No bar yet is not a bar at its start.
+         Math.abs((held.progress ?? -1) - (next.progress ?? -1)) < BAR_STEP
+     );

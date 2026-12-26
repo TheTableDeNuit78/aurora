@@ -4,6 +4,7 @@ export const EPISODE_DOWNLOAD_ACTIONS = {
     Pending: 'pending',
     Play: 'play',
     Resume: 'resume',
+    Retry: 'retry',
 } as const;
 
 type EpisodeDownloadAction =
@@ -49,5 +50,13 @@ export const EPISODE_DOWNLOAD_STATES: Record<
         ariaKey: 'DOWNLOADS.ARIA.RESUME',
         disabled: false,
         icon: 'play_arrow',
+    },
+    // It failed: a press goes on from where it stopped. The film's arrow
+    // too, never the round one, which plays an episode from its beginning.
+    retry: {
+        action: EPISODE_DOWNLOAD_ACTIONS.Retry,
+        ariaKey: 'DOWNLOADS.ARIA.RETRY',
+        disabled: false,
+        icon: 'download',
     },
 };

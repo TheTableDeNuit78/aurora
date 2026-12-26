@@ -13,6 +13,7 @@ import {
     XtreamApiService,
     XtreamCredentials,
 } from '../../services/xtream-api.service';
+import { rememberXtreamLiveFormats } from '../../services/xtream-live-formats';
 import { PortalStatusType } from '../../xtream-state';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
@@ -217,6 +218,12 @@ export function withPortal() {
                                   .map((format) => format.trim())
                                   .filter(Boolean)
                             : undefined;
+                        // Favoris plays without opening the account.
+                        rememberXtreamLiveFormats(
+                            playlist.id,
+                            credentials.serverUrl,
+                            allowedOutputFormats
+                        );
                         // The answer belongs to the panel whose credentials
                         // were sent: its timezone is offered to THAT row
                         // regardless, while the store is patched only if the

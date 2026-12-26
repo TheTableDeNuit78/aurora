@@ -73,6 +73,13 @@ export const MISSING_SEGMENT_PATIENCE_MS = 10_000;
  * hls.js does. */
 const COME_BACK_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 425, 429]);
 
+/**
+ * DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE: loaded again after a silence, a
+ * channel came back once a piece reaches the buffer this long after. A piece,
+ * then silence again, is not a channel that came back.
+ */
+export const SILENT_CAME_BACK_MS = 10_000;
+
 const RETRY_STEP_MS = 1_000;
 const RETRY_MAX_MS = 8_000;
 const BUSY_STEP_MS = 3_000;
@@ -107,7 +114,8 @@ export interface HlsFatalRecoveryInput {
     readonly isLive: boolean;
     /** A segment reached the buffer since this source was loaded. */
     readonly played: boolean;
-    /** Reloads since the last segment that reached the buffer. */
+    /** Reloads since the last segment that reached the buffer; after a
+     * silence, since the one of {@link SILENT_CAME_BACK_MS}. */
     readonly networkAttempts: number;
     /** Media recoveries within the last {@link MEDIA_RECOVERY_WINDOW_MS}, and
      * older ones the picture has not played again since. */
@@ -231,6 +239,8 @@ export interface HlsFatalRecoveryOptions {
 export class HlsFatalRecovery {
     private played = false;
     private networkAttempts = 0;
+    /** The last silence, then its reload; null once the channel came back. */
+    private silentAt: number | null = null;
     private mediaRecoveries: number[] = [];
     private timer: unknown = null;
     /** The media failed too while a reload waits: see {@link reload}. */
@@ -242,6 +252,12 @@ export class HlsFatalRecovery {
 
     private readonly onFragBuffered = (): void => {
         this.played = true;
+        if (
+            this.silentAt !== null &&
+            this.now() - this.silentAt < SILENT_CAME_BACK_MS
+        )
+            return;
+        this.silentAt = null;
         this.networkAttempts = 0;
     };
 
@@ -251,6 +267,17 @@ export class HlsFatalRecovery {
     ) {
         this.place = new PlaceBeforeRestart(options.askPlace);
         hls.on(Hls.Events.FRAG_BUFFERED, this.onFragBuffered);
+    }
+
+    /** A reload is already on its way, or its place is taken. */
+    get inCharge(): boolean {
+        return this.timer !== null || this.place.inCharge;
+    }
+
+    /** {@link handle}, for a channel that receives nothing any more. */
+    handleSilence(data: ErrorData, fail: () => void): boolean {
+        this.silentAt = this.now();
+        return this.handle(data, fail);
     }
 
     /** True when the error is taken in charge: no failure to show. */
@@ -272,9 +299,8 @@ export class HlsFatalRecovery {
         if (data.fatal !== true) {
             return false;
         }
-        if (this.timer !== null || this.place.inCharge) {
-            // A reload is already on its way, or its place is taken; hls.js
-            // stopped after its fatal.
+        if (this.inCharge) {
+            // hls.js stopped after its fatal.
             if (isRecoverableMediaError(data)) {
                 this.mediaFailedWhileWaiting = true;
             }
@@ -326,6 +352,26 @@ export class HlsFatalRecovery {
                 this.options.onReconnecting?.();
                 return true;
         }
+    }
+
+    /**
+     * Its pause lasts (`LongPause`): a channel stops loading, what it holds
+     * kept, and gives its place up until « Lecture ». `data`: the cut it
+     * becomes if its account does not answer then.
+     */
+    rest(
+        data: Parameters<HlsFatalRecovery['handle']>[0],
+        fail: () => void
+    ): void {
+        const { isLive, pausedCut } = this.options;
+        if (this.disposed || !isLive()) return;
+        if (this.inCharge) return;
+        const rests = pausedCut?.rests(this.place, {
+            restart: () => this.reload(),
+            tryLater: () => this.handle(data, fail),
+            fail,
+        });
+        if (rests) this.hls.stopLoad();
     }
 
     dispose(): void {
@@ -383,6 +429,7 @@ export class HlsFatalRecovery {
         const mediaFailed = this.mediaFailedWhileWaiting;
         this.mediaFailedWhileWaiting = false;
         if (this.options.isLive()) {
+            if (this.silentAt !== null) this.silentAt = this.now();
             // From the source again: a fresh playlist (and token) at the live
             // edge, where the stopped one would be refused again.
             this.hls.loadSource(this.options.url);

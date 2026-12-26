@@ -4,11 +4,16 @@ import { XtreamApiService } from '@iptvnator/portal/xtream/data-access';
 import { DownloadsService } from '@iptvnator/services';
 import {
     DownloadsJustEndedService,
+    OTHERS_SEEN_KEY,
     PlayingAnywhereService,
     PlayingStreamsService,
+    SeenThisEveningService,
 } from '@iptvnator/ui/playback';
 import { DOUBT_ASKED_AGAIN_MS } from './account-others.service';
-import { OTHERS_SEEN_KEY, OthersSeenService } from './others-seen.service';
+import {
+    OTHERS_SEEN_DOUBTS_KEY,
+    OthersSeenService,
+} from './others-seen.service';
 import { PlaceAfterCutService } from './place-after-cut.service';
 
 const FILM = 'http://x.example:8080/movie/u/p%40ss/9.mkv';
@@ -32,6 +37,7 @@ describe('PlaceAfterCutService', () => {
 
     beforeEach(() => {
         localStorage.removeItem(OTHERS_SEEN_KEY);
+        localStorage.removeItem(OTHERS_SEEN_DOUBTS_KEY);
         downloads.set([]);
         getAccountInfo.mockReset();
         stopped = [];
@@ -122,49 +128,85 @@ describe('PlaceAfterCutService', () => {
         const FULL = { active_cons: '1', max_connections: '1' };
         const seen = () =>
             TestBed.inject(OthersSeenService).lately({ username: 'u' });
+        /** What his other devices are told. */
+        const said = () => TestBed.inject(SeenThisEveningService).seenHere();
         const later = (ms: number) => jest.setSystemTime(Date.now() + ms);
 
         it('notes somebody, nobody on a free one', async () => {
+            jest.useFakeTimers();
             await ask(FREE);
             expect(seen()).toBe(false);
             await ask(FULL);
             expect(seen()).toBe(true);
+            // A doubt yet: his other devices are not told, nor once Aurora is
+            // closed and opened again — this one still asks then.
+            expect(said()).toEqual([]);
+            const reopened = () =>
+                TestBed.runInInjectionContext(() => new OthersSeenService());
+            const [free, cutAgain, taken] = [
+                reopened(),
+                reopened(),
+                reopened(),
+            ];
+            const account = {
+                serverUrl: 'http://x.example:8080',
+                username: 'u',
+                password: 'p@ss',
+            };
+            later(60 * 60_000);
+            expect(free.lately(account)).toBe(true);
+            // Never sure by itself: the next answer tells.
+            expect(free.inDoubt(account)).toBe(true);
+            free.nobody(account);
+            expect(free.lately(account)).toBe(false);
+            // A film cut since: a doubt of its own.
+            expect(cutAgain.note(account, true)).toBe(Date.now());
+            expect(said()).toEqual([]);
+            // Still counted that long after the cut: somebody.
+            expect(taken.note(account)).toBeNull();
+            expect(taken.inDoubt(account)).toBe(false);
+            expect(said()).toEqual([{ username: 'u', at: Date.now() }]);
         });
 
         // His internet went: the provider counts his own dead connection for
         // five minutes, then nobody.
-        it('takes it back when the account counts nobody within six minutes, never after', async () => {
+        it('takes it back at the first answer that counts nobody, however late', async () => {
             jest.useFakeTimers();
             const before = { u: Date.now() - 60_000 };
             localStorage.setItem(OTHERS_SEEN_KEY, JSON.stringify(before));
-            const kept = () =>
-                JSON.parse(localStorage.getItem(OTHERS_SEEN_KEY) ?? '{}');
+            const kept = (key = OTHERS_SEEN_KEY) =>
+                JSON.parse(localStorage.getItem(key) ?? '{}');
+            const doubts = () => kept(OTHERS_SEEN_DOUBTS_KEY);
+            const since = Date.now();
             await ask(FULL);
             later(4 * 60_000);
             await ask(FULL);
-            expect(kept()).toEqual({ u: Date.now() });
+            expect(doubts()).toEqual({ u: { since, at: Date.now() } });
             later(70_000);
             await ask({ max_connections: '1' });
-            expect(kept()).not.toEqual(before);
+            expect(doubts()).not.toEqual({});
             await ask(FREE);
+            expect(doubts()).toEqual({});
             // Whoever was there before the cut stays known, and no later.
             expect(kept()).toEqual(before);
             expect(seen()).toBe(true);
 
-            // Counted longer than a dead connection is: somebody.
+            // His PC slept through the read asked five minutes later.
             await ask(FULL);
-            const at = Date.now();
-            later(6 * 60_000);
+            later(60 * 60_000);
+            expect(doubts()).not.toEqual({});
             await ask(FREE);
-            expect(kept()).toEqual({ u: at });
+            expect(doubts()).toEqual({});
+            expect(kept()).toEqual(before);
         });
 
         const TWO = { active_cons: '2', max_connections: '2' };
+        const UNSAID = { max_connections: '1' };
         const nothing = () => undefined;
         it.each<[string, object, boolean, () => unknown]>([
             ['nobody', FREE, false, nothing],
             ['somebody', FULL, true, nothing],
-            ['nobody said to be', { max_connections: '1' }, true, nothing],
+            ['nobody said to be', UNSAID, true, nothing],
             // « Réessayer » asks nothing: the place counted is his film's.
             ['his film', FULL, false, () => (held = [FILM])],
             ['his film and somebody', TWO, true, () => (held = [FILM])],
@@ -217,8 +259,13 @@ describe('PlaceAfterCutService', () => {
                     DOUBT_ASKED_AGAIN_MS - 60_001
                 );
                 expect(getAccountInfo).not.toHaveBeenCalled();
+                expect(said()).toEqual([]);
                 await jest.advanceTimersByTimeAsync(1);
                 expect(seen()).toBe(there);
+                // Sure now: said at once. Nothing counted, a doubt still.
+                const sure = there && answer !== UNSAID;
+                const at = Date.now();
+                expect(said()).toEqual(sure ? [{ username: 'u', at }] : []);
                 await jest.advanceTimersByTimeAsync(60 * 60_000);
                 expect(getAccountInfo).toHaveBeenCalledTimes(1);
                 expect(seen()).toBe(there);

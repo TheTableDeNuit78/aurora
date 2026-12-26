@@ -1,0 +1,319 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+index d27d86842..1bd9975b6 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts
+@@ -501,7 +501,7 @@ export class LiveStreamLayoutComponent
+      */
+     private startAsked: LiveStartAsked | null = null;
+     /** The programme on air under each tile on screen (C88 A). */
+-    readonly liveTileEpg = injectLiveTileEpg(() => this.liveRootItems());
++    readonly liveTileEpg = injectLiveTileEpg();
+     /** The tiles, or one row per channel (`direct.md` § 6 point 5). */
+     readonly liveView = createLiveTilesView();
+     /** What the player saw of the channels he started here (C179, C236 a). */
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
+index 83279f879..a4a8023bb 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts
+@@ -55,9 +55,7 @@ const tile = (id: number | string, epg = 'tf1.fr') => ({
+ 
+ @Component({ selector: 'app-tiles-host', template: '' })
+ class TilesHostComponent {
+-    /** What the grid is about to draw. */
+-    readonly list = signal<readonly Record<string, unknown>[]>([]);
+-    readonly epg: LiveTileEpg = injectLiveTileEpg(this.list);
++    readonly epg: LiveTileEpg = injectLiveTileEpg();
+ }
+ 
+ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88 A)', () => {
+@@ -222,73 +220,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
+         ).toEqual([101]);
+     });
+ 
+-    // The lock of the cause (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1): told
+-    // once the grid was laid out, what this PC knew had every tile drawn and
+-    // laid out twice before Direct's first picture.
+-    it('puts what this PC knows under its tiles before the grid has drawn them, and changes nothing once it has', () => {
+-        cache.set(103, [JOURNAL]);
+-        cache.set(104, [JOURNAL]);
+-        cache.set(105, [JOURNAL]);
+-        old.set(101, [JOURNAL, FILM]);
+-        const { fixture, epg } = create();
+-        const page = [tile(101), tile(102), tile(103), tile('pas-un-id')];
+-        fixture.componentInstance.list.set([...page, tile(104), tile(105)]);
+-        TestBed.tick();
+-        const drawn = epg.programs();
+-        expect(titles(epg)).toEqual({
+-            '101': 'Le Journal',
+-            '103': 'Le Journal',
+-            '104': 'Le Journal',
+-            '105': 'Le Journal',
+-        });
+-        expect(queue.enterAccount).toHaveBeenCalledWith('compte-1');
+-        expect(queue.enqueue).not.toHaveBeenCalled();
+-
+-        // Behind an old answer, this PC's guide is read all the same.
+-        epg.onPassing([tile(101), tile(103)]);
+-        expect(
+-            queue.showFromThisPc.mock.lastCall?.[0].map(
+-                (entry: { streamId: number }) => entry.streamId
+-            )
+-        ).toEqual([101]);
+-
+-        // And its provider is asked, once.
+-        epg.onVisible(page);
+-        epg.onVisible(page);
+-        expect(epg.programs()).toBe(drawn);
+-        expect(
+-            queue.enqueue.mock.calls.map(([entries]) =>
+-                entries.map((entry: { streamId: number }) => entry.streamId)
+-            )
+-        ).toEqual([[101, 102], [102]]);
+-
+-        // The minute: 104, not on screen, waits for its tile to come; 105,
+-        // which a scroll is passing over, stays, and its bar moves.
+-        epg.onPassing([tile(105)]);
+-        now = BASE + 30 * 60_000;
+-        collect?.();
+-        expect(titles(epg)).toEqual({
+-            '101': 'Le Journal',
+-            '103': 'Le Journal',
+-            '105': 'Le Journal',
+-        });
+-        expect(epg.programs()?.get('105')?.progress).toBeCloseTo(75);
+-        epg.onPassing([tile(104)]);
+-        expect(titles(epg)['104']).toBe('Le Journal');
+-
+-        // 20:41, a scroll there and back (the grid tells nothing of it): the
+-        // list made again puts the old answer's next one under 101, and the
+-        // minute asks its provider all the same.
+-        epg.onPassing(page);
+-        now = BASE + 41 * 60_000;
+-        fixture.componentInstance.list.set([...page]);
+-        TestBed.tick();
+-        expect(titles(epg)['101']).toBe('Le Film');
+-        expect(
+-            collect?.()?.staleEntries.map((entry) => entry.streamId)
+-        ).toContain(101);
+-    });
+-
+     // Idea 44: of a channel's versions, the one shown may have no guide.
+     it('asks for the guide of the version that has one, under the tile’s own number', () => {
+         liveLines.set(
+@@ -333,7 +264,7 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
+         ]);
+     });
+ 
+-    it('puts the answer on its tile, never walks a tile back to a finished programme, and draws nothing again for one it shows', () => {
++    it('puts the answer on its tile, and never walks a tile back to a finished programme', () => {
+         const { epg } = create();
+         epg.onVisible([tile(102)]);
+         results.next({ streamId: 102, items: [FILM] });
+@@ -344,29 +275,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
+         results.next({ streamId: 102, items: [item('Avant', -60, -30)] });
+         results.next({ streamId: 103, items: [item('Avant', -60, -30)] });
+         expect(titles(epg)).toEqual({ '102': 'Le Film' });
+-
+-        // The lock of the cause (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1):
+-        // the old answers said again, then their provider's, each had the
+-        // whole grid checked again for the same picture.
+-        results.next({ streamId: 101, items: [JOURNAL] });
+-        const drawn = epg.programs();
+-        now += 5_000;
+-        results.next({ streamId: 101, items: [{ ...JOURNAL }] });
+-        results.next({ streamId: 102, items: [{ ...FILM }] });
+-        expect(epg.programs()).toBe(drawn);
+-
+-        // Its end or its start moved, its name changed, its bar begun: told.
+-        const film = () => epg.programs()?.get('102');
+-        results.next({ streamId: 102, items: [item('Le Film', 40, 120)] });
+-        expect(film()?.program.stopTimestamp).toBe(BASE / 1000 + 120 * 60);
+-        results.next({ streamId: 102, items: [item('Le Film', 45, 120)] });
+-        expect(film()?.program.startTimestamp).toBe(BASE / 1000 + 45 * 60);
+-        const renamed = item('Le Film (VF)', 45, 120);
+-        results.next({ streamId: 102, items: [renamed] });
+-        expect(film()?.program.title).toBe('Le Film (VF)');
+-        now = BASE + 45 * 60_000 + 4_500;
+-        results.next({ streamId: 102, items: [renamed] });
+-        expect(film()?.progress).toBeCloseTo(0.1);
+     });
+ 
+     it('moves the bar every minute, swaps a finished programme from the cache, asks again once, and names it no more after five minutes', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 90176a78d..5dbfa8207 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -74,26 +74,6 @@ export interface LiveTileEpg {
+     readonly onAboutToOpen: (item: Record<string, unknown>) => void;
+ }
+ 
+-/** The page's first tiles, as many as a list's first page. */
+-const DRAWN_AHEAD = 50;
+-/** In hundredths of a tile's bar, about a pixel. */
+-const BAR_STEP = 0.5;
+-
+-/** The same title over the same bar: nothing of the tile would change. */
+-function drawsTheSame(
+-    held: GridTileProgram | undefined,
+-    next: GridTileProgram
+-): boolean {
+-    return (
+-        held !== undefined &&
+-        held.program.title === next.program.title &&
+-        held.program.startTimestamp === next.program.startTimestamp &&
+-        held.program.stopTimestamp === next.program.stopTimestamp &&
+-        // No bar yet is not a bar at its start.
+-        Math.abs((held.progress ?? -1) - (next.progress ?? -1)) < BAR_STEP
+-    );
+-}
+-
+ /** The tiles the queue can ask for: a provider stream id, a positive integer. */
+ function tileChannels(
+     items: readonly Record<string, unknown>[],
+@@ -126,15 +106,8 @@ function tileChannels(
+  * picks (a programme on air or the next; never walking a tile back to a
+  * finished one, #767), in the provider's clock with the display offset. The
+  * guide turned off in the settings asks for nothing.
+- *
+- * `list`: what the grid is about to draw. What this PC knows of its first
+- * tiles is under them before they are drawn: told by `onVisible` alone, once
+- * the grid is laid out, it had every tile drawn and laid out a second time
+- * before Direct's first picture (5-DIRECT-OUVRIR-REMONTE-DEPUIS-LE-24-F1).
+  */
+-export function injectLiveTileEpg(
+-    list: () => readonly Record<string, unknown>[] = () => []
+-): LiveTileEpg {
++export function injectLiveTileEpg(): LiveTileEpg {
+     const store = inject(XtreamStore);
+     const queue = inject(EpgQueueService);
+     const coordinator = inject(EpgRefreshCoordinator);
+@@ -154,8 +127,6 @@ export function injectLiveTileEpg(
+     let visible: TileChannel[] = [];
+     /** Those on screen now, a scroll under way or not. */
+     let onScreen: TileChannel[] = [];
+-    /** Shown before the grid was drawn, not known to be on screen yet. */
+-    const drawnAhead = new Set<number>();
+ 
+     const clockMs = (): number =>
+         epgProviderClockMs(
+@@ -169,22 +140,16 @@ export function injectLiveTileEpg(
+             store.liveLines().guideLenderOf(item as unknown as LiveLineRow)
+         );
+ 
+-    /**
+-     * The whole grid is checked again for each new map: none is made for what
+-     * its tiles show already. The queue says an old answer again while its
+-     * provider is asked, and the provider then says the same.
+-     */
+     const set = (changes: Map<string, GridTileProgram | null>): void => {
+-        const current = untracked(shown);
+-        let next: Map<string, GridTileProgram> | null = null;
+-        for (const [key, value] of changes) {
+-            const held = current.get(key);
+-            if (value ? drawsTheSame(held, value) : !held) continue;
+-            next ??= new Map(current);
+-            if (value) next.set(key, value);
+-            else next.delete(key);
+-        }
+-        if (next) shown.set(next);
++        if (changes.size === 0) return;
++        shown.update((current) => {
++            const next = new Map(current);
++            for (const [key, value] of changes) {
++                if (value) next.set(key, value);
++                else next.delete(key);
++            }
++            return next;
++        });
+     };
+     const entryFor = (program: EpgProgram): GridTileProgram => ({
+         program,
+@@ -225,8 +190,7 @@ export function injectLiveTileEpg(
+         onScreen: () => onScreen,
+         entryOf: (channel, playlistId) =>
+             epgQueueEntryFor(channel, playlistId, channel.lender),
+-        // This PC's guide is read behind an old answer, drawn ahead or not.
+-        lacks: (streamId) => drawnAhead.has(streamId) || lacks(streamId),
++        lacks,
+         show,
+         failed: (error) => logger.warn('Guide of this PC not read', error),
+         gapMs: TILE_PASSING_GAP_MS,
+@@ -264,8 +228,7 @@ export function injectLiveTileEpg(
+         for (const channel of channels) {
+             const streamId = channel.xtream_id;
+             let items = queue.getCached(streamId);
+-            const ahead = drawnAhead.delete(streamId);
+-            if (items === null && (ahead || lacks(streamId))) {
++            if (items === null && lacks(streamId)) {
+                 uncached.push(channel);
+                 // Direct opened again after a film: what was heard last and is
+                 // still on shows in the first picture, and is asked again
+@@ -278,23 +241,6 @@ export function injectLiveTileEpg(
+         request(uncached, channels);
+     };
+ 
+-    /** Nothing is asked for here: `load` does, for the tiles on screen. */
+-    const drawAhead = (items: readonly Record<string, unknown>[]): void => {
+-        const account = playlist();
+-        if (items.length === 0 || !isOn() || !account) return;
+-        queue.enterAccount(account.id);
+-        const known = new Map<number, EpgItem[]>();
+-        for (const item of items.slice(0, DRAWN_AHEAD)) {
+-            const streamId = Number(item['xtream_id']);
+-            if (!lacks(streamId)) continue;
+-            const heard = queue.getCached(streamId) ?? queue.recall(streamId);
+-            if (!heard) continue;
+-            known.set(streamId, heard);
+-            drawnAhead.add(streamId);
+-        }
+-        show(known);
+-    };
+-
+     const onResult = ({
+         streamId,
+         items,
+@@ -309,21 +255,8 @@ export function injectLiveTileEpg(
+ 
+     /** On screen or not (the list's method of the same name). */
+     const dropProgramsLongOver = (now: number): void => {
+-        const over = new Map<string, GridTileProgram | null>();
+-        const current = untracked(shown);
+-        // At rest, a tile is filled again below and its provider asked: only
+-        // those a scroll brought are passing, back where it began or not.
+-        const passing = new Set(onScreen.map(({ xtream_id }) => xtream_id));
+-        for (const { xtream_id } of visible) passing.delete(xtream_id);
+-        // Drawn ahead and not on screen, its bar would stand still: it fills
+-        // again, as the others, when its tile comes. Under a scroll, it moves.
+-        for (const streamId of drawnAhead) {
+-            const held = current.get(String(streamId));
+-            const kept = passing.has(streamId) && held;
+-            over.set(String(streamId), kept ? entryFor(kept.program) : null);
+-            if (!kept) drawnAhead.delete(streamId);
+-        }
+-        for (const [key, { program }] of current) {
++        const over = new Map<string, null>();
++        for (const [key, { program }] of untracked(shown)) {
+             if (isEpgProgramLongOver(program, now)) over.set(key, null);
+         }
+         set(over);
+@@ -397,7 +330,6 @@ export function injectLiveTileEpg(
+     // tiles on screen are picked again; another account, other ids.
+     const repick = () => {
+         shown.set(new Map());
+-        drawnAhead.clear();
+         load(visible);
+     };
+     const sources = inject(EpgSourceSettingsService);
+@@ -421,12 +353,6 @@ export function injectLiveTileEpg(
+         applied = key;
+         untracked(repick);
+     });
+-    // After the one above, which empties the tiles of another account. An
+-    // effect of the page runs before the grid under it is drawn.
+-    effect(() => {
+-        const items = list();
+-        untracked(() => drawAhead(items));
+-    });
+ 
+     return {
+         programs: () => (enabled() ? shown() : null),

@@ -15,7 +15,7 @@ import type { DownloadsDatabase } from './download-task';
 
 const UNDER_WAY = ['queued', 'downloading'] as const;
 /** Under the icon the bar is some 24 px wide: less than this is not seen. */
-const LEAST_SEEN = 0.08;
+export const LEAST_SEEN = 0.08;
 
 export interface IconDownload {
     readonly id: number;
@@ -24,7 +24,7 @@ export interface IconDownload {
     readonly totalBytes: number | null;
 }
 
-/** As `BrowserWindow.setProgressBar` takes it. */
+/** How far they really are, and as `BrowserWindow.setProgressBar` says it. */
 export interface IconProgress {
     readonly value: number;
     readonly mode: 'normal' | 'indeterminate' | 'paused' | 'error';
@@ -110,16 +110,16 @@ export class DownloadBatch {
         const value =
             shares.reduce<number>((sum, share) => sum + (share ?? 0), done) /
             (done + left.length);
-        const seen = Math.max(LEAST_SEEN, Math.round(value * 100) / 100);
+        const rounded = Math.round(value * 100) / 100;
 
         if (!left.some(isUnderWay)) {
             return this.failed.length > 0
                 ? { value: 1, mode: 'error' }
-                : { value: seen, mode: 'paused' };
+                : { value: rounded, mode: 'paused' };
         }
         // Nothing says how far it is: the icon says only that it works.
         return done === 0 && shares.every((share) => share === null)
             ? { value: 1, mode: 'indeterminate' }
-            : { value: seen, mode: 'normal' };
+            : { value: rounded, mode: 'normal' };
     }
 }

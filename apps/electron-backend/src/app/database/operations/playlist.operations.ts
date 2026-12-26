@@ -29,6 +29,11 @@ import type {
 import { setConditionalCatalogState } from './xtream-catalog-state';
 import { deleteExplicitCategoryVisibility } from './category-visibility';
 import {
+    moveDownloadAddresses,
+    readDownloadAccount,
+} from './download-account-address';
+import { keepDownloadPlaces } from './download-place.operations';
+import {
     noteHeardFrenchWrite,
     noteLanguageExceptionsWrite,
 } from '../content-language-filter';
@@ -169,6 +174,7 @@ export async function upsertAppPlaylist(
     }
 
     const write = async () => {
+        const before = await readDownloadAccount(db, row.id, row);
         await db
             .insert(schema.playlists)
             .values(row)
@@ -176,6 +182,7 @@ export async function upsertAppPlaylist(
                 target: schema.playlists.id,
                 set: playlistConflictUpdate(row, playlist),
             });
+        await moveDownloadAddresses(db, row.id, before, row);
     };
     if (capturePhase) {
         await capturePhase.captureAsync(
@@ -481,6 +488,7 @@ export async function updatePlaylist(
         columns.serverUrl === undefined
             ? sql`${schema.playlists.payload}`
             : serverTimezoneInvalidation(columns.serverUrl);
+    const before = await readDownloadAccount(db, playlistId, columns);
     await db
         .update(schema.playlists)
         .set({
@@ -494,6 +502,7 @@ export async function updatePlaylist(
                   : { payload }),
         })
         .where(eq(schema.playlists.id, playlistId));
+    await moveDownloadAddresses(db, playlistId, before, columns);
 
     return { success: true };
 }
@@ -639,13 +648,15 @@ async function deleteCollectedPlaylistRows(
             continue;
         }
         await checkpointOperation(control);
-        const changes = await db.transaction(
-            (tx) =>
-                tx
-                    .delete(stage.table)
-                    .where(eq(stage.table.playlistId, playlistId))
-                    .run().changes
-        );
+        const changes = await db.transaction((tx) => {
+            if (stage.table === schema.playbackPositions) {
+                keepDownloadPlaces(db, playlistId);
+            }
+            return tx
+                .delete(stage.table)
+                .where(eq(stage.table.playlistId, playlistId))
+                .run().changes;
+        });
         // The content cascade has already taken the history of the titles
         // deleted above, and rows added since the count go too: a finished
         // stage reports its whole share, never past 100 % nor stuck below.
@@ -781,6 +792,11 @@ export async function setAppState(
     return { success: true };
 }
 
+/**
+ * Removes every account and what hangs on it. The downloads stay, as when a
+ * single account is removed: their files are still on the disk, and their
+ * rows are the only way back to them.
+ */
 export async function deleteAllPlaylists(
     db: AppDatabase,
     control?: OperationControl
@@ -799,10 +815,6 @@ export async function deleteAllPlaylists(
             execute: () => db.delete(schema.playbackPositions),
         },
         {
-            phase: 'deleting-downloads',
-            execute: () => db.delete(schema.downloads),
-        },
-        {
             phase: 'deleting-content',
             execute: () => db.delete(schema.content),
         },
@@ -816,6 +828,7 @@ export async function deleteAllPlaylists(
         },
     ] as const;
 
+    keepDownloadPlaces(db);
     let current = 0;
     const total = deleteStages.length;
 

@@ -21,6 +21,10 @@ export const HLS_LIVE_FIRST_PIECE: Partial<HlsConfig> = {
     // before the video was open, it starts the channel again where hls.js
     // would have, not at the place set below.
     enableInterstitialPlayback: false,
+    // 5-CHAINE-MORCEAU-SANS-ATTENDRE-LA-VIDEO-F5: a list asked as the button
+    // went down is there before the video is open, and hls.js would look at it
+    // again only 100 ms later (25 Dec 2026).
+    startFragPrefetch: true,
 };
 
 /**
@@ -85,6 +89,7 @@ export function showFirstPieceAsItComes(
         if (frag.type !== 'main' || frag.sn === 'initSegment') return;
         hls.off(Hls.Events.FRAG_LOADED, usualDownloadAgain);
         hls.config.progressive = false;
+        hls.config.startFragPrefetch = false;
         hls.config.loader = Hls.DefaultConfig.loader;
     };
     // The channel started: after a cut, it comes back where it always did.

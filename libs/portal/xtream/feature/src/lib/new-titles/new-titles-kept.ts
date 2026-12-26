@@ -1,5 +1,18 @@
-import { Injectable } from '@angular/core';
-import type { XtreamNewTitlesShown } from './xtream-new-titles-load';
+import { DestroyRef, inject, Injectable } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Store } from '@ngrx/store';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import {
+    DatabaseService,
+    readXtreamNewTitlesList,
+    XTREAM_NEW_TITLES_LIST_EVENT,
+    XtreamNewTitlesLanguage,
+    type XtreamNewTitlesList,
+} from '@iptvnator/services';
+import {
+    loadXtreamNewTitles,
+    type XtreamNewTitlesShown,
+} from './xtream-new-titles-load';
 
 function said({ movies, series, categoryNames }: XtreamNewTitlesShown): string {
     return JSON.stringify([movies, series, [...(categoryNames ?? [])]]);
@@ -10,20 +23,102 @@ function said({ movies, series, categoryNames }: XtreamNewTitlesShown): string {
  * its first picture, and reads the database all the same. It came empty at
  * each visit, a Back from a sheet too
  * (5-NOUVEAUTES-REVENUE-DES-LA-1RE-IMAGE-F4).
+ *
+ * Its first visit too (5-NOUVEAUTES-PRETES-AVANT-LE-CLIC-F7): read once
+ * clicked, its first cards came after 149 ms, and 49 to 64 ms with its titles
+ * at hand (23 and 24 Dec 2026). So `follow` reads them ahead, at rest: those
+ * of the list there is, then those of each list an update brings.
  */
 @Injectable({ providedIn: 'root' })
 export class NewTitlesKept {
-    private kept: { list: string; shown: XtreamNewTitlesShown } | null = null;
+    private readonly db = inject(DatabaseService);
+    private readonly language = inject(XtreamNewTitlesLanguage);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly playlists = toSignal(
+        inject(Store).select(selectAllPlaylistsMeta),
+        { initialValue: [] }
+    );
+    private kept: { key: string; shown: XtreamNewTitlesShown } | null = null;
+    private reading: {
+        key: string;
+        answer: Promise<XtreamNewTitlesShown>;
+    } | null = null;
+    private following = false;
 
-    last(list: string): XtreamNewTitlesShown | null {
-        return this.kept?.list === list ? this.kept.shown : null;
+    last(list: XtreamNewTitlesList | null): XtreamNewTitlesShown | null {
+        return this.lastOf(this.keyOf(list));
     }
 
-    /** The database's answer; the kept one if it says the same: nothing is drawn again. */
-    keep(list: string, answer: XtreamNewTitlesShown): XtreamNewTitlesShown {
-        const last = this.last(list);
+    /**
+     * The database's answer; the kept one if it says the same: nothing is
+     * drawn again. Asked while the same is being read: that reading's.
+     */
+    read(list: XtreamNewTitlesList | null): Promise<XtreamNewTitlesShown> {
+        const key = this.keyOf(list);
+        if (this.reading?.key === key) return this.reading.answer;
+        const answer: Promise<XtreamNewTitlesShown> = this.ask(
+            list,
+            key
+        ).finally(() => {
+            if (this.reading?.answer === answer) this.reading = null;
+        });
+        this.reading = { key, answer };
+        return answer;
+    }
+
+    /** Reads ahead from now on, each time once `idle` says the page rests. */
+    follow(idle: () => Promise<void>): void {
+        if (this.following) return;
+        this.following = true;
+        const prepare = () =>
+            // The click reads them again.
+            void this.prepare(idle).catch(() => undefined);
+        globalThis.addEventListener?.(XTREAM_NEW_TITLES_LIST_EVENT, prepare);
+        this.destroyRef.onDestroy(() =>
+            globalThis.removeEventListener?.(
+                XTREAM_NEW_TITLES_LIST_EVENT,
+                prepare
+            )
+        );
+        prepare();
+    }
+
+    private async prepare(idle: () => Promise<void>): Promise<void> {
+        await idle();
+        const list = readXtreamNewTitlesList(globalThis.localStorage);
+        if (!list || this.last(list)) return;
+        const shown = await this.read(list);
+        // A reading that failed finds nothing either: the page would say so.
+        const none = shown.movies.length + shown.series.length === 0;
+        if (none && this.kept?.shown === shown) this.kept = null;
+    }
+
+    private async ask(
+        list: XtreamNewTitlesList | null,
+        key: string
+    ): Promise<XtreamNewTitlesShown> {
+        const answer = await loadXtreamNewTitles(
+            this.db,
+            list,
+            (playlistId, titles) => this.language.rule(playlistId, titles)
+        );
+        const last = this.lastOf(key);
         const shown = last && said(last) === said(answer) ? last : answer;
-        this.kept = { list, shown };
+        this.kept = { key, shown };
         return shown;
+    }
+
+    private lastOf(key: string): XtreamNewTitlesShown | null {
+        return this.kept?.key === key ? this.kept.shown : null;
+    }
+
+    /** One list, under what its page shows of it now. */
+    private keyOf(list: XtreamNewTitlesList | null): string {
+        // The list still names an account deleted since.
+        const there = new Set(this.playlists().map(({ _id }) => _id));
+        const accounts = list?.accounts.filter(({ playlistId }) =>
+            there.has(playlistId)
+        ).length;
+        return `${list?.at}|${this.language.follows()}|${accounts}`;
     }
 }

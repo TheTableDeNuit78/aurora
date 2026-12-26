@@ -15,10 +15,9 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
 import { inGridTitleIds } from './grid-title-ids';
-import { auroraIconHtml } from '@iptvnator/ui/icons';
+import { AuroraIconDirective } from '@iptvnator/ui/icons';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     channelNameWithoutFrames,
@@ -32,6 +31,7 @@ import { SettingsStore, TmdbCardPostersService } from '@iptvnator/services';
 import { LogoLoadedDirective } from '@iptvnator/pipes';
 import {
     keepPictures,
+    keepScrollThroughDetour,
     PosterFlight,
     PosterTwins,
     ProgressCapsuleComponent,
@@ -60,6 +60,7 @@ import type { GridChannelVersionOf } from './grid-channel-tiles';
 import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
+import { onTileAboutToOpen } from './grid-tile-about-to-open';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
 export type { GridListItem } from './grid-list-item';
@@ -117,6 +118,7 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         './grid-list-channels-phone.scss',
     ],
     imports: [
+        AuroraIconDirective,
         NgTemplateOutlet,
         TranslatePipe,
         PlaylistErrorViewComponent,
@@ -161,23 +163,6 @@ export class GridListComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
     private readonly coverTitles = inject(CoverTitlesService);
-    private readonly sanitizer = inject(DomSanitizer);
-
-    /*
-     * The registry's drawings for the cards' plain `.mat-icon` spans (R1: no
-     * MatIcon per card), read once: they drew the Material Icons font's
-     * ligature until C99 A took the font out.
-     */
-    protected readonly starIcon = this.icon('star');
-    protected readonly starBorderIcon = this.icon('star_border');
-    protected readonly chevronIcon = this.icon('chevron_right');
-    protected readonly placeholderIcon = computed(() =>
-        this.icon(this.getPlaceholderIcon())
-    );
-
-    private icon(materialName: string): SafeHtml | null {
-        return auroraIconHtml(this.sanitizer, materialName);
-    }
 
     /** What an empty list shows instead of IPTVnator's own message. */
     readonly emptyTemplate = input<TemplateRef<unknown> | null>(null);
@@ -206,6 +191,13 @@ export class GridListComponent {
     readonly tilesPassing = input<
         ((visible: readonly GridListItem[]) => void) | null
     >(null);
+    /**
+     * Told of the channel about to be opened, for what is read before its
+     * click ({@link onTileAboutToOpen}). A function, as `tilesPassing`.
+     */
+    readonly tileAboutToOpen = input<((item: GridListItem) => void) | null>(
+        null
+    );
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -233,7 +225,8 @@ export class GridListComponent {
     /**
      * C145 d2: a film or series card the pointer or the keyboard frame rests
      * on for 0.15 s (`urgent` once its main button is down): its sheet can be
-     * fetched before the click. Never for channels.
+     * fetched before the click. Never for channels, which have no sheet
+     * ({@link tileAboutToOpen}).
      */
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
@@ -342,6 +335,13 @@ export class GridListComponent {
     readonly favoriteIds = input<ReadonlySet<string> | null>(null);
     /** A card's star was pressed; the card itself does not open. */
     readonly favoriteToggled = output<GridListItem>();
+    /**
+     * Idea 122: the grid ids of the titles in one of his lists. Null draws no
+     * bookmark; the others come with their star, never before it.
+     */
+    readonly listedIds = input<ReadonlySet<string> | null>(null);
+    /** A card's bookmark was pressed; the card itself does not open. */
+    readonly listRequested = output<GridListItem>();
     protected favoriteIdOf(item: GridListItem): string | null {
         const id = item.xtream_id;
         return this.favoriteIds() && id != null && id !== ''
@@ -351,6 +351,10 @@ export class GridListComponent {
     protected onFavoriteClick(event: Event, item: GridListItem): void {
         event.stopPropagation();
         this.favoriteToggled.emit(item);
+    }
+    protected onListClick(event: Event, item: GridListItem): void {
+        event.stopPropagation();
+        this.listRequested.emit(item);
     }
     /**
      * The hint of a watched film's « ✓ VU » (films.md:477, S2-13): the right
@@ -472,12 +476,11 @@ export class GridListComponent {
         // A channel's name without its frames (idea 7, C104 A); a film's
         // title as it is.
         const live = this.isLiveGrid();
-        const stripped = applyChannelNameStrip(
+        // Empty: the template shows the translated "Untitled" label.
+        return applyChannelNameStrip(
             live ? channelNameWithoutFrames(raw) : raw,
             live && this.settingsStore.stripCountryPrefix?.()
         );
-        // Empty: the template shows the translated "Untitled" label.
-        return stripped;
     };
 
     // The old `Skeleton`'s 18 cards (communs.md C9, `common.tsx:652`; S2-13).
@@ -488,6 +491,9 @@ export class GridListComponent {
     constructor() {
         // Back on this screen, its posters draw in the first frame.
         keepPictures(() => this.type() || 'cards');
+        // The phone's channels, come back to beside the mini.
+        keepScrollThroughDetour(this.host);
+        onTileAboutToOpen(this.host, this.gridWindow, this.tileAboutToOpen);
     }
 
     restoreScrollPosition(top: number): void {

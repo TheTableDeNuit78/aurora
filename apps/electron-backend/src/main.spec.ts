@@ -95,6 +95,42 @@ describe('what Aurora loads before its window', () => {
         ).toEqual([]);
     });
 
+    it.each(['build', 'build-e2e'])(
+        'has its packages in its own file, two hundred fewer to read (%s)',
+        (target) => {
+            // 5-LANCEMENT-GAIN-PERDU-AVANT-L-INTRO-F1: loaded after the
+            // window, axios and drizzle-orm still held the thread that opens
+            // it, file after file. Only what cannot be bundled stays outside:
+            // the packages with a native file or a binary, and the settings.
+            const { targets } = JSON.parse(
+                readFileSync(
+                    join(ROOT, 'apps/electron-backend/project.json'),
+                    'utf8'
+                )
+            );
+
+            expect(targets[target].options.externalDependencies).toEqual([
+                'better-sqlite3',
+                'electron-conf/main',
+                'ffmpeg-static',
+                'koffi',
+            ]);
+        }
+    );
+
+    it('keeps them in the two files the installed app is made of', () => {
+        // Moved by webpack into a third file, they would be missing there: the
+        // packaging takes main.app.js and deferred-events.js alone, while every
+        // test runs beside the whole build.
+        const configure = jest.requireActual<
+            (config: object) => { optimization: object }
+        >(join(ROOT, 'apps/electron-backend/webpack.config.cjs'));
+
+        expect(
+            configure({ optimization: { minimize: false } }).optimization
+        ).toEqual({ minimize: false, splitChunks: false });
+    });
+
     it('takes its few names where they are written, not the whole shared library', () => {
         // Its index alone brings 148 files, for a name or two each time.
         const { files } = loadedAtOnceBy('main.ts');

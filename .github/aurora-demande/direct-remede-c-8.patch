@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 90176a78d..8c49bd212 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -320,7 +320,7 @@ export function injectLiveTileEpg(
+         for (const streamId of drawnAhead) {
+             const held = current.get(String(streamId));
+             const kept = passing.has(streamId) && held;
+-            over.set(String(streamId), kept ? entryFor(kept.program) : null);
++            over.set(String(streamId), kept ? entryFor(kept.program) : (held ?? null));
+             if (!kept) drawnAhead.delete(streamId);
+         }
+         for (const [key, { program }] of current) {

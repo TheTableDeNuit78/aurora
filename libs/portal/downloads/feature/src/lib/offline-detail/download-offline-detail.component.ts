@@ -41,6 +41,8 @@ import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import type { DownloadFileActionType } from '../download-actions';
 import { DownloadLibraryNavigationService } from '../download-library-navigation.service';
 import { DownloadManagerActionsService } from '../download-manager-actions.service';
+import { PcLibraryBetterButtonComponent } from '../pc-library/pc-library-better-button.component';
+import { PcLibrarySagaRowComponent } from '../pc-library/pc-library-saga-row.component';
 import {
     buildDownloadOfflineDetail,
     type DownloadOfflineEpisode,
@@ -75,6 +77,7 @@ import { DownloadOfflineProviderCoordinatorService } from './download-offline-pr
 import { createDownloadOfflineRouteContext } from './download-offline-route-context';
 import { DownloadOfflineSeasonSelectionService } from './download-offline-season-selection.service';
 import { injectOfflineHeading } from './offline-heading';
+import { injectOfflineQuality } from './offline-quality';
 
 @Component({
     selector: 'app-download-offline-detail',
@@ -89,6 +92,8 @@ import { injectOfflineHeading } from './offline-heading';
         MatIconModule,
         MatMenuModule,
         MatTooltipModule,
+        PcLibraryBetterButtonComponent,
+        PcLibrarySagaRowComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SheetPrefetchDirective,
@@ -172,13 +177,14 @@ export class DownloadOfflineDetailComponent {
             .downloads()
             .find(({ id }) => id === this.downloadId())
     );
+    /** What its account and TMDB say of it, once both have answered. */
+    private readonly resolvedMetadata = computed(() => {
+        const { key, snapshot } = this.metadataResolution.resolution();
+        return key === this.metadataResolutionKey() ? snapshot : undefined;
+    });
     readonly metadata = computed(() => {
         const detail = this.detail();
-        if (!detail) return undefined;
-        const resolved = this.metadataResolution.resolution();
-        return resolved.key === this.metadataResolutionKey()
-            ? (resolved.snapshot ?? detail.snapshot)
-            : detail.snapshot;
+        return detail && (this.resolvedMetadata() ?? detail.snapshot);
     });
     /** The title and its language, written as on the title's own sheet. */
     readonly heading = injectOfflineHeading(
@@ -259,13 +265,14 @@ export class DownloadOfflineDetailComponent {
         const detail = this.detail();
         return detail?.kind === 'series' ? detail.seasons : [];
     });
-    readonly selectedSeason = computed(() => {
-        return this.seasonSelection.selected(
-            this.routeContext(),
-            this.seasons()
-        );
-    });
+    readonly selectedSeason = computed(() =>
+        this.seasonSelection.selected(this.routeContext(), this.seasons())
+    );
     readonly count = computed(() => offlineEpisodeCount(this.selectedSeason()));
+    readonly filmQuality = injectOfflineQuality(
+        this.detail,
+        this.resolvedMetadata
+    );
     readonly movieFileSize = computed(() => {
         const detail = this.detail();
         return detail?.kind === 'movie'

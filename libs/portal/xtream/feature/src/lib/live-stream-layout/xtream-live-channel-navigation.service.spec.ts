@@ -22,7 +22,11 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
+    liveChannelKey,
+    liveLines as linesOfChannels,
     type XtreamLiveLines,
+    XtreamHiddenTitlesService,
+    XtreamLiveVersionsService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import { SettingsStore } from '@iptvnator/services';
@@ -159,7 +163,10 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.displayedChannels()).toEqual([second, noEvent, first]);
     });
 
-    it('zaps from the History without the section titles, unless shown', () => {
+    // DEFAUT-SUIVANTE-TOMBE-SUR-FAUX-TITRE (seen on 25 Dec 2026 at 19:47):
+    // shown in the list, « ##### FRANCE REGIONAL ##### » was the channel ⏭
+    // went to; nothing played, and the full screen closed.
+    it('opens from the History without the section titles, unless shown, and never zaps to one', () => {
         const sport = {
             xtream_id: 7,
             category_id: '10',
@@ -187,6 +194,45 @@ describe('XtreamLiveChannelNavigationService', () => {
             sport,
             first,
         ]);
+
+        expect(service.displayedChannels()).toContain(sport);
+        service.capture(event);
+        expect(service.remoteChannels()).toEqual([second, event, first]);
+        // Chosen by hand, it keeps its place until ⏭ leaves it.
+        service.capture(sport);
+        expect(service.remoteChannels()).toEqual([second, event, sport, first]);
+        service.capture(first, undefined, 'preserve');
+        expect(service.remoteChannels()).toEqual([second, event, first]);
+    });
+
+    it('skips a channel he hid, the one that plays keeping its place until ⏭ leaves it (C704 A)', () => {
+        const hd = { xtream_id: 11, category_id: '10', title: 'FR - TF1 HD' };
+        const fhd = { xtream_id: 12, category_id: '10', title: 'FR - TF1 FHD' };
+        const hiding = TestBed.inject(XtreamHiddenTitlesService);
+        liveStreams.set([first, hd, fhd, second, other]);
+        service.capture(hd);
+        const tf1 = hiding.hide('live', 'FR - TF1 FHD');
+        try {
+            // It plays on: ⏮ ⏭ go from it to its neighbours, never to its
+            // other version, and no list has it to be shown in.
+            expect(service.remoteChannels()).toEqual([first, hd, second]);
+            selectedCategoryId.set(20);
+            expect(service.canReveal()).toBe(false);
+            service.capture(second, undefined, 'preserve');
+            expect(service.remoteChannels()).toEqual([first, second]);
+            expect(service.canReveal()).toBe(true);
+
+            // Opened from the History, it is there; from another, it is not.
+            expect(service.channelsForAutoOpen(hd)).toEqual([
+                first,
+                hd,
+                second,
+            ]);
+            expect(service.channelsForAutoOpen(first)).toEqual([first, second]);
+        } finally {
+            hiding.unhide(tf1 as NonNullable<typeof tf1>);
+        }
+        expect(service.remoteChannels()).toEqual([first, hd, fhd, second]);
     });
 
     it('lists the dotted capital İ for a lower-case route query, like the sidebar (issue #609)', () => {
@@ -264,6 +310,86 @@ describe('XtreamLiveChannelNavigationService', () => {
         liveStreams.set([chosen, one]);
         service.sortMode.set('server');
         expect(service.displayedChannels()).toEqual([chosen, one]);
+    });
+
+    // DEFAUT-RECHERCHE-QUALITE-VERSION-CHOISIE (Hugo, 24 Dec 2026 at 22:49):
+    // the FHD chosen under « sport 4k » left ⏮ ⏭ alone with it.
+    it('keeps the neighbours of a line whose version was chosen under a search', () => {
+        const [fourK, kids, fhd] = [
+            'Sport 4K',
+            'Sport 4K Kids',
+            'Sport FHD',
+        ].map((title, index) => ({
+            xtream_id: 30 + index,
+            category_id: '10',
+            title,
+        }));
+        const versions = TestBed.inject(XtreamLiveVersionsService);
+        const wishes = {
+            open: fhd.xtream_id,
+            chosen: new Map([[liveChannelKey(fhd), fhd]]),
+            starred: new Set<number>(),
+        };
+        liveStreams.set([fourK, kids, fhd]);
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                linesOf: ((rows: readonly (typeof fhd)[]) =>
+                    linesOfChannels(
+                        rows,
+                        wishes,
+                        versions.picked()
+                    )) as unknown as XtreamLiveLines['linesOf'],
+            })
+        );
+        query.next(convertToParamMap({ q: 'sport 4k' }));
+        expect(service.displayedChannels()).toEqual([fourK, kids]);
+
+        versions.choose(fhd);
+        service.capture(fhd);
+        expect(service.remoteChannels()).toEqual([fhd, kids]);
+        localStorage.removeItem('aurora-live-versions');
+
+        // DEFAUT-VERSION-SOUS-UN-MOT-LISTE-VIDE (25 Dec 2026): from « Tout »,
+        // the HD picked on the 4K « 4k » found, both filed apart. The 4K was
+        // the version chosen: its line is at home with the HD.
+        const [hd, hevc, uhd] = [
+            ['Sport HD', '10'],
+            ['Sport 4K HEVC', '30'],
+            ['Sport 4K', '20'],
+        ].map(([title, category_id], index) => ({
+            xtream_id: 40 + index,
+            category_id,
+            title,
+        }));
+        const own = <T>(rows: readonly unknown[]) => rows as readonly T[];
+        let chosen = uhd;
+        liveLines.set(
+            eachRowItsLine({
+                oneLine: signal(true),
+                rowsOf: <T>() => own<T>([hd, hevc, uhd]),
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === chosen ? hd : row) as T,
+            })
+        );
+        selectedCategoryId.set(null);
+        const opens = (q: string, line = uhd, version = line) => {
+            query.next(convertToParamMap({ q }));
+            return service.categoryToOpen(line, version);
+        };
+        expect(opens('4k', uhd, hd)).toBe(20);
+        // Words that find the channel in its line's category too, and none.
+        expect(opens('sport', uhd, other)).toBe(10);
+        expect(opens('', uhd, hd)).toBe(10);
+        // The 4K itself, clicked: it shows there, chosen.
+        expect(opens('4k')).toBe(10);
+        // It finds none of the channel's versions, picked in the bar or in
+        // the full screen's list: the list he searched stays
+        // (DEFAUT-BARRE-VERSION-SOUS-UN-MOT-LISTE-VIDE).
+        expect(opens('cinema', uhd, hd)).toBeNull();
+        // The HD chosen since, back in « Tout », « 4k » still typed.
+        chosen = hd;
+        expect(opens('4k', hd)).toBe(30);
     });
 
     // The lock of the cause (3R-FILTRES-PLI-LENTEUR-F5): the zapping reads
@@ -487,6 +613,22 @@ describe('XtreamLiveChannelNavigationService', () => {
         expect(service.revealRequest()).toMatchObject({
             channelId: first.xtream_id,
             categoryId: 20,
+        });
+
+        // The version chosen in the menu, filed elsewhere: its line's
+        // (DEFAUT-VERSION-CHOISIE-ROUVRE-AUTRE-CATEGORIE, 25 Dec 2026).
+        liveLines.set(
+            eachRowItsLine({
+                homeOf: <T>(row: T) =>
+                    ((row as unknown) === copy ? first : row) as T,
+            })
+        );
+        selectedCategoryId.set(30);
+        await service.reveal();
+        expect(selectedCategoryId()).toBe(10);
+        expect(service.revealRequest()).toMatchObject({
+            channelId: copy.xtream_id,
+            categoryId: 10,
         });
     });
 
