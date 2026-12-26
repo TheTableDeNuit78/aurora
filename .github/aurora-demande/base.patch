@@ -1,115 +1,209 @@
-diff --git a/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts b/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts
-index 9f51dbd41..cd6702690 100644
---- a/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts
-+++ b/apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts
-@@ -61,35 +61,9 @@ describe('toXtreamRendererError', () => {
-         }
-     );
+diff --git a/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts b/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
+index 95a20ab41..327550fe9 100644
+--- a/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts
+@@ -6,10 +6,7 @@ import {
+     signal,
+     untracked,
+ } from '@angular/core';
+-import {
+-    type ActorFilmographyCredit,
+-    NetworkStatusService,
+-} from '@iptvnator/services';
++import type { ActorFilmographyCredit } from '@iptvnator/services';
+ import { createCappedMetadataWait } from '@iptvnator/ui/components';
+ import { askUntilBack } from '../detail-failure-watch';
+ import { ActorPeopleKept, type ActorPerson } from './actor-people-kept';
+@@ -41,7 +38,6 @@ export function watchActorPerson(
+     host: ActorPersonHost
+ ) {
+     const people = inject(ActorPeopleKept);
+-    const network = inject(NetworkStatusService);
+     const person = signal<ActorPerson | null>(null);
+     const asking = signal(true);
+     const isLoading = createCappedMetadataWait(asking, personId, ACTOR_WAIT_MS);
+@@ -66,8 +62,7 @@ export function watchActorPerson(
+     });
+     // Asked again while the page fails, without its spinner.
+     effect((onCleanup) => {
+-        if (!failed()) return;
+-        onCleanup(askUntilBack(() => void ask(personId()), network));
++        if (failed()) onCleanup(askUntilBack(() => void ask(personId())));
+     });
  
--    // DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1: the sheet stopped asking for good.
--    it.each([
--        ['reset before the connection', failure('read', 'ECONNRESET'), false],
--        ['reset after it', failure('socket hang up', 'ECONNRESET'), true],
--        ['closed as it was written to', failure('write', 'EPIPE'), true],
--        [
--            'cut in the middle of its answer',
--            failure('stream has been aborted', 'ERR_BAD_RESPONSE', {
--                status: 200,
--            }),
--            true,
--        ],
--    ] as const)(
--        'reads the host-unreachable message for a connection %s — its fields as before',
--        (_label, error, connected) => {
--            const rejection = toXtreamRendererError(error, connected);
+     return {
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts
+index 8108bbf40..7b9aa32d3 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts
+@@ -193,34 +193,6 @@ describe('watchDetailFailure', () => {
+         jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS * 3);
+         window.dispatchEvent(new Event('online'));
+         expect(asked).not.toHaveBeenCalled();
 -
--            expect(String(rejection)).toBe(HOST_UNREACHABLE_MESSAGE);
--            expect(rejection).toEqual({
--                type: 'ERROR',
--                message: error.message,
--                status: error.response?.status ?? 500,
--            });
--        }
--    );
+-        // The return cut an ask still under way: « online » was said before
+-        // the sheet failed, and what is left of the return's asks is made.
+-        online.mockReturnValue(false);
+-        window.dispatchEvent(new Event('offline'));
+-        online.mockReturnValue(true);
+-        window.dispatchEvent(new Event('online'));
+-        const back = Date.now();
+-        const askedAt: number[] = [];
+-        asked.mockImplementation(() => {
+-            askedAt.push(Date.now() - back);
+-            return Promise.resolve();
+-        });
+-        jest.advanceTimersByTime(400);
+-        fail('Failed to fetch', 0);
+-        TestBed.tick();
+-        jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
+-        expect(askedAt).toEqual(DETAIL_RETRY_AFTER_RETURN_MS);
 -
--    it('keeps the default toString for a code that is neither a timeout nor a cut', () => {
-+    it('keeps the default toString for a code that is no timeout, after the connection', () => {
-         const rejection = toXtreamRendererError(
--            failure('certificate has expired', 'CERT_HAS_EXPIRED'),
-+            failure('socket hang up', 'ECONNRESET'),
-             true
-         );
+-        // Long after it, a provider that falls is asked every 15 s only.
+-        store.detailsError.set(null);
+-        TestBed.tick();
+-        askedAt.length = 0;
+-        fail(HOST_UNREACHABLE_MESSAGE, 500);
+-        TestBed.tick();
+-        jest.advanceTimersByTime(DETAIL_RETRY_EVERY_MS - 1);
+-        expect(askedAt).toEqual([]);
+-        asked.mockImplementation(() => Promise.resolve());
+     });
  
-diff --git a/apps/electron-backend/src/app/events/xtream-renderer-error.ts b/apps/electron-backend/src/app/events/xtream-renderer-error.ts
-index 6533e49a0..9a9173b43 100644
---- a/apps/electron-backend/src/app/events/xtream-renderer-error.ts
-+++ b/apps/electron-backend/src/app/events/xtream-renderer-error.ts
-@@ -12,12 +12,6 @@ const XTREAM_TIMEOUT_CODES: ReadonlySet<string | undefined> = new Set([
-     'ETIMEDOUT',
- ]);
- 
--/** A connection the other side cut before answering. */
--const XTREAM_CUT_CODES: ReadonlySet<string | undefined> = new Set([
--    'ECONNRESET',
--    'EPIPE',
--]);
--
- /** What a failed Xtream request rejects with, across IPC. */
- export interface XtreamErrorResponse {
-     type: 'ERROR';
-@@ -56,14 +50,6 @@ function readAs(
-  *   resolved as an envelope before this) read `[object Object]` too, and its
-  *   toast blamed the connection, which had worked. It says the provider
-  *   answered with an error, and its status (`providerHttpErrorMessage`);
-- * - DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1 (the 1st window, 26 Dec 2026): a
-- *   connection cut before its whole answer came (a box that restarts, the
-- *   Internet lost meanwhile) read `[object Object]`, or « answered with an
-- *   error (200) » once the headers were here: the sheet took it for a failure
-- *   that does not come back alone and stopped asking
-- *   (`detail-failure-cause.ts`), where the phone went on. Nothing answered:
-- *   the host-unreachable message. The guard still does not count it — live
-- *   hosts cut too;
-  * - anything else keeps the default `toString()`.
+     it('never asks again by itself for a plain failure (a 404 does not come back alone)', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+index 366bda1e5..67b5d6f78 100644
+--- a/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
++++ b/libs/portal/xtream/feature/src/lib/detail-failure-watch.ts
+@@ -7,7 +7,6 @@ import {
+     signal,
+     type Signal,
+ } from '@angular/core';
+-import { NetworkStatusService } from '@iptvnator/services';
+ import { internetWorks, lacksInternet } from '@iptvnator/shared/interfaces';
+ import {
+     DETAIL_FAILURE_KEY,
+@@ -31,14 +30,8 @@ export const DETAIL_RETRY_AFTER_RETURN_MS = [1_000, 3_000, 7_000];
+  * `ask`, at once when the device says the network is back, again
+  * {@link DETAIL_RETRY_AFTER_RETURN_MS} later, and every
+  * {@link DETAIL_RETRY_EVERY_MS}; what it returns ends it.
+- *
+- * Opened just after that return, it asks what is left of those: the ask the
+- * return cut fails a moment later, and « online » was already said then.
   */
- export function toXtreamRendererError(
-@@ -82,13 +68,9 @@ export function toXtreamRendererError(
-         return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
-     }
-     const answered = error.response?.status;
--    if (typeof answered === 'number' && answered >= 400) {
-+    if (typeof answered === 'number') {
-         return readAs(errorResponse, () => providerHttpErrorMessage(answered));
-     }
--    // A status that is no error, and yet a failure: its body was cut.
--    if (answered !== undefined || XTREAM_CUT_CODES.has(error.code)) {
--        return readAs(errorResponse, () => HOST_UNREACHABLE_MESSAGE);
--    }
-     return XTREAM_TIMEOUT_CODES.has(error.code)
-         ? readAs(errorResponse, () => errorResponse.message)
-         : errorResponse;
-diff --git a/apps/electron-backend/src/app/events/xtream.events.spec.ts b/apps/electron-backend/src/app/events/xtream.events.spec.ts
-index 118d30c1a..7af33b2b3 100644
---- a/apps/electron-backend/src/app/events/xtream.events.spec.ts
-+++ b/apps/electron-backend/src/app/events/xtream.events.spec.ts
-@@ -715,8 +715,6 @@ describe('XtreamEvents expected outcomes', () => {
-                 'ECONNABORTED',
-                 'timeout of 30000ms exceeded',
-             ],
--            // DEFAUT-FICHE-COUPURE-FRANCHE-PC-F1.
--            ['a connection cut', 'ECONNRESET', 'read ECONNRESET'],
-         ])(
-             'says so where Electron reads it (%s), without the address — its fields as before',
-             async (_label, code, message) => {
-@@ -748,9 +746,9 @@ describe('XtreamEvents expected outcomes', () => {
+-export function askUntilBack(
+-    ask: () => void,
+-    network: Pick<NetworkStatusService, 'sinceReturn'>
+-): () => void {
++export function askUntilBack(ask: () => void): () => void {
+     let soon: ReturnType<typeof setTimeout>[] = [];
+     const dropSoon = () => {
+         for (const timer of soon) clearTimeout(timer);
+@@ -51,17 +44,13 @@ export function askUntilBack(
+             .catch(() => undefined);
+         ask();
+     };
+-    const askSoon = (sinceReturn: number) => {
+-        dropSoon();
+-        soon = DETAIL_RETRY_AFTER_RETURN_MS.filter(
+-            (after) => after > sinceReturn
+-        ).map((after) => setTimeout(askAfterReturn, after - sinceReturn));
+-    };
+     const returned = () => {
+-        askSoon(0);
++        dropSoon();
++        soon = DETAIL_RETRY_AFTER_RETURN_MS.map((after) =>
++            setTimeout(askAfterReturn, after)
++        );
+         ask();
+     };
+-    askSoon(network.sinceReturn());
+     window.addEventListener('online', returned);
+     const timer = setInterval(ask, DETAIL_RETRY_EVERY_MS);
+     return () => {
+@@ -104,7 +93,6 @@ export function watchDetailFailure(
+     store: DetailFailureStore,
+     retry: VodDetailRetry
+ ): DetailFailureWatch {
+-    const networkStatus = inject(NetworkStatusService);
+     // `online`/`offline` (not always sent): the cause is read again.
+     const network = signal(0);
+     const networkChanged = () => network.update((count) => count + 1);
+@@ -153,7 +141,7 @@ export function watchDetailFailure(
+                 // Quiet: no toast every 15 s — the sheet's line says why.
+                 if (!retry.pending())
+                     void retry.retry({ quiet: true }).catch(() => undefined);
+-            }, networkStatus)
++            })
+         );
+     });
  
-         it.each([
-             [
--                'a certificate out of date',
--                Object.assign(new Error('certificate has expired'), {
--                    code: 'CERT_HAS_EXPIRED',
-+                'a reset — live hosts do that too',
-+                Object.assign(new Error('socket hang up'), {
-+                    code: 'ECONNRESET',
-                 }),
-                 false,
-                 500,
+diff --git a/libs/services/src/lib/network-status.service.spec.ts b/libs/services/src/lib/network-status.service.spec.ts
+index fd2cce2f6..090f97a18 100644
+--- a/libs/services/src/lib/network-status.service.spec.ts
++++ b/libs/services/src/lib/network-status.service.spec.ts
+@@ -20,28 +20,18 @@ describe('NetworkStatusService', () => {
+         expect(TestBed.inject(NetworkStatusService).online()).toBe(false);
+     });
+ 
+-    it('follows the offline and online events, and tells how long ago the network came back', () => {
+-        let now = 1_000;
+-        jest.spyOn(performance, 'now').mockImplementation(() => now);
++    it('follows the offline and online events', () => {
+         onLine.mockReturnValue(true);
+         const network = TestBed.inject(NetworkStatusService);
+         expect(network.online()).toBe(true);
+-        // An « online » that ends no absence is no return.
+-        window.dispatchEvent(new Event('online'));
+-        expect(network.sinceReturn()).toBe(Infinity);
+ 
+         onLine.mockReturnValue(false);
+         window.dispatchEvent(new Event('offline'));
+         expect(network.online()).toBe(false);
+-        expect(network.sinceReturn()).toBe(Infinity);
+ 
+-        now = 5_000;
+         onLine.mockReturnValue(true);
+         window.dispatchEvent(new Event('online'));
+         expect(network.online()).toBe(true);
+-        now = 5_400;
+-        window.dispatchEvent(new Event('online'));
+-        expect(network.sinceReturn()).toBe(400);
+     });
+ 
+     it('stops listening once destroyed', () => {
+diff --git a/libs/services/src/lib/network-status.service.ts b/libs/services/src/lib/network-status.service.ts
+index a26b7ba24..b5f393c06 100644
+--- a/libs/services/src/lib/network-status.service.ts
++++ b/libs/services/src/lib/network-status.service.ts
+@@ -41,8 +41,6 @@ export class NetworkStatusService {
+     readonly signIn = this.signInFirst.asReadonly();
+     /** False while the device has no network at all. */
+     readonly online = computed(() => this.since() === null);
+-    /** `performance.now()`: the clock is often set right when it comes back. */
+-    private returnedAt = -Infinity;
+ 
+     constructor() {
+         const view = this.view;
+@@ -72,20 +70,7 @@ export class NetworkStatusService {
+     check(): boolean {
+         const offline = lacksInternet();
+         this.signInFirst.set(phoneApp()?.network?.state === 'signIn');
+-        this.since.update((since) => {
+-            if (offline) return since ?? Date.now();
+-            if (since !== null) this.returnedAt = performance.now();
+-            return null;
+-        });
++        this.since.update((since) => (offline ? (since ?? Date.now()) : null));
+         return !offline;
+     }
+-
+-    /**
+-     * How long ago (ms) the network came back, `Infinity` while it never left:
+-     * who starts listening just after « online » missed it, and asks here
+-     * (DEFAUT-FICHE-RETOUR-RESEAU-15-S-F1).
+-     */
+-    sinceReturn(): number {
+-        return performance.now() - this.returnedAt;
+-    }
+ }

@@ -1,56 +1,26 @@
 {
- "source": "4dd4800d337c7d5bb0cca3ad83b28093d4fb1f55",
+ "source": "29811beb46e69cd96b2beaf0313e448bfc44098c",
  "lots": [
   "commit",
-  "xtream-renderer-error.spec.ts",
-  "xtream.events.spec.ts",
-  "detail-failure-cause.spec.ts",
   "detail-failure-watch.spec.ts",
-  "request-failure-toast.spec.ts",
-  "fausses-coupure.json"
+  "network-status.service.spec.ts"
  ],
- "base": "b8a5603889556e1e9a6dc71552905f5ba70d6ce1",
+ "base": "183622f8af899617744d50c883ea20108b3029be",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts",
-   "apps/electron-backend/src/app/events/xtream.events.spec.ts",
-   "apps/web/src/app/services/request-failure-toast.spec.ts",
-   "libs/portal/xtream/feature/src/lib/detail-failure-cause.spec.ts",
-   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts",
+   "libs/services/src/lib/network-status.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "fiche-coupure-avant-reponse",
-    "specs": [
-     "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts"
-    ],
-    "tombe": "reads the host-unreachable message for a connection reset after it — its fields as before",
-    "dit": "coupée avant sa réponse : la page relit « [object Object] », la fiche ne redemande plus"
-   },
-   {
-    "id": "fiche-coupure-en-route",
-    "specs": [
-     "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts"
-    ],
-    "tombe": "reads the host-unreachable message for a connection cut in the middle of its answer — its fields as before",
-    "dit": "coupée au milieu de la réponse : la fiche ne redemande plus"
-   },
-   {
-    "id": "fiche-coupure-200-dite-erreur",
-    "specs": [
-     "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts"
-    ],
-    "tombe": "reads the host-unreachable message for a connection cut in the middle of its answer — its fields as before",
-    "dit": "comme avant : « a répondu par une erreur (200) »"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/events/xtream-renderer-error.spec.ts",
-   "apps/electron-backend/src/app/events/xtream-renderer-error.ts",
-   "apps/electron-backend/src/app/events/xtream.events.spec.ts"
+   "libs/portal/xtream/feature/src/lib/actor/actor-person-watch.ts",
+   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts",
+   "libs/portal/xtream/feature/src/lib/detail-failure-watch.ts",
+   "libs/services/src/lib/network-status.service.spec.ts",
+   "libs/services/src/lib/network-status.service.ts"
   ]
  }
 }
