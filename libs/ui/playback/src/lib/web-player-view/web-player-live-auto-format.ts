@@ -148,13 +148,13 @@ export class WebPlayerLiveAutoFormat {
     }
 
     /** The list has a sound, and none that plays: its TS, when it has one. */
-    playTs({ mute, black }: ListedSound): boolean {
+    playTs({ relayed, black }: ListedSound): boolean {
         const { tried, pending } = this.state();
         const ts = this.readable();
         if (this.destroyed || pending || !ts || tried.includes(ts))
             return false;
         // Its engine then asks the relay at once.
-        if (mute) rememberSoundlessFilm(ts);
+        if (relayed) rememberSoundlessFilm(ts);
         return this.remount(true, [...tried, ts], !black);
     }
 

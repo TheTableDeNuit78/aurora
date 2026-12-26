@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
+index ed3be98c7..eef1a4bd4 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
+@@ -206,7 +206,7 @@ export class WebPlayerRecoveryController {
+                 this.deps.applicationHandoff.owns(binding, token) &&
+                 this.deps.liveFormat.playTs(sound)
+             )
+-                this.leaveAddress();
++                void token;
+         };
+     }
+ 

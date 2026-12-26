@@ -40,7 +40,7 @@ const source: ResolvedPortalPlayback = {
     headers: { Authorization: 'Bearer synthetic' },
 };
 const TS = source.liveAutoTsUrl as string;
-const MUTE = { mute: true, black: false };
+const MUTE = { mute: true, relayed: true, black: false };
 
 describe('Auto live source-format attempt lifecycle', () => {
     const playback = signal<ResolvedPortalPlayback | null>(source);
@@ -241,7 +241,7 @@ describe('Auto live source-format attempt lifecycle', () => {
 
         it.each([
             ['played', MUTE],
-            ['has a black list', { mute: true, black: true }],
+            ['has a black list', { ...MUTE, black: true }],
         ])('shows the failure of a TS that %s', async (why, sound) => {
             controller.playTs(sound);
             await render();
@@ -250,8 +250,11 @@ describe('Auto live source-format attempt lifecycle', () => {
             expect(controller.playback()?.streamUrl).toBe(TS);
         });
 
-        it('keeps the TS to itself when another sound of it plays', () => {
-            controller.playTs({ mute: false, black: true });
+        it.each([
+            { mute: false, relayed: false, black: true },
+            { mute: true, relayed: false, black: false },
+        ])('keeps the relay out of a TS that plays a sound: %j', (sound) => {
+            expect(controller.playTs(sound)).toBe(true);
             expect(isSoundlessFilm(TS)).toBe(false);
         });
 

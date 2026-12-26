@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-index 4816be24c..5877e3fe7 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-@@ -151,7 +151,7 @@ export class WebPlayerLiveAutoFormat {
-     playTs({ mute, black }: ListedSound): boolean {
-         const { tried, pending } = this.state();
-         const ts = this.readable();
--        if (this.destroyed || pending || !ts || tried.includes(ts))
-+        if (this.state().started || pending || !ts || tried.includes(ts))
-             return false;
-         // Its engine then asks the relay at once.
-         if (mute) rememberSoundlessFilm(ts);
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+index 3728b8f91..191d8d94a 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
+@@ -152,7 +152,7 @@ export class HtmlVideoHls {
+     private unheard(sound: ListedSound): void {
+         const { mute, relayed, black } = sound;
+         const heard = !relayed || this.config.liveSound?.available;
+-        if (black || (mute && heard)) this.config.playTs?.(sound);
++        if (mute && heard && !(black && !heard)) this.config.playTs?.(sound);
+     }
+ 
+     /** Silent, hls.js stops as at a fatal error: one that played reloads. */

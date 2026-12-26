@@ -8,13 +8,15 @@ import { isDroppedSound } from './html-video-live-sound';
 
 /**
  * DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: what becomes of a channel's sound when
- * hls.js reads it. AC-3 and E-AC-3 are left out, the picture playing alone —
- * its journal tells of AC-3 only —, and a piece that names E-AC-3 the American
- * way is refused whole.
+ * hls.js reads it. AC-3, E-AC-3 and LATM are left out, the picture playing
+ * alone — its journal tells of AC-3 only —, and a piece that names E-AC-3 the
+ * American way is refused whole.
  */
 export interface ListedSound {
     /** It has a sound, and none that plays. */
     readonly mute: boolean;
+    /** mpegts.js drops it too: its `.ts` is heard by the relay alone. */
+    readonly relayed: boolean;
     /** Not even its picture plays. */
     readonly black: boolean;
 }
@@ -23,6 +25,8 @@ const PACKET = 188;
 const SYNC = 0x47;
 /** The stream types of a piece's table (ISO/IEC 13818-1, ATSC A/53). */
 const PLAYED_SOUNDS = [0x03, 0x04, 0x0f];
+/** AAC, wrapped as some broadcasts do: mpegts.js plays it. */
+const LATM = 0x11;
 const AC3 = 0x81;
 const EAC3 = 0x87;
 const PRIVATE = 0x06;
@@ -81,6 +85,8 @@ function soundOf(section: Uint8Array): ListedSound | null {
     if (section[0] !== 2) return null;
     const end = endOf(section);
     let dropped = false;
+    /** The one mpegts.js takes: the first of those it knows. */
+    let first = 0;
     // Longer than its packet, the table may still name one that plays.
     let played = end > section.length;
     let black = false;
@@ -90,14 +96,16 @@ function soundOf(section: Uint8Array): ListedSound | null {
         const next = at + 5 + length(section, at + 3);
         played ||= PLAYED_SOUNDS.includes(type);
         black ||= type === EAC3;
+        const named = [LATM, AC3, EAC3].includes(type);
+        if (named) first ||= type;
         dropped ||=
-            type === AC3 ||
-            type === EAC3 ||
+            named ||
             (type === PRIVATE &&
                 isDroppedSound(section.subarray(at + 5, next)));
         at = next;
     }
-    return { mute: dropped && !played, black };
+    const mute = dropped && !played;
+    return { mute, relayed: mute && first !== LATM, black };
 }
 
 /**

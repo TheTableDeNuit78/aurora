@@ -88,7 +88,10 @@ export class ControlsResume {
     readonly visible: Signal<boolean>;
     /** What it says; null: nothing. */
     readonly kind: Signal<ControlsResumeKind | null>;
-    /** « 1:23:45 », the resumed position (or the one it could not reach). */
+    /**
+     * « 1:23:45 », where it resumed — the engine's word first, the one the
+     * bar shows — or the position it could not reach.
+     */
     readonly label: Signal<string>;
     /** A refused jump says why again, for 10 s; null: it does not. */
     private readonly refusal = signal<Exclude<
@@ -119,7 +122,12 @@ export class ControlsResume {
         this.kind = computed(() => this.refusal() ?? offered());
         this.visible = computed(() => this.kind() !== null);
         this.label = computed(() =>
-            formatTime(this.offer?.position() ?? this.refusedPosition() ?? 0)
+            formatTime(
+                this.deps.state().resumedSeconds ??
+                    this.offer?.position() ??
+                    this.refusedPosition() ??
+                    0
+            )
         );
         // 3R-HTML5-SAUT-EPISODE-SANS-SON (the 5th window, 4 Dec 2026): its
         // 10 s count while it shows only. A title whose sound the browser

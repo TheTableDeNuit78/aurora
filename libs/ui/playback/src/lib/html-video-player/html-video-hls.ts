@@ -148,10 +148,11 @@ export class HtmlVideoHls {
         this.handover.release();
     }
 
-    /** Its `.ts` is heard by the relay alone; black, it shows more anyway. */
+    /** Its `.ts` may need the relay to be heard; black, it shows more anyway. */
     private unheard(sound: ListedSound): void {
-        if (sound.black || (sound.mute && this.config.liveSound?.available))
-            this.config.playTs?.(sound);
+        const { mute, relayed, black } = sound;
+        const heard = !relayed || this.config.liveSound?.available;
+        if (black || (mute && heard)) this.config.playTs?.(sound);
     }
 
     /** Silent, hls.js stops as at a fatal error: one that played reloads. */

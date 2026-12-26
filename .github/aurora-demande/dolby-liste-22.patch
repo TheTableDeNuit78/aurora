@@ -1,12 +1,13 @@
 diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-index 4816be24c..3746b0d7b 100644
+index 1fd5b5955..c30237635 100644
 --- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
 +++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-@@ -184,7 +184,6 @@ export class WebPlayerLiveAutoFormat {
-             ...state,
-             tried,
-             listPlays,
--            started: false,
-             pending: true,
-         }));
-         const origin = this.origin();
+@@ -154,7 +154,7 @@ export class WebPlayerLiveAutoFormat {
+         if (this.destroyed || pending || !ts || tried.includes(ts))
+             return false;
+         // Its engine then asks the relay at once.
+-        if (relayed) rememberSoundlessFilm(ts);
++        if (relayed || ts) rememberSoundlessFilm(ts);
+         return this.remount(true, [...tried, ts], !black);
+     }
+ 

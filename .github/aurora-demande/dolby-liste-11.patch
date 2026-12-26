@@ -1,12 +1,13 @@
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
-index dc9316e99..d8b12eb3f 100644
+index 21566c7ac..1f3143782 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
-@@ -135,7 +135,6 @@ export function firstPieceTold(
-                     },
-                 }),
-                 onSuccess: (response, stats, asked, details) => {
--                    read(response.data);
-                     onSuccess(response, stats, asked, details);
-                 },
-             });
+@@ -130,7 +130,7 @@ export function firstPieceTold(
+         const load = loader.load.bind(loader);
+         loader.load = (context, how, callbacks) => {
+             // A sound listed apart is a piece of its own.
+-            if (told || context.frag.type !== 'main')
++            if (told)
+                 return load(context, how, callbacks);
+             const { onProgress, onSuccess } = callbacks;
+             load(context, how, {

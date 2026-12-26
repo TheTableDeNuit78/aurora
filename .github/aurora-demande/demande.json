@@ -1,5 +1,5 @@
 {
- "source": "6ed68934af45d5e937cdbfde91b74dfd94842b07",
+ "source": "0ea818acd9bda08d5f0fd585e1bca8dbad067817",
  "lots": [
   "commit",
   "fausses-github.cjs",
@@ -10,7 +10,7 @@
   "html-video-player.component.spec.ts",
   "ecran.json"
  ],
- "base": "134a83dc104f819871196fa9e09a1b0a4385af38",
+ "base": "bf08377ff4c5b6a15817048cac093deb65c6ba43",
  "copie": null,
  "verts": [
   {
@@ -30,6 +30,18 @@
     "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
     "de": 116,
     "a": 117
+   }
+  },
+  {
+   "id": "latm-pas-vu",
+   "e2e": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "LE LATM PAS VU : la chaîne reste muette par sa liste",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-live-format.e2e.ts",
+    "de": 125,
+    "a": 126
    }
   }
  ],
@@ -107,11 +119,35 @@
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
     ],
+    "tombe": "LATM",
+    "dit": "le LATM pas vu"
+   },
+   {
+    "id": "dolby-liste-9",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "LATM after a DVB E-AC-3",
+    "dit": "le LATM envoyé au relais"
+   },
+   {
+    "id": "dolby-liste-10",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
+    "tombe": "LATM after AC-3, which mpegts.js takes",
+    "dit": "l’AC-3 que mpegts.js prend avant le LATM, oubliée"
+   },
+   {
+    "id": "dolby-liste-11",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
+    ],
     "tombe": "leaves a sound listed apart alone",
     "dit": "un son à part pris pour la chaîne"
    },
    {
-    "id": "dolby-liste-9",
+    "id": "dolby-liste-12",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
     ],
@@ -119,7 +155,7 @@
     "dit": "lue après hls.js, qui a déjà pris les octets"
    },
    {
-    "id": "dolby-liste-10",
+    "id": "dolby-liste-13",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
     ],
@@ -127,7 +163,7 @@
     "dit": "dite à chaque morceau"
    },
    {
-    "id": "dolby-liste-11",
+    "id": "dolby-liste-14",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-list-sound.spec.ts"
     ],
@@ -135,7 +171,7 @@
     "dit": "un morceau venu entier jamais lu"
    },
    {
-    "id": "dolby-liste-12",
+    "id": "dolby-liste-15",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
     ],
@@ -143,7 +179,7 @@
     "dit": "une chaîne quittée change celle qui joue"
    },
    {
-    "id": "dolby-liste-13",
+    "id": "dolby-liste-16",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
     ],
@@ -151,7 +187,7 @@
     "dit": "noire sans relais : laissée noire"
    },
    {
-    "id": "dolby-liste-14",
+    "id": "dolby-liste-17",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
     ],
@@ -159,7 +195,15 @@
     "dit": "muette sans relais : envoyée pour rien"
    },
    {
-    "id": "dolby-liste-15",
+    "id": "dolby-liste-18",
+    "specs": [
+     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
+    ],
+    "tombe": "LATM asks for its TS",
+    "dit": "sans relais, le LATM laissé muet"
+   },
+   {
+    "id": "dolby-liste-19",
     "specs": [
      "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts"
     ],
@@ -167,7 +211,7 @@
     "dit": "le lecteur ne dit rien à sa vue"
    },
    {
-    "id": "dolby-liste-16",
+    "id": "dolby-liste-20",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -175,7 +219,7 @@
     "dit": "refusé dès que la chaîne a joué : muette, comme avant"
    },
    {
-    "id": "dolby-liste-17",
+    "id": "dolby-liste-21",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -183,15 +227,15 @@
     "dit": "le relais pas prévenu"
    },
    {
-    "id": "dolby-liste-18",
+    "id": "dolby-liste-22",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
-    "tombe": "keeps the TS to itself when another sound of it plays",
+    "tombe": "keeps the relay out of a TS that plays a sound",
     "dit": "le relais prévenu pour rien"
    },
    {
-    "id": "dolby-liste-19",
+    "id": "dolby-liste-23",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -199,7 +243,7 @@
     "dit": "une liste noire reprise"
    },
    {
-    "id": "dolby-liste-20",
+    "id": "dolby-liste-24",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -207,7 +251,7 @@
     "dit": "le .ts en panne redemandé la fois suivante"
    },
    {
-    "id": "dolby-liste-21",
+    "id": "dolby-liste-25",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -215,7 +259,7 @@
     "dit": "pas de retour à la liste : la panne à la place de l’image"
    },
    {
-    "id": "dolby-liste-22",
+    "id": "dolby-liste-26",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -223,7 +267,7 @@
     "dit": "la lecture d’avant comptée au .ts"
    },
    {
-    "id": "dolby-liste-23",
+    "id": "dolby-liste-27",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -231,7 +275,7 @@
     "dit": "la 2e fois, encore par la liste"
    },
    {
-    "id": "dolby-liste-24",
+    "id": "dolby-liste-28",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -239,7 +283,7 @@
     "dit": "la 2e fois, pas de retour à la liste"
    },
    {
-    "id": "dolby-liste-25",
+    "id": "dolby-liste-29",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.spec.ts"
     ],
@@ -247,7 +291,7 @@
     "dit": "une autre version, puis la première : son .ts perdu"
    },
    {
-    "id": "dolby-liste-26",
+    "id": "dolby-liste-30",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
     ],
@@ -255,7 +299,7 @@
     "dit": "l’ancienne chaîne envoie la nouvelle au .ts"
    },
    {
-    "id": "dolby-liste-27",
+    "id": "dolby-liste-31",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
     ],
@@ -263,7 +307,7 @@
     "dit": "l’erreur tardive de hls.js annonce un échec"
    },
    {
-    "id": "dolby-liste-28",
+    "id": "dolby-liste-32",
     "specs": [
      "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts"
     ],
@@ -286,6 +330,7 @@
    "libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.html",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.live-format.spec.ts",
+   "libs/ui/playback/src/lib/web-player-view/web-player-view.component.recovery.spec.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.component.ts",
    "libs/ui/playback/src/lib/web-player-view/web-player-view.spec-stubs.ts"
   ]

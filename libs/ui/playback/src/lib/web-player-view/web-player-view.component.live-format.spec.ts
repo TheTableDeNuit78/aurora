@@ -29,7 +29,7 @@ import {
 import { ElectronStreamHeadersService } from './electron-stream-headers.service';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
-const MUTE = { mute: true, black: false };
+const MUTE = { mute: true, relayed: true, black: false };
 
 describe('WebPlayerViewComponent live format integration', () => {
     let WebPlayerViewComponent: typeof import('./web-player-view.component').WebPlayerViewComponent;

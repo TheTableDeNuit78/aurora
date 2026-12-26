@@ -10,6 +10,7 @@ import {
     DVB_EAC3,
     EAC3,
     H264,
+    LATM,
     picturePacket,
     piece,
     programsPacket,
@@ -28,21 +29,27 @@ describe('the sound of a list, by the table of its first piece', () => {
         4,
         ...[...name].map((letter) => letter.charCodeAt(0)),
     ];
-    const MUTE = { mute: true, black: false };
-    const HEARD = { mute: false, black: false };
+    const MUTE = { mute: true, relayed: true, black: false };
+    const HEARD = { mute: false, relayed: false, black: false };
+    /** Heard by its TS, without the relay. */
+    const BY_TS = { mute: true, relayed: false, black: false };
 
     it.each<[string, readonly TableStream[], ListedSound]>([
         ['AC-3', [AC3], MUTE],
-        ['E-AC-3', [EAC3], { mute: true, black: true }],
+        ['E-AC-3', [EAC3], { ...MUTE, black: true }],
         ['a DVB AC-3', [[0x06, 0x6a, 1, 0]], MUTE],
         ['a DVB E-AC-3', [DVB_EAC3], MUTE],
         ['a DVB DTS', [[0x06, 0x7b, 1, 0]], MUTE],
         ['a DVB E-AC-3, another first', [[0x06, 0x0a, 1, 0, 0x7a, 0]], MUTE],
         ['a registered AC-3', [registered('AC-3')], MUTE],
+        ['LATM', [LATM], BY_TS],
+        ['LATM after a DVB E-AC-3', [DVB_EAC3, LATM], BY_TS],
+        ['LATM after AC-3, which mpegts.js takes', [AC3, LATM], MUTE],
+        ['LATM next to AAC', [LATM, AAC], HEARD],
         ['AAC', [AAC], HEARD],
         ['MPEG', [[0x03]], HEARD],
         ['AAC next to AC-3', [AC3, AAC], HEARD],
-        ['AAC next to E-AC-3', [AAC, EAC3], { mute: false, black: true }],
+        ['AAC next to E-AC-3', [AAC, EAC3], { ...HEARD, black: true }],
         ['no sound', [], HEARD],
         ['a teletext', [[0x06, 0x56, 1, 0]], HEARD],
     ])('%s', (_, sounds, told) => {
@@ -68,7 +75,7 @@ describe('the sound of a list, by the table of its first piece', () => {
         ]);
         expect(listedSound(piece(H264, ...long, AAC))).toEqual(HEARD);
         expect(listedSound(piece(H264, EAC3, ...long, AAC))).toEqual({
-            mute: false,
+            ...HEARD,
             black: true,
         });
     });
@@ -135,7 +142,11 @@ describe("hls.js's loader of a channel's pieces, its first one read", () => {
             'hls.js: some',
             'hls.js: whole',
         ]);
-        expect(tell).toHaveBeenCalledWith({ mute: true, black: false });
+        expect(tell).toHaveBeenCalledWith({
+            mute: true,
+            relayed: true,
+            black: false,
+        });
         // The next pieces are hls.js's alone.
         expect(ask()).toBe(hls);
     });

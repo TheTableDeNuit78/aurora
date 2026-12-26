@@ -98,6 +98,8 @@ export interface WebVideoTimeline {
     readonly offsetSeconds: number;
     /** The whole film; the element only knows what it was handed. */
     readonly durationSeconds: number;
+    /** Where its resume really started, when not the second asked. */
+    readonly resumedSeconds?: number;
     /**
      * Moves the source to an absolute second of the film; `pointed`: a place
      * chosen on the bar, not a step from here (C658 B).
@@ -259,6 +261,9 @@ export class WebVideoControlsAdapter implements PlayerController {
             isLive,
             canSeek,
             ...(jumpsBlocked ? { jumpsBlocked } : {}),
+            ...(timeline?.resumedSeconds === undefined
+                ? {}
+                : { resumedSeconds: timeline.resumedSeconds }),
             ...(liveHeld ? { liveHeld } : {}),
             volume: readVideoVolume(video),
             audioTracks,

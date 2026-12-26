@@ -583,6 +583,7 @@ describe('WebPlayerViewComponent recovery integration', () => {
             'sourceRevision',
             'token',
             'hearTime',
+            'playTs',
         ]);
         const inspected = `${String(applicationToken)} ${String(sourceRevisionToken)} ${JSON.stringify({ applicationToken, sourceRevisionToken, ownership })}`;
         for (const sentinel of sentinels) {

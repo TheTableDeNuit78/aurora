@@ -1,0 +1,12 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -96,7 +96,7 @@
+         const next = at + 5 + length(section, at + 3);
+         played ||= PLAYED_SOUNDS.includes(type);
+         black ||= type === EAC3;
+-        const named = [LATM, AC3, EAC3].includes(type);
++        const named = [LATM + 0x100, AC3, EAC3].includes(type);
+         if (named) first ||= type;
+         dropped ||=
+             named ||

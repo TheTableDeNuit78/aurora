@@ -53,8 +53,19 @@ export async function configureLiveFormat(
     await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
 }
 
-/** Six seconds of a channel whose sound is E-AC-3, named the European way. */
-const dolbyBroadcast = (...reading: string[]) =>
+/** The sounds no list plays, as broadcasts carry them. */
+const UNHEARD = {
+    /** E-AC-3, named the European way. */
+    dolby: ['-c:a', 'eac3', '-mpegts_flags', 'system_b'],
+    /** AAC wrapped the British way: mpegts.js plays it, hls.js does not. */
+    latm: ['-c:a', 'aac', '-mpegts_flags', 'latm'],
+};
+type UnheardSound = keyof typeof UNHEARD;
+const soundOf = (channel: string): UnheardSound =>
+    channel === '10002' ? 'latm' : 'dolby';
+
+/** Six seconds of a channel of the Dolby portal. */
+const broadcast = (sound: UnheardSound, ...reading: string[]) =>
     spawn(
         ffmpegPath ?? 'ffmpeg',
         [
@@ -63,8 +74,8 @@ const dolbyBroadcast = (...reading: string[]) =>
                 __dirname,
                 '../../xtream-mock-server/src/fixtures/live.mpegts'
             ),
-            ...['-c:v', 'copy', '-c:a', 'eac3'],
-            ...['-mpegts_flags', 'system_b', '-f', 'mpegts', 'pipe:1'],
+            ...['-c:v', 'copy', ...UNHEARD[sound]],
+            ...['-f', 'mpegts', 'pipe:1'],
         ],
         { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
     );
@@ -73,15 +84,21 @@ const dolbyBroadcast = (...reading: string[]) =>
  * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, each of its channels a
  * broadcast whose sound Chromium has no decoder for, and that neither
  * mpegts.js nor hls.js tells. The first one's list is refused; the others'
- * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7).
+ * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7), the third one's sound LATM.
  */
 export async function startDolbyPortal() {
     const readable = { 'Access-Control-Allow-Origin': '*' };
-    const chunks: Buffer[] = [];
-    for await (const chunk of dolbyBroadcast().stdout) chunks.push(chunk);
-    const piece = Buffer.concat(chunks);
-    /** How many times each channel is being read. */
-    const open = new Map<string, number>();
+    const sixSeconds = async (sound: UnheardSound) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of broadcast(sound).stdout) chunks.push(chunk);
+        return Buffer.concat(chunks);
+    };
+    const piece = {
+        dolby: await sixSeconds('dolby'),
+        latm: await sixSeconds('latm'),
+    };
+    /** How many of its channels are being read: the account has one place. */
+    let reading = 0;
     let most = 0;
     let pieces = 0;
     const server = createServer(async (request, response) => {
@@ -122,20 +139,23 @@ export async function startDolbyPortal() {
                     );
             return;
         }
-        const reading = (open.get(channel) ?? 0) + 1;
-        open.set(channel, reading);
+        reading += 1;
         most = Math.max(most, reading);
-        const closed = () => open.set(channel, (open.get(channel) ?? 1) - 1);
-        response.once('close', closed);
+        response.once('close', () => {
+            reading -= 1;
+        });
         response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
         if (asked.pathname.includes('/piece-')) {
             pieces += 1;
-            response.end(piece);
+            response.end(piece[soundOf(channel)]);
             return;
         }
-        const broadcast = dolbyBroadcast('-re', '-stream_loop', '-1');
-        broadcast.stdout.pipe(response);
-        response.once('close', () => broadcast.kill());
+        const live = broadcast(
+            soundOf(channel),
+            ...['-re', '-stream_loop', '-1']
+        );
+        live.stdout.pipe(response);
+        response.once('close', () => live.kill());
     });
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
@@ -143,7 +163,7 @@ export async function startDolbyPortal() {
     const { port } = server.address() as AddressInfo;
     return {
         origin: `http://127.0.0.1:${port}`,
-        /** How many times one of its channels was read at the same time. */
+        /** How many of its channels were read at the same time, at most. */
         mostAtOnce: () => most,
         /** The pieces of its channels' lists asked so far. */
         pieces: () => pieces,

@@ -115,6 +115,15 @@ test('@electron @xtream live format, chosen TS then Auto: TS alone, then a faili
         await expect.poll(dolby.pieces, { timeout: 30_000 }).toBeGreaterThan(0);
         await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
         expect(dolby.mostAtOnce()).toBe(1);
+
+        // LATM: its TS again, which plays it without the relay.
+        const pieces = dolby.pieces();
+        await liveChannels(page).nth(2).click();
+        await expect
+            .poll(dolby.pieces, { timeout: 30_000 })
+            .toBeGreaterThan(pieces);
+        await expect.poll(soundBytes, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(dolby.mostAtOnce()).toBe(1);
     } finally {
         await closeElectronApp(app);
         dolby.close();

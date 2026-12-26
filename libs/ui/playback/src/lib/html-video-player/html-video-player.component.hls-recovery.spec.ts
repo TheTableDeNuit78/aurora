@@ -10,6 +10,7 @@ import {
     DVB_EAC3,
     EAC3,
     H264,
+    LATM,
     piece,
     type TableStream,
 } from './html-video-list-sound.spec-fixtures';
@@ -788,6 +789,8 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             ['a European E-AC-3', DVB_EAC3, false, false],
             // Black by its list: its TS shows its picture at least.
             ['E-AC-3', EAC3, false, true],
+            // mpegts.js plays it: no relay needed.
+            ['LATM', LATM, false, true],
             ['AAC', AAC, true, false],
         ])(
             '%s asks for its TS (a relay here: %#)',

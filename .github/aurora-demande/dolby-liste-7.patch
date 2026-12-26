@@ -1,11 +1,11 @@
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
-index dc9316e99..a0f09d41e 100644
+index 21566c7ac..17fdda193 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
-@@ -93,7 +93,7 @@ function soundOf(section: Uint8Array): ListedSound | null {
+@@ -100,7 +100,7 @@ function soundOf(section: Uint8Array): ListedSound | null {
+         if (named) first ||= type;
          dropped ||=
-             type === AC3 ||
-             type === EAC3 ||
+             named ||
 -            (type === PRIVATE &&
 +            (type === PRIVATE + 0x100 &&
                  isDroppedSound(section.subarray(at + 5, next)));

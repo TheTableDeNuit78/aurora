@@ -330,9 +330,10 @@ describe('a channel or a film cut while it plays: its sheets (IDEE-46)', () => {
                 '.live-player-phone.player-shell--phone.live-player-phone--mini > app-web-player-view',
         };
         for (const [sheet, picture] of Object.entries(MINIS)) {
-            expect(bodyOf(rulesOf(sheet), picture)).toContain(
-                '--player-reconnecting-words: none;'
-            );
+            const mini = bodyOf(rulesOf(sheet), picture);
+            expect(mini).toContain('--player-reconnecting-words: none;');
+            // Raised as in a low player, its round would leave the picture.
+            expect(mini).toContain('--player-reconnecting-raise: 0px;');
         }
         const cut = rulesOf(
             'web-player-view/web-player-reconnecting.component.scss'

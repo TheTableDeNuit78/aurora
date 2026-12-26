@@ -1,13 +1,13 @@
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
-index dc9316e99..16d9571e0 100644
+index 21566c7ac..e82c799ad 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
-@@ -97,7 +97,7 @@ function soundOf(section: Uint8Array): ListedSound | null {
+@@ -104,7 +104,7 @@ function soundOf(section: Uint8Array): ListedSound | null {
                  isDroppedSound(section.subarray(at + 5, next)));
          at = next;
      }
--    return { mute: dropped && !played, black };
-+    return { mute: dropped || (dropped && !played), black };
+-    const mute = dropped && !played;
++    const mute = dropped || (dropped && !played);
+     return { mute, relayed: mute && first !== LATM, black };
  }
  
- /**

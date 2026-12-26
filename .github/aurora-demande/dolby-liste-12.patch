@@ -1,13 +1,14 @@
-diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-index bd5ff57a2..1ea7e7465 100644
---- a/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-+++ b/libs/ui/playback/src/lib/html-video-player/html-video-hls.ts
-@@ -83,7 +83,7 @@ export class HtmlVideoHls {
-                       ...HLS_LIVE_FIRST_PIECE,
-                       pLoader: this.ahead.loader(),
-                       fLoader: firstPieceTold((sound) => {
--                          if (this.player === hls) this.unheard(sound);
-+                          if (hls) this.unheard(sound);
-                       }),
-                   }
-                 : {}
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+index 21566c7ac..74745a196 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-list-sound.ts
+@@ -138,8 +138,8 @@ export function firstPieceTold(
+                 // Kept only where there is one: hls.js then reads as it comes.
+                 ...(onProgress && {
+                     onProgress: (stats, asked, data, details) => {
+-                        read(data);
+                         onProgress(stats, asked, data, details);
++                        read(data);
+                     },
+                 }),
+                 onSuccess: (response, stats, asked, details) => {

@@ -8,6 +8,7 @@ export type TableStream = readonly [type: number, ...descriptors: number[]];
 
 export const H264: TableStream = [0x1b];
 export const AAC: TableStream = [0x0f];
+export const LATM: TableStream = [0x11];
 export const AC3: TableStream = [0x81];
 export const EAC3: TableStream = [0x87];
 /** European E-AC-3: a private track, named by its descriptor. */

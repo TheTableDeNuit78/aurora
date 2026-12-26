@@ -1,13 +1,13 @@
 diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-index 4816be24c..62b44e402 100644
+index 1fd5b5955..1dc176d95 100644
 --- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
 +++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-@@ -127,7 +127,7 @@ export class WebPlayerLiveAutoFormat {
-         const played = this.ts();
-         if (played && state.useTs && state.listPlays) {
-             // Tuned to again, the channel asks its list first, as always.
--            forgetSoundlessFilm(played);
-+            void forgetSoundlessFilm;
-             return this.remount(false, state.tried);
-         }
+@@ -151,7 +151,7 @@ export class WebPlayerLiveAutoFormat {
+     playTs({ relayed, black }: ListedSound): boolean {
+         const { tried, pending } = this.state();
          const ts = this.readable();
+-        if (this.destroyed || pending || !ts || tried.includes(ts))
++        if (this.state().started || pending || !ts || tried.includes(ts))
+             return false;
+         // Its engine then asks the relay at once.
+         if (relayed) rememberSoundlessFilm(ts);

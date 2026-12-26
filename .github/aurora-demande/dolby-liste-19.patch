@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-index 4816be24c..c0cf63307 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
-@@ -155,7 +155,7 @@ export class WebPlayerLiveAutoFormat {
-             return false;
-         // Its engine then asks the relay at once.
-         if (mute) rememberSoundlessFilm(ts);
--        return this.remount(true, [...tried, ts], !black);
-+        return this.remount(true, [...tried, ts], !black || black);
-     }
- 
-     /** The TS of the channel, when « Auto » may read it. */
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 40090b093..9730120b3 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -188,7 +188,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         onHeld: (why) => this.connectionLetGo.emit(why),
+         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
+         liveSound: liveSoundOf(() => this.channel),
+-        playTs: (sound) => this.playTs()?.(sound),
++        playTs: (sound) => void sound,
+     };
+     /** hls.js, back after a fatal error (H26-5-1). */
+     private readonly hls = new HtmlVideoHls(

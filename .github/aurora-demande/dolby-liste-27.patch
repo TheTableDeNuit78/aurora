@@ -1,13 +1,13 @@
-diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
-index ed3be98c7..eef1a4bd4 100644
---- a/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
-+++ b/libs/ui/playback/src/lib/web-player-view/web-player-recovery-controller.ts
-@@ -206,7 +206,7 @@ export class WebPlayerRecoveryController {
-                 this.deps.applicationHandoff.owns(binding, token) &&
-                 this.deps.liveFormat.playTs(sound)
-             )
--                this.leaveAddress();
-+                void token;
-         };
-     }
- 
+diff --git a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+index 1fd5b5955..c82b8f48e 100644
+--- a/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
++++ b/libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts
+@@ -80,7 +80,7 @@ export class WebPlayerLiveAutoFormat {
+                 previous?.source.key === source.key ? previous.value.tried : [];
+             // Its list was mute this session: not opened again for nothing.
+             const ts = untracked(() => this.readable());
+-            const useTs = ts !== null && isSoundlessFilm(ts);
++            const useTs = ts !== null && isSoundlessFilm(ts) && tried.length > 99;
+             return {
+                 tried: useTs ? [...tried, ts] : tried,
+                 started:
