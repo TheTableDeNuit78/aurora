@@ -123,8 +123,6 @@ type PlaylistDeleteScenarios = Record<
         readonly watched: readonly boolean[];
         readonly places: readonly unknown[];
         readonly accounts: readonly string[];
-        /** Of a film whose account another device deleted. */
-        readonly elsewhere: number | null;
         /** Once every account is gone. */
         readonly kept: number;
     };
@@ -145,20 +143,16 @@ type PlaylistDeleteScenarios = Record<
 function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
     const moduleUrl = (file: string) =>
         JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
-    // By file: a script run with --eval does not see what an index re-exports.
-    const databaseUrl = (file: string) =>
-        JSON.stringify(
-            pathToFileURL(
-                resolve(process.cwd(), 'libs/shared/database/src/lib', file)
-            ).href
-        );
+    const connectionUrl = JSON.stringify(
+        pathToFileURL(
+            resolve(process.cwd(), 'libs/shared/database/src/lib/connection.ts')
+        ).href
+    );
     const script = `
         const { default: Database } = await import('better-sqlite3');
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
         const schema = await import('@iptvnator/shared/database/schema');
-        const { __databaseConnectionTestHooks: hooks } = await import(${databaseUrl('connection.ts')});
-        const { ensureBackupOutbox } = await import(${databaseUrl('backup-outbox.ts')});
-        const { applyBackupItems } = await import(${databaseUrl('backup-restore-items.ts')});
+        const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
         const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
         const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
@@ -277,16 +271,9 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
             .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.durationSeconds, row.seriesXtreamId, row.seasonNumber, row.episodeNumber])
             .sort((a, b) => a[2] - b[2]);
         const accounts = sqlite.prepare('SELECT id FROM playlists').all().map((row) => row.id);
-        // The read-back of the backup deletes that account's row itself.
-        sqlite.exec("INSERT INTO playlists (id, name, serverUrl, type, payload) VALUES ('away', 'away', 'http://panel.example', 'xtream', '{}')");
-        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds) VALUES ('away', 101, 'vod', 1800)");
-        download.run('away', 101, 'vod', null, null, null);
-        ensureBackupOutbox(sqlite);
-        applyBackupItems(sqlite, [{ kind: 'account', key: 'away', at: Date.now() + 60000, deleted: true }]);
-        const elsewhere = (await getPlaybackPosition(db, 'away', 101, 'vod'))?.positionSeconds ?? null;
         await deleteAllPlaylists(db);
         const kept = count("SELECT count(*) AS n FROM app_state WHERE key LIKE 'download-place:%'");
-        results.downloaded = { left, watched, places, accounts, elsewhere, kept };
+        results.downloaded = { left, watched, places, accounts, kept };
         sqlite.close();
         process.stdout.write(JSON.stringify(results));
     `;
@@ -1017,8 +1004,7 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
                 ['vod', 201, 1500, 7200, null, null, null],
             ],
             accounts: ['other'],
-            elsewhere: 1800,
-            kept: 5,
+            kept: 4,
         });
     });
 });

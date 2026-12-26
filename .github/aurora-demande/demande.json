@@ -1,103 +1,38 @@
 {
- "source": "1042d0303f2443df8013aa5c60fb1642979e7aa5",
+ "source": "9b649f28f2da057da0db4d51fa80929c9be8cc5a",
  "lots": [
   "commit",
-  "date.json"
+  "sonde.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "7a8fe7dbc435e9893f9674cd0f7063d39062d08d",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
-   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-account-lists.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard-link.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-heard.spec.ts",
-   "libs/shared/database/src/lib/backup-kind-setting.spec.ts",
-   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
-   "libs/shared/database/src/lib/backup-setting-merge.spec.ts"
+   "tools/aurora-speed/measure-gestes.test.cjs"
   ],
   "fausses": [
    {
-    "id": "date-supprime-ligne",
+    "id": "sonde-listes-ancienne",
     "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
+    "tombe": "a late change counts if it shows",
+    "dit": "l'ancienne sonde remise : elle ne nomme plus ce qui change en dernier"
    },
    {
-    "id": "date-supprime-lue",
+    "id": "sonde-listes-adresse",
     "specs": [
-     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+     "tools/aurora-speed/measure-gestes.test.cjs"
     ],
-    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
-    "dit": ""
-   },
-   {
-    "id": "date-pas-rendue",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
-   },
-   {
-    "id": "date-maintenant",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
-   },
-   {
-    "id": "date-pas-comparee",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
-   },
-   {
-    "id": "date-remplacee-repart",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
-   },
-   {
-    "id": "date-jamais-envoyee",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
-   },
-   {
-    "id": "date-pas-oubliee",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
+    "tombe": "a late change counts if it shows",
+    "dit": "l'adresse d'une image écrite en entier : elle porterait le compte"
    }
   ],
   "formes": [
-   "apps/electron-backend/src/app/database/operations/download-place.operations.ts",
-   "apps/electron-backend/src/app/database/operations/playback-position.operations.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
-   "apps/electron-backend/src/app/database/operations/playlist.operations.ts",
-   "libs/shared/database/src/index.ts",
-   "libs/shared/database/src/lib/backup-restore-items.spec.ts",
-   "libs/shared/database/src/lib/backup-restore-items.ts",
-   "libs/shared/database/src/lib/download-places.ts"
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/measure-listes.cjs"
   ]
  }
 }

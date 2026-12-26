@@ -1,440 +1,213 @@
-diff --git a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
-index 5ea93784f..06d6a5389 100644
---- a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
-@@ -1,10 +1,6 @@
- import { and, desc, eq, sql } from 'drizzle-orm';
- import * as schema from '@iptvnator/shared/database/schema';
- import type { AppDatabase } from '../database.types';
--import {
--    readDownloadPlaces,
--    saveDownloadPlace,
--} from './download-place.operations';
- 
- type PlaylistType = 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
- 
-@@ -28,15 +24,14 @@ type PlaybackPositionPayload = {
-  * « Imported Playlist » row for it, which brought the deleted account back
-  * and let its catalog import again under it (3B-SUPPR-COMPTE-BLOQUE; the
-  * rows already made: `placeholder-playlists.ts`). The position is dropped
-- * and the caller told: nothing is written — but a downloaded title's, kept
-- * under its download (`download-place.operations.ts`).
-+ * and the caller told: nothing is written.
+diff --git a/tools/aurora-speed/measure-gestes.test.cjs b/tools/aurora-speed/measure-gestes.test.cjs
+index 5d2c38783..46aa8cd08 100644
+--- a/tools/aurora-speed/measure-gestes.test.cjs
++++ b/tools/aurora-speed/measure-gestes.test.cjs
+@@ -23,7 +23,7 @@ const GRID_PROBES = {
+     pages: require('./measure-pages.cjs').etapeDansLaPage,
+ };
+ /** Those that say what moved last, too. */
+-const NAMING = ['gestes', 'listes', 'direct-guide'];
++const NAMING = ['gestes', 'direct-guide'];
+ /** Every probe that says when the page last moved: the same watch, written in each (a function sent to the page brings nothing with it). */
+ const PROBES = {
+     ...GRID_PROBES,
+@@ -84,7 +84,6 @@ function ownClock(window) {
+  * `early`, whether it watched the page before the card was there; and `came`, when `gone` went away. The first place asked for after that takes
+  * `slow` ms, as the layout of a change does.
+  * `already` was in the page before the click; `comes` comes with the card; `noted` is the film a suite starred before.
+- * A picture of `later` marked `data-loads` is there 20 ms after it comes: asked for 60 ms after the click, received at 290.
   */
- async function playlistExists(
-     db: AppDatabase,
-     playlistId: string
- ): Promise<boolean> {
-     const existing = await db
--        .select({ id: schema.playlists.id })
-+        .select()
-         .from(schema.playlists)
-         .where(eq(schema.playlists.id, playlistId))
-         .limit(1);
-@@ -49,7 +44,7 @@ export async function savePlaybackPosition(
-     data: PlaybackPositionPayload
- ): Promise<{ success: boolean }> {
-     if (!(await playlistExists(db, playlistId))) {
--        return { success: await saveDownloadPlace(db, playlistId, data) };
-+        return { success: false };
-     }
- 
-     const values = {
-@@ -203,23 +198,8 @@ export async function getPlaybackPosition(
-             )
-         )
-         .limit(1);
--    if (result[0]) return result[0];
--
--    const places = await placesWithoutAccount(db, playlistId);
--    return (
--        places.find(
--            (place) =>
--                place.contentXtreamId === contentXtreamId &&
--                place.contentType === contentType
--        ) ?? null
--    );
--}
- 
--/** What its downloads kept once the account is gone; none while it is there. */
--async function placesWithoutAccount(db: AppDatabase, playlistId: string) {
--    return (await playlistExists(db, playlistId))
--        ? []
--        : readDownloadPlaces(db, playlistId);
-+    return result[0] || null;
- }
- 
- export async function getSeriesPlaybackPositions(
-@@ -256,11 +236,10 @@ export async function getAllPlaybackPositions(
-     db: AppDatabase,
-     playlistId: string
- ) {
--    const rows = await db
-+    return db
-         .select()
-         .from(schema.playbackPositions)
-         .where(eq(schema.playbackPositions.playlistId, playlistId));
--    return rows.length > 0 ? rows : placesWithoutAccount(db, playlistId);
- }
- 
- /** Backup replacement must never commit deletion without all restored rows. */
-diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-index 8b99532ea..8ef33ffe9 100644
---- a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-+++ b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-@@ -116,19 +116,7 @@ interface PlaylistDeleteRun {
- type PlaylistDeleteScenarios = Record<
-     'midContent' | 'afterCatalog' | 'afterAccountRow' | 'complete',
-     PlaylistDeleteRun
--> & {
--    readonly downloaded: {
--        /** Of a downloaded film, then of one that is not. */
--        readonly left: readonly (number | null)[];
--        readonly watched: readonly boolean[];
--        readonly places: readonly unknown[];
--        readonly accounts: readonly string[];
--        /** Of a film whose account another device deleted. */
--        readonly elsewhere: number | null;
--        /** Once every account is gone. */
--        readonly kept: number;
--    };
--};
-+>;
- 
- /**
-  * Runs `deletePlaylist` against Electron's native SQLite with every table
-@@ -136,8 +124,7 @@ type PlaylistDeleteScenarios = Record<
-  * content cascade is what C184 is about), the way the database worker runs
-  * it, with two content rows per transaction so each category is one group.
-  * Four fresh databases: a stop mid-content, a stop after the catalogue, a
-- * stop once the account row is gone, and a complete delete; a fifth has
-- * downloads, watched once their account is gone. A stopped
-+ * stop once the account row is gone, and a complete delete. A stopped
-  * account then goes through what Préparer does since R5: the missing rows
-  * written back, the favorites relinked when the type completes, the kept
-  * history replayed. One JSON document.
-@@ -145,22 +132,17 @@ type PlaylistDeleteScenarios = Record<
- function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
-     const moduleUrl = (file: string) =>
-         JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
--    // By file: a script run with --eval does not see what an index re-exports.
--    const databaseUrl = (file: string) =>
--        JSON.stringify(
--            pathToFileURL(
--                resolve(process.cwd(), 'libs/shared/database/src/lib', file)
--            ).href
--        );
-+    const connectionUrl = JSON.stringify(
-+        pathToFileURL(
-+            resolve(process.cwd(), 'libs/shared/database/src/lib/connection.ts')
-+        ).href
-+    );
-     const script = `
-         const { default: Database } = await import('better-sqlite3');
-         const { drizzle } = await import('drizzle-orm/better-sqlite3');
-         const schema = await import('@iptvnator/shared/database/schema');
--        const { __databaseConnectionTestHooks: hooks } = await import(${databaseUrl('connection.ts')});
--        const { ensureBackupOutbox } = await import(${databaseUrl('backup-outbox.ts')});
--        const { applyBackupItems } = await import(${databaseUrl('backup-restore-items.ts')});
--        const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
--        const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
-+        const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
-+        const { deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
-         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
-         const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
-         // [category, watched film, favorite film]: three categories for the
-@@ -262,32 +244,6 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+ async function play(
+     top,
+@@ -157,11 +156,6 @@ async function play(
              };
-             base.sqlite.close();
-         }
--        const { sqlite, db, count } = open();
--        const download = sqlite.prepare("INSERT INTO downloads (playlist_id, xtream_id, content_type, series_xtream_id, season_number, episode_number, title, url, status) VALUES (?, ?, ?, ?, ?, ?, 'Title', 'http://panel.example/file', 'completed')");
--        for (const [account, film] of [['p', 101], ['p', 201], ['other', 901]]) download.run(account, film, 'vod', null, null, null);
--        // An episode of the same number as a film: each has its own place.
--        download.run('p', 101, 'episode', 7, 1, 3);
--        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, series_xtream_id, season_number, episode_number, position_seconds) VALUES ('p', 101, 'episode', 7, 1, 3, 300)");
--        const watch = async (contentXtreamId) => (await savePlaybackPosition(db, 'p', { contentXtreamId, contentType: 'vod', positionSeconds: 1500, durationSeconds: 7200 })).success;
--        const placeOf = async (film) => (await getPlaybackPosition(db, 'p', film, 'vod'))?.positionSeconds ?? null;
--        await deletePlaylist(db, 'p');
--        const left = [await placeOf(101), await placeOf(301)];
--        const watched = [await watch(201), await watch(301)];
--        const places = (await getAllPlaybackPositions(db, 'p'))
--            .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.durationSeconds, row.seriesXtreamId, row.seasonNumber, row.episodeNumber])
--            .sort((a, b) => a[2] - b[2]);
--        const accounts = sqlite.prepare('SELECT id FROM playlists').all().map((row) => row.id);
--        // The read-back of the backup deletes that account's row itself.
--        sqlite.exec("INSERT INTO playlists (id, name, serverUrl, type, payload) VALUES ('away', 'away', 'http://panel.example', 'xtream', '{}')");
--        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds) VALUES ('away', 101, 'vod', 1800)");
--        download.run('away', 101, 'vod', null, null, null);
--        ensureBackupOutbox(sqlite);
--        applyBackupItems(sqlite, [{ kind: 'account', key: 'away', at: Date.now() + 60000, deleted: true }]);
--        const elsewhere = (await getPlaybackPosition(db, 'away', 101, 'vod'))?.positionSeconds ?? null;
--        await deleteAllPlaylists(db);
--        const kept = count("SELECT count(*) AS n FROM app_state WHERE key LIKE 'download-place:%'");
--        results.downloaded = { left, watched, places, accounts, elsewhere, kept };
--        sqlite.close();
-         process.stdout.write(JSON.stringify(results));
-     `;
-     return JSON.parse(
-@@ -1004,21 +960,4 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
-         expect(run.replayed).toBeNull();
-         expect(run.other).toEqual(NEIGHBOUR);
-     });
--
--    // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3: the film stays on the disk
--    // and played from its start each time once its account was removed.
--    it('a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back', () => {
--        expect(scenarios.downloaded).toEqual({
--            left: [1200, null],
--            watched: [true, false],
--            places: [
--                ['episode', 101, 300, null, 7, 1, 3],
--                ['vod', 101, 1200, 7200, null, null, null],
--                ['vod', 201, 1500, 7200, null, null, null],
--            ],
--            accounts: ['other'],
--            elsewhere: 1800,
--            kept: 5,
--        });
--    });
- });
-diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
-index 3076c23c3..7230f7585 100644
---- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
-+++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
-@@ -32,7 +32,6 @@ import {
-     moveDownloadAddresses,
-     readDownloadAccount,
- } from './download-account-address';
--import { keepDownloadPlaces } from './download-place.operations';
- import {
-     noteHeardFrenchWrite,
-     noteLanguageExceptionsWrite,
-@@ -648,15 +647,13 @@ async function deleteCollectedPlaylistRows(
-             continue;
-         }
-         await checkpointOperation(control);
--        const changes = await db.transaction((tx) => {
--            if (stage.table === schema.playbackPositions) {
--                keepDownloadPlaces(db, playlistId);
--            }
--            return tx
--                .delete(stage.table)
--                .where(eq(stage.table.playlistId, playlistId))
--                .run().changes;
--        });
-+        const changes = await db.transaction(
-+            (tx) =>
-+                tx
-+                    .delete(stage.table)
-+                    .where(eq(stage.table.playlistId, playlistId))
-+                    .run().changes
-+        );
-         // The content cascade has already taken the history of the titles
-         // deleted above, and rows added since the count go too: a finished
-         // stage reports its whole share, never past 100 % nor stuck below.
-@@ -827,7 +824,6 @@ export async function deleteAllPlaylists(
-         },
-     ] as const;
- 
--    keepDownloadPlaces(db);
-     let current = 0;
-     const total = deleteStages.length;
- 
-diff --git a/libs/shared/database/src/index.ts b/libs/shared/database/src/index.ts
-index 56a0012c5..eb8969e5c 100644
---- a/libs/shared/database/src/index.ts
-+++ b/libs/shared/database/src/index.ts
-@@ -28,4 +28,3 @@ export * from './lib/backup-kind-heard-link';
- export * from './lib/heard-read-back';
- export * from './lib/backup-lists';
- export * from './lib/playback-cuts-file';
--export { DOWNLOAD_PLACE_PREFIX } from './lib/download-places';
-diff --git a/libs/shared/database/src/lib/backup-restore-items.spec.ts b/libs/shared/database/src/lib/backup-restore-items.spec.ts
-index 41f8e787f..0eeb411db 100644
---- a/libs/shared/database/src/lib/backup-restore-items.spec.ts
-+++ b/libs/shared/database/src/lib/backup-restore-items.spec.ts
-@@ -291,35 +291,10 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
-         expect(out['marks']).toEqual([]);
-     });
- 
--    it('an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account', () => {
-+    it('an account deleted remotely takes its rows; its older children do not come back', () => {
-         const out = runOnSqlite(`
-             const pc = open();
-             seed(pc);
--            const other = key('p1', 'vod', '102');
--            const removed = key('p1', 'vod', '103');
--            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00'), ('p1', 103, 'vod', 700, '2026-11-30 21:00:00')");
--            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
--            pc.exec('DELETE FROM backup_outbox');
--            const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
--            // Minutes from now on; the base writes them to the second.
--            const minute = (n) => Math.floor(later / 1000) * 1000 + n * 60000;
--            const date = (n) => new Date(minute(n)).toISOString().slice(0, 19).replace('T', ' ');
--            const minutes = (ms) => (ms - minute(0)) / 60000;
--            const account = remoteOf(pc, 'account', K.account, later + 20);
--            // The backup's own: an older place, a newer one, one removed.
--            const back = [
--                account,
--                remoteOf(pc, 'position', K.position, later - 20),
--                remoteOf(pc, 'position', other, minute(2), { position_seconds: 3000, updated_at: date(2) }),
--                gone('position', removed, minute(2)),
--            ];
--            const watch = (id, positionSeconds, at) =>
--                pc.prepare('UPDATE app_state SET value = ?, updated_at = ? WHERE key = ?').run(JSON.stringify({ durationSeconds: 7000, positionSeconds }), at, 'download-place:' + id);
--            const places = () =>
--                pc.prepare('SELECT content_xtream_id, position_seconds, duration_seconds, updated_at FROM playback_positions ORDER BY content_xtream_id').raw().all()
--                    .map(([id, position, duration, at]) => [id, position, duration, minutes(Date.parse(at.replace(' ', 'T') + 'Z'))]);
--            const sent = () =>
--                outbox.readBackupMarks(pc, 100).map((mark) => [mark.kind, mark.key.split(outbox.BACKUP_KEY_SEPARATOR)[2], mark.op, minutes(mark.changedAt)]).sort();
-             const remote = [
-                 remoteOf(pc, 'favorite', K.favorite, later - 10, { title: 'Old' }),
-                 gone('recent', K.recent, later - 5),
-@@ -332,24 +307,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
-             out.marks = marks(pc);
-             out.again = restore.applyBackupItems(pc, remote);
-             out.marksAgain = marks(pc);
--            out.kept = kept();
--            // Watched further while the account was gone.
--            watch(7, 5000, date(1));
--            out.returned = restore.applyBackupItems(pc, back);
--            out.places = places();
--            out.keptAfter = kept();
--            out.sent = sent();
--            // Deleted again, then back alone, as when listening: its places come later.
--            restore.applyBackupItems(pc, [gone('account', K.account, minute(3))]);
--            out.alone = restore.applyBackupItems(pc, [{ ...account, at: minute(4) }]);
--            out.placesAlone = places();
--            out.sentAlone = sent();
--            out.then = restore.applyBackupItems(pc, [
--                remoteOf(pc, 'position', K.position, minute(5), { position_seconds: 6000, updated_at: date(5) }),
--                remoteOf(pc, 'position', other, minute(1), { position_seconds: 2500, updated_at: date(1) }),
--            ]);
--            out.placesThen = places();
--            out.sentThen = sent();
-         `);
-         expect(out['result']).toEqual({
-             ...NONE,
-@@ -357,45 +314,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
-             ignored: 2,
-             waiting: 1,
-         });
--        // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3.
--        expect(out['kept']).toEqual([
--            [
--                'download-place:6',
--                '{"durationSeconds":null,"positionSeconds":700}',
--                '2026-11-30 21:00:00',
--            ],
--            [
--                'download-place:7',
--                '{"durationSeconds":7000,"positionSeconds":1200}',
--                '2026-11-30 20:30:00',
--            ],
--            [
--                'download-place:8',
--                '{"durationSeconds":null,"positionSeconds":900}',
--                '2026-11-30 21:00:00',
--            ],
--        ]);
--        expect(out['returned']).toEqual({ ...NONE, applied: 3, kept: 1 });
--        expect(out['places']).toEqual([
--            [101, 5000, 7000, 1],
--            [102, 3000, null, 2],
--        ]);
--        expect(out['keptAfter']).toEqual([]);
--        expect(out['sent']).toEqual([['position', '101', 'put', 1]]);
--        // The account alone: its places are back at once, not dated « now »…
--        expect(out['alone']).toEqual({ ...NONE, applied: 1 });
--        expect(out['placesAlone']).toEqual(out['places']);
--        expect(out['sentAlone']).toEqual([
--            ['position', '101', 'put', 1],
--            ['position', '102', 'put', 2],
--        ]);
--        // …so the newest wins afterwards, whichever device watched last.
--        expect(out['then']).toEqual({ ...NONE, applied: 1, kept: 1 });
--        expect(out['placesThen']).toEqual([
--            [101, 6000, 7000, 5],
--            [102, 3000, null, 2],
--        ]);
--        expect(out['sentThen']).toEqual([['position', '102', 'put', 2]]);
-         expect(out['rows']).toEqual({
-             account: null,
-             favorite: null,
-diff --git a/libs/shared/database/src/lib/backup-restore-items.ts b/libs/shared/database/src/lib/backup-restore-items.ts
-index 91d7f8820..ac5370235 100644
---- a/libs/shared/database/src/lib/backup-restore-items.ts
-+++ b/libs/shared/database/src/lib/backup-restore-items.ts
-@@ -1,10 +1,7 @@
- import type Database from 'better-sqlite3';
- import { readBackupItem } from './backup-items';
- import type { BackupItemValue } from './backup-items';
--import {
--    applyBackupSetting,
--    backupSettingsBefore,
--} from './backup-kind-setting';
-+import { applyBackupSetting, backupSettingsBefore } from './backup-kind-setting';
- import type { BackupSettingsBefore } from './backup-kind-setting';
- import { afterBackupApply, backupKindModule } from './backup-kinds';
- import {
-@@ -25,11 +22,6 @@ import {
-     sameColumns,
-     type Bindable,
- } from './backup-restore-columns';
--import {
--    giveBackAccountPlaces,
--    keepAccountPlaces,
--    markPlacesGivenBack,
--} from './download-places';
- 
- /**
-  * 3R-FIREBASE: the backup read back at start-up, applied to the base.
-@@ -134,8 +126,6 @@ export function applyBackupItems(
-     let resend: string[] = [];
-     /** T3: what this PC had before this read-back wrote anything. */
-     let settingsBefore: BackupSettingsBefore = { app: false, names: new Set() };
--    /** The downloads' places given back with an account, still this PC's own. */
--    const givenBack = new Map<string, number>();
- 
-     const accountExists = (id: string): boolean =>
-         stmt('SELECT 1 FROM playlists WHERE id = ?').get(id) !== undefined;
-@@ -158,7 +148,6 @@ export function applyBackupItems(
-         const local = readBackupItem(sqliteDb, item);
-         if (item.deleted === true) {
-             if (local === null) return 'unchanged';
--            keepAccountPlaces(sqliteDb, item.key);
-             stmt('DELETE FROM playlists WHERE id = ?').run(item.key);
-             return 'applied';
-         }
-@@ -191,13 +180,6 @@ export function applyBackupItems(
-             stmt(
-                 `INSERT INTO playlists (${columns.join(', ')}) VALUES (${marks.join(', ')})`
-             ).run(item.key, ...values);
--            // Before the backup's own positions, each with its real date: the
--            // newest wins, whether they come in this read-back or in a later one.
--            const places = giveBackAccountPlaces(sqliteDb, item.key);
--            for (const [key, at] of places) {
--                localMarks.set(markId('position', key), at);
--                givenBack.set(key, at);
+         };
+         pictures(window);
+-        // Nor any list of what the network gave.
+-        window.performance.setResourceTimingBufferSize = () => undefined;
+-        window.performance.getEntriesByName = () => [
+-            { startTime: clicked + 60, responseEnd: clicked + 290 },
+-        ];
+         const style = window.getComputedStyle.bind(window);
+         window.getComputedStyle = (element) => {
+             const { visibility, display, opacity } = style(element);
+@@ -183,14 +177,6 @@ async function play(
+                         into.append(what);
+                     }
+                     window.document.body.insertAdjacentHTML('beforeend', later);
+-                    for (const picture of window.document.querySelectorAll(
+-                        '[data-loads]'
+-                    ))
+-                        setTimeout(
+-                            () =>
+-                                picture.dispatchEvent(new window.Event('load')),
+-                            20
+-                        );
+                     came = window.performance.now() - clicked;
+                     dirty = slow > 0;
+                 }, 250);
+@@ -568,12 +554,6 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
+                         ).join(''),
+                         probe,
+                     })),
+-                picture:
+-                    name === 'listes' &&
+-                    (await play(300, {
+-                        later: '<img class="poster" src="http://iptv.example/ACCOUNT/SECRET/1.jpg" data-loads>',
+-                        probe,
+-                    })),
+                 spacer: await play(300, { gone: '.grid-list__spacer', probe }),
+                 words: await play(300, {
+                     comes,
+@@ -610,17 +590,6 @@ test('a late change counts if it shows, never a spacer the grid gives back for r
+             const last = named(grid.many);
+             assert.equal(last.length, 12, heard);
+             assert.equal(last.at(-1), '+ i.c13.n dans body', heard);
+-            // Four sheets of films ended late, and nothing told the app from the network (26 Dec 2026). Never the address: a provider's holds the account.
+-            if (grid.picture) {
+-                const [came, loaded] = named(grid.picture);
+-                assert.equal(came, '+ img.poster dans body', heard);
+-                assert.match(
+-                    loaded,
+-                    /^image img\.poster dans body \[autre serveur, demandée à 6\d, reçue à 29\d\]$/,
+-                    heard
+-                );
+-                assert.doesNotMatch(heard, /ACCOUNT|SECRET|iptv\.example/);
 -            }
          }
-         return 'applied';
-     };
-@@ -443,16 +425,12 @@ export function applyBackupItems(
+         if (grid) {
+             // « complet »: the 2nd time of the returns to Films said 277 ms for the spacer, a film marked as watched 185 for the words (25 Dec 2026).
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 1576b1f81..320b86f17 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -5,8 +5,7 @@
+ //   - « contenu » : la 1re image où l'effet attendu est là (la liste a changé, le menu est ouvert) ;
+ //   - « apresImage » : cette image est peinte ;
+ //   - « place » (fiche-quitter) : la carte quittée est revenue à la hauteur qu'elle avait, à 2 px près, ET y reste jusqu'au calme ;
+-//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après ;
+-//   - « derniers » : les derniers changements, nommés, l'origine d'une image avec eux.
++//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après.
+ // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps.
+ // PAS ICI : « Actualiser la source » (ligne 40) — il relit tout chez le fournisseur ; les images de la vitrine venues du réseau (43) ont la leur ; déjà sur le PC, elles sont ici. Une lettre tapée (38, 63) : ici
+ // une seule, pour son plafond ; toute une frappe, de vraies touches, la liste vide et le gel compris : measure-frappe.cjs.
+@@ -646,59 +645,9 @@ function gesteDansLaListe({
+         const attente = egal ? 2000 : 8000;
+         let dernier = 0;
+         const bouges = [];
+-        const vus = [];
+-        /**
+-         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant), comme dans measure-gestes.cjs. Une image dit aussi
+-         * qui la sert, quand elle est demandée et reçue : une fiche finie tard, c'est l'app, ou internet (5-LISTES-FICHE-DERNIERE-IMAGE-F3).
+-         * Jamais son adresse : celle d'un fournisseur peut porter le compte.
+-         */
+-        const derniers = () => {
+-            const nom = (n) =>
+-                n.nodeType === 1
+-                    ? [n.localName, ...n.classList].join('.')
+-                    : n.nodeName;
+-            const venue = (i) => {
+-                const adresse = i.currentSrc || i.src;
+-                if (!adresse) return '';
+-                const { protocol, hostname, href } = new URL(
+-                    adresse,
+-                    location.href
+-                );
+-                const serveur = !protocol.startsWith('http')
+-                    ? protocol
+-                    : /(^|\.)tmdb\.org$/.test(hostname)
+-                      ? 'tmdb'
+-                      : 'autre serveur';
+-                // Moins de 0 : demandée avant le geste. Aucune : jamais demandée, l'image était en mémoire.
+-                const [p] = performance.getEntriesByName(href).slice(-1);
+-                return p
+-                    ? ` [${serveur}, demandée à ${Math.round(p.startTime - t0)}, reçue à ${Math.round(p.responseEnd - t0)}]`
+-                    : ` [${serveur}, en mémoire]`;
+-            };
+-            const lignes = new Map();
+-            for (const [quand, signe, noeuds, ou] of vus) {
+-                const ligne =
+-                    [
+-                        `${Math.round(quand)} ms :`,
+-                        signe,
+-                        ...[...noeuds].map(nom),
+-                        'dans',
+-                        nom(ou),
+-                    ]
+-                        .join(' ')
+-                        .slice(0, 200) +
+-                    (signe === 'image' ? venue(noeuds[0]) : '');
+-                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
+-            }
+-            return [...lignes]
+-                .slice(-12)
+-                .map(([ligne, fois]) =>
+-                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
+-                );
+-        };
+         let t0 = 0;
+         const ms = () => performance.now() - t0;
+-        const noter = (n, ...quoi) => {
++        const noter = (n) => {
+             const e = n.nodeType === 1 ? n : n.parentElement;
+             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
+             if (
+@@ -709,35 +658,31 @@ function gesteDansLaListe({
+                 return;
+             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
+             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
+-            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
++            if (e && r.contenu !== null) bouges.push([e, ms()]);
+         };
+         const guet = new MutationObserver((liste) => {
+             for (const m of liste) {
+-                if (m.type !== 'childList')
+-                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
++                if (m.type !== 'childList') noter(m.target);
+                 for (const n of m.addedNodes)
+                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
+-                        noter(n, '+', [n], m.target);
++                        noter(n);
+                 const cale = [...m.removedNodes].some((n) =>
+                     n.classList?.contains('grid-list__spacer')
+                 );
+                 if (cale) r.cale = Math.round(ms());
+                 else if (m.removedNodes.length && !m.addedNodes.length)
+-                    noter(m.target, '−', m.removedNodes, m.target);
++                    noter(m.target);
              }
-             result[outcome] += 1;
-             if (outcome === 'applied') applied.push(item);
--            // The backup's place is newer, or the same: ours does not leave.
--            const taken = outcome === 'applied' || outcome === 'unchanged';
--            if (taken && item.kind === 'position') givenBack.delete(item.key);
+         });
+-        const image = ({ target: i }) =>
+-            i?.tagName === 'IMG' &&
+-            noter(i, 'image', [i], i.parentElement ?? i);
++        const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
+         if (retrouve) r.place = null;
+         const tour = () => {
+             const t = ms();
+-            for (const [e, quand, quoi] of bouges.splice(0))
++            for (const [e, quand] of bouges.splice(0))
+                 if (vis(e)) {
+                     // Son arrivée, plus la mise en page qu'il demande, faite ici.
+                     dernier = quand + ms() - t;
+                     r.changements++;
+-                    vus.push([quand, ...quoi]);
+                 }
+             if (retrouve) {
+                 const c = carte(retrouve, quittee.cle);
+@@ -767,7 +712,6 @@ function gesteDansLaListe({
+                 guet.disconnect();
+                 document.removeEventListener('load', image, true);
+                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
+-                r.derniers = derniers();
+                 // Aucune carte entière à l'écran : l'app remontre la carte coupée, son « écart » ne juge rien
+                 if (quittee?.coupee) r.coupee = true;
+                 if (images) r.images = images.map((sel) => neuves(sel).length);
+@@ -817,8 +761,6 @@ function gesteDansLaListe({
+             if (prend) prend.focus({ preventScroll: true });
+             else document.activeElement?.blur?.();
          }
-         // In this transaction: a failure undoes the whole read-back.
-         const kinds = afterBackupApply(sqliteDb, applied);
-         // The marks the triggers posted while restoring.
-         stmt(`DELETE FROM ${BACKUP_OUTBOX_TABLE} WHERE seq > ?`).run(before);
-         markBackupSettingsAgain(sqliteDb, resend);
--        markPlacesGivenBack(sqliteDb, givenBack);
-         return kinds;
-     });
-     const appliedKinds = all();
+-        // Chrome n'en garde que 250 : après vingt gestes, une image n'y était plus (« derniers »)
+-        performance.setResourceTimingBufferSize(5000);
+         t0 = performance.now();
+         if (par === 'choisir' || par === 'ecrire') {
+             element.value = valeur;

@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-listes.cjs b/tools/aurora-speed/measure-listes.cjs
+index 1576b1f815..4c48d5fd39 100644
+--- a/tools/aurora-speed/measure-listes.cjs
++++ b/tools/aurora-speed/measure-listes.cjs
+@@ -668,7 +668,7 @@ function gesteDansLaListe({
+                     ? protocol
+                     : /(^|\.)tmdb\.org$/.test(hostname)
+                       ? 'tmdb'
+-                      : 'autre serveur';
++                      : href;
+                 // Moins de 0 : demandée avant le geste. Aucune : jamais demandée, l'image était en mémoire.
+                 const [p] = performance.getEntriesByName(href).slice(-1);
+                 return p

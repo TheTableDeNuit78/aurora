@@ -1,5 +1,4 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { DOWNLOAD_PLACE_PREFIX } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 
@@ -10,9 +9,8 @@ import type { AppDatabase } from '../database.types';
  * account goes, then as it plays, and read only while the account is gone.
  * In `app_state`, as the history's journal is: a table of its own would raise
  * SCHEMA_GENERATION, and an Aurora of before would refuse the base.
- * An account another device deletes or brings back: `download-places.ts`, in
- * the shared database.
  */
+const PLACE_PREFIX = 'download-place:';
 
 type PlaybackPosition = typeof schema.playbackPositions.$inferSelect;
 type PlaceContent = Pick<PlaybackPosition, 'contentType' | 'contentXtreamId'>;
@@ -32,11 +30,7 @@ function writeDownloadPlace(
     const updatedAt = at ?? sql`CURRENT_TIMESTAMP`;
     // .run(), not .execute(): also called inside a synchronous transaction.
     db.insert(schema.appState)
-        .values({
-            key: `${DOWNLOAD_PLACE_PREFIX}${downloadId}`,
-            value,
-            updatedAt,
-        })
+        .values({ key: `${PLACE_PREFIX}${downloadId}`, value, updatedAt })
         .onConflictDoUpdate({
             target: schema.appState.key,
             set: { value, updatedAt },
@@ -137,7 +131,7 @@ export async function readDownloadPlaces(
             schema.appState,
             eq(
                 schema.appState.key,
-                sql`${DOWNLOAD_PLACE_PREFIX} || ${schema.downloads.id}`
+                sql`${PLACE_PREFIX} || ${schema.downloads.id}`
             )
         )
         .where(eq(schema.downloads.playlistId, playlistId));
