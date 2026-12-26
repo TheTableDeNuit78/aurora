@@ -1,9 +1,16 @@
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+import {
+    appendFileSync,
+    closeSync,
+    lstatSync,
+    openSync,
+    readdirSync,
+    readFileSync,
+    readSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { crashElectronApp } from './support/crash-electron-app';
 import {
     addXtreamPortal,
     clickCategoryByNameExact,
@@ -59,59 +66,333 @@ async function fetchCatalogMovies(
     return (await response.json()) as CatalogMovie[];
 }
 
-// PROBE (window 3, 26 Dec 2026), never delivered: does localStorage reach the
-// disk when Aurora closes?
-const SEEDS_KEY = 'aurora:dashboard-kept-seeds';
-const MARKS_KEY = 'aurora:dashboard-hidden-from-home';
-const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-close-rounds.txt');
+// PROBE 4 (window 3, 26 Dec 2026), never delivered: relaunched right after a
+// normal close, Aurora sometimes finds an empty localStorage. Is the old one
+// still there, and what does it let go of first?
+const MARK_KEY = 'aurora:probe-mark';
+const ROUNDS = 100;
+const RELAUNCHES = 4;
+const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-relaunch-rounds.txt');
+const MODES = ['now', 'early', 'wait'] as const;
+type Mode = (typeof MODES)[number];
+type Holder = 'lockfile' | 'storage' | 'process';
+type Released = Partial<Record<Holder, number>>;
+
+interface Relaunch {
+    readonly name: string;
+    readonly first: boolean;
+    readonly mode: Mode;
+    readonly calibrated: boolean;
+    /** Ms since the close was asked. */
+    readonly launched: number;
+    readonly closed: number;
+    readonly ready: number;
+    readonly atLaunch: Released;
+    readonly released: Released;
+    readonly refused: boolean;
+    readonly fate: 'kept' | 'back' | 'erased';
+    readonly details: readonly string[];
+}
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The profile's Local Storage files, the oldest first, as latin1 text. */
-function localStorageFiles(dataDir: string): string[] {
-    const base = join(dataDir, 'user-data', 'Local Storage', 'leveldb');
+const storageDir = (dataDir: string) =>
+    join(dataDir, 'user-data', 'Local Storage', 'leveldb');
+
+/** A file being deleted answers EPERM or EBUSY: only ENOENT means gone. */
+function isThere(path: string): boolean {
     try {
-        return readdirSync(base)
-            .filter((name) => /\.(log|ldb)$/.test(name))
+        lstatSync(path);
+        return true;
+    } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+    }
+}
+
+/** LevelDB locks the whole of its LOCK file: a read of it is refused. */
+function isStorageHeld(dataDir: string): boolean {
+    let file: number | undefined;
+    try {
+        file = openSync(join(storageDir(dataDir), 'LOCK'), 'r+');
+        readSync(file, Buffer.alloc(1), 0, 1, 0);
+        return false;
+    } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+    } finally {
+        if (file !== undefined) closeSync(file);
+    }
+}
+
+function isAlive(pid: number): boolean {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+    }
+}
+
+/** The database's files and their sizes, the oldest name first. */
+function storageFiles(dataDir: string): string {
+    try {
+        return readdirSync(storageDir(dataDir))
             .sort()
             .map((name) => {
                 try {
-                    return readFileSync(join(base, name), 'latin1');
+                    const { size } = lstatSync(join(storageDir(dataDir), name));
+                    return `${name}=${size}`;
                 } catch {
-                    return '';
+                    return `${name}=?`;
                 }
-            });
-    } catch {
-        return [];
+            })
+            .join(' ');
+    } catch (error) {
+        return String((error as NodeJS.ErrnoException).code);
     }
 }
 
-const isOnDisk = (dataDir: string, text: string) =>
-    localStorageFiles(dataDir).some((file) => file.includes(text));
-
-/** Each write of the seeds on the disk, in order: T with titles, E empty. */
-function seedsOnDisk(dataDir: string): string {
-    let told = '';
-    for (const file of localStorageFiles(dataDir)) {
-        let at = file.indexOf('kept-seeds');
-        while (at >= 0) {
-            const value = file
-                .slice(at, at + 60)
-                .split('\0')
-                .join('');
-            told += value.includes('"title"') ? 'T' : 'E';
-            at = file.indexOf('kept-seeds', at + 1);
-        }
-    }
-    return told || '-';
-}
-
-/** The close every e2e uses, timed, and how the process ended. */
-async function timedClose(app: LaunchedElectronApp): Promise<string> {
-    const child = app.electronApp.process();
+/** When does a closing Aurora let go of each thing a new one needs? */
+function watchRelease(dataDir: string, pid: number) {
     const from = Date.now();
-    await closeElectronApp(app);
-    return `${Date.now() - from}ms/${child.exitCode}/${child.signalCode}`;
+    const released: Released = {};
+    const isHeld: Record<Holder, () => boolean> = {
+        lockfile: () => isThere(join(dataDir, 'user-data', 'lockfile')),
+        storage: () => isStorageHeld(dataDir),
+        process: () => isAlive(pid),
+    };
+    const watched = new Set<Holder>(['lockfile', 'storage', 'process']);
+    const look = () => {
+        for (const holder of [...watched]) {
+            if (isHeld[holder]()) continue;
+            released[holder] = Date.now() - from;
+            watched.delete(holder);
+        }
+    };
+    const calibrated = (Object.keys(isHeld) as Holder[]).every((holder) =>
+        isHeld[holder]()
+    );
+    const timer = setInterval(look, 2);
+    return {
+        calibrated,
+        released,
+        elapsed: () => Date.now() - from,
+        /** From here on, the new app holds the same two files. */
+        launching: () => {
+            look();
+            watched.delete('lockfile');
+            watched.delete('storage');
+        },
+        until: async (holders: readonly Holder[]) => {
+            const end = Date.now() + 15_000;
+            while (
+                holders.some((holder) => watched.has(holder)) &&
+                Date.now() < end
+            )
+                await pause(2);
+        },
+        stop: () => clearInterval(timer),
+    };
+}
+
+/** Why Chromium could not open its database: its own counters say it. */
+async function storageCounters(app: LaunchedElectronApp): Promise<string[]> {
+    try {
+        const text = await app.electronApp.evaluate(
+            async ({ BrowserWindow }) => {
+                const window = new BrowserWindow({ show: false });
+                try {
+                    await window.loadURL('chrome://histograms/');
+                    return (await window.webContents.executeJavaScript(
+                        'new Promise((done) => setTimeout(() => done(document.body.innerText), 2000))'
+                    )) as string;
+                } finally {
+                    window.destroy();
+                }
+            }
+        );
+        const blocks = text
+            .split(/(?=Histogram: )/)
+            .filter((block) =>
+                /^Histogram: \S*(LocalStorage|DomStorage|LevelDB)/.test(block)
+            )
+            .map((block) =>
+                block
+                    .replace(/-{2,}O?/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .slice(11, 170)
+            );
+        // How it opened and what failed first; the rest only if there is room.
+        const tells = (block: string) =>
+            /Open|Destroy|Recover|Lock|Error|Status/.test(block.split(' ')[0]);
+        return blocks.length
+            ? [
+                  ...blocks.filter(tells),
+                  ...blocks.filter((block) => !tells(block)),
+              ].slice(0, 18)
+            : [`no counter of the storage in ${text.length} letters`];
+    } catch (error) {
+        return [`no counters: ${String(error).slice(0, 150)}`];
+    }
+}
+
+const readMark = (page: Page) =>
+    page.evaluate(
+        (key) => ({
+            mark: localStorage.getItem(key),
+            keys: Object.keys(localStorage).sort(),
+        }),
+        MARK_KEY
+    );
+
+async function relaunch(
+    app: LaunchedElectronApp,
+    dataDir: string,
+    { round, turn }: { round: number; turn: number }
+): Promise<{ app: LaunchedElectronApp; told: Relaunch }> {
+    const mode = MODES[(round + turn) % MODES.length];
+    const mark = randomUUID();
+    await app.mainWindow.evaluate(
+        ([key, value]) => localStorage.setItem(key, value),
+        [MARK_KEY, mark]
+    );
+    await pause(turn ? 1_000 : 3_000);
+    const before = await readMark(app.mainWindow);
+    const pid = await app.electronApp.evaluate(() => process.pid);
+    const files = [storageFiles(dataDir)];
+
+    const watch = watchRelease(dataDir, pid);
+    const closing = closeElectronApp(app).then(() => watch.elapsed());
+    // Awaited below: never an unhandled rejection in the meantime.
+    closing.catch(() => undefined);
+    if (mode === 'early') await watch.until(['lockfile']);
+    else await closing;
+    if (mode === 'wait') await watch.until(['lockfile', 'storage', 'process']);
+    files.push(storageFiles(dataDir));
+    watch.launching();
+    const launched = watch.elapsed();
+    const atLaunch = { ...watch.released };
+
+    let refused = false;
+    let next: LaunchedElectronApp;
+    try {
+        next = await launchElectronApp(dataDir);
+    } catch {
+        // The old one still had the profile: this one left by itself.
+        refused = true;
+        await closing;
+        await watch.until(['process']);
+        next = await launchElectronApp(dataDir);
+    }
+    const ready = watch.elapsed();
+    const after = await readMark(next.mainWindow);
+    const closed = await closing;
+    await watch.until(['process']);
+    watch.stop();
+
+    const details: string[] = [];
+    let fate: Relaunch['fate'] = 'kept';
+    if (after.mark !== mark) {
+        files.push(storageFiles(dataDir));
+        const missing = before.keys.filter((key) => !after.keys.includes(key));
+        const counters = await storageCounters(next);
+        // Once more, everything gone: forgotten for one session, or erased?
+        const again = watchRelease(
+            dataDir,
+            await next.electronApp.evaluate(() => process.pid)
+        );
+        await closeElectronApp(next);
+        await again.until(['lockfile', 'storage', 'process']);
+        again.stop();
+        next = await launchElectronApp(dataDir);
+        const last = await readMark(next.mainWindow);
+        fate = last.mark === mark ? 'back' : 'erased';
+        details.push(
+            `${before.keys.length} keys > ${after.keys.length} > ${last.keys.length}; still there: ${after.keys.join(' ')}`,
+            `missing: ${missing.join(' ')}`,
+            ...['before', 'at launch', 'after'].map(
+                (when, index) => `files ${when}: ${files[index]}`
+            ),
+            ...counters
+        );
+    } else if (round === 0 && turn === 0) {
+        details.push('KEPT, the counters to compare with:');
+        details.push(...(await storageCounters(next)));
+    }
+    return {
+        app: next,
+        told: {
+            name: `r${round}.${turn}`,
+            first: turn === 0,
+            mode,
+            calibrated: watch.calibrated,
+            launched,
+            closed,
+            ready,
+            atLaunch,
+            released: watch.released,
+            refused,
+            fate,
+            details,
+        },
+    };
+}
+
+const spread = (values: readonly number[]): string => {
+    const sorted = [...values].sort((a, b) => a - b);
+    if (!sorted.length) return 'none';
+    const at = (share: number) =>
+        sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
+    return `${sorted[0]}/${at(0.5)}/${at(0.9)}/${sorted[sorted.length - 1]}`;
+};
+
+function summary(all: readonly Relaunch[]): string[] {
+    const lines: string[] = [];
+    const count = (
+        some: readonly Relaunch[],
+        test: (one: Relaunch) => boolean
+    ) => some.filter(test).length;
+    for (const first of [true, false])
+        for (const mode of MODES) {
+            const some = all.filter(
+                (one) => one.first === first && one.mode === mode
+            );
+            lines.push(
+                `${first ? 'after the films' : 'after nothing'}, ${mode}: ${some.length} relaunches, LOST ${count(some, ({ fate }) => fate !== 'kept')} (back ${count(some, ({ fate }) => fate === 'back')}, erased ${count(some, ({ fate }) => fate === 'erased')}), refused ${count(some, ({ refused }) => refused)}`,
+                `. at launch, still held: storage ${count(some, ({ atLaunch }) => atLaunch.storage === undefined)}, process ${count(some, ({ atLaunch }) => atLaunch.process === undefined)}`
+            );
+        }
+    const whole = all.filter(
+        ({ mode, released }) =>
+            mode === 'wait' &&
+            released.lockfile !== undefined &&
+            released.storage !== undefined &&
+            released.process !== undefined
+    );
+    const since = (pick: (one: Relaunch) => number | undefined) =>
+        spread(
+            whole.map((one) => (pick(one) ?? 0) - (one.released.lockfile ?? 0))
+        );
+    lines.push(
+        `wait, ${whole.length} closes seen whole, ms after the lockfile left (least/median/90th/most): storage ${since(({ released }) => released.storage)}, process ${since(({ released }) => released.process)}, helper back ${since(({ closed }) => closed)}`,
+        `the lockfile itself, ms after the close was asked: ${spread(whole.map(({ released }) => released.lockfile ?? 0))}`,
+        `not calibrated: ${count(all, ({ calibrated }) => !calibrated)} of ${all.length}`
+    );
+    // Each loss in one line (30 at most), the first of each kind whole.
+    const kindsTold = new Set<string>();
+    for (const one of all
+        .filter(({ details }) => details.length)
+        .slice(0, 30)) {
+        const told = (released: Released) =>
+            `lockfile ${released.lockfile ?? 'HELD'} storage ${released.storage ?? 'HELD'} process ${released.process ?? 'HELD'}`;
+        lines.push(
+            `${one.name} ${one.mode} ${one.fate}: launched ${one.launched}, helper back ${one.closed}, ready ${one.ready}; at launch ${told(one.atLaunch)}; process gone ${one.released.process ?? 'never'}`
+        );
+        const kind = `${one.mode} ${one.fate}`;
+        if (kindsTold.has(kind)) continue;
+        kindsTold.add(kind);
+        lines.push(...one.details.map((line) => `. ${line}`));
+    }
+    return lines;
 }
 
 /** The form the GitHub report keeps whole (its « direMessage »). */
@@ -136,17 +417,19 @@ function inRounds(testInfo: TestInfo): boolean {
     return marked;
 }
 
-/** One line per round; the last round waits for the others and tells all. */
-async function tellRound(line: string, testInfo: TestInfo): Promise<void> {
-    const rounds = 100;
-    if (!inRounds(testInfo)) return;
-    appendFileSync(ROUNDS_FILE, `r${testInfo.repeatEachIndex} ${line}\n`);
-    if (testInfo.repeatEachIndex !== rounds - 1) return;
+/** The last round waits for the others and tells all. */
+async function tellAll(testInfo: TestInfo): Promise<void> {
+    if (testInfo.repeatEachIndex !== ROUNDS - 1) return;
     const read = () =>
         readFileSync(ROUNDS_FILE, 'utf8').split('\n').filter(Boolean);
     const end = Date.now() + 180_000;
-    while (read().length < rounds && Date.now() < end) await pause(500);
-    throw probeError(`CLOSE, ${read().length} of ${rounds} rounds`, read());
+    while (read().length < ROUNDS * RELAUNCHES && Date.now() < end)
+        await pause(500);
+    const all = read().map((line) => JSON.parse(line) as Relaunch);
+    throw probeError(
+        `RELAUNCH, ${all.length} of ${ROUNDS * RELAUNCHES} relaunches`,
+        summary(all)
+    );
 }
 
 async function routeTmdb(
@@ -225,7 +508,7 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
 
     let app = await launchElectronApp(dataDir);
     try {
-        let page = app.mainWindow;
+        const page = app.mainWindow;
         await routeTmdb(page, request, catalog);
         await routePlayableStreams(page);
         await openSettings(page);
@@ -324,142 +607,19 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce 
             ).toHaveCount(0);
         }
 
-        // Closed 3 s after the last write, as before: what is on the disk?
-        const asked = await page.evaluate(
-            (key) => localStorage.getItem(key)?.length ?? 0,
-            SEEDS_KEY
-        );
-        const before = seedsOnDisk(dataDir);
-        const closed = await timedClose(app);
-        const after = seedsOnDisk(dataDir);
-        app = await launchElectronApp(dataDir);
-        page = app.mainWindow;
-        const [seeds, marks, keys] = await page.evaluate(
-            ([seedsKey, marksKey]) => [
-                localStorage.getItem(seedsKey)?.length ?? 0,
-                localStorage.getItem(marksKey)?.length ?? 0,
-                localStorage.length,
-            ],
-            [SEEDS_KEY, MARKS_KEY]
-        );
-        await tellRound(
-            `${closed} ${before}>${after} ${asked}>${seeds} m${marks} k${keys}${seeds === asked ? '' : ' LOST'}`,
-            testInfo
-        );
-    } finally {
-        await closeElectronApp(app);
-    }
-});
-
-test('@probe @electron localStorage on its way to the disk, and at a close', async ({
-    dataDir,
-}, testInfo) => {
-    test.skip(!inRounds(testInfo), 'only in the probe rounds');
-    test.setTimeout(600_000);
-    const told: string[] = [];
-    let app = await launchElectronApp(dataDir);
-    const write = async (key: string): Promise<string> => {
-        const value = randomUUID();
-        await app.mainWindow.evaluate(
-            ([name, text]) => localStorage.setItem(name, text),
-            [key, value]
-        );
-        return value;
-    };
-    const flush = () =>
-        app.electronApp.evaluate(({ BrowserWindow }) =>
-            BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData()
-        );
-    try {
-        // (i) One key every 6 s, nobody asking: when is each on the disk?
-        const waiting = new Map<string, { at: number; index: number }>();
-        const reached: string[] = Array(8).fill('never');
-        const from = Date.now();
-        for (let turn = 0; Date.now() - from < 240_000; turn++) {
-            const written = waiting.size + reached.filter(isReached).length;
-            if (written < 8 && Date.now() - from >= written * 6_000) {
-                waiting.set(await write(`aurora:probe-${written}`), {
-                    at: Date.now(),
-                    index: written,
-                });
-            }
-            for (const [value, { at, index }] of waiting) {
-                if (!isOnDisk(dataDir, value)) continue;
-                reached[index] = `${Date.now() - at}`;
-                waiting.delete(value);
-            }
-            if (reached.every(isReached)) break;
-            await pause(100);
-        }
-        told.push(`alone, ms to the disk: ${reached.join(' ')}`);
-
-        // (ii) The same, the app asked to write.
-        const flushed: string[] = [];
-        for (let turn = 0; turn < 5; turn++) {
-            const value = await write('aurora:probe-flush');
-            const at = Date.now();
-            await flush();
-            const answered = Date.now() - at;
-            while (!isOnDisk(dataDir, value) && Date.now() - at < 20_000)
-                await pause(5);
-            flushed.push(
-                `${answered}/${isOnDisk(dataDir, value) ? Date.now() - at : 'never'}`
-            );
-        }
-        told.push(
-            `flushStorageData, ms answered/on the disk: ${flushed.join(' ')}`
-        );
-
-        // (iii) to (v) Written, a wait, then the end; the next launch reads it.
-        const ends = [
-            { wait: 0, how: 'close' },
-            { wait: 0, how: 'close' },
-            { wait: 1_000, how: 'close' },
-            { wait: 3_000, how: 'close' },
-            { wait: 3_000, how: 'close' },
-            { wait: 8_000, how: 'close' },
-            { wait: 0, how: 'flush-close' },
-            { wait: 3_000, how: 'flush-close' },
-            { wait: 3_000, how: 'kill' },
-            { wait: 3_000, how: 'flush-kill' },
-        ] as const;
-        for (const { wait, how } of ends) {
-            const value = await write('aurora:probe-end');
-            await pause(wait);
-            const before = isOnDisk(dataDir, value) ? 'disk' : 'no';
-            if (how === 'flush-close')
-                await app.electronApp.evaluate(
-                    ({ app: main, BrowserWindow }) => {
-                        const { session } =
-                            BrowserWindow.getAllWindows()[0].webContents;
-                        main.once('before-quit', () =>
-                            session.flushStorageData()
-                        );
-                    }
-                );
-            if (how === 'flush-kill') await flush();
-            let ended = 'killed';
-            if (how === 'kill' || how === 'flush-kill') {
-                // Windows: the process is the cmd.exe around Electron.
-                await crashElectronApp(app, dataDir);
-            } else {
-                ended = await timedClose(app);
-            }
-            const after = isOnDisk(dataDir, value) ? 'disk' : 'no';
-            app = await launchElectronApp(dataDir);
-            const found = await app.mainWindow.evaluate(() =>
-                localStorage.getItem('aurora:probe-end')
-            );
-            told.push(
-                `${how} after ${wait}: ${before}>${after}, ${ended}, ${found === value ? 'kept' : 'LOST'}`
-            );
+        // In the probe rounds only: closed and relaunched, again and again.
+        if (!inRounds(testInfo)) return;
+        const round = testInfo.repeatEachIndex;
+        for (let turn = 0; turn < RELAUNCHES; turn++) {
+            const { app: next, told } = await relaunch(app, dataDir, {
+                round,
+                turn,
+            });
+            app = next;
+            appendFileSync(ROUNDS_FILE, `${JSON.stringify(told)}\n`);
         }
     } finally {
         await closeElectronApp(app);
     }
-    throw probeError('LOCAL STORAGE', told);
+    await tellAll(testInfo);
 });
-
-function isReached(told: string): boolean {
-    return told !== 'never';
-}

@@ -1,5 +1,5 @@
 {
- "source": "b387eb45b9a5791c597515376f3714427c698db6",
+ "source": "47c78a46e1e126b9a6234c528f648f55d14f2aaf",
  "lots": [
   "commit",
   "jest.json",
@@ -29,16 +29,8 @@
    "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 214,
+   "ligne": 497,
    "fois": 100,
-   "workers": 4
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 354,
-   "fois": 5,
    "workers": 4
   }
  ]
