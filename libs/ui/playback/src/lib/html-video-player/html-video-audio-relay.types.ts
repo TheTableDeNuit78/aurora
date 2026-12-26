@@ -69,6 +69,10 @@ export interface ActiveRelay {
     offsetSeconds: number;
     /** C658 B: its next stream may start on the keyframe before that second. */
     near?: boolean;
+    /** It jumped: where its next streams start is no longer the resume. */
+    jumped?: boolean;
+    /** The keyframe its resume really started on; missing: the second asked. */
+    resumedSeconds?: number;
     readonly convertVideo?: boolean;
     /** 3R-DBZ-NAL-3-OCTETS: its picture re-wrapped. */
     readonly rewrapVideo?: boolean;

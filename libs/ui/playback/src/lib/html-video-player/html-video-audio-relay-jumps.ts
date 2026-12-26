@@ -45,6 +45,8 @@ export interface AudioRelayStreamTarget {
     readonly audioTrack?: number;
     /** C658 B: from the keyframe before that second, not from it exactly. */
     readonly near?: boolean;
+    /** Set by its first jump: its next streams are no longer the resume. */
+    jumped?: boolean;
 }
 
 /** The relay's stream address from `start`, with the sound chosen. */
@@ -139,6 +141,7 @@ export class AudioRelayStream {
      * pressed in between counts (C2).
      */
     jump(relay: AudioRelayStreamTarget, resume: boolean): void {
+        relay.jumped = true;
         this.clearRetry();
         if (this.settleTimer === null) {
             this.burstResume = resume;

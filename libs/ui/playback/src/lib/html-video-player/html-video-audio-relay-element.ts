@@ -90,6 +90,9 @@ export function relayTimeline(
               offsetSeconds: active.offsetSeconds,
               durationSeconds: active.durationSeconds,
               ...(active.audioCodec ? { audioCodec: active.audioCodec } : {}),
+              ...(active.resumedSeconds === undefined
+                  ? {}
+                  : { resumedSeconds: active.resumedSeconds }),
           }
         : null;
 }
@@ -99,6 +102,8 @@ export interface RelayTimeline {
     readonly offsetSeconds: number;
     readonly durationSeconds: number;
     readonly audioCodec?: string;
+    /** Where its resume really started, when not the second asked. */
+    readonly resumedSeconds?: number;
 }
 
 /**
