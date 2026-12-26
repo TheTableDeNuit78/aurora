@@ -47,6 +47,7 @@ import {
     warmPlayerChunk,
     warmPlayerPicture,
     warmPlayerSound,
+    warmPosterPaint,
 } from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
@@ -149,14 +150,23 @@ export class WorkspaceShellComponent {
      * Films as the old Aurora's (`notes/ecrans-ancien/films.md` § 2.1): the
      * page runs under the bar, its showcase and title at full width, and the
      * categories column starts below them, then stays under the bar as the
-     * page scrolls (`CatalogShowcaseLayoutService`, set by the page). Not
-     * under an outage banner, which heads the page.
+     * page scrolls (`CatalogShowcaseLayoutService`, set by the page).
      */
     readonly catalogShowcase = computed(
-        () =>
-            this.catalogLayout.active() &&
-            this.facade.showContextPanel() &&
-            !this.outageBannerShown()
+        () => this.catalogLayout.active() && this.facade.showContextPanel()
+    );
+    /**
+     * A notice heads the catalogue (no network, or the account's strip): the
+     * whole page starts below the bar, its column below the notice. Nothing
+     * passes under the bar meanwhile
+     * (DEFAUT-FILMS-SANS-VITRINE-PORTAIL-MUET-F7).
+     */
+    readonly catalogNoticed = computed(
+        () => this.catalogShowcase() && this.catalogLayout.noticeAbove()
+    );
+    /** The room the notices take above the column. */
+    readonly catalogNoticeHeight = computed(
+        () => `${this.catalogLayout.noticeHeight()}px`
     );
     /** Direct (T12 D3): the page never scrolls, the column never rises. */
     readonly catalogFixedLead = this.catalogLayout.fixedLead.asReadonly();
@@ -171,6 +181,7 @@ export class WorkspaceShellComponent {
     readonly catalogUnderBar = computed(
         () =>
             this.catalogShowcase() &&
+            !this.catalogNoticed() &&
             !this.catalogFixedLead() &&
             !this.catalogLayout.topClear()
     );
@@ -184,28 +195,29 @@ export class WorkspaceShellComponent {
      * nothing to change. Written there, it restyled the whole app at that
      * page's first picture, or just after it (566 elements, 25 Dec 2026).
      */
-    readonly catalogColumnWidth = signal<string | null>(
-        `${keptCatalogColumnWidth()}px`
-    );
+    readonly catalogColumnWidth = signal(`${keptCatalogColumnWidth()}px`);
     private readonly sheetLayout = inject(SheetUnderBarService);
     /**
      * C263 a (Hugo, 1 Dec 2026 at 03:31, the band around « Retour »): a
      * sheet runs under the bar and its Back pill, its image up to the
      * window's top (`SheetUnderBarService`, wide windows only). Not beside a
-     * context panel, nor under an outage banner, which heads the page, nor
-     * where the home page already keeps the bar clear.
+     * context panel, nor under an outage banner or the account's strip,
+     * which head the page and would hide behind the bar, nor where the home
+     * page already keeps the bar clear.
      */
     readonly sheetUnderBar = computed(
         () =>
             this.sheetLayout.active() &&
             !this.contentUnderBar() &&
             !this.facade.showContextPanel() &&
-            !this.outageBannerShown()
+            !this.outageBannerShown() &&
+            !this.catalogLayout.noticeAbove()
     );
     /** The bar loses its background while the showcase is under it. */
     readonly barOverShowcase = computed(
         () =>
-            ((this.contentUnderBar() || this.catalogShowcase()) &&
+            ((this.contentUnderBar() ||
+                (this.catalogShowcase() && !this.catalogNoticed())) &&
                 this.barOverlay.showcaseUnderBar()) ||
             (this.sheetUnderBar() && this.sheetLayout.imageUnderBar())
     );
@@ -223,6 +235,9 @@ export class WorkspaceShellComponent {
               this.catalogUnderBar() ||
               this.sheetUnderBar()
     );
+    private readonly outageBanner = viewChild('outageBanner', {
+        read: ElementRef<HTMLElement>,
+    });
     private readonly contextSidebar = viewChild(
         WorkspaceShellContextSidebarComponent,
         { read: ElementRef }
@@ -242,6 +257,11 @@ export class WorkspaceShellComponent {
         warmSheetSymbols(router, inject(DOCUMENT));
         warmPlayerSound(router, inject(DOCUMENT));
         warmPlayerPicture(
+            router,
+            inject(DOCUMENT),
+            inject(STARTUP_INTRO_FINISHED, { optional: true })
+        );
+        warmPosterPaint(
             router,
             inject(DOCUMENT),
             inject(STARTUP_INTRO_FINISHED, { optional: true })
@@ -320,6 +340,23 @@ export class WorkspaceShellComponent {
             }
         });
 
+        // The offline banner heads the catalogue as the account's strip does.
+        effect((onCleanup) => {
+            const shown = this.outageBannerShown();
+            const banner = this.outageBanner()?.nativeElement;
+            untracked(() => this.catalogLayout.showNotice(this, shown));
+            if (shown && banner) {
+                onCleanup(
+                    untracked(() =>
+                        this.catalogLayout.watchNotice(this, banner)
+                    )
+                );
+            }
+        });
+        inject(DestroyRef).onDestroy(() =>
+            this.catalogLayout.showNotice(this, false)
+        );
+
         // Films' toolbar (T7a F4, films.md § 2.2): its "Refresh" refreshes
         // the account, spinning while it runs — its only door since the
         // command palette left (3R-PALETTE-CTRL-K-SUPPRIMER-F1).
@@ -335,16 +372,12 @@ export class WorkspaceShellComponent {
         // kept once the page is left. Only the catalogue pages read it, but
         // from the shell's root, where each change restyles the whole app:
         // taken away and put back, it did so on every way in (5-DIRECT-F5).
-        // Not under an outage banner, which puts the column beside the page.
         effect((onCleanup) => {
             const column = this.catalogShowcase()
                 ? (this.contextSidebar()?.nativeElement as
                       HTMLElement | undefined)
                 : undefined;
             if (!column || typeof ResizeObserver === 'undefined') {
-                if (this.outageBannerShown()) {
-                    untracked(() => this.catalogColumnWidth.set(null));
-                }
                 return;
             }
             const observer = new ResizeObserver(() =>

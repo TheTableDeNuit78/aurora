@@ -1,43 +1,103 @@
 {
- "source": "bec1fd1debb024733596b374608ad0dc4ff511b2",
+ "source": "5fdd0e275ed04dfab0dcaada614c673048983d54",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "check-speed-locks.test.mjs",
+  "measure-gestes.test.cjs",
+  "run-speed-locks.test.cjs",
+  "fausses.cjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "330a36964be7f4abc978ad05d82c77bcdf88b0a7",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-vrai-anime-1.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-vrai-anime-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-direct-vrai-anime-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "tours-1",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "SPEED_ROUNDS ignoré : deux tours quoi qu’on demande"
+   },
+   {
+    "id": "tours-2",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "as many as SPEED_ROUNDS says",
+    "dit": "un nombre faux pris quand même"
+   },
+   {
+    "id": "tours-3",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus jamais lus par le juge"
+   },
+   {
+    "id": "tours-4",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "les tours de plus comptés au 1er tour, à froid"
+   },
+   {
+    "id": "tours-5",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "le 2e tour raté, remplacé en silence par les suivants"
+   },
+   {
+    "id": "tours-6",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "jugé sur une ou deux valeurs sans le dire"
+   },
+   {
+    "id": "tours-7",
+    "specs": [
+     "tools/aurora-speed/check-speed-locks.test.mjs"
+    ],
+    "tombe": "the 2nd round and the later ones judged together",
+    "dit": "trop peu de valeurs, et la commande sort juste"
+   },
+   {
+    "id": "tours-8",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu garde trois lancements quand les plafonds demandent quatre tours"
+   },
+   {
+    "id": "tours-9",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "the other suites of window 1's gestures",
+    "dit": "le rejeu ne dit pas les tours à la sonde"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/check-speed-locks.mjs",
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/measure-gestes.cjs",
+   "tools/aurora-speed/measure-gestes.test.cjs",
+   "tools/aurora-speed/run-speed-locks.sh",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
+  ]
  }
 }

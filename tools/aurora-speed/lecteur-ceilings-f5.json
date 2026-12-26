@@ -16,9 +16,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 190,
-            "mesure_du": "exe ce783766bb, 2026-12-25 06:12, la série courte : normal 150 (137–150), sans animations 163 (156–182)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 127,
+            "mesure_du": "exe 73f97395e, 2026-12-26 00:49 et 08:01, deux séries courtes : normal 111 (94–127), sans animations 107 (93–170)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserré après l’image noire (5-FILM-1ER-IMAGE-NOIRE-F7)"
         },
         {
             "nom": "Lecteur, du clic à l’image (la part de l’app)",
@@ -26,10 +26,10 @@
             "ecran": "film-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 110,
-            "mesure_du": "exe ce783766bb, 2026-12-25 06:12, la série courte : normal 73 (71–83), sans animations 90 (80–111)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 36,
+            "reduitMax": 85,
+            "mesure_du": "exe 73f97395e, 2026-12-26 00:49 et 08:01, deux séries courtes : normal 84 (70–98), sans animations 65 (52–73)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserré après l’image noire (5-FILM-1ER-IMAGE-NOIRE-F7) ; écart : jugé sur trois passages, il va de 13 à 31 ms sur trois séries (31, 13, 16) ; leur milieu, 16, plus 20 (la 6, 26 déc. 2026)"
         },
         {
             "nom": "Lecteur, montrer les commandes",
@@ -60,9 +60,9 @@
             "tour": 2,
             "mesure": "contenu",
             "seulAvecAnimations": true,
-            "normalMax": 48,
-            "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 28 (17–45), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "normalMax": 60,
+            "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 28 (17–45) ; exe 73f97395e9, 2026-12-26, le contrôle de 08:07 : normal 38 (28–53) ; passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
         },
         {
             "nom": "Lecteur, pause d’un clic sur l’image",
@@ -82,9 +82,9 @@
             "tour": 2,
             "mesure": "contenu",
             "seulAvecAnimations": true,
-            "normalMax": 42,
-            "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 22 (12–23), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "normalMax": 60,
+            "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 22 (12–23) ; exe 73f97395e9, 2026-12-26, le contrôle de 08:07 : normal 43 (11–49) ; passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
         },
         {
             "nom": "Lecteur, pause à la barre d’espace",
@@ -511,9 +511,9 @@
             "tour": 2,
             "mesure": "contenu",
             "seulAvecAnimations": true,
-            "normalMax": 41,
-            "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 21 (14–26), 3 passages normaux seuls, sous 80 ms (#2910)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; sous 80 ms, trois passages normaux suffisent (Hugo #2910, 25 déc. 2026)"
+            "normalMax": 60,
+            "mesure_du": "exe e2d12c04f6, 2026-12-25 08:30 : normal 21 (14–26) ; exe 73f97395e9, 2026-12-26, le contrôle de 08:07 : normal 12 (9–18) ; passages normaux seuls, sous 80 ms (#2910)",
+            "raison": "le geste finit à la première image du film présentée après lui (lecteur-dans-la-page.cjs, « joue ») : le film de la mesure est à 25 images par seconde, l’attente va donc de 0 à 40 ms selon l’endroit où la pause est tombée ; une image (40) plus 20 (26 déc. 2026, 08:52)"
         },
         {
             "nom": "Lecteur, déplacer le petit lecteur",

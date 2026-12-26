@@ -9,6 +9,7 @@ import {
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import { midnightPasses } from '../epg-midnight';
 import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
 import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
@@ -77,6 +78,10 @@ export class EpgGuideViewState {
     readonly restLeft = signal(0);
     /** The lane slid sideways since: the browser holds them (`EpgGuideSlide`). */
     readonly sliding = signal(false);
+    /** Now was on the lane when it last moved: left there, it still counts as on it. */
+    private leftOnNow = false;
+    /** Midnight took now off the day of a lane left on it (`keepEpgGuide`). */
+    atMidnight: () => void = () => undefined;
 
     readonly axis = computed(() => buildGuideDayAxis(this.dayKey()));
     readonly isToday = computed(() => {
@@ -96,6 +101,7 @@ export class EpgGuideViewState {
         this.scrollLeft.set(left);
         this.sliding.set(sliding);
         if (!sliding) this.restLeft.set(left);
+        this.leftOnNow = this.isNowOnLane();
     }
 
     /** What a span or lane change keeps a time across, read now. */
@@ -162,9 +168,7 @@ export class EpgGuideViewState {
         () => EPG_GUIDE_ROW_HEIGHT_PX[this.density()]
     );
 
-    private readonly stopClock = onWallClock(CLOCK_TICK_MS, () =>
-        this.nowMs.set(Date.now())
-    );
+    private readonly stopClock = onWallClock(CLOCK_TICK_MS, () => this.tick());
 
     constructor(private readonly rememberCoverageFilter = true) {
         this.onlyWithEpg = signal(
@@ -279,5 +283,18 @@ export class EpgGuideViewState {
 
     destroy(): void {
         this.stopClock();
+    }
+
+    private isNowOnLane(): boolean {
+        const left = this.nowLineLeftPx();
+        return left !== null && left <= this.laneWidthPx();
+    }
+
+    private tick(): void {
+        // Asked first: past midnight, now is on no lane of the day shown.
+        const onNow = this.leftOnNow || this.isNowOnLane();
+        if (midnightPasses(this.nowMs, this.isToday) && onNow) {
+            this.atMidnight();
+        }
     }
 }

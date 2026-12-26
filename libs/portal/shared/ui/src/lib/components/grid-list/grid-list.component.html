@@ -405,7 +405,7 @@
                             }
                             <!-- Idea 44: its version, and the menu of the others.
                                  A click target never focusable, as the star. -->
-                            @if (tile.version === '§') {
+                            @if (tile.version !== null) {
                                 &ngsp;<span
                                     role="button"
                                     class="channel-version"
