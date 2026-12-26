@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/catalog-showcase.ts b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+index 331d02ae9..2af0d5276 100644
+--- a/libs/portal/shared/util/src/lib/catalog-showcase.ts
++++ b/libs/portal/shared/util/src/lib/catalog-showcase.ts
+@@ -302,7 +302,7 @@ export class CatalogShowcaseLayoutService {
+                 return next;
+             });
+             this.column?.style.setProperty(
+-                '--catalog-notice-height',
++                '--catalog-notice-oubliee',
+                 `${untracked(this.noticeHeight)}px`
+             );
+         };
