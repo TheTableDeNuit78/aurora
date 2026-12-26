@@ -1,0 +1,569 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts b/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts
+index 9eb72cd01..08b811051 100644
+--- a/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-player-no-range.e2e.ts
+@@ -199,38 +199,6 @@ async function openBlackHarbor(
+     return playlistId;
+ }
+ 
+-/** What the sheet's glides left behind, collected now. */
+-async function collectGarbage(page: Page): Promise<void> {
+-    const session = await page.context().newCDPSession(page);
+-    await session.send('HeapProfiler.collectGarbage');
+-    await session.detach();
+-}
+-
+-/**
+- * The parts of the sheet's head left hidden once it is back. A part lost to
+- * its glide shows first: read after the head has opened (300 ms) and glided
+- * (200 ms), never before.
+- */
+-const hiddenParts = (page: Page) =>
+-    page.evaluate(async () => {
+-        await new Promise((done) => setTimeout(done, 900));
+-        const sheet = document.querySelector('.shell__hero');
+-        const parts = Array.from(
+-            sheet?.querySelectorAll('.details > *, .poster') ?? []
+-        );
+-        if (!sheet || parts.length === 0) return ['no sheet'];
+-        const gliding = sheet
+-            .getAnimations({ subtree: true })
+-            .some(
+-                ({ id, playState }) =>
+-                    id === 'aurora-head-glide' && playState === 'running'
+-            );
+-        if (gliding) return ['still gliding'];
+-        return parts
+-            .filter((part) => getComputedStyle(part).visibility === 'hidden')
+-            .map((part) => part.className);
+-    });
+-
+ /** « Continue » pressed on its sheet. */
+ async function resumeBlackHarbor(page: Page): Promise<void> {
+     const primary = page.locator('[data-testid="vod-primary-action"]');
+@@ -326,10 +294,6 @@ test.describe('Aurora: a film its server serves without Range', () => {
+             ).toBeGreaterThanOrEqual(before);
+ 
+             // Watched from its start, not from 1:00: the 1:00 stays saved.
+-            // 26 Dec 2026: the sheet came back at times without its buttons
+-            // nor its credits. Chromium lost them once the glides played
+-            // under the player were collected: now, so that it is each time.
+-            await collectGarbage(page);
+             await page.keyboard.press('Escape');
+             await expect(page.locator('app-web-player-view')).toHaveCount(0, {
+                 timeout: 20_000,
+@@ -339,9 +303,6 @@ test.describe('Aurora: a film its server serves without Range', () => {
+                     timeout: 10_000,
+                 })
+                 .toBe(RESUME_SECONDS);
+-            await expect
+-                .poll(() => hiddenParts(page), { timeout: 10_000 })
+-                .toEqual([]);
+ 
+             // The same film, from a server that serves it in pieces.
+             url = pieces.url;
+diff --git a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
+index 63e72ae4a..47f9631f6 100644
+--- a/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
++++ b/libs/portal/catalog/feature/src/lib/category-content-view/testing/category-old-page-finish.cases.ts
+@@ -91,9 +91,9 @@ export function registerOldPageFinishCases({
+         for (const rule of [
+             'scrollbar-color: auto; scrollbar-width: auto;',
+             '&::-webkit-scrollbar-track { margin-top: $top; }',
+-            'border: 3px solid transparent; border-radius: 8px; @include thumb(var(--app-scroll-thumb, #75757f));',
+-            '&:hover { border-width: 2px; @include thumb(var(--app-muted-color, #9494a4)); }',
+-            '&:active { border-width: 2px; @include thumb( var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff)) ); }',
++            'border: 3px solid transparent; border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); background-clip: content-box;',
++            '&:hover { border-width: 2px; background-color: var(--app-muted-color, #9494a4); }',
++            '&:active { border-width: 2px; background-color: var( --app-iris-focus-ring, var(--app-selection-color, #7c5cff) ); }',
+         ])
+             expect(scrollbar).toContain(rule);
+     });
+diff --git a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts
+index e9195e028..e0c37d98e 100644
+--- a/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts
++++ b/libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-scrollbar.spec.ts
+@@ -75,19 +75,18 @@ describe.each(LISTS)(
+                 declarationsOf(sheet, `${list}::-webkit-scrollbar-thumb`)
+             ).toBe(
+                 'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                    'border-radius: 8px; background: none; ' +
+-                    'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                    'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                    'background-clip: content-box;'
+             );
+             expect(
+                 declarationsOf(sheet, `${list}::-webkit-scrollbar-thumb:hover`)
+             ).toBe(
+-                'border-width: 2px; background: none; ' +
+-                    'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++                'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+             );
+             expect(
+                 declarationsOf(sheet, `${list}::-webkit-scrollbar-thumb:active`)
+             ).toBe(
+-                'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
++                'border-width: 2px; background-color: ' +
+                     'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
+             );
+         });
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts
+index bd5c5977c..bd1d101b2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-scrollbar.spec.ts
+@@ -61,18 +61,17 @@ describe('LiveStreamLayoutComponent — the grid’s scrollbar', () => {
+         );
+         expect(declarations(`${GRID}::-webkit-scrollbar-thumb`)).toBe(
+             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                'border-radius: 8px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                'background-clip: content-box;'
+         );
+     });
+ 
+     it('lightens it when hovered and takes the iris when dragged', () => {
+         expect(declarations(`${GRID}::-webkit-scrollbar-thumb:hover`)).toBe(
+-            'border-width: 2px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+         );
+         expect(declarations(`${GRID}::-webkit-scrollbar-thumb:active`)).toBe(
+-            'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
++            'border-width: 2px; background-color: ' +
+                 'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
+         );
+     });
+@@ -95,8 +94,8 @@ describe('LiveStreamLayoutComponent — the showcase’s body', () => {
+             'margin: -8px var(--catalog-gutter) 0 0; ' +
+                 'padding: 8px 6px 24px var(--catalog-aside);'
+         );
+-        expect(
+-            declarations(`${SHOWCASE} > ${GRID}::-webkit-scrollbar-track`)
+-        ).toBe('margin-top: 8px;');
++        expect(declarations(`${SHOWCASE} > ${GRID}::-webkit-scrollbar-track`)).toBe(
++            'margin-top: 8px;'
++        );
+     });
+ });
+diff --git a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts
+index b3286f915..6ffb6b344 100644
+--- a/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts
+@@ -61,18 +61,17 @@ describe('PortalChannelsListComponent — the list’s scrollbar', () => {
+         );
+         expect(declarations(`${LIST}::-webkit-scrollbar-thumb`)).toBe(
+             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                'border-radius: 8px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                'background-clip: content-box;'
+         );
+     });
+ 
+     it('lightens it when hovered and takes the iris when dragged', () => {
+         expect(declarations(`${LIST}::-webkit-scrollbar-thumb:hover`)).toBe(
+-            'border-width: 2px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+         );
+         expect(declarations(`${LIST}::-webkit-scrollbar-thumb:active`)).toBe(
+-            'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
++            'border-width: 2px; background-color: ' +
+                 'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
+         );
+     });
+diff --git a/libs/ui/components/src/lib/channel-list-container/channel-list-scrollbar.spec.ts b/libs/ui/components/src/lib/channel-list-container/channel-list-scrollbar.spec.ts
+index 84cf37b71..45e1860a1 100644
+--- a/libs/ui/components/src/lib/channel-list-container/channel-list-scrollbar.spec.ts
++++ b/libs/ui/components/src/lib/channel-list-container/channel-list-scrollbar.spec.ts
+@@ -85,19 +85,18 @@ describe.each(LISTS)(
+                 declarationsOf(sheet, `${list}::-webkit-scrollbar-thumb`)
+             ).toBe(
+                 'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                    'border-radius: 8px; background: none; ' +
+-                    'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                    'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                    'background-clip: content-box;'
+             );
+             expect(
+                 declarationsOf(sheet, `${list}::-webkit-scrollbar-thumb:hover`)
+             ).toBe(
+-                'border-width: 2px; background: none; ' +
+-                    'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++                'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+             );
+             expect(
+                 declarationsOf(sheet, `${list}::-webkit-scrollbar-thumb:active`)
+             ).toBe(
+-                'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
++                'border-width: 2px; background-color: ' +
+                     'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
+             );
+         });
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.component.scss b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+index 806187ab3..340a5f664 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.component.scss
++++ b/libs/ui/components/src/lib/content-hero/content-hero.component.scss
+@@ -594,24 +594,6 @@ $title-leading: 1.1;
+     }
+ }
+ 
+-// ============================================================================
+-// Folded under its player (`.shell__hero--collapsed`, portal-detail-shell)
+-// ============================================================================
+-
+-// The shell hides the whole head once it is folded, 300 ms in; each part that
+-// glides (`head-glide.ts`) says it too, by its name, at the same time. Handed
+-// down alone, the way back changed `visibility` in the part's style but not
+-// in the copy its glides start from: a glide played as the player closed put
+-// the old « hidden » back, for good — the buttons, the credits (26 Dec 2026).
+-// A rule that names the part has its whole style worked out again.
+-:host-context(.shell__hero--collapsed) {
+-    .details > *,
+-    .poster {
+-        visibility: hidden;
+-        transition: visibility 0s linear 300ms;
+-    }
+-}
+-
+ // ============================================================================
+ // Narrow details column (beside the categories panel, phones)
+ // ============================================================================
+@@ -696,14 +678,6 @@ $title-leading: 1.1;
+         transition: none;
+     }
+ 
+-    // The shell folds at once too.
+-    :host-context(.shell__hero--collapsed) {
+-        .details > *,
+-        .poster {
+-            transition: none;
+-        }
+-    }
+-
+     // C145 d3: swapped at once, as before — 1 ms, so it still ends and goes.
+     .poster__leaving--gone {
+         animation-duration: 1ms;
+diff --git a/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts b/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts
+index d1ca2039b..f787036e3 100644
+--- a/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts
++++ b/libs/ui/components/src/lib/content-hero/content-hero.under-bar.spec.ts
+@@ -1,4 +1,3 @@
+-import { readFileSync } from 'node:fs';
+ import { createRequire } from 'node:module';
+ import { resolve } from 'node:path';
+ 
+@@ -84,38 +83,3 @@ describe('ContentHeroComponent — under the top bar (C263 a)', () => {
+         ]);
+     });
+ });
+-
+-// 26 Dec 2026: the player left, a film's sheet came back at times without its
+-// buttons nor its credits. Hidden by its parent alone, a part kept « hidden »
+-// in the copy its glides start from; the rule must name every part that
+-// glides (`content-hero.component.ts`: the poster, the details' children).
+-describe('ContentHeroComponent — folded under its player', () => {
+-    const parts = ['.details > *', '.poster'].map(
+-        (part) => `:host-context(.shell__hero--collapsed) ${part}`
+-    );
+-
+-    it('hides each gliding part by its own name, when the shell hides the head', () => {
+-        const shell = readFileSync(
+-            resolve(
+-                ROOT,
+-                'libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.scss'
+-            ),
+-            'utf8'
+-        );
+-        const when = /&--collapsed \{[^}]*?(visibility 0s linear \d+ms);/.exec(
+-            shell
+-        )?.[1];
+-        expect(when).toBeDefined();
+-        for (const part of parts)
+-            expect(declarations(part)).toContain(
+-                `visibility: hidden; transition: ${when};`
+-            );
+-    });
+-
+-    it('hides them at once when the system asks for less motion', () => {
+-        const calm = css.slice(css.indexOf('@media (prefers-reduced-motion'));
+-        for (const part of parts) expect(calm).toContain(part);
+-        for (const part of parts)
+-            expect(declarations(part)).toMatch(/transition: none;$/);
+-    });
+-});
+diff --git a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell-page-scrollbar.spec.ts b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell-page-scrollbar.spec.ts
+index f15a6cc61..6d7e19945 100644
+--- a/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell-page-scrollbar.spec.ts
++++ b/libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell-page-scrollbar.spec.ts
+@@ -77,18 +77,17 @@ describe('PortalDetailShellComponent — the sheet’s scrollbar', () => {
+     it('draws the old thumb: #75757f, inset by 3px, 56px long at least', () => {
+         expect(declarations(':host::-webkit-scrollbar-thumb')).toBe(
+             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                'border-radius: 8px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                'background-clip: content-box;'
+         );
+     });
+ 
+     it('lightens it when hovered and takes the iris when dragged', () => {
+         expect(declarations(':host::-webkit-scrollbar-thumb:hover')).toBe(
+-            'border-width: 2px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+         );
+         expect(declarations(':host::-webkit-scrollbar-thumb:active')).toBe(
+-            'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
++            'border-width: 2px; background-color: ' +
+                 'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
+         );
+     });
+diff --git a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts
+index 998906d42..8ab31ec1d 100644
+--- a/libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts
++++ b/libs/ui/epg/src/lib/epg-timeline/epg-timeline-scrollbar.spec.ts
+@@ -66,8 +66,8 @@ describe('The programme ribbon: its scrollbar', () => {
+         );
+         expect(declarations(`${RIBBON}::-webkit-scrollbar-thumb`)).toBe(
+             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                'border-radius: 8px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                'background-clip: content-box;'
+         );
+     });
+ });
+diff --git a/libs/ui/styles/_page-scrollbar.scss b/libs/ui/styles/_page-scrollbar.scss
+index 66177ab55..7c14dde73 100644
+--- a/libs/ui/styles/_page-scrollbar.scss
++++ b/libs/ui/styles/_page-scrollbar.scss
+@@ -1,14 +1,3 @@
+-// The thumb's colour, drawn as a shadow inside its clear border and wide enough
+-// to fill it. A background there looks the same but costs more: Chromium paints
+-// it in a group of its own, cut round, in each tile the thumb crosses, with a
+-// drawing program that the graphics card compiled during the first wheel down
+-// Films (5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8). `background: none`: the
+-// app-wide thumb (`.dark-theme`, `styles.scss`) has one.
+-@mixin thumb($color) {
+-    background: none;
+-    box-shadow: inset 0 0 0 8px $color;
+-}
+-
+ // The old Aurora's scrollbar of a page (`styles.css:416-471`, D566, D624 and
+ // D1427): 16px — 10 visible in a 3px clear frame —, at least 50px long, its
+ // track starting under the bar that lies over the page ($top).
+@@ -38,17 +27,19 @@
+         min-height: 56px;
+         border: 3px solid transparent;
+         border-radius: 8px;
+-        @include thumb(var(--app-scroll-thumb, #75757f));
++        background-color: var(--app-scroll-thumb, #75757f);
++        background-clip: content-box;
+ 
+         &:hover {
+             border-width: 2px;
+-            @include thumb(var(--app-muted-color, #9494a4));
++            background-color: var(--app-muted-color, #9494a4);
+         }
+ 
+         &:active {
+             border-width: 2px;
+-            @include thumb(
+-                var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff))
++            background-color: var(
++                --app-iris-focus-ring,
++                var(--app-selection-color, #7c5cff)
+             );
+         }
+     }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts
+index e35fd25ad..84039bcec 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-iris.spec.ts
+@@ -63,12 +63,7 @@ describe('dashboard rail iris accents', () => {
+         const thumb = block(rail, '&::-webkit-scrollbar-thumb {');
+ 
+         expect(block(thumb, '&:active {')).toContain(
+-            '@include page-scrollbar.thumb($iris);'
+-        );
+-        // Never a background, at rest and hovered too (`_page-scrollbar.scss`).
+-        expect(thumb).not.toContain('background');
+-        expect(thumb.match(/@include page-scrollbar\.thumb\(/g)).toHaveLength(
+-            3
++            'background-color: $iris;'
+         );
+     });
+ 
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+index 15622d2d9..708a59e53 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+@@ -1,7 +1,6 @@
+ @use '@angular/material' as mat;
+ @use '../../../../../../ui/styles/focus-ring';
+ @use '../../../../../../ui/styles/hover-at-rest' as at-rest;
+-@use '../../../../../../ui/styles/page-scrollbar';
+ // Everything that sets the rail's height comes from the geometry partial,
+ // which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
+ @use 'dashboard-rail-geometry' as geometry;
+@@ -115,16 +114,17 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         min-width: 56px;
+         border: 3px solid transparent;
+         border-radius: 8px;
+-        @include page-scrollbar.thumb(var(--app-scroll-thumb, #75757f));
++        background-color: var(--app-scroll-thumb, #75757f);
++        background-clip: content-box;
+ 
+         &:hover {
+             border-width: 2px;
+-            @include page-scrollbar.thumb(var(--app-muted-color, #9494a4));
++            background-color: var(--app-muted-color, #9494a4);
+         }
+ 
+         &:active {
+             border-width: 2px;
+-            @include page-scrollbar.thumb($iris);
++            background-color: $iris;
+         }
+     }
+ }
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
+index 186690b7c..1dbd447e9 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-context-panel/workspace-context-panel.showcase-style.spec.ts
+@@ -123,11 +123,10 @@ describe('The Films showcase column’s look', () => {
+         );
+         expect(thumb).toMatch(/border: 3px solid transparent;/);
+         expect(thumb).toMatch(/border-radius: 8px;/);
+-        // Its colour is a shadow inside that border, never a background.
+         expect(thumb).toMatch(
+-            /@include thumb\(var\(--app-scroll-thumb, #75757f\)\);/
++            /background-color: var\(--app-scroll-thumb, #75757f\);/
+         );
+-        expect(thumb).not.toMatch(/background/);
++        expect(thumb).toMatch(/background-clip: content-box;/);
+         expect(block(showcase, '.nav-list')).toMatch(/padding: 0;\s*gap: 2px;/);
+         const item = block(showcase, '.category-item {');
+         expect(item).toMatch(/@include showcase\.button;/);
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts
+index 6be88c23c..afa98cdc4 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/pages-scrollbar.spec.ts
+@@ -142,12 +142,11 @@ describe('C114 — every other page has the old page’s scrollbar', () => {
+         );
+         expect(at('::-webkit-scrollbar-thumb')).toBe(
+             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                'border-radius: 8px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                'background-clip: content-box;'
+         );
+         expect(at('::-webkit-scrollbar-thumb:hover')).toBe(
+-            'border-width: 2px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+         );
+     });
+ 
+diff --git a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts
+index e069b9707..f07328f5e 100644
+--- a/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts
++++ b/libs/workspace/shell/feature/src/lib/workspace-shell/workspace-shell-page-scrollbar.spec.ts
+@@ -59,25 +59,20 @@ describe('WorkspaceShellComponent — the home page’s scrollbar', () => {
+         );
+     });
+ 
+-    // Its colour is a shadow, never a background: Chromium paints a round
+-    // background inside a clear border in a group of its own, in each tile it
+-    // crosses, with a drawing program that the graphics card compiled during
+-    // the first wheel down Films (5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8).
+     it('draws the old thumb: #75757f, inset by 3px, 56px long at least', () => {
+         expect(declarations(`${PAGE}::-webkit-scrollbar-thumb`)).toBe(
+             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
+-                'border-radius: 8px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
++                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
++                'background-clip: content-box;'
+         );
+     });
+ 
+     it('lightens it when hovered and takes the iris when dragged', () => {
+         expect(declarations(`${PAGE}::-webkit-scrollbar-thumb:hover`)).toBe(
+-            'border-width: 2px; background: none; ' +
+-                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
++            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+         );
+         expect(declarations(`${PAGE}::-webkit-scrollbar-thumb:active`)).toBe(
+-            'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
++            'border-width: 2px; background-color: ' +
+                 'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
+         );
+     });
+diff --git a/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json b/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json
+index 1ec1cfdd2..a605ecb6f 100644
+--- a/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json
++++ b/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json
+@@ -1,5 +1,5 @@
+ {
+-    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. « serie-neuve » : une série jamais ouverte, dont le fournisseur dit le numéro TMDB ; TMDB répond en 2 s, la souris reste 3 s. « serie-lente » : une série survolée 0,3 s puis cliquée à la souris, chez un fournisseur qui met 600 ms à la dire ; trois autres ont été survolées avant elle. « serie-premiere » : la même, la toute première après un lancement (la page relancée) ; l’app sait par le lancement d’avant que ce fournisseur est lent.",
++    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. « serie-neuve » : une série jamais ouverte, dont le fournisseur dit le numéro TMDB ; TMDB répond en 2 s, la souris reste 3 s. « serie-lente » : une série survolée 0,3 s puis cliquée à la souris, chez un fournisseur qui met 600 ms à la dire ; trois autres ont été survolées avant elle.",
+     "temoin": {
+         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que ces fiches ne touchent pas",
+         "ecran": "reglages-page",
+@@ -290,16 +290,6 @@
+             "reduitMax": 50,
+             "commit": "5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3 (23691f15fe)",
+             "mesure_du": "sans animations, 25 déc. 2026, 11:06 : l'exe 2b80dc327 172, un passage, l'exe 2ad8a667a 30 (28–44), trois passages"
+-        },
+-        {
+-            "nom": "Fiche de la première série survolée après un lancement, le fournisseur lent : ouverte sans attendre 150 ms pour rien",
+-            "ligne": 1,
+-            "ecran": "serie-premiere",
+-            "tour": 1,
+-            "mesure": "contenu",
+-            "reduitMax": 52,
+-            "commit": "5-SERIE-SURVOLEE-TROIS-PREMIERES-ATTENDENT-F3 (d4b84a1871)",
+-            "mesure_du": "sans animations, 26 déc. 2026, 02:57 : l'exe 2b80dc327 193, un passage, l'exe 73f97395e 32 (28–34), trois passages"
+         }
+     ]
+ }
+diff --git a/tools/aurora-speed/hors-accueil-ceilings-f4.json b/tools/aurora-speed/hors-accueil-ceilings-f4.json
+index babb18126..9efc9b5bd 100644
+--- a/tools/aurora-speed/hors-accueil-ceilings-f4.json
++++ b/tools/aurora-speed/hors-accueil-ceilings-f4.json
+@@ -1,5 +1,5 @@
+ {
+-    "_lire": "Les plafonds en ms de la partie « hors-accueil » de run-speed-locks.sh : measure.cjs avec MESURE_HORS_ACCUEIL=1 (Favoris, le catalogue changé, une lecture de titres par numéros, puis Séries, Direct, Séries de nouveau). Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
++    "_lire": "Les plafonds en ms de la partie « hors-accueil » de run-speed-locks.sh : measure.cjs avec MESURE_HORS_ACCUEIL=1 (Favoris, le catalogue changé, une lecture de titres par numéros, puis Séries, Direct, Séries de nouveau). Pas de verrou pour le Direct de ce passage : son temps après une mise à jour n'a pas été mesuré. Aucun glob ceilings-*.json ne le prend. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure.",
+     "temoin": {
+         "nom": "Séries rouverte (2e tour du même passage), sans animations",
+         "ecran": "series",
+@@ -15,22 +15,10 @@
+             "ecran": "series",
+             "tour": 1,
+             "mesure": "contenu",
+-            "reduitMax": 109,
+-            "coutMax": 28,
+-            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 (a069718e0e ; sa cause : dashboard-catalog-ahead.spec.ts, l'avance reprise sur la page ouverte quand le catalogue change) et 5-NUMERO-DU-CATALOGUE-LECTURE-COMPTEE-F4 (aaf948b988 ; sa cause : catalog-revision.spec.ts, une lecture ne fait pas monter le numéro du catalogue) et 5-SERIES-TITRES-PAR-PAYS-REFAITS-AU-CLIC-F5 (d11abb2f1a ; sa cause : with-content-live-read-ahead.spec.ts)",
+-            "mesure_du": "fec7a72745, 25 déc. 2026, 18:11, 3 passages chacun : sans animations 89 (86–115), avec 97 (90–101)",
+-            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026 : « Pas mettre des verrous trop hauts ») ; il remplace les 230 ms empruntés à « Séries d'abord » le 25 déc. 2026"
+-        },
+-        {
+-            "nom": "Direct ouvert juste après elle, du clic à ses chaînes",
+-            "ecran": "direct",
+-            "tour": 1,
+-            "mesure": "contenu",
+-            "reduitMax": 81,
+-            "coutMax": 20,
+-            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 (a069718e0e ; sa cause : dashboard-catalog-ahead.spec.ts)",
+-            "mesure_du": "fec7a72745, 25 déc. 2026, 18:11, 3 passages chacun : sans animations 61 (44–64), avec 49 (44–56)",
+-            "raison": "la médiane mesurée plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
++            "reduitMax": 230,
++            "commit": "5-PAGES-LUES-D-AVANCE-HORS-DE-L-ACCUEIL-F4 (a069718e0e ; sa cause : dashboard-catalog-ahead.spec.ts, l'avance reprise sur la page ouverte quand le catalogue change) et 5-NUMERO-DU-CATALOGUE-LECTURE-COMPTEE-F4 (aaf948b988 ; sa cause : catalog-revision.spec.ts, une lecture ne fait pas monter le numéro du catalogue)",
++            "mesure_du": "PAS ENCORE MESURÉ EN ENTIER SUR CE PC : une seule série, coupée au 3e passage sur six (24 déc. 2026, 11:25, app b6c6c8a697), 138 et 125 ms avec les animations, 125 sans (un seul passage, il en faut trois). GitHub, 25 déc. 2026 (run 51750708837), sans animations, trois machines, douze lancements par façon : 125 / 179 / 143 ms avec les deux corrections, 131 / 187 / 137 depuis l'Accueil quand rien n'a changé, 290 / 482 / 285 sans la première, 274 / 427 / 290 sans la seconde",
++            "raison": "le plafond de « Séries d'abord » (series-first-ceilings-f1.json, 230 : 197 ms sur ce PC le 24 déc. 2026, plus un sixième) : après une mise à jour, Séries s'ouvre aussi vite que depuis l'Accueil, sur les trois machines. À remplacer par son propre temps, plus bas, à la première série entière de ce PC"
+         }
+     ]
+ }

@@ -1,0 +1,13 @@
+diff --git a/libs/ui/styles/_page-scrollbar.scss b/libs/ui/styles/_page-scrollbar.scss
+index 66177ab55..40da18257 100644
+--- a/libs/ui/styles/_page-scrollbar.scss
++++ b/libs/ui/styles/_page-scrollbar.scss
+@@ -6,7 +6,7 @@
+ // app-wide thumb (`.dark-theme`, `styles.scss`) has one.
+ @mixin thumb($color) {
+     background: none;
+-    box-shadow: inset 0 0 0 8px $color;
++    box-shadow: inset 0 0 0 1px $color;
+ }
+ 
+ // The old Aurora's scrollbar of a page (`styles.css:416-471`, D566, D624 and

@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+index 15622d2d9..60495a885 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail.component.scss
+@@ -115,7 +115,7 @@ $iris: var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));
+         min-width: 56px;
+         border: 3px solid transparent;
+         border-radius: 8px;
+-        @include page-scrollbar.thumb(var(--app-scroll-thumb, #75757f));
++        background-color: var(--app-scroll-thumb, #75757f);
+ 
+         &:hover {
+             border-width: 2px;
