@@ -1,67 +1,68 @@
 {
- "source": "bc118a9718b4606982797a7addcebb0861c95a79",
+ "source": "26a5ab2f8f6b2dc0a2079eb7f72fb10df61d58b8",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "message-fin-ecran.json"
+  "hosted-server-process.spec.ts",
+  "hosted-server.service.spec.ts",
+  "main.hosted.spec.ts",
+  "settings-hosted-server.component.spec.ts",
+  "serveur-survol.json"
  ],
- "base": "b7d4c158b126d5b44750f43d1da5e2a2f9cfe78d",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-survol-1.e2e.ts",
    "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
+   "telephone": true,
+   "machine": 1,
+   "images": [
+    "survol.png"
+   ]
+  },
   {
-   "id": "message-fin-0s",
-   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-survol-2.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "nom": "à 0 s, la fin du message ne vient plus : il part au secours de 200 ms",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-    "de": 78,
-    "a": 99
-   }
+   "telephone": true,
+   "machine": 2,
+   "images": [
+    "survol.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-survol-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 3,
+   "images": [
+    "survol.png"
+   ]
   }
  ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/styles.dialog-shell.spec.ts"
+   "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.spec.ts",
+   "apps/web-backend/src/main.hosted.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "message-fin-1",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "le message repart en fondu"
-   },
-   {
-    "id": "message-fin-2",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "à 0 s, sa fin ne vient plus dans une page qui ne bouge pas"
-   },
-   {
-    "id": "message-fin-3",
-    "specs": [
-     "apps/web/src/styles.dialog-shell.spec.ts"
-    ],
-    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
-    "dit": "le message dessiné une fois de trop"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
-   "apps/web/src/styles.dialog-shell.spec.ts",
-   "apps/web/src/styles.scss"
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-survol-1.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-survol-2.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-survol-3.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-survol.support.ts",
+   "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
+   "apps/electron-backend/src/app/services/hosted-server-process.ts",
+   "apps/electron-backend/src/app/services/hosted-server.service.ts",
+   "apps/web-backend/src/main.hosted.spec.ts",
+   "apps/web-backend/src/main.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.html",
+   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
+   "apps/web/src/app/settings/settings-hosted-server.component.ts",
+   "libs/shared/interfaces/src/lib/hosted-server.interface.ts"
   ]
  }
 }

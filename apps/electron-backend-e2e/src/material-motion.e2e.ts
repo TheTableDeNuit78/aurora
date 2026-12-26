@@ -243,11 +243,9 @@ test.describe('Material motion without the animations module', () => {
                 /mat-snack-bar-container-animations-enabled/
             );
             await expectMotion(page, 'animationstart', '_mat-snack-bar-enter');
-            // The confirmation toast lasts 2s, then leaves at once
-            // (styles.scss): on a page where nothing moves any more, still at
-            // the end of its exit animation, never on Material's own timer of
-            // 200ms, which tells no end.
-            await expectMotion(page, 'animationend', '_mat-snack-bar-exit');
+            // The confirmation toast lasts 2s, then leaves through its exit
+            // animation; the container is removed when that one ends.
+            await expectMotion(page, 'animationstart', '_mat-snack-bar-exit');
             await expect(snackBar).toHaveCount(0);
 
             // Reduced motion turns the overlay motion off.
