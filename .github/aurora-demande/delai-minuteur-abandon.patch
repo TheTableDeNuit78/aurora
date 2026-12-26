@@ -1,0 +1,12 @@
+diff --git a/apps/xtream-mock-server/src/app/performance-control.ts b/apps/xtream-mock-server/src/app/performance-control.ts
+index 2a2362a..1472e1c 100644
+--- a/apps/xtream-mock-server/src/app/performance-control.ts
++++ b/apps/xtream-mock-server/src/app/performance-control.ts
+@@ -207,7 +207,6 @@ export class XtreamPerformanceController {
+                 this.pending.set(rule.id, {
+                     kind: 'delay',
+                     settle: (value) => {
+-                        clearTimeout(timer);
+                         if (value === 'reset') {
+                             suppressTerminal = true;
+                             cleanup();

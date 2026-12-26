@@ -1,0 +1,71 @@
+{
+ "source": "a50f57a769eede6e99a485261578eaaac5d4db30",
+ "lots": [
+  "commit",
+  "petits.json",
+  "e2e.json"
+ ],
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "copie": null,
+ "verts": [],
+ "fausses": [
+  {
+   "id": "bande-ecart-8",
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la page 8 px sous la bande, pour de bon",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+    "de": 189,
+    "a": 204
+   }
+  }
+ ],
+ "petits": {
+  "verts": [
+   "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+  ],
+  "fausses": [
+   {
+    "id": "delai-minuteur-reset",
+    "specs": [
+     "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+    ],
+    "tombe": "settles an active delay when observations reset",
+    "dit": "à la remise à zéro, le minuteur du délai n’est pas annulé"
+   },
+   {
+    "id": "delai-minuteur-abandon",
+    "specs": [
+     "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+    ],
+    "tombe": "aborts an active delay without later dispatch or response lifecycle",
+    "dit": "à l’abandon, le minuteur du délai n’est pas annulé"
+   },
+   {
+    "id": "delai-reset-sans-409",
+    "specs": [
+     "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+    ],
+    "tombe": "settles an active delay when observations reset",
+    "dit": "la remise à zéro répond 200 à la demande retenue"
+   }
+  ],
+  "formes": [
+   "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "apps/xtream-mock-server/src/app/performance-control-abort.spec.ts"
+  ]
+ },
+ "tours": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/xtream-status-strip.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 79,
+   "fois": 20,
+   "workers": 2,
+   "machine": 1
+  }
+ ]
+}

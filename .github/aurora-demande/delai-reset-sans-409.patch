@@ -1,0 +1,13 @@
+diff --git a/apps/xtream-mock-server/src/app/performance-control.ts b/apps/xtream-mock-server/src/app/performance-control.ts
+index 2a2362a..2a91fd3 100644
+--- a/apps/xtream-mock-server/src/app/performance-control.ts
++++ b/apps/xtream-mock-server/src/app/performance-control.ts
+@@ -266,7 +266,7 @@ export class XtreamPerformanceController {
+             !response.headersSent &&
+             !response.destroyed
+         ) {
+-            response.status(409).json({ error: 'control-reset' });
++            response.status(200).json({ error: 'control-reset' });
+         }
+         return true;
+     }

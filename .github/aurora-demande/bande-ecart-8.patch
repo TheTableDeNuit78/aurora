@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/xtream-status-layout.scss b/libs/portal/xtream/feature/src/lib/xtream-status-layout.scss
+index 33adc38..6c3f59b 100644
+--- a/libs/portal/xtream/feature/src/lib/xtream-status-layout.scss
++++ b/libs/portal/xtream/feature/src/lib/xtream-status-layout.scss
+@@ -12,6 +12,7 @@
+ }
+ 
+ .xtream-route-content {
++    padding-top: 8px;
+     flex: 1;
+     min-width: 0;
+     min-height: 0;
