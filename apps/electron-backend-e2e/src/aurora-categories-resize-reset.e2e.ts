@@ -76,7 +76,7 @@ test.describe('Aurora categories column: double-click to reset', () => {
         try {
             const page = app.mainWindow;
             await page.setViewportSize({ width: 1440, height: 900 });
-            await suivre(page); await addXtreamPortal(page); await viser(page);
+            await suivre(page); await addXtreamPortal(page); tenir(page);
             const dit = await dire(page, await openBarTab(page, 'Live TV', { timeout: 12_000 }).then(() => true, () => false), test.info().repeatEachIndex); if (dit) throw new Error(dit); if (dit === '') return;
             await waitForXtreamWorkspaceReady(page);
             // A category keeps Direct's tiles, and its column, until a
@@ -193,16 +193,13 @@ async function suivre(page: Page): Promise<void> {
     });
 }
 
-async function viser(page: Page): Promise<void> {
-    await page.waitForFunction(
-        (attente) => {
-            const l = (window as unknown as { __releve: [number, string][] }).__releve;
-            const vod = l.find(([, m]) => m === 'va=vod');
-            return !!vod && performance.now() - vod[0] >= attente;
-        },
-        100 + Math.random() * 140,
-        { polling: 5 }
-    );
+function tenir(page: Page): void {
+    const sorte = Object.getPrototypeOf(page.locator('a')) as Locator;
+    const clic = sorte.click;
+    sorte.click = function (this: Locator, options) {
+        sorte.click = clic;
+        return clic.call(this, { ...options, delay: 400 });
+    };
 }
 
 async function dire(page: Page, ouvert: boolean, tour: number): Promise<string> {
