@@ -303,6 +303,12 @@ describe('WorkspaceShellRailComponent — the top bar', () => {
         expect(more().getAttribute('aria-label')).toBe('SHOW_MORE');
         expect(more().getAttribute('popovertarget')).toBe('rail-more-panel');
         expect(panelLabels()).toContain('Historique');
+
+        // A second one, later: both listed, in the bar's order. The web e2e
+        // @barre-ordre most often hides one alone, which has no order.
+        FakeIntersectionObserver.last().report({ downloads: 0 });
+        fixture.detectChanges();
+        expect(panelLabels()).toEqual(['Téléchargements', 'Historique']);
     });
 
     // 5-FAVORIS-HISTORIQUE-DES-LE-SURVOL-F3: both lists were asked at the click.

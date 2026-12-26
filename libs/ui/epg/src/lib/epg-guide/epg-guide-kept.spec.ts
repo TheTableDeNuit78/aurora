@@ -261,6 +261,64 @@ describe('EpgGuideKeptDirective', () => {
         expect(slides()).toBe(false);
     });
 
+    // DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: left open past midnight, it kept
+    // the day before, where nothing is on air any more.
+    it('goes on with now past midnight, on the rows it shows, unless moved away or closed', async () => {
+        const { view } = guide();
+        const night = new Date();
+        jest.useFakeTimers({
+            now: night,
+            doNotFake: [
+                'nextTick',
+                'setImmediate',
+                'clearImmediate',
+                'setTimeout',
+                'clearTimeout',
+                'setInterval',
+                'clearInterval',
+                'requestAnimationFrame',
+                'cancelAnimationFrame',
+                'queueMicrotask',
+                'performance',
+            ],
+        });
+        const passMidnight = async () => {
+            night.setHours(24, 0, 0, 0);
+            jest.setSystemTime(night);
+            (view as unknown as { tick(): void }).tick();
+            await pastTheImage(fixture);
+        };
+        try {
+            expect(view.isToday()).toBe(true);
+            // Far from c60, which plays.
+            list().scrollTop = 20 * 51;
+            await passMidnight();
+            expect(view.isToday()).toBe(true);
+            expect(view.nowLineLeftPx()).toBe(0);
+            expect(list().scrollTop).toBe(20 * 51);
+            expect(rowsDrawn(fixture)).toEqual(
+                Array.from({ length: 28 }, (_unused, index) => 9 + index)
+            );
+
+            const day = view.dayKey();
+            view.putLane(5000);
+            await passMidnight();
+            expect(view.dayKey()).toBe(day);
+            expect(view.isToday()).toBe(false);
+
+            await close();
+            view.putLane(0);
+            const closedOn = view.dayKey();
+            expect(view.isToday()).toBe(true);
+            await passMidnight();
+            expect(view.dayKey()).toBe(closedOn);
+            reopen();
+            expect(view.isToday()).toBe(true);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('is kept for one account, and never under a menu of its own', async () => {
         const isKept = async (
             before: () => void,

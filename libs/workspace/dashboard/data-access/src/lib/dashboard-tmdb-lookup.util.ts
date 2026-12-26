@@ -1,4 +1,9 @@
 import {
+    tmdbTitleChoice,
+    type TmdbDetails,
+    type TmdbEnrichmentService,
+} from '@iptvnator/services';
+import {
     ContentMetadataPatch,
     PortalActivityItem,
     TmdbMediaType,
@@ -31,6 +36,11 @@ export interface DashboardTmdbAttempt {
     readonly originalTitle?: string;
     readonly tmdbId?: number;
     readonly year: number | null;
+    /**
+     * Its number is the one he chose on the sheet (« Choisir dans TMDB »):
+     * taken as it is, never checked by the title nor searched again.
+     */
+    readonly chosen?: true;
 }
 
 /**
@@ -85,6 +95,11 @@ function storedIdentity(
  * episode array — and retrying it as a movie would trade that evidence
  * for a same-title film: the gate cannot tell an adaptation sharing its
  * show's name and year from the show itself.
+ *
+ * DEFAUT-VITRINE-CHOIX-TMDB-F2: his own choice on the sheet comes before all
+ * of it, as on the cards (`askCardTitle`). It never reaches the `content`
+ * row, so the home page kept the wrong film's image and plot. « Choisir dans
+ * TMDB »: that number alone; « Données du fournisseur »: no lookup.
  */
 export function buildDashboardTmdbAttempts(
     item: DashboardTmdbLookupItem
@@ -107,6 +122,14 @@ export function buildDashboardTmdbAttempts(
 
     const mediaType: TmdbMediaType =
         hints?.mediaType ?? (item.type === 'series' ? 'tv' : 'movie');
+    const choice = tmdbTitleChoice(mediaType, title);
+    if (choice?.mode === 'provider') {
+        return [];
+    }
+    if (choice?.mode === 'manual') {
+        const { tmdbId } = choice;
+        return [{ mediaType, title, tmdbId, year: null, chosen: true }];
+    }
     // Only a `content` row can carry these, and only Xtream reaches that
     // table — so a row holding them is an Xtream row whose detail page has
     // been opened. Stalker states the same facts through `hints`, which wins
@@ -158,6 +181,25 @@ export function dashboardTmdbLookupKey(item: DashboardTmdbLookupItem): string {
               primary.originalTitle ?? '',
               primary.year ?? '',
               primary.tmdbId ?? '',
+              ...(primary.chosen ? ['chosen'] : []),
           ].join('|')
         : `${item.type}:${item.title}`;
+}
+
+/** What TMDB says for one attempt: the home page asks it nowhere else. */
+export function askDashboardTmdb(
+    enrichment: Pick<
+        TmdbEnrichmentService,
+        'enrichMovie' | 'enrichTv' | 'getDetailsForMatch'
+    >,
+    attempt: DashboardTmdbAttempt
+): Promise<TmdbDetails | null> {
+    const { mediaType, title, originalTitle, tmdbId, year } = attempt;
+    if (attempt.chosen && tmdbId !== undefined) {
+        return enrichment.getDetailsForMatch(mediaType, tmdbId);
+    }
+    const query = { title, originalTitle, tmdbId, year };
+    return mediaType === 'tv'
+        ? enrichment.enrichTv(query)
+        : enrichment.enrichMovie(query);
 }

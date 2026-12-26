@@ -1,10 +1,4 @@
-import {
-    DestroyRef,
-    ElementRef,
-    inject,
-    NgZone,
-    untracked,
-} from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, NgZone, untracked } from '@angular/core';
 import {
     PlaybackSourceKind,
     resolvePlaybackUrlSourceKind,
@@ -18,8 +12,10 @@ import { AccountFullCheckService } from '../account-full/account-full-check.serv
 
 /** What Direct plays when the button goes down. */
 export interface DirectNow {
-    /** The channel playing live; `null` on a past programme, or on nothing. */
-    readonly playing: () => number | null;
+    /** What its player plays, live or a past programme; `null` on nothing. */
+    readonly playback: () => { readonly isLive?: boolean } | null;
+    /** The channel of what plays. */
+    readonly channel: () => number | null;
     /** A channel that just failed: another version may start in its place. */
     readonly failed: (id: number) => boolean;
 }
@@ -29,23 +25,32 @@ export interface DirectNow {
  * mouse's button goes down on it, in the column, over the picture, in the
  * guide or on the player's « previous channel »; the click, told once the
  * button is released, finds it on its way
- * ({@link HlsListAhead}). Only when that click starts it at once: a channel
+ * ({@link HlsListAhead}). Only when that click starts it at once: something
  * plays, so its account is this app's and nothing is asked first (« Compte
  * plein », whose count this list would change); no header is set for it
  * before. A finger that lands may only be about to scroll. Call it in
  * Direct's constructor.
+ *
+ * 5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5: a past programme is left
+ * the same way, for its own channel too: a click on it is « back to live », as
+ * are the ribbon's and the player's own buttons (`data-return-to-live`).
+ *
+ * 5-CHAINE-VERSIONS-DES-L-APPUI-F5: a channel's other versions too, under the
+ * player, in its settings and in their menu, which opens outside the page: the
+ * whole document is heard. And, in the guide, the programme on air.
  */
 export function askListAhead(direct: DirectNow): void {
     const ahead = inject(HlsListAhead);
     const store = inject(XtreamStore);
     const urls = inject(XtreamUrlService);
     const accountFull = inject(AccountFullCheckService);
-    const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const page = inject(DOCUMENT);
 
     const urlOf = (id: number): string | null => {
         const playlist = store.currentPlaylist();
-        const playing = direct.playing();
-        if (!playlist || playing === null || playing === id) return null;
+        const playback = direct.playback();
+        if (!playlist || !playback) return null;
+        if (playback.isLive && direct.channel() === id) return null;
         if (playlist.userAgent || playlist.referrer || playlist.origin)
             return null;
         if (direct.failed(id)) return null;
@@ -61,11 +66,18 @@ export function askListAhead(direct: DirectNow): void {
         // The row's star, its version and its programme are buttons too; the
         // player's « previous channel » names its own.
         const button = event.target.closest('button');
-        if (button && !button.matches('.channel-content, [data-live-channel]'))
+        const back = button?.matches('[data-return-to-live]');
+        if (
+            button &&
+            !back &&
+            !button.matches('.channel-content, [data-live-channel]')
+        )
             return;
-        const id = event.target
-            .closest('[data-live-channel]')
-            ?.getAttribute('data-live-channel');
+        const id = back
+            ? untracked(direct.channel)
+            : event.target
+                  .closest('[data-live-channel]')
+                  ?.getAttribute('data-live-channel');
         const url = id ? untracked(() => urlOf(Number(id))) : null;
         if (url) ahead.ask(url);
     };

@@ -92,6 +92,12 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      * copies it re-wrapped with 4-byte ones. Absent: copied as it is.
      */
     rewrapVideo?: boolean;
+    /**
+     * 5-REPRISE-RELAYEE-PISTES-RELUES-F4: the second a resume starts at.
+     * Relayed before, the film opens from what the PC kept of it, its
+     * provider asked for that second alone. Absent: the film is listed first.
+     */
+    startSeconds?: number;
 }
 
 export type AudioRelayOpenResult =
@@ -100,6 +106,12 @@ export type AudioRelayOpenResult =
           token: string;
           /** Loopback URL; `?start=<seconds>` starts the relay there. */
           url: string;
+          /**
+           * Opened from what the PC kept of the film: its provider was asked
+           * nothing yet. A start that fails is opened once more without
+           * `startSeconds`, the film listed again.
+           */
+          fromKept?: true;
           /**
            * The film's length as the relay's listing read it, in seconds,
            * when it read one: a relay opened before the file ever loaded

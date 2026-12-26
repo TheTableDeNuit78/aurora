@@ -192,6 +192,8 @@ describe('PlayerControlsComponent — « Revoir depuis le début » (idea 17)', 
             'live_tv'
         );
         expect(startOverButton()).toBeNull();
+        // Direct asks for the channel as the button goes down on it.
+        expect(button?.matches('[data-return-to-live]')).toBe(true);
 
         button?.click();
         expect(backToLive).toHaveBeenCalledTimes(1);

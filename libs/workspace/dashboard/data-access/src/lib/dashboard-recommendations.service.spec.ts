@@ -4,6 +4,9 @@ import {
     CatalogTitleMatchService,
     TmdbEnrichmentService,
     announceContentLanguageChange,
+    tellTmdbTitleChoice,
+    tmdbMatchTitleKey,
+    type TmdbMatchChoice,
 } from '@iptvnator/services';
 import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
 import { hiddenTitleKeysOf } from '@iptvnator/portal/xtream/data-access';
@@ -75,6 +78,7 @@ describe('DashboardRecommendationsService', () => {
     let isEnabled: jest.Mock;
     let enrichMovie: jest.Mock;
     let enrichTv: jest.Mock;
+    let getDetailsForMatch: jest.Mock;
     let matchTitles: jest.Mock;
     let recentVod: ActivityStub[];
     let recentAll: ActivityStub[];
@@ -124,6 +128,7 @@ describe('DashboardRecommendationsService', () => {
                         isEnabled,
                         enrichMovie,
                         enrichTv,
+                        getDetailsForMatch,
                         language: () => tmdbLanguage,
                     },
                 },
@@ -131,13 +136,13 @@ describe('DashboardRecommendationsService', () => {
                     provide: CatalogTitleMatchService,
                     useValue: {
                         isAvailable: options.matchingAvailable ?? true,
-                        matchTitles,
+                        lookUpTitles: matchTitles,
                     },
                 },
                 {
                     provide: DashboardDataService,
                     useValue: {
-                        globalRecentVodItems: () => recentVod,
+                        watchedVodItems: () => recentVod,
                         globalRecentItems: () => recentAll,
                         globalFavoriteItems: () => favorites,
                         playlists: () => playlists,
@@ -161,6 +166,7 @@ describe('DashboardRecommendationsService', () => {
             },
         });
         enrichTv = jest.fn().mockResolvedValue(null);
+        getDetailsForMatch = jest.fn().mockResolvedValue(null);
         matchTitles = jest
             .fn()
             .mockImplementation(async (titles: string[]) =>
@@ -224,13 +230,51 @@ describe('DashboardRecommendationsService', () => {
         expect(service.loading()).toBe(false);
     });
 
+    // DEFAUT-VITRINE-CHOIX-TMDB-F2
+    it('follows the film he chose by hand for a seed, and leaves out one kept to the provider', async () => {
+        const choose = (choice: TmdbMatchChoice | null) => {
+            const key = tmdbMatchTitleKey('movie', 'The Matrix') as string;
+            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+            else localStorage.removeItem(key);
+            tellTmdbTitleChoice({
+                mediaType: 'movie',
+                title: 'The Matrix',
+                choice,
+            });
+        };
+        const service = createService();
+        await service.load();
+        expect(service.items()[0].title).toBe('Inception');
+
+        getDetailsForMatch.mockResolvedValue({
+            recommendations: {
+                results: recTitles
+                    .slice(1)
+                    .map((title, i) => rec(101 + i, title)),
+            },
+        });
+        choose({ mode: 'manual', tmdbId: 604, title: 'Matrix Reloaded' });
+        await service.load();
+        expect(getDetailsForMatch).toHaveBeenCalledWith('movie', 604);
+        expect(service.items().map((item) => item.title)).toEqual(
+            recTitles.slice(1)
+        );
+
+        choose({ mode: 'provider' });
+        await service.load();
+        expect(service.items()).toEqual([]);
+        expect(enrichMovie).toHaveBeenCalledTimes(1);
+        choose(null);
+    });
+
     it('hides the rail below the minimum match count without latching', async () => {
         matchTitles.mockImplementationOnce(async (titles: string[]) =>
             titles.slice(0, 4).map((title) => match(title))
         );
         const service = createService();
 
-        await service.load();
+        // Every seed answered: too few cards is a verdict, not a failure.
+        await expect(service.load()).resolves.toBeUndefined();
         expect(service.items()).toEqual([]);
         expect(service.seedTitles()).toEqual([]);
 
@@ -570,6 +614,31 @@ describe('DashboardRecommendationsService', () => {
             expect(enrichMovie).toHaveBeenCalledWith(
                 expect.objectContaining({ title: 'The Matrix' })
             );
+
+            // The copy never reached the disk, or « Vider » was the phone's:
+            // the history still has them, and the Home page shows none
+            // (5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3).
+            TestBed.resetTestingModule();
+            localStorage.clear();
+            recentVod = [
+                matrix,
+                { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
+            ];
+            const again = createService();
+            await again.load();
+
+            expect(again.seedTitles()).toEqual(['The Matrix']);
+            expect(again.items()).toHaveLength(recTitles.length - 1);
+            expect(again.items().map((item) => item.title)).not.toContain(
+                'Inception'
+            );
+
+            // « Vider » here keeps a copy of what the history still has:
+            // nothing changed for the rail, nothing is looked up again.
+            const lookUps = matchTitles.mock.calls.length;
+            again.keepAsSeeds([matrix]);
+            await again.load();
+            expect(matchTitles).toHaveBeenCalledTimes(lookUps);
         });
 
         it('stay watched: the rail never recommends them', async () => {
@@ -764,19 +833,28 @@ describe('DashboardRecommendationsService', () => {
         const first = service.load();
         recentVod = [{ title: 'Heat', type: 'movie' }];
         recentAll = [...recentVod];
-        await service.load(); // dropped by the loading guard — must queue
+        const asked = service.load(); // one runs: it must queue
 
         resolveFirst({
             recommendations: {
                 results: recTitles.map((title, i) => rec(100 + i, title)),
             },
         });
-        await first; // resolves only after the queued re-run completes
+        // Both resolve only after the queued re-run completes.
+        await Promise.all([first, asked]);
 
         expect(enrichMovie).toHaveBeenCalledTimes(2);
         expect(enrichMovie.mock.calls[1][0]).toEqual(
             expect.objectContaining({ title: 'Heat' })
         );
+
+        // The Home left, then opened again while it runs: the page now open
+        // is told that it failed, as the one left is.
+        enrichMovie.mockResolvedValue(null);
+        recentVod = [{ title: 'Alien', type: 'movie' }];
+        await expect(
+            Promise.all([service.load(), service.load()])
+        ).resolves.toEqual(['failed', 'failed']);
     });
 
     it('recovers a previously successful input set after a hidden interlude', async () => {
@@ -962,7 +1040,7 @@ describe('DashboardRecommendationsService', () => {
         expect(titles).not.toContain('Слышь, смотрел?');
     });
 
-    it('keeps the rail when a refresh cannot reach TMDB', async () => {
+    it('keeps the rail when a refresh cannot reach TMDB or read the library, and says it failed', async () => {
         const service = createService();
 
         await service.load();
@@ -972,10 +1050,21 @@ describe('DashboardRecommendationsService', () => {
         // that there is nothing to recommend.
         recentVod = [{ title: 'Heat', type: 'movie' }];
         recentAll = [...recentVod];
-        enrichMovie.mockResolvedValue(null);
-        await service.load();
-
+        enrichMovie.mockResolvedValueOnce(null);
+        await expect(service.load()).resolves.toBe('failed');
         expect(service.items()).toHaveLength(recTitles.length);
+
+        // Nor is a library that could not be read: before, it emptied the
+        // rail until the next visit to the Home.
+        matchTitles.mockResolvedValueOnce(null);
+        const retry = service.load(true);
+        expect(service.loading()).toBe(false);
+        await expect(retry).resolves.toBe('failed');
+        expect(service.items()).toHaveLength(recTitles.length);
+        expect(service.seedTitles()).toEqual(['The Matrix']);
+
+        await expect(service.load(true)).resolves.toBeUndefined();
+        expect(service.seedTitles()).toEqual(['Heat']);
     });
 
     it('drops a since-favorited card even when the refresh fails', async () => {
@@ -1281,6 +1370,13 @@ describe('DashboardRecommendationsService', () => {
 
         await service.load();
         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
+
+        // Too few cards without its answer: no verdict, the open Home asks
+        // again.
+        matchTitles.mockImplementationOnce(async (titles: string[]) =>
+            titles.slice(0, 4).map((title) => match(title))
+        );
+        await expect(service.load()).resolves.toBe('failed');
     });
 
     it('retries on the next visit when no seed resolved', async () => {

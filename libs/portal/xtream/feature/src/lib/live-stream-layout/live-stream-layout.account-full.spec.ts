@@ -35,7 +35,7 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         xtreamStore.addRecentItem.mockClear();
         accountFull.confirmStart.mockClear();
         const page: HTMLElement = fixture.nativeElement;
-        return { component: fixture.componentInstance, next, page };
+        return { component: fixture.componentInstance, fixture, next, page };
     }
 
     it('zaps at once, without asking, while a player of this app reads this account', () => {
@@ -66,8 +66,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(accountFull.confirmStart).not.toHaveBeenCalled();
     });
 
-    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', () => {
-        const { component, next, page } = open();
+    it('asks for another channel’s list as the button goes down on it, only when the click starts it at once (5-CHAINE-LISTE-DES-L-APPUI-F5)', async () => {
+        const { component, fixture, next, page } = open();
         const list = (id: number) => `http://demo.example/${id}.m3u8`;
         Object.assign(TestBed.inject(XtreamUrlService), {
             constructLiveUrl: (_account: unknown, id: number) => list(id),
@@ -80,6 +80,8 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         row.innerHTML =
             '<button class="channel-content"><b></b></button>' +
             '<button class="favorite-button"></button>' +
+            // « Back to live », the ribbon's and the player's.
+            '<button class="back" data-return-to-live></button>' +
             // The player's « previous channel » names its own.
             `<button class="previous" data-live-channel="${next.xtream_id}">`;
         page.append(row);
@@ -121,9 +123,32 @@ describe('Direct asks « Compte plein » before the first start on an account', 
         expect(asked(id)).toEqual([]);
         xtreamStore.currentPlaylist.set(account);
         expect(asked(id)).toEqual([list(id)]);
+        // A past programme plays: its own channel is « back to live »
+        // (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
+        const own = sampleChannel.xtream_id;
+        expect(asked(0, { on: '.back' })).toEqual([]);
+        await component['playCatchup'](
+            {
+                title: 'Journal',
+                start: '2026-12-25T19:00:00.000Z',
+                stop: '2026-12-25T19:30:00.000Z',
+            } as EpgProgram,
+            sampleChannel
+        );
+        expect(component.activePlayback()?.isLive).toBe(false);
+        expect(asked(id)).toEqual([list(id)]);
+        expect(asked(own)).toEqual([list(own)]);
+        expect(asked(0, { on: '.back' })).toEqual([list(own)]);
+        // A version's menu opens outside the page
+        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5), as long as Direct is there.
+        document.body.append(row);
+        expect(asked(0, { on: '.previous' })).toEqual([list(id)]);
         // It just failed: another version may start in its place.
         knownToFail(id);
         expect(asked(id)).toEqual([]);
+        fixture.destroy();
+        expect(asked(own)).toEqual([]);
+        row.remove();
     });
 
     it('never asks when the click only selects the channel', () => {

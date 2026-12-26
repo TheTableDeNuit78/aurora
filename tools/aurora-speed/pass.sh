@@ -11,7 +11,7 @@
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
-# if he plays, exit 5 (nothing measured) or 6 (thrown away; also when the app was hidden twice, « His screens off », below, or when the Internet
+# if he plays, exit 5 (nothing measured) or 6 (thrown away; also when his screens went off or on twice, « His screens », below, or when the Internet
 # was cut twice, « The Internet cut », below). An exe that raised the base's schema generation during the pass
 # (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
 # `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie; SPEED_COPY names another (below).
@@ -107,8 +107,8 @@ fi
 # joue: past the full-power note and an incomplete read, and the pause for the short commands that wait (hugo-joue.sh). Without it, `if joue`
 # would be false and the pass would measure (window 4, 27 Nov 2026 at 18:05): no measure.
 . "$HERE/hugo-joue.sh" && declare -F joue_avant joue_apres joue_dit > /dev/null || { echo "hugo-joue.sh illisible : pas de mesure"; exit 2; }
-# SPEED_SUITE=<file>, given by run-speed-locks.sh: what each launch gave, one line (« mesure », « rien », « joue », « ecran » or « internet », then its
-# part), so that a whole control stops when the app opens in no part, when he plays, or when each pass is thrown away for good (its arret()).
+# SPEED_SUITE=<file>, given by run-speed-locks.sh: what each launch gave, one line (« mesure », « rien » or « joue », then its part), so that a whole
+# control stops when the app opens in no part, or when he plays (its arret()).
 PARTIE=${OUT##*/}
 PARTIE=${PARTIE%normal}
 PARTIE=${PARTIE%reduit}
@@ -192,12 +192,14 @@ if [ "${SPEED_INTRO:-0}" != 1 ]; then
     esac
 fi
 EW=$(cygpath -w "$E")
-# His screens off (window 6, 26 Dec 2026, 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6; Hugo at 02:03: « J'ai éteint mes écrans. Est-ce que c'est peut-être
-# pour ça que des trucs sont faux »): when Windows says the screens are off, or locks the session, Chromium stops drawing the app. The pass of 01:58,
-# just as he switched them off, took 4 min instead of 50 s, and eight of its thirteen pictures never came: it fits, it is not proved. What the card
-# says of its screens (nvidia-smi) was the first sign tried: « Disabled » with his screens on. The page knows it by itself: page-cachee.cjs, loaded
-# in front of the probe, reads its history as the app closes, into ecran-<n>.txt. Hidden, even for a moment, or never seen: the pass is thrown away
-# and played again once, there and then. Not readable, or no file: nothing is judged. measure-cachee.cjs hides the app itself: never judged.
+# His screens switched off (or on) during a pass (window 6, 26 Dec 2026, 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6; Hugo at 02:03: « J'ai éteint mes
+# écrans. Est-ce que c'est peut-être pour ça que des trucs sont faux »): the pass where he did it at 01:58 took 4 min instead of 50 s, three of its
+# times 14 to 220 times too long (a wide search of another window ran beside it too: which of the two is not proved), and nothing said the screens
+# had changed; the next ones, screens off from end to end, were as usual. What the card says of its
+# screens is read before the exe and after it: two answers that differ throw the pass away, and it is played again once, there and then. No card,
+# no answer, or another word than its two (an error it would print): nothing is judged. Off then on again within one pass is not seen.
+ecran() { nvidia-smi --query-gpu=display_active --format=csv,noheader 2>/dev/null | head -n 1 | tr -d '\r\n ' | grep -xE 'Enabled|Disabled'; }
+ECRAN_AVANT=$(ecran)
 # The Internet cut during a pass (window 6, 26 Dec 2026, 5-MESURE-PASSAGE-SANS-INTERNET-PAS-VU-F6; the tool is window 7's; Hugo at 01:31: « faudrait
 # corrige les trucs sil continue alors qu'il y a une erreur »): the pass of 02:15 ran through two cuts, 3.7 s and 13.8 s, and nothing said so — the
 # app had left its own Films page for another, and the times read there went to a table as Films'. Windows dates each loss and each return in its
@@ -222,12 +224,6 @@ EXE=$!
 rm -f "$OUT/passage-$N.json"
 OPTION=""
 [ "${SANS_ANIMATIONS:-0}" = 1 ] && OPTION=--sans-animations
-OPTIONS_NODE=${NODE_OPTIONS-}
-rm -f "$OUT/ecran-$N.txt"
-if [ "${SPEED_PROBE:-}" != measure-cachee.cjs ] && [ -f "$HERE/page-cachee.cjs" ]; then
-    export PAGE_CACHEE="$OUT/ecran-$N.txt"
-    export NODE_OPTIONS="$OPTIONS_NODE --require \"$(cygpath -m "$HERE/page-cachee.cjs")\""
-fi
 if [ -n "${SPEED_PROBE:-}" ]; then
     node "$HERE/$SPEED_PROBE" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
 else
@@ -235,9 +231,8 @@ else
 node "$HERE/measure.cjs" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
 fi
 code=$?
-# For the probe alone: the tools below are node too.
-unset PAGE_CACHEE
-if [ -n "$OPTIONS_NODE" ]; then export NODE_OPTIONS="$OPTIONS_NODE"; else unset NODE_OPTIONS; fi
+# Read here, not after joue_apres: screens switched off during the pause it may open would throw away a pass already over (window 4, 26 Dec 2026).
+ECRAN_APRES=$(ecran)
 FIN_MS=$(date +%s%3N)
 if [ "$ANCIEN" = 1 ]; then
     for i in $(seq 1 60); do kill -0 $EXE 2>/dev/null || break; sleep 1; done
@@ -249,19 +244,17 @@ if joue_apres; then
     [ -z "${JOUE_VU:-}" ] || noter_suite joue
     echo "$(joue_dit "a joué") pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6
 fi
-# Never the accent in the pattern: the grep of Git Bash misses it.
-CACHEE=$(grep -aE '^(cach|jamais vue)' "$OUT/ecran-$N.txt" 2>/dev/null | tr -d '\r' | paste -sd ';' -)
-if [ -n "$CACHEE" ]; then
+echo "avant : ${ECRAN_AVANT:-inconnu} ; après : ${ECRAN_APRES:-inconnu}" > "$OUT/ecran-$N.txt"
+if [ -n "$ECRAN_AVANT" ] && [ -n "$ECRAN_APRES" ] && [ "$ECRAN_AVANT" != "$ECRAN_APRES" ]; then
     rm -f "$OUT/passage-$N.json"
-    echo "passage $N : l'app n'a pas été à l'écran jusqu'au bout ($CACHEE) : jeté"
+    echo "passage $N : les écrans ont changé en route ($ECRAN_AVANT, puis $ECRAN_APRES) : jeté"
     # Once only; never on a kept profile, which this pass has just warmed.
     if [ -z "${PASS_ECRAN_REJOUE:-}" ] && [ "${GARDER_PROFIL:-0}" != 1 ]; then
         echo "passage $N : rejoué"
         PASS_ECRAN_REJOUE=1 exec bash "$0" "$@"
     fi
     # Its own words: what plays a night reads them, a launcher in between does not always give the code 6 back.
-    echo "passage $N : écran éteint, jeté pour de bon"
-    noter_suite ecran
+    echo "passage $N : écrans changés, jeté pour de bon"
     exit 6
 fi
 COUPE=$(node "$HERE/internet-coupe.cjs" "$DEBUT_MS" "$FIN_MS" 2> "$OUT/internet-$N.txt")
@@ -273,7 +266,6 @@ if [ -n "$COUPE" ]; then
         PASS_INTERNET_REJOUE=1 exec bash "$0" "$@"
     fi
     echo "passage $N : internet coupé, jeté pour de bon"
-    noter_suite internet
     exit 6
 fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at

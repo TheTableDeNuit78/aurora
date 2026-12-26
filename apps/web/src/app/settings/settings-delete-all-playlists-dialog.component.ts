@@ -76,15 +76,13 @@ export class SettingsDeleteAllPlaylistsDialogComponent {
         return kinds.filter((kind) => kind.count > 0);
     });
 
+    /** The downloads are not listed: they stay, files and rows alike. */
     readonly consequenceKeys = [
         this.single
             ? 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_FAVORITES_ONE'
             : 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_FAVORITES',
         'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_RECENTLY_VIEWED',
         'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_PLAYBACK',
-        this.single
-            ? 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_DOWNLOADS_ONE'
-            : 'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_DOWNLOADS',
         'SETTINGS.REMOVE_DIALOG.CONSEQUENCE_XTREAM_CACHE',
     ] as const;
 }
