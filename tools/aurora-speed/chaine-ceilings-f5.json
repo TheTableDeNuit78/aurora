@@ -87,6 +87,17 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
+            "nom": "Direct, replier la frise du programme",
+            "ligne": 91,
+            "ecran": "frise-replier",
+            "tour": 2,
+            "mesure": "contenu",
+            "coutMax": 22,
+            "reduitMax": 21,
+            "mesure_du": "exe 73f97395e9, 2026-12-26 05:41 : normal 3 (2–5), sans animations 1 (1–1)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; c’est aussi le témoin de ce fichier : sans animations au-dessus de sa limite, la série sort « à refaire », jamais verte"
+        },
+        {
             "nom": "Direct, déplier la frise du programme",
             "ligne": 91,
             "ecran": "frise-deplier",
