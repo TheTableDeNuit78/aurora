@@ -1091,14 +1091,15 @@ test("the pages' probe refuses a content already there before the click: it woul
     assert.equal(clicks, 0);
 });
 
-test("Movies' big picture: a thumbnail that moves, a picture built again and the time without it are counted; nothing seen is an error, never a zero", () => {
+test("Movies' big picture: a thumbnail that moves or comes after the others, a picture built again and the time without it are counted; nothing seen is an error, never a zero", () => {
     const { jugerDepart, jugerCategorie } = require('./measure-vitrine.cjs');
-    const seen = (ms, hero, image, rangee, cartes) => ({
+    const seen = (ms, hero, image, rangee, cartes, petites = null) => ({
         ms,
         hero,
         image,
         rangee,
         cartes,
+        petites,
     });
     const start = (...l) => jugerDepart({ l, fin: 7000 });
     const moved = start(
@@ -1122,6 +1123,29 @@ test("Movies' big picture: a thumbnail that moves, a picture built again and the
     assert.deepEqual([still.sauts, still.posee], [0, 900]);
     assert.match(start(seen(0, 1, true, null, 'a')).erreur, /vignette/);
     assert.match(start(seen(0, 1, true, '500+500', null)).erreur, /affiche/);
+
+    // Its small pictures, seen on 25 Dec 2026: four at 324 ms, the 5th at 381.
+    const drawn = (...counts) =>
+        start(
+            seen(0, null, false, null, null),
+            ...counts.map(([ms, n]) => seen(ms, 1, true, '500+500', 'a', n))
+        );
+    const fifth = drawn([236, '0/5'], [324, '4/5'], [350, '4/5'], [381, '5/5']);
+    assert.deepEqual(
+        [fifth.ecartImages, fifth.images],
+        [57, ['236 ms 0/5', '324 ms 4/5', '381 ms 5/5']]
+    );
+    assert.equal(drawn([202, '0/5'], [268, '5/5']).ecartImages, 0);
+    // One gone and come back is still on its way.
+    assert.equal(
+        drawn([268, '5/5'], [900, '4/5'], [950, '5/5']).ecartImages,
+        682
+    );
+    // One that never came: no time, and the row is judged all the same.
+    const never = drawn([236, '0/5'], [324, '4/5']);
+    assert.deepEqual([never.ecartImages, never.sauts], [null, 0]);
+    assert.equal(drawn([236, '0/5']).ecartImages, null);
+    assert.equal(still.ecartImages, null);
 
     const opened = (...l) =>
         jugerCategorie('vitrine-categorie', { l, fin: 2500 });
