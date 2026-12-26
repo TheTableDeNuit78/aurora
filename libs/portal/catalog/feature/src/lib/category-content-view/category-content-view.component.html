@@ -745,9 +745,6 @@
                     [searchTerm]="searchTerm()"
                     [type]="contentType() ?? ''"
                     [class.category-content-grid--showcase]="headerInGrid"
-                    [class.category-content-grid--ended]="
-                        headerInGrid && !infiniteHasMore()
-                    "
                     [auroraCards]="headerInGrid"
                     [nearRows]="headerInGrid"
                     [listRows]="

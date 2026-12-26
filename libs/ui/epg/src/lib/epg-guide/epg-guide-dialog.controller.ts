@@ -75,9 +75,8 @@ export class EpgGuideDialogController {
         const program = item.block.program;
         // Idea 17: on air, « Revoir depuis le début » beside « Regarder »,
         // when the host can both tell and play it.
-        const catchUp = this.host.catchUp();
+        const catchUp = when === 'now' ? this.host.catchUp() : undefined;
         const startOver =
-            when === 'now' &&
             !!catchUp?.startOver &&
             (catchUp.canStartOver?.(channel, program) ?? false);
         this.openForChannel(
@@ -94,9 +93,6 @@ export class EpgGuideDialogController {
                           : null,
                 archiveUnavailableNote: when === 'past' && !item.canCatchUp,
                 startOver,
-                ahead:
-                    catchUp?.ahead &&
-                    ((event) => catchUp.ahead?.(event, channel, program)),
             },
             channel
         ).subscribe((result: EpgGuideDialogAction | undefined) => {
@@ -118,23 +114,18 @@ export class EpgGuideDialogController {
             ?.watch(channel, item.block.program, this.host.rows());
     }
 
-    /** The row of the hit's channel; -1 when the guide does not show it. */
-    rowOf(hit?: EpgGuideSearchHit | null): number {
-        return !hit || hit.channelId === null
-            ? -1
-            : this.host
-                  .rows()
-                  .findIndex((row) => searchHitMatchesRow(hit, row));
-    }
-
     /**
      * Open a search hit. When the host resolved the hit's row, focus and reveal
      * it and label the dialog with that channel; an unresolved hit still opens,
      * just without a channel.
      */
     openSearchResult(hit: EpgGuideSearchHit): void {
-        const rowIndex = this.rowOf(hit);
-        const channel = rowIndex < 0 ? null : this.host.rows()[rowIndex];
+        const rows = this.host.rows();
+        const rowIndex =
+            hit.channelId === null
+                ? -1
+                : rows.findIndex((row) => searchHitMatchesRow(hit, row));
+        const channel = rowIndex < 0 ? null : rows[rowIndex];
         if (channel) {
             this.host.focusRow(rowIndex);
         }

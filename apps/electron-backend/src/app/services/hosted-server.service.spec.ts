@@ -77,9 +77,6 @@ jest.mock('./database-worker-client', () => ({
 jest.mock('./local-film/hosted-pc-films', () => ({
     hostedPcFilms: { list: async () => [17] },
 }));
-jest.mock('./pc-library/pc-library.instance', () => ({
-    pcLibrary: { contents: async () => ({ folders: ['D:/Films'] }) },
-}));
 jest.mock('./store.service', () => ({
     HOSTED_MIRROR_ACTIVITY: 'HOSTED_MIRROR_ACTIVITY',
     HOSTED_MIRROR_DEVICE: 'HOSTED_MIRROR_DEVICE',
@@ -99,11 +96,7 @@ const ready = { ready: true, instanceId: 'synthetic-instance' } as const;
 describe('desktop hosted server lifecycle', () => {
     let directory: string;
     const mainFrame = {};
-    const webContents = Object.assign(new EventEmitter(), {
-        mainFrame,
-        send: jest.fn(),
-        isCrashed: () => false,
-    });
+    const webContents = { mainFrame, send: jest.fn() };
     const event = { sender: webContents, senderFrame: mainFrame };
     const settings = new Map<string, unknown>();
 
@@ -385,8 +378,7 @@ describe('desktop hosted server lifecycle', () => {
         expect(getHostedServerAccessCode()).toBe('');
     });
 
-    // Idea 137: what is downloaded on the PC is asked for the same way, and
-    // « Mes fichiers », whose folders stay on the PC.
+    // Idea 137: what is downloaded on the PC is asked for the same way.
     it("C329 a: answers the server's sound relay requests, and closes the phone's relays when it exits", async () => {
         const closeOwner = jest
             .spyOn(audioRelay, 'closeOwner')
@@ -399,22 +391,17 @@ describe('desktop hosted server lifecycle', () => {
                 worker.once('exit', resolve)
             );
 
-            worker.postMessage
-                .mockImplementationOnce(() => undefined)
-                .mockImplementationOnce(() => undefined);
+            worker.postMessage.mockImplementationOnce(() => undefined);
             for (const audioRelayRequest of [
                 { id: 9, kind: 'close', token: 'gone' },
                 { id: 10, kind: 'films' },
-                { id: 11, kind: 'library' },
             ])
                 worker.emit('message', { audioRelayRequest });
             await exited;
 
-            const contents = { files: [], folders: [], reading: false };
             expect(worker.postMessage.mock.calls).toEqual([
                 [{ audioRelayAnswer: { id: 9, kind: 'close' } }],
                 [{ audioRelayAnswer: { id: 10, kind: 'films', films: [17] } }],
-                [{ audioRelayAnswer: { id: 11, kind: 'library', contents } }],
             ]);
             expect(closeOwner).toHaveBeenCalledWith(-1);
         } finally {
@@ -1263,13 +1250,9 @@ describe('desktop hosted server lifecycle', () => {
                 await wait(100);
                 expect(lists()).toHaveLength(2);
 
-                // The page falls before it answers the whole pass…
-                executeJavaScript.mockReturnValueOnce(new Promise(() => null));
                 release();
                 await settle();
-                webContents.emit('render-process-gone');
-                await settle();
-                // …which goes to its end all the same: it takes the lists too.
+                // A whole pass takes the lists too.
                 expect(lists().length).toBeGreaterThan(2);
                 await control('stop');
                 const after = fetch.mock.calls.length;

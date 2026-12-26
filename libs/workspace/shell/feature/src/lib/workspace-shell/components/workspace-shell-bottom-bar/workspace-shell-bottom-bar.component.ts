@@ -39,9 +39,6 @@ export const BOTTOM_TAB_KEYS: readonly WorkspaceBarTabKey[] = [
 export class WorkspaceShellBottomBarComponent {
     readonly tabs = input<WorkspaceBarTab[]>([]);
     readonly activeTab = input<WorkspaceBarTabKey | null>(null);
-    /** The tab just touched, its page on the way: lit at once. */
-    readonly openingTab = input<WorkspaceBarTabKey | null>(null);
-    readonly litTab = computed(() => this.openingTab() ?? this.activeTab());
     readonly tabSelected = output<WorkspaceBarTabKey>();
 
     readonly phone = touchPhone();

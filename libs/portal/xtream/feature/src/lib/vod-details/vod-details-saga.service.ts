@@ -18,7 +18,7 @@ import {
     normalizeTitleKeys,
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
-import { sagaNameShown, type TmdbCollection } from '@iptvnator/shared/tmdb';
+import type { TmdbCollection } from '@iptvnator/shared/tmdb';
 import type { SimilarRailItem } from '@iptvnator/ui/components';
 import { trackOtherAccountsSimilar } from '../other-accounts-similar';
 import { injectShownRecommendations } from '../shown-recommendations.util';
@@ -30,6 +30,24 @@ import type { SimilarLeaveOut } from './vod-details-similar.service';
 
 /** The old row showed fourteen films at most (RelatedRow.tsx:77). */
 const SAGA_LIMIT = 14;
+
+/** « - Saga », « – Collection », « : saga »: the word set apart at the end. */
+const CLOSING_SAGA_WORD = /(?:\s+[-–—]|\s*:)\s*(?:saga|collection)$/iu;
+
+/**
+ * The saga's name as the row's title writes it. TMDB's French names close on
+ * their own « - Saga » (« Star Wars - Saga », « Pagnol - Souvenirs d'enfance -
+ * Saga »), and the title already says « Saga — »: seen twice in the exe on
+ * 23 Nov 2026, as the old sheet wrote it too (MovieDetailPage.tsx:644). The
+ * word leaves when a dash or a colon sets it apart, « Collection » alike for
+ * the English title; a name of its own (« Harbor Saga »), or one that is only
+ * the word, stays whole. `null`: no name.
+ */
+export function sagaNameShown(name: string | null | undefined): string | null {
+    const whole = name?.trim();
+    if (!whole) return null;
+    return whole.replace(CLOSING_SAGA_WORD, '').trim() || whole;
+}
 
 /**
  * Idea 20 (CHOISIES.md:94): « Saga — Star Wars » on a film's sheet, above

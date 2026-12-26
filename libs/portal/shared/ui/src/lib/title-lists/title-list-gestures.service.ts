@@ -19,13 +19,6 @@ const TOAST = {
     panelClass: ['app-toast', 'app-toast--success'],
 };
 
-/** What the choice opens on: a title as his lists keep it, and as he reads it. */
-export interface TitleListChoice {
-    readonly title: ListedTitle;
-    /** « Ray Gunn (2026) » on its card, kept « FR - Ray Gunn (2026) ». */
-    readonly shown: string;
-}
-
 /** Two names he would read as the same: case, accents and spaces aside. */
 const sameName = (a: string, b: string): boolean => {
     const key = (name: string) =>
@@ -62,25 +55,25 @@ export class TitleListGesturesService {
         return list.name || this.translate.instant('TITLE_LISTS.LATER');
     }
 
-    /** The bookmark's click; `shown` is the name on the title's card. */
-    mark(title: ListedTitle, shown = title.name): void {
+    /** The bookmark's click. */
+    mark(title: ListedTitle): void {
         const list = this.lists.has(title) ? undefined : this.lists.last();
         if (list && this.lists.set(list.id, title, true)) {
             this.tell('TITLE_LISTS.ADDED', list, 'TITLE_LISTS.CHANGE', () =>
-                this.choose(title, shown)
+                this.choose(title)
             );
         } else {
             // In a list already, no list left, or no room: the choice says it.
-            this.choose(title, shown);
+            this.choose(title);
         }
     }
 
     /** Opens the choice: a box per list, and a new one. */
-    choose(title: ListedTitle, shown = title.name): void {
+    choose(title: ListedTitle): void {
         void this.open(this.loadChoice, (dialog, module) =>
-            dialog.open<unknown, TitleListChoice, never>(
+            dialog.open<unknown, ListedTitle, never>(
                 module.TitleListChoiceComponent,
-                { ...dialogSize('sm'), data: { title, shown } }
+                { ...dialogSize('sm'), data: title }
             )
         );
     }

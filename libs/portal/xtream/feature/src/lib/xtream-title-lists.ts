@@ -9,10 +9,7 @@ import {
     hiddenTitleNameOf,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
-import { titleDisplay } from '@iptvnator/shared/interfaces';
-import { injectXtreamCardName } from './xtream-card-name';
 import { xtreamGridFavoriteType } from './xtream-grid-favorites';
-import { injectXtreamSheetCountries } from './xtream-sheet-countries';
 
 type ListedKind = ListedTitle['type'];
 
@@ -60,13 +57,11 @@ const sameIds = (
  * does. Nothing is read: the lists live in the window.
  */
 export function injectXtreamGridTitleLists(
-    contentType: Signal<string | null | undefined>
+    contentType: () => string | null | undefined
 ): PortalCatalogTitleLists {
     const lists = inject(TitleListsService);
     const gestures = inject(TitleListGesturesService);
     const store = inject(XtreamStore);
-    /** Kept under the provider's name, shown under the card's. */
-    const cardNameOf = injectXtreamCardName(contentType, store);
     const accountId = computed(() => store.currentPlaylist()?.id);
     const kind = computed<ListedKind | null>(() => {
         const type = xtreamGridFavoriteType(contentType());
@@ -97,11 +92,11 @@ export function injectXtreamGridTitleLists(
         ),
         mark(item): void {
             const title = titleOf(item);
-            if (title) gestures.mark(title, cardNameOf(title.name));
+            if (title) gestures.mark(title);
         },
         choose(item): void {
             const title = titleOf(item);
-            if (title) gestures.choose(title, cardNameOf(title.name));
+            if (title) gestures.choose(title);
         },
     };
 }
@@ -124,11 +119,6 @@ export function createSheetTitleLists(
     const lists = inject(TitleListsService);
     const gestures = inject(TitleListGesturesService);
     const store = inject(XtreamStore);
-    /** The sheet's own: its title is written as on the card it came from. */
-    const countries = injectXtreamSheetCountries(
-        type === 'movie' ? 'vod' : 'series',
-        store
-    );
     const title = computed(() => {
         const { id, names, posters } = sheet();
         return listedTitle(
@@ -145,10 +135,8 @@ export function createSheetTitleLists(
             return shown !== null && lists.has(shown);
         }),
         press(): void {
-            const kept = title();
-            if (!kept) return;
-            const { cardName } = titleDisplay(kept.name, countries());
-            gestures.mark(kept, cardName || kept.name);
+            const shown = title();
+            if (shown) gestures.mark(shown);
         },
     };
 }

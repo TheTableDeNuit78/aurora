@@ -924,163 +924,159 @@ describe('download requests resume', () => {
         });
     });
 
-    // DEFAUT-TELECHARGER-EFFACE-LE-COMMENCE: « Download » on the sheet of a
-    // film whose download failed erased what it had, where Retry goes on.
-    const begunRow = {
-        contentType: 'vod',
-        filePath: '/downloads/Movie (1).mp4',
-        resumeValidator: '"etag-9"',
-        status: 'failed',
-        title: 'Movie',
-        totalBytes: 100,
-        url: 'https://example.test/movie.mp4',
-        xtreamId: 7,
-    } as const;
-    const otherVersion = 'https://example.test/movie-4k.mp4';
-    it.each([
-        // An unplugged disk says « missing » too.
-        ['goes on with a failed row', {}, '/downloads', 'missing', true],
-        ['goes on in the folder it left', {}, '/other', 'available', true],
-        ['goes on when the disk is asleep', {}, '/other', 'unknown', true],
-        [
-            'goes on after his account changed',
-            { url: 'https://old.test/user/pass/movie.mp4' },
-            '/downloads',
-            'missing',
-            true,
-        ],
-        ['starts over, its file gone', {}, '/other', 'missing', false],
-        [
-            'starts over for another version',
-            { url: otherVersion },
-            '/downloads',
-            'available',
-            false,
-        ],
-        [
-            'starts over a canceled row',
-            { status: 'canceled' },
-            '/downloads',
-            'available',
-            false,
-        ],
-        [
-            'starts over a file that is no film',
-            { filePath: '/downloads/movie.php' },
-            '/downloads',
-            'available',
-            false,
-        ],
-    ] as const)(
-        '%s when its sheet asks for it again',
-        async (_label, changes, downloadFolder, disk, goesOn) => {
+    it.each(['failed', 'canceled'] as const)(
+        'deletes the retained partial asynchronously before re-downloading a %s row from scratch',
+        async (status) => {
+            jest.resetModules();
+
+            const terminalRow = {
+                contentType: 'vod',
+                filePath: '/downloads/movie.mp4',
+                id: 42,
+                playlistId: 'playlist-1',
+                status,
+                title: 'Movie',
+                url: 'https://example.test/movie.mp4',
+                xtreamId: 7,
+            };
+            const limit = jest
+                .fn()
+                .mockResolvedValueOnce([{ id: 'playlist-1' }])
+                .mockResolvedValueOnce([terminalRow]);
+            const set = jest.fn<
+                { where: jest.Mock },
+                [Record<string, unknown>]
+            >(() => ({
+                where: jest.fn().mockResolvedValue(undefined),
+            }));
+            const db = {
+                select: jest.fn(() => ({
+                    from: jest.fn(() => ({
+                        where: jest.fn(() => ({ limit })),
+                    })),
+                })),
+                update: jest.fn(() => ({ set })),
+            };
+            const enqueueDownload = jest.fn();
             const removePartialDownloadFileAsync = jest.fn(
                 async () => 'removed' as const
             );
+            const authorizer = {
+                requireAuthorized: jest.fn(
+                    async (directory: string) => directory
+                ),
+            } as unknown as DownloadDirectoryAuthorizer;
+
+            jest.doMock('../../database/connection', () => ({
+                getDatabase: jest.fn().mockResolvedValue(db),
+            }));
+            jest.doMock('../url-safety', () => ({
+                assertRemoteUrlAllowed: jest.fn().mockResolvedValue(undefined),
+            }));
             jest.doMock('./download-partial-cleanup', () => ({
                 removePartialDownloadFileAsync,
             }));
-            const row = createStartDownloadRow({ ...begunRow, ...changes });
-            // From another address, the end of the file is compared instead.
-            const resumeValidator =
-                goesOn && row.url === begunRow.url ? '"etag-9"' : null;
-            const request = await setupStartMetadataRequest(row, [], disk);
+            jest.doMock('./download-runtime', () => ({
+                enqueueDownload,
+            }));
+
+            const { startDownloadRequest } =
+                await import('./download-requests');
 
             await expect(
-                request.startDownloadRequest(
-                    {
-                        contentType: 'vod',
-                        downloadFolder,
-                        playlistId: 'playlist-1',
-                        title: 'Movie',
-                        url: begunRow.url,
-                        xtreamId: 7,
-                    },
-                    request.authorizer
-                )
-            ).resolves.toEqual({ id: 42, success: true });
-
-            expect(
-                request.getDownloadFileAvailabilityWithTimeoutAsync.mock.calls
-            ).toEqual(
-                downloadFolder === '/other'
-                    ? [
-                          [
-                              {
-                                  filePath: '/downloads/Movie (1).mp4.part',
-                                  status: 'completed',
-                              },
-                          ],
-                      ]
-                    : []
-            );
-            expect(removePartialDownloadFileAsync.mock.calls).toEqual(
-                goesOn ? [] : [[row.filePath]]
-            );
-            const written = request.set.mock.calls[0][0];
-            expect(written).toMatchObject({
-                errorMessage: null,
-                fileName: goesOn ? 'Movie (1).mp4' : 'Movie.mp4',
-                resumeValidator,
-                status: 'queued',
-                url: begunRow.url,
-            });
-            expect({
-                bytesDownloaded: written.bytesDownloaded,
-                filePath: written.filePath,
-                totalBytes: written.totalBytes,
-            }).toEqual(
-                goesOn
-                    ? {}
-                    : { bytesDownloaded: 0, filePath: null, totalBytes: null }
-            );
-            expect(request.enqueueDownload.mock.calls).toEqual([
-                [
-                    {
-                        id: 42,
-                        url: begunRow.url,
-                        ...(goesOn
-                            ? {
-                                  directory: '/downloads',
-                                  fileName: 'Movie (1).mp4',
-                                  filePath: '/downloads/Movie (1).mp4',
-                                  resumeValidator,
-                                  totalBytes: 100,
-                              }
-                            : {
-                                  directory: downloadFolder,
-                                  fileName: 'Movie.mp4',
-                              }),
-                    },
-                ],
-            ]);
-        }
-    );
-
-    it('fails the re-download when the retained partial cannot be deleted', async () => {
-        jest.doMock('./download-partial-cleanup', () => ({
-            removePartialDownloadFileAsync: jest.fn(
-                async () => 'unknown' as const
-            ),
-        }));
-        const request = await setupStartMetadataRequest(
-            createStartDownloadRow({ ...begunRow, url: otherVersion })
-        );
-        const consoleError = jest
-            .spyOn(console, 'error')
-            .mockImplementation(() => undefined);
-        try {
-            await expect(
-                request.startDownloadRequest(
+                startDownloadRequest(
                     {
                         contentType: 'vod',
                         downloadFolder: '/downloads',
                         playlistId: 'playlist-1',
                         title: 'Movie',
-                        url: begunRow.url,
+                        url: 'https://example.test/movie.mp4',
                         xtreamId: 7,
                     },
-                    request.authorizer
+                    authorizer
+                )
+            ).resolves.toEqual({ id: 42, success: true });
+
+            expect(removePartialDownloadFileAsync).toHaveBeenCalledWith(
+                '/downloads/movie.mp4'
+            );
+            expect(set).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    filePath: null,
+                    resumeValidator: null,
+                    status: 'queued',
+                })
+            );
+        }
+    );
+
+    it('fails the re-download when the retained partial cannot be deleted', async () => {
+        jest.resetModules();
+
+        const failedRow = {
+            contentType: 'vod',
+            filePath: '/downloads/movie.mp4',
+            id: 42,
+            playlistId: 'playlist-1',
+            status: 'failed',
+            title: 'Movie',
+            url: 'https://example.test/movie.mp4',
+            xtreamId: 7,
+        };
+        const limit = jest
+            .fn()
+            .mockResolvedValueOnce([{ id: 'playlist-1' }])
+            .mockResolvedValueOnce([failedRow]);
+        const set = jest.fn(() => ({
+            where: jest.fn().mockResolvedValue(undefined),
+        }));
+        const db = {
+            select: jest.fn(() => ({
+                from: jest.fn(() => ({
+                    where: jest.fn(() => ({ limit })),
+                })),
+            })),
+            update: jest.fn(() => ({ set })),
+        };
+        const enqueueDownload = jest.fn();
+        const removePartialDownloadFileAsync = jest.fn(
+            async () => 'unknown' as const
+        );
+        const authorizer = {
+            requireAuthorized: jest.fn(async (directory: string) => directory),
+        } as unknown as DownloadDirectoryAuthorizer;
+
+        jest.doMock('../../database/connection', () => ({
+            getDatabase: jest.fn().mockResolvedValue(db),
+        }));
+        jest.doMock('../url-safety', () => ({
+            assertRemoteUrlAllowed: jest.fn().mockResolvedValue(undefined),
+        }));
+        jest.doMock('./download-partial-cleanup', () => ({
+            removePartialDownloadFileAsync,
+        }));
+        jest.doMock('./download-runtime', () => ({
+            enqueueDownload,
+        }));
+
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        try {
+            const { startDownloadRequest } =
+                await import('./download-requests');
+
+            await expect(
+                startDownloadRequest(
+                    {
+                        contentType: 'vod',
+                        downloadFolder: '/downloads',
+                        playlistId: 'playlist-1',
+                        title: 'Movie',
+                        url: 'https://example.test/movie.mp4',
+                        xtreamId: 7,
+                    },
+                    authorizer
                 )
             ).resolves.toEqual({
                 error: 'Could not delete the previous partial file',
@@ -1092,8 +1088,8 @@ describe('download requests resume', () => {
         }
 
         // The row keeps its filePath ownership and nothing is enqueued.
-        expect(request.set).not.toHaveBeenCalled();
-        expect(request.enqueueDownload).not.toHaveBeenCalled();
+        expect(set).not.toHaveBeenCalled();
+        expect(enqueueDownload).not.toHaveBeenCalled();
     });
 });
 

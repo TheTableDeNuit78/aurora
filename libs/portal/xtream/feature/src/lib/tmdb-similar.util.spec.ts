@@ -1,13 +1,11 @@
 import { TmdbRecommendation } from '@iptvnator/shared/interfaces';
 import {
-    warmCatalogTitleKeys,
-    warmCatalogTitleKeysWhenIdle,
-} from './catalog-title-keys.util';
-import {
     buildCatalogTitleIndex,
     lookupCatalogRows,
     lookupCatalogTitle,
     matchRecommendationsToCatalog,
+    warmCatalogTitleKeys,
+    warmCatalogTitleKeysWhenIdle,
 } from './tmdb-similar.util';
 
 describe('matchRecommendationsToCatalog', () => {
@@ -190,15 +188,12 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
     // Idea 65: a platform's list shows every copy the provider has.
     it('gives every copy of a title, never the film of another year', () => {
         const rows = buildCatalogTitleIndex([
-            { stream_id: 10, name: 'FR - Heat (1995) HQ', category_id: '9' },
             { stream_id: 7, name: 'Heat 1995', category_id: '9' },
             { stream_id: 8, name: 'FR - Heat 4K' },
             { stream_id: 9, name: 'Heat (2013)', category_id: '9' },
             { name: 'Heat', category_id: '9' },
         ]);
-        // The copy marked « HQ » last, wherever the catalog lists it.
-        expect(lookupCatalogRows(rows, 'Heat', 1995)).toEqual([8, 7, 10]);
-        expect(lookupCatalogTitle(rows, 'Heat', 1995)?.id).toBe(7);
+        expect(lookupCatalogRows(rows, 'Heat', 1995)).toEqual([8, 7]);
         expect(lookupCatalogRows(rows, 'Heat', 2013)).toEqual([8, 9]);
         expect(lookupCatalogRows(rows, 'Alien', 1979)).toEqual([]);
         expect(lookupCatalogRows(rows, '', null)).toEqual([]);
@@ -242,23 +237,6 @@ describe('bracketed release tags on the exact tier', () => {
             [film2022, telefilm2007]
         );
         expect(matched.map((m) => m.id)).toEqual([2]);
-        // The copy marked « HQ » answers when no plain one does.
-        const marked = {
-            stream_id: 3,
-            name: 'FR - Le temps des secrets (2022) HQ',
-            category_id: '9',
-        };
-        for (const [rows, id] of [
-            [[marked, film2022], 1],
-            [[marked, telefilm2007], 3],
-        ] as const) {
-            expect(
-                matchRecommendationsToCatalog(
-                    [rec(2, 'Le Temps des secrets', 2022)],
-                    rows
-                ).map((m) => m.id)
-            ).toEqual([id]);
-        }
     });
 
     it('keeps the hit when the years agree, or when TMDB has none', () => {

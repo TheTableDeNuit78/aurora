@@ -1,13 +1,6 @@
 import { computed, inject, type Signal } from '@angular/core';
 import { signalStoreFeature, withComputed } from '@ngrx/signals';
 import {
-    type HiddenChannels,
-    hiddenChannelsOf,
-    isChannelHidden,
-    withoutHiddenChannels,
-} from '../../hidden-channels.util';
-import type { LiveSectionRow } from '../../live-section-titles.util';
-import {
     type HiddenTitle,
     type HiddenTitleType,
     hiddenTitleKey,
@@ -29,23 +22,17 @@ export function hiddenTitleNameOf(item: {
     return typeof name === 'string' ? name.trim() : '';
 }
 
-export interface HiddenTitleKeys extends Readonly<
-    Record<Exclude<HiddenTitleType, 'live'>, ReadonlySet<string>>
-> {
-    /** Direct's channels, each with all its versions (C704 A). */
-    readonly live?: HiddenChannels;
-}
+export type HiddenTitleKeys = Readonly<
+    Record<HiddenTitleType, ReadonlySet<string>>
+>;
 
 export function hiddenTitleKeysOf(
     titles: readonly HiddenTitle[]
 ): HiddenTitleKeys {
     const keys = { vod: new Set<string>(), series: new Set<string>() };
-    const channels: string[] = [];
-    for (const { type, name } of titles) {
-        if (type === 'live') channels.push(name);
-        else keys[type].add(hiddenTitleKey(name));
-    }
-    return { ...keys, live: hiddenChannelsOf(channels) };
+    for (const title of titles)
+        keys[title.type].add(hiddenTitleKey(title.name));
+    return keys;
 }
 
 /** A row of a list that mixes its types: the type and the name it carries. */
@@ -57,15 +44,13 @@ export interface HiddenTitleCandidate {
 /**
  * A film or a series hidden by hand from Films or Series (« Masquer ce
  * titre », C73 B): by its name, case and accents aside, on every account —
- * the lists those screens filter on. Films and series keep apart lists. A
- * channel of Direct goes with all its versions (C704 A).
+ * the lists those screens filter on. Films and series keep apart lists;
+ * a channel is never hidden here.
  */
 export function isTitleHiddenByHand(
     item: HiddenTitleCandidate,
     keys: HiddenTitleKeys
 ): boolean {
-    if (item.type === 'live')
-        return !!keys.live && isChannelHidden(item, keys.live);
     const list =
         item.type === 'movie'
             ? keys.vod
@@ -83,7 +68,7 @@ export function withoutTitlesHiddenByHand<T extends HiddenTitleCandidate>(
     items: T[],
     keys: HiddenTitleKeys
 ): T[] {
-    if (!keys.vod.size && !keys.series.size && !keys.live?.size) return items;
+    if (!keys.vod.size && !keys.series.size) return items;
     const kept = items.filter((item) => !isTitleHiddenByHand(item, keys));
     return kept.length === items.length ? items : kept;
 }
@@ -103,20 +88,6 @@ export function withHiddenTitles() {
             };
         })
     );
-}
-
-/**
- * Direct's rows without the channels hidden by hand; other types pass. The
- * list is read at each call (an injection context): what the store asks for
- * its grid, its column, its search, its zapping and its counts.
- */
-export function injectWithoutHiddenChannels(): <T extends LiveSectionRow>(
-    type: string,
-    rows: T[]
-) => T[] {
-    const { channels } = inject(XtreamHiddenTitlesService);
-    return (type, rows) =>
-        type === 'live' ? withoutHiddenChannels(rows, channels()) : rows;
 }
 
 /** What the filter reads; the list is absent from a store without it. */

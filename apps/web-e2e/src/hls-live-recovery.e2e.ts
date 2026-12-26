@@ -1,5 +1,4 @@
 import { m3uChannels } from './m3u-channels.helpers';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -43,18 +42,10 @@ interface MediaCounters {
     __failurePanelSeen?: boolean;
     __emptied?: number;
     __playingAfterEmptied?: number;
-    /** How long its picture had been still when it was opened again. */
-    __stillForMs?: number;
 }
 
 test.use({
-    launchOptions: {
-        args: [
-            '--autoplay-policy=no-user-gesture-required',
-            // 150 by default, a minute of 20 Mb/s: here, twenty `segment`.
-            '--mse-video-buffer-size-limit-mb=6',
-        ],
-    },
+    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
     serviceWorkers: 'block',
 });
 
@@ -63,72 +54,25 @@ test.skip(
     'media assertions target Chromium'
 );
 
-/** As long as `segment`, five times heavier: the fourth no longer fits. */
-function heavySegment() {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const ffmpeg = require('ffmpeg-static') as string;
-    return execFileSync(
-        ffmpeg,
-        [
-            ...['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i'],
-            `testsrc2=size=640x360:rate=25:duration=${SEGMENT_SECONDS},noise=alls=100:allf=t`,
-            ...['-f', 'lavfi', '-i'],
-            `sine=frequency=440:sample_rate=48000:duration=${SEGMENT_SECONDS}`,
-            ...['-c:v', 'libx264', '-preset', 'ultrafast', '-g', '50'],
-            ...['-pix_fmt', 'yuv420p', '-sc_threshold', '0'],
-            ...['-b:v', '2.2M', '-minrate', '2.2M', '-maxrate', '2.2M'],
-            ...['-bufsize', '2.2M', '-c:a', 'aac', '-f', 'mpegts', 'pipe:1'],
-        ],
-        { maxBuffer: 50e6 }
-    );
-}
-
 /**
  * A live channel: a window of three segments that slides every six seconds,
  * each after a discontinuity (the same file replayed restarts its
  * timestamps). While `state.refuse` is above 0, playlist requests answer 403;
- * while `state.down`, the provider does not answer at all. With
- * `state.bySession`, as CANAL+ on Hugo's account (25 Dec 2026), its address
- * opens a session, whose own playlist is read from then on; the pieces of the
- * sessions up to `state.frozen` never answer, their playlist going on.
+ * while `state.down`, the provider does not answer at all.
  */
 async function routeLiveChannel(page: Page) {
-    const state = {
-        refuse: 0,
-        refused: 0,
-        down: false,
-        asked: 0,
-        bySession: false,
-        sessions: 0,
-        frozen: 0,
-        piece: segment as Buffer,
-    };
+    const state = { refuse: 0, refused: 0, down: false, asked: 0 };
     const startedAt = Date.now();
     await page.route(`${origin}/**`, async (route) => {
         state.asked++;
         if (state.down) return route.abort('connectionrefused');
-        const { pathname } = new URL(route.request().url());
-        const session = Number(/^\/session-(\d+)\//u.exec(pathname)?.[1] ?? 0);
-        if (!pathname.endsWith('.m3u8')) {
-            // Left open without a byte: neither a refusal nor a cut.
-            if (session > 0 && session <= state.frozen) return undefined;
-            return route.fulfill({
-                contentType: 'video/mp2t',
-                body: state.piece,
-            });
+        if (!new URL(route.request().url()).pathname.endsWith('.m3u8')) {
+            return route.fulfill({ contentType: 'video/mp2t', body: segment });
         }
         if (state.refuse > 0) {
             state.refuse--;
             state.refused++;
             return route.fulfill({ status: 403, body: 'Token expired' });
-        }
-        if (state.bySession && session === 0) {
-            state.sessions++;
-            return route.fulfill({
-                contentType: 'application/vnd.apple.mpegurl',
-                headers: { 'Cache-Control': 'no-store' },
-                body: `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nsession-${state.sessions}/live.m3u8\n`,
-            });
         }
         const first = Math.floor(
             (Date.now() - startedAt) / 1000 / SEGMENT_SECONDS
@@ -217,9 +161,7 @@ const currentTime = (video: ReturnType<Page['locator']>) =>
 test('@web a live channel whose playlist is refused: for a few seconds while it plays it comes back without the failure panel, before it ever played it shows it', async ({
     page,
 }, testInfo) => {
-    // 548 s on GitHub with the app's build (25 Dec 2026), too near the 480 this
-    // had: a slow machine was enough. Each wait below keeps its own limit.
-    test.setTimeout(720_000);
+    test.setTimeout(330_000);
     const state = await routeLiveChannel(page);
     const video = await startChannel(page);
     const listUrl = page.url();
@@ -373,7 +315,7 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
 
         // Its engine's thirty tries last over 3 min: only for the pictures.
         if (process.env['CAPTURE_DIR']) {
-            test.setTimeout(1_080_000);
+            test.setTimeout(600_000);
             const stop = page.locator(
                 '[data-test-id="player-reconnecting-stop"]'
             );
@@ -458,186 +400,12 @@ test('@web a live channel whose playlist is refused: for a few seconds while it 
         await expect(word).toHaveCount(0, { timeout: 10_000 });
     });
 
-    // DEFAUT-CHAINE-QUI-JOUAIT-FIGEE-SANS-RELANCE. jest holds its rules; here,
-    // what hls.js really does of pieces that never answer: it tries each one
-    // again, takes it for a hole, goes on with the next, and never fails.
-    await test.step('its pieces no longer answer while it plays, their connection left open: it is opened again without the failure panel', async () => {
-        state.bySession = true;
-        await page.goto(listUrl);
-        await m3uChannels(page).first().click();
-        await expect
-            .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(1);
-        await page.evaluate(() => {
-            const c = window as unknown as MediaCounters;
-            c.__playingAfterEmptied = 0;
-            let [at, movedAt] = [0, Date.now()];
-            document.addEventListener(
-                'timeupdate',
-                ({ target }) => {
-                    const { currentTime } = target as HTMLVideoElement;
-                    if (currentTime !== at) movedAt = Date.now();
-                    at = currentTime;
-                },
-                true
-            );
-            document.addEventListener(
-                'emptied',
-                () => (c.__stillForMs ??= Date.now() - movedAt),
-                true
-            );
-        });
-
-        // What is held plays on, up to three pieces; then nothing comes.
-        state.frozen = state.sessions;
-        const reopened = await expect
-            .poll(() => state.sessions, { timeout: 75_000 })
-            .toBeGreaterThan(state.frozen)
-            .then(
-                () => true,
-                () => false
-            );
-        await page.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath('hls-live-frozen.png'),
-        });
-        expect(reopened, 'the channel is opened again').toBe(true);
-        await expect
-            .poll(async () => (await counters(page)).playingAfterEmptied, {
-                timeout: 30_000,
-            })
-            .toBeGreaterThan(0);
-        const resumedAt = await currentTime(video);
-        await expect
-            .poll(() => currentTime(video), { timeout: 15_000 })
-            .toBeGreaterThan(resumedAt + 1.5);
-        // Never cut while it still plays what it holds, nor for a piece only
-        // late; the exact wait, which counts from the last byte, is jest's.
-        const still = await page.evaluate(
-            () => (window as unknown as MediaCounters).__stillForMs ?? 0
-        );
-        expect(still).toBeGreaterThan(3_000);
-        expect(still).toBeLessThan(25_000);
-        expect((await counters(page)).failurePanelSeen).toBe(false);
-        await expect(page.locator(banner)).toHaveCount(0);
-        state.bySession = false;
-    });
-
-    // DEFAUT-CHAINE-LOURDE-PAUSE-IMAGE-FIGEE. jest holds its rules; here, a
-    // memory really full, and Chromium, whose sound goes on three seconds over
-    // the last picture before it says that it waits.
-    await test.step('heavy, left in pause until the list dropped what follows all it can hold, it goes to the broadcast without its picture ever stopping', async () => {
-        state.piece = heavySegment();
-        await page.goto(listUrl);
-        const openedAt = Date.now();
-        await m3uChannels(page).first().click();
-        await expect
-            .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(1);
-        await video.evaluate((v: HTMLVideoElement) => v.pause());
-        // Its first list starts at 0, and slides a piece at a time; the player
-        // reads it again every six seconds.
-        const dropped = async () =>
-            (Date.now() - openedAt) / 1000 -
-            SEGMENT_SECONDS -
-            (await video.evaluate((v: HTMLVideoElement) => v.buffered.end(0)));
-        await expect
-            .poll(dropped, {
-                message: 'its memory is full, the list goes on without it',
-                timeout: 90_000,
-            })
-            .toBeGreaterThan(SEGMENT_SECONDS + 1);
-
-        const seen = await video.evaluate(
-            (v: HTMLVideoElement) =>
-                new Promise<{ still: number; jump: number }>((resolve) => {
-                    const pictures = () =>
-                        v.getVideoPlaybackQuality().totalVideoFrames;
-                    const from = performance.now();
-                    let [count, place, movedAt] = [
-                        pictures(),
-                        v.currentTime,
-                        from,
-                    ];
-                    let [still, jump, end] = [0, 0, from + 60_000];
-                    const look = setInterval(() => {
-                        const now = performance.now();
-                        if (v.currentTime - place > 2) {
-                            jump = v.currentTime - place;
-                            end = now + 4_000;
-                        }
-                        place = v.currentTime;
-                        still = Math.max(still, now - movedAt);
-                        if (pictures() !== count) movedAt = now;
-                        count = pictures();
-                        if (now < end) return;
-                        clearInterval(look);
-                        resolve({ still, jump });
-                    }, 50);
-                    void v.play();
-                })
-        );
-        await page.screenshot({
-            animations: 'disabled',
-            path: testInfo.outputPath('hls-live-heavy-pause.png'),
-        });
-        const told = JSON.stringify(seen);
-        expect(seen.jump, `it goes to the broadcast: ${told}`).toBeGreaterThan(
-            2
-        );
-        // 3150 ms before (GitHub, 25 Dec 2026).
-        expect(seen.still, `its picture never stops: ${told}`).toBeLessThan(
-            1_500
-        );
-        expect((await counters(page)).failurePanelSeen).toBe(false);
-        state.piece = segment;
-    });
-
     await test.step('refused before it ever played, it still shows the failure panel', async () => {
         state.refuse = 1_000;
         await page.goto(listUrl);
         await m3uChannels(page).first().click();
 
         await expect(page.locator(banner)).toBeVisible({ timeout: 30_000 });
-    });
-
-    // 5-DIRECT-PAUSE-ARRETE-DE-CHARGER-F6. jest holds its rules, on an engine
-    // made up; here, what hls.js really stops asking for. Last: its clock stays.
-    await test.step('left in pause for three minutes, it asks for nothing more, and « Lecture » opens it again', async () => {
-        state.refuse = 0;
-        await page.clock.install();
-        await page.goto(listUrl);
-        await m3uChannels(page).first().click();
-        await expect
-            .poll(() => currentTime(video), { timeout: 30_000 })
-            .toBeGreaterThan(1);
-        await video.evaluate((v: HTMLVideoElement) => v.pause());
-        const { playingAfterEmptied } = await counters(page);
-        const inPause = state.asked;
-        await expect
-            .poll(() => state.asked, { timeout: 20_000 })
-            .toBeGreaterThan(inPause);
-
-        await page.clock.fastForward(180_000);
-        // What was on its way ends; then the playlist is due every six seconds.
-        // eslint-disable-next-line playwright/no-wait-for-timeout -- nothing says that a request will not come
-        await page.waitForTimeout(1_000);
-        const asked = state.asked;
-        // eslint-disable-next-line playwright/no-wait-for-timeout -- proves that nothing happens: there is nothing to wait for
-        await page.waitForTimeout(9_000);
-        expect(state.asked).toBe(asked);
-
-        await video.evaluate((v: HTMLVideoElement) => v.play());
-        await expect
-            .poll(async () => (await counters(page)).playingAfterEmptied, {
-                timeout: 30_000,
-            })
-            .toBeGreaterThan(playingAfterEmptied);
-        const resumedAt = await currentTime(video);
-        await expect
-            .poll(() => currentTime(video), { timeout: 15_000 })
-            .toBeGreaterThan(resumedAt + 1.5);
-        expect((await counters(page)).failurePanelSeen).toBe(false);
     });
 });
 

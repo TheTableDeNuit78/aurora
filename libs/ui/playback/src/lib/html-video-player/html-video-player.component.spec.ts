@@ -381,7 +381,6 @@ describe('HtmlVideoPlayerComponent', () => {
                     userAgent: 'localhost',
                     referer: null,
                     origin: null,
-                    startSeconds: 14,
                 });
                 // From the keyframe before (C658 B): a resume, not a scene.
                 expect(video.querySelector('source')?.getAttribute('src')).toBe(
@@ -448,7 +447,6 @@ describe('HtmlVideoPlayerComponent', () => {
                     userAgent: 'localhost',
                     referer: null,
                     origin: null,
-                    startSeconds: 30,
                 });
                 expect(component['audioRelay']?.timeline()).toEqual({
                     offsetSeconds: 30,

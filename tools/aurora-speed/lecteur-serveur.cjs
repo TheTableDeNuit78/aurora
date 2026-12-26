@@ -6,26 +6,18 @@
 // Une série aussi (la 2, 24 déc. 2026, measure-fiches-rouvertes.cjs) : trois saisons de 300 épisodes, chacun joue le même film.
 // Muet à la demande (la 2, 24 déc. 2026) : /mesure?muet=<ms>, et la 1re demande de chaque fiche attend ce temps, les suivantes non ; « tues » les
 // compte. Le vrai fournisseur fait pareil par moments (8 demandes sur 160 à plus d'une seconde, la même redemandée répond aussitôt).
-// Lent à la demande (la 3, 25 déc. 2026) : /mesure?lent=<ms>, et chaque demande d'une fiche attend ce temps, la même redemandée aussi ; lent=0 : plus
-// aucune. Le vrai met environ 600 ms à dire une série, 50 un film.
 // Une bande-annonce à la demande (la 2, 24 déc. 2026) : /mesure?annonce=1, et chaque film dit la sienne ; annonce=0 : plus aucun.
-// Un numéro TMDB à la demande (la 6, 25 déc. 2026) : /mesure?numero=1, et chaque série dit le sien et son année, comme chez le vrai ; numero=0 : plus
-// aucune. « serie » : la dernière dont la fiche a été demandée.
-// Un second film, le même entre deux barres noires (la 5, 25 déc. 2026) : /mesure?barres=1, et chaque .mp4 est lui. Sans barre, le bouton du format
-// et la touche Z ne changent rien à l'image (l'idée 3) : la sonde du lecteur attendait en vain.
 // Jamais une adresse écrite dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { numeroDuFournisseur } = require('./fiches-rouvertes-tmdb.cjs');
 const DOSSIER = path.join(
     require('./main-folder.cjs').mainFolder(path.resolve(__dirname, '../..')),
     '.aurora',
     'gestes-lecteur'
 );
 const FILM = path.join(DOSSIER, 'film.mp4');
-const FILM_BARRES = path.join(DOSSIER, 'film-barres.mp4');
 const HLS = path.join(DOSSIER, 'hls');
 const SECONDES = 300;
 const SECONDES_HLS = 120;
@@ -151,10 +143,10 @@ function serie(id) {
 }
 
 /** Le fichier d'une adresse de film, ou null. L'app demande <numéro>.mp4 ou <numéro>.m3u8 ; hls.js, les listes et les morceaux à côté. */
-function fichierDe(chemin, barres = false) {
+function fichierDe(chemin) {
     const nom = path.posix.basename(chemin);
     if (!/^\/(movie|series)\//.test(chemin)) return null;
-    if (/^\d+\.mp4$/.test(nom)) return barres ? FILM_BARRES : FILM;
+    if (/^\d+\.mp4$/.test(nom)) return FILM;
     if (/^\d+\.m3u8$/.test(nom)) return path.join(HLS, 'master.m3u8');
     return /^v[01](_\d{3}\.ts|\.m3u8)$/.test(nom) ? path.join(HLS, nom) : null;
 }
@@ -177,11 +169,7 @@ function servir(port) {
         inconnus: 0,
         muet: 0,
         tues: 0,
-        lent: 0,
         annonce: false,
-        numero: false,
-        serie: null,
-        barres: false,
     };
     const demandees = new Set();
     const serveur = http.createServer((q, r) => {
@@ -207,14 +195,8 @@ function servir(port) {
                 etat.muet = Number(u.searchParams.get('muet'));
                 demandees.clear();
             }
-            if (u.searchParams.has('lent'))
-                etat.lent = Number(u.searchParams.get('lent'));
             if (u.searchParams.has('annonce'))
                 etat.annonce = u.searchParams.get('annonce') === '1';
-            if (u.searchParams.has('numero'))
-                etat.numero = u.searchParams.get('numero') === '1';
-            if (u.searchParams.has('barres'))
-                etat.barres = u.searchParams.get('barres') === '1';
             return json(200, etat);
         }
         if (u.pathname === '/player_api.php') {
@@ -229,31 +211,19 @@ function servir(port) {
                       );
             if (etat.annonce && action === 'get_vod_info')
                 o.info.youtube_trailer = ANNONCE;
-            if (action === 'get_series_info') {
-                etat.serie = u.searchParams.get('series_id');
-                // L'année avec lui : sans elle, l'app ne croit pas la page de ce numéro (isShowAsked, tmdb-matcher.ts).
-                if (etat.numero) {
-                    o.info.tmdb = numeroDuFournisseur(etat.serie);
-                    o.info.releaseDate = '2026-01-01';
-                }
-            }
             if (/^get_(vod|series)_info$/.test(action ?? '')) {
                 etat.fiches++;
-                let attente = etat.lent;
                 if (etat.muet && !demandees.has(u.search)) {
                     demandees.add(u.search);
                     etat.tues++;
-                    attente = etat.muet;
-                }
-                if (attente) {
-                    const reponse = setTimeout(() => json(200, o), attente);
+                    const reponse = setTimeout(() => json(200, o), etat.muet);
                     return r.on('close', () => clearTimeout(reponse));
                 }
             }
             if (!o) etat.pannes++;
             return o ? json(200, o) : json(503, {});
         }
-        const fichier = fichierDe(u.pathname, etat.barres);
+        const fichier = fichierDe(u.pathname);
         if (!fichier) {
             etat.inconnus++;
             return r.writeHead(404, tete).end();
@@ -297,56 +267,38 @@ function servir(port) {
     });
 }
 
-const X264 =
-    '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -sc_threshold 0'.split(
-        ' '
-    );
-/** Dix secondes du film à barres : 804 lignes d'image, 138 noires au-dessus, 138 dessous. */
-const DIX_SECONDES = [
-    ...'-f lavfi -i testsrc2=size=1920x804:rate=25:duration=10 -vf pad=1920:1080:0:138:black'.split(
-        ' '
-    ),
-    ...X264,
-    ...'-b:v 4M -maxrate 4M -bufsize 8M -an'.split(' '),
-];
-
-function lancer(dossier, args) {
-    const r = require('node:child_process').spawnSync(
-        require('ffmpeg-static'),
-        ['-hide_banner', '-nostdin', '-y', ...args],
-        {
-            cwd: dossier,
-            encoding: 'utf8',
-            windowsHide: true,
-            timeout: 600e3,
-        }
-    );
-    if (r.status !== 0)
-        throw new Error(`ffmpeg ${r.status} : ${String(r.stderr).slice(-600)}`);
-}
-
-/** Après l'autre film, dont il prend les deux sons : dix secondes encodées, puis répétées sans réencoder (quelques secondes en tout). */
-function fabriquerBarres() {
-    if (fs.existsSync(FILM_BARRES)) return;
-    const morceau = `${FILM_BARRES}.dix.mp4`;
-    const provisoire = `${FILM_BARRES}.en-cours`;
-    lancer(DOSSIER, [...DIX_SECONDES, morceau]);
-    lancer(DOSSIER, [
-        ...['-stream_loop', String(SECONDES / 10 - 1), '-i', morceau],
-        ...['-i', FILM, '-map', '0:v', '-map', '1:a', '-c', 'copy'],
-        ...['-t', String(SECONDES), '-movflags', '+faststart'],
-        ...['-f', 'mp4', provisoire],
-    ]);
-    fs.rmSync(morceau);
-    fs.renameSync(provisoire, FILM_BARRES);
-    console.log(
-        `film à barres fabriqué : ${(fs.statSync(FILM_BARRES).size / 1e6).toFixed(1)} Mo`
-    );
-}
-
 function fabriquer() {
     if (fs.existsSync(FILM) && fs.existsSync(path.join(HLS, 'master.m3u8')))
         return console.log(`les films sont déjà là : ${DOSSIER}`);
+    const ffmpeg = require('ffmpeg-static');
+    const lancer = (dossier, args) => {
+        const r = require('node:child_process').spawnSync(
+            ffmpeg,
+            ['-hide_banner', '-nostdin', '-y', ...args],
+            {
+                cwd: dossier,
+                encoding: 'utf8',
+                windowsHide: true,
+                timeout: 600e3,
+            }
+        );
+        if (r.status !== 0)
+            throw new Error(
+                `ffmpeg ${r.status} : ${String(r.stderr).slice(-600)}`
+            );
+    };
+    const X264 = [
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-pix_fmt',
+        'yuv420p',
+        '-g',
+        '50',
+        '-sc_threshold',
+        '0',
+    ];
     const neuf = `${HLS}.en-cours`;
     fs.rmSync(neuf, { recursive: true, force: true });
     fs.mkdirSync(neuf, { recursive: true });
@@ -451,25 +403,12 @@ function fabriquer() {
     );
 }
 
-module.exports = {
-    DIX_SECONDES,
-    DOSSIER,
-    FILM,
-    FILM_BARRES,
-    HLS,
-    lancer,
-    repondre,
-    fichierDe,
-    plageDe,
-    servir,
-};
+module.exports = { DOSSIER, FILM, HLS, repondre, fichierDe, plageDe, servir };
 
 if (require.main === module) {
     const [quoi] = process.argv.slice(2);
-    if (quoi === '--films') {
-        fabriquer();
-        fabriquerBarres();
-    } else if (!/^\d+$/.test(quoi ?? '')) {
+    if (quoi === '--films') fabriquer();
+    else if (!/^\d+$/.test(quoi ?? '')) {
         console.error('usage : node lecteur-serveur.cjs --films | <port>');
         process.exit(2);
     } else

@@ -10,8 +10,6 @@
 //   - calme { temoinMax, reduitMax }: a tighter ceiling without animations, judged only when the witness is at or under
 //     temoinMax — a quiet machine. The launch needs both: 404 ms on a quiet machine (witness 23), 527-536 ms under the
 //     other windows' load (witness 32-34), so one ceiling is either too loose to see a slip or falls on load alone.
-//   - seulAvecAnimations: a button drawn only with the animations (the hero's pause and play, window 1, 24 Dec 2026): the reduced series
-//     has nothing to read, normalMax alone judges it. Without that word on the lock, a side that saw nothing still makes it fall.
 // Every window keeps its own ceilings-<window>.json (never the same file); a ceiling is raised only with a written reason.
 // Usage: node tools/aurora-speed/check-speed-locks.mjs <normal dir> <reduced dir> [ceilings-*.json …]
 // The window measured (measure.cjs's « vue », window 4, 15 Dec 2026, 3R-VERROUS-TOMBES-12DEC-F5): printed first; when the passes
@@ -28,17 +26,6 @@
 // window changed from one pass to another (nothing judged): run again; or a measure has no lock for the sheet measured (said).
 // « dessin » (window 4, 23 Dec 2026): a sheet kept waiting for its provider is judged from its address to its first image. On the click
 // alone, the ceiling had to leave room for the answer (0 to 150 ms): a drawing almost twice as long would have passed under it (4-9).
-// « depuis »: 'programme' (window 4, 25 Dec 2026, 5-LANCEMENT-CHRONO-PART-DE-LA-PAGE-F4): a time of the launch counted from the program's
-// start, measure.cjs's « duProgramme » added to it. Counted from the page alone, it grew when the page came to open earlier (340 → 167 ms
-// after the program): a launch no slower as a whole went over its ceiling. A pass without « duProgramme »: nothing measured, the lock falls.
-// « partie » (window 2, 25 Dec 2026, 5-FICHE-MUETTE-SEULE-ROUGE-FAUX-F2): a measure played in part (measure-fiches-rouvertes.cjs) says in each pass
-// the screens it set out to play. The locks of the other screens were not asked for: said, not judged; they used to fall, « rien mesuré », a false red.
-// A screen of the part that saw nothing still falls. A pass without that word, or two passes of two parts: the whole sheet is judged.
-// « tours » in a ceilings file (window 7, 25 Dec 2026, 5-MESURE-TOURS-DE-PLUS-F7): its ceilings were posed on passes of that many rounds
-// (SPEED_ROUNDS, measure-gestes.cjs), and are judged so: the 2nd round and the later ones together, three values a side at least, however few
-// the launches: from the 2nd round on, one launch adds nothing to another for the middle gesture (0 %, against 13 % from round to round; 42
-// series of four launches or more), and each costs almost a round. A 1st round is timed once a launch: no ceiling of a 1st round in such a file.
-// Without the word: the 2nd round alone, as before.
 // Its test: node --test tools/aurora-speed/check-speed-locks.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,47 +61,11 @@ function stepOf(pass, { ecran, tour }) {
           );
 }
 
-/** One measure of a step, as measure.cjs wrote it; « dessin », and a time counted from the program's start, are read from two of them. */
-function valueOf(step, { mesure, depuis }) {
-    if (depuis === 'programme')
-        return typeof step.duProgramme === 'number' &&
-            typeof step[mesure] === 'number'
-            ? step.duProgramme + step[mesure]
-            : null;
+/** One measure of a step, as measure.cjs wrote it; « dessin » is read from two of them. */
+function valueOf(step, mesure) {
     if (mesure !== 'dessin') return step[mesure];
     return typeof step.adresse === 'number' && typeof step.contenu === 'number'
         ? step.contenu - step.adresse
-        : null;
-}
-
-/** How many values a side needs, in a part of fewer launches and more rounds: under three, one unlucky round makes the median. */
-const VALUES = 3;
-
-/**
- * Every value a lock reads over the passes; null when one pass saw nothing on the lock's own round. With `rounds`, a lock of the 2nd round reads
- * the later ones too: one that failed drops itself alone, the pass has already its own.
- */
-function valuesOf(passes, lock, rounds = 2) {
-    const values = [];
-    for (const pass of passes) {
-        const own = stepOf(pass, lock);
-        const value = own && !own.erreur ? valueOf(own, lock) : null;
-        if (typeof value !== 'number') return null;
-        values.push(value);
-        for (let tour = 3; Number(lock.tour) === 2 && tour <= rounds; tour++) {
-            const later = stepOf(pass, { ...lock, tour });
-            const more = later && !later.erreur ? valueOf(later, lock) : null;
-            if (typeof more === 'number') values.push(more);
-        }
-    }
-    return values;
-}
-
-/** Why a lock of a part played in fewer launches says nothing; null when each side that was seen has its values. */
-function tooFew(sides, rounds) {
-    const least = Math.min(...sides.filter(Boolean).map((v) => v.length));
-    return rounds > 2 && least < VALUES
-        ? `${least} valeur${least > 1 ? 's' : ''} seulement, il en faut ${VALUES}`
         : null;
 }
 
@@ -124,9 +75,12 @@ function tooFew(sides, rounds) {
  * speed-ups — the database worker started with the window (5521bd4f0), the theme before Angular (6b3c336c4) —
  * have their ceiling too (C148 a).
  */
-export function stat(passes, lock, rounds) {
-    const v = valuesOf(passes, lock, rounds);
-    return v && { med: median(v), min: Math.min(...v), max: Math.max(...v) };
+export function stat(passes, { ecran, tour, mesure }) {
+    const steps = passes.map((p) => stepOf(p, { ecran, tour }));
+    if (steps.some((e) => !e || e.erreur)) return null;
+    const v = steps.map((e) => valueOf(e, mesure));
+    if (v.some((x) => typeof x !== 'number')) return null;
+    return { med: median(v), min: Math.min(...v), max: Math.max(...v) };
 }
 
 /**
@@ -203,88 +157,24 @@ function sheetMismatch(state, lock) {
 }
 
 /**
- * The ceilings of a lock that these times go over, each with its words: the fades' cost, without animations, with them, on a quiet machine.
- * A time nobody saw (null) goes over nothing. The judge reads it on its medians, passes-enough.mjs on every median still possible.
- */
-export function over(lock, temoin, { normal, reduced, witness }) {
-    const above = (ms, max) =>
-        typeof ms === 'number' && typeof max === 'number' && ms > max;
-    const seen = typeof witness === 'number';
-    const loaded = !seen || witness > temoin.reduitMax;
-    const cost =
-        typeof normal === 'number' && typeof reduced === 'number'
-            ? normal - reduced
-            : null;
-    const calm = lock.calme;
-    const faults = {};
-    if (above(cost, lock.coutMax))
-        faults.cout = `coût ${cost} > ${lock.coutMax}`;
-    if (!loaded && above(reduced, lock.reduitMax))
-        faults.reduit = `sans animations ${reduced} > ${lock.reduitMax}`;
-    if (!loaded && above(normal, lock.normalMax))
-        faults.normal = `normal ${normal} > ${lock.normalMax}`;
-    if (
-        calm &&
-        seen &&
-        witness <= calm.temoinMax &&
-        above(reduced, calm.reduitMax)
-    )
-        faults.calme = `au calme (témoin ${witness} ≤ ${calm.temoinMax}) sans animations ${reduced} > ${calm.reduitMax}`;
-    return faults;
-}
-
-/** Every ceilings-<window>.json of this folder: what the four screens are judged on. */
-export function allCeilings() {
-    return fs
-        .readdirSync(HERE)
-        .filter((f) => /^ceilings-.+\.json$/.test(f))
-        .sort()
-        .map((f) => path.join(HERE, f));
-}
-
-/** The part every pass says it played (`partie`: its name and its screens); null when one says nothing, or another part. */
-export function partPlayed(passes) {
-    const [first, ...others] = passes.map((p) => p.partie);
-    if (!first?.ecrans?.length) return null;
-    const said = JSON.stringify(first);
-    return others.every((p) => JSON.stringify(p) === said) ? first : null;
-}
-
-/**
  * Judges one ceilings file against a normal and a reduced series. A row whose lock was measured on another sheet has its reason in
  * `notJudged` and no fault; `covered` says that another lock judged the same measure on the sheet really seen. `unjudged` is true when
- * a measure has none: whoever reads the rows must not take it for held. A part played alone has rows for its own screens only, the others
- * counted in `notAsked`; a part without a single lock here proves nothing, the whole file is judged. `few` is true when a lock had too few
- * values to be judged.
+ * a measure has none: whoever reads the rows must not take it for held.
  */
 export function judge(normalPasses, reducedPasses, ceilings) {
-    const part = partPlayed([...normalPasses, ...reducedPasses]);
-    const ofPart = ceilings.verrous.filter((lock) =>
-        part?.ecrans.includes(lock.ecran)
-    );
-    const locks = ofPart.length ? ofPart : ceilings.verrous;
     const w = ceilings.temoin;
-    const rounds = ceilings.tours;
-    const ws = stat(reducedPasses, w, rounds);
+    const ws = stat(reducedPasses, w);
     const loaded = !ws || ws.med > w.reduitMax;
-    const rows = locks.map((lock) => {
-        const n = stat(normalPasses, lock, rounds);
-        const r = stat(reducedPasses, lock, rounds);
-        const few = tooFew(
-            [normalPasses, reducedPasses].map((p) => valuesOf(p, lock, rounds)),
-            rounds
-        );
+    const rows = ceilings.verrous.map((lock) => {
+        const n = stat(normalPasses, lock);
+        const r = stat(reducedPasses, lock);
         const faults = [];
-        const oneSide = lock.seulAvecAnimations === true;
-        if (!n || (!r && !oneSide)) faults.push('rien mesuré');
-        else if (oneSide && typeof lock.normalMax !== 'number')
-            faults.push('aucun plafond à juger');
+        if (!n || !r) faults.push('rien mesuré');
         const cost = n && r ? n.med - r.med : null;
-        const mismatch =
-            sheetMismatch(
-                sheetSeen([...normalPasses, ...reducedPasses], lock).state,
-                lock
-            ) ?? few;
+        const mismatch = sheetMismatch(
+            sheetSeen([...normalPasses, ...reducedPasses], lock).state,
+            lock
+        );
         // A pass that saw nothing is a fault on any sheet.
         const notJudged = faults.length ? null : mismatch;
         if (mismatch)
@@ -296,19 +186,33 @@ export function judge(normalPasses, reducedPasses, ceilings) {
                 faults,
                 quiet: false,
                 notJudged,
-                few: notJudged !== null && notJudged === few,
             };
-        faults.push(
-            ...Object.values(
-                over(lock, w, {
-                    normal: n?.med,
-                    reduced: r?.med,
-                    witness: ws?.med,
-                })
-            )
-        );
+        if (
+            cost !== null &&
+            typeof lock.coutMax === 'number' &&
+            cost > lock.coutMax
+        )
+            faults.push(`coût ${cost} > ${lock.coutMax}`);
+        if (
+            !loaded &&
+            r &&
+            typeof lock.reduitMax === 'number' &&
+            r.med > lock.reduitMax
+        )
+            faults.push(`sans animations ${r.med} > ${lock.reduitMax}`);
+        if (
+            !loaded &&
+            n &&
+            typeof lock.normalMax === 'number' &&
+            n.med > lock.normalMax
+        )
+            faults.push(`normal ${n.med} > ${lock.normalMax}`);
         const calm = lock.calme;
         const quiet = Boolean(calm && ws && ws.med <= calm.temoinMax);
+        if (quiet && r && r.med > calm.reduitMax)
+            faults.push(
+                `au calme (témoin ${ws.med} ≤ ${calm.temoinMax}) sans animations ${r.med} > ${calm.reduitMax}`
+            );
         return {
             lock,
             normal: n,
@@ -333,11 +237,8 @@ export function judge(normalPasses, reducedPasses, ceilings) {
     return {
         witness: { ...w, stat: ws, loaded },
         rows,
-        part: ofPart.length ? part : null,
-        notAsked: ceilings.verrous.length - locks.length,
         fell: rows.some((r) => r.faults.length),
-        unjudged: rows.some((r) => !r.covered && !r.few),
-        few: rows.some((r) => r.few),
+        unjudged: rows.some((r) => !r.covered),
     };
 }
 
@@ -353,7 +254,13 @@ function main(argv) {
         );
         return 2;
     }
-    const files = given.length ? given : allCeilings();
+    const files = given.length
+        ? given
+        : fs
+              .readdirSync(HERE)
+              .filter((f) => /^ceilings-.+\.json$/.test(f))
+              .sort()
+              .map((f) => path.join(HERE, f));
     let normal;
     let reduced;
     try {
@@ -406,22 +313,20 @@ function main(argv) {
     let fell = false;
     let loaded = false;
     let unjudged = false;
-    let few = false;
     for (const file of files) {
-        const ceilings = JSON.parse(fs.readFileSync(file, 'utf8'));
-        const result = judge(normal, reduced, ceilings);
+        const result = judge(
+            normal,
+            reduced,
+            JSON.parse(fs.readFileSync(file, 'utf8'))
+        );
         const w = result.witness;
         console.log(
             `\n${path.basename(file)} — témoin : ${w.nom} : ${format(w.stat)} ms, plafond ${w.reduitMax} → ${
                 w.loaded
                     ? 'AU-DESSUS : machine chargée, les plafonds absolus ne sont pas jugés'
                     : 'ok'
-            }${ceilings.tours ? ` ; les tours 2 à ${ceilings.tours} jugés ensemble` : ''}`
+            }`
         );
-        if (result.part)
-            console.log(
-                `partie « ${result.part.nom} » jouée seule : ${result.rows.length} verrous jugés, ${result.notAsked} pas demandés`
-            );
         console.log(
             '| Verrou | normal | sans animations | coût (plafond) | sans animations (plafond) | |'
         );
@@ -446,12 +351,7 @@ function main(argv) {
         fell ||= result.fell;
         loaded ||= w.loaded;
         unjudged ||= result.unjudged;
-        few ||= result.few;
     }
-    if (few)
-        console.log(
-            `\nTROP PEU DE VALEURS : un verrou n’est pas jugé sous ${VALUES} valeurs de chaque côté (un tour a raté, ou la partie n’a pas été jouée avec les tours que ses plafonds demandent). À refaire.`
-        );
     if (unjudged)
         console.log(
             '\nUNE MESURE N’EST PAS JUGÉE : aucun plafond ne vaut pour la fiche mesurée. La refaire n’y change rien : ouvrir la fiche que le verrou attend, ou poser le plafond de l’autre (« fiche » : « tete » ou « entiere »). Passages mélangés : la copie du profil a changé pendant la série, à refaire.'
@@ -462,7 +362,7 @@ function main(argv) {
         );
         return 1;
     }
-    return loaded || unjudged || few ? 3 : 0;
+    return loaded || unjudged ? 3 : 0;
 }
 
 if (

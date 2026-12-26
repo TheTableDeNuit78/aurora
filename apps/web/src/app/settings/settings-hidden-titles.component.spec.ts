@@ -23,7 +23,6 @@ describe('SettingsHiddenTitlesComponent', () => {
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('fr', {
             PORTALS: { MOVIES: 'Films', SERIES: 'Séries' },
-            WORKSPACE: { DASHBOARD: { TYPE_LIVE: 'Direct' } },
             SETTINGS: {
                 HIDDEN_TITLES_EMPTY: 'Aucun titre n’est masqué.',
                 HIDDEN_TITLES_COUNT: '{{count}} titre(s) masqué(s)',
@@ -64,28 +63,23 @@ describe('SettingsHiddenTitlesComponent', () => {
         const { fixture, hidden, host, text, rows } = render();
         hidden.hide('vod', 'Dune');
         hidden.hide('series', 'Severance');
-        // C704 A: one row for every version of the channel.
-        hidden.hide('live', 'FR - FRANCE 2 FHD ◉');
-        hidden.hide('live', 'FR - FRANCE 2 HD');
         fixture.detectChanges();
 
         expect(text('hidden-titles-empty')).toBeUndefined();
-        expect(text('hidden-titles-count')).toBe('3 titre(s) masqué(s)');
+        expect(text('hidden-titles-count')).toBe('2 titre(s) masqué(s)');
         expect(rows()).toEqual([
-            ['Direct', 'FR - FRANCE 2', 'Réafficher'],
             ['Séries', 'Severance', 'Réafficher'],
             ['Films', 'Dune', 'Réafficher'],
         ]);
         const show = host.querySelectorAll<HTMLButtonElement>(
             '[data-test-id="hidden-title-show"]'
         );
-        expect(show[2].getAttribute('aria-label')).toBe('Réafficher Dune');
+        expect(show[1].getAttribute('aria-label')).toBe('Réafficher Dune');
         expect(
             host.querySelector('.hidden-titles__name')?.getAttribute('title')
-        ).toBe('FR - FRANCE 2');
+        ).toBe('Severance');
 
-        show[2].click();
-        show[0].click();
+        show[1].click();
         fixture.detectChanges();
 
         expect(hidden.titles()).toEqual([

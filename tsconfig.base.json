@@ -126,9 +126,6 @@
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
             ],
-            "@iptvnator/workspace/shell/feature/sources": [
-                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
-            ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],
@@ -192,9 +189,6 @@
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
             "@iptvnator/services/pc-films": ["libs/services/src/pc-films.ts"],
-            "@iptvnator/services/pc-library": [
-                "libs/services/src/pc-library.ts"
-            ],
             "@iptvnator/services/tmdb-match": [
                 "libs/services/src/lib/tmdb/tmdb-match.service.ts"
             ],

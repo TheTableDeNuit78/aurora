@@ -1,6 +1,5 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { ReplayTry } from '@iptvnator/portal/shared/util';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import {
     StreamFormat,
@@ -420,51 +419,6 @@ describe('XtreamUrlService', () => {
         const asked = xtreamProbeUrl.mock.calls.length;
         await replay();
         expect(xtreamProbeUrl).toHaveBeenCalledTimes(asked);
-    });
-
-    // DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: the form was asked for while the
-    // channel still played, a second stream on the account's only place.
-    it('hands a replay each form in its turn, asks nothing, and keeps the one seen', async () => {
-        const xtreamProbeUrl = jest.fn(async () => ({ status: 200 }));
-        window.electron = {
-            xtreamProbeUrl,
-        } as unknown as typeof window.electron;
-        const replay = () =>
-            service.startCatchup(
-                'playlist-replay',
-                { ...credentials, allowedOutputFormats: ['m3u8', 'ts'] },
-                45,
-                1782532800,
-                1782534600,
-                'UTC'
-            );
-
-        const forms: ReplayTry[] = [];
-        let form: ReplayTry | null = await replay();
-        while (form && forms.length < 10) {
-            forms.push(form);
-            form = form.next();
-        }
-        expect(forms.map(({ url }) => url)).toEqual([
-            expect.stringMatching(/\/timeshift\/demo\/.+\/45\.ts$/),
-            expect.stringMatching(/timeshift\.php\?.+&extension=ts$/),
-            expect.stringMatching(/\/timeshift\/demo\/.+\/45\.m3u8$/),
-            expect.stringMatching(/timeshift\.php\?.+&extension=m3u8$/),
-            expect.stringMatching(/timeshift\.php\?.+&duration=30$/),
-            forms[0].url,
-        ]);
-        expect(databaseService.setAppState).not.toHaveBeenCalled();
-
-        forms[1].seen();
-        expect(databaseService.setAppState).toHaveBeenCalledTimes(1);
-        expect(databaseService.setAppState).toHaveBeenCalledWith(
-            'xtream-catchup-variant:v5:playlist-replay:formats:m3u8,ts',
-            'legacy:ts'
-        );
-        const kept = await replay();
-        expect(kept.url).toBe(forms[1].url);
-        expect(kept.next()).toBeNull();
-        expect(xtreamProbeUrl).not.toHaveBeenCalled();
     });
 
     describe('formatCatchupStartTime (via constructCatchupUrl)', () => {

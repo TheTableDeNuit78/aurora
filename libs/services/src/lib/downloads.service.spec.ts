@@ -235,7 +235,6 @@ describe('DownloadsService', () => {
             ...createDownload(1),
             filePath: 'C:/films/1.mp4',
             keptImages: { 'https://example.com/1.jpg': 'file:///1.jpg' },
-            metadataSnapshot,
         };
         const running: DownloadItem = {
             ...createDownload(2),
@@ -247,14 +246,6 @@ describe('DownloadsService', () => {
             [done, { ...running, status: 'completed', filePath: 'C:/2.mp4' }],
             [{ ...done, fileAvailability: 'missing' }, running],
             [{ ...done, keptImages: {} }, running],
-            // Its page read again: TMDB's number, then the film's year.
-            ...[{ tmdbId: 7 }, { year: 1980 }].map((read) => [
-                {
-                    ...done,
-                    metadataSnapshot: { ...metadataSnapshot, ...read },
-                },
-                running,
-            ]),
             [done, running, createDownload(3)],
             [running],
         ];

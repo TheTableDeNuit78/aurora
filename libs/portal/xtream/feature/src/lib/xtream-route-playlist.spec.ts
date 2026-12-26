@@ -37,27 +37,6 @@ describe('Xtream route playlist metadata', () => {
         ).toBe(true);
     });
 
-    // The day's update tells the open account first, the list of accounts a
-    // few seconds later: a page opened in between emptied the whole account,
-    // and once more when the list followed.
-    it('reboots for a newer update day only, never while the list is still behind the open account', () => {
-        const at = (updateDate?: number) =>
-            toXtreamPlaylistData({ ...source, updateDate });
-        const reboots = (listed?: number, open?: number) =>
-            shouldBootstrapXtreamPlaylist(
-                source._id,
-                at(listed),
-                source._id,
-                at(open)
-            );
-        expect(reboots(1000, 2000)).toBe(false);
-        expect(reboots(undefined, 2000)).toBe(false);
-        expect(reboots(2000, 2000)).toBe(false);
-        // « Actualiser » says its day through the list: read again.
-        expect(reboots(3000, 2000)).toBe(true);
-        expect(reboots(3000, undefined)).toBe(true);
-    });
-
     it('keeps legacy all-catalog settings equivalent to explicit all-catalog settings', () => {
         const current = toXtreamPlaylistData({
             ...source,

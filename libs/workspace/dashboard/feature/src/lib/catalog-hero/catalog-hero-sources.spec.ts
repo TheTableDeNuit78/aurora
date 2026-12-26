@@ -2,7 +2,6 @@ import {
     computed,
     EnvironmentInjector,
     Injector,
-    type Provider,
     type Signal,
     signal,
 } from '@angular/core';
@@ -21,16 +20,12 @@ import type {
     XtreamSerieItem,
     XtreamVodStream,
 } from '@iptvnator/shared/interfaces';
-import { PicturesKept } from '@iptvnator/ui/components';
 import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
-import { DASHBOARD_HERO_SCREEN_PIXELS } from '../rails/dashboard-hero-image-decoder';
 import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
 import {
     dashboardHeroItemKey,
     type DashboardHeroSource,
 } from '../rails/dashboard-hero-slides.utils';
-import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
-import { CatalogHeroAhead } from './catalog-hero-ahead';
 import {
     CATALOG_HERO_READ,
     CATALOG_HERO_TITLES,
@@ -229,7 +224,7 @@ describe('CatalogHeroSources', () => {
         return sources;
     }
 
-    function create(more: Provider[] = []): CatalogHeroSources {
+    function create(): CatalogHeroSources {
         TestBed.configureTestingModule({
             providers: [
                 CatalogHeroSources,
@@ -243,7 +238,6 @@ describe('CatalogHeroSources', () => {
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 { provide: XtreamStore, useValue: store },
-                ...more,
             ],
         });
         return TestBed.inject(CatalogHeroSources);
@@ -650,127 +644,6 @@ describe('CatalogHeroSources', () => {
         await settleRead();
         expect(hidden.loading()).toBe(true);
         expect(hidden.sources()).toEqual([]);
-    });
-
-    // The lock of 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: its titles, TMDB's
-    // answers, then its images were all asked for by the click.
-    describe('made ready before its tab is clicked', () => {
-        const wide = (id: number, size = 'original') =>
-            `https://image.tmdb.org/t/p/${size}/${id}.jpg`;
-        let extras: jest.Mock;
-        /** The images asked for, in order; each answers at once. */
-        let loaded: Set<string>;
-
-        function ahead(): CatalogHeroAhead {
-            create([
-                { provide: DASHBOARD_HERO_SCREEN_PIXELS, useValue: 2560 },
-                {
-                    provide: DashboardHeroTmdbService,
-                    useValue: { getExtrasAhead: extras },
-                },
-            ]);
-            return TestBed.inject(CatalogHeroAhead);
-        }
-
-        beforeEach(() => {
-            localStorage.clear();
-            read.mockResolvedValue(
-                [1, 2, 3, 4, 5, 6, 7, 8].map((id) => film(id, 'p1'))
-            );
-            extras = jest.fn(async ({ id }: PortalAddedItem) => ({
-                textlessBackdropUrl: wide(Number(id), 'w1280'),
-                backdropUrl: wide(90 + Number(id), 'w1280'),
-            }));
-            loaded = new Set();
-            const make = document.createElement.bind(document);
-            jest.spyOn(document, 'createElement').mockImplementation(
-                (tag: string) => {
-                    const element = make(tag);
-                    if (element instanceof HTMLImageElement) {
-                        Object.defineProperty(element, 'src', {
-                            set: (url: string) => {
-                                loaded.add(url);
-                                queueMicrotask(() =>
-                                    element.dispatchEvent(new Event('load'))
-                                );
-                            },
-                        });
-                    }
-                    return element;
-                }
-            );
-        });
-
-        afterEach(() => {
-            jest.restoreAllMocks();
-            localStorage.clear();
-        });
-
-        it('opens its first visit on its titles, their five wide images loaded', async () => {
-            const hero = ahead();
-            let revision: number | null = 7;
-            jest.spyOn(
-                TestBed.inject(DatabaseService),
-                'getCatalogRevision'
-            ).mockImplementation(async () => revision);
-            TestBed.inject(XtreamHiddenTitlesService).hide('vod', 'Film 1');
-            // No wide image: its place goes to the next, as on the page.
-            extras.mockResolvedValueOnce(null);
-            await hero.prepare('p1', 'vod', () => true);
-
-            const five = [3, 4, 5, 6, 7].map((id) => wide(id));
-            expect([...loaded]).toEqual(five);
-            const kept = TestBed.inject(PicturesKept);
-            expect(five.every((url) => kept.of('vod').has(url))).toBe(true);
-            expect(kept.of('series').size).toBe(0);
-
-            // 5-AVANCE-REFAITE-A-CHAQUE-PAGE-F1: every page opened prepares
-            // it again; the database is read again only once it changed, or
-            // while nobody can tell (null).
-            const reads = async (now: number | null) => {
-                revision = now;
-                read.mockClear();
-                await hero.prepare('p1', 'vod', () => true);
-                return read.mock.calls.length;
-            };
-            expect(await reads(7)).toBe(0);
-            expect(await reads(8)).toBe(1);
-            expect(await reads(8)).toBe(0);
-            expect(await reads(null)).toBe(1);
-            expect(await reads(null)).toBe(1);
-            expect(await reads(8)).toBe(1);
-            // A category hidden since: what was kept is not to be shown.
-            TestBed.inject(DatabaseService).visibilityWrites += 1;
-            expect(await reads(8)).toBe(1);
-
-            // The click: the database has not answered yet.
-            read.mockReturnValue(new Promise(() => undefined));
-            const page = openAgain();
-            await settleRead();
-            expect(page.loading()).toBe(false);
-            expect(titles(page.sources())[0]).toBe('Film 2');
-            const series = openAgain('series');
-            await settleRead();
-            expect(series.loading()).toBe(true);
-        });
-
-        it('asks for nothing more once clicked, nor for an image beside a video', async () => {
-            const hero = ahead();
-            await hero.prepare('p1', 'vod', () => extras.mock.calls.length < 2);
-            expect(extras).toHaveBeenCalledTimes(2);
-            expect([...loaded]).toEqual([wide(1)]);
-
-            loaded.clear();
-            const player = document.createElement('video');
-            document.body.append(player);
-            try {
-                await hero.prepare('p1', 'series', () => true);
-            } finally {
-                player.remove();
-            }
-            expect(extras).toHaveBeenCalledTimes(2 + CATALOG_HERO_TITLES);
-            expect(loaded.size).toBe(0);
-        });
     });
 
     // Measured in the e2e (17 Nov 2026): an account just added is still being

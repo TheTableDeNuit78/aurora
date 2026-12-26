@@ -25,12 +25,9 @@ catalog scroll positions retain the existing navigation contract below.
 
 On a PC, a series' sheet that opens with its episodes builds the rows its
 window can show, keeps the place of the others so the shell already scrolls
-over the whole season, and builds them after the first image, a few an image
-(`season-container/season-first-rows.ts`). While TMDB has not answered yet, it
-builds the waiting rows of that window alone, the others only once the reader
-scrolls or the window changes; the rows that replace them come the same way.
-A season chosen later starts with as many rows as the one before it had. The
-grid and a phone held upright come all at once.
+over the whole season, and builds them right after the first image
+(`season-container/season-first-rows.ts`). Rows that replace the waiting ones,
+a season chosen later, the grid and a phone held upright come all at once.
 
 Xtream Movies catalog snapshots include the watch-status filter alongside
 category, query, sort and minimum rating. Changing the status resets the render
@@ -46,7 +43,7 @@ The shell owns the page's Back action, but the workspace header renders it
 true, the shell registers a target through `registerWorkspaceBack()`
 (`@iptvnator/portal/shared/data-access`). It carries the host's `backLabel`
 (else the translated "Back"), whether Escape currently runs it, and `run()`,
-which steps back one level (below). The newest registration wins and each release
+which emits `backClicked`. The newest registration wins and each release
 removes only its own target, so a loading shell replaced by the loaded one
 cannot clear its successor, whichever is destroyed first. The header shows the
 target as an `arrow_back` icon button in its leading slot
@@ -64,18 +61,19 @@ in-page arrow, along with its phone bar. Electron E2E
 `detail-header-back.e2e.ts` covers 1280, 780 and 375 px in browse and watch,
 and the history fallback on the list Back returns to.
 
-The header Back and Escape both step back one level (`unwind()`): watch emits
-`closePlayerRequested`, so the player closes and the sheet stays; browse emits
-`backClicked`, which leaves the page. The platform Back gestures (the
+The header Back is route-level in both states: it emits `backClicked`
+whether or not inline playback is active, so the arrow keeps one meaning and
+the list is one click away while watching. The platform Back gestures (the
 mouse Back button, Alt+←, and Electron's `app-command`; see
 "Platform gestures" in
-[Header Back](./workspace-shell.md#header-back)) run the same target, except
-while the player is fullscreen, where they do nothing. A host must therefore
-bind both `[playbackActive]` and `(closePlayerRequested)`: without them the
-hero stays open over the player, and Back leaves the page with it on. Hosts
-retain their existing route/inline/collection return behavior. The now-playing
-bar carries no second arrow; its "Close player" button does the same as Back
-and Escape in watch. Browse Escape requires focus
+[Header Back](./workspace-shell.md#header-back)) run the same target, so they
+leave the page in watch too, except while the player is fullscreen, where
+they do nothing. Only Escape unwinds one level: watch
+emits `closePlayerRequested`, browse emits `backClicked`. Hosts retain their
+existing route/inline/collection return behavior. The now-playing bar carries
+no second arrow; its "Close player" button is the pointer counterpart of the
+watch Escape (two arrows with different meanings, and two controls for one
+action, were the pre-#1576 confusion this replaces). Browse Escape requires focus
 inside this shell; watch keeps the existing global close shortcut, including
 M3U playback started from its sidebar. Handled events, key repeats/modifiers,
 editable fields, inert/hidden shells, fullscreen, dialogs and menus are ignored.
@@ -90,8 +88,7 @@ keep working on the page.
 Hosts without browse navigation set `backAvailable=false`: M3U uses its channel
 sidebar, and collection bootstrap placeholders have no return handler. They
 register no header Back in either state and have no browse Escape action; their
-watch exits are the bar's Close player button, Escape and the platform Back
-gestures. The header may still
+watch exits are the bar's Close player button and Escape. The header may still
 show the history fallback there (a generic Back to the previous page, without
 Escape) when the page was reached by in-app navigation. Loading/error shells
 with a return handler keep Back available. The downloads offline detail's
@@ -118,9 +115,9 @@ recordings (C125).
 - Stalker uses an inline/store-state detail model.
 - Detail pages themselves are two-state (browse ↔ watch) inside
   `PortalDetailShellComponent`; entering/leaving watch is a layout state,
-  not a navigation. In watch, the header's one Back arrow, Escape and the
-  now-playing bar's Close button all close the inline player; in browse, Back
-  and Escape return to the list. See
+  not a navigation. Route-level back semantics are unchanged; the header's
+  one Back arrow returns to the list from either state, while Escape and the
+  now-playing bar's Close button close the inline player. See
   [Embedded Inline Playback](./embedded-inline-playback.md).
 - Live collection playback resolves without awaiting EPG
   (`resolveLiveDetail(item, { includeEpg: false })`). Once that detail is

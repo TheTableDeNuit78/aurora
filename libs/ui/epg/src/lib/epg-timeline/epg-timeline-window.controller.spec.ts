@@ -591,66 +591,6 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         }
     });
 
-    // DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: left open past midnight, the ribbon
-    // still said « today » over the day before, and folded then unfolded, it
-    // came back on the noon of that day.
-    it('goes on to the new day at midnight when left on now, and stays where it was moved', () => {
-        jest.useFakeTimers({
-            doNotFake: [
-                'requestAnimationFrame',
-                'cancelAnimationFrame',
-                'queueMicrotask',
-                'performance',
-            ],
-        });
-        ribbonWidth = 400;
-        const at = (hour: number, minute = 0) =>
-            new Date(2026, 5, 28, hour, minute).toISOString();
-        const programme = (title: string, start: string, stop: string) => ({
-            ...programAt(0, title),
-            start,
-            stop,
-        });
-        /** From 20:00 to midnight: the day shown, and now's place from the centre. */
-        const untilMidnight = (left?: number) => {
-            jest.setSystemTime(new Date(2026, 5, 28, 20, 0));
-            fixture.destroy();
-            fixture = TestBed.createComponent(EpgTimelineComponent);
-            component = fixture.componentInstance;
-            render([
-                programme('Film', at(19), at(21)),
-                programme('Show', at(21), at(23, 50)),
-                // On air at midnight, its middle the day before: now is centred.
-                programme('Late', at(23, 50), at(24, 6)),
-                programme('Night', at(24, 6), at(47)),
-            ]);
-            // As the browser reports the focus scroll, or the user's.
-            scrollRibbonTo(left ?? ribbon().scrollLeft);
-            jest.advanceTimersByTime(4 * 60 * TIMELINE_MINUTE_MS);
-            fixture.detectChanges();
-            flushFrames();
-            const centre = ribbon().scrollLeft + ribbonWidth / 2;
-            // The browser rounds a scroll: here, just before midnight.
-            scrollRibbonTo(ribbon().scrollLeft - 0.5);
-            return [
-                component.viewDayKey(),
-                component.isViewToday(),
-                Math.round(component.playheadLeftPx() - centre),
-            ];
-        };
-        try {
-            // Left on now, whose programme went off screen by itself.
-            expect(untilMidnight()).toEqual(['2026-06-29', true, 0]);
-            // Moved ahead of now, which came there by itself.
-            expect(untilMidnight(2300)).toEqual(['2026-06-29', true, 0]);
-            // Moved to the start of the day.
-            expect(untilMidnight(0)).toEqual(['2026-06-28', false, 2320]);
-        } finally {
-            fixture.destroy();
-            jest.useRealTimers();
-        }
-    });
-
     // 5-CHAINE-OUVERTE-PROGRAMME-DU-PC-F5: this PC's guide, then the provider's.
     it('stays on the hour it shows when another guide comes for the same channel', () => {
         fixture.componentRef.setInput('archiveContextKey', 'one');
@@ -702,23 +642,11 @@ describe('EpgTimelineComponent ribbon windowing', () => {
         render(mockSchedule());
         scrollRibbonTo(blockLeftPx('Slot 230'));
         expect(renderedTitles()).not.toContain('Slot 96');
-        // Its width has not changed with the channel: asked for again, the page
-        // is laid out once more (5-DIRECT-PROGRAMME-AUTRE-CHAINE-DEUX-IMAGES-F8).
-        const asked: HTMLElement[] = [];
-        jest.spyOn(
-            HTMLElement.prototype,
-            'clientWidth',
-            'get'
-        ).mockImplementation(function (this: HTMLElement) {
-            asked.push(this);
-            return ribbonWidth;
-        });
 
         render(
             mockSchedule().map((program) => ({ ...program, channel: 'other' }))
         );
 
         expect(renderedTitles()).toContain('Slot 96');
-        expect(asked).not.toContain(fixture.nativeElement);
     });
 });

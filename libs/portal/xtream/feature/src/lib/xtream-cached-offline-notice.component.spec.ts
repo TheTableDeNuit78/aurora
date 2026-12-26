@@ -19,7 +19,6 @@ describe('Xtream cached catalog status strip', () => {
     const blocked = signal<XtreamContentInitBlockReason | null>(null);
     const playlist = signal<XtreamPlaylistData | null>(null);
     const checkPortalStatus = jest.fn<Promise<PortalStatusType>, []>();
-    const initializeContent = jest.fn<Promise<void>, []>();
     const sendIpcEvent = jest.fn();
 
     beforeEach(async () => {
@@ -35,7 +34,6 @@ describe('Xtream cached catalog status strip', () => {
             password: 'password',
         });
         checkPortalStatus.mockReset().mockResolvedValue('unavailable');
-        initializeContent.mockReset().mockResolvedValue(undefined);
         sendIpcEvent.mockReset().mockResolvedValue(undefined);
         await TestBed.configureTestingModule({
             imports: [XtreamCachedOfflineNoticeComponent],
@@ -50,7 +48,6 @@ describe('Xtream cached catalog status strip', () => {
                         contentInitBlockReason: blocked,
                         currentPlaylist: playlist,
                         checkPortalStatus,
-                        initializeContent,
                     },
                 },
             ],
@@ -127,41 +124,15 @@ describe('Xtream cached catalog status strip', () => {
     // Measured in the e2e (18 Nov 2026): "Recently added" heads its page
     // with a strip of its own while the content gate's shows too; leaving
     // it, its strip went and took Films' layout out from under the other.
-    it('keeps Films below the bar while another strip still shows, each height given while its strip is there', () => {
+    it('keeps Films below the bar while another strip still shows', () => {
         const layout = TestBed.inject(CatalogShowcaseLayoutService);
-        // jsdom has no ResizeObserver: one that reports when told to.
-        const original = globalThis.ResizeObserver;
-        const measures = new Map<Element, () => void>();
-        globalThis.ResizeObserver = class {
-            constructor(private readonly measured: () => void) {}
-            observe(target: Element) {
-                measures.set(target, this.measured);
-            }
-            unobserve() {
-                return undefined;
-            }
-            disconnect() {
-                return undefined;
-            }
-        } as unknown as typeof ResizeObserver;
-        try {
-            const other = TestBed.createComponent(
-                XtreamCachedOfflineNoticeComponent
-            );
-            other.detectChanges();
-            expect(layout.noticeAbove()).toBe(true);
-            // The column goes under it (the shell's own specs).
-            const band: HTMLElement =
-                other.nativeElement.querySelector('[role="status"]');
-            band.getBoundingClientRect = () => ({ height: 48.7 }) as DOMRect;
-            measures.get(band)?.();
-            expect(layout.noticeHeight()).toBe(48.7);
+        const other = TestBed.createComponent(
+            XtreamCachedOfflineNoticeComponent
+        );
+        other.detectChanges();
+        expect(layout.noticeAbove()).toBe(true);
 
-            other.destroy();
-            expect(layout.noticeHeight()).toBe(0);
-        } finally {
-            globalThis.ResizeObserver = original;
-        }
+        other.destroy();
         expect(strip()).not.toBeNull();
         expect(layout.noticeAbove()).toBe(true);
 
@@ -178,7 +149,6 @@ describe('Xtream cached catalog status strip', () => {
             checkPortalStatus.mock.invocationCallOrder[0]
         );
         expect(checkPortalStatus).toHaveBeenCalledTimes(1);
-        expect(initializeContent).not.toHaveBeenCalled();
         expect(initialized()).toBe(true);
     });
 
@@ -213,18 +183,6 @@ describe('Xtream cached catalog status strip', () => {
         fixture.detectChanges();
         expect(strip()).toBeNull();
         expect(fixture.componentInstance.isChecking()).toBe(false);
-        // The page open and empty loads without being left.
-        expect(initializeContent).toHaveBeenCalledTimes(1);
-    });
-
-    it('answers for the account asked about, not for one opened since', async () => {
-        checkPortalStatus.mockImplementation(() => {
-            const asked = playlist();
-            if (asked) playlist.set({ ...asked, id: 'source-2' });
-            return Promise.resolve('active');
-        });
-        await fixture.componentInstance.checkAgain();
-        expect(initializeContent).not.toHaveBeenCalled();
     });
 
     it('allows another attempt after failure', async () => {

@@ -188,7 +188,7 @@ test('a run again on the same code does not build again; an edit, a commit, anot
                 6,
                 true,
                 { ...list, STANDIN_PLAYING: 'Hugo joue' },
-                'Hugo a joué pendant la mesure, ou personne ne pouvait le dire'
+                'Hugo a joué'
             ),
         ]);
         // A list that falls keeps its code, the rest is measured all the same; his game stops there.
@@ -204,7 +204,7 @@ test('a run again on the same code does not build again; an edit, a commit, anot
                 6,
                 false,
                 { ...both, STANDIN_LIST: 'Hugo joue' },
-                'Hugo a joué pendant la mesure, ou personne ne pouvait le dire'
+                'Hugo a joué'
             ),
         ]);
     } finally {

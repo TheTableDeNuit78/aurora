@@ -8,13 +8,11 @@ import {
     inject,
     Injectable,
     Injector,
-    RendererFactory2,
     Signal,
     signal,
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { afterTheImage } from '@iptvnator/pipes';
 import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
@@ -25,20 +23,15 @@ import {
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
-import { whenIdle } from '@iptvnator/portal/xtream/data-access';
-import { phoneUpright } from '@iptvnator/ui/components';
 import {
     type EpgGuideSearchHit,
     EpgProgrammeDialogService,
-    holdEpgGuideStyles,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
 } from '@iptvnator/ui/epg';
 import { XtreamEpgGuideSourceService } from './xtream-epg-guide-source.service';
 
 const ACTION = 'xtream-epg-guide';
-/** Well after the click on a channel: its first image comes first. */
-const READY_AFTER_MS = 2000;
 
 @Injectable()
 export class XtreamLiveGuideService {
@@ -56,8 +49,6 @@ export class XtreamLiveGuideService {
     private returnFocus: HTMLElement | null = null;
 
     readonly isOpen = signal(false);
-    /** Until its first image is there: the player's unseen controls wait. */
-    readonly opening = signal(false);
     /** Idea 57: the programme it opened on; none when opened by hand. */
     readonly arrival = signal<EpgGuideSearchHit | null>(null);
     private readonly awaited = signal<{
@@ -71,15 +62,6 @@ export class XtreamLiveGuideService {
     private readonly playlistId = computed(() => this.source.playlist()?.id);
     readonly available = computed(
         () => this.enabled() && !!this.playing()?.() && !!this.playlistId()
-    );
-    /**
-     * The account a closed guide stays built for; none once nothing plays, nor
-     * behind the mini player, where each page opened would have it work again.
-     */
-    readonly keptFor = computed(() =>
-        this.available() && this.source.isLive()
-            ? (this.playlistId() ?? null)
-            : null
     );
 
     constructor() {
@@ -121,7 +103,6 @@ export class XtreamLiveGuideService {
             });
         });
         this.destroyRef.onDestroy(() => this.source.close());
-        this.makeReady();
     }
 
     bind(playing: Signal<boolean>): void {
@@ -142,8 +123,6 @@ export class XtreamLiveGuideService {
                 ? focused
                 : null;
         this.source.open();
-        this.opening.set(true);
-        afterTheImage(window, () => this.opening.set(false));
         this.isOpen.set(true);
         afterNextRender(
             () =>
@@ -242,44 +221,6 @@ export class XtreamLiveGuideService {
 
     closeOnFullscreen(): void {
         if (document.fullscreenElement) this.close();
-    }
-
-    /** What its opening needs, done while nobody waits. No guide on a phone. */
-    private makeReady(): void {
-        const phone = phoneUpright();
-        const renderers = inject(RendererFactory2);
-        const whenQuiet = (task: () => void): (() => void) => {
-            const wait = setTimeout(
-                () =>
-                    whenIdle(() => {
-                        if (!this.destroyRef.destroyed) task();
-                    }),
-                READY_AFTER_MS
-            );
-            return () => clearTimeout(wait);
-        };
-        // 5-GUIDE-FEUILLES-DE-DIRECT-F7: its style sheets come in and stay as
-        // long as Direct does, so neither its opening nor its closing restyles
-        // the page for them.
-        let held = false;
-        effect((onCleanup) => {
-            if (held || phone() || !this.available()) return;
-            const hold = () => {
-                if (held) return;
-                held = true;
-                this.destroyRef.onDestroy(holdEpgGuideStyles(renderers));
-            };
-            onCleanup(whenQuiet(hold));
-        });
-        // 5-GUIDE-EMISSIONS-LUES-AU-SURVOL-F5: its rows, with what this PC
-        // knows of them; none behind the mini player. One that fails is read
-        // at the opening, as before.
-        effect((onCleanup) => {
-            this.source.opensOn();
-            if (phone() || !this.keptFor() || this.isOpen()) return;
-            const read = () => this.source.readAhead().catch(() => undefined);
-            onCleanup(whenQuiet(read));
-        });
     }
 
     private blocked(): boolean {

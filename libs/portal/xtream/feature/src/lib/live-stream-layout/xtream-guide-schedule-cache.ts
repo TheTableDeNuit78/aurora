@@ -18,14 +18,6 @@ interface PendingSchedule<T> {
     consumers: number;
 }
 
-/** One that waits for a slot, in its turn. */
-interface WaitingSchedule {
-    readonly id: string;
-    /** A row of the guide: {@link XtreamGuideScheduleCache.orderRows} moves it. */
-    readonly isRow: boolean;
-    readonly wake: () => void;
-}
-
 function waitFor<T>(
     work: Promise<T>,
     signals: readonly AbortSignal[]
@@ -45,22 +37,14 @@ function waitFor<T>(
     );
 }
 
-function keepLastOf(kept: Map<string, unknown>, count: number): void {
-    for (const id of [...kept.keys()].slice(0, -count)) kept.delete(id);
-}
-
 /** The guide can scan an entire portal without retaining every schedule. */
 export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     private readonly cached = new Map<
         string,
         { value: T; expiresAt: number }
     >();
-    /** Expected of those not answered yet: {@link last} alone shows them. */
-    private foreseen = new Map<string, T>();
     private readonly pending = new Map<string, PendingSchedule<T>>();
     private readonly slots = new Set<Promise<void>>();
-    /** First come, first served, but for {@link orderRows}. */
-    private waiting: WaitingSchedule[] = [];
     private controller = new AbortController();
 
     constructor(
@@ -71,7 +55,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
     clear(): void {
         this.stop();
         this.cached.clear();
-        this.foreseen.clear();
     }
 
     /**
@@ -89,8 +72,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
 
     /** Forgets all but the last `count` read. */
     keepLast(count: number): void {
-        keepLastOf(this.cached, count);
-        keepLastOf(this.foreseen, count);
+        for (const id of [...this.cached.keys()].slice(0, -count))
+            this.cached.delete(id);
     }
 
     expiresAt(id: string): number {
@@ -104,45 +87,16 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             : undefined;
     }
 
-    /**
-     * The last answer, even one to ask again: `expiresAt` says so. Or what is
-     * {@link foresee}n, its own is not there yet.
-     */
+    /** The last answer, even one to ask again: `expiresAt` says so. */
     last(id: string): T | undefined {
-        return (
-            this.peek(id) ?? this.foreseen.get(id) ?? this.cached.get(id)?.value
-        );
-    }
-
-    /**
-     * What these are expected to answer, known otherwise: `last` shows it, and
-     * each is asked all the same. One answered meanwhile keeps its own, even
-     * once it is old. Of the others, nothing foreseen is kept, unless these
-     * come on top of them: the last ones then, the guide scrolls through all.
-     */
-    foresee(
-        ids: readonly string[],
-        values: ReadonlyMap<string, T>,
-        onTop = false
-    ): void {
-        const foreseen = new Map<string, T>(onTop ? this.foreseen : []);
-        for (const id of ids) {
-            if (this.peek(id) !== undefined) continue;
-            const value = values.get(id) ?? this.foreseen.get(id);
-            if (value === undefined) continue;
-            foreseen.delete(id);
-            foreseen.set(id, value);
-        }
-        keepLastOf(foreseen, CACHED_STREAMS);
-        this.foreseen = foreseen;
+        return this.cached.get(id)?.value;
     }
 
     async load(
         id: string,
         checkCurrent: () => void,
         fetch: FetchSchedule<T>,
-        consumer?: AbortSignal,
-        isRow = false
+        consumer?: AbortSignal
     ): Promise<T> {
         const signals = consumer
             ? [this.controller.signal, consumer]
@@ -160,38 +114,8 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             if (entry) return this.consume(id, entry, signals);
             if (this.slots.size < CONCURRENT_REQUESTS)
                 return this.consume(id, this.start(id, fetch), signals);
-            const slotFreed = new Promise<void>((wake) =>
-                this.waiting.push({ id, isRow, wake })
-            );
-            await waitFor(slotFreed, signals);
+            await waitFor(Promise.race([...this.slots]), signals);
         }
-    }
-
-    /**
-     * 5-GUIDE-ARRET-LIGNES-CACHEES-D-ABORD-F5 — the guide's rows that wait for
-     * a slot, in the order of these from now on, any other after them. They
-     * take each other's turns: what waits for something else (the coverage,
-     * the channel that plays) keeps its own. Nothing more is asked.
-     */
-    orderRows(ids: readonly string[]): void {
-        const places = new Map(ids.map((id, place) => [id, place]));
-        const placeOf = ({ id }: WaitingSchedule) =>
-            places.get(id) ?? ids.length;
-        const rows = this.waiting
-            .filter(({ isRow }) => isRow)
-            .sort((one, other) => placeOf(one) - placeOf(other));
-        let next = 0;
-        this.waiting = this.waiting.map((entry) =>
-            entry.isRow ? rows[next++] : entry
-        );
-    }
-
-    /** All wake, in their order: the first takes it, the others wait again. */
-    private freeSlot(slot: Promise<void>): void {
-        this.slots.delete(slot);
-        const woken = this.waiting;
-        this.waiting = [];
-        for (const { wake } of woken) wake();
     }
 
     private start(id: string, fetch: FetchSchedule<T>): PendingSchedule<T> {
@@ -221,7 +145,7 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
             )
             // The pause spares the provider; the imported guide is on disk.
             .then(() => (paced ? this.pause() : undefined))
-            .finally(() => this.freeSlot(slot));
+            .finally(() => this.slots.delete(slot));
         this.slots.add(slot);
         return entry;
     }
@@ -246,7 +170,6 @@ export class XtreamGuideScheduleCache<T = EpgProgram[]> {
         if (this.pending.get(id) !== entry) return;
         this.pending.delete(id);
         if (value === undefined) return;
-        this.foreseen.delete(id);
         this.cached.delete(id);
         this.cached.set(id, {
             value,

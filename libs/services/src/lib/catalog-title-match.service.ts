@@ -47,38 +47,6 @@ export function groupTitleMatchesByKey(
     return grouped;
 }
 
-/** A row that may be the title looked up, and the year it states. */
-export interface CompatibleTitleMatch {
-    readonly row: CatalogTitleMatch;
-    readonly year: number | null;
-}
-
-/** Every row a lookup may resolve to, in the order of its aliases. */
-export function compatibleTitleMatches(
-    lookup: CatalogTitleLookup,
-    grouped: ReadonlyMap<string, CatalogTitleMatch[]>
-): CompatibleTitleMatch[] {
-    const compatible: CompatibleTitleMatch[] = [];
-    const seenKeys = new Set<string>();
-    for (const title of lookup.titles) {
-        const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
-        // Aliases routinely normalize to one key (TMDB repeats the title
-        // as original_title for English-language items). Re-scanning it
-        // cannot change the pick, so this only skips the wasted pass.
-        if (seenKeys.has(key)) {
-            continue;
-        }
-        seenKeys.add(key);
-        for (const row of grouped.get(key) ?? []) {
-            const year = matchedRowYear(row);
-            if (titleYearsCompatible(lookup.year, year)) {
-                compatible.push({ row, year });
-            }
-        }
-    }
-    return compatible;
-}
-
 /**
  * The catalog row this lookup should resolve to, or null.
  *
@@ -96,7 +64,25 @@ export function pickTitleMatch(
     lookup: CatalogTitleLookup,
     grouped: ReadonlyMap<string, CatalogTitleMatch[]>
 ): CatalogTitleMatch | null {
-    const compatible = compatibleTitleMatches(lookup, grouped);
+    const compatible: { row: CatalogTitleMatch; year: number | null }[] = [];
+    const seenKeys = new Set<string>();
+    for (const title of lookup.titles) {
+        const key = `${lookup.type}:${normalizeTitleKeys(title).exact}`;
+        // Aliases routinely normalize to one key (TMDB repeats the title
+        // as original_title for English-language items). Re-scanning it
+        // cannot change the pick, so this only skips the wasted pass.
+        if (seenKeys.has(key)) {
+            continue;
+        }
+        seenKeys.add(key);
+        for (const row of grouped.get(key) ?? []) {
+            const year = matchedRowYear(row);
+            if (titleYearsCompatible(lookup.year, year)) {
+                compatible.push({ row, year });
+            }
+        }
+    }
+
     const best =
         (lookup.year !== null
             ? compatible.find((hit) => hit.year === lookup.year)
@@ -228,16 +214,7 @@ export class CatalogTitleMatchService {
         return hasWorker() || (local !== null && local.isAvailable());
     }
 
-    /** The rows found; a lookup that failed answers none too. */
     async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
-        return (await this.lookUpTitles(titles)) ?? [];
-    }
-
-    /**
-     * As `matchTitles`, but `null` when the library could not be read: that
-     * says nothing of what it holds, and the caller may ask again.
-     */
-    async lookUpTitles(titles: string[]): Promise<CatalogTitleMatch[] | null> {
         if (!this.isAvailable || titles.length === 0) {
             return [];
         }
@@ -255,8 +232,9 @@ export class CatalogTitleMatchService {
             try {
                 return await local.match(unique);
             } catch (error) {
+                // As the worker's: an empty answer is a failed lookup.
                 console.warn('Title matching on this device failed:', error);
-                return null;
+                return [];
             }
         }
         const matches: CatalogTitleMatch[] = [];
@@ -272,9 +250,10 @@ export class CatalogTitleMatchService {
                     ))
                 );
             } catch (error) {
-                // All or nothing, as with one request.
+                // All or nothing, as with one request: callers treat an
+                // empty answer as a failed lookup they may run again.
                 console.warn('Cross-playlist title matching failed:', error);
-                return null;
+                return [];
             }
         }
         return matches;

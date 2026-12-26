@@ -11,7 +11,10 @@ import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
-import { TitleListsService } from '@iptvnator/portal/shared/data-access/title-lists';
+import {
+    type ListedTitle,
+    TitleListsService,
+} from '@iptvnator/portal/shared/data-access/title-lists';
 import {
     AURORA_LISTED_TITLES_CAP,
     AURORA_TITLE_LIST_NAME_LENGTH,
@@ -23,10 +26,7 @@ import {
     DialogShellComponent,
 } from '@iptvnator/ui/components';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
-import {
-    type TitleListChoice,
-    TitleListGesturesService,
-} from './title-list-gestures.service';
+import { TitleListGesturesService } from './title-list-gestures.service';
 
 /**
  * Idea 122: which of his lists a title is in — a box each, kept at the click,
@@ -51,9 +51,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TitleListChoiceComponent {
-    private readonly choice = inject<TitleListChoice>(MAT_DIALOG_DATA);
-    protected readonly shown = this.choice.shown;
-    private readonly title = this.choice.title;
+    protected readonly title = inject<ListedTitle>(MAT_DIALOG_DATA);
     protected readonly lists = inject(TitleListsService);
     protected readonly gestures = inject(TitleListGesturesService);
     protected readonly chosen = computed(() => this.lists.listsOf(this.title));

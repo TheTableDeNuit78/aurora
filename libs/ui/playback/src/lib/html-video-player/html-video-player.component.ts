@@ -41,7 +41,6 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
 import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
-import { HlsListAhead } from '../web-video-support/hls-list-ahead';
 import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import {
@@ -66,7 +65,6 @@ import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { noPictureNotice } from './html-video-no-picture';
 import { HtmlVideoHls } from './html-video-hls';
-import { liveSoundOf } from './html-video-live-sound';
 import {
     HtmlVideoMpegTs,
     type HtmlVideoMpegTsConfig,
@@ -121,8 +119,6 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly placeAwaited = input(false);
     /** Asked before a cut stream opens again (`PlaceBeforeRestart`). */
     readonly askPlace = input<AskPlaceBeforeRestart | null>(null);
-    /** Another version may follow a channel that sends nothing. */
-    readonly anotherVersion = input<(() => boolean) | null>(null);
     readonly showCaptions = input(false);
     readonly mediaTitle = input<PlayerMediaTitle | null>(null);
     readonly upNext = input<PlayerUpNextItem | null>(null);
@@ -150,8 +146,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
     /** The stream stopped on the network and starts again on the same URL. */
     @Output() playbackReconnecting = new EventEmitter<void>();
-    /** Hidden on the phone, cut in pause, or silent: its place may go. */
-    @Output() connectionLetGo = new EventEmitter<'silent' | void>();
+    /** The phone app hid, or a paused channel was cut: its place may go. */
+    @Output() connectionLetGo = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
     readonly controlsAdapter = inject(WebVideoControlsAdapter);
@@ -181,17 +177,13 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         emitPlaybackIssue: (issue) => this.emitPlaybackIssue(issue),
         onReconnecting: () => this.playbackReconnecting.emit(),
         askPlace: () => this.askPlace(),
-        anotherVersion: () => this.anotherVersion()?.() ?? false,
         paused: () => this.getVideoSession().pausedByHand(),
-        onHeld: (why) => this.connectionLetGo.emit(why),
-        onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
-        liveSound: liveSoundOf(() => this.channel),
+        onHeld: () => this.connectionLetGo.emit(),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
         this.engineConfig,
-        inject(HlsWorkerHandover),
-        inject(HlsListAhead)
+        inject(HlsWorkerHandover)
     );
     /** mpegts.js for raw MPEG-TS streams, back after a live cut (H26-5-1b) */
     private readonly mpegTs = new HtmlVideoMpegTs(this.engineConfig);
@@ -457,7 +449,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.videoSession?.destroy();
         this.videoSession = null;
         this.mpegTs.stop();
-        this.hls.destroy();
+        this.hls.stop();
         this.shakaSession?.destroy();
         this.shakaSession = null;
         // DEFAUT-FILM-FERME-GARDE-LA-PLACE: a film read as it is kept its

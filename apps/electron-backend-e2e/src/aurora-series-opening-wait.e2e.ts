@@ -17,7 +17,6 @@ import {
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
 } from './electron-test-fixtures';
-import { pageAsks } from './page-asks.helpers';
 import { xtreamPlaylistIdFromUrl } from './xtream-import-wait';
 import { openActiveAccount } from './support/open-active-account';
 
@@ -42,13 +41,6 @@ import { openActiveAccount } from './support/open-active-account';
 
 /** What the route waits for at most (`XTREAM_SERIES_OPENING_WAIT_MS`). */
 const OPENING_WAIT_MS = 150;
-/**
- * What the opening then waits for TMDB's merge at most, once the provider has
- * answered (`XTREAM_SHEET_AHEAD_MERGE_WAIT_MS`).
- */
-const MERGE_WAIT_MS = 300;
-/** Longer than any case lasts: a stretched wait never ends by itself. */
-const STRETCHED_MS = 60_000;
 /** How long a held answer stays held: far past the route's wait. */
 const HELD_MS = 1_200;
 /** How long an opened head is watched, frame by frame. */
@@ -94,8 +86,7 @@ async function startGatedPortal(): Promise<GatedPortal> {
     let holding = false;
     let held: (() => void)[] = [];
     // A silent provider is asked again (askAgainWhileSilent): while one is on
-    // its way, the same detail is kept once. `asked` tells what was asked, and
-    // when; how many times, the page does (`pageAsks`).
+    // its way, the same detail counts once — what the page asked.
     const onTheWay = new Map<string, number>();
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? '/', 'http://proxy.invalid');
@@ -423,18 +414,10 @@ async function recordedHeads(page: Page): Promise<Head[]> {
 }
 
 /**
- * Watches the opened sheet WATCH_MS from TMDB's head on; its heads, in order,
- * told apart by their title, their summary and « pending ». TMDB's comes when
- * it can on a busy machine (its summary was still empty after WATCH_MS, once in
- * 20 runs, two at a time); one that never comes is told by what is expected of
- * the heads.
+ * Watches the opened sheet WATCH_MS; its heads, in order, told apart by their
+ * title, their summary and « pending ».
  */
 async function watchedHeads(page: Page, label: string): Promise<Head[]> {
-    await page
-        .locator('app-content-hero .details__description')
-        .filter({ hasText: /TMDB overview of .+\./ })
-        .waitFor({ timeout: 10_000 })
-        .catch(() => undefined);
     await page.waitForTimeout(WATCH_MS);
     const look = (head: Head) =>
         JSON.stringify([head.title, head.description, head.pending]);
@@ -479,52 +462,19 @@ async function seriesCard(
     return card;
 }
 
-/** Rests the pointer on `card` until its details are asked ahead: which ones. */
-async function restOn(card: Locator, portal: GatedPortal): Promise<string> {
+/** Rests the pointer on `card` until its details are asked ahead. */
+async function restOn(
+    card: Locator,
+    portal: GatedPortal
+): Promise<{ from: number; sheet: string }> {
     const from = portal.asked.length;
     await card.hover();
-    return nextAsked(portal.asked, from, 'get_series_info');
+    const sheet = await nextAsked(portal.asked, from, 'get_series_info');
+    return { from, sheet };
 }
 
-type SetTimer = (run: () => void, ms?: number, ...rest: unknown[]) => number;
-
-/**
- * The opening's two waits last STRETCHED_MS from now on, until
- * `ownOpeningWaits`: an answer let go after the click then comes within them
- * on a busy machine too (548 ms after the press, seen at two runs at a time).
- * What opens the sheet is then the answer, never the end of a wait.
- */
-async function stretchOpeningWaits(page: Page): Promise<void> {
-    await page.evaluate(
-        ({ waits, stretched }) => {
-            const w = window as unknown as {
-                setTimeout: SetTimer;
-                e2eOwnSetTimeout?: SetTimer;
-            };
-            const own = w.setTimeout;
-            w.e2eOwnSetTimeout = own;
-            w.setTimeout = (run, ms, ...rest) =>
-                own.call(
-                    window,
-                    run,
-                    waits.includes(ms ?? 0) ? stretched : ms,
-                    ...rest
-                );
-        },
-        { waits: [OPENING_WAIT_MS, MERGE_WAIT_MS], stretched: STRETCHED_MS }
-    );
-}
-
-/** The app's own waits again. */
-async function ownOpeningWaits(page: Page): Promise<void> {
-    await page.evaluate(() => {
-        const w = window as unknown as {
-            setTimeout: SetTimer;
-            e2eOwnSetTimeout?: SetTimer;
-        };
-        if (w.e2eOwnSetTimeout) w.setTimeout = w.e2eOwnSetTimeout;
-    });
-}
+const timesAsked = (log: readonly string[], key: string): number =>
+    log.filter((asked) => asked === key).length;
 
 const cardTitle = async (card: ReturnType<Page['locator']>): Promise<string> =>
     // textContent: a card whose poster is shown hides its title.
@@ -636,46 +586,12 @@ function expectRowsStill(rows: readonly Rows[], label: string): void {
     // A list drawn in parts may add rows; none ever changes or waits.
     const last = rows[rows.length - 1];
     for (const row of rows) {
-        expect(row.skeletons, `« ${label} », skeletons`).toBe(0);
-        expect(row.episodes, `« ${label} », rows`).toEqual(
+        expect(row.skeletons).toBe(0);
+        expect(row.episodes).toEqual(
             last.episodes.slice(0, row.episodes.length)
         );
     }
     expect(last.episodes[0]).toContain(EPISODE_STORY);
-}
-
-/**
- * The series open on `page` is on the disk with its season told by TMDB. The
- * app writes it in the background, just before it shows it: closed at that
- * very moment, it keeps the sheet of before (seen once in 75 runs, two at a
- * time).
- */
-async function expectSeasonOnDisk(page: Page): Promise<void> {
-    const url = page.url();
-    const playlistId = xtreamPlaylistIdFromUrl(url);
-    const itemId = /\/series\/[^/?#]+\/(\d+)/.exec(url)?.[1];
-    if (!playlistId || !itemId) throw new Error(`No series sheet in ${url}`);
-    await expect
-        .poll(
-            () =>
-                page.evaluate(
-                    async ({ id, item, story }) => {
-                        const kept =
-                            await window.electron.dbGetXtreamDetailAnswers?.(
-                                id
-                            );
-                        return (kept ?? []).some(
-                            (row) =>
-                                row.kind === 'series' &&
-                                row.itemId === item &&
-                                !!row.merge?.includes(story)
-                        );
-                    },
-                    { id: playlistId, item: itemId, story: EPISODE_STORY }
-                ),
-            { message: 'the season TMDB told, on the disk', timeout: 10_000 }
-        )
-        .toBe(true);
 }
 
 /** Back to the list, the same card again: one head, TMDB's, from the first frame. */
@@ -757,7 +673,7 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                     {
                         const card = await seriesCard(page, 1);
                         portal.hold();
-                        const sheet = await restOn(card, portal);
+                        const { from, sheet } = await restOn(card, portal);
                         await recordHeads(page);
                         await card.click();
                         await page.waitForTimeout(HELD_MS);
@@ -770,21 +686,21 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                         );
                         expect(heads[0].at).toBeLessThan(HELD_MS);
                         expectWholeAtOnce(heads.slice(-1));
-                        expect(await pageAsks(page, sheet)).toBe(1);
+                        expect(
+                            timesAsked(portal.asked.slice(from), sheet)
+                        ).toBe(1);
                         await page.goBack();
                     }
 
                     // 2. Hugo's case: rested on, then clicked while its answer is
                     //    on its way, and the answer comes just after the click —
-                    //    within the route's wait, stretched so that « within »
-                    //    does not hang on the machine. The grid stays, then the
-                    //    sheet shows TMDB's head from its first frame: one head.
+                    //    within the route's wait. The grid stays, then the sheet
+                    //    shows TMDB's head from its first frame: one head.
                     {
                         const card = await seriesCard(page, 2);
                         portal.hold();
-                        const sheet = await restOn(card, portal);
+                        const { from, sheet } = await restOn(card, portal);
                         await recordHeads(page);
-                        await stretchOpeningWaits(page);
                         await card.click();
                         portal.release();
                         expectWholeAtOnce(
@@ -793,8 +709,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                                 'answer just after the click'
                             )
                         );
-                        await ownOpeningWaits(page);
-                        expect(await pageAsks(page, sheet)).toBe(1);
+                        expect(
+                            timesAsked(portal.asked.slice(from), sheet)
+                        ).toBe(1);
                         await page.goBack();
                     }
 
@@ -828,7 +745,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                             from,
                             'get_series_info'
                         );
-                        expect(await pageAsks(page, sheet)).toBe(1);
+                        expect(
+                            timesAsked(portal.asked.slice(from), sheet)
+                        ).toBe(1);
                         await page.goBack();
                     }
 
@@ -869,7 +788,9 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                         );
                         expect(heads[0].at).toBeLessThan(HELD_MS);
                         expectWholeAtOnce(heads.slice(-1));
-                        expect(await pageAsks(page, sheet)).toBe(1);
+                        expect(
+                            timesAsked(portal.asked.slice(from), sheet)
+                        ).toBe(1);
                     }
                 });
 
@@ -909,7 +830,6 @@ test.describe('Aurora: a series rested on, then clicked, opens whole (C156 b); a
                         movies: movie,
                         series: await openCard(page, 'series', 1),
                     };
-                    await expectSeasonOnDisk(page);
 
                     app = await restartElectronApp(app, dataDir);
                     page = app.mainWindow;

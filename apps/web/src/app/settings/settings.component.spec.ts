@@ -511,31 +511,15 @@ describe('SettingsComponent', () => {
             expect(component.settingsForm.dirty).toBe(true);
         });
 
-        it('discard-and-leave reverts the staged edits, once the question has left the screen', async () => {
-            const saved = component.settingsForm.get('coverSize')?.value;
+        it('discard-and-leave reverts the staged edits', async () => {
             component.settingsForm.get('coverSize')?.setValue('large');
             component.settingsForm.markAsDirty();
             answerDialogWith('discard');
-            const frames: FrameRequestCallback[] = [];
-            const frame = jest
-                .spyOn(window, 'requestAnimationFrame')
-                .mockImplementation((drawn) => frames.push(drawn));
-            const left = jest.fn();
 
-            const leaving = component.confirmLeaveWithUnsavedChanges();
-            void leaving.then(left);
-            await new Promise((done) => setTimeout(done));
-
-            // The page that comes, built in the click's own task, held the
-            // question on the screen until its own first frame.
-            expect(left).not.toHaveBeenCalled();
-            frames.forEach((drawn) => drawn(performance.now()));
-            await Promise.resolve();
-            expect(left).not.toHaveBeenCalled();
-            await expect(leaving).resolves.toBe(true);
+            await expect(
+                component.confirmLeaveWithUnsavedChanges()
+            ).resolves.toBe(true);
             expect(component.settingsForm.pristine).toBe(true);
-            expect(component.settingsForm.get('coverSize')?.value).toBe(saved);
-            frame.mockRestore();
         });
 
         it('save-and-leave persists before allowing the navigation', async () => {

@@ -13,8 +13,6 @@ const ECRAN = 'http://localhost:4210/chunk-ABCD1234.js';
 const AUTRE = 'http://localhost:4210/chunk-EFGH5678.js';
 
 type Base = 'lue' | 'vide' | 'refusée' | 'muette';
-/** L'horloge d'un essai, avancée à la main. */
-type Horloge = typeof mock.timers;
 
 /** Une base qui répond comme dit ; « muette » ne répond jamais. */
 function fausseBase(reponse: Base): { open: (nom: string) => unknown } {
@@ -90,7 +88,7 @@ function faussePage({
             };
             g['indexedDB'] = fausseBase(base);
             try {
-                return await lire(donnees);
+                return await lire({ ...donnees, delai: 50 });
             } finally {
                 delete g['document'];
                 delete g['indexedDB'];
@@ -138,25 +136,10 @@ function unScriptRecent(depuisMs = 0): string[] {
     return depuisMs <= 1_000 ? [`${ECRAN} (1.0 s)`] : [];
 }
 
-/**
- * Ce que dit une page bloquée, sa base répondant comme donné. Le délai de la
- * base ne court pas pour de vrai : sur une machine chargée, 50 ms passaient
- * avant la réponse (5-ESSAI-DEMARRAGE-BLOQUE-190-INSTABLE-F5).
- */
-async function bloquee(
-    horloge: Horloge,
-    base: Base,
-    scripts: string[] = []
-): Promise<unknown> {
+/** Ce que dit une page bloquée, sa base répondant comme donné. */
+async function bloquee(base: Base, scripts: string[] = []): Promise<unknown> {
     const { page } = faussePage({ base });
-    const fin = finir(page, () => scripts);
-    // La base répond aussitôt ; muette, elle laisse passer son délai.
-    horloge.tick(1);
-    horloge.tick(2_000);
-    // Pas encore finie : au délai de la page, l'essai tombe au lieu d'attendre sans fin.
-    await new Promise((suite) => setImmediate(suite));
-    horloge.tick(5_000);
-    const { annotations, lignes } = await fin;
+    const { annotations, lignes } = await finir(page, () => scripts);
     const [annotation] = annotations as { type: string; description: string }[];
     assert.equal(annotations.length, 1);
     assert.equal(annotation.type, 'demarrage-bloque');
@@ -187,30 +170,24 @@ test('seuls les scripts de l’app restés sans réponse se disent, avec leur â
     );
 });
 
-test('le code de l’écran ne répond pas : le fichier se dit, la base a répondu', async (t) => {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
+test('le code de l’écran ne répond pas : le fichier se dit, la base a répondu', async () => {
     assert.equal(
-        await bloquee(t.mock.timers, 'lue', [`${ECRAN} (28.4 s)`]),
+        await bloquee('lue', [`${ECRAN} (28.4 s)`]),
         `« Tes réglages » tourne encore ; scripts sans réponse : ${ECRAN} (28.4 s) ; base des réglages lue`
     );
 });
 
-test('aucun script attendu : la base muette, refusée ou vide se dit', async (t) => {
-    const horloge = t.mock.timers;
-    horloge.enable({ apis: ['setTimeout'] });
+test('aucun script attendu : la base muette, refusée ou vide se dit', async () => {
     const debut = '« Tes réglages » tourne encore ; aucun script attendu ; ';
     assert.equal(
-        await bloquee(horloge, 'muette'),
-        `${debut}base des réglages sans réponse après 2 s`
+        await bloquee('muette'),
+        `${debut}base des réglages sans réponse après 0.05 s`
     );
     assert.equal(
-        await bloquee(horloge, 'refusée'),
+        await bloquee('refusée'),
         `${debut}base des réglages refusée (UnknownError)`
     );
-    assert.equal(
-        await bloquee(horloge, 'vide'),
-        `${debut}base des réglages vide`
-    );
+    assert.equal(await bloquee('vide'), `${debut}base des réglages vide`);
 });
 
 test('une page qui ne répond plus à rien : l’essai finit, et le dit', async (t) => {

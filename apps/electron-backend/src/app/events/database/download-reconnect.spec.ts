@@ -523,22 +523,10 @@ describe('transferWithReconnects', () => {
                 .fn()
                 .mockRejectedValueOnce(interrupted(200_000))
                 .mockResolvedValue(whole);
-        /**
-         * What the row is told, in order, and the address it has by now;
-         * without one, it cannot be read.
-         */
-        const rowOf = (address?: () => string) => {
+        /** What the row is told, in order. */
+        const rowOf = () => {
             const told: unknown[] = [];
             const rowDb = {
-                select:
-                    address &&
-                    (() => ({
-                        from: () => ({
-                            where: () => ({
-                                limit: async () => [{ url: address() }],
-                            }),
-                        }),
-                    })),
                 update: () => ({
                     set: (row: { errorMessage: unknown; status: unknown }) => {
                         told.push([row.status, row.errorMessage]);
@@ -625,51 +613,6 @@ describe('transferWithReconnects', () => {
                 expect(outcome).toBe(whole);
                 expect(told.slice(2)).toEqual([['downloading', null]]);
                 expect(task.waitsForPlace).toBe(false);
-            } finally {
-                jest.useRealTimers();
-            }
-        });
-
-        // DEFAUT-TELECHARGEMENT-EN-FILE-ANCIENNE-ADRESSE
-        it('he changes his account meanwhile: waits for his film there, then asks the new address, its bytes to compare', async () => {
-            jest.useFakeTimers();
-            try {
-                let address = film();
-                const { rowDb } = rowOf(() => address);
-                const task = createTask({
-                    resumeValidator: '"v1"',
-                    url: film(),
-                });
-                const asked: unknown[] = [];
-                const transfer = jest.fn(async () => {
-                    asked.push([task.url, task.resumeValidator]);
-                    if (asked.length === 1) throw interrupted(200_000);
-                    return whole;
-                });
-                mockedRequest.mockResolvedValue(allows('1'));
-                noteReading('pc', [film(8)]);
-                let outcome: unknown;
-                void transferWithReconnects(rowDb, task, reservation, {
-                    transfer,
-                }).then((progress) => (outcome = progress));
-                await jest.advanceTimersByTimeAsync(5_000);
-
-                address = 'http://new.example/movie/u/q/7.mkv';
-                noteReading('pc', ['http://new.example/movie/u/q/8.mkv']);
-                await jest.advanceTimersByTimeAsync(30_000);
-                expect(mockedRequest.mock.calls.map(([url]) => url)).toEqual([
-                    'http://panel.example/player_api.php?username=u&password=p',
-                    'http://new.example/player_api.php?username=u&password=q',
-                ]);
-                expect(transfer).toHaveBeenCalledTimes(1);
-
-                noteReading('pc', []);
-                await jest.advanceTimersByTimeAsync(30_000);
-                expect(outcome).toBe(whole);
-                expect(asked).toEqual([
-                    [film(), '"v1"'],
-                    [address, null],
-                ]);
             } finally {
                 jest.useRealTimers();
             }

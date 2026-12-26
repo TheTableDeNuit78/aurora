@@ -3,7 +3,6 @@ import {
     DestroyRef,
     effect,
     inject,
-    Injector,
     signal,
     untracked,
 } from '@angular/core';
@@ -16,7 +15,6 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
     type LiveLineRow,
-    XtreamFullEpgService,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
 import {
@@ -33,8 +31,8 @@ import {
 import {
     epgProgramProgressPercent,
     hasEpgProgramEnded,
-    isEpgProgramLongOver,
     pickAiringOrUpcomingEpgItem,
+    pickEpgPreviewItem,
     toSharedEpgProgram,
 } from '../portal-channels-list/epg-preview-program';
 import { EpgRefillLimiter } from '../portal-channels-list/epg-refill-limiter.service';
@@ -65,13 +63,6 @@ export interface LiveTileEpg {
      * (5-DIRECT-TUILES-PROGRAMME-300-MS-F6).
      */
     readonly onPassing: (items: readonly Record<string, unknown>[]) => void;
-    /**
-     * The tile about to be opened (the grid's `tileAboutToOpen`): what this PC
-     * has of its programmes is read before its click, the provider never
-     * asked, as the list does for its rows: the guide is there in the player's
-     * first image (5-DIRECT-OUVRIR-UNE-CHAINE-DES-TUILES-F4).
-     */
-    readonly onAboutToOpen: (item: Record<string, unknown>) => void;
 }
 
 /** The tiles the queue can ask for: a provider stream id, a positive integer. */
@@ -116,7 +107,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
     const preferences = inject(EpgPreferencesService);
     const runtime = inject(RuntimeCapabilitiesService);
     const destroyRef = inject(DestroyRef);
-    const injector = inject(Injector);
     const logger = createLogger('XtreamLiveTileEpg');
 
     const enabled = computed(
@@ -166,19 +156,23 @@ export function injectLiveTileEpg(): LiveTileEpg {
     };
     const apply = (streamId: number, item: EpgItem): void =>
         set(new Map([[String(streamId), entryOf(streamId, item)]]));
+    const has = (streamId: number) => untracked(shown).has(String(streamId));
     /** Nothing on its tile yet, or a programme that is over. */
     const lacks = (streamId: number): boolean => {
         const held = untracked(shown).get(String(streamId));
         return !held || hasEpgProgramEnded(held.program, clockMs());
     };
-    // The list's `pickProgram`: never a programme that is over (#767).
-    const pick = (items: EpgItem[]): EpgItem | null =>
-        pickAiringOrUpcomingEpgItem(items, clockMs());
+    // The earliest-item fallback only for a tile that shows nothing yet (the
+    // list's `pickProgramFor`, #767).
+    const pickFor = (streamId: number, items: EpgItem[]): EpgItem | null =>
+        has(streamId)
+            ? pickAiringOrUpcomingEpgItem(items, clockMs())
+            : pickEpgPreviewItem(items, clockMs());
     /** All of them in one render, and none over a programme still on. */
     const show = (programs: ReadonlyMap<number, EpgItem[]>): boolean => {
         const changes = new Map<string, GridTileProgram>();
         for (const [streamId, items] of programs) {
-            const item = lacks(streamId) ? pick(items) : null;
+            const item = lacks(streamId) ? pickFor(streamId, items) : null;
             if (item) changes.set(String(streamId), entryOf(streamId, item));
         }
         set(changes);
@@ -249,30 +243,20 @@ export function injectLiveTileEpg(): LiveTileEpg {
         items: EpgItem[];
     }): void => {
         if (!isOn()) return;
-        const program = pick(items);
+        const program = pickFor(streamId, items);
         if (program) apply(streamId, program);
-    };
-
-    /** On screen or not (the list's method of the same name). */
-    const dropProgramsLongOver = (now: number): void => {
-        const over = new Map<string, null>();
-        for (const [key, { program }] of untracked(shown)) {
-            if (isEpgProgramLongOver(program, now)) over.set(key, null);
-        }
-        set(over);
     };
 
     // The minute tick (#767): an airing programme only moves its bar; a
     // finished one is replaced from what was heard last, however old, and
-    // refetched once. When nothing has come after it, its tile is emptied.
+    // refetched once.
     const collect = (): EpgRefreshContribution | null => {
-        const now = clockMs();
-        dropProgramsLongOver(now);
         const account = playlist();
         if (!isOn() || !account || visible.length === 0) return null;
+        const now = clockMs();
         const wallClockNow = Date.now();
         const stale: TileChannel[] = [];
-        const changes = new Map<string, GridTileProgram>();
+        const changes = new Map<string, GridTileProgram | null>();
         const current = untracked(shown);
         for (const channel of visible) {
             const key = String(channel.xtream_id);
@@ -364,19 +348,6 @@ export function injectLiveTileEpg(): LiveTileEpg {
         onPassing(items) {
             onScreen = tileChannels(items, lenderOf);
             thisPcGuide.follow();
-        },
-        onAboutToOpen(item) {
-            const account = playlist();
-            const [channel] = tileChannels([item], lenderOf);
-            if (!isOn() || !account || !channel) return;
-            const { streamId, epgChannelId } = epgQueueEntryFor(
-                channel,
-                account.id,
-                channel.lender
-            );
-            void injector
-                .get(XtreamFullEpgService)
-                .readAhead(account.id, streamId, epgChannelId);
         },
     };
 }

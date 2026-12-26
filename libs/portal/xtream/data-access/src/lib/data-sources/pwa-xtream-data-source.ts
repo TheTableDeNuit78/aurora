@@ -156,8 +156,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     private readonly catalogStore = inject(PWA_CATALOG_STORE);
     /** @internal Also the provider's kept lists'. */
     readonly catalogReloadGate = inject(PWA_CATALOG_RELOAD_GATE);
-    /** @internal Also the catalogs followed (`pwa-catalog-follow`). */
-    readonly openCatalogs = inject(XTREAM_OPEN_CATALOGS);
+    private readonly openCatalogs = inject(XTREAM_OPEN_CATALOGS);
     /** `<playlist>-<type>`: this session's first read, shared by its lists. */
     private readonly catalogOpens = new Map<string, Promise<boolean>>();
     /** `<playlist>-<type>`: the one `GET` of a type in flight. */
@@ -1540,17 +1539,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             return now.prepareProviderLists(this, store, playlistId, types);
         });
         // « None kept », found before they came, is no longer true.
-        this.forgetMissingLists(playlistId, types);
-        return prepared ?? null;
-    }
-
-    forgetMissingLists(
-        playlistId: string,
-        types: readonly AuroraCatalogType[] = XTREAM_CONTENT_TYPES
-    ): void {
         for (const type of types)
             if (!this.contentCache.has(`${playlistId}-${type}-content`))
                 this.catalogOpens.delete(`${playlistId}-${type}`);
+        return prepared ?? null;
     }
 
     /** Their code loads with the first list, never at startup; never throws. */

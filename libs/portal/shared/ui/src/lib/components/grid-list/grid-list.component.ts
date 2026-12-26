@@ -15,9 +15,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TranslatePipe } from '@ngx-translate/core';
 import { inGridTitleIds } from './grid-title-ids';
-import { AuroraIconDirective } from '@iptvnator/ui/icons';
+import { auroraIconHtml } from '@iptvnator/ui/icons';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import {
     channelNameWithoutFrames,
@@ -60,7 +61,6 @@ import type { GridChannelVersionOf } from './grid-channel-tiles';
 import type { GridListItem } from './grid-list-item';
 import { watchGridVisibleItems } from './grid-visible-items';
 import { createGridRows } from './grid-near-rows.controller';
-import { onTileAboutToOpen } from './grid-tile-about-to-open';
 import { PosterDrawnDirective } from './poster-drawn.directive';
 
 export type { GridListItem } from './grid-list-item';
@@ -118,7 +118,6 @@ function normalizeArtworkUrl(value: string | undefined): string | undefined {
         './grid-list-channels-phone.scss',
     ],
     imports: [
-        AuroraIconDirective,
         NgTemplateOutlet,
         TranslatePipe,
         PlaylistErrorViewComponent,
@@ -163,6 +162,25 @@ export class GridListComponent {
     private readonly settingsStore = inject(SettingsStore);
     private readonly tmdbPosters = inject(TmdbCardPostersService);
     private readonly coverTitles = inject(CoverTitlesService);
+    private readonly sanitizer = inject(DomSanitizer);
+
+    /*
+     * The registry's drawings for the cards' plain `.mat-icon` spans (R1: no
+     * MatIcon per card), read once: they drew the Material Icons font's
+     * ligature until C99 A took the font out.
+     */
+    protected readonly starIcon = this.icon('star');
+    protected readonly starBorderIcon = this.icon('star_border');
+    protected readonly bookmarkIcon = this.icon('bookmark');
+    protected readonly bookmarkBorderIcon = this.icon('bookmark_border');
+    protected readonly chevronIcon = this.icon('chevron_right');
+    protected readonly placeholderIcon = computed(() =>
+        this.icon(this.getPlaceholderIcon())
+    );
+
+    private icon(materialName: string): SafeHtml | null {
+        return auroraIconHtml(this.sanitizer, materialName);
+    }
 
     /** What an empty list shows instead of IPTVnator's own message. */
     readonly emptyTemplate = input<TemplateRef<unknown> | null>(null);
@@ -191,13 +209,6 @@ export class GridListComponent {
     readonly tilesPassing = input<
         ((visible: readonly GridListItem[]) => void) | null
     >(null);
-    /**
-     * Told of the channel about to be opened, for what is read before its
-     * click ({@link onTileAboutToOpen}). A function, as `tilesPassing`.
-     */
-    readonly tileAboutToOpen = input<((item: GridListItem) => void) | null>(
-        null
-    );
     // Before its output: on destroy it still reports an empty slice.
     protected readonly visibleItems = watchGridVisibleItems(
         this.items,
@@ -225,8 +236,7 @@ export class GridListComponent {
     /**
      * C145 d2: a film or series card the pointer or the keyboard frame rests
      * on for 0.15 s (`urgent` once its main button is down): its sheet can be
-     * fetched before the click. Never for channels, which have no sheet
-     * ({@link tileAboutToOpen}).
+     * fetched before the click. Never for channels.
      */
     readonly itemPrefetch = output<{ item: GridListItem; urgent: boolean }>();
     readonly retryLoadMore = output<void>();
@@ -493,7 +503,6 @@ export class GridListComponent {
         keepPictures(() => this.type() || 'cards');
         // The phone's channels, come back to beside the mini.
         keepScrollThroughDetour(this.host);
-        onTileAboutToOpen(this.host, this.gridWindow, this.tileAboutToOpen);
     }
 
     restoreScrollPosition(top: number): void {

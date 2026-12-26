@@ -3,8 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { NEVER, of } from 'rxjs';
 import { buildGuideDayAxis, EpgGuideDayAxis } from './epg-guide-layout.util';
 import { EpgGuideRowComponent } from './epg-guide-row.component';
@@ -35,7 +33,6 @@ describe('EpgGuideRowComponent', () => {
     let axis: EpgGuideDayAxis;
     /** Fixed "now" in the middle of the rendered day, so no case is clock-dependent. */
     let nowMs: number;
-    const ahead = jest.fn();
 
     function program(
         title: string,
@@ -71,7 +68,7 @@ describe('EpgGuideRowComponent', () => {
         fixture.componentRef.setInput(
             'catchUp',
             overrides.catchUpAvailable
-                ? { canWatch: () => true, watch: jest.fn(), ahead }
+                ? { canWatch: () => true, watch: jest.fn() }
                 : undefined
         );
         fixture.componentRef.setInput(
@@ -132,8 +129,6 @@ describe('EpgGuideRowComponent', () => {
         const channel = fixture.nativeElement.querySelector(
             '.epg-guide-row__channel'
         ) as HTMLElement;
-        // What Direct reads as the button goes down (`askListAhead`).
-        expect(channel.dataset['liveChannel']).toBe(CHANNEL.id);
         const click = (detail: number) =>
             channel.dispatchEvent(
                 new MouseEvent('click', { detail, bubbles: true })
@@ -161,9 +156,6 @@ describe('EpgGuideRowComponent', () => {
             By.css('.epg-guide-row__block')
         );
         expect(card.nativeElement.classList).toContain('is-now');
-        // It starts the channel, as its cell does: `askListAhead` hears it too
-        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5).
-        expect(card.nativeElement.dataset['liveChannel']).toBe(CHANNEL.id);
         card.nativeElement.click();
 
         expect(activated).toHaveBeenCalled();
@@ -177,22 +169,18 @@ describe('EpgGuideRowComponent', () => {
         component.channelActivated.subscribe(activated);
         component.detailsRequested.subscribe(details);
 
-        const card: HTMLElement = fixture.debugElement.query(
-            By.css('.epg-guide-row__block')
-        ).nativeElement;
-        card.click();
+        fixture.debugElement
+            .query(By.css('.epg-guide-row__block'))
+            .nativeElement.click();
 
         expect(details).toHaveBeenCalledWith(
             expect.objectContaining({ kind: 'block' })
         );
         expect(activated).not.toHaveBeenCalled();
-        // No channel starts: none is told as the button goes down.
-        expect(card.closest('[data-live-channel]')).toBeNull();
     });
 
-    it('reports a catch-up click as watch only, not as details, told before as the button goes down', () => {
-        const earlier = program('earlier', -180, -120);
-        render([earlier], { catchUpAvailable: true });
+    it('reports a catch-up click as watch only, not as details', () => {
+        render([program('earlier', -180, -120)], { catchUpAvailable: true });
         const details = jest.fn();
         const watch = jest.fn();
         component.detailsRequested.subscribe(details);
@@ -202,15 +190,6 @@ describe('EpgGuideRowComponent', () => {
             By.css('.epg-guide-row__watch')
         );
         expect(button).toBeTruthy();
-        // 5-EMISSION-PASSEE-DEMARRE-F5: the button alone, not its card.
-        const press = new MouseEvent('pointerdown', { bubbles: true });
-        ahead.mockClear();
-        button.nativeElement
-            .closest('.epg-guide-row__block')
-            .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-        button.nativeElement.dispatchEvent(press);
-        expect(ahead.mock.calls).toEqual([[press, CHANNEL, earlier]]);
-        expect(watch).not.toHaveBeenCalled();
         button.nativeElement.click();
 
         expect(watch).toHaveBeenCalledWith(
@@ -471,153 +450,6 @@ describe('EpgGuideRowComponent', () => {
             expect(cut()).toEqual([]);
         });
 
-        // guide-tv.html:289, « ‹ 20:00 – 20:45 »: only the programme begun
-        // before the visible lane, and only its class changes as it scrolls.
-        it('marks the programme begun before the visible lane', () => {
-            const cut = () =>
-                Array.from(
-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
-                        '.epg-guide-row__block.is-cut-left'
-                    )
-                ).map((element) => element.getAttribute('aria-label'));
-            const visibleStart = signal(0);
-            const visibleEnd = signal(0);
-            fixture.componentRef.setInput('visibleStart', visibleStart);
-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
-            render([
-                program('earlier', -120, -60),
-                program('on now', -20, 40),
-                program('later', 40, 100),
-            ]);
-            const [, onNow, later] = component.blocks();
-            visibleStart.set(onNow.leftPx + 30);
-            fixture.detectChanges();
-            expect(cut()).toEqual([]);
-
-            visibleEnd.set(onNow.leftPx + 1000);
-            fixture.detectChanges();
-            expect(cut()).toEqual(['on now']);
-            const before = component.leftCut();
-            visibleStart.set(onNow.leftPx + 35);
-            expect(component.leftCut()).toBe(before);
-
-            visibleStart.set(later.leftPx);
-            fixture.detectChanges();
-            expect(cut()).toEqual([]);
-        });
-
-        // The lock of the cost sideways (5-GUIDE-MOLETTE-PAS-MESUREE-F4): read
-        // in the template, an edge crossed had the whole row checked again.
-        it('marks both edges without checking its row again', () => {
-            const visibleStart = signal(0);
-            const visibleEnd = signal(0);
-            fixture.componentRef.setInput('visibleStart', visibleStart);
-            fixture.componentRef.setInput('visibleEnd', visibleEnd);
-            render([program('on now', -20, 40), program('later', 40, 100)]);
-            const marks = () =>
-                Array.from(
-                    (fixture.nativeElement as HTMLElement).querySelectorAll(
-                        '.epg-guide-row__block'
-                    )
-                ).map(({ classList }) =>
-                    ['is-cut-left', 'is-cut-right'].filter((mark) =>
-                        classList.contains(mark)
-                    )
-                );
-            const [onNow, later] = component.blocks();
-            visibleEnd.set(later.leftPx + 30);
-            fixture.detectChanges();
-            expect(marks()).toEqual([[], ['is-cut-right']]);
-
-            const checked = jest.spyOn(component, 'blockTabIndex');
-            visibleStart.set(onNow.leftPx + 30);
-            visibleEnd.set(later.leftPx + later.widthPx);
-            fixture.detectChanges();
-            expect(marks()).toEqual([['is-cut-left'], []]);
-            expect(checked).not.toHaveBeenCalled();
-        });
-
-        // 5-GUIDE-MOLETTE-PAS-MESUREE-F4: where the lane rests, not where a
-        // slide has it now: the browser holds them on the way.
-        it('holds the words of that programme beside the column, where the lane rests', () => {
-            const held = (edge = '--epg-guide-held') =>
-                Array.from(
-                    (
-                        fixture.nativeElement as HTMLElement
-                    ).querySelectorAll<HTMLElement>('.epg-guide-row__block')
-                ).map((element) => element.style.getPropertyValue(edge));
-            const restStart = signal(0);
-            fixture.componentRef.setInput('restStart', restStart);
-            fixture.componentRef.setInput('visibleStart', signal(0));
-            render([program('on now', -20, 40), program('later', 40, 100)]);
-            expect(held()).toEqual(['', '']);
-
-            const [onNow, later] = component.blocks();
-            restStart.set(onNow.leftPx + 30);
-            fixture.detectChanges();
-            expect(held()).toEqual(['42px', '']);
-
-            // A fraction of a pixel away, the row is not drawn again.
-            const before = component.held();
-            restStart.set(onNow.leftPx + 30.4);
-            expect(component.held()).toBe(before);
-            restStart.set(onNow.leftPx + 30);
-
-            // Compact rows centre them: from the middle of 236px.
-            fixture.componentRef.setInput('density', 'compact');
-            fixture.detectChanges();
-            expect(held()).toEqual(['-76px', '']);
-
-            // 5-GUIDE-COMPACTES-TITRE-HORS-DE-VUE-F8: once the lane is
-            // measured, before its end too. The next one, 30px of it in view,
-            // goes back to its first letter at most (9px in).
-            const ends = () => held('--epg-guide-held-end');
-            expect(ends()).toEqual(['', '']);
-            const restEnd = signal(later.leftPx + 30);
-            fixture.componentRef.setInput('restEnd', restEnd);
-            fixture.detectChanges();
-            expect(held()).toEqual(['-76px', '-109px']);
-            expect(ends()).toEqual(['140px', '-100px']);
-            restEnd.set(later.leftPx + 60);
-            fixture.detectChanges();
-            expect(ends()).toEqual(['170px', '-70px']);
-            const measured = component.held();
-            restEnd.set(later.leftPx + 60.4);
-            expect(component.held()).toBe(measured);
-        });
-
-        // The lock of the cause (5-GUIDE-MOLETTE-PAS-MESUREE-F4): a box the
-        // browser must hold, or ask « are you held? », for each programme on
-        // each frame of the wheel.
-        it('leaves the words to the browser only while the lane slides', () => {
-            const sheet = readFileSync(
-                resolve(
-                    process.cwd(),
-                    'libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.scss'
-                ),
-                'utf8'
-            )
-                .replace(/\r\n/g, '\n')
-                .replace(/^\s*\/\/.*$/gm, '');
-            const from = (head: string) => {
-                const start = sheet.indexOf(`\n${head} {\n`);
-                expect(start).toBeGreaterThan(-1);
-                return { start, rule: sheet.slice(start).split('\n}\n')[0] };
-            };
-            const atRest = from('.epg-guide-row__words');
-            const sliding = from(
-                ':host-context(.is-sliding) .epg-guide-row__words'
-            );
-            expect(atRest.rule).toContain('position: relative;');
-            expect(atRest.rule).not.toContain('sticky');
-            expect(sliding.rule).toContain('position: sticky;');
-            // At both edges, as the guide itself holds them at rest.
-            expect(sliding.rule).toMatch(/\n {4}left: .+;\n {4}right: 12px;/);
-            // As heavy as the compact rule: the last one wins.
-            expect(sliding.start).toBeGreaterThan(atRest.start);
-            expect(sheet).not.toMatch(/container-type|@container/);
-        });
-
         // 5-GUIDE-ROUVERT-LIGNES-VIDES-F5: every row drew its whole day in
         // the one image that opens the guide. 4 px a minute, now at 2880 px.
         it('draws the programmes near the visible lane, those a scroll reaches, and the one that holds the keyboard', () => {
@@ -743,7 +575,7 @@ describe('EpgGuideRowComponent', () => {
             const card = fixture.nativeElement.querySelector(
                 '.epg-guide-row__block'
             ) as HTMLElement;
-            // One box holds the words, kept beside the channel column
+            // One box holds the words, sticky beside the channel column
             // (#19 of window 5): the title, then the hours.
             expect([...card.children].map((child) => child.className)).toEqual([
                 'epg-guide-row__words',

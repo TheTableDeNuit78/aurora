@@ -769,11 +769,7 @@ const electronApi: ElectronBridgeApi = {
             referer: payload.referer,
             origin: payload.origin,
             ...(payload.convertVideo === true ? { convertVideo: true } : {}),
-            ...(payload.startSeconds
-                ? { startSeconds: payload.startSeconds }
-                : {}),
             ...(payload.rewrapVideo === true ? { rewrapVideo: true } : {}),
-            ...(payload.live === true ? { live: true } : {}),
         }),
     closeAudioRelay: (token: string) =>
         ipcRenderer.invoke('AUDIO_RELAY_CLOSE', token),
@@ -1347,34 +1343,12 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_PLAY_FILE', filePath),
     downloadsOpenFileHere: (filePath: string) =>
         ipcRenderer.invoke('DOWNLOADS_OPEN_FILE_HERE', filePath),
-    downloadsVideoSize: (filePath: string) =>
-        ipcRenderer.invoke('DOWNLOADS_VIDEO_SIZE', filePath),
     downloadsClearCompleted: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_CLEAR_COMPLETED', playlistId),
     onDownloadsUpdate: (callback: () => void) => {
         const handler = () => callback();
         ipcRenderer.on('DOWNLOADS_UPDATE_EVENT', handler);
         return () => ipcRenderer.off('DOWNLOADS_UPDATE_EVENT', handler);
-    },
-    // « Mes fichiers »: the films and series of his disks (pc-library.ts).
-    pcLibraryGet: () => ipcRenderer.invoke('PC_LIBRARY_GET'),
-    pcLibraryRescan: () => ipcRenderer.invoke('PC_LIBRARY_RESCAN'),
-    pcLibraryAddFolder: () => ipcRenderer.invoke('PC_LIBRARY_ADD_FOLDER'),
-    pcLibraryRemoveFolder: (path: string) =>
-        ipcRenderer.invoke('PC_LIBRARY_REMOVE_FOLDER', path),
-    pcLibraryOpen: (id: string) => ipcRenderer.invoke('PC_LIBRARY_OPEN', id),
-    pcLibraryOpenOutside: (id: string) =>
-        ipcRenderer.invoke('PC_LIBRARY_OPEN_OUTSIDE', id),
-    pcLibraryReveal: (id: string) =>
-        ipcRenderer.invoke('PC_LIBRARY_REVEAL', id),
-    pcLibrarySavePlace: (
-        id: string,
-        place: { durationSeconds: number; positionSeconds: number }
-    ) => ipcRenderer.invoke('PC_LIBRARY_SAVE_PLACE', id, place),
-    onPcLibraryChanged: (callback: () => void) => {
-        const handler = () => callback();
-        ipcRenderer.on('PC_LIBRARY_CHANGED', handler);
-        return () => ipcRenderer.off('PC_LIBRARY_CHANGED', handler);
     },
     // No recordings bridge: they left Aurora (C125). Without `recordingsGetList`
     // and `recordingsSchedule`, the renderer's capabilities hide their tab and

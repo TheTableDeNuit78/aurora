@@ -432,15 +432,6 @@ test('keeps Live TV scrolling, row actions and resizing independently accessible
             .poll(() => viewport.evaluate((el) => el.scrollTop))
             .toBeGreaterThan(100);
         expect((await viewport.boundingBox())!.width).toBe(before.width);
-        // Dragged, then let go as it moves, the column never slides.
-        const slides = await handle.evaluateHandle((el) => {
-            const seen: string[] = [];
-            const sidebar = el.parentElement as HTMLElement;
-            sidebar.addEventListener('transitionrun', (event) => {
-                if (event.target === sidebar) seen.push(event.propertyName);
-            });
-            return seen;
-        });
         await page.mouse.move(resize.x + 2, resize.y + 100);
         await page.mouse.down();
         await page.mouse.move(resize.x + 62, resize.y + 100, { steps: 10 });
@@ -448,7 +439,6 @@ test('keeps Live TV scrolling, row actions and resizing independently accessible
         await expect
             .poll(async () => (await viewport.boundingBox())!.width)
             .toBeGreaterThan(before.width + 30);
-        expect(await slides.jsonValue()).toEqual([]);
         await viewport.focus();
         await page.keyboard.press('ArrowLeft');
         await expect(category).toBeFocused();

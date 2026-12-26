@@ -152,8 +152,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly accountInUse = input(false);
     /** C425 B: the host's provider sends nothing for this film or episode. */
     readonly providerSilent = input(false);
-    /** Its host has another version of a channel that sends nothing. */
-    readonly anotherVersion = input<(() => boolean) | null>(null);
 
     readonly hearTime = input<HearPlayerTime | null>(null);
     readonly alternativeSourceRequested = output<string>();
@@ -410,9 +408,9 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackReconnecting.emit();
     }
 
-    /** Hidden on the phone, cut in pause, or silent: no connection left. */
-    handleConnectionLetGo(binding: PlaybackBinding, silent: boolean): void {
-        if (this.ownsBinding(binding)) this.liveReturn.letGo(silent);
+    /** The phone app hid, or a paused channel was cut: no connection left. */
+    handleConnectionLetGo(binding: PlaybackBinding): void {
+        if (this.ownsBinding(binding)) this.liveReturn.letGo();
     }
 
     /** « Arrêter »: the panel, and « Réessayer » with it. */

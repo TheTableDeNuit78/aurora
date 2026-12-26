@@ -1,6 +1,5 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MatMenuTrigger } from '@angular/material/menu';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     DEFAULT_PLAYER_CAPABILITIES,
@@ -216,40 +215,6 @@ describe('the right-click menu of the player', () => {
         expect(commands.setPlaybackSpeed).toHaveBeenCalledWith(1.5);
         expect(panels()).toEqual([]);
         expect(component.anyMenuOpen()).toBe(false);
-    });
-
-    // C83 B: each edge, and the margins, are held by the card's menu
-    // (`catalog-card-menu.component.spec.ts`), on the same code.
-    it('stays at the pointer in the corner of the window, slid up and left just enough', async () => {
-        const [x, y] = [window.innerWidth - 30, window.innerHeight - 20];
-        const native = Element.prototype.getBoundingClientRect;
-        jest.spyOn(
-            Element.prototype,
-            'getBoundingClientRect'
-        ).mockImplementation(function (this: Element) {
-            if (this === fixture.nativeElement) {
-                return new DOMRect(100, 50, 800, 600);
-            }
-            // Where Material puts it there: before and above the pointer.
-            return this.classList.contains('cdk-overlay-pane')
-                ? new DOMRect(x - 230, y - 120, 230, 120)
-                : native.call(this);
-        });
-        const placedAgain = jest.spyOn(
-            MatMenuTrigger.prototype,
-            'updatePosition'
-        );
-        rightClick(picture, { clientX: x, clientY: y });
-        await fixture.whenStable();
-
-        // In the player, which starts at 100, 50.
-        expect(place()).toEqual([
-            `${window.innerWidth - 20 - 100}px`,
-            `${window.innerHeight - 4 - 50}px`,
-        ]);
-        expect(placedAgain).toHaveBeenCalledTimes(1);
-        // Still the same menu, on screen.
-        expect(panels()).toHaveLength(1);
     });
 
     it('keeps the controls on screen while it is open, and closes ⚙', () => {

@@ -7,7 +7,6 @@ import {
 import {
     DashboardTmdbAttempt,
     DashboardTmdbLookupItem,
-    askDashboardTmdb,
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -63,8 +62,6 @@ export class DashboardHeroTmdbService {
         string,
         DashboardHeroTmdbExtras | null
     >();
-    /** Asked before the click, with no answer: the click asks again. */
-    private readonly silentAhead = new Set<string>();
 
     /**
      * What TMDB answered in this session, by `keyFor`: a showcase opened
@@ -83,9 +80,8 @@ export class DashboardHeroTmdbService {
      * Identity of the lookup for an item — the memo key, and the staleness
      * guard callers compare against while a request is in flight. The TMDB
      * language is part of it: the overview and genre names are localized,
-     * so a language change must load them again. So does his own choice on
-     * the title's sheet, as he makes it. Reactive when read inside a computed
-     * or effect (signals underneath).
+     * so a language change must load them again. Reactive when read inside
+     * a computed or effect (settings signal underneath).
      */
     keyFor(item: DashboardHeroTmdbItem): string {
         return `${this.enrichment.language()}//${dashboardTmdbLookupKey(item)}`;
@@ -113,39 +109,21 @@ export class DashboardHeroTmdbService {
         return pending;
     }
 
-    /**
-     * The same, asked before a showcase is opened. « Nothing » is also what
-     * comes back with the line down: it is not kept as TMDB's answer, and is
-     * asked once only.
-     */
-    async getExtrasAhead(
-        item: DashboardHeroTmdbItem
-    ): Promise<DashboardHeroTmdbExtras | null> {
-        const key = this.keyFor(item);
-        if (this.memo.has(key) || !this.enrichment.isEnabled()) {
-            return this.getExtras(item);
-        }
-        if (this.silentAhead.has(key)) {
-            return null;
-        }
-        const extras = await this.getExtras(item);
-        if (!extras) {
-            this.silentAhead.add(key);
-            this.memo.delete(key);
-            this.answered.delete(key);
-        }
-        return extras;
-    }
-
     private async loadExtras(
         attempts: readonly DashboardTmdbAttempt[]
     ): Promise<DashboardHeroTmdbExtras | null> {
         try {
             for (const attempt of attempts) {
-                const details = await askDashboardTmdb(
-                    this.enrichment,
-                    attempt
-                );
+                const query = {
+                    title: attempt.title,
+                    originalTitle: attempt.originalTitle,
+                    tmdbId: attempt.tmdbId,
+                    year: attempt.year,
+                };
+                const details =
+                    attempt.mediaType === 'tv'
+                        ? await this.enrichment.enrichTv(query)
+                        : await this.enrichment.enrichMovie(query);
                 if (details) {
                     return toHeroExtras(details);
                 }

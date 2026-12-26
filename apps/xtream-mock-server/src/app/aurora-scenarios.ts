@@ -1,7 +1,6 @@
 // The fixture accounts Aurora added for its own screens (17-18 Nov 2026),
 // kept apart from IPTVnator's table in scenarios.ts, which spreads them last.
 import type { ScenarioConfig } from './scenarios.js';
-import { SILENT_SCENARIOS } from './silent-channels.js';
 
 /**
  * Optional local stream fixture. `slow-series` throttles series episodes
@@ -254,9 +253,9 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
     'longue:longue': {
         name: 'long-channel-list',
         description:
-            'Two channel categories of 60, each channel looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR), the other category chosen (DEFAUT-LISTE-AUTRE-CATEGORIE-AU-MILIEU)',
+            'One channel category of 60, each looping a real MPEG-TS clip — a channel far down the list, Direct left then opened again (DEFAUT-LISTE-CHAINES-PERDUE-AU-RETOUR)',
         seed: 6060,
-        categoryCount: { live: 2, vod: 1, series: 1 },
+        categoryCount: { live: 1, vod: 1, series: 1 },
         itemsPerCategory: 60,
         seasonsPerSeries: 1,
         episodesPerSeason: 1,
@@ -308,7 +307,6 @@ export const AURORA_SCENARIOS: Record<string, ScenarioConfig> = {
         downloadStreamFixture: 'looping-live',
         liveTwinFixture: 'dead-twins',
     },
-    ...SILENT_SCENARIOS,
     'guide-fr:guide-fr': {
         name: 'channel-french-guide',
         description:
