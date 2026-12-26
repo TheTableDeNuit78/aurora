@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/page-cachee.cjs b/tools/aurora-speed/page-cachee.cjs
+index 51d09a882..6fa760e7d 100644
+--- a/tools/aurora-speed/page-cachee.cjs
++++ b/tools/aurora-speed/page-cachee.cjs
+@@ -21,7 +21,7 @@ function cachees({ origine, etats }) {
+         if (etat === 'visible') {
+             vue = true;
+             if (der && der.a === null) der.a = origine + a;
+-        } else if (vue && !(der && der.a === null)) {
++        } else if (vue) {
+             out.push({ de: origine + a, a: null });
+         }
+     }

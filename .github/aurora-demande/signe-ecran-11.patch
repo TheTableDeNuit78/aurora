@@ -1,0 +1,12 @@
+diff --git a/tools/aurora-speed/page-cachee.cjs b/tools/aurora-speed/page-cachee.cjs
+index 51d09a882..21c12b003 100644
+--- a/tools/aurora-speed/page-cachee.cjs
++++ b/tools/aurora-speed/page-cachee.cjs
+@@ -78,7 +78,6 @@ async function lire(nav, sortie) {
+         dit = `illisible : ${String(e.message ?? e).split('\n')[0]}`;
+     } finally {
+         // Left running, it would keep the probe open 3 s more at every pass.
+-        clearTimeout(limite);
+     }
+     try {
+         fs.writeFileSync(sortie, `${dit}\n`);

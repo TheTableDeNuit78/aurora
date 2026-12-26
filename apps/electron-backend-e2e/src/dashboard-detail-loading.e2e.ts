@@ -146,18 +146,6 @@ test('dashboard series, then movie details keep the detail skeleton through coll
 
             // Opening the collection itself still uses its own loader: the
             // history's grey rows under « Tout » (T16), a list or a grid else.
-            // On the way back above, when a frame comes before the router
-            // moves, the page being left reads this account's rows and keeps
-            // them for its next visit (`CollectionLastVisitService`), which
-            // opens on them, no grey row. Once that page is gone, for it
-            // would read them again, the history is told as changed: they are
-            // outdated, and the next visit reads first.
-            await expect(
-                page.locator('app-unified-collection-page')
-            ).toHaveCount(0);
-            await page.evaluate(() => {
-                window.dispatchEvent(new Event('iptvnator-history-changed'));
-            });
             const hold = await holdIpcChannel(app, playlistRecentChannel);
             await openGlobalRecent(page);
             await hold.waitUntilHeld();

@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/page-cachee.cjs b/tools/aurora-speed/page-cachee.cjs
+index 51d09a882..65dd6e7d8 100644
+--- a/tools/aurora-speed/page-cachee.cjs
++++ b/tools/aurora-speed/page-cachee.cjs
+@@ -30,7 +30,7 @@ function cachees({ origine, etats }) {
+ 
+ /** A page that was never visible is not one seen from end to end: the screens were off before the exe opened. */
+ function dire(page) {
+-    if (!page.etats.some((e) => e.etat === 'visible')) return 'jamais vue';
++    
+     const temps = cachees(page);
+     return temps.length
+         ? temps

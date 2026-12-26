@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/page-cachee.cjs b/tools/aurora-speed/page-cachee.cjs
+index 51d09a882..cb240a0c1 100644
+--- a/tools/aurora-speed/page-cachee.cjs
++++ b/tools/aurora-speed/page-cachee.cjs
+@@ -97,7 +97,7 @@ function brancher(chromium, sortie) {
+             const cdp = await ouvrir.apply(nav, rien);
+             const envoyer = cdp.send;
+             cdp.send = async function (methode, ...reste) {
+-                if (methode === 'Browser.close') await lire(nav, sortie);
++                if (methode === 'Browser.close') void lire(nav, sortie);
+                 return envoyer.call(cdp, methode, ...reste);
+             };
+             return cdp;

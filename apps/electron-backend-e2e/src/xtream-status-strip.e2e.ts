@@ -186,20 +186,11 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
             }
             const header = pane.locator('.category-content-header').first();
             if (await header.isVisible()) {
-                // The page comes in from 6 px lower, in 220 ms: the gap once
-                // it is there.
-                await expect
-                    .poll(
-                        async () => {
-                            const bannerBox = (await strip.boundingBox())!;
-                            const headerBox = (await header.boundingBox())!;
-                            return Math.abs(
-                                headerBox.y - bannerBox.y - bannerBox.height
-                            );
-                        },
-                        { message: `${section}: the header right under it` }
-                    )
-                    .toBeLessThanOrEqual(1);
+                const bannerBox = (await strip.boundingBox())!;
+                const headerBox = (await header.boundingBox())!;
+                expect(
+                    Math.abs(headerBox.y - bannerBox.y - bannerBox.height)
+                ).toBeLessThanOrEqual(1);
             }
             // Exercise a real route-owned vertical scroller and prove the
             // status stays in place while its content moves.

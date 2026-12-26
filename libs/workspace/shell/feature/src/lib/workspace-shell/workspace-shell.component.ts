@@ -47,7 +47,6 @@ import {
     warmPlayerChunk,
     warmPlayerPicture,
     warmPlayerSound,
-    warmPosterPaint,
 } from './warm-player-chunk';
 import { warmSheetSymbols } from './warm-symbol-font';
 import { WorkspaceShellRouteStateService } from './services/workspace-shell-route-state.service';
@@ -243,11 +242,6 @@ export class WorkspaceShellComponent {
         warmSheetSymbols(router, inject(DOCUMENT));
         warmPlayerSound(router, inject(DOCUMENT));
         warmPlayerPicture(
-            router,
-            inject(DOCUMENT),
-            inject(STARTUP_INTRO_FINISHED, { optional: true })
-        );
-        warmPosterPaint(
             router,
             inject(DOCUMENT),
             inject(STARTUP_INTRO_FINISHED, { optional: true })
