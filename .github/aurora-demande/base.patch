@@ -1,245 +1,291 @@
 diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-index c2781f271..a5b1c9d7e 100644
+index 0eda445b8..c2781f271 100644
 --- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
 +++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
-@@ -28,9 +28,10 @@ import {
- //
- // Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas faire
- // disparaitre la 4eme categorie ». The recommendations rail is seeded by the
--// history, and « Vider » hides its titles from the Home page only (C137 b,
--// Hugo, 25 Nov 2026 at 15:52): they stay in the History, and stay seeds,
--// across a relaunch too.
-+// titles « Reprendre » shows, which « Vider » takes off the Home page; the
-+// titles it takes out stay seeds, across a relaunch too. And they stay in the
-+// History (C137 b, Hugo, 25 Nov 2026 at 15:52: « Vider » hides from the Home
-+// page only).
- //
- // TMDB is the fixture server's fictional one (`/tmdb/3`, the marketing
- // catalog's own titles and years), with each movie's recommendations added
-@@ -217,8 +218,8 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
-         await expect(resumeRail).toHaveCount(0, { timeout: 20_000 });
-         await page.getByTestId('dashboard-cleared-toast-close').click();
-         await expect(toast).toHaveCount(0);
--        // Had the emptied row taken seeds away, the rail would load again:
--        // time for it to settle before judging it.
-+        // The emptied row starts a new load of the rail: let it settle
-+        // before judging the rail.
-         await page.waitForTimeout(3_000);
-         await expect(recommended).toHaveCount(1);
-         await expect(recommendedCards).toHaveCount(shownBefore);
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
-index d2471e89b..a456609e2 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts
-@@ -4294,9 +4294,6 @@ describe('DashboardDataService', () => {
-             let history: ReturnType<typeof row>[];
-             const titles = () =>
-                 service.globalRecentItems().map((item) => item.title);
--            /** What seeds « Parce que tu as regardé… ». */
--            const watched = () =>
--                service.watchedVodItems().map((item) => item.title);
+@@ -1,8 +1,4 @@
+-import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
+-import { randomUUID } from 'node:crypto';
+-import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+-import { tmpdir } from 'node:os';
+-import { join } from 'node:path';
++import type { APIRequestContext, Page } from '@playwright/test';
+ import {
+     addXtreamPortal,
+     clickCategoryByNameExact,
+@@ -10,7 +6,7 @@ import {
+     expect,
+     goToDashboard,
+     launchElectronApp,
+-    type LaunchedElectronApp,
++    openGlobalRecent,
+     openSettings,
+     openSettingsSection,
+     resetMockServers,
+@@ -58,86 +54,6 @@ async function fetchCatalogMovies(
+     return (await response.json()) as CatalogMovie[];
+ }
  
-             beforeEach(async () => {
-                 history = [...rows];
-@@ -4324,7 +4321,6 @@ describe('DashboardDataService', () => {
- 
-                 expect(titles()).toEqual(['Recent 93', 'Channel One']);
-                 expect(service.globalRecentVodItems()).toEqual([]);
--                expect(watched()).toEqual(['Recent 91', 'Recent 92']);
-                 expect(
-                     xtreamDataSourceMock.removeRecentItem
-                 ).not.toHaveBeenCalled();
-@@ -4412,8 +4408,6 @@ describe('DashboardDataService', () => {
-                     await restart();
- 
-                     expect(titles()).toEqual(['Recent 93', 'Channel One']);
--                    // Hidden here or by the phone, they stay watched.
--                    expect(watched()).toEqual(['Recent 91', 'Recent 92']);
-                 });
- 
-                 // The old Aurora's « il revient ici dès que tu le relis ».
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
-index 58e07d02e..6290bb0cc 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts
-@@ -468,22 +468,6 @@ export class DashboardDataService {
-         )
-     );
- 
--    /**
--     * The films and series watched, those « Vider » took off the Home page
--     * included, here or on the phone: the history still has them, and they
--     * go on seeding « Parce que tu as regardé… » (Hugo, 18 Nov 2026 at
--     * 02:23: « les trucs dans reprendre ne doit pas faire disparaitre la
--     * 4eme categorie »).
--     */
--    readonly watchedVodItems = computed<GlobalRecentItem[]>(() =>
--        withoutForeignLanguageTitles(
--            this.allGlobalRecentItems(),
--            this.frenchContentOnly(),
--            (item) => item.title,
--            this.isHeardFrench
--        ).filter((item) => item.type === 'movie' || item.type === 'series')
+-// PROBE (window 3, 26 Dec 2026), never delivered: does localStorage reach the
+-// disk when Aurora closes?
+-const SEEDS_KEY = 'aurora:dashboard-kept-seeds';
+-const MARKS_KEY = 'aurora:dashboard-hidden-from-home';
+-const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-close-rounds.txt');
+-
+-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+-
+-/** The profile's Local Storage files, the oldest first, as latin1 text. */
+-function localStorageFiles(dataDir: string): string[] {
+-    const base = join(dataDir, 'user-data', 'Local Storage', 'leveldb');
+-    try {
+-        return readdirSync(base)
+-            .filter((name) => /\.(log|ldb)$/.test(name))
+-            .sort()
+-            .map((name) => {
+-                try {
+-                    return readFileSync(join(base, name), 'latin1');
+-                } catch {
+-                    return '';
+-                }
+-            });
+-    } catch {
+-        return [];
+-    }
+-}
+-
+-const isOnDisk = (dataDir: string, text: string) =>
+-    localStorageFiles(dataDir).some((file) => file.includes(text));
+-
+-/** Each write of the seeds on the disk, in order: T with titles, E empty. */
+-function seedsOnDisk(dataDir: string): string {
+-    let told = '';
+-    for (const file of localStorageFiles(dataDir)) {
+-        let at = file.indexOf('kept-seeds');
+-        while (at >= 0) {
+-            const value = file
+-                .slice(at, at + 60)
+-                .split('\0')
+-                .join('');
+-            told += value.includes('"title"') ? 'T' : 'E';
+-            at = file.indexOf('kept-seeds', at + 1);
+-        }
+-    }
+-    return told || '-';
+-}
+-
+-/** The close every e2e uses, timed, and how the process ended. */
+-async function timedClose(app: LaunchedElectronApp): Promise<string> {
+-    const child = app.electronApp.process();
+-    const from = Date.now();
+-    await closeElectronApp(app);
+-    return `${Date.now() - from}ms/${child.exitCode}/${child.signalCode}`;
+-}
+-
+-/** The form the GitHub report keeps whole (its « direMessage »). */
+-function probeError(title: string, lines: readonly string[]): Error {
+-    return new Error(
+-        [
+-            `PROBE ${title}`,
+-            '- Expected  -  1',
+-            '+ Received  +  1',
+-            ...lines.map((line) => line.replace(/\s+/g, ' ')),
+-        ].join('\n')
 -    );
+-}
 -
-     readonly globalRecentLiveItems = computed<GlobalRecentItem[]>(() =>
-         this.globalRecentItems().filter((item) => item.type === 'live')
-     );
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-index 2382d886e..60ddb33be 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-@@ -137,7 +137,7 @@ describe('DashboardRecommendationsService', () => {
-                 {
-                     provide: DashboardDataService,
-                     useValue: {
--                        watchedVodItems: () => recentVod,
-+                        globalRecentVodItems: () => recentVod,
-                         globalRecentItems: () => recentAll,
-                         globalFavoriteItems: () => favorites,
-                         playlists: () => playlists,
-@@ -570,31 +570,6 @@ describe('DashboardRecommendationsService', () => {
-             expect(enrichMovie).toHaveBeenCalledWith(
-                 expect.objectContaining({ title: 'The Matrix' })
-             );
+-/** One line per round; the last round waits for the others and tells all. */
+-async function tellRound(line: string, testInfo: TestInfo): Promise<void> {
+-    const rounds = testInfo.project.repeatEach;
+-    if (rounds === 1) return;
+-    appendFileSync(ROUNDS_FILE, `r${testInfo.repeatEachIndex} ${line}\n`);
+-    if (testInfo.repeatEachIndex !== rounds - 1) return;
+-    const read = () =>
+-        readFileSync(ROUNDS_FILE, 'utf8').split('\n').filter(Boolean);
+-    const end = Date.now() + 180_000;
+-    while (read().length < rounds && Date.now() < end) await pause(500);
+-    throw probeError(`CLOSE, ${read().length} of ${rounds} rounds`, read());
+-}
 -
--            // The copy never reached the disk, or « Vider » was the phone's:
--            // the history still has them, and the Home page shows none
--            // (5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3).
--            TestBed.resetTestingModule();
--            localStorage.clear();
--            recentVod = [
--                matrix,
--                { title: 'Inception', type: 'movie', viewed_at: '2026-11-17' },
--            ];
--            const again = createService();
--            await again.load();
--
--            expect(again.seedTitles()).toEqual(['The Matrix']);
--            expect(again.items()).toHaveLength(recTitles.length - 1);
--            expect(again.items().map((item) => item.title)).not.toContain(
--                'Inception'
--            );
--
--            // « Vider » here keeps a copy of what the history still has:
--            // nothing changed for the rail, nothing is looked up again.
--            const lookUps = matchTitles.mock.calls.length;
--            again.keepAsSeeds([matrix]);
--            await again.load();
--            expect(matchTitles).toHaveBeenCalledTimes(lookUps);
-         });
- 
-         it('stay watched: the rail never recommends them', async () => {
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-index cac8741ea..37a1952a7 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-@@ -201,9 +201,7 @@ export class DashboardRecommendationsService {
-      * « Retirer » or « Tout retirer » of « Reprendre » takes titles out of
-      * the history, which seeds this rail, and emptying « Reprendre » made it
-      * go (Hugo, 18 Nov 2026 at 02:23: « les trucs dans reprendre ne doit pas
--     * faire disparaitre la 4eme categorie »). The history itself seeds it
--     * with those only hidden from the Home page (`watchedVodItems`): this
--     * copy is for those it loses. Called before the removal, it
-+     * faire disparaitre la 4eme categorie »). Called before the removal, it
-      * keeps them as seeds, here and across launches: at most `MAX_SEEDS`,
-      * the most recently watched, pushed out by newer history as they would
-      * have been in it. They stay watched too: no card recommends them. A
-@@ -428,14 +426,11 @@ export class DashboardRecommendationsService {
- 
-     /**
-      * Most recent distinct watched VOD/series usable as TMDB lookups: the
--     * history's, on the Home page or not, and those taken out of
--     * « Reprendre » (`keepAsSeeds`). Before, only those the Home page shows:
--     * « Vider » on the phone took this rail off the PC, and so did a copy
--     * not yet on the disk when Aurora ended.
-+     * history's, and those taken out of « Reprendre » (`keepAsSeeds`).
-      */
-     private selectSeeds(): DashboardTmdbLookupItem[] {
-         return mostRecentSeeds<DashboardKeptSeed>([
--            ...this.data.watchedVodItems(),
-+            ...this.data.globalRecentVodItems(),
-             ...this.visibleKeptSeeds(),
-         ]);
-     }
-@@ -585,10 +580,7 @@ export class DashboardRecommendationsService {
-             }
-         };
- 
--        new Set([
--            ...this.data.globalRecentItems(),
--            ...this.data.watchedVodItems(),
--        ]).forEach(add);
-+        this.data.globalRecentItems().forEach(add);
-         this.data.globalFavoriteItems().forEach(add);
-         // Taken out of « Reprendre », still watched.
-         this.visibleKeptSeeds().forEach(add);
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
-index ce169df22..20a503142 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts
-@@ -177,8 +177,7 @@ export function isExcludedCandidate(
-  * favoriting a recommended title (or new watch history that does not
-  * change the top seeds) still invalidates the latch and re-filters the
-  * rail; including the catalog means imports and deletions re-run the
-- * matching. A year counts once: a title both in the history and kept by
-- * « Vider » excludes nothing more, and asks for no new matching.
-+ * matching.
-  */
- export function buildLoadKey(
-     seeds: readonly DashboardTmdbLookupItem[],
-@@ -191,7 +190,7 @@ export function buildLoadKey(
-         [...entries]
-             .map(
-                 ([key, years]) =>
--                    `${key}=${[...new Set(years)]
-+                    `${key}=${[...years]
-                         .map((year) => year ?? '?')
-                         .sort()
-                         .join('/')}`
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-index 611ac4f88..f999b7d84 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-@@ -113,8 +113,7 @@ function connect() {
-         data: {
-             globalFavoritesLoaded: () => state.favoritesLoaded(),
-             continueWatchingSettled: () => state.continueWatchingSettled(),
--            globalRecentVodItems: () => [],
--            watchedVodItems: () => state.recentVod(),
-+            globalRecentVodItems: () => state.recentVod(),
-             globalFavoriteItems: () => [],
-             playlists: () => [],
-         },
-@@ -300,7 +299,6 @@ describe('injectDashboardUpcoming', () => {
-                     globalFavoritesLoaded: () => loaded(),
-                     continueWatchingSettled: () => settled(),
-                     globalRecentVodItems: () => recentVod(),
--                    watchedVodItems: () => [],
-                     globalFavoriteItems: () => [],
-                     playlists: () => [],
-                 },
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-index edc4a7bd3..5b110f467 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-@@ -91,10 +91,7 @@ export interface DashboardTmdbRailsHost {
-     readonly data: {
-         readonly globalFavoritesLoaded: () => boolean;
-         readonly continueWatchingSettled: () => boolean;
--        /** « Cette semaine dans tes séries »'s: what the Home page shows. */
-         readonly globalRecentVodItems: () => unknown;
--        /** The recommendations' seeds: those hidden from the Home page too. */
--        readonly watchedVodItems: () => unknown;
-         readonly globalFavoriteItems: () => unknown;
-         readonly playlists: () => unknown;
-     };
-@@ -168,7 +165,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-         ) {
-             return;
+ async function routeTmdb(
+     page: Page,
+     request: APIRequestContext,
+@@ -203,9 +119,8 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
+ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
+     dataDir,
+     request,
+-}, testInfo) => {
+-    // The last round waits for the others.
+-    test.setTimeout(480_000);
++}) => {
++    test.setTimeout(240_000);
+     await resetMockServers(request, ['xtream']);
+     const vodFixture = await fetchXtreamVodFixture(request, credentials);
+     const catalog = await fetchCatalogMovies(request);
+@@ -313,145 +228,35 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+             ).toHaveCount(0);
          }
--        host.data.watchedVodItems();
-+        host.data.globalRecentVodItems();
-         host.data.globalFavoriteItems();
-         host.data.playlists();
-         // A kept seed heard in French counts once its account is read (C142 a).
+ 
+-        // Closed 3 s after the last write, as before: what is on the disk?
+-        const asked = await page.evaluate(
+-            (key) => localStorage.getItem(key)?.length ?? 0,
+-            SEEDS_KEY
+-        );
+-        const before = seedsOnDisk(dataDir);
+-        const closed = await timedClose(app);
+-        const after = seedsOnDisk(dataDir);
++        // Relaunched: « Reprendre » is still empty, the rail still there.
++        await closeElectronApp(app);
+         app = await launchElectronApp(dataDir);
+         page = app.mainWindow;
+-        const [seeds, marks, keys] = await page.evaluate(
+-            ([seedsKey, marksKey]) => [
+-                localStorage.getItem(seedsKey)?.length ?? 0,
+-                localStorage.getItem(marksKey)?.length ?? 0,
+-                localStorage.length,
+-            ],
+-            [SEEDS_KEY, MARKS_KEY]
+-        );
+-        await tellRound(
+-            `${closed} ${before}>${after} ${asked}>${seeds} m${marks} k${keys}${seeds === asked ? '' : ' LOST'}`,
+-            testInfo
+-        );
+-    } finally {
+-        await closeElectronApp(app);
+-    }
+-});
+-
+-test('@probe @electron localStorage on its way to the disk, and at a close', async ({
+-    dataDir,
+-}, testInfo) => {
+-    test.skip(testInfo.project.repeatEach === 1, 'only in the probe rounds');
+-    test.setTimeout(600_000);
+-    const told: string[] = [];
+-    let app = await launchElectronApp(dataDir);
+-    const write = async (key: string): Promise<string> => {
+-        const value = randomUUID();
+-        await app.mainWindow.evaluate(
+-            ([name, text]) => localStorage.setItem(name, text),
+-            [key, value]
+-        );
+-        return value;
+-    };
+-    const flush = () =>
+-        app.electronApp.evaluate(({ BrowserWindow }) =>
+-            BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData()
+-        );
+-    try {
+-        // (i) One key every 6 s, nobody asking: when is each on the disk?
+-        const waiting = new Map<string, { at: number; index: number }>();
+-        const reached: string[] = Array(8).fill('never');
+-        const from = Date.now();
+-        for (let turn = 0; Date.now() - from < 240_000; turn++) {
+-            const written = waiting.size + reached.filter(isReached).length;
+-            if (written < 8 && Date.now() - from >= written * 6_000) {
+-                waiting.set(await write(`aurora:probe-${written}`), {
+-                    at: Date.now(),
+-                    index: written,
+-                });
+-            }
+-            for (const [value, { at, index }] of waiting) {
+-                if (!isOnDisk(dataDir, value)) continue;
+-                reached[index] = `${Date.now() - at}`;
+-                waiting.delete(value);
+-            }
+-            if (reached.every(isReached)) break;
+-            await pause(100);
+-        }
+-        told.push(`alone, ms to the disk: ${reached.join(' ')}`);
++        await routeTmdb(page, request, catalog);
++        await goToDashboard(page);
++        await expect(
++            page.locator(`[data-test-id="${RECOMMENDED}"]`)
++        ).toHaveCount(1, { timeout: 40_000 });
++        await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
++        await expect(
++            page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
++        ).toHaveCount(shownBefore);
+ 
+-        // (ii) The same, the app asked to write.
+-        const flushed: string[] = [];
+-        for (let turn = 0; turn < 5; turn++) {
+-            const value = await write('aurora:probe-flush');
+-            const at = Date.now();
+-            await flush();
+-            const answered = Date.now() - at;
+-            while (!isOnDisk(dataDir, value) && Date.now() - at < 20_000)
+-                await pause(5);
+-            flushed.push(
+-                `${answered}/${isOnDisk(dataDir, value) ? Date.now() - at : 'never'}`
+-            );
+-        }
+-        told.push(
+-            `flushStorageData, ms answered/on the disk: ${flushed.join(' ')}`
++        // The History keeps both: « Vider » erased nothing (C137 b).
++        await openGlobalRecent(page);
++        const historyTitles = page.locator(
++            'app-unified-history-days li.hist-row .hist-title'
+         );
+-
+-        // (iii) to (v) Written, a wait, then the end; the next launch reads it.
+-        const ends = [
+-            { wait: 0, how: 'close' },
+-            { wait: 0, how: 'close' },
+-            { wait: 1_000, how: 'close' },
+-            { wait: 3_000, how: 'close' },
+-            { wait: 3_000, how: 'close' },
+-            { wait: 8_000, how: 'close' },
+-            { wait: 0, how: 'flush-close' },
+-            { wait: 3_000, how: 'flush-close' },
+-            { wait: 3_000, how: 'kill' },
+-            { wait: 3_000, how: 'flush-kill' },
+-        ] as const;
+-        for (const { wait, how } of ends) {
+-            const value = await write('aurora:probe-end');
+-            await pause(wait);
+-            const before = isOnDisk(dataDir, value) ? 'disk' : 'no';
+-            if (how === 'flush-close')
+-                await app.electronApp.evaluate(
+-                    ({ app: main, BrowserWindow }) => {
+-                        const { session } =
+-                            BrowserWindow.getAllWindows()[0].webContents;
+-                        main.once('before-quit', () =>
+-                            session.flushStorageData()
+-                        );
+-                    }
+-                );
+-            if (how === 'flush-kill') await flush();
+-            let ended = 'killed';
+-            if (how === 'kill' || how === 'flush-kill') {
+-                const child = app.electronApp.process();
+-                const exit = new Promise((done) => child.once('exit', done));
+-                child.kill('SIGKILL');
+-                await exit;
+-                await pause(1_000);
+-            } else {
+-                ended = await timedClose(app);
+-            }
+-            const after = isOnDisk(dataDir, value) ? 'disk' : 'no';
+-            app = await launchElectronApp(dataDir);
+-            const found = await app.mainWindow.evaluate(() =>
+-                localStorage.getItem('aurora:probe-end')
+-            );
+-            told.push(
+-                `${how} after ${wait}: ${before}>${after}, ${ended}, ${found === value ? 'kept' : 'LOST'}`
+-            );
++        for (const movie of watched) {
++            await expect(
++                historyTitles.filter({
++                    hasText: new RegExp(
++                        `^\\s*${movie.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`
++                    ),
++                })
++            ).toHaveCount(1, { timeout: 20_000 });
+         }
+     } finally {
+         await closeElectronApp(app);
+     }
+-    throw probeError('LOCAL STORAGE', told);
+ });
+-
+-function isReached(told: string): boolean {
+-    return told !== 'never';
+-}

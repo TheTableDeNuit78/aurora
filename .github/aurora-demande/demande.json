@@ -1,11 +1,11 @@
 {
- "source": "6fea2969661fbd06b07a419850bef01e302be03b",
+ "source": "c197b1240e584a2932c88e2bbb302df83cf16789",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "6fea2969661fbd06b07a419850bef01e302be03b",
  "copie": null,
  "verts": [
   {
@@ -14,80 +14,14 @@
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "graines-avant-perdues",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LA CAUSE : l'app d'avant, les graines perdues de localStorage : la rangée manque au relancement",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-    "de": 246,
-    "a": 249
-   }
-  },
-  {
-   "id": "graines-apres-perdues",
-   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "LE REMÈDE : l'app corrigée, la même perte, va jusqu'à sa sentinelle",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-    "de": 253,
-    "a": 254
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-pictures-kept.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-rail-first-cards.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-clear-recent.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-favorite-translations.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-recently-added.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-star.spec.ts"
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "graines-accueil-seul",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts"
-    ],
-    "tombe": "keeps them off the Home page after a restart",
-    "dit": ""
-   },
-   {
-    "id": "graines-recommandees",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
-    ],
-    "tombe": "still seed it at the next launch",
-    "dit": ""
-   },
-   {
-    "id": "graines-relues",
-    "specs": [
-     "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts"
-    ],
-    "tombe": "still seed it at the next launch",
-    "dit": ""
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-data.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts",
-   "libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.util.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts",
-   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts"
+   "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts"
   ]
  },
  "tours": [
@@ -95,8 +29,16 @@
    "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 119,
-   "fois": 40,
+   "ligne": 203,
+   "fois": 100,
+   "workers": 4
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 343,
+   "fois": 5,
    "workers": 4
   }
  ]
