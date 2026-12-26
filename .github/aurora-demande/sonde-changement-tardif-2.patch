@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/measure-chaine.cjs b/tools/aurora-speed/measure-chaine.cjs
+index 7b64d2377..36234d24d 100644
+--- a/tools/aurora-speed/measure-chaine.cjs
++++ b/tools/aurora-speed/measure-chaine.cjs
+@@ -374,7 +374,7 @@ function gesteDansLaPage({
+                         ? image
+                             ? 30000
+                             : 8000
+-                        : 1200 + r.contenu)
++                        : 900 + r.contenu)
+             ) {
+                 guet.disconnect();
+                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));

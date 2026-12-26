@@ -1,0 +1,38 @@
+{
+ "source": "235c77e189cebbb2a52ff0b65e1880b1c41426cb",
+ "lots": [
+  "commit",
+  "measure-gestes.test.cjs",
+  "fausses-sonde.cjs"
+ ],
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "copie": null,
+ "verts": [],
+ "fausses": [],
+ "petits": {
+  "verts": [
+   "tools/aurora-speed/measure-gestes.test.cjs"
+  ],
+  "fausses": [
+   {
+    "id": "sonde-changement-tardif-1",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works",
+    "dit": "le temps de la mise en page oublié dans « complet »"
+   },
+   {
+    "id": "sonde-changement-tardif-2",
+    "specs": [
+     "tools/aurora-speed/measure-gestes.test.cjs"
+    ],
+    "tombe": "a late change counts if it shows, never a spacer the grid gives back for rows off the screen, nor the words a message gives to the screen readers; no place is asked for while the page works",
+    "dit": "la sonde des chaînes s’arrête avant son calme"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/measure-gestes.test.cjs"
+  ]
+ }
+}
