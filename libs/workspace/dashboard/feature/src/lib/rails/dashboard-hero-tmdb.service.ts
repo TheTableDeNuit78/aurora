@@ -7,7 +7,6 @@ import {
 import {
     DashboardTmdbAttempt,
     DashboardTmdbLookupItem,
-    askDashboardTmdb,
     buildDashboardTmdbAttempts,
     dashboardTmdbLookupKey,
 } from '@iptvnator/workspace/dashboard/data-access';
@@ -83,9 +82,8 @@ export class DashboardHeroTmdbService {
      * Identity of the lookup for an item — the memo key, and the staleness
      * guard callers compare against while a request is in flight. The TMDB
      * language is part of it: the overview and genre names are localized,
-     * so a language change must load them again. So does his own choice on
-     * the title's sheet, as he makes it. Reactive when read inside a computed
-     * or effect (signals underneath).
+     * so a language change must load them again. Reactive when read inside
+     * a computed or effect (settings signal underneath).
      */
     keyFor(item: DashboardHeroTmdbItem): string {
         return `${this.enrichment.language()}//${dashboardTmdbLookupKey(item)}`;
@@ -142,10 +140,16 @@ export class DashboardHeroTmdbService {
     ): Promise<DashboardHeroTmdbExtras | null> {
         try {
             for (const attempt of attempts) {
-                const details = await askDashboardTmdb(
-                    this.enrichment,
-                    attempt
-                );
+                const query = {
+                    title: attempt.title,
+                    originalTitle: attempt.originalTitle,
+                    tmdbId: attempt.tmdbId,
+                    year: attempt.year,
+                };
+                const details =
+                    attempt.mediaType === 'tv'
+                        ? await this.enrichment.enrichTv(query)
+                        : await this.enrichment.enrichMovie(query);
                 if (details) {
                     return toHeroExtras(details);
                 }

@@ -4,7 +4,7 @@
 // LE RYTHME EST UN CHOIX, pas une mesure (aucune durée du vrai fournisseur dans nos notes) : 300 ms avant le premier octet, puis 10 Mo/s. Les trous
 // entre deux listes n'en dépendent pas : ils se comptent du dernier octet de l'une à la demande de la suivante.
 //   node chargement-serveur.cjs <port>     sert, jusqu'à ce qu'on l'arrête ; « prêt » quand il écoute
-//   /mesure     ce que chaque compte « mesure-<n> » a demandé : quoi, quand, son dernier octet, ou quand l'app l'a abandonné
+//   /mesure     ce que chaque compte « mesure-<n> » a demandé : quoi, quand, son dernier octet
 // Jamais une adresse ni un nom écrits dans la sortie : celles de l'app portent le nom et le mot de passe du compte.
 'use strict';
 const http = require('node:http');
@@ -183,9 +183,6 @@ function servir(port, { tailles = TAILLES, rythme = RYTHME } = {}) {
             'Content-Length': corps.length,
         });
         verser(r, corps, rythme, () => (demande.fini = Date.now()));
-        r.on('close', () => {
-            if (!demande.fini) demande.coupee = Date.now();
-        });
     });
     return new Promise((ok, non) => {
         serveur.once('error', non);

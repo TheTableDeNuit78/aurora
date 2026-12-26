@@ -54,6 +54,7 @@ describe('SettingsDeleteAllPlaylistsDialogComponent', () => {
                         CONSEQUENCE_FAVORITES: 'Favorites',
                         CONSEQUENCE_RECENTLY_VIEWED: 'Recently viewed history',
                         CONSEQUENCE_PLAYBACK: 'Playback positions',
+                        CONSEQUENCE_DOWNLOADS: 'Download history',
                         CONSEQUENCE_XTREAM_CACHE: 'Xtream cache',
                         BACKUP_HINT: 'Use Export first if you need a backup.',
                         CONFIRM: 'Delete everything',
@@ -207,9 +208,9 @@ describe('SettingsDeleteAllPlaylistsDialogComponent counts its sources', () => {
         expect(text).toMatch(/Supprimer la seule source\s\?/);
         expect(text).toContain('Supprime la seule source de l’application.');
         expect(text).toContain('Les favoris enregistrés pour cette source');
-        // DEFAUT-TOUT-SUPPRIMER-TELECHARGEMENTS-F2: the downloads stay.
+        expect(text).toContain('liées à cette source');
         expect(text).not.toMatch(
-            /\b1 sources\b|toutes les sources|ces sources|téléchargement/
+            /\b1 sources\b|toutes les sources|ces sources/
         );
     });
 
@@ -218,7 +219,7 @@ describe('SettingsDeleteAllPlaylistsDialogComponent counts its sources', () => {
         expect(text).toMatch(/Supprimer toutes les sources\s\?/);
         expect(text).toContain('Supprime les 3 sources de l’application.');
         expect(text).toContain('Les favoris enregistrés pour ces sources');
-        expect(text).not.toContain('téléchargement');
+        expect(text).toContain('liées à ces sources');
     });
 
     it('speaks of « the only playlist » in English for one', async () => {
@@ -226,8 +227,9 @@ describe('SettingsDeleteAllPlaylistsDialogComponent counts its sources', () => {
         expect(text).toContain('Delete the only playlist?');
         expect(text).toContain('Delete the only playlist from the app.');
         expect(text).toContain('Favorites saved for this playlist');
+        expect(text).toContain('linked to this playlist');
         expect(text).not.toMatch(
-            /\b1 playlists\b|all playlists|these playlists|those playlists|download/i
+            /\b1 playlists\b|all playlists|these playlists|those playlists/
         );
     });
 
@@ -236,6 +238,6 @@ describe('SettingsDeleteAllPlaylistsDialogComponent counts its sources', () => {
         expect(text).toContain('Delete all playlists?');
         expect(text).toContain('Delete all 3 playlists from the app.');
         expect(text).toContain('Favorites saved for these playlists');
-        expect(text).not.toMatch(/download/i);
+        expect(text).toContain('linked to those playlists');
     });
 });

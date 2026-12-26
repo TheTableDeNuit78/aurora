@@ -21,7 +21,6 @@ import { AURORA_TITLE_LISTS_PATH } from '@iptvnator/shared/interfaces/aurora-syn
 import { hostedAudioRelay } from '../events/audio-relay.events';
 import { databaseWorkerClient } from './database-worker-client';
 import { readHostedAccessCode } from './hosted-access-code';
-import { askedPage } from './hosted-asked-page';
 import {
     mirrorDeviceId,
     playlists,
@@ -53,7 +52,7 @@ import {
     hostedServerProcess,
     prepareServerProcess,
 } from './hosted-server-process';
-import { hostedServerStatus } from './hosted-server-status';
+import { hostedServerBuilt, hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
 import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
 import { hostedPcStops, registerHostedPcStops } from './hosted-pc-stops';
@@ -66,6 +65,7 @@ import {
     HOSTED_SERVER_LAN_ADDRESS,
     HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
     store,
+    type StoreType,
 } from './store.service';
 import {
     hostedLanAddressFor,
@@ -91,15 +91,10 @@ let sweep: ReturnType<typeof setInterval> | undefined;
 let stopHomeHiddenWatch: (() => void) | undefined;
 
 let mirrorWindow: () => BrowserWindow | null = () => null;
-/**
- * The page of the main window, where the Home page keeps its marks; fallen, it
- * refuses what it was asked instead of never answering.
- */
+/** The page of the main window, where the Home page keeps its marks. */
 const mainPage = () => {
     const window = mirrorWindow();
-    return window && !window.isDestroyed()
-        ? askedPage(window.webContents)
-        : null;
+    return window && !window.isDestroyed() ? window.webContents : null;
 };
 
 /** The PC's way into its own server, while it runs. */
@@ -244,8 +239,16 @@ let transition = Promise.resolve();
 /** What the page shows of the server (`hosted-server-status.ts`). */
 const status = () => hostedServerStatus(state);
 
+/**
+ * Each write rewrites the whole settings file and waits for the disk: what a
+ * start finds already kept is not written again.
+ */
+function keep<K extends keyof StoreType>(key: K, value: StoreType[K]): void {
+    if (store.get(key) !== value) store.set(key, value);
+}
+
 async function start(lanAddress: string): Promise<void> {
-    if (child || status().state === 'unavailable') return;
+    if (child || !hostedServerBuilt()) return;
     state = { state: 'starting' };
     const lanHost = hostedLanAddressFor(lanAddress, privateAddresses());
     let failure: HostedServerStatus['error'] = 'startup';
@@ -305,7 +308,7 @@ async function start(lanAddress: string): Promise<void> {
         // sharing cut (no address asked), the phone still knows the saved one.
         const previous = store.get(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');
         const sharedBefore = store.get(HOSTED_SERVER_LAN_ADDRESS, '');
-        store.set(
+        keep(
             HOSTED_SERVER_PREVIOUS_LAN_ADDRESS,
             lanAddress
                 ? previousLanAddressAfterStart(sharedBefore, lanHost, previous)
@@ -313,8 +316,8 @@ async function start(lanAddress: string): Promise<void> {
         );
         // The address taken in place of a gone one is the one kept from now
         // on; with none on the network for now, the chosen one stays.
-        store.set(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
-        store.set(HOSTED_SERVER_ENABLED, true);
+        keep(HOSTED_SERVER_LAN_ADDRESS, lanHost || lanAddress);
+        keep(HOSTED_SERVER_ENABLED, true);
         setHostedServerSession({ instanceId, code });
         state = {
             state: 'running',
@@ -417,7 +420,7 @@ export function registerHostedServerEvents(
         // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: « Démarrer » is about to be
         // clicked.
         if (command === 'prepare') {
-            if (!child && status().state !== 'unavailable')
+            if (!child && hostedServerBuilt())
                 prepareServerProcess(
                     readHostedAccessCode(hostedServerDataDir())
                 );

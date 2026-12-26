@@ -1,0 +1,13 @@
+diff --git a/tools/aurora-speed/lecture-ceilings-f4.json b/tools/aurora-speed/lecture-ceilings-f4.json
+index 1913c00bd..93b5c72a5 100644
+--- a/tools/aurora-speed/lecture-ceilings-f4.json
++++ b/tools/aurora-speed/lecture-ceilings-f4.json
+@@ -210,7 +210,7 @@
+         {
+             "nom": "Lancement, la page peinte",
+             "ligne": 2,
+-            "ecran": "lancement-peint",
++            "ecran": "lancement-parti",
+             "tour": 1,
+             "mesure": "contenu",
+             "coutMax": 20,

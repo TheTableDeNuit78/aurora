@@ -103,23 +103,8 @@ const CEILINGS = [
     'background-click-ceilings-f3.json',
 ];
 
-/** What the stand-in of pass.sh writes in SPEED_SUITE, one line a launch: its word, then its part. */
-const TOLD = `p=$(basename "$2"); p=\${p%normal}; p=\${p%reduit}; p=\${p%-}; p=\${p:-ecrans}
-mot=mesure
-case " \${STANDIN_RIEN:-} " in *" $p "* | " tout ") mot=rien ;; esac
-[ -z "\${STANDIN_JOUE:-}" ] || [ "$STANDIN_JOUE" = "$p" ] || mot=joue
-mot=\${STANDIN_MOT:-$mot}
-if [ "$1" = 1 ] && [ "\${2%reduit}" = "$2" ] || [ "\${STANDIN_RIEN:-}" != tout ]; then echo "$mot $p" >> "$SPEED_SUITE"; fi
-`;
-
-/**
- * Runs the script on stand-ins;`codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. `given`: what the stand-in
- * of pass.sh tells the control of its launches (SPEED_SUITE), like the real one — STANDIN_JOUE: he plays in every part but the one it names (« 1 »
- * names none); STANDIN_RIEN: the parts, « a b », that
- * measure nothing at any pass, or « tout »: none does, and the passes after the first do not start; STANDIN_MOT: the word of every launch.
- * Without them: measured.
- */
-function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
+/** Runs the script on stand-ins; `codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. */
+function run(args, codes = {}, ceilings = CEILINGS) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-speed-locks-'));
     try {
         const speed = path.join(root, 'copie', 'tools', 'aurora-speed');
@@ -139,8 +124,7 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
         for (const [file, name] of Object.entries(BENCHES)) {
             fs.writeFileSync(
                 path.join(speed, file),
-                (file === 'pass.sh' ? TOLD : '') +
-                    `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
+                `nom=${name}\n[ -n "\${PASS_MALGRE:-}" ] || nom=$nom-qui-s-arrete\n[ -n "\${MESURE_SERIES_D_ABORD:-}" ] && nom=$nom-series\n` +
                     `[ "\${MESURE_DIRECT_D_ABORD:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-abord-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${MESURE_HORS_ACCUEIL:-}\${SPEED_PROBE:-}" = 1measure.cjs ] && nom=$nom-hors-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
                     `[ "\${SPEED_PROBE:-}\${SPEED_BEFORE_EXE:-}" = measure-m3u.cjssemer-m3u.cjs ] && nom=$nom-m3u-\${SANS_ANIMATIONS:-0}-$(basename "$2")\n` +
@@ -179,20 +163,11 @@ function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
                     ...process.env,
                     AURORA_MAIN: slash(main),
                     TRACE: slash(trace),
-                    ...given,
                 },
             }
         );
-        const series = path.join(main, '.aurora', 'speed-locks');
-        const told = fs.existsSync(series)
-            ? path.join(series, fs.readdirSync(series)[0], 'lancements.txt')
-            : '';
         return {
             code: r.status,
-            // what each launch gave (SPEED_SUITE): « mesure guide », « joue gestes »
-            told: fs.existsSync(told)
-                ? fs.readFileSync(told, 'utf8').split('\n').filter(Boolean)
-                : [],
             ran: fs.readFileSync(trace, 'utf8').split('\n').filter(Boolean),
             ceilings: fs.existsSync(`${trace}.ceilings`)
                 ? fs
@@ -262,23 +237,15 @@ test('every part tells its passes the ceilings it is judged on, so that a third 
         told = [];
     }
     assert.deepEqual(told, [], 'passes nobody judges');
-    // Every part of the list but those without a pass.
-    const benches = [
-        ...['son', 'liste', 'import', 'telephone', 'fond', 'actualiser'],
-        ...['guide', 'noms', 'moteur', 'base', 'ouverture'],
-    ];
+    // Every part of the list but those without a pass: the sound, the list, the import, the phone (2), the background, « Actualiser », the guide,
+    // the names, the engine, the base.
     const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
-    assert.equal(parts, all.length - benches.length, r.ceilings.join(' | '));
-    // Those tell what they gave themselves, or a stop after them would say that nothing was measured (window 4's review, 26 Dec 2026).
-    assert.deepEqual(
-        [...new Set(r.told)].filter((x) => benches.includes(x.split(' ')[1])),
-        benches.map((part) => `mesure ${part}`)
-    );
+    assert.equal(parts, all.length - 11, r.ceilings.join(' | '));
 });
 
 test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run(['--parties=guide'], { guide: 1 }).code, 1);
-    assert.equal(run(['--parties=liste'], { liste: 5 }).code, 5);
+    assert.equal(run(['--parties=son,liste'], { liste: 5 }).code, 5);
     assert.equal(run(['--parties=series'], { 'juge-series': 3 }).code, 3);
     assert.equal(run([], { 'juge-ecrans': 1, guide: 5 }).code, 1);
     assert.equal(run([], { 'juge-gestes': 1 }).code, 1);
@@ -313,78 +280,6 @@ test('the code of a part that fell comes out, alone or among all', () => {
     assert.equal(run([], { 'juge-lecteur': 1 }).code, 1);
     assert.equal(run(['--parties=lecteur'], { 'passages-lecteur': 1 }).code, 4);
     assert.equal(run(['--parties=ecrans'], { passage: 6 }).code, 4);
-});
-
-// 5-MESURE-RIEN-ECRIT-CONTINUE-F6 (window 6, 26 Dec 2026), Hugo at 01:31: « faudrait corrige les trucs sil continue alors qu'il y a une erreur ou rien
-// mesure ». The whole control went on through its forty parts when the app no longer opened, or while he played.
-test('nothing measured in two parts in a row, or he plays: the control stops there and names what it left out; one part alone: the others go on', () => {
-    const sh = fs.readFileSync(SOURCE, 'utf8');
-    const all = /^ALL_PARTS=(.+)$/m.exec(sh)[1].split(',');
-    // why it stopped, then the parts left out, sorted: the script does not play them in the order of its list
-    const left = (r) => {
-        const said = /^ARRÊT : (.+) ; parties pas jouées : (.+)$/m.exec(r.out);
-        return said && [said[1], said[2].split(',').sort()];
-    };
-
-    const none = run([], { passage: 1 }, CEILINGS, { STANDIN_RIEN: 'tout' });
-    assert.deepEqual(
-        none.ran,
-        [...SIX_PASSES, 'juge-ecrans', ...THREE_PASSES, 'juge-series'],
-        none.out
-    );
-    assert.equal(none.code, 4);
-    assert.match(left(none)[0], /^rien mesuré dans deux parties de suite/);
-    assert.deepEqual(left(none)[1], all.slice(2).sort());
-
-    // the screens off for long, or no Internet: every pass is played twice, then thrown away (window 2's review of 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6)
-    for (const [mot, why] of [
-        ['ecran', 'écran éteint dans deux parties de suite'],
-        ['internet', 'internet coupé dans deux parties de suite'],
-    ]) {
-        const thrown = run([], { passage: 6 }, CEILINGS, { STANDIN_MOT: mot });
-        assert.deepEqual(thrown.ran, none.ran, thrown.out);
-        assert.equal(thrown.code, 4);
-        assert.deepEqual(left(thrown), [why, all.slice(2).sort()]);
-    }
-
-    // six launches refused in one part are one part: he may have closed his game since
-    const plays = run([], { passage: 5 }, CEILINGS, { STANDIN_JOUE: '1' });
-    assert.deepEqual(plays.ran, none.ran, plays.out);
-    assert.equal(plays.code, 5);
-    assert.deepEqual(left(plays), ['Hugo joue', all.slice(2).sort()]);
-    // a part was judged before: 4, never the 5 that throws the whole series away; every code here is 0, the parts left out alone give the 4
-    const after = run([], {}, CEILINGS, { STANDIN_JOUE: 'ecrans' });
-    // Series refused, then five benches measured, then the gestures refused: not in a row
-    assert.deepEqual(
-        after.ran,
-        EVERYTHING.slice(0, EVERYTHING.indexOf('juge-direct') + 1),
-        after.out
-    );
-    assert.equal(after.code, 4);
-    assert.equal(left(after)[0], 'Hugo joue');
-    assert.ok(!left(after)[1].includes('ecrans'), after.out);
-    // a bench judged before he plays counts like a pass measured, held (0), fallen (1) or on a loaded machine (3)
-    for (const code of [0, 1, 3]) {
-        const bench = run(
-            ['--parties=guide,gestes,direct,noms'],
-            { guide: code },
-            CEILINGS,
-            { STANDIN_JOUE: '1' }
-        );
-        assert.equal(bench.code, 4, bench.out);
-        assert.deepEqual(left(bench), ['Hugo joue', ['noms']]);
-    }
-    // a bench he refuses (5), or plays beside (6): two in a row stop the control; alone after a part judged, it throws nothing away
-    const refused = run(['--parties=noms,moteur,base'], { noms: 5, moteur: 6 });
-    assert.equal(refused.code, 5, refused.out);
-    assert.deepEqual(left(refused), ['Hugo joue', ['base']]);
-    const late = run(['--parties=son,liste'], { liste: 5 });
-    assert.equal(late.code, 4, late.out);
-
-    // two probes that fall, each at all its passes, parts that measure between them
-    const two = run([], {}, CEILINGS, { STANDIN_RIEN: 'ecrans direct' });
-    assert.deepEqual(two.ran, EVERYTHING, two.out);
-    assert.equal(left(two), null);
 });
 
 test('a part without its ceilings says so, measures nothing and holds no other part back', () => {
@@ -529,7 +424,7 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
         pages: ['pages-ceilings-f2.json', 'pages'],
         vu: ['vu-ceilings-f4.json', 'fiche-vu'],
         vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
-        fiches: ['fiches-ceilings-f4.json', 'fiche-fiches'],
+        fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
         'lancement-serveur': ['lancement-serveur-ceilings-f4.json', 'serveur'],
@@ -819,9 +714,25 @@ test("window 4's gestures on a provider of this PC: measured by f4-passages.sh, 
         places: 'gestes-place',
     };
     for (const [part, probe] of Object.entries(onThisPc)) {
-        assert.ok(
-            Object.keys(require(`./gestures-f4/${probe}/sonde.cjs`)).length
-        );
+        // A ceiling on a gesture the stored probe no longer plays would fall every night (window 4, 26 Dec 2026)
+        const stored = require(`./gestures-f4/${probe}/sonde.cjs`);
+        const played = (
+            stored.GESTES ??
+            stored.PLACES ??
+            stored.TETE.gestes
+        ).map((gesture) => gesture.geste);
+        assert.ok(played.length);
+        const posed = path.join(__dirname, `${part}-ceilings-f4.json`);
+        if (fs.existsSync(posed)) {
+            const { verrous } = JSON.parse(fs.readFileSync(posed, 'utf8'));
+            assert.deepEqual(
+                verrous
+                    .map((lock) => lock.ecran)
+                    .filter((screen) => !played.includes(screen)),
+                [],
+                part
+            );
+        }
         const file = [`${part}-ceilings-f4.json`];
         const only = [`--parties=${part}`];
         const r = run(only, {}, file);
@@ -1143,17 +1054,14 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
         spawnSync(process.execPath, [probe, ...args], {
             encoding: 'utf8',
             windowsHide: true,
-            env: { ...process.env, FICHES_SUITE: 'fiches', ...env },
+            env: { ...process.env, FICHES_SUITE: 'cases', ...env },
         });
-    const gesturesOf = (list) => {
-        assert.equal(list.status, 0, list.stderr);
-        return list.stdout
-            .trim()
-            .split('\n')
-            .map((line) => line.trim().split(/\s+/)[1]);
-    };
     const list = played(['--liste']);
-    const gestures = gesturesOf(list);
+    assert.equal(list.status, 0, list.stderr);
+    const gestures = list.stdout
+        .trim()
+        .split('\n')
+        .map((line) => line.trim().split(/\s+/)[1]);
     const { temoin, verrous, sansPlafond } = JSON.parse(
         fs.readFileSync(path.join(__dirname, 'fiches-ceilings-f4.json'), 'utf8')
     );
@@ -1167,17 +1075,11 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     }
     held.add(temoin.ecran);
     assert.deepEqual([...held].sort(), [...gestures].sort());
-    // The short suite, replayed by hand: each gesture once, none of its own, and a title opened from the actor's page last, never in the
-    // middle — the ceiling of « acteur-retour » was measured with none before it.
-    const short = gesturesOf(played(['--liste'], { FICHES_SUITE: 'cases' }));
-    assert.deepEqual(
-        short.filter(
-            (screen, i) =>
-                !gestures.includes(screen) || short.indexOf(screen) !== i
-        ),
-        []
-    );
-    assert.deepEqual(short.slice(-2), ['acteur-titre', 'acteur-titre-retour']);
+    // Last, never in the middle: the ceiling of « acteur-retour » was measured with no title opened from the actor's page before it.
+    assert.deepEqual(gestures.slice(-2), [
+        'acteur-titre',
+        'acteur-titre-retour',
+    ]);
     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
     const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
     assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);

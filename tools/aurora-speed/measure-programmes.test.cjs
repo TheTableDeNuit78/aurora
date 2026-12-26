@@ -4,8 +4,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
-    CATEGORIES,
-    choisirLesCategories,
     AU_MOINS,
     AU_MOINS_A_L_ECRAN,
     AU_MOINS_DE_CARTES,
@@ -39,33 +37,6 @@ const descente = (n, reste, titre, arret = 1e6) => ({
 });
 const TOUTES = Array.from({ length: 100 }, (_, i) => `c${i}`);
 const lire = (lu, avec = TOUTES) => lireDescente(lu, avec, PERIODE);
-
-test('une catégorie que la copie du profil cache est dite aussitôt, et les suivantes ne sont pas cliquées', async () => {
-    const demandees = [];
-    const page = {
-        locator: (_, { hasText }) => {
-            demandees.push(hasText);
-            const cachee = hasText === CATEGORIES[1];
-            const ligne = {
-                first: () => ligne,
-                waitFor: () =>
-                    cachee
-                        ? Promise.reject(new Error('Timeout'))
-                        : Promise.resolve(),
-                evaluate: () =>
-                    Promise.resolve({
-                        liste: 10,
-                        tuiles: Array.from({ length: 9 }, () => 20),
-                    }),
-            };
-            return ligne;
-        },
-    };
-    const lu = await choisirLesCategories(page, () => Promise.resolve());
-    assert.match(lu.erreur, new RegExp(`« ${CATEGORIES[1]} » n’est pas dans`));
-    assert.deepEqual(demandees, CATEGORIES.slice(0, 2));
-    assert.equal(lu.descentes[0].programmes, 9);
-});
 
 test('le programme vient 40 ms après la chaîne : 40 ms d’attente, aucune passée sans lui', () => {
     const d = lire(descente(30, 500, (vue) => vue + 40));

@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { TILE_PASSING_GAP_MS } from '@iptvnator/portal/shared/ui';
 import {
     EpgQueueService,
-    XtreamFullEpgService,
     type XtreamLiveLines,
     XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
@@ -83,7 +82,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
     let sourceImported: Subject<string>;
     let now: number;
     let liveLines: ReturnType<typeof signal<XtreamLiveLines>>;
-    let readAhead: jest.Mock;
 
     function create(supportsProviderEpg = true) {
         TestBed.configureTestingModule({
@@ -93,7 +91,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
                     useValue: { currentPlaylist: playlist, liveLines },
                 },
                 { provide: EpgQueueService, useValue: queue },
-                { provide: XtreamFullEpgService, useValue: { readAhead } },
                 {
                     provide: EpgRefreshCoordinator,
                     useValue: {
@@ -163,7 +160,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         sourceChanged = new Subject();
         sourceImported = new Subject();
         liveLines = signal(eachRowItsLine());
-        readAhead = jest.fn().mockResolvedValue(undefined);
     });
 
     afterEach(() => jest.restoreAllMocks());
@@ -252,15 +248,6 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
                 playlistId: 'compte-1',
                 guideStreamId: 202,
             },
-        ]);
-
-        // And before the click that opens it, for the player's first image.
-        epg.onAboutToOpen(tile(102, ''));
-        epg.onAboutToOpen(tile(101));
-        epg.onAboutToOpen(tile('pas-un-id'));
-        expect(readAhead.mock.calls).toEqual([
-            ['compte-1', 102, 'tf1.hd'],
-            ['compte-1', 101, 'tf1.fr'],
         ]);
     });
 
@@ -384,11 +371,9 @@ describe('injectLiveTileEpg — the programme on air under Direct’s tiles (C88
         const { epg } = create();
         epg.onPassing([tile(101), tile(102)]);
         epg.onVisible([tile(101), tile(102)]);
-        epg.onAboutToOpen(tile(101));
         results.next({ streamId: 102, items: [FILM] });
 
         expect(epg.programs()).toBeNull();
-        expect(readAhead).not.toHaveBeenCalled();
         expect(queue.showFromThisPc).not.toHaveBeenCalled();
         expect(queue.getCached).not.toHaveBeenCalled();
         expect(queue.enqueue).not.toHaveBeenCalled();

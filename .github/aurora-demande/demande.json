@@ -1,34 +1,30 @@
 {
- "source": "72acee054223d1a1dc1fb17e289fc538493b8e51",
+ "source": "e279aef4d4f426da7150a4baf96d72b888938c92",
  "lots": [
   "commit",
-  "petits.json",
-  "mesure-e2e.json"
+  "fausses.cjs"
  ],
- "base": "4f80e67e297e08f06c6bd23f45b7e88c0ed3484e",
+ "base": "e663d7b38e6bffa280de8bea6384bd4841336619",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/web-e2e/src/f4-mesure-episode.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "mesures-60.png",
-    "trace-60.png",
-    "mesures-60-sans-dev.png",
-    "trace-60-sans-dev.png",
-    "mesures-900.png",
-    "trace-900.png"
-   ]
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs",
+   "tools/aurora-speed/run-speed-locks.test.cjs"
   ],
-  "fausses": [],
-  "formes": []
+  "fausses": [
+   {
+    "id": "lecture-1",
+    "specs": [
+     "tools/aurora-speed/run-speed-locks.test.cjs"
+    ],
+    "tombe": "on a provider of this PC",
+    "dit": "une limite sur un geste que la sonde rangée ne joue pas"
+   }
+  ],
+  "formes": [
+   "tools/aurora-speed/lecture-ceilings-f4.json"
+  ]
  }
 }

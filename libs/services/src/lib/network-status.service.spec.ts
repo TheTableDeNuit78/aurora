@@ -20,28 +20,18 @@ describe('NetworkStatusService', () => {
         expect(TestBed.inject(NetworkStatusService).online()).toBe(false);
     });
 
-    it('follows the offline and online events, and tells how long ago the network came back', () => {
-        let now = 1_000;
-        jest.spyOn(performance, 'now').mockImplementation(() => now);
+    it('follows the offline and online events', () => {
         onLine.mockReturnValue(true);
         const network = TestBed.inject(NetworkStatusService);
         expect(network.online()).toBe(true);
-        // An « online » that ends no absence is no return.
-        window.dispatchEvent(new Event('online'));
-        expect(network.sinceReturn()).toBe(Infinity);
 
         onLine.mockReturnValue(false);
         window.dispatchEvent(new Event('offline'));
         expect(network.online()).toBe(false);
-        expect(network.sinceReturn()).toBe(Infinity);
 
-        now = 5_000;
         onLine.mockReturnValue(true);
         window.dispatchEvent(new Event('online'));
         expect(network.online()).toBe(true);
-        now = 5_400;
-        window.dispatchEvent(new Event('online'));
-        expect(network.sinceReturn()).toBe(400);
     });
 
     it('stops listening once destroyed', () => {

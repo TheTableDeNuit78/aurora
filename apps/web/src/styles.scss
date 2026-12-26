@@ -393,14 +393,6 @@ body.dark-theme {
     visibility: hidden;
 }
 
-// A closed tooltip is out of sight at once too; Material fades it for 75ms
-// (5-BULLES-FERMENT-D-UN-COUP-F4). Hidden, its animation left as it is: the end
-// of that one alone has Material take a tooltip away, with no timer behind it,
-// and at 0s one was seen to stay in the page.
-.cdk-overlay-pane .mat-mdc-tooltip-hide {
-    visibility: hidden;
-}
-
 // UI-kit toast for every snack-bar: the floating panel's surface, hairline
 // and shadow on a 10px panel, 13px text, the action in the accent colour
 // without a ripple; Aurora's is the old app's (`--app-toast-*`). Toasts sit
@@ -603,14 +595,6 @@ body.dark-theme {
         transition-property: none;
         transition-duration: 0.001ms !important;
         scroll-behavior: auto !important;
-    }
-
-    // What is dragged lands at once. The drag and drop reads how long
-    // `transform` lasts at its rank among the row's named transitions; the one
-    // duration above has no such rank, and a channel dragged in Favoris stayed in
-    // the air, its new place lost (5-FAVORIS-RANGER-SANS-ANIMATIONS-CASSE-F6).
-    .cdk-drag-preview {
-        transition-property: none !important;
     }
 
     ::view-transition-group(*),

@@ -33,19 +33,6 @@ test('le trou entre deux listes se compte, et ce que l’app fait attendre seule
     });
 });
 
-test('le même compte, rajouté par un autre passage sur le même serveur : ses demandes ne comptent pas', () => {
-    const avant = demandes([1400, 8100]).map((d) => ({
-        ...d,
-        demande: d.demande - 80000,
-        fini: d.fini - 80000,
-    }));
-    const siennes = demandes([700, 1300]);
-    assert.deepEqual(
-        resumer(DU_CLIC_A_LA_FIN, [...avant, ...siennes]),
-        resumer(DU_CLIC_A_LA_FIN, siennes)
-    );
-});
-
 test('un chargement qui n’est pas celui qu’on croit est une erreur, pas un temps', () => {
     const [chaines, films, series] = demandes([700, 1300]);
     const dit = (liste, quand = DU_CLIC_A_LA_FIN) =>
@@ -75,11 +62,6 @@ test('deux réponses en route au même moment ne comptent qu’une fois', () => 
     assert.equal(occupe(deux, 0, 1000), 500);
     // Avant le clic et après la fin, rien ne compte.
     assert.equal(occupe(deux, 250, 500), 250);
-    // Abandonnée par l'app : jusqu'à sa coupure, jamais jusqu'à la fin.
-    assert.equal(
-        occupe([{ demande: 100, fini: null, coupee: 150 }], 0, 1000),
-        50
-    );
 });
 
 test('un catalogue de la taille de celui de Hugo', () => {
@@ -123,24 +105,6 @@ test('un compte neuf reçoit ses listes au rythme dit ; celui de la copie garde 
     const attendue = rythme.attente + (lue.octets / rythme.debit) * 1000;
     assert.ok(lue.fini - lue.demande >= attendue - 2, 'trop vite');
     assert.ok(duree >= attendue - 2, `${duree} ms, attendu ${attendue}`);
-    assert.equal(lue.coupee, undefined);
     assert.equal(etat.pannes, 3);
     assert.doesNotMatch(texte, /vrai-nom|secret/);
-
-    // Une demande que l'app abandonne dit quand, et n'est jamais finie.
-    const abandon = new AbortController();
-    const laissee = fetch(
-        `${base}/player_api.php?username=mesure-2&password=secret&action=get_series`,
-        { signal: abandon.signal }
-    );
-    await laissee;
-    abandon.abort();
-    let coupee = null;
-    for (let i = 0; i < 100 && !coupee?.coupee; i++) {
-        await new Promise((r) => setTimeout(r, 10));
-        const lu = await (await fetch(`${base}/mesure`)).json();
-        [coupee] = lu.comptes['mesure-2'];
-    }
-    assert.equal(coupee.fini, null);
-    assert.ok(coupee.coupee >= coupee.demande);
 });

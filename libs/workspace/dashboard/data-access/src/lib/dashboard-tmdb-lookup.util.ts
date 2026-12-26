@@ -1,9 +1,4 @@
 import {
-    tmdbTitleChoice,
-    type TmdbDetails,
-    type TmdbEnrichmentService,
-} from '@iptvnator/services';
-import {
     ContentMetadataPatch,
     PortalActivityItem,
     TmdbMediaType,
@@ -36,11 +31,6 @@ export interface DashboardTmdbAttempt {
     readonly originalTitle?: string;
     readonly tmdbId?: number;
     readonly year: number | null;
-    /**
-     * Its number is the one he chose on the sheet (« Choisir dans TMDB »):
-     * taken as it is, never checked by the title nor searched again.
-     */
-    readonly chosen?: true;
 }
 
 /**
@@ -96,7 +86,7 @@ function storedIdentity(
  * for a same-title film: the gate cannot tell an adaptation sharing its
  * show's name and year from the show itself.
  */
-export function automaticDashboardTmdbAttempts(
+export function buildDashboardTmdbAttempts(
     item: DashboardTmdbLookupItem
 ): DashboardTmdbAttempt[] {
     if (item.type !== 'movie' && item.type !== 'series') {
@@ -148,35 +138,6 @@ export function automaticDashboardTmdbAttempts(
 }
 
 /**
- * The attempts the home page makes for one activity row.
- *
- * DEFAUT-VITRINE-CHOIX-TMDB-F2: his own choice on the sheet comes before what
- * the row says, as on the cards (`askCardTitle`). It never reaches the
- * `content` row, so the home page kept the wrong film's image and plot.
- * « Choisir dans TMDB »: that number alone; « Données du fournisseur »: no
- * lookup.
- */
-export function buildDashboardTmdbAttempts(
-    item: DashboardTmdbLookupItem
-): DashboardTmdbAttempt[] {
-    const automatic = automaticDashboardTmdbAttempts(item);
-    const [primary] = automatic;
-    if (!primary) {
-        return automatic;
-    }
-    const { mediaType, title } = primary;
-    const choice = tmdbTitleChoice(mediaType, title);
-    if (choice?.mode === 'provider') {
-        return [];
-    }
-    if (choice?.mode === 'manual') {
-        const { tmdbId } = choice;
-        return [{ mediaType, title, tmdbId, year: null, chosen: true }];
-    }
-    return automatic;
-}
-
-/**
  * Identity of the lookup for an item — memo keys, and the staleness guard
  * callers compare against while a request is in flight.
  *
@@ -197,25 +158,6 @@ export function dashboardTmdbLookupKey(item: DashboardTmdbLookupItem): string {
               primary.originalTitle ?? '',
               primary.year ?? '',
               primary.tmdbId ?? '',
-              ...(primary.chosen ? ['chosen'] : []),
           ].join('|')
         : `${item.type}:${item.title}`;
-}
-
-/** What TMDB says for one attempt: the home page asks it nowhere else. */
-export function askDashboardTmdb(
-    enrichment: Pick<
-        TmdbEnrichmentService,
-        'enrichMovie' | 'enrichTv' | 'getDetailsForMatch'
-    >,
-    attempt: DashboardTmdbAttempt
-): Promise<TmdbDetails | null> {
-    const { mediaType, title, originalTitle, tmdbId, year } = attempt;
-    if (attempt.chosen && tmdbId !== undefined) {
-        return enrichment.getDetailsForMatch(mediaType, tmdbId);
-    }
-    const query = { title, originalTitle, tmdbId, year };
-    return mediaType === 'tv'
-        ? enrichment.enrichTv(query)
-        : enrichment.enrichMovie(query);
 }

@@ -52,8 +52,6 @@
                 [title]="activeDetail()?.playback?.title ?? ''"
                 [playback]="inlinePlayback()"
                 [timelineSegments]="catchupTimelineSegments()"
-                (playbackStarted)="onPlaybackStarted($event)"
-                (playbackFailed)="onPlaybackFailed($event)"
             />
             <app-live-player-phone-chrome />
         </div>

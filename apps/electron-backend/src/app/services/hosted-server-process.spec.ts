@@ -10,6 +10,7 @@ import {
     registerHostedServerEvents,
     stopHostedServerOnQuit,
 } from './hosted-server.service';
+import { store } from './store.service';
 
 jest.mock('electron', () => ({
     app: { isPackaged: true, getAppPath: jest.fn() },
@@ -28,12 +29,22 @@ jest.mock('./database-worker-client', () => ({
 }));
 jest.mock('./local-film/hosted-pc-films', () => ({ hostedPcFilms: {} }));
 jest.mock('./pc-library/pc-library.instance', () => ({ pcLibrary: {} }));
-jest.mock('./store.service', () => ({
-    store: {
-        get: (_key: string, fallback: unknown) => fallback,
-        set: jest.fn(),
-    },
-}));
+jest.mock('./store.service', () => {
+    const kept = new Map<string, unknown>();
+    return {
+        HOSTED_SERVER_ENABLED: 'HOSTED_SERVER_ENABLED',
+        HOSTED_SERVER_LAN_ADDRESS: 'HOSTED_SERVER_LAN_ADDRESS',
+        HOSTED_SERVER_PREVIOUS_LAN_ADDRESS:
+            'HOSTED_SERVER_PREVIOUS_LAN_ADDRESS',
+        store: {
+            get: (key: string, fallback: unknown) =>
+                kept.has(key) ? kept.get(key) : fallback,
+            set: jest.fn((key: string, value: unknown) => {
+                kept.set(key, value);
+            }),
+        },
+    };
+});
 
 const lanAddress = '192.168.40.5';
 const ready = { ready: true, instanceId: 'synthetic-instance' } as const;
@@ -152,6 +163,22 @@ describe('the hosted server prepared before the click', () => {
         await control('stop');
         jest.advanceTimersByTime(PREPARED_SERVER_MS);
         expect(server.kill).not.toHaveBeenCalled();
+
+        // Started again on the same address: « on » alone is written (each
+        // write waits for the disk), and the network is read three times
+        // only: the page's address, the one to take, what the page is told.
+        jest.mocked(store.set).mockClear();
+        jest.mocked(networkInterfaces).mockClear();
+        nextServer();
+        await control({ start: true, lanAddress });
+        expect(
+            jest
+                .mocked(store.set)
+                .mock.calls.filter(([key]) =>
+                    String(key).startsWith('HOSTED_SERVER_')
+                )
+        ).toEqual([['HOSTED_SERVER_ENABLED', true]]);
+        expect(networkInterfaces).toHaveBeenCalledTimes(3);
     });
 
     it('goes when no click comes, or with the app; the next click then starts a new one', async () => {

@@ -19,8 +19,6 @@ const T = (id) => `[data-test-id="${id}"]`;
 // par « molette » : de vrais crans de souris, les images comptées par la sonde des listes ; son chiffre est « perdu1000 », jamais un temps.
 // par « saut » : une liste défilée loin d'un coup, jusqu'à ce que les lignes que ce PC connaît (connuesDuPC) aient toutes ce qui les remplit (« plein »).
 // par « arret » : de vrais crans de souris, puis du dernier pas de la liste jusqu'à ce que plus aucune ligne à l'écran n'attende (« plein », ou « dit » qu'elle n'a rien).
-//   Aucune n'attendait, ou aucune n'a d'émission : plus loin, « places » fois au plus.
-// duPC : en plus, « duPC », quand les lignes que ce PC connaît ont toutes leurs émissions ; « complet » attend aussi le fournisseur (37 à 58 ms contre 178 à 790, 26 déc. 2026).
 // attendre : ce qui doit se voir avant le geste ; jamais venu en 20 s, le geste ne se joue pas.
 const SUITE = [
     {
@@ -321,9 +319,6 @@ const SUITE = [
         ligne: 88,
         sur: '.guide-toolbar__scope-menu [role="menuitemradio"][aria-checked="false"]',
         montre: '.epg-guide__corner',
-        duPC: true,
-        lignes: 'app-epg-guide-row',
-        plein: '.epg-guide-row__block',
         neuf: true,
     },
     // Every channel is listed only here: each opening goes back to the category of Direct.
@@ -343,7 +338,6 @@ const SUITE = [
         sur: 'app-epg-guide .epg-guide__viewport',
         par: 'arret',
         crans: 50,
-        places: 6,
         lignes: 'app-epg-guide-row',
         plein: '.epg-guide-row__block',
         dit: '.epg-guide-row__empty',
@@ -420,7 +414,6 @@ function gesteDansLaPage({
     lignes,
     plein,
     connues,
-    duPC,
     rang,
 }) {
     const place = (e) => {
@@ -568,26 +561,6 @@ function gesteDansLaPage({
                     fois > 1 ? `${ligne} (${fois} fois)` : ligne
                 );
         };
-        /** La dernière émission arrivée dans une ligne que ce PC connaît ; pleines dès « contenu », c'est lui ; aucune à l'écran, rien. Cherchée une fois le geste fini. */
-        const dernierDuPC = () => {
-            const sue = (n) => {
-                const l = n.nodeType === 1 && n.closest(lignes);
-                return (
-                    l &&
-                    connues.includes(chaine(l)) &&
-                    (n.matches(plein) || n.querySelector(plein))
-                );
-            };
-            const quand = vus
-                .filter(([, signe, [n]]) => signe === '+' && sue(n))
-                .map(([arrivee]) => arrivee);
-            if (quand.length) return Math.round(Math.max(...quand));
-            return [...document.querySelectorAll(lignes)].some(
-                (l) => vis(l) && sue(l)
-            )
-                ? r.contenu
-                : null;
-        };
         let t0 = 0;
         const ms = () => performance.now() - t0;
         const noter = (n, ...quoi) => {
@@ -658,7 +631,6 @@ function gesteDansLaPage({
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
                 if (r.contenu === null)
                     r.erreur = 'l’effet attendu n’est jamais venu';
-                else if (duPC) r.duPC = dernierDuPC();
                 r.derniers = derniers();
                 fin(r);
             } else requestAnimationFrame(tour);
@@ -798,7 +770,7 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
     };
     boite.addEventListener('scroll', noter, { passive: true });
     return new Promise((fin) => {
-        const finir = (erreur, ailleurs) => {
+        const finir = (erreur) => {
             boite.removeEventListener('scroll', noter);
             const parcouru = Math.round(Math.abs(boite.scrollTop - depart));
             // Ce qui se remplit encore après est caché : jamais une limite « tout affiché ».
@@ -809,7 +781,7 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
                 complet: null,
                 parcouru,
                 // Raté, il n'a aucun temps : un plafond le lirait.
-                ...(erreur && { contenu: null, erreur, ailleurs }),
+                ...(erreur && { contenu: null, erreur }),
             });
         };
         const tour = () => {
@@ -837,8 +809,7 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
                 return finir(
                     !r.attendues
                         ? 'aucune ligne n’attendait à l’arrêt'
-                        : !r.pleines && 'aucune ligne n’a eu d’émissions',
-                    true
+                        : !r.pleines && 'aucune ligne n’a eu d’émissions'
                 );
             if (depuis > (delai ?? 15000))
                 return finir('des lignes à l’écran attendent toujours');
@@ -848,19 +819,8 @@ function arretDansLaPage({ geste, sur, lignes, plein, dit, depart, delai }) {
     });
 }
 
-/** Jusqu'à une place où des lignes attendaient et ont eu des émissions : au 1er tour, les six passages tombaient au même endroit vide (26 déc. 2026). */
-async function arreter(page, e) {
-    let r;
-    for (let fois = 0; fois < e.places && (!r || r.ailleurs); fois++) {
-        if (r) await pause(700);
-        r = await unArret(page, e);
-    }
-    delete r.ailleurs;
-    return r;
-}
-
 /** Les crans, tous au même rythme, puis l'arrêt. */
-async function unArret(page, e) {
+async function arreter(page, e) {
     const ou = await page.evaluate(({ sur }) => {
         const boite = document.querySelector(sur);
         const { left, top, width, height } = boite.getBoundingClientRect();
@@ -895,10 +855,7 @@ async function jouer(page, e, profil) {
     if (e.par === 'arret') return arreter(page, e);
     return e.par === 'molette'
         ? require('./measure-listes.cjs').glisser(page, e)
-        : page.evaluate(
-              gesteDansLaPage,
-              e.duPC ? { ...e, connues: connuesDuPC(profil) } : e
-          );
+        : page.evaluate(gesteDansLaPage, e);
 }
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
