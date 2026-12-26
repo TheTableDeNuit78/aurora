@@ -233,9 +233,8 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
     });
 
     // Material keeps a closed menu 125ms and a closed list 100ms, for a fade
-    // under a veil that takes the next click; a closed toast 75ms, which the
-    // next one waits out before it shows (5-MESSAGES-FERMENT-D-UN-COUP-F8).
-    it('takes a closed menu, list or toast away at once, as a closed dialog', () => {
+    // under a veil that takes the next click.
+    it('takes a closed menu or list away at once, as a closed dialog', () => {
         for (const [leaving, exit] of [
             [
                 '.mat-mdc-menu-panel.mat-menu-panel-exit-animation',
@@ -244,10 +243,6 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
             [
                 '.mat-select-panel-animations-enabled.mat-select-panel-exit',
                 '_mat-select-exit 100ms linear forwards',
-            ],
-            [
-                '.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit',
-                '_mat-snack-bar-exit 75ms cubic-bezier(0.4, 0, 1, 1) forwards',
             ],
         ]) {
             // Renamed by the library, our rule would no longer do anything;

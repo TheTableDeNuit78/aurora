@@ -1,57 +1,53 @@
 {
- "source": "b7d4c158b126d5b44750f43d1da5e2a2f9cfe78d",
+ "source": "ec7b8e006ec13954f60c434799232b49143d8e5c",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "compile-cache.spec.ts",
+  "serveur-etapes.json"
  ],
- "base": "6db1ba68a5467f32afe0e8e59ce928bacde78a08",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-etapes-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 1,
+   "images": [
+    "serveur.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-etapes-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 2,
+   "images": [
+    "serveur.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-serveur-etapes-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": true,
+   "machine": 3,
+   "images": [
+    "serveur.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
+   "apps/electron-backend/src/app/services/compile-cache.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "oter-du-disque-1",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
-    ],
-    "tombe": "asks once, listing each chosen file",
-    "dit": "la ligne attend la réponse du disque"
-   },
-   {
-    "id": "oter-du-disque-2",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
-    ],
-    "tombe": "asks once, listing each chosen file",
-    "dit": "un fichier effacé revient un instant, avant la liste relue"
-   },
-   {
-    "id": "oter-du-disque-3",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts"
-    ],
-    "tombe": "says what went and which files stayed",
-    "dit": "un fichier gardé ne revient jamais"
-   },
-   {
-    "id": "oter-du-disque-4",
-    "specs": [
-     "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts"
-    ],
-    "tombe": "removes a finished file on the disk from the disk",
-    "dit": "la page montre encore ce qui part"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "libs/portal/downloads/feature/src/lib/download-manager-actions.remove-from-disk.spec.ts",
-   "libs/portal/downloads/feature/src/lib/download-manager-actions.service.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.spec.ts",
-   "libs/portal/downloads/feature/src/lib/downloads.component.ts"
+   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-etapes-1.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-etapes-2.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-etapes-3.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-serveur-etapes.support.ts"
   ]
  }
 }
