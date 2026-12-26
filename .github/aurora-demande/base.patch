@@ -1,879 +1,299 @@
-diff --git a/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts b/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts
-index f99020ebc..02abe76c3 100644
---- a/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts
-+++ b/apps/web-e2e/src/aurora-telephone-accueil-tmdb.e2e.ts
-@@ -132,17 +132,9 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
-             await page.route(`${RELAY}/status`, (route) =>
-                 route.fulfill({ json: { available: true } })
-             );
--            // Le relais répond avant d'avoir retrouvé internet : la rangée
--            // vient d'elle-même, l'Accueil resté ouvert
--            // (DEFAUT-RANGEES-TMDB-ECHEC-F3).
--            let refused = 0;
-             await page.route(`${RELAY}/3/**`, (route) => {
-                 const path = new URL(route.request().url()).pathname;
-                 if (path.endsWith('/trending/movie/week')) {
--                    if (refused === 0) {
--                        refused++;
--                        return route.fulfill({ status: 502, json: {} });
--                    }
-                     return route.fulfill({
-                         json: {
-                             results: [
-@@ -176,7 +168,6 @@ test.describe('@telephone l’Accueil et le TMDB du PC @self-hosted', () => {
-                 '[data-test-id="dashboard-tmdb-trending-rail"]'
-             );
-             await expect(rail).toBeVisible({ timeout: 30_000 });
--            expect(refused).toBe(1);
-             const card = rail.getByRole('link', { name: KEPT.title });
-             await expect(card).toBeVisible();
-             // « Français seulement » coché au téléphone : le titre d'une
-diff --git a/libs/services/src/lib/catalog-title-match.service.spec.ts b/libs/services/src/lib/catalog-title-match.service.spec.ts
-index 63eedc866..7c1aec374 100644
---- a/libs/services/src/lib/catalog-title-match.service.spec.ts
-+++ b/libs/services/src/lib/catalog-title-match.service.spec.ts
-@@ -354,12 +354,6 @@ describe('CatalogTitleMatchService requests', () => {
-         ).resolves.toEqual([]);
- 
-         expect(dbMatchTitles).toHaveBeenCalledTimes(2);
--
--        // Who asks whether the library was read is told it was not.
--        dbMatchTitles.mockRejectedValueOnce(new Error('worker gone'));
--        await expect(service.lookUpTitles(['Dune'])).resolves.toBeNull();
--        dbMatchTitles.mockResolvedValueOnce([]);
--        await expect(service.lookUpTitles(['Dune'])).resolves.toEqual([]);
-         warn.mockRestore();
-     });
- });
-@@ -425,9 +419,7 @@ describe('CatalogTitleMatchService on a phone', () => {
-             .mockImplementation(() => undefined);
-         setLocalTitleMatcher(jest.fn().mockRejectedValue(new Error('gone')));
- 
--        const matching = service();
--        await expect(matching.matchTitles(['Dune'])).resolves.toEqual([]);
--        await expect(matching.lookUpTitles(['Dune'])).resolves.toBeNull();
-+        await expect(service().matchTitles(['Dune'])).resolves.toEqual([]);
-         expect(warn).toHaveBeenCalledWith(
-             'Title matching on this device failed:',
-             expect.objectContaining({ message: 'gone' })
-diff --git a/libs/services/src/lib/catalog-title-match.service.ts b/libs/services/src/lib/catalog-title-match.service.ts
-index 5ac1e659e..70f29727c 100644
---- a/libs/services/src/lib/catalog-title-match.service.ts
-+++ b/libs/services/src/lib/catalog-title-match.service.ts
-@@ -228,16 +228,7 @@ export class CatalogTitleMatchService {
-         return hasWorker() || (local !== null && local.isAvailable());
-     }
- 
--    /** The rows found; a lookup that failed answers none too. */
-     async matchTitles(titles: string[]): Promise<CatalogTitleMatch[]> {
--        return (await this.lookUpTitles(titles)) ?? [];
--    }
--
--    /**
--     * As `matchTitles`, but `null` when the library could not be read: that
--     * says nothing of what it holds, and the caller may ask again.
--     */
--    async lookUpTitles(titles: string[]): Promise<CatalogTitleMatch[] | null> {
-         if (!this.isAvailable || titles.length === 0) {
-             return [];
-         }
-@@ -255,8 +246,9 @@ export class CatalogTitleMatchService {
-             try {
-                 return await local.match(unique);
-             } catch (error) {
-+                // As the worker's: an empty answer is a failed lookup.
-                 console.warn('Title matching on this device failed:', error);
--                return null;
-+                return [];
-             }
-         }
-         const matches: CatalogTitleMatch[] = [];
-@@ -272,9 +264,10 @@ export class CatalogTitleMatchService {
-                     ))
-                 );
-             } catch (error) {
--                // All or nothing, as with one request.
-+                // All or nothing, as with one request: callers treat an
-+                // empty answer as a failed lookup they may run again.
-                 console.warn('Cross-playlist title matching failed:', error);
--                return null;
-+                return [];
-             }
-         }
-         return matches;
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-index 5aafa9a8c..2382d886e 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.spec.ts
-@@ -131,7 +131,7 @@ describe('DashboardRecommendationsService', () => {
-                     provide: CatalogTitleMatchService,
-                     useValue: {
-                         isAvailable: options.matchingAvailable ?? true,
--                        lookUpTitles: matchTitles,
-+                        matchTitles,
-                     },
-                 },
-                 {
-@@ -230,8 +230,7 @@ describe('DashboardRecommendationsService', () => {
-         );
-         const service = createService();
- 
--        // Every seed answered: too few cards is a verdict, not a failure.
--        await expect(service.load()).resolves.toBeUndefined();
-+        await service.load();
-         expect(service.items()).toEqual([]);
-         expect(service.seedTitles()).toEqual([]);
- 
-@@ -790,28 +789,19 @@ describe('DashboardRecommendationsService', () => {
-         const first = service.load();
-         recentVod = [{ title: 'Heat', type: 'movie' }];
-         recentAll = [...recentVod];
--        const asked = service.load(); // one runs: it must queue
-+        await service.load(); // dropped by the loading guard — must queue
- 
-         resolveFirst({
-             recommendations: {
-                 results: recTitles.map((title, i) => rec(100 + i, title)),
-             },
-         });
--        // Both resolve only after the queued re-run completes.
--        await Promise.all([first, asked]);
-+        await first; // resolves only after the queued re-run completes
- 
-         expect(enrichMovie).toHaveBeenCalledTimes(2);
-         expect(enrichMovie.mock.calls[1][0]).toEqual(
-             expect.objectContaining({ title: 'Heat' })
-         );
--
--        // The Home left, then opened again while it runs: the page now open
--        // is told that it failed, as the one left is.
--        enrichMovie.mockResolvedValue(null);
--        recentVod = [{ title: 'Alien', type: 'movie' }];
--        await expect(
--            Promise.all([service.load(), service.load()])
--        ).resolves.toEqual(['failed', 'failed']);
-     });
- 
-     it('recovers a previously successful input set after a hidden interlude', async () => {
-@@ -997,7 +987,7 @@ describe('DashboardRecommendationsService', () => {
-         expect(titles).not.toContain('Слышь, смотрел?');
-     });
- 
--    it('keeps the rail when a refresh cannot reach TMDB or read the library, and says it failed', async () => {
-+    it('keeps the rail when a refresh cannot reach TMDB', async () => {
-         const service = createService();
- 
-         await service.load();
-@@ -1007,21 +997,10 @@ describe('DashboardRecommendationsService', () => {
-         // that there is nothing to recommend.
-         recentVod = [{ title: 'Heat', type: 'movie' }];
-         recentAll = [...recentVod];
--        enrichMovie.mockResolvedValueOnce(null);
--        await expect(service.load()).resolves.toBe('failed');
--        expect(service.items()).toHaveLength(recTitles.length);
-+        enrichMovie.mockResolvedValue(null);
-+        await service.load();
- 
--        // Nor is a library that could not be read: before, it emptied the
--        // rail until the next visit to the Home.
--        matchTitles.mockResolvedValueOnce(null);
--        const retry = service.load(true);
--        expect(service.loading()).toBe(false);
--        await expect(retry).resolves.toBe('failed');
-         expect(service.items()).toHaveLength(recTitles.length);
--        expect(service.seedTitles()).toEqual(['The Matrix']);
--
--        await expect(service.load(true)).resolves.toBeUndefined();
--        expect(service.seedTitles()).toEqual(['Heat']);
-     });
- 
-     it('drops a since-favorited card even when the refresh fails', async () => {
-@@ -1327,13 +1306,6 @@ describe('DashboardRecommendationsService', () => {
- 
-         await service.load();
-         expect(enrichMovie.mock.calls.length).toBeGreaterThan(callsAfterFirst);
--
--        // Too few cards without its answer: no verdict, the open Home asks
--        // again.
--        matchTitles.mockImplementationOnce(async (titles: string[]) =>
--            titles.slice(0, 4).map((title) => match(title))
--        );
--        await expect(service.load()).resolves.toBe('failed');
-     });
- 
-     it('retries on the next visit when no seed resolved', async () => {
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-index bbeaf9e2b..cac8741ea 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-recommendations.service.ts
-@@ -11,16 +11,11 @@ import {
- import { DashboardDataService } from './dashboard-data.service';
- import { hiddenTitleLookup } from './dashboard-hidden-titles.util';
- import { libraryRevision } from './dashboard-library-revision';
--import {
--    DashboardKeptSeed,
--    mostRecentSeeds,
--    readKeptSeeds,
--    toKeptSeed,
--    writeKeptSeeds,
--} from './dashboard-kept-seeds.util';
-+import { toDateTimestamp } from './dashboard-mappers';
+diff --git a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+index 7d80053fe..c2781f271 100644
+--- a/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-recommendations-keep.e2e.ts
+@@ -1,9 +1,4 @@
+-import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
+-import { randomUUID } from 'node:crypto';
+-import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+-import { tmpdir } from 'node:os';
+-import { join } from 'node:path';
+-import { crashElectronApp } from './support/crash-electron-app';
++import type { APIRequestContext, Page } from '@playwright/test';
  import {
-     DashboardTmdbLookupItem,
-     buildDashboardTmdbAttempts,
-+    dashboardTmdbLookupKey,
- } from './dashboard-tmdb-lookup.util';
- import {
-     ExclusionIndex,
-@@ -33,9 +28,6 @@ import {
-     trustedReleaseYear,
- } from './dashboard-recommendations.util';
+     addXtreamPortal,
+     clickCategoryByNameExact,
+@@ -11,7 +6,7 @@ import {
+     expect,
+     goToDashboard,
+     launchElectronApp,
+-    type LaunchedElectronApp,
++    openGlobalRecent,
+     openSettings,
+     openSettingsSection,
+     resetMockServers,
+@@ -59,96 +54,6 @@ async function fetchCatalogMovies(
+     return (await response.json()) as CatalogMovie[];
+ }
  
--export { DASHBOARD_KEPT_SEEDS_STORAGE_KEY } from './dashboard-kept-seeds.util';
--export type { DashboardKeptSeed } from './dashboard-kept-seeds.util';
+-// PROBE (window 3, 26 Dec 2026), never delivered: does localStorage reach the
+-// disk when Aurora closes?
+-const SEEDS_KEY = 'aurora:dashboard-kept-seeds';
+-const MARKS_KEY = 'aurora:dashboard-hidden-from-home';
+-const ROUNDS_FILE = join(tmpdir(), 'aurora-probe-close-rounds.txt');
 -
- interface LoadedRecommendations {
-     candidates: readonly RecommendationCandidate[];
-     matches: readonly CatalogTitleMatch[];
-@@ -54,8 +46,87 @@ interface SeedRecommendations {
-  * two cards reads worse than no rail.
-  */
- export const MIN_RECOMMENDATION_MATCHES = 5;
-+const MAX_SEEDS = 3;
- const MAX_ITEMS = 18;
- 
-+/** Where the titles taken out of « Reprendre » stay seeds, across launches. */
-+export const DASHBOARD_KEPT_SEEDS_STORAGE_KEY = 'aurora:dashboard-kept-seeds';
-+
-+/**
-+ * A title taken out of « Reprendre », with when it was last watched, and its
-+ * account and id: a foreign title the listening heard in French stays a seed
-+ * (C142 a). A seed kept before 26 Nov 2026 has neither: hidden, as it was.
-+ */
-+export type DashboardKeptSeed = DashboardTmdbLookupItem & {
-+    readonly viewed_at?: unknown;
-+    readonly playlist_id?: string;
-+    readonly xtream_id?: string | number;
-+};
-+
-+/**
-+ * The seeds among `items`, most recently watched first (a stable sort: the
-+ * history's own order among equal dates), one per TMDB lookup.
-+ */
-+function mostRecentSeeds<T extends DashboardKeptSeed>(
-+    items: readonly T[]
-+): T[] {
-+    const seeds: T[] = [];
-+    const seen = new Set<string>();
-+    const byDate = [...items].sort(
-+        (a, b) => toDateTimestamp(b.viewed_at) - toDateTimestamp(a.viewed_at)
-+    );
-+    for (const item of byDate) {
-+        if (buildDashboardTmdbAttempts(item).length === 0) {
-+            continue;
-+        }
-+        const key = dashboardTmdbLookupKey(item);
-+        if (seen.has(key)) {
-+            continue;
-+        }
-+        seen.add(key);
-+        seeds.push(item);
-+        if (seeds.length === MAX_SEEDS) {
-+            break;
-+        }
-+    }
-+    return seeds;
-+}
-+
-+/** What a kept seed needs for its lookup, and nothing of the row besides. */
-+function toKeptSeed(item: DashboardKeptSeed): DashboardKeptSeed {
-+    return {
-+        title: item.title,
-+        type: item.type,
-+        source: item.source,
-+        tmdb_id: item.tmdb_id,
-+        release_year: item.release_year,
-+        original_title: item.original_title,
-+        stalker_item: item.stalker_item,
-+        viewed_at: item.viewed_at,
-+        playlist_id: item.playlist_id,
-+        xtream_id: item.xtream_id,
-+    };
-+}
-+
-+function readKeptSeeds(): DashboardKeptSeed[] {
-+    try {
-+        const stored: unknown = JSON.parse(
-+            localStorage.getItem(DASHBOARD_KEPT_SEEDS_STORAGE_KEY) ?? '[]'
-+        );
-+        return Array.isArray(stored)
-+            ? stored.filter(
-+                  (seed): seed is DashboardKeptSeed =>
-+                      typeof seed === 'object' &&
-+                      seed !== null &&
-+                      typeof (seed as DashboardKeptSeed).title === 'string' &&
-+                      typeof (seed as DashboardKeptSeed).type === 'string'
-+              )
-+            : [];
-+    } catch {
-+        return [];
-+    }
-+}
-+
- /**
-  * "Because you watched" dashboard rail data. TMDB has no account-free
-  * "recommendations for you" endpoint, so the rail is seeded from the
-@@ -71,8 +142,7 @@ const MAX_ITEMS = 18;
-  * A load is keyed by the seed set AND the watched/favorited exclusion set,
-  * so watching something new re-seeds the rail and favoriting a recommended
-  * title removes it on the next dashboard visit; failed loads (TMDB
-- * unreachable, the library not read) do not latch: they answer « failed »,
-- * and the open Home asks again. A load requested while one
-+ * unreachable) do not latch and retry instead. A load requested while one
-  * is in flight is queued and re-run afterwards, so a mid-flight history
-  * change cannot strand a stale rail.
-  */
-@@ -120,10 +190,8 @@ export class DashboardRecommendationsService {
-         const contributed = new Set(this.items().map((item) => item.seedTitle));
-         return this.seedOrder().filter((title) => contributed.has(title));
-     });
--    /** A first load runs: its waiting row may show (never for a retry). */
-     readonly loading = signal(false);
- 
--    private running: Promise<void | 'failed'> | null = null;
-     private loadedKey: string | null = null;
-     private rerunQueued = false;
-     /** Titles taken out of « Reprendre », still seeds; most recent first. */
-@@ -160,7 +228,14 @@ export class DashboardRecommendationsService {
- 
-     private saveKeptSeeds(kept: DashboardKeptSeed[]): void {
-         this.keptSeeds = kept;
--        writeKeptSeeds(kept);
-+        try {
-+            localStorage.setItem(
-+                DASHBOARD_KEPT_SEEDS_STORAGE_KEY,
-+                JSON.stringify(kept)
-+            );
-+        } catch {
-+            // No storage: they stay seeds for this launch only.
-+        }
-     }
- 
-     /** The kept seeds « Show French content only » lets through. */
-@@ -179,33 +254,14 @@ export class DashboardRecommendationsService {
-         return this.enrichment.isEnabled() && this.titleMatch.isAvailable;
-     }
- 
--    load(retry = false): Promise<void | 'failed'> {
--        if (this.running) {
-+    async load(): Promise<void> {
-+        if (!this.isAvailable) {
-+            return;
-+        }
-+        if (this.loading()) {
-             // Re-run after the active load settles — its result may be for
--            // a seed/exclusion set that just went stale. Who asks now (the
--            // Home left, then opened again) gets that run's answer.
-+            // a seed/exclusion set that just went stale.
-             this.rerunQueued = true;
--            return this.running;
--        }
--        this.running = this.loadUntilCurrent(retry);
--        return this.running;
+-const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+-
+-/** The profile's Local Storage files, the oldest first, as latin1 text. */
+-function localStorageFiles(dataDir: string): string[] {
+-    const base = join(dataDir, 'user-data', 'Local Storage', 'leveldb');
+-    try {
+-        return readdirSync(base)
+-            .filter((name) => /\.(log|ldb)$/.test(name))
+-            .sort()
+-            .map((name) => {
+-                try {
+-                    return readFileSync(join(base, name), 'latin1');
+-                } catch {
+-                    return '';
+-                }
+-            });
+-    } catch {
+-        return [];
 -    }
--
--    private async loadUntilCurrent(retry: boolean): Promise<void | 'failed'> {
--        try {
--            let answer = await this.loadOnce(retry);
--            while (this.rerunQueued) {
--                this.rerunQueued = false;
--                answer = await this.loadOnce(false);
--            }
--            return answer;
--        } finally {
--            this.running = null;
--        }
--    }
--
--    private async loadOnce(retry: boolean): Promise<void | 'failed'> {
--        if (!this.isAvailable) {
-             return;
-         }
-         const seeds = this.selectSeeds();
-@@ -234,41 +290,31 @@ export class DashboardRecommendationsService {
-             return;
-         }
- 
--        this.loading.set(!retry);
--        let read = false;
-+        this.loading.set(true);
-         try {
-             const perSeed = await Promise.all(
-                 seeds.map((seed) => this.recommendationsForSeed(seed))
-             );
--            const load = perSeed.some((seed) => seed.resolved)
--                ? await this.attachMatches(
--                      this.mergeCandidates(
--                          perSeed.map((seed) => seed.entries),
--                          excluded
--                      )
--                  )
--                : null;
--            // No seed resolved (TMDB is likely unreachable or every lookup
--            // missed), or the library could not be read. Do NOT latch —
--            // the open Home and its next visit ask again —
-+            // No seed resolved: TMDB is likely unreachable or every lookup
-+            // missed. Do NOT latch — the next dashboard visit retries —
-             // and do NOT blank the rail either: a failed refresh is not a
-             // verdict that there is nothing to recommend, and removing
-             // still-valid cards is the worse answer for an offline user.
-             // Only the cards the user has meanwhile watched or favorited
-             // are dropped, since those the failure cannot excuse.
--            if (!load) {
-+            if (!perSeed.some((seed) => seed.resolved)) {
-                 this.dropExcludedCards(excluded);
-             } else {
-+                const candidates = this.mergeCandidates(
-+                    perSeed.map((seed) => seed.entries),
-+                    excluded
-+                );
-+                const load = await this.attachMatches(candidates);
-                 const matched = buildRecommendationItems(
-                     load.candidates,
-                     load.matches,
-                     MAX_ITEMS
-                 );
--                // Too few cards while a seed has no answer: that seed may
--                // hold the others, so it is no verdict either.
--                read =
--                    matched.length >= MIN_RECOMMENDATION_MATCHES ||
--                    perSeed.every((seed) => seed.resolved);
-                 if (matched.length >= MIN_RECOMMENDATION_MATCHES) {
-                     this.loaded.set(load);
-                     this.seedOrder.set(perSeed.map((seed) => seed.seedTitle));
-@@ -286,8 +332,12 @@ export class DashboardRecommendationsService {
-                         : null;
-                 } else {
-                     // Below the threshold the rail is hidden — and NOT
--                    // latched: the next visit re-runs it, cheaply (cached
--                    // enrichment + one batched lookup).
-+                    // latched: an empty match result is indistinguishable
-+                    // from a transient worker failure at this layer
-+                    // (matchTitles maps failures to []), and re-running is
-+                    // cheap (cached enrichment + one batched `matchTitles`
-+                    // call).
-+                    // Mirrors the trending rail's retry-on-empty semantics.
-                     // The PREVIOUS key must reset too: it described the
-                     // rail that was just cleared, and returning to those
-                     // exact inputs (say, un-favoriting again) would
-@@ -302,7 +352,11 @@ export class DashboardRecommendationsService {
-         } finally {
-             this.loading.set(false);
-         }
--        return read ? undefined : 'failed';
-+
-+        if (this.rerunQueued) {
-+            this.rerunQueued = false;
-+            await this.load();
-+        }
-     }
- 
-     /**
-@@ -541,14 +595,13 @@ export class DashboardRecommendationsService {
-         return { exact, baseYears };
-     }
- 
--    /** Null: the library could not be read. */
-     private async attachMatches(
-         candidates: readonly RecommendationCandidate[]
--    ): Promise<LoadedRecommendations | null> {
-+    ): Promise<LoadedRecommendations> {
-         if (candidates.length === 0) {
-             return EMPTY_LOAD;
-         }
--        // Both aliases go into the ONE batched `lookUpTitles` call; the index
-+        // Both aliases go into the ONE batched `matchTitles` call; the index
-         // lookup prefers the localized form. Built with a loop rather than
-         // flatMap — the web app compiles this lib against `lib: es2018`,
-         // which predates Array.prototype.flatMap.
-@@ -559,7 +612,7 @@ export class DashboardRecommendationsService {
-                 queryTitles.push(candidate.originalTitle);
-             }
-         }
--        const matches = await this.titleMatch.lookUpTitles(queryTitles);
--        return matches && { candidates, matches };
-+        const matches = await this.titleMatch.matchTitles(queryTitles);
-+        return { candidates, matches };
-     }
- }
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts
-index 6bc021b02..309ff26ed 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.spec.ts
-@@ -71,7 +71,7 @@ describe('DashboardTrendingService', () => {
-                     provide: CatalogTitleMatchService,
-                     useValue: {
-                         isAvailable: options.matchingAvailable ?? true,
--                        lookUpTitles: matchTitles,
-+                        matchTitles,
-                     },
-                 },
-                 { provide: DashboardDataService, useValue: data },
-@@ -412,25 +412,15 @@ describe('DashboardTrendingService', () => {
-         expect(service.items()).toEqual([]);
-     });
- 
--    it('says it failed and may be asked again, TMDB silent or the library not read', async () => {
-+    it('retries on the next visit when the first load came back empty', async () => {
-         getTrendingWeek.mockResolvedValueOnce([]);
-         const service = createService();
- 
--        // The Home left, then opened again while it runs: both are told.
--        await expect(
--            Promise.all([service.load(), service.load()])
--        ).resolves.toEqual(['failed', 'failed']);
--        expect(service.items()).toEqual([]);
--
--        // Before, a library not read hid the row until the app restarted.
--        matchTitles.mockResolvedValueOnce(null);
--        const retry = service.load(true);
--        expect(service.loading()).toBe(false);
--        await expect(retry).resolves.toBe('failed');
-+        await service.load();
-         expect(service.items()).toEqual([]);
- 
--        await expect(service.load(true)).resolves.toBeUndefined();
--        expect(getTrendingWeek).toHaveBeenCalledTimes(3);
-+        await service.load();
-+        expect(getTrendingWeek).toHaveBeenCalledTimes(2);
-         expect(service.items()).toHaveLength(1);
-     });
- });
-diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
-index ac3642613..659b2c9d4 100644
---- a/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
-+++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-trending.service.ts
-@@ -81,9 +81,7 @@ export class DashboardTrendingService {
-         }
-         return items;
-     });
--    /** A first load runs: its waiting row may show (never for a retry). */
-     readonly loading = signal(false);
--    private running: Promise<void | 'failed'> | null = null;
- 
-     /** The `libraryRevision` the matches were read under. */
-     private loadedRevision: string | null = null;
-@@ -97,66 +95,45 @@ export class DashboardTrendingService {
-      * French content only" changes: the library matches were read under
-      * the other value (the trending list itself is cached for a day); in
-      * the phone app, also each time it kept new lists (3.51).
--     * Empty or failed loads (TMDB temporarily unreachable, the library not
--     * read) do NOT latch, so the rail is not hidden until an app restart:
--     * they answer « failed », and the open Home asks again (a `retry`), as
--     * the next visit does.
-+     * Empty or failed loads (TMDB temporarily unreachable) do NOT latch, so
-+     * the next dashboard visit retries instead of hiding the rail until an
-+     * app restart.
-      */
--    load(retry = false): Promise<void | 'failed'> {
--        // Asked while it runs (the Home left, then opened again): the same
--        // answer, so the page now open knows when it failed.
--        this.running ??= this.loadUntilCurrent(retry);
--        return this.running;
--    }
--
--    private async loadUntilCurrent(retry: boolean): Promise<void | 'failed'> {
--        try {
--            let revision = libraryRevision();
--            let answer = await this.loadOnce(revision, retry);
--            // It changed while this load ran: its matches are stale.
--            while (
--                this.loadedRevision === revision &&
--                libraryRevision() !== revision
--            ) {
--                revision = libraryRevision();
--                answer = await this.loadOnce(revision, false);
--            }
--            return answer;
--        } finally {
--            this.running = null;
--        }
--    }
--
--    private async loadOnce(
--        revision: string,
--        retry: boolean
--    ): Promise<void | 'failed'> {
--        if (this.loadedRevision === revision || !this.isAvailable) {
-+    async load(): Promise<void> {
-+        const revision = libraryRevision();
-+        if (
-+            this.loadedRevision === revision ||
-+            this.loading() ||
-+            !this.isAvailable
-+        ) {
-             return;
-         }
--        this.loading.set(!retry);
-+        this.loading.set(true);
- 
--        let read = false;
-         try {
-             const entries =
-                 await this.enrichment.getTrendingWeek(TRENDING_SEARCHED);
--            const matches =
--                entries.length > 0
--                    ? await this.titleMatch.lookUpTitles(
--                          matchQueryTitles(entries)
--                      )
--                    : null;
--            if (matches) {
--                this.loaded.set({ entries, matches });
--                this.loadedRevision = revision;
--                read = true;
-+            if (entries.length === 0) {
-+                return;
-             }
-+
-+            const matches = await this.titleMatch.matchTitles(
-+                matchQueryTitles(entries)
-+            );
-+            this.loaded.set({ entries, matches });
-+            this.loadedRevision = revision;
-         } catch (error) {
-             console.warn('Dashboard trending load failed:', error);
-         } finally {
-             this.loading.set(false);
-         }
--        return read ? undefined : 'failed';
-+        // It changed while this load ran: its matches are stale.
-+        if (
-+            this.loadedRevision === revision &&
-+            libraryRevision() !== revision
-+        ) {
-+            void this.load();
-+        }
-     }
- }
- 
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-index eed24e219..611ac4f88 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.spec.ts
-@@ -4,10 +4,7 @@ import {
-     signal,
- } from '@angular/core';
- import { TestBed } from '@angular/core/testing';
--import {
--    announceContentLanguageChange,
--    NetworkStatusService,
--} from '@iptvnator/services';
-+import { announceContentLanguageChange } from '@iptvnator/services';
- import { XTREAM_CATALOG_CHANGED_EVENT } from '@iptvnator/services/xtream-daily-refresh';
- import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
- import {
-@@ -105,9 +102,8 @@ function connect() {
-         /** TMDB and the title matching (the phone's: its PC's relay). */
-         available: signal(true),
-     };
--    const answers = (): Promise<void | 'failed'> => Promise.resolve();
--    const trendingLoad = jest.fn(answers);
--    const recommendationsLoad = jest.fn(answers);
-+    const trendingLoad = jest.fn(() => Promise.resolve());
-+    const recommendationsLoad = jest.fn(() => Promise.resolve());
-     const host: DashboardTmdbRailsHost = {
-         dashboardRails: () => ({
-             tmdbTrending: state.trending(),
-@@ -241,76 +237,6 @@ describe('connectDashboardTmdbRails', () => {
-         expect(trendingLoad).toHaveBeenCalledTimes(1);
-         expect(recommendationsLoad).toHaveBeenCalledTimes(1);
-     });
--
--    // 5-ESSAI-RECOMMANDATIONS-120-A-DEUX-INSTABLE-F3: before, a rail whose
--    // load failed stayed away until the next visit to the Home.
--    it('asks a rail that failed again, a few times, then when the network is back, and never once he left', async () => {
--        jest.useFakeTimers();
--        const online = signal(true);
--        TestBed.configureTestingModule({
--            providers: [
--                {
--                    provide: NetworkStatusService,
--                    useValue: { online, check: () => online() },
--                },
--            ],
--        });
--        try {
--            const { state, trendingLoad, recommendationsLoad, injector } =
--                connect();
--            trendingLoad.mockResolvedValueOnce('failed');
--            recommendationsLoad.mockResolvedValue('failed');
--            state.favoritesLoaded.set(true);
--            state.continueWatchingSettled.set(true);
--            TestBed.tick();
--
--            await jest.advanceTimersByTimeAsync(2_000);
--            // Asked again quietly: a retry draws no waiting row.
--            expect(recommendationsLoad.mock.calls).toEqual([[false], [true]]);
--            expect(trendingLoad).toHaveBeenCalledTimes(2);
--            await jest.advanceTimersByTimeAsync(10_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(3);
--            await jest.advanceTimersByTimeAsync(600_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(4);
--
--            online.set(false);
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(600_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(4);
--            online.set(true);
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(5);
--
--            // Still no network after the last try: every minute, as Chromium
--            // can miss « online ».
--            online.set(false);
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(72_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(8);
--            await jest.advanceTimersByTimeAsync(120_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(10);
--            // The one that answered is left alone throughout.
--            expect(trendingLoad).toHaveBeenCalledTimes(2);
--
--            // Left with one row loading and the other about to be asked.
--            let tell!: (answer: 'failed') => void;
--            trendingLoad.mockReturnValueOnce(
--                new Promise((done) => (tell = done))
--            );
--            announceContentLanguageChange();
--            TestBed.tick();
--            await jest.advanceTimersByTimeAsync(0);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(11);
--            injector.destroy();
--            tell('failed');
--            await jest.advanceTimersByTimeAsync(600_000);
--            expect(recommendationsLoad).toHaveBeenCalledTimes(11);
--            expect(trendingLoad).toHaveBeenCalledTimes(3);
--        } finally {
--            jest.useRealTimers();
--        }
--    });
- });
- 
- // Idea 77 (IDEES-DEC-2026.md:806): « Cette semaine dans tes séries ».
-diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-index bec04a58b..edc4a7bd3 100644
---- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-+++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-tmdb-rails.ts
-@@ -1,5 +1,5 @@
--import { DestroyRef, effect, inject, untracked } from '@angular/core';
--import { HeardFrenchTitles, NetworkStatusService } from '@iptvnator/services';
-+import { effect, inject, untracked } from '@angular/core';
-+import { HeardFrenchTitles } from '@iptvnator/services';
- import type {
-     CatalogTitleMatch,
-     DashboardRailsSettings,
-@@ -77,9 +77,6 @@ export function dashboardTmdbCardSubtitle(
-     return (showAccount && playlistDisplayLabel(playlistName)) || undefined;
- }
- 
--/** Loads a rail; « failed »: TMDB or the library could not be read. */
--type LoadTmdbRail = (retry?: boolean) => Promise<void | 'failed'>;
--
- /**
-  * What the TMDB rails' loading reads from the dashboard; the rails
-  * component satisfies it structurally, so the gate and its effects live
-@@ -106,11 +103,11 @@ export interface DashboardTmdbRailsHost {
-      * PC's, known once the relay answered (3R-TEL-ACCUEIL-TMDB-F5).
-      */
-     readonly trendingService: {
--        readonly load: LoadTmdbRail;
-+        load(): Promise<void>;
-         readonly isAvailable: boolean;
-     };
-     readonly recommendationsService: {
--        readonly load: LoadTmdbRail;
-+        load(): Promise<void>;
-         readonly isAvailable: boolean;
-     };
- }
-@@ -135,62 +132,9 @@ export function shouldLoadTmdbRail(
-     );
- }
- 
--/** When a rail whose load failed is asked again, the Home still open. */
--const TMDB_RAIL_RETRY_MS: readonly number[] = [2_000, 10_000, 60_000];
--/** Then, as long as the device says it has no network. */
--const TMDB_RAIL_OFFLINE_RETRY_MS = 60_000;
--
--/**
-- * A rail's load, asked again by itself when it failed: a connection not back
-- * yet (the PC just woken), the database busy. Before, the row stayed away
-- * until the next visit to the Home. A few times only — a title TMDB does not
-- * know fails each time —, then once more whenever the network comes back:
-- * each failure reads the network itself, as Chromium does not always send
-- * « online » (`NetworkStatusService.check`).
-- */
--function injectTmdbRailLoad(load: LoadTmdbRail): () => void {
--    const network = inject(NetworkStatusService);
--    let timer: ReturnType<typeof setTimeout> | undefined;
--    let tries = 0;
--    let failed = false;
--    let left = false;
--    const ask = async (retry: boolean): Promise<void> => {
--        clearTimeout(timer);
--        failed = (await load(retry)) === 'failed';
--        if (!failed || left) return;
--        const online = network.check();
--        const wait =
--            TMDB_RAIL_RETRY_MS[tries] ??
--            (online ? undefined : TMDB_RAIL_OFFLINE_RETRY_MS);
--        if (wait === undefined) return;
--        tries++;
--        clearTimeout(timer);
--        timer = setTimeout(() => void ask(true), wait);
--    };
--    inject(DestroyRef).onDestroy(() => {
--        left = true;
--        clearTimeout(timer);
--    });
--    effect(() => {
--        if (!network.online() || !failed) return;
--        tries = 0;
--        untracked(() => void ask(true));
--    });
--    return () => {
--        tries = 0;
--        void ask(false);
--    };
 -}
 -
- /** Starts the TMDB rails' loads when allowed. Call from an injection context. */
- export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-     const heardFrench = inject(HeardFrenchTitles);
--    const loadTrending = injectTmdbRailLoad((retry) =>
--        host.trendingService.load(retry)
+-const isOnDisk = (dataDir: string, text: string) =>
+-    localStorageFiles(dataDir).some((file) => file.includes(text));
+-
+-/** Each write of the seeds on the disk, in order: T with titles, E empty. */
+-function seedsOnDisk(dataDir: string): string {
+-    let told = '';
+-    for (const file of localStorageFiles(dataDir)) {
+-        let at = file.indexOf('kept-seeds');
+-        while (at >= 0) {
+-            const value = file
+-                .slice(at, at + 60)
+-                .split('\0')
+-                .join('');
+-            told += value.includes('"title"') ? 'T' : 'E';
+-            at = file.indexOf('kept-seeds', at + 1);
+-        }
+-    }
+-    return told || '-';
+-}
+-
+-/** The close every e2e uses, timed, and how the process ended. */
+-async function timedClose(app: LaunchedElectronApp): Promise<string> {
+-    const child = app.electronApp.process();
+-    const from = Date.now();
+-    await closeElectronApp(app);
+-    return `${Date.now() - from}ms/${child.exitCode}/${child.signalCode}`;
+-}
+-
+-/** The form the GitHub report keeps whole (its « direMessage »). */
+-function probeError(title: string, lines: readonly string[]): Error {
+-    return new Error(
+-        [
+-            `PROBE ${title}`,
+-            '- Expected  -  1',
+-            '+ Received  +  1',
+-            ...lines.map((line) => line.replace(/\s+/g, ' ')),
+-        ].join('\n')
 -    );
--    const loadRecommendations = injectTmdbRailLoad((retry) =>
--        host.recommendationsService.load(retry)
--    );
-     // Trending rail: needs the TMDB opt-in and the title matching (the PC's
-     // DB worker, or a phone's kept catalogs). TMDB coming after the home's
-     // data (a phone's PC relay answering late) loads it then, not at the
-@@ -206,7 +150,7 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-         // lists: the library matches are read again (the service keys its
-         // load by it).
-         libraryRevision();
--        untracked(loadTrending);
-+        untracked(() => void host.trendingService.load());
-     });
+-}
+-
+-// In a test, « project.repeatEach » is always 1 (Playwright 1.66.1 changes it in
+-// its runner only): the bench's own mark says these are the rounds.
+-// Without that mark, a second round falls: never again green without a word.
+-function inRounds(testInfo: TestInfo): boolean {
+-    const marked = Boolean(process.env['AURORA_VOIE_WORKERS']);
+-    if (!marked && testInfo.repeatEachIndex > 0)
+-        throw new Error('PROBE MUTE: AURORA_VOIE_WORKERS is not set');
+-    return marked;
+-}
+-
+-/** One line per round; the last round waits for the others and tells all. */
+-async function tellRound(line: string, testInfo: TestInfo): Promise<void> {
+-    const rounds = 100;
+-    if (!inRounds(testInfo)) return;
+-    appendFileSync(ROUNDS_FILE, `r${testInfo.repeatEachIndex} ${line}\n`);
+-    if (testInfo.repeatEachIndex !== rounds - 1) return;
+-    const read = () =>
+-        readFileSync(ROUNDS_FILE, 'utf8').split('\n').filter(Boolean);
+-    const end = Date.now() + 180_000;
+-    while (read().length < rounds && Date.now() < end) await pause(500);
+-    throw probeError(`CLOSE, ${read().length} of ${rounds} rounds`, read());
+-}
+-
+ async function routeTmdb(
+     page: Page,
+     request: APIRequestContext,
+@@ -214,9 +119,8 @@ async function playMovieAt(page: Page, index: number): Promise<MoviePick> {
+ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce que vous avez regardé… », after a relaunch too', async ({
+     dataDir,
+     request,
+-}, testInfo) => {
+-    // The last round waits for the others.
+-    test.setTimeout(480_000);
++}) => {
++    test.setTimeout(240_000);
+     await resetMockServers(request, ['xtream']);
+     const vodFixture = await fetchXtreamVodFixture(request, credentials);
+     const catalog = await fetchCatalogMovies(request);
+@@ -324,142 +228,35 @@ test('@dashboard @persistence @electron emptying « Reprendre » keeps « Parce
+             ).toHaveCount(0);
+         }
  
-     // Recommendations rail: same gating as trending, plus tracked reads of
-@@ -233,6 +177,6 @@ export function connectDashboardTmdbRails(host: DashboardTmdbRailsHost): void {
-         // so does what the library matches were read under
-         host.languageTick();
-         libraryRevision();
--        untracked(loadRecommendations);
-+        untracked(() => void host.recommendationsService.load());
-     });
- }
+-        // Closed 3 s after the last write, as before: what is on the disk?
+-        const asked = await page.evaluate(
+-            (key) => localStorage.getItem(key)?.length ?? 0,
+-            SEEDS_KEY
+-        );
+-        const before = seedsOnDisk(dataDir);
+-        const closed = await timedClose(app);
+-        const after = seedsOnDisk(dataDir);
++        // Relaunched: « Reprendre » is still empty, the rail still there.
++        await closeElectronApp(app);
+         app = await launchElectronApp(dataDir);
+         page = app.mainWindow;
+-        const [seeds, marks, keys] = await page.evaluate(
+-            ([seedsKey, marksKey]) => [
+-                localStorage.getItem(seedsKey)?.length ?? 0,
+-                localStorage.getItem(marksKey)?.length ?? 0,
+-                localStorage.length,
+-            ],
+-            [SEEDS_KEY, MARKS_KEY]
+-        );
+-        await tellRound(
+-            `${closed} ${before}>${after} ${asked}>${seeds} m${marks} k${keys}${seeds === asked ? '' : ' LOST'}`,
+-            testInfo
+-        );
+-    } finally {
+-        await closeElectronApp(app);
+-    }
+-});
+-
+-test('@probe @electron localStorage on its way to the disk, and at a close', async ({
+-    dataDir,
+-}, testInfo) => {
+-    test.skip(!inRounds(testInfo), 'only in the probe rounds');
+-    test.setTimeout(600_000);
+-    const told: string[] = [];
+-    let app = await launchElectronApp(dataDir);
+-    const write = async (key: string): Promise<string> => {
+-        const value = randomUUID();
+-        await app.mainWindow.evaluate(
+-            ([name, text]) => localStorage.setItem(name, text),
+-            [key, value]
+-        );
+-        return value;
+-    };
+-    const flush = () =>
+-        app.electronApp.evaluate(({ BrowserWindow }) =>
+-            BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData()
+-        );
+-    try {
+-        // (i) One key every 6 s, nobody asking: when is each on the disk?
+-        const waiting = new Map<string, { at: number; index: number }>();
+-        const reached: string[] = Array(8).fill('never');
+-        const from = Date.now();
+-        for (let turn = 0; Date.now() - from < 240_000; turn++) {
+-            const written = waiting.size + reached.filter(isReached).length;
+-            if (written < 8 && Date.now() - from >= written * 6_000) {
+-                waiting.set(await write(`aurora:probe-${written}`), {
+-                    at: Date.now(),
+-                    index: written,
+-                });
+-            }
+-            for (const [value, { at, index }] of waiting) {
+-                if (!isOnDisk(dataDir, value)) continue;
+-                reached[index] = `${Date.now() - at}`;
+-                waiting.delete(value);
+-            }
+-            if (reached.every(isReached)) break;
+-            await pause(100);
+-        }
+-        told.push(`alone, ms to the disk: ${reached.join(' ')}`);
++        await routeTmdb(page, request, catalog);
++        await goToDashboard(page);
++        await expect(
++            page.locator(`[data-test-id="${RECOMMENDED}"]`)
++        ).toHaveCount(1, { timeout: 40_000 });
++        await expect(page.locator(`[data-test-id="${RESUME}"]`)).toHaveCount(0);
++        await expect(
++            page.locator(`[data-test-id="${RECOMMENDED}-card"]`)
++        ).toHaveCount(shownBefore);
+ 
+-        // (ii) The same, the app asked to write.
+-        const flushed: string[] = [];
+-        for (let turn = 0; turn < 5; turn++) {
+-            const value = await write('aurora:probe-flush');
+-            const at = Date.now();
+-            await flush();
+-            const answered = Date.now() - at;
+-            while (!isOnDisk(dataDir, value) && Date.now() - at < 20_000)
+-                await pause(5);
+-            flushed.push(
+-                `${answered}/${isOnDisk(dataDir, value) ? Date.now() - at : 'never'}`
+-            );
+-        }
+-        told.push(
+-            `flushStorageData, ms answered/on the disk: ${flushed.join(' ')}`
++        // The History keeps both: « Vider » erased nothing (C137 b).
++        await openGlobalRecent(page);
++        const historyTitles = page.locator(
++            'app-unified-history-days li.hist-row .hist-title'
+         );
+-
+-        // (iii) to (v) Written, a wait, then the end; the next launch reads it.
+-        const ends = [
+-            { wait: 0, how: 'close' },
+-            { wait: 0, how: 'close' },
+-            { wait: 1_000, how: 'close' },
+-            { wait: 3_000, how: 'close' },
+-            { wait: 3_000, how: 'close' },
+-            { wait: 8_000, how: 'close' },
+-            { wait: 0, how: 'flush-close' },
+-            { wait: 3_000, how: 'flush-close' },
+-            { wait: 3_000, how: 'kill' },
+-            { wait: 3_000, how: 'flush-kill' },
+-        ] as const;
+-        for (const { wait, how } of ends) {
+-            const value = await write('aurora:probe-end');
+-            await pause(wait);
+-            const before = isOnDisk(dataDir, value) ? 'disk' : 'no';
+-            if (how === 'flush-close')
+-                await app.electronApp.evaluate(
+-                    ({ app: main, BrowserWindow }) => {
+-                        const { session } =
+-                            BrowserWindow.getAllWindows()[0].webContents;
+-                        main.once('before-quit', () =>
+-                            session.flushStorageData()
+-                        );
+-                    }
+-                );
+-            if (how === 'flush-kill') await flush();
+-            let ended = 'killed';
+-            if (how === 'kill' || how === 'flush-kill') {
+-                // Windows: the process is the cmd.exe around Electron.
+-                await crashElectronApp(app, dataDir);
+-            } else {
+-                ended = await timedClose(app);
+-            }
+-            const after = isOnDisk(dataDir, value) ? 'disk' : 'no';
+-            app = await launchElectronApp(dataDir);
+-            const found = await app.mainWindow.evaluate(() =>
+-                localStorage.getItem('aurora:probe-end')
+-            );
+-            told.push(
+-                `${how} after ${wait}: ${before}>${after}, ${ended}, ${found === value ? 'kept' : 'LOST'}`
+-            );
++        for (const movie of watched) {
++            await expect(
++                historyTitles.filter({
++                    hasText: new RegExp(
++                        `^\\s*${movie.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`
++                    ),
++                })
++            ).toHaveCount(1, { timeout: 20_000 });
+         }
+     } finally {
+         await closeElectronApp(app);
+     }
+-    throw probeError('LOCAL STORAGE', told);
+ });
+-
+-function isReached(told: string): boolean {
+-    return told !== 'never';
+-}
