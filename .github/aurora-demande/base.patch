@@ -1,127 +1,161 @@
-diff --git a/apps/web-e2e/playwright.config.ts b/apps/web-e2e/playwright.config.ts
-index 56ce65a6c..62245fecb 100644
---- a/apps/web-e2e/playwright.config.ts
-+++ b/apps/web-e2e/playwright.config.ts
-@@ -16,7 +16,7 @@ const webServerCommand = isStaticPwaE2E
-     ? `pnpm nx run web:serve-static --port=${new URL(baseURL).port || '4300'}`
-     : process.env['BASE_URL']
-       ? `pnpm nx run web:serve:e2e --port=${new URL(baseURL).port || '4200'}`
--      : 'node apps/web-e2e/servir-construite.mjs';
-+      : 'pnpm nx run web:serve:e2e';
- const reuseExistingWebServer = isStaticPwaE2E ? false : !process.env['CI'];
- const webBackendPort = process.env['WEB_BACKEND_PORT'] ?? '3333';
- const storageBackendPort = process.env['STORAGE_BACKEND_PORT'] ?? '3334';
-@@ -94,7 +94,7 @@ export default defineConfig({
-             url: baseURL,
-             reuseExistingServer: reuseExistingWebServer,
-             cwd: workspaceRoot,
--            timeout: 900000,
-+            timeout: 120000,
-         },
-         /* The mocks run as one node process, not through `nx run …:serve`:
-          * Nx starts its command in a detached process group, so Playwright's
-diff --git a/apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts b/apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts
-index 69e19d2e4..90450d3fa 100644
---- a/apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts
-+++ b/apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts
-@@ -161,44 +161,6 @@ async function verifierHorsLigne(
-     ).toHaveCount(0);
- }
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
+index 008e0712b..d4c2891f1 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts
+@@ -1,6 +1,5 @@
+ import { TestBed } from '@angular/core/testing';
+ import { PortalStatusType } from '../../xtream-state';
+-import { RETURN_COUNTS_FOR_MS } from './ask-catalog-after-return';
+ import {
+     createContentTestProviders,
+     createContentTestStore,
+@@ -450,93 +449,6 @@ describe('withContent retry of a load that failed after some types', () => {
+             expect(checkPortalStatusMock).toHaveBeenCalledTimes(3);
+         });
  
--/** LA SONDE : ce que la page entend du réseau, et chaque demande de la fiche. */
--async function ecouter(page: Page) {
--    const debut = Date.now();
--    let trace: string[] = [];
--    const noter = (quoi: string) =>
--        void trace.push(`${Date.now() - debut} ${quoi}`);
--    await page.exposeFunction('noterSonde', noter);
--    await page.addInitScript(() => {
--        const dire = (window as unknown as { noterSonde(q: string): void })
--            .noterSonde;
--        for (const quoi of ['online', 'offline'])
--            window.addEventListener(quoi, () =>
--                dire(
--                    `page:${quoi} onLine=${navigator.onLine} ligne=${!!document.querySelector('[data-testid="vod-detail-failure"]')}`
--                )
--            );
--    });
--    const nom = (url: string) =>
--        /[?&]action=([a-z_]+)/.exec(url)?.[1] ??
--        new URL(url).pathname.split('/').slice(0, 3).join('/');
--    const suivie = (url: string) => /localhost:3000|get_vod_info/.test(url);
--    page.on('request', (r) => {
--        if (suivie(r.url())) noter(`demande ${nom(r.url())}`);
--    });
--    page.on('requestfailed', (r) => {
--        if (suivie(r.url()))
--            noter(`RATEE ${nom(r.url())} ${r.failure()?.errorText}`);
--    });
--    page.on('response', (r) => {
--        if (suivie(r.url())) noter(`reponse ${nom(r.url())} ${r.status()}`);
--    });
--    return {
--        noter,
--        vider: () => (trace = []),
--        lue: () => trace.join(' | '),
--    };
--}
+-        // DEFAUT-CATALOGUE-RETOUR-RESEAU-UNE-FOIS-F1: one ask, and that one
+-        // lost, « injoignable » stayed until a click.
+-        it('asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone', async () => {
+-            jest.useFakeTimers();
+-            const onLine = jest.spyOn(navigator, 'onLine', 'get');
+-            let back = 0;
+-            const askedAt: number[] = [];
+-            const answer = (
+-                status: PortalStatusType | Promise<PortalStatusType>
+-            ) =>
+-                checkPortalStatusMock.mockImplementation(() => {
+-                    askedAt.push(Date.now() - back);
+-                    return Promise.resolve(status);
+-                });
+-            const blink = () => {
+-                onLine.mockReturnValue(false);
+-                window.dispatchEvent(new Event('offline'));
+-                onLine.mockReturnValue(true);
+-                askedAt.length = 0;
+-                back = Date.now();
+-                online();
+-            };
+-            try {
+-                // The first load is under way at the return: it fails after.
+-                answer('unavailable');
+-                blink();
+-                await jest.advanceTimersByTimeAsync(500);
+-                expect(askedAt).toEqual([]);
+-                store.setContentInitBlockReason('unavailable');
+-                TestBed.tick();
+-                // A box that restarts: its Internet comes minutes later.
+-                await jest.advanceTimersByTimeAsync(2 * RETURN_COUNTS_FOR_MS);
+-                expect(askedAt).toEqual([
+-                    1_500,
+-                    3_500,
+-                    ...Array.from({ length: 21 }, (_, k) => 7_500 + k * 15_000),
+-                ]);
+-                expect(store.contentInitBlockReason()).toBe('unavailable');
 -
- /** Le bandeau du téléphone (Material), le dernier ouvert. */
- const leBandeau = (page: Page) =>
-     page.locator('mat-snack-bar-container').last();
-@@ -208,7 +170,6 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
-     context,
- }) => {
-     test.setTimeout(90_000);
--    const sonde = await ecouter(page);
-     await ouvrirEnLigne(page, 'vod');
+-                // One at a time, however slow the answer. It answers, and a
+-                // list fails: three more downloads, not one every 15 s.
+-                const slow = createDeferred<PortalStatusType>();
+-                answer(slow.promise);
+-                blink();
+-                await jest.advanceTimersByTimeAsync(0);
+-                store.setContentInitBlockReason('error');
+-                TestBed.tick();
+-                await jest.advanceTimersByTimeAsync(10_000);
+-                expect(askedAt).toEqual([0]);
+-                slow.resolve('active');
+-                await jest.advanceTimersByTimeAsync(60_000);
+-                expect(askedAt).toEqual([0, 11_000, 13_000, 17_000]);
+-                expect(store.contentInitBlockReason()).toBe('error');
+-
+-                // Asked at the return, lost; the next one is answered.
+-                answer('unavailable');
+-                blink();
+-                await jest.advanceTimersByTimeAsync(0);
+-                expect(askedAt).toEqual([0]);
+-                answer('active');
+-                seriesFails = false;
+-                await jest.advanceTimersByTimeAsync(RETURN_COUNTS_FOR_MS);
+-                expect(askedAt).toEqual([0, 1_000]);
+-                expect(store.contentInitBlockReason()).toBeNull();
+-                expect(store.vodStreams()).toEqual(MOVIES);
+-                expect(store.serialStreams()).toEqual(SERIES);
+-
+-                // Long after the return, it falls: that is not the network.
+-                await jest.advanceTimersByTimeAsync(1);
+-                answer('unavailable');
+-                store.setContentInitBlockReason('unavailable');
+-                TestBed.tick();
+-                await jest.advanceTimersByTimeAsync(20_000);
+-                expect(askedAt).toEqual([0, 1_000]);
+-
+-                // The store gone, the ask that waited goes with it.
+-                blink();
+-                await jest.advanceTimersByTimeAsync(0);
+-                TestBed.resetTestingModule();
+-                await jest.advanceTimersByTimeAsync(20_000);
+-                expect(askedAt).toEqual([0]);
+-            } finally {
+-                onLine.mockRestore();
+-                jest.useRealTimers();
+-            }
+-        });
+-
+         it('asks nothing while nothing failed', async () => {
+             online();
+             await new Promise((resolve) => setTimeout(resolve, 0));
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+index 2b9de200a..f78e3afd7 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts
+@@ -1,4 +1,4 @@
+-import { computed, inject } from '@angular/core';
++import { computed, DestroyRef, inject } from '@angular/core';
+ import {
+     patchState,
+     signalStoreFeature,
+@@ -21,6 +21,7 @@ import {
+ } from '@iptvnator/shared/logging';
+ import { createLogger } from '@iptvnator/portal/shared/util/logger';
+ import {
++    asksCatalogAgain,
+     DataService,
+     DatabaseService,
+     DbOperationEvent,
+@@ -52,7 +53,6 @@ import {
+ } from '../../xtream-state';
+ import { readChannelNamesAhead } from '../../streaming-platforms.util';
+ import { lacksAlsoInFrenchCategory } from './also-in-french-after-import';
+-import { askCatalogAfterReturn } from './ask-catalog-after-return';
+ import { keepUnchangedRows } from './keep-unchanged-rows.util';
+ import { readWithOneRetry } from './xtream-read-with-one-retry';
  
-     await test.step('la fiche garde sa tête, dit pourquoi, et revient entière seule avec le réseau', async () => {
-@@ -228,18 +189,10 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
-         // Le réseau revient : la fiche complète arrive seule — à l'événement
-         // `online` quand Chromium l'envoie, sinon au prochain essai espacé
-         // (15 s) ; aucun clic.
--        sonde.noter('RENDRE');
-         await rendreLeReseau();
--        const rendu = Date.now();
--        sonde.noter('RENDU');
-         await expect(
-             page.locator('[data-testid="vod-detail-failure"]')
-         ).toHaveCount(0, { timeout: 20_000 });
--        sonde.noter('REVENUE');
--        console.log(`SONDE 1 ${sonde.lue()}`);
--        expect
--            .soft(Date.now() - rendu, `SONDE 1 ${sonde.lue()}`)
--            .toBeLessThan(2_500);
-         await waitForSheetHeadSettled(page);
-         await expect(
-             page.locator('app-content-hero .details__description')
-@@ -261,7 +214,6 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
-         // plus aucun bandeau de la 1re panne, qu'on prendrait pour celui de la 2e.
-         await page.goBack();
-         await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
--        sonde.vider();
-         const { rendreLeReseau } = await couperPuisOuvrir(
-             page,
-             context,
-@@ -270,19 +222,15 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
-         );
-         await expect(leBandeau(page)).toBeVisible({ timeout: 15_000 });
-         const vu = Date.now();
--        sonde.noter('BANDEAU VU, RENDRE');
-         await rendreLeReseau();
--        sonde.noter('RENDU');
-         await expect(
-             page.locator('[data-testid="vod-detail-failure"]')
-         ).toHaveCount(0, { timeout: 20_000 });
--        sonde.noter('REVENUE');
--        console.log(`SONDE 2 ${sonde.lue()}`);
-         // Pas de faux vert : revenue tard, le bandeau serait parti de lui-même
-         // (5 s), sur l'ancien code aussi.
-         expect(
-             Date.now() - vu,
--            `la fiche revient avant la fin du bandeau (5 s) — SONDE 2 ${sonde.lue()}`
-+            'la fiche revient avant la fin du bandeau (5 s)'
-         ).toBeLessThan(2_500);
-         await expect(page.locator('mat-snack-bar-container')).toHaveCount(0, {
-             timeout: 1_500,
+@@ -2452,10 +2452,27 @@ export function withContent() {
+             return methods;
+         }),
+ 
+-        // The network back, the lists still missing are asked again.
++        /**
++         * 3R-HORS-LIGNE-RETOUR-AUTRE-PAGE-F1 (fenêtre 1, 14 Dec 2026): the
++         * network back (`online`, as the film sheet does:
++         * detail-failure-watch.ts), a load that failed — or a provider out of
++         * reach — asks again once by itself, wherever the user is: on Films
++         * while only Séries failed, or away from the account. Lived in the
++         * content gate, which saw it only from the section showing the error
++         * (3R-HORS-LIGNE-PENDANT-LE-CHARGEMENT-F1).
++         */
+         withHooks((store) => ({
+             onInit() {
+-                if (typeof window !== 'undefined') askCatalogAfterReturn(store);
++                if (typeof window === 'undefined') return;
++                const askAgain = (): void => {
++                    void (asksCatalogAgain(store)
++                        ? store.retryContentInitialization()
++                        : store.recheckPortal());
++                };
++                window.addEventListener('online', askAgain);
++                inject(DestroyRef).onDestroy(() =>
++                    window.removeEventListener('online', askAgain)
++                );
+             },
+         }))
+     );

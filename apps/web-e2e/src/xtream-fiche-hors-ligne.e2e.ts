@@ -161,44 +161,6 @@ async function verifierHorsLigne(
     ).toHaveCount(0);
 }
 
-/** LA SONDE : ce que la page entend du réseau, et chaque demande de la fiche. */
-async function ecouter(page: Page) {
-    const debut = Date.now();
-    let trace: string[] = [];
-    const noter = (quoi: string) =>
-        void trace.push(`${Date.now() - debut} ${quoi}`);
-    await page.exposeFunction('noterSonde', noter);
-    await page.addInitScript(() => {
-        const dire = (window as unknown as { noterSonde(q: string): void })
-            .noterSonde;
-        for (const quoi of ['online', 'offline'])
-            window.addEventListener(quoi, () =>
-                dire(
-                    `page:${quoi} onLine=${navigator.onLine} ligne=${!!document.querySelector('[data-testid="vod-detail-failure"]')}`
-                )
-            );
-    });
-    const nom = (url: string) =>
-        /[?&]action=([a-z_]+)/.exec(url)?.[1] ??
-        new URL(url).pathname.split('/').slice(0, 3).join('/');
-    const suivie = (url: string) => /localhost:3000|get_vod_info/.test(url);
-    page.on('request', (r) => {
-        if (suivie(r.url())) noter(`demande ${nom(r.url())}`);
-    });
-    page.on('requestfailed', (r) => {
-        if (suivie(r.url()))
-            noter(`RATEE ${nom(r.url())} ${r.failure()?.errorText}`);
-    });
-    page.on('response', (r) => {
-        if (suivie(r.url())) noter(`reponse ${nom(r.url())} ${r.status()}`);
-    });
-    return {
-        noter,
-        vider: () => (trace = []),
-        lue: () => trace.join(' | '),
-    };
-}
-
 /** Le bandeau du téléphone (Material), le dernier ouvert. */
 const leBandeau = (page: Page) =>
     page.locator('mat-snack-bar-container').last();
@@ -208,7 +170,6 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
     context,
 }) => {
     test.setTimeout(90_000);
-    const sonde = await ecouter(page);
     await ouvrirEnLigne(page, 'vod');
 
     await test.step('la fiche garde sa tête, dit pourquoi, et revient entière seule avec le réseau', async () => {
@@ -228,18 +189,10 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
         // Le réseau revient : la fiche complète arrive seule — à l'événement
         // `online` quand Chromium l'envoie, sinon au prochain essai espacé
         // (15 s) ; aucun clic.
-        sonde.noter('RENDRE');
         await rendreLeReseau();
-        const rendu = Date.now();
-        sonde.noter('RENDU');
         await expect(
             page.locator('[data-testid="vod-detail-failure"]')
         ).toHaveCount(0, { timeout: 20_000 });
-        sonde.noter('REVENUE');
-        console.log(`SONDE 1 ${sonde.lue()}`);
-        expect
-            .soft(Date.now() - rendu, `SONDE 1 ${sonde.lue()}`)
-            .toBeLessThan(2_500);
         await waitForSheetHeadSettled(page);
         await expect(
             page.locator('app-content-hero .details__description')
@@ -261,7 +214,6 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
         // plus aucun bandeau de la 1re panne, qu'on prendrait pour celui de la 2e.
         await page.goBack();
         await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
-        sonde.vider();
         const { rendreLeReseau } = await couperPuisOuvrir(
             page,
             context,
@@ -270,19 +222,15 @@ test('un film sans connexion : la fiche garde sa tête, dit pourquoi, et revient
         );
         await expect(leBandeau(page)).toBeVisible({ timeout: 15_000 });
         const vu = Date.now();
-        sonde.noter('BANDEAU VU, RENDRE');
         await rendreLeReseau();
-        sonde.noter('RENDU');
         await expect(
             page.locator('[data-testid="vod-detail-failure"]')
         ).toHaveCount(0, { timeout: 20_000 });
-        sonde.noter('REVENUE');
-        console.log(`SONDE 2 ${sonde.lue()}`);
         // Pas de faux vert : revenue tard, le bandeau serait parti de lui-même
         // (5 s), sur l'ancien code aussi.
         expect(
             Date.now() - vu,
-            `la fiche revient avant la fin du bandeau (5 s) — SONDE 2 ${sonde.lue()}`
+            'la fiche revient avant la fin du bandeau (5 s)'
         ).toBeLessThan(2_500);
         await expect(page.locator('mat-snack-bar-container')).toHaveCount(0, {
             timeout: 1_500,

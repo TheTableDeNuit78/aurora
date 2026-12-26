@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+index 2e5ee9b..c1145f9 100644
+--- a/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
++++ b/libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts
+@@ -66,7 +66,7 @@ export function askCatalogAfterReturn(store: CatalogAskedAgain): void {
+             store.portalStatus?.() === 'unavailable');
+ 
+     const askLater = () => {
+-        if (asking || next !== undefined || !listsMissing()) return;
++        if (next !== undefined || !listsMissing()) return;
+         if (network.sinceReturn() > RETURN_COUNTS_FOR_MS) return;
+         // A provider that answers, a list that fails: each ask downloads
+         // whole lists again, and the few above are enough.

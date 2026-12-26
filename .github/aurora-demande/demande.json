@@ -1,109 +1,114 @@
 {
- "source": "0312adebce44f1e1d4fd17f699d22c4dd7d15e4e",
+ "source": "b8a5603889556e1e9a6dc71552905f5ba70d6ce1",
  "lots": [
   "commit",
-  "detail-failure-watch.spec.ts",
-  "xtream-actor-route.component.spec.ts",
-  "network-status.service.spec.ts",
-  "vod-details-route.component.spec.ts",
-  "serial-details.component.spec.ts",
-  "fausses-fiche.json",
-  "tours-sonde.json"
+  "with-content.feature.retry-kept.spec.ts",
+  "with-content.feature.spec.ts",
+  "with-content.feature.connectivity-guard.spec.ts",
+  "with-content.feature.reload.spec.ts",
+  "with-content.feature.leaving.spec.ts",
+  "with-content.feature.warm-reads.spec.ts",
+  "with-content.feature.warm-status.spec.ts",
+  "with-content.import-lifecycle.spec.ts",
+  "xtream.store.spec.ts",
+  "pwa-catalog-follow.spec.ts",
+  "xtream-content-gate.component.spec.ts",
+  "fausses-catalogue.json",
+  "e2e-catalogue.json"
  ],
  "base": "29811beb46e69cd96b2beaf0313e448bfc44098c",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/aurora-chargement-coupe.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": []
+  },
+  {
+   "e2e": "apps/web-e2e/src/aurora-hors-ligne.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "images": []
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/feature/src/lib/actor/xtream-actor-route.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts",
-   "libs/portal/xtream/feature/src/lib/serial-details/serial-details.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-route.component.spec.ts",
-   "libs/services/src/lib/network-status.service.spec.ts"
+   "libs/portal/xtream/data-access/src/lib/data-sources/pwa-catalog-follow.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.connectivity-guard.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.leaving.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.reload.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-reads.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.warm-status.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.import-lifecycle.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/xtream.store.spec.ts",
+   "libs/portal/xtream/feature/src/lib/xtream-content-gate.component.spec.ts"
   ],
   "fausses": [
    {
-    "id": "fiche-retour-signal-manque",
+    "id": "catalogue-retour-une-fois",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
-    "dit": "le réseau revenu pendant que la fiche demande encore : son signal est manqué, comme avant, et la fiche attend 15 s"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "au retour du réseau, une seule demande, comme avant : ratée, « injoignable » reste jusqu’à un clic"
    },
    {
-    "id": "fiche-retour-toujours-vite",
+    "id": "catalogue-retour-chargement-coupe",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
-    "dit": "l’heure du retour oubliée : un fournisseur en panne est redemandé vite à chaque échec"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "le premier chargement, coupé par le retour, échoue après lui : personne ne redemande"
    },
    {
-    "id": "reseau-retour-sans-absence",
+    "id": "catalogue-retour-sans-limite",
     "specs": [
-     "libs/services/src/lib/network-status.service.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "follows the offline and online events, and tells how long ago the network came back",
-    "dit": "un « online » sans coupure avant lui compte comme un retour"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "un fournisseur qui tombe longtemps après le retour est redemandé quand même"
    },
    {
-    "id": "fiche-retour-une-seule-demande",
+    "id": "catalogue-retour-magasin-ferme",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
-    "dit": "au retour du réseau, une seule demande, comme avant : ratée, la fiche attend 15 s"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "le compte fermé, la demande qui attendait part quand même"
    },
    {
-    "id": "fiche-retour-cause-change",
+    "id": "catalogue-retour-sept-secondes",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
-    "dit": "la raison qui change au retour du réseau annule les demandes rapprochées"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "une box qui redémarre : sept secondes après le retour, plus rien ne redemande"
    },
    {
-    "id": "fiche-retour-garde-du-pc",
+    "id": "catalogue-retour-listes-sans-cesse",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
-    "dit": "les échecs de la coupure restent comptés : deux, et le PC refuse le fournisseur 30 s"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "le fournisseur répond mais une liste échoue : elle se retélécharge toutes les 15 s"
    },
    {
-    "id": "fiche-retour-sans-fin",
+    "id": "catalogue-retour-deux-a-la-fois",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/detail-failure-watch.spec.ts"
+     "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts"
     ],
-    "tombe": "asks again every 15 s, at the network’s return and soon after it while the sheet fails offline, the PC or the provider silent",
-    "dit": "la fiche venue ou fermée, les demandes rapprochées partent quand même"
+    "tombe": "asks again soon after while the lists are missing, a load the return cut included, then leaves the provider alone",
+    "dit": "une réponse qui traîne : une 2e demande part par-dessus"
    }
   ],
   "formes": [
-   "apps/web-e2e/playwright.config.ts",
-   "apps/web-e2e/servir-construite.mjs",
-   "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts"
+   "libs/portal/xtream/data-access/src/lib/stores/features/ask-catalog-after-return.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.retry-kept.spec.ts",
+   "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 206,
-   "fois": 40,
-   "workers": 2,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/web-e2e/src/xtream-fiche-hors-ligne.e2e.ts",
-   "sorte": "web",
-   "telephone": false,
-   "ligne": 206,
-   "fois": 60,
-   "workers": 4,
-   "machine": 2
-  }
- ]
+ }
 }
