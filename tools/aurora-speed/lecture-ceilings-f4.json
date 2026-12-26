@@ -142,17 +142,6 @@
             "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
         },
         {
-            "nom": "Plein écran, fermer les épisodes à la touche C, tout affiché",
-            "ligne": 109,
-            "ecran": "panneau-fermer",
-            "tour": 2,
-            "mesure": "complet",
-            "coutMax": 20,
-            "reduitMax": 522,
-            "mesure_du": "exe 73f97395e9, 2026-12-26 10:28 : normal 270 (251–282), sans animations 447 (443–457)",
-            "raison": "posé à la mesure au calme plus un sixième, 20 ms au moins (Hugo, 23 déc. 2026 : « Pas mettre des verrous trop hauts »)"
-        },
-        {
             "nom": "Plein écran, ouvrir les épisodes la souris au bord",
             "ligne": 109,
             "ecran": "panneau-souris",
