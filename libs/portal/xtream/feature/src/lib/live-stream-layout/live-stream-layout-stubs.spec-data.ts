@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     EpgProgramActivationEvent,
+    EpgProgramPress,
     EpgTimelineSummary,
 } from '@iptvnator/ui/epg';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
@@ -70,6 +71,10 @@ export class StubGridListComponent {
     /** Told of the tiles a scroll is passing over. */
     readonly tilesPassing = input<
         ((tiles: readonly Record<string, unknown>[]) => void) | null
+    >(null);
+    /** Told of the tile about to be opened. */
+    readonly tileAboutToOpen = input<
+        ((tile: Record<string, unknown>) => void) | null
     >(null);
     /** What a channel really sent when it was watched here (idea 50). */
     readonly seenQuality = input<((id: number) => string | null) | null>(null);
@@ -141,6 +146,8 @@ export class StubEpgTimelineComponent {
     readonly summary = input<EpgTimelineSummary | null>(null);
     readonly summaryLabelKey = input('');
     readonly offsetMinutes = input(0);
+    /** The ribbon's alone: the list has none. */
+    readonly programPressed = output<EpgProgramPress>();
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly guideAvailable = input(false);
     readonly openGuide = output<void>();

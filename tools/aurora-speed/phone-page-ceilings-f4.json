@@ -3,10 +3,11 @@
     "ouverture": {
         "nom": "La page du téléphone, de l'adresse au 1er écran, la première fois",
         "maxMs": 615,
-        "maxKo": 1420.77,
-        "maxDemandes": 106,
+        "maxKo": 1217.82,
+        "maxDemandes": 148,
         "commit": "5-TELEPHONE-PAGE-COMPRESSEE-GARDEE-F4 (ba8e5eb9aa)",
-        "mesure_du": "l'exe bd39e9139, 24 déc. 2026, 10:43, 5 tours au calme : 527 (486–599) ms, 1217,8 Ko, 91 demandes ; la même page envoyée comme avant : 700 (644–768) ms, 4258,4 Ko, 91 demandes"
+        "mesure_du": "l'exe bd39e9139, 24 déc. 2026, 10:43, 5 tours au calme : 527 (486–599) ms, 1217,8 Ko, 91 demandes ; la même page envoyée comme avant : 700 (644–768) ms, 4258,4 Ko, 91 demandes",
+        "releve": "26 déc. 2026, 5-TELEPHONE-PAGE-127-DEMANDES-F6 : 127 demandes au lieu de 91, voulu (bed208fd97, 25 déc. : l’Accueil n’attend plus le code des autres écrans, rangé en plus de petits fichiers) ; le poids, lui, baisse et sa limite avec. L’exe 73f97395e, 26 déc. 2026, 11:50, 5 tours au calme : 566 (506–585) ms, 1043,8 Ko, 127 demandes ; la limite du temps ne bouge pas"
     },
     "redemarrage": {
         "nom": "La même, rouverte après un redémarrage d'Aurora : le téléphone garde ce qu'il a déjà",

@@ -193,7 +193,9 @@ describe('DashboardPortalLiveEpgPresenter', () => {
             };
 
             // Its line waits for the next programme from the first picture.
-            endsIn(-1);
+            // Over well before the presenter opened (beforeEach): a loaded
+            // machine takes more than a millisecond to get here.
+            endsIn(minutes(-1));
             expect(presenter.programFor(key)).toBeUndefined();
             expect(presenter.isPending(key)).toBe(true);
 

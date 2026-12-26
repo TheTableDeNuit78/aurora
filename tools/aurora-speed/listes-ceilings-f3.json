@@ -159,9 +159,9 @@
             "tour": 1,
             "mesure": "complet",
             "coutMax": 20,
-            "reduitMax": 215,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 157 (148–160), sans animations 184 (166–206)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 77,
+            "mesure_du": "exe 73f97395e9, 26/12/2026 à 09:13 : normal 57 (46–64), sans animations 57 (54–57)",
+            "raison": "baissé le 26/12/2026 : 215 → 77 (la mesure d'avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 157 (148–160), sans animations 184 (166–206)). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, passer à la vue liste",
@@ -483,6 +483,17 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
+            "nom": "Recherche, montrer ou cacher les titres masqués",
+            "ligne": 65,
+            "ecran": "recherche-masques",
+            "tour": 1,
+            "mesure": "contenu",
+            "coutMax": 21,
+            "reduitMax": 22,
+            "mesure_du": "exe 73f97395e9, 26/12/2026 à 01:49 : normal 3 (2–5), sans animations 2 (2–2)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+        },
+        {
             "nom": "Recherche, ouvrir un résultat",
             "ligne": 65,
             "ecran": "recherche-resultat-ouvrir",
@@ -653,10 +664,10 @@
             "ecran": "films-filtre-vu",
             "tour": 1,
             "mesure": "complet",
-            "coutMax": 23,
-            "reduitMax": 212,
-            "mesure_du": "exe 76633c9e5e, 25/12/2026 à 09:28 : normal 185 (183–189), sans animations 182 (176–187)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 21,
+            "reduitMax": 72,
+            "mesure_du": "exe 73f97395e9, 26/12/2026 à 09:13 : normal 53 (50–72), sans animations 52 (49–57)",
+            "raison": "baissé le 26/12/2026 : 212 → 72 (la mesure d'avant : exe 76633c9e5e, 25/12/2026 à 09:28 : normal 185 (183–189), sans animations 182 (176–187)). Avant : posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Films, quitter une fiche, la carte à sa place",

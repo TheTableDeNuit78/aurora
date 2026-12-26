@@ -5,10 +5,10 @@ import { join } from 'node:path';
  * Waits until the profile's Local Storage files hold `text` (a random id: a
  * table is compressed, and only what never repeats stays whole there), and
  * fails when they never do: a kill sent before the write would lose it, and the
- * next launch could not tell why. The app asks for that write
- * (`flushStorageData()`), but Electron never says when it ends. This cannot
- * tell who asked: Chromium also writes on its own, 5 s after the oldest change
- * still waiting. The caller checks the app's own request.
+ * next launch could not tell why. An app that asks for that write
+ * (`flushStorageData()`) is never told when it ends. This cannot tell who
+ * asked: Chromium also writes on its own, a second after a change
+ * (`electron-profile-bootstrap.ts`). The caller checks the app's own request.
  */
 export async function waitForLocalStorageOnDisk(
     dataDir: string,
