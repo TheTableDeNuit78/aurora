@@ -61,17 +61,18 @@ describe('PortalChannelsListComponent — the list’s scrollbar', () => {
         );
         expect(declarations(`${LIST}::-webkit-scrollbar-thumb`)).toBe(
             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
-                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
-                'background-clip: content-box;'
+                'border-radius: 8px; background: none; ' +
+                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
         );
     });
 
     it('lightens it when hovered and takes the iris when dragged', () => {
         expect(declarations(`${LIST}::-webkit-scrollbar-thumb:hover`)).toBe(
-            'border-width: 2px; background-color: var(--app-muted-color, #9494a4);'
+            'border-width: 2px; background: none; ' +
+                'box-shadow: inset 0 0 0 8px var(--app-muted-color, #9494a4);'
         );
         expect(declarations(`${LIST}::-webkit-scrollbar-thumb:active`)).toBe(
-            'border-width: 2px; background-color: ' +
+            'border-width: 2px; background: none; box-shadow: inset 0 0 0 8px ' +
                 'var(--app-iris-focus-ring, var(--app-selection-color, #7c5cff));'
         );
     });

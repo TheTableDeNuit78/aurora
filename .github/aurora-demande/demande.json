@@ -1,53 +1,67 @@
 {
- "source": "ec7b8e006ec13954f60c434799232b49143d8e5c",
+ "source": "bc118a9718b4606982797a7addcebb0861c95a79",
  "lots": [
   "commit",
-  "compile-cache.spec.ts",
-  "serveur-etapes.json"
+  "fausses.cjs",
+  "message-fin-ecran.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "b7d4c158b126d5b44750f43d1da5e2a2f9cfe78d",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-etapes-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
    "sorte": "electron",
-   "telephone": true,
-   "machine": 1,
-   "images": [
-    "serveur.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-etapes-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": true,
-   "machine": 2,
-   "images": [
-    "serveur.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/f8-serveur-etapes-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": true,
-   "machine": 3,
-   "images": [
-    "serveur.png"
-   ]
+   "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "message-fin-0s",
+   "e2e": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "à 0 s, la fin du message ne vient plus : il part au secours de 200 ms",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+    "de": 78,
+    "a": 99
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/compile-cache.spec.ts"
+   "apps/web/src/styles.dialog-shell.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "message-fin-1",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
+    "dit": "le message repart en fondu"
+   },
+   {
+    "id": "message-fin-2",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
+    "dit": "à 0 s, sa fin ne vient plus dans une page qui ne bouge pas"
+   },
+   {
+    "id": "message-fin-3",
+    "specs": [
+     "apps/web/src/styles.dialog-shell.spec.ts"
+    ],
+    "tombe": "takes a closed menu, list or toast away at once, as a closed dialog",
+    "dit": "le message dessiné une fois de trop"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-mesures.support.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-etapes-1.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-etapes-2.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-etapes-3.e2e.ts",
-   "apps/electron-backend-e2e/src/f8-serveur-etapes.support.ts"
+   "apps/electron-backend-e2e/src/material-motion.e2e.ts",
+   "apps/web/src/styles.dialog-shell.spec.ts",
+   "apps/web/src/styles.scss"
   ]
  }
 }

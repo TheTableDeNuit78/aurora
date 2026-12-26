@@ -1,0 +1,93 @@
+diff --git a/apps/electron-backend-e2e/src/material-motion.e2e.ts b/apps/electron-backend-e2e/src/material-motion.e2e.ts
+index 0fa4288d8..b36497ebe 100644
+--- a/apps/electron-backend-e2e/src/material-motion.e2e.ts
++++ b/apps/electron-backend-e2e/src/material-motion.e2e.ts
+@@ -243,11 +243,9 @@ test.describe('Material motion without the animations module', () => {
+                 /mat-snack-bar-container-animations-enabled/
+             );
+             await expectMotion(page, 'animationstart', '_mat-snack-bar-enter');
+-            // The confirmation toast lasts 2s, then leaves at once
+-            // (styles.scss): on a page where nothing moves any more, still at
+-            // the end of its exit animation, never on Material's own timer of
+-            // 200ms, which tells no end.
+-            await expectMotion(page, 'animationend', '_mat-snack-bar-exit');
++            // The confirmation toast lasts 2s, then leaves through its exit
++            // animation; the container is removed when that one ends.
++            await expectMotion(page, 'animationstart', '_mat-snack-bar-exit');
+             await expect(snackBar).toHaveCount(0);
+ 
+             // Reduced motion turns the overlay motion off.
+diff --git a/apps/web/src/styles.dialog-shell.spec.ts b/apps/web/src/styles.dialog-shell.spec.ts
+index da1660905..1ba0ee93f 100644
+--- a/apps/web/src/styles.dialog-shell.spec.ts
++++ b/apps/web/src/styles.dialog-shell.spec.ts
+@@ -236,11 +236,7 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
+     // under a veil that takes the next click; a closed toast 75ms, which the
+     // next one waits out before it shows (5-MESSAGES-FERMENT-D-UN-COUP-F8).
+     it('takes a closed menu, list or toast away at once, as a closed dialog', () => {
+-        for (const [
+-            leaving,
+-            exit,
+-            ours = 'animation-duration: 0s; animation-delay: 0s;',
+-        ] of [
++        for (const [leaving, exit] of [
+             [
+                 '.mat-mdc-menu-panel.mat-menu-panel-exit-animation',
+                 '_mat-menu-exit 100ms 25ms linear forwards',
+@@ -252,15 +248,13 @@ describe('the dialog shell drawn as the old modal in Aurora (C531)', () => {
+             [
+                 '.mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit',
+                 '_mat-snack-bar-exit 75ms cubic-bezier(0.4, 0, 1, 1) forwards',
+-                // At 0s, a still page never tells its end: 200ms.
+-                'animation-duration: 1ms; visibility: hidden;',
+             ],
+         ]) {
+             // Renamed by the library, our rule would no longer do anything;
+             // without its `forwards`, the panel would show again.
+             expect(MATERIAL).toContain(`${leaving} {\\n  animation: ${exit};`);
+             expect(declarations(GLOBAL, `.cdk-overlay-pane ${leaving}`)).toBe(
+-                ours
++                'animation-duration: 0s; animation-delay: 0s;'
+             );
+         }
+     });
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 38159e643..1b1d56036 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -369,28 +369,20 @@ body.dark-theme {
+     animation-delay: -16ms;
+ }
+ 
+-// A closed menu or list leaves at once, as a closed dialog (above) and the old
+-// app's: Material keeps a menu 125ms and a list 100ms, for a fade under a
+-// see-through veil that takes the next click.
++// A closed menu, list or toast leaves at once, as a closed dialog (above) and
++// the old app's: Material keeps a menu 125ms and a list 100ms, for a fade under
++// a see-through veil that takes the next click, and a toast 75ms, which the
++// toast that replaces it waits out, unseen (5-MESSAGES-FERMENT-D-UN-COUP-F8).
+ // 0s, never `none`: Material takes the panel away at the end of this very
+ // animation, else after 200ms; and never 1ms, which would still paint the
+ // panel once more: at 0s, the next image already shows the end that Material's
+ // `forwards` holds, nothing.
+ .cdk-overlay-pane .mat-mdc-menu-panel.mat-menu-panel-exit-animation,
+-.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit {
+-    animation-duration: 0s;
+-    animation-delay: 0s;
+-}
+-
+-// A closed toast too: Material keeps it 75ms, which the toast that replaces it
+-// waits out, unseen (5-MESSAGES-FERMENT-D-UN-COUP-F8). Hidden from the next
+-// image on, and 1ms, never 0s: over as it starts, an animation asks for no
+-// other image, and on a page where nothing moves its end was never told; the
+-// toast then left on Material's own timer, after 200ms.
++.cdk-overlay-pane .mat-select-panel-animations-enabled.mat-select-panel-exit,
+ .cdk-overlay-pane
+     .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
+-    animation-duration: 1ms;
+-    visibility: hidden;
++    animation-duration: 0s;
++    animation-delay: 0s;
+ }
+ 
+ // UI-kit toast for every snack-bar: the floating panel's surface, hairline

@@ -515,8 +515,9 @@ describe('EpgGuideViewportController', () => {
         expect(test.scrollTo).not.toHaveBeenCalled();
     });
 
-    it('scrolls only the lane to now when no channel is playing', () => {
+    it('scrolls only the lane to now when no channel is playing, or when the rows are to stay', () => {
         const test = harness();
+        const { activeRow } = test.host;
         test.host.activeRow = () => -1;
         test.scrollTo.mockImplementation(({ left }: { left: number }) => {
             test.element.scrollLeft = left;
@@ -530,6 +531,15 @@ describe('EpgGuideViewportController', () => {
         // draw only what is near the lane.
         expect(test.setScrollLeft.mock.calls).toEqual([[900 - 800 / 3]]);
         expect(test.placed).not.toHaveBeenCalled();
+
+        // DEFAUT-GUIDE-RESTE-SUR-LA-VEILLE-F8: at midnight, a channel plays.
+        test.host.activeRow = activeRow;
+        test.element.scrollLeft = 0;
+        test.scrollTo.mockClear();
+        test.controller.scrollToNow(900, false, false);
+        expect(test.scrollTo.mock.calls).toEqual([
+            [{ left: 900 - 800 / 3, behavior: 'auto' }],
+        ]);
     });
 
     it('waits for the first rendered rows before the initial jump, once, and has them drawn where it lands', () => {

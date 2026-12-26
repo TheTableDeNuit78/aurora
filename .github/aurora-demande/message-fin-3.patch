@@ -1,0 +1,12 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index 38159e643..8c3cc9440 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -390,7 +390,6 @@ body.dark-theme {
+ .cdk-overlay-pane
+     .mat-snack-bar-container-animations-enabled.mat-snack-bar-container-exit {
+     animation-duration: 1ms;
+-    visibility: hidden;
+ }
+ 
+ // UI-kit toast for every snack-bar: the floating panel's surface, hairline
