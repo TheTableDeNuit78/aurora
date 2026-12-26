@@ -122,6 +122,15 @@ function sheetLookupKey(lookupKey: string, keySuffix: string): string {
         : lookupKey + keySuffix;
 }
 
+/** SONDE, jetable. */
+const say = (what: string): void => {
+    const page = globalThis as unknown as { auroraSonde?: string[] };
+    page.auroraSonde = [
+        ...(page.auroraSonde ?? []),
+        `${Date.now()} app : ${what}`,
+    ];
+};
+
 /**
  * Resolves a provider item to a TMDB id: the confidence-gated title search
  * plus the negative cache for provider-supplied ids we have proven wrong.
@@ -253,6 +262,7 @@ export class TmdbIdResolver {
             this.isFreshVerdict(cached) &&
             (parting === null || verdictId(cached) !== null)
         ) {
+            say(`« ${lookupKey} » ${language} : déjà su, ${verdictId(cached)}`);
             return verdictId(cached);
         }
         // The sheet's verdict lives under its own key, never the simple one.
@@ -288,6 +298,9 @@ export class TmdbIdResolver {
 
         const wanted = { title: variant.normalized, year };
         const match = pickConfidentMatch(results, wanted, mediaType);
+        say(
+            `« ${lookupKey} » ${language} : ${results.length} trouvé(s), ${JSON.stringify(results[0] ?? null).slice(0, 130)}, pris ${match?.id ?? 'aucun'}`
+        );
 
         keepTmdbRow(this.cache, {
             mediaType,

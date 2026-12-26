@@ -1,79 +1,48 @@
 {
- "source": "a75da9273b9338e6202555b614926fc1353db8cf",
+ "source": "9ab354f7b2925ed77e0d3f4c9d0432b0ab2f2c76",
  "lots": [
   "commit",
   "ask-again-while-silent.spec.ts",
-  "juste.json"
+  "sonde.json"
  ],
- "base": "e8cfea0cc1a16810bd98b92f30ddd99a3efe7beb",
+ "base": "a75da9273b9338e6202555b614926fc1353db8cf",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "deux-demandes-serie",
-   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la page demande la fiche deux fois en même temps : l’ancien compte ne le voyait pas",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-    "de": 684,
-    "a": 685
-   }
-  },
-  {
-   "id": "deux-demandes-survol",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la page demande la fiche deux fois en même temps, dans l’autre essai (l. 745 et 885)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
-    "de": 745,
-    "a": 886
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
    "apps/electron-backend/src/app/util/ask-again-while-silent.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
-   "apps/electron-backend-e2e/src/page-asks.helpers.ts"
-  ]
+  "formes": []
  },
  "tours": [
   {
    "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 618,
-   "fois": 20,
+   "ligne": 684,
+   "fois": 25,
    "workers": 2,
    "machine": 1
   },
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sheet-hover.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
    "sorte": "electron",
    "telephone": false,
-   "ligne": 665,
-   "fois": 20,
+   "ligne": 684,
+   "fois": 25,
    "workers": 2,
    "machine": 2
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-series-opening-wait.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "ligne": 684,
+   "fois": 25,
+   "workers": 2,
+   "machine": 3
   }
  ]
 }

@@ -51,6 +51,13 @@ const REOPENED_WATCH_MS = 2_500;
 const TMDB_DELAY_MS = 400;
 /** How late TMDB's details come now. */
 let tmdbDelayMs = 0;
+/** SONDE, jetable : ce qui s'est dit depuis la dernière carte, et avant. */
+const told: string[] = [];
+const before: string[] = [];
+let since = 0;
+const tell = (what: string): void => {
+    told.push(`${Date.now()} ${what}`);
+};
 const TMDB_SCORE = 6.6;
 const overviewOf = (title: string) => `TMDB overview of ${title}.`;
 /** What TMDB tells of each episode (C145 d). */
@@ -103,6 +110,7 @@ async function startGatedPortal(): Promise<GatedPortal> {
                 onTheWay.set(key, (onTheWay.get(key) ?? 1) - 1)
             );
             if (!already) asked.push(key);
+            tell(`fournisseur, demande ${key}`);
         }
         const headers = { ...request.headers, host: upstream.host };
         if (detail) delete headers['accept-encoding'];
@@ -150,6 +158,10 @@ async function startGatedPortal(): Promise<GatedPortal> {
                     info.rating = film ? '0' : '';
                     if (!film) info.rating_5based = 0;
                     const send = () => {
+                        if (!film)
+                            tell(
+                                `fournisseur, rendu ${info.name}, jour ${day}`
+                            );
                         response.writeHead(200, {
                             'content-type': 'application/json',
                         });
@@ -206,8 +218,21 @@ const ids = new Map<string, number>();
 
 /** TMDB finds every title searched; its details come `tmdbDelayMs` late. */
 async function routeTmdb(page: Page): Promise<void> {
-    await page.route('https://api.themoviedb.org/**', async (route) => {
-        const url = new URL(route.request().url());
+    await page.route('https://api.themoviedb.org/**', async (asking) => {
+        const url = new URL(asking.request().url());
+        const what = [
+            url.pathname.slice(3),
+            url.searchParams.get('query') ?? '',
+            url.searchParams.get('language') ?? '',
+        ].join(' ');
+        tell(`TMDB, demande ${what}`);
+        const route = {
+            fulfill: async (given: { status?: number; json?: unknown }) => {
+                await asking.fulfill(given);
+                const text = JSON.stringify(given.json ?? '').slice(0, 170);
+                tell(`TMDB, rendu ${what} ${given.status ?? 200} ${text}`);
+            },
+        };
         const tv = url.pathname.endsWith('/search/tv');
         if (tv || url.pathname.endsWith('/search/movie')) {
             const kind = tv ? 'tv' : 'movie';
@@ -317,6 +342,7 @@ interface Head {
 
 /** From now on, keeps each distinct head the sheet shows, frame by frame. */
 async function recordHeads(page: Page): Promise<void> {
+    tell('le relevé part');
     await page.evaluate(() => {
         const w = window as unknown as {
             e2eHeads: string[];
@@ -429,6 +455,44 @@ async function watchedHeads(page: Page, label: string): Promise<Head[]> {
     console.log(
         `[C156 b] ${label}: ${shown.length} head(s) ${JSON.stringify(shown)}`
     );
+    // SONDE, jetable : une fiche sans son résumé dit tout.
+    const last = shown[shown.length - 1];
+    const summary = /TMDB overview of .+\./;
+    if (!summary.test(last?.description ?? '')) {
+        const late = await page
+            .locator('app-content-hero .details__description')
+            .filter({ hasText: summary })
+            .waitFor({ timeout: 15_000 })
+            .then(
+                () => Date.now(),
+                () => 0
+            );
+        const { inPage, pressed } = await page.evaluate(() => {
+            const w = window as unknown as {
+                auroraSonde?: string[];
+                e2ePressedAt: number;
+            };
+            return {
+                inPage: w.auroraSonde ?? [],
+                pressed: Math.round(performance.timeOrigin + w.e2ePressedAt),
+            };
+        });
+        const at = (line: string) => Number(line.slice(0, 13));
+        const rows = [...told, `${pressed} APPUI`, ...inPage]
+            .filter((line) => at(line) >= since)
+            .sort((a, b) => at(a) - at(b))
+            .map((line) => `${at(line) - pressed} ${line.slice(14)}`);
+        const same = before
+            .filter((line) => !!last && line.includes(last.title))
+            .map((line) => `avant sa carte : ${line.slice(14)}`);
+        const came = late ? `venu à ${late - pressed} ms` : 'jamais venu, 17 s';
+        expect([
+            `« ${label} » : résumé ${came}`,
+            `têtes : ${JSON.stringify(shown)}`,
+            ...rows,
+            ...same,
+        ]).toEqual([]);
+    }
     return shown;
 }
 
@@ -450,6 +514,8 @@ async function seriesCard(
     rank: number,
     category = 'Speculative Series'
 ): Promise<Locator> {
+    before.push(...told.splice(0));
+    since = Date.now();
     await page.getByTestId('bar-tab-series').click();
     await page
         .locator('app-workspace-context-panel .category-item:visible', {
