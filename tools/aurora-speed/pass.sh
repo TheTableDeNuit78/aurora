@@ -11,7 +11,8 @@
 # of the profile, brought back into `.aurora/profil-mesure-speed-<window>` for every pass — never %APPDATA%\aurora nor the profile of
 # the exe Hugo uses) and `notes/mesures-hooks/bureau-cache.ps1` (the hidden desktop: nothing comes to the front). Sound muted, port 9342 (f1), 9344 (f4), 9345 (f5).
 # Before and after every pass, `.claude/hooks/mode-jeu.cjs` (Hugo, 26 Nov 2026 at 01:00: « je vais joue ca va fausser des trucs »):
-# if he plays, exit 5 (nothing measured) or 6 (thrown away). An exe that raised the base's schema generation during the pass
+# if he plays, exit 5 (nothing measured) or 6 (thrown away; also when his screens went off or on twice, « His screens », below, or when the Internet
+# was cut twice, « The Internet cut », below). An exe that raised the base's schema generation during the pass
 # (schema-generation.cjs, read before and after): exit 7, thrown away — it measured a migration of the copy, not the app.
 # `.aurora/profil-copie-gen<N>`, when there is one, serves the exes of generation N in place of profil-copie; SPEED_COPY names another (below).
 # Faster between passes (window 5, 27 Nov 2026, Hugo at 20:32: « faudrait voir si on peut ameliorer le temps d'attente »; measured
@@ -188,6 +189,20 @@ if [ "${SPEED_INTRO:-0}" != 1 ]; then
     esac
 fi
 EW=$(cygpath -w "$E")
+# His screens switched off (or on) during a pass (window 6, 26 Dec 2026, 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6; Hugo at 02:03: « J'ai éteint mes
+# écrans. Est-ce que c'est peut-être pour ça que des trucs sont faux »): the pass where he did it at 01:58 took 4 min instead of 50 s, three of its
+# times 14 to 220 times too long (a wide search of another window ran beside it too: which of the two is not proved), and nothing said the screens
+# had changed; the next ones, screens off from end to end, were as usual. What the card says of its
+# screens is read before the exe and after it: two answers that differ throw the pass away, and it is played again once, there and then. No card,
+# no answer, or another word than its two (an error it would print): nothing is judged. Off then on again within one pass is not seen.
+ecran() { nvidia-smi --query-gpu=display_active --format=csv,noheader 2>/dev/null | head -n 1 | tr -d '\r\n ' | grep -xE 'Enabled|Disabled'; }
+ECRAN_AVANT=$(ecran)
+# The Internet cut during a pass (window 6, 26 Dec 2026, 5-MESURE-PASSAGE-SANS-INTERNET-PAS-VU-F6; the tool is window 7's; Hugo at 01:31: « faudrait
+# corrige les trucs sil continue alors qu'il y a une erreur »): the pass of 02:15 ran through two cuts, 3.7 s and 13.8 s, and nothing said so — the
+# app had left its own Films page for another, and the times read there went to a table as Films'. Windows dates each loss and each return in its
+# journal: read once the exe is closed, between these two instants (internet-coupe.cjs). Cut: the pass is thrown away and played again once, there
+# and then, as for the screens. Nobody can tell (its code 3): nothing is judged, its reason stays in internet-<n>.txt.
+DEBUT_MS=$(date +%s%3N)
 # The exe at the priority of Hugo's own (window 1, 25 Dec 2026, 5-MESURES-APP-EN-PRIORITE-BASSE-F1): every command of a window goes below normal
 # (priorite-basse.sh) and its children inherit it, the exe's main process with them — the base, the answers to the page —, on a par with the small
 # commands of eight windows; Chromium raises only the page and the GPU. Double-clicked, his is at normal. PASS_BASSE=1: the old way, to compare.
@@ -213,6 +228,9 @@ else
 node "$HERE/measure.cjs" $PORT "$OUT/passage-$N.json" $OPTION > "$OUT/passage-$N.txt" 2>&1
 fi
 code=$?
+# Read here, not after joue_apres: screens switched off during the pause it may open would throw away a pass already over (window 4, 26 Dec 2026).
+ECRAN_APRES=$(ecran)
+FIN_MS=$(date +%s%3N)
 if [ "$ANCIEN" = 1 ]; then
     for i in $(seq 1 60); do kill -0 $EXE 2>/dev/null || break; sleep 1; done
 else
@@ -222,6 +240,30 @@ kill -0 $EXE 2>/dev/null && echo "l'exe ne s'est pas fermé en 60 s"
 if joue_apres; then
     [ -z "${JOUE_VU:-}" ] || noter_suite joue
     echo "$(joue_dit "a joué") pendant le passage $N : jeté"; rm -f "$OUT/passage-$N.json"; exit 6
+fi
+echo "avant : ${ECRAN_AVANT:-inconnu} ; après : ${ECRAN_APRES:-inconnu}" > "$OUT/ecran-$N.txt"
+if [ -n "$ECRAN_AVANT" ] && [ -n "$ECRAN_APRES" ] && [ "$ECRAN_AVANT" != "$ECRAN_APRES" ]; then
+    rm -f "$OUT/passage-$N.json"
+    echo "passage $N : les écrans ont changé en route ($ECRAN_AVANT, puis $ECRAN_APRES) : jeté"
+    # Once only; never on a kept profile, which this pass has just warmed.
+    if [ -z "${PASS_ECRAN_REJOUE:-}" ] && [ "${GARDER_PROFIL:-0}" != 1 ]; then
+        echo "passage $N : rejoué"
+        PASS_ECRAN_REJOUE=1 exec bash "$0" "$@"
+    fi
+    # Its own words: what plays a night reads them, a launcher in between does not always give the code 6 back.
+    echo "passage $N : écrans changés, jeté pour de bon"
+    exit 6
+fi
+COUPE=$(node "$HERE/internet-coupe.cjs" "$DEBUT_MS" "$FIN_MS" 2> "$OUT/internet-$N.txt")
+if [ -n "$COUPE" ]; then
+    rm -f "$OUT/passage-$N.json"
+    echo "passage $N : internet coupé $COUPE : jeté"
+    if [ -z "${PASS_INTERNET_REJOUE:-}" ] && [ "${GARDER_PROFIL:-0}" != 1 ]; then
+        echo "passage $N : rejoué"
+        PASS_INTERNET_REJOUE=1 exec bash "$0" "$@"
+    fi
+    echo "passage $N : internet coupé, jeté pour de bon"
+    exit 6
 fi
 # An exe newer than the copy migrates it during the pass: the pass then measured that migration, not the app (21 Dec 2026: the copy at
 # generation 0, start-up 3815 ms instead of 528, taken for a regression for hours). Thrown away; two numbers, or nothing is judged.
