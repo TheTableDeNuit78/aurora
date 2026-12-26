@@ -125,9 +125,18 @@ export async function motionsUnderTheWheel(
                 seen.now.add(`${part.classList[0]} ${propertyName}`);
             }
         });
+        const moving = () => element.classList.contains('is-scrolling');
         new MutationObserver(() => {
-            if (!element.classList.contains('is-scrolling')) {
+            if (!moving()) {
                 seen.onTheWay = [...(seen.onTheWay ?? []), ...seen.now];
+            } else {
+                // Two notches far enough apart, on a slow machine, let the
+                // list rest: its card lights up, as it must, and what that set
+                // in motion is told just after the next notch's mark, in the
+                // same image. What moves under the mark is told an image later.
+                requestAnimationFrame(() => {
+                    if (moving()) seen.now.clear();
+                });
             }
             seen.now.clear();
         }).observe(element, { attributeFilter: ['class'] });

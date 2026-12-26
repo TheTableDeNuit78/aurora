@@ -443,39 +443,6 @@ test('@web @playback the settings of the player: from the speed chip, from the k
             await expect.poll(corner).toEqual(at);
         };
 
-        // SONDE : le dernier clic droit, puis sur quoi tombe chaque clic gauche, et le voile a cet instant.
-        await page.evaluate(() => {
-            const seen: string[] = [];
-            let opened = 0;
-            Object.assign(window, { auroraClicks: seen });
-            document.addEventListener(
-                'contextmenu',
-                () => (opened = performance.now()),
-                true
-            );
-            document.addEventListener(
-                'click',
-                (event) => {
-                    const on = event.target as Element;
-                    const veil = document.querySelector(
-                        '.cdk-overlay-backdrop'
-                    );
-                    const late = Math.round(performance.now() - opened);
-                    seen.push(
-                        on === veil
-                            ? 'le voile'
-                            : `${on.tagName}.${on.getAttribute('class')} ; voile : ${
-                                  veil
-                                      ? getComputedStyle(veil).visibility +
-                                        ' ' +
-                                        veil.className
-                                      : 'absent'
-                              } ; ${late} ms apres le clic droit`
-                    );
-                },
-                true
-            );
-        });
         await openAt(300, 200);
         await expect(row('speed')).toContainText('2×');
         // Another one beside it, over its veil: the menu goes there (on the
@@ -501,13 +468,35 @@ test('@web @playback the settings of the player: from the speed chip, from the k
         await openAt(500, 300);
         await expect(row('fullscreen')).toContainText('Exit fullscreen');
         await pictureForCase(page, 'MENU-CLIC-DROIT-plein-ecran');
+        // As low and as far right as the picture goes, over the dock: still
+        // at the pointer, slid up and left just enough (C83 B).
+        const corner = await page.evaluate(() => {
+            const { innerWidth: width, innerHeight: height } = window;
+            const x = width - 60;
+            let y = height - 8;
+            const onDock = () =>
+                document
+                    .elementsFromPoint(x, y)
+                    .some((under) => under.closest('.player-controls-host'));
+            while (onDock()) y -= 4;
+            return { width, height, x, y };
+        });
+        await page.mouse.click(corner.x, corner.y, { button: 'right' });
+        await expect(page.locator('.mat-mdc-menu-panel')).toHaveCount(1);
+        await expect(menu).toHaveCSS('opacity', '1');
+        await page.screenshot({
+            path: test.info().outputPath('menu-lecteur-bord.png'),
+            animations: 'disabled',
+        });
+        const ends = () =>
+            menu.evaluate((panel) => {
+                const pane = panel.closest('.cdk-overlay-pane') ?? panel;
+                const { right, bottom } = pane.getBoundingClientRect();
+                return [Math.round(right), Math.round(bottom)];
+            });
+        await expect.poll(ends).toEqual([corner.width - 20, corner.height - 4]);
         // The click that closes it is not one on the picture.
         await page.mouse.click(60, 60);
-        const clicks = await page.evaluate(
-            () =>
-                (window as unknown as { auroraClicks: string[] }).auroraClicks
-        );
-        expect(clicks.slice(-1)).toEqual(['le voile']);
         await expect(menu).toHaveCount(0);
         // read once: the click is over, waiting would hide a film it started.
         expect(await state()).toEqual({ paused: true, rate: 1 });

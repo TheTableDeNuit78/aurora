@@ -1,33 +1,62 @@
 {
- "source": "b542f1ef0a3208e712729d16a7c0b90ca1bef9ab",
+ "source": "e8cfea0cc1a16810bd98b92f30ddd99a3efe7beb",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "tours-menu.json"
+  "grid-list-poster-fade.spec.ts",
+  "juste.json"
  ],
- "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
+ "base": "bf5574bd86fc66d486410337f66ff6ebcc4223c4",
  "copie": null,
- "verts": [],
- "fausses": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false
+  }
+ ],
+ "fausses": [
+  {
+   "id": "sans-still",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "ce qui s’éteint en route bouge encore (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 611,
+    "a": 612
+   }
+  },
+  {
+   "id": "survol-en-route",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "une carte s’allume en route (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8)",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 611,
+    "a": 617
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/playwright.config.ts",
-   "apps/web-e2e/servir-construite.mjs",
-   "apps/web-e2e/src/player-controls-keyboard.e2e.ts"
+   "apps/electron-backend-e2e/src/card-hover.helpers.ts"
   ]
  },
  "tours": [
   {
-   "e2e": "apps/web-e2e/src/player-controls-keyboard.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "ligne": 173,
+   "ligne": 375,
    "fois": 20,
-   "workers": 1,
+   "workers": 2,
    "machine": 1
   }
  ]
