@@ -1,21 +1,63 @@
 {
- "source": "05984b5f339cde9497564e3b43c57818f05c3add",
+ "source": "0c223d01b8abdf9c05b072933307595757705a75",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
-  "curseur-pixels-ecran.json"
+  "formes-affiches-ecran.json"
  ],
  "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/f8-curseur-pixels.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1,
    "images": [
     "carte.png",
-    "curseur.png"
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 4,
+   "images": [
+    "carte.png",
+    "textes-1.png",
+    "textes-2.png",
+    "textes-3.png",
+    "textes-4.png"
    ]
   }
  ],
@@ -26,7 +68,11 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/f8-curseur-pixels.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-1.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-2.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-3.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches-4.e2e.ts",
+   "apps/electron-backend-e2e/src/f8-formes-affiches.support.ts",
    "apps/electron-backend-e2e/src/f8-mesures.support.ts"
   ]
  }
