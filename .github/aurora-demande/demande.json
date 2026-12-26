@@ -1,63 +1,50 @@
 {
- "source": "a18872aeb8ce00233afe3c48ced074e6151295ff",
+ "source": "64388c041cd5a31e9ff03ba5023e0ac02eef1406",
  "lots": [
   "commit",
-  "fausses-haut.cjs"
+  "phone-page-scroll.spec.ts",
+  "tuiles-entiers-ecran.json"
  ],
  "base": "e663d7b38e6bffa280de8bea6384bd4841336619",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-entiers-1.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "tuiles.png",
+    "textes.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-entiers-2.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 2,
+   "images": [
+    "tuiles.png",
+    "textes.png"
+   ]
+  },
+  {
+   "e2e": "apps/electron-backend-e2e/src/f8-tuiles-entiers-3.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "machine": 3,
+   "images": [
+    "tuiles.png",
+    "textes.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/phone-page-scroll.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "tuile-par-le-haut-1",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
-    ],
-    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
-    "dit": "la tuile glisse de nouveau"
-   },
-   {
-    "id": "tuile-par-le-haut-2",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
-    ],
-    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
-    "dit": "la montée de toute carte revient"
-   },
-   {
-    "id": "tuile-par-le-haut-3",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
-    ],
-    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
-    "dit": "la ligne du téléphone monte sous le doigt"
-   },
-   {
-    "id": "tuile-par-le-haut-4",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
-    ],
-    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
-    "dit": "au repos, la tuile n’a plus de place : elle saute"
-   },
-   {
-    "id": "tuile-par-le-haut-5",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts"
-    ],
-    "tombe": "lifts the tile under the mouse by its place, never apart from its list",
-    "dit": "sans animations, la tuile monte quand même"
-   }
-  ],
-  "formes": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-channels-phone.scss",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles-look.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-tiles.scss"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }

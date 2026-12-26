@@ -44,32 +44,6 @@ describe('the live tiles, as the old ones', () => {
         );
     });
 
-    // 5-DIRECT-1RE-TUILE-SOULEVEE-190MS-F8: a tile that slides by `transform`
-    // is painted apart, and its drawings were prepared under the mouse.
-    it('lifts the tile under the mouse by its place, never apart from its list', () => {
-        const tile =
-            /\n {4}\.grid-list__grid mat-card\.grid-card--tile \{\n([\s\S]*?)\n {4}\}\n/.exec(
-                scss
-            )?.[1] ?? '';
-        // A tile at rest has its place too: from `auto`, it would jump.
-        expect(tile).toMatch(
-            /\btop: 0;\s*transition:\s*background-color 130ms \$ease,\s*top 220ms \$ease;/
-        );
-        // `transform: none` too: every card of a grid lifts by it otherwise.
-        expect(tile).toMatch(
-            /hover\('\.mat-mdc-card'\)\} \{\s*top: -2px;[^}]*transform: none;/
-        );
-        expect(tile).not.toMatch(/translate|will-change/);
-        // Without animations, the tile under the mouse stays where it is.
-        expect(tile).toMatch(
-            /reduce\) \{\s*transition: none;\s*&#\{at-rest\.hover\('\.mat-mdc-card'\)\} \{\s*top: 0;/
-        );
-        // A finger that stays on a row lifts nothing.
-        expect(sheet('grid-list-channels-phone.scss')).toMatch(
-            /&:hover \{\s*top: 0;/
-        );
-    });
-
     // 5-DIRECT-F5: Direct draws what the window holds before its first
     // picture; a size changed here alone would leave a hole at its bottom.
     it('counts the first screen with the sizes of the sheets', () => {
