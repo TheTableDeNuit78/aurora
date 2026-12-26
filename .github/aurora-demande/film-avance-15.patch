@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index 6c6951771..4dc1a6a5a 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -520,7 +520,7 @@ export class SerialDetailsPlaybackService {
+         this.positionWriter.flush();
+         this.positionWriter.reset();
+         // Before the player is drawn, which takes it on its way.
+-        this.filmAhead.ask(playback);
++        
+         this.inlinePlaybackSessionEpisodeState.set(episodeState);
+         this.inlinePlayback.set(playback);
+     }

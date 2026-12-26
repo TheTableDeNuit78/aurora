@@ -8,7 +8,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
-import { DataService } from '@iptvnator/services';
+import { DataService, DownloadsService } from '@iptvnator/services';
 import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
 import {
     CONNECTION_KEY,
@@ -28,6 +28,8 @@ import {
     WebVideoControlsAdapter,
 } from '../player-controls';
 import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
+import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
+import { FilmAhead } from '../web-video-support/film-ahead';
 import { HtmlVideoPlayerComponent } from './html-video-player.component';
 import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
 
@@ -75,6 +77,18 @@ describe('HtmlVideoPlayerComponent', () => {
             providers: [
                 { provide: DataService, useValue: dataServiceMock },
                 { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: false },
+                // What a film asked in the click looks at (`FilmAhead`).
+                {
+                    provide: PlayingStreamsService,
+                    useValue: {
+                        playingUrls: () => [],
+                        begin: () => () => undefined,
+                    },
+                },
+                {
+                    provide: DownloadsService,
+                    useValue: { downloads: () => [] },
+                },
             ],
         }).compileComponents();
     }));
@@ -381,6 +395,7 @@ describe('HtmlVideoPlayerComponent', () => {
                     userAgent: 'localhost',
                     referer: null,
                     origin: null,
+                    startSeconds: 14,
                 });
                 // From the keyframe before (C658 B): a resume, not a scene.
                 expect(video.querySelector('source')?.getAttribute('src')).toBe(
@@ -447,6 +462,7 @@ describe('HtmlVideoPlayerComponent', () => {
                     userAgent: 'localhost',
                     referer: null,
                     origin: null,
+                    startSeconds: 30,
                 });
                 expect(component['audioRelay']?.timeline()).toEqual({
                     offsetSeconds: 30,
@@ -926,6 +942,65 @@ describe('HtmlVideoPlayerComponent', () => {
         // account's one place back now, not when the element is collected.
         // Strict: `toEqual` takes [url] for [url, undefined].
         expect(loaded).toStrictEqual([url, undefined]);
+    });
+
+    // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: the film is on its way
+    // before this player is drawn, and nothing of the player may miss it.
+    it('plays the film asked in the click in its own element: asked once, at its second, let go once closed', async () => {
+        const url = 'https://stream.example/series/s01e04.mp4';
+        const elements: HTMLMediaElement[] = [];
+        const loaded: (string | undefined)[] = [];
+        const played: HTMLMediaElement[] = [];
+        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+            function (this: HTMLMediaElement) {
+                elements.push(this);
+                loaded.push(this.querySelector('source')?.src);
+            }
+        );
+        jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
+            async function (this: HTMLMediaElement) {
+                played.push(this);
+            }
+        );
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { setUserAgent: jest.fn().mockResolvedValue(true) },
+        });
+        const ahead = TestBed.inject(FilmAhead);
+        ahead.prepare();
+        await new Promise((answered) => setTimeout(answered));
+
+        ahead.ask({ streamUrl: url, title: 'Episode 4' });
+        expect(loaded).toEqual([url]);
+        const [asked] = elements;
+        // Said while the page was still being drawn.
+        asked.dispatchEvent(new Event('loadedmetadata'));
+
+        const opened = TestBed.createComponent(HtmlVideoPlayerComponent);
+        opened.componentRef.setInput('isLive', false);
+        opened.componentRef.setInput('startTime', () => 1601);
+        opened.componentRef.setInput('channel', { ...TEST_CHANNEL, url });
+        opened.detectChanges();
+
+        const page: HTMLElement = opened.nativeElement;
+        expect(page.querySelectorAll('video')).toHaveLength(1);
+        expect(page.querySelector('video')).toBe(asked);
+        expect(opened.componentInstance.videoPlayer.nativeElement).toBe(asked);
+        const notice = opened.debugElement.query(
+            By.directive(SlowPlaybackNoticeComponent)
+        ).componentInstance as SlowPlaybackNoticeComponent;
+        expect(notice.video()).toBe(asked);
+        // Neither emptied nor asked again: one request.
+        expect(loaded).toEqual([url]);
+        expect(played).toHaveLength(1);
+        expect(played[0]).toBe(asked);
+
+        await Promise.resolve();
+        expect(asked.currentTime).toBe(1601);
+
+        opened.destroy();
+        expect(loaded).toStrictEqual([url, undefined]);
+        expect(elements[1]).toBe(asked);
     });
 
     // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: emptied, that window would

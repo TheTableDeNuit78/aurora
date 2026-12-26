@@ -169,6 +169,7 @@ describe('HtmlVideoAudioRelay: a film that arrives without a picture', () => {
             referer: null,
             origin: null,
             convertVideo: true,
+            startSeconds: 754,
         });
         expect(sourceOf(video)).toBe(`${CONVERTED}?start=754`);
 

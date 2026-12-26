@@ -116,7 +116,17 @@ interface PlaylistDeleteRun {
 type PlaylistDeleteScenarios = Record<
     'midContent' | 'afterCatalog' | 'afterAccountRow' | 'complete',
     PlaylistDeleteRun
->;
+> & {
+    readonly downloaded: {
+        /** Of a downloaded film, then of one that is not. */
+        readonly left: readonly (number | null)[];
+        readonly watched: readonly boolean[];
+        readonly places: readonly unknown[];
+        readonly accounts: readonly string[];
+        /** Once every account is gone. */
+        readonly kept: number;
+    };
+};
 
 /**
  * Runs `deletePlaylist` against Electron's native SQLite with every table
@@ -124,7 +134,8 @@ type PlaylistDeleteScenarios = Record<
  * content cascade is what C184 is about), the way the database worker runs
  * it, with two content rows per transaction so each category is one group.
  * Four fresh databases: a stop mid-content, a stop after the catalogue, a
- * stop once the account row is gone, and a complete delete. A stopped
+ * stop once the account row is gone, and a complete delete; a fifth has
+ * downloads, watched once their account is gone. A stopped
  * account then goes through what Préparer does since R5: the missing rows
  * written back, the favorites relinked when the type completes, the kept
  * history replayed. One JSON document.
@@ -142,7 +153,8 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
         const schema = await import('@iptvnator/shared/database/schema');
         const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
-        const { deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+        const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+        const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
         const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
         // [category, watched film, favorite film]: three categories for the
@@ -244,6 +256,25 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
             };
             base.sqlite.close();
         }
+        const { sqlite, db, count } = open();
+        const download = sqlite.prepare("INSERT INTO downloads (playlist_id, xtream_id, content_type, series_xtream_id, season_number, episode_number, title, url, status) VALUES (?, ?, ?, ?, ?, ?, 'Title', 'http://panel.example/file', 'completed')");
+        for (const [account, film] of [['p', 101], ['p', 201], ['other', 901]]) download.run(account, film, 'vod', null, null, null);
+        // An episode of the same number as a film: each has its own place.
+        download.run('p', 101, 'episode', 7, 1, 3);
+        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, series_xtream_id, season_number, episode_number, position_seconds) VALUES ('p', 101, 'episode', 7, 1, 3, 300)");
+        const watch = async (contentXtreamId) => (await savePlaybackPosition(db, 'p', { contentXtreamId, contentType: 'vod', positionSeconds: 1500, durationSeconds: 7200 })).success;
+        const placeOf = async (film) => (await getPlaybackPosition(db, 'p', film, 'vod'))?.positionSeconds ?? null;
+        await deletePlaylist(db, 'p');
+        const left = [await placeOf(101), await placeOf(301)];
+        const watched = [await watch(201), await watch(301)];
+        const places = (await getAllPlaybackPositions(db, 'p'))
+            .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.durationSeconds, row.seriesXtreamId, row.seasonNumber, row.episodeNumber])
+            .sort((a, b) => a[2] - b[2]);
+        const accounts = sqlite.prepare('SELECT id FROM playlists').all().map((row) => row.id);
+        await deleteAllPlaylists(db);
+        const kept = count("SELECT count(*) AS n FROM app_state WHERE key LIKE 'download-place:%'");
+        results.downloaded = { left, watched, places, accounts, kept };
+        sqlite.close();
         process.stdout.write(JSON.stringify(results));
     `;
     return JSON.parse(
@@ -959,5 +990,21 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
         expect(run.appState).toBe(run.appStateBefore);
         expect(run.replayed).toBeNull();
         expect(run.other).toEqual(NEIGHBOUR);
+    });
+
+    // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3: the film stays on the disk
+    // and played from its start each time once its account was removed.
+    it('a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back', () => {
+        expect(scenarios.downloaded).toEqual({
+            left: [1200, null],
+            watched: [true, false],
+            places: [
+                ['episode', 101, 300, null, 7, 1, 3],
+                ['vod', 101, 1200, 7200, null, null, null],
+                ['vod', 201, 1500, 7200, null, null, null],
+            ],
+            accounts: ['other'],
+            kept: 4,
+        });
     });
 });

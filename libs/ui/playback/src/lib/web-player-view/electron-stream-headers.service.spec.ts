@@ -83,6 +83,8 @@ describe('ElectronStreamHeadersService', () => {
         delete (window as unknown as { electron?: unknown }).electron;
 
         expect(service.apply(GATED_PLAYBACK, PLAYER)).toBeNull();
+        service.prepare();
+        expect(service.needsNothing(GATED_PLAYBACK)).toBe(true);
         expect(setUserAgent).not.toHaveBeenCalled();
     });
 
@@ -100,6 +102,37 @@ describe('ElectronStreamHeadersService', () => {
         service.clear(PLAYER);
         expect(service.apply(plain, OTHER_PLAYER)).not.toBeNull();
         expect(service.apply(plain, PLAYER)).toBeNull();
+    });
+
+    // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: the film asked in the
+    // click cannot wait for that first answer.
+    it('waits for nothing at the first playback either, once prepared', async () => {
+        const plain = { streamUrl: STREAM_URL, title: 'Plain Film' };
+        expect(service.needsNothing(plain)).toBe(false);
+        service.prepare();
+        service.prepare();
+        // No scope of its own, the global override (M3U) left alone.
+        expect(setUserAgent.mock.calls).toEqual([[undefined, undefined, '']]);
+        expect(service.needsNothing(plain)).toBe(false);
+        await new Promise((answered) => setTimeout(answered));
+        expect(service.needsNothing(plain)).toBe(true);
+        expect(service.needsNothing(GATED_PLAYBACK)).toBe(false);
+        expect(service.apply(plain, PLAYER)).toBeNull();
+
+        // A playback that sets its headers says what the slot holds.
+        void service.apply(GATED_PLAYBACK, PLAYER);
+        service.prepare();
+        expect(setUserAgent).toHaveBeenCalledTimes(3);
+        expect(service.needsNothing(plain)).toBe(false);
+    });
+
+    it('leaves the last word to a playback that came while it was prepared', async () => {
+        service.prepare();
+        const gated = service.apply(GATED_PLAYBACK, PLAYER);
+        await expect(gated).resolves.toBe(true);
+        expect(
+            service.needsNothing({ streamUrl: STREAM_URL, title: 'Plain Film' })
+        ).toBe(false);
     });
 
     it.each(['User-Agent', 'Referer', 'Origin', 'Cookie', 'Authorization'])(

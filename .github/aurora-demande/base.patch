@@ -1,0 +1,586 @@
+diff --git a/apps/web-e2e/src/xtream-series-playback.e2e.ts b/apps/web-e2e/src/xtream-series-playback.e2e.ts
+index 670d69195..ab00040a2 100644
+--- a/apps/web-e2e/src/xtream-series-playback.e2e.ts
++++ b/apps/web-e2e/src/xtream-series-playback.e2e.ts
+@@ -83,16 +83,6 @@ test.describe('@xtream inline series player', () => {
+         await rewriteSeriesEpisodesToMp4(page);
+         // The HTML5 engine, the one inline player (C318 c), chosen first.
+         await selectWebPlayer(page, 'HTML5 video player');
+-        // An episode is opened from its first byte; its other parts are asked
+-        // for as it plays.
+-        const opened: string[] = [];
+-        page.on('request', (sent) => {
+-            if (
+-                sent.url().startsWith(`${MOCK_SERVER}/series/`) &&
+-                sent.headers()['range'] === 'bytes=0-'
+-            )
+-                opened.push(sent.url());
+-        });
+         const { playerView, video } = await playFirstSeriesEpisode(
+             page,
+             request,
+@@ -119,11 +109,6 @@ test.describe('@xtream inline series player', () => {
+                     video.evaluate((el) => (el as HTMLVideoElement).readyState)
+                 )
+                 .toBeGreaterThanOrEqual(1);
+-        // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: asked for in the
+-        // click, then taken by the player drawn after it: opened once, or an
+-        // account with one place would refuse the second.
+-        await waitForMetadata();
+-        expect(opened).toHaveLength(1);
+         // Each part below starts the first episode again, from its start: an
+         // episode resumes where it was left, and the 30 s clip reaching its end
+         // would start the next one in the middle of a part.
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts
+index b59530eb5..5d925c898 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.spec.ts
+@@ -24,7 +24,6 @@ import type {
+     ResolvedPortalPlayback,
+     XtreamSerieEpisode,
+ } from '@iptvnator/shared/interfaces';
+-import { FilmAhead } from '@iptvnator/ui/playback';
+ import { AccountFullCheckService } from '../account-full/account-full-check.service';
+ import {
+     SerialDetailsPlaybackService,
+@@ -66,8 +65,6 @@ const getDownloadedFilePath = jest.fn();
+ const openDownloadHere = jest.fn();
+ /** Idea 131: the row of an episode, whatever its download is at. */
+ const getDownloadByContent = jest.fn();
+-/** The film asked in the click, before its player is drawn (`FilmAhead`). */
+-const askFilm = jest.fn();
+ /** The TV (C228 d): off, as in the web page, unless a test turns it on. */
+ const tvCast = { available: false, sendToTv: jest.fn() };
+ 
+@@ -130,10 +127,6 @@ function createPage(
+             },
+             { provide: PlaybackHistoryGate, useValue: { defer: jest.fn() } },
+             { provide: AccountFullCheckService, useValue: { beforeStart } },
+-            {
+-                provide: FilmAhead,
+-                useValue: { prepare: jest.fn(), ask: askFilm },
+-            },
+             { provide: XTREAM_SERIES_RESUME_TARGET, useValue: signal(null) },
+             {
+                 provide: SerialDetailsSeasonWatchService,
+@@ -231,27 +224,17 @@ describe('episode start on a full account', () => {
+         await started;
+         expect(service.inlinePlayback()).toBeNull();
+         expect(defer).not.toHaveBeenCalled();
+-        // Nor is its film asked for, before the answer or after.
+-        expect(askFilm).not.toHaveBeenCalled();
+     });
+ 
+     it('starts the episode once on « Lancer quand même », without asking again', async () => {
+         const answer = sheet();
+         const service = createPage();
+-        const drawnThen: unknown[] = [];
+-        askFilm.mockImplementation(() =>
+-            drawnThen.push(service.inlinePlayback())
+-        );
+         const started = service.playEpisode(episode(1001));
+         answer(true);
+         await started;
+         expect(service.inlinePlayback()?.contentInfo).toEqual(
+             expect.objectContaining({ contentXtreamId: 1001 })
+         );
+-        // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: its film is asked
+-        // for once, before the player that takes it is drawn.
+-        expect(drawnThen).toEqual([null]);
+-        expect(askFilm).toHaveBeenCalledWith(service.inlinePlayback());
+         expect(TestBed.inject(PlaybackHistoryGate).defer).toHaveBeenCalledTimes(
+             1
+         );
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+index 6c6951771..9f2820a8d 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-playback.service.ts
+@@ -39,7 +39,6 @@ import {
+ import {
+     getSeriesEpisodeMetadata,
+     getSeriesPlaybackNavigation,
+-    injectFilmAhead,
+     inlineSeriesEpisodeState,
+     type SeriesPlaybackEpisodeState,
+ } from '@iptvnator/ui/playback';
+@@ -107,7 +106,6 @@ export class SerialDetailsPlaybackService {
+      */
+     readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK);
+     private readonly recordRecentItem = injectXtreamRecentHistory();
+-    private readonly filmAhead = injectFilmAhead();
+     private readonly resumeTarget = inject(XTREAM_SERIES_RESUME_TARGET);
+     /**
+      * « ▶ Lire » on an actor's sheet (A2b), read once on arrival — from the
+@@ -272,7 +270,9 @@ export class SerialDetailsPlaybackService {
+                 })
+             ) ?? null;
+ 
+-        inject(DestroyRef).onDestroy(() => unsubscribePositionUpdates?.());
++        inject(DestroyRef).onDestroy(() => {
++            unsubscribePositionUpdates?.();
++        });
+     }
+ 
+     /** Connects the service to the owning component's reactive state. */
+@@ -519,8 +519,6 @@ export class SerialDetailsPlaybackService {
+         // The episode being replaced keeps where it was left.
+         this.positionWriter.flush();
+         this.positionWriter.reset();
+-        // Before the player is drawn, which takes it on its way.
+-        this.filmAhead.ask(playback);
+         this.inlinePlaybackSessionEpisodeState.set(episodeState);
+         this.inlinePlayback.set(playback);
+     }
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts
+index 5661b0309..53d17d205 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details.harness.ts
+@@ -22,7 +22,7 @@ import {
+     VideoPlayer,
+ } from '@iptvnator/shared/interfaces';
+ import { SeasonContainerComponent } from '@iptvnator/ui/components';
+-import { FilmAhead, PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
++import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
+ import { BehaviorSubject, EMPTY, of } from 'rxjs';
+ import { SerialDetailsComponent } from './serial-details.component';
+ import { XTREAM_SERIES_RESUME_TARGET } from './serial-details-resume-target.token';
+@@ -190,11 +190,6 @@ export async function configureSerialDetailsTestBed(
+             ...extraProviders,
+             provideAccountFullHeld(),
+             provideSheetCountriesNotRead(),
+-            // No film is asked ahead: jsdom loads none.
+-            {
+-                provide: FilmAhead,
+-                useValue: { prepare: jest.fn(), ask: jest.fn() },
+-            },
+             {
+                 provide: ActivatedRoute,
+                 useValue: {
+diff --git a/libs/ui/playback/src/index.ts b/libs/ui/playback/src/index.ts
+index 473eb7ecf..be8e26aa2 100644
+--- a/libs/ui/playback/src/index.ts
++++ b/libs/ui/playback/src/index.ts
+@@ -22,6 +22,5 @@ export * from './lib/web-player-view/downloads-just-ended.service';
+ export * from './lib/web-player-view/playing-anywhere.service';
+ export * from './lib/web-player-view/playing-streams.service';
+ export * from './lib/web-player-view/seen-this-evening.service';
+-export { FilmAhead, injectFilmAhead } from './lib/web-video-support/film-ahead';
+ export * from './lib/web-video-support/hls-list-ahead';
+ export { TsAhead } from './lib/web-video-support/ts-ahead';
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
+index 155ef44e6..dd9725506 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
+@@ -7,13 +7,13 @@
+          binding would fail where the DOM lacks it (jsdom, old engines). -->
+     <div class="html-video-player-picture">
+         <video
+-            #ownVideo
++            #videoPlayer
+             id="video-player"
+             autoplay
+             [controls]="!sharedControls"
+             [attr.disableremoteplayback]="sharedControls ? '' : null"
+         ></video>
+-        <app-subtitle-picture [video]="videoPlayer.nativeElement" />
++        <app-subtitle-picture [video]="videoPlayer" />
+     </div>
+ 
+     @if (sharedControls) {
+@@ -38,7 +38,7 @@
+     }
+     @if (channel) {
+         <app-slow-playback-notice
+-            [video]="videoPlayer.nativeElement"
++            [video]="videoPlayer"
+             [address]="channel.url"
+             [quiet]="reconnecting() || !interactionEnabled()"
+         />
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+index b1f68e573..28a637525 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts
+@@ -8,7 +8,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+ import { By } from '@angular/platform-browser';
+ import { TranslateModule } from '@ngx-translate/core';
+ import { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
+-import { DataService, DownloadsService } from '@iptvnator/services';
++import { DataService } from '@iptvnator/services';
+ import { verifySourceInstance } from '@iptvnator/services/source-sync/authorization';
+ import {
+     CONNECTION_KEY,
+@@ -28,8 +28,6 @@ import {
+     WebVideoControlsAdapter,
+ } from '../player-controls';
+ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-player/series-playback-navigation-controls.component';
+-import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
+-import { FilmAhead } from '../web-video-support/film-ahead';
+ import { HtmlVideoPlayerComponent } from './html-video-player.component';
+ import { SlowPlaybackNoticeComponent } from './slow-playback-notice.component';
+ 
+@@ -77,18 +75,6 @@ describe('HtmlVideoPlayerComponent', () => {
+             providers: [
+                 { provide: DataService, useValue: dataServiceMock },
+                 { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: false },
+-                // What a film asked in the click looks at (`FilmAhead`).
+-                {
+-                    provide: PlayingStreamsService,
+-                    useValue: {
+-                        playingUrls: () => [],
+-                        begin: () => () => undefined,
+-                    },
+-                },
+-                {
+-                    provide: DownloadsService,
+-                    useValue: { downloads: () => [] },
+-                },
+             ],
+         }).compileComponents();
+     }));
+@@ -944,65 +930,6 @@ describe('HtmlVideoPlayerComponent', () => {
+         expect(loaded).toStrictEqual([url, undefined]);
+     });
+ 
+-    // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: the film is on its way
+-    // before this player is drawn, and nothing of the player may miss it.
+-    it('plays the film asked in the click in its own element: asked once, at its second, let go once closed', async () => {
+-        const url = 'https://stream.example/series/s01e04.mp4';
+-        const elements: HTMLMediaElement[] = [];
+-        const loaded: (string | undefined)[] = [];
+-        const played: HTMLMediaElement[] = [];
+-        jest.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(
+-            function (this: HTMLMediaElement) {
+-                elements.push(this);
+-                loaded.push(this.querySelector('source')?.src);
+-            }
+-        );
+-        jest.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
+-            async function (this: HTMLMediaElement) {
+-                played.push(this);
+-            }
+-        );
+-        Object.defineProperty(window, 'electron', {
+-            configurable: true,
+-            value: { setUserAgent: jest.fn().mockResolvedValue(true) },
+-        });
+-        const ahead = TestBed.inject(FilmAhead);
+-        ahead.prepare();
+-        await new Promise((answered) => setTimeout(answered));
+-
+-        ahead.ask({ streamUrl: url, title: 'Episode 4' });
+-        expect(loaded).toEqual([url]);
+-        const [asked] = elements;
+-        // Said while the page was still being drawn.
+-        asked.dispatchEvent(new Event('loadedmetadata'));
+-
+-        const opened = TestBed.createComponent(HtmlVideoPlayerComponent);
+-        opened.componentRef.setInput('isLive', false);
+-        opened.componentRef.setInput('startTime', () => 1601);
+-        opened.componentRef.setInput('channel', { ...TEST_CHANNEL, url });
+-        opened.detectChanges();
+-
+-        const page: HTMLElement = opened.nativeElement;
+-        expect(page.querySelectorAll('video')).toHaveLength(1);
+-        expect(page.querySelector('video')).toBe(asked);
+-        expect(opened.componentInstance.videoPlayer.nativeElement).toBe(asked);
+-        const notice = opened.debugElement.query(
+-            By.directive(SlowPlaybackNoticeComponent)
+-        ).componentInstance as SlowPlaybackNoticeComponent;
+-        expect(notice.video()).toBe(asked);
+-        // Neither emptied nor asked again: one request.
+-        expect(loaded).toEqual([url]);
+-        expect(played).toHaveLength(1);
+-        expect(played[0]).toBe(asked);
+-
+-        await Promise.resolve();
+-        expect(asked.currentTime).toBe(1601);
+-
+-        opened.destroy();
+-        expect(loaded).toStrictEqual([url, undefined]);
+-        expect(elements[1]).toBe(asked);
+-    });
+-
+     // 3R-FILM-PETITE-FENETRE-REPART-PAS-SEUL-F1: emptied, that window would
+     // close before the next video is in it.
+     it('leaves its picture to the small window held for the next video', () => {
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+index 758760c7b..c93a46c85 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts
+@@ -41,13 +41,13 @@ import { SeriesPlaybackNavigationControlsComponent } from '../portal-inline-play
+ import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
+ import { ShakaVideoSession } from '../shaka-engine/shaka-video-session';
+ import { exitOwnedFullscreen } from '../web-video-support/exit-owned-fullscreen.util';
+-import { FilmAhead } from '../web-video-support/film-ahead';
+ import { HlsListAhead } from '../web-video-support/hls-list-ahead';
+ import { HlsWorkerHandover } from '../web-video-support/hls-worker-handover';
+ import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
+ import {
+     clearNativeVideoSources,
+     resolveNativeSourceMimeType,
++    setNativeVideoSource,
+ } from '../web-video-support/web-video-native-source.util';
+ import { WebVideoSourceTracks } from '../web-video-support/web-video-source-tracks';
+ import { attachHtmlVideoLegacyShortcuts } from './html-video-legacy-shortcuts';
+@@ -59,8 +59,10 @@ import {
+     HtmlVideoAudioRelay,
+     readAudioRelayBridge,
+ } from './html-video-audio-relay';
++import { PLAYER_TITLE_SOURCE } from '../player-controls/controls-title-memory';
++import { PLAYER_PREFERRED_LANGUAGES } from '../player-controls/preferred-language';
+ import { isTouchPhone } from '../player-controls/touch-phone';
+-import { injectTitleWantedSound } from './html-video-wanted-sound';
++import { titleWantedSound } from './html-video-wanted-sound';
+ import { HtmlVideoElementSession } from './html-video-element-session';
+ import { noPictureNotice } from './html-video-no-picture';
+ import { HtmlVideoHls } from './html-video-hls';
+@@ -154,9 +156,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
+     readonly controlsAdapter = inject(WebVideoControlsAdapter);
+     /** C423 B: the title that plays, and the settings' languages. */
+-    private readonly wantedSound = injectTitleWantedSound();
+-    /** 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: asked in the click. */
+-    private readonly filmAhead = inject(FilmAhead);
++    private readonly titleSource = inject(PLAYER_TITLE_SOURCE, {
++        optional: true,
++    });
++    private readonly preferredLanguages = inject(PLAYER_PREFERRED_LANGUAGES, {
++        optional: true,
++    });
+     /** 3R-SAUT-BLOQUE-RELAIS-F4: is the film's server there, its relay failed. */
+     private readonly probes = inject(StreamProbeService);
+     private readonly seriesNavigationSignal =
+@@ -165,8 +170,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+     /** Video player DOM element */
+     readonly playerRoot = viewChild<ElementRef<HTMLElement>>('playerRoot');
+ 
+-    /** The template's own, or the one its film was asked in (`FilmAhead`). */
+-    @ViewChild('ownVideo', { static: true })
++    @ViewChild('videoPlayer', { static: true })
+     videoPlayer!: ElementRef<HTMLVideoElement>;
+ 
+     /** What hls.js and mpegts.js ask of this player. */
+@@ -281,16 +285,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         if (changes['seriesNavigation']) {
+             this.seriesNavigationSignal.set(this.seriesNavigation);
+         }
+-        const next: Channel | undefined = changes['channel']?.currentValue;
+-        if (next) {
+-            // Before the session and the sound relay, which keep the element.
+-            if (changes['channel'].firstChange)
+-                this.videoPlayer = this.filmAhead.take(
+-                    next.url + (next.epgParams ?? ''),
+-                    this.videoPlayer,
+-                    this.sharedControls
+-                );
+-            this.playChannel(next);
++        if (changes['channel'] && changes['channel'].currentValue) {
++            this.playChannel(changes['channel'].currentValue);
+         }
+         if (changes['placeAwaited'])
+             this.getVideoSession().placeAwaited(this.placeAwaited());
+@@ -381,11 +377,12 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+                 this.bindControlsSource({ kind: 'native' });
+                 // C329 a: a sound announced as dropped goes to the relay first.
+                 if (relay.openBeforeLoad()) return;
+-                this.filmAhead.load(
++                setNativeVideoSource(
+                     this.videoPlayer.nativeElement,
+                     url,
+                     mimeType
+                 );
++                this.videoPlayer.nativeElement.load();
+                 this.handlePlayOperation();
+             }
+         }
+@@ -399,7 +396,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+         this.mpegTs.stop();
+         this.hls.stop();
+         this.shakaSession?.stop();
+-        this.filmAhead.clear(this.videoPlayer.nativeElement);
++        clearNativeVideoSources(this.videoPlayer.nativeElement);
+     }
+ 
+     private bindControlsSource(source: HtmlVideoControlsSource): void {
+@@ -506,7 +503,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
+             onPictureFailed: () =>
+                 this.emitPlaybackIssue(noPictureNotice(this.channel?.url)),
+             // C423 B: on the phone, the film starts in its wanted language.
+-            wantedSound: this.wantedSound,
++            wantedSound: () =>
++                titleWantedSound(this.titleSource, this.preferredLanguages),
+             // 3R-SAUT-BLOQUE-RELAIS-F4: « Ton fournisseur ne répond pas ».
+             ...relaySourceReach(this.probes, (issue) =>
+                 this.emitPlaybackIssue(issue)
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts b/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts
+index 97ae0c6dd..d55e59c99 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-wanted-sound.ts
+@@ -1,8 +1,6 @@
+-import { inject } from '@angular/core';
+ import type { AudioRelayAudioTrack } from '@iptvnator/shared/interfaces';
+ import {
+     localTitleMemoryStore,
+-    PLAYER_TITLE_SOURCE,
+     type PlayerTitleSource,
+     type TitleMemoryStore,
+     titleMemoryKeys,
+@@ -11,7 +9,6 @@ import { trackByLabel } from '../player-controls/track-by-label';
+ import type { PlayerTrack } from '../player-controls/player-controls.model';
+ import {
+     findPreferredAudioTrack,
+-    PLAYER_PREFERRED_LANGUAGES,
+     type PlayerPreferredLanguages,
+ } from '../player-controls/preferred-language';
+ import {
+@@ -93,10 +90,3 @@ export function titleWantedSound(
+     if (label === undefined && !language) return null;
+     return { ...(label === undefined ? {} : { label }), language };
+ }
+-
+-/** {@link titleWantedSound} of the player that injects it, asked each time. */
+-export function injectTitleWantedSound(): () => WantedSound | null {
+-    const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
+-    const preferred = inject(PLAYER_PREFERRED_LANGUAGES, { optional: true });
+-    return () => titleWantedSound(title, preferred);
+-}
+diff --git a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts
+index 70e1d7c0d..9a637eab8 100644
+--- a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts
++++ b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.spec.ts
+@@ -83,8 +83,6 @@ describe('ElectronStreamHeadersService', () => {
+         delete (window as unknown as { electron?: unknown }).electron;
+ 
+         expect(service.apply(GATED_PLAYBACK, PLAYER)).toBeNull();
+-        service.prepare();
+-        expect(service.needsNothing(GATED_PLAYBACK)).toBe(true);
+         expect(setUserAgent).not.toHaveBeenCalled();
+     });
+ 
+@@ -104,37 +102,6 @@ describe('ElectronStreamHeadersService', () => {
+         expect(service.apply(plain, PLAYER)).toBeNull();
+     });
+ 
+-    // 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: the film asked in the
+-    // click cannot wait for that first answer.
+-    it('waits for nothing at the first playback either, once prepared', async () => {
+-        const plain = { streamUrl: STREAM_URL, title: 'Plain Film' };
+-        expect(service.needsNothing(plain)).toBe(false);
+-        service.prepare();
+-        service.prepare();
+-        // No scope of its own, the global override (M3U) left alone.
+-        expect(setUserAgent.mock.calls).toEqual([[undefined, undefined, '']]);
+-        expect(service.needsNothing(plain)).toBe(false);
+-        await new Promise((answered) => setTimeout(answered));
+-        expect(service.needsNothing(plain)).toBe(true);
+-        expect(service.needsNothing(GATED_PLAYBACK)).toBe(false);
+-        expect(service.apply(plain, PLAYER)).toBeNull();
+-
+-        // A playback that sets its headers says what the slot holds.
+-        void service.apply(GATED_PLAYBACK, PLAYER);
+-        service.prepare();
+-        expect(setUserAgent).toHaveBeenCalledTimes(3);
+-        expect(service.needsNothing(plain)).toBe(false);
+-    });
+-
+-    it('leaves the last word to a playback that came while it was prepared', async () => {
+-        service.prepare();
+-        const gated = service.apply(GATED_PLAYBACK, PLAYER);
+-        await expect(gated).resolves.toBe(true);
+-        expect(
+-            service.needsNothing({ streamUrl: STREAM_URL, title: 'Plain Film' })
+-        ).toBe(false);
+-    });
+-
+     it.each(['User-Agent', 'Referer', 'Origin', 'Cookie', 'Authorization'])(
+         'waits for its %s alone',
+         (name) => {
+diff --git a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+index 652259c70..aeb374501 100644
+--- a/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
++++ b/libs/ui/playback/src/lib/web-player-view/electron-stream-headers.service.ts
+@@ -15,18 +15,6 @@ function getHeaderValue(
+     return matchingKey ? headers[matchingKey] : undefined;
+ }
+ 
+-/** The headers a playback asks for: each its own field, else the map's. */
+-function requestHeaders(playback: ResolvedPortalPlayback) {
+-    const { headers } = playback;
+-    return {
+-        userAgent: playback.userAgent ?? getHeaderValue(headers, 'User-Agent'),
+-        referer: playback.referer ?? getHeaderValue(headers, 'Referer'),
+-        origin: playback.origin ?? getHeaderValue(headers, 'Origin'),
+-        cookie: getHeaderValue(headers, 'Cookie'),
+-        authorization: getHeaderValue(headers, 'Authorization'),
+-    };
+-}
+-
+ /**
+  * Single owner of the scoped Electron request-header override for built-in
+  * playback. There is exactly one scoped override slot in the main process, so
+@@ -80,11 +68,24 @@ export class ElectronStreamHeadersService {
+         }
+ 
+         const sequence = ++this.syncSequence;
+-        const headers = requestHeaders(playback);
+-        const { userAgent, referer, origin, cookie, authorization } = headers;
++        const userAgent =
++            playback.userAgent ??
++            getHeaderValue(playback.headers, 'User-Agent');
++        const referer =
++            playback.referer ?? getHeaderValue(playback.headers, 'Referer');
++        const origin =
++            playback.origin ?? getHeaderValue(playback.headers, 'Origin');
++        const cookie = getHeaderValue(playback.headers, 'Cookie');
++        const authorization = getHeaderValue(playback.headers, 'Authorization');
+ 
+         const wasEmpty = this.slotIsEmpty;
+-        this.slotIsEmpty = !Object.values(headers).some(Boolean);
++        this.slotIsEmpty = ![
++            userAgent,
++            referer,
++            origin,
++            cookie,
++            authorization,
++        ].some(Boolean);
+         this.currentOwner = owner;
+         this.currentScopeUrl = playback.streamUrl;
+         const configured = window.electron
+@@ -106,37 +107,6 @@ export class ElectronStreamHeadersService {
+         return wasEmpty && this.slotIsEmpty ? null : configured;
+     }
+ 
+-    /**
+-     * Before the first playback of the session, for a page that asks for its
+-     * film ahead (`FilmAhead`): the slot is emptied, as `clear()` does it, and
+-     * known to be. A playback that came meanwhile says itself what it holds.
+-     */
+-    prepare(): void {
+-        if (
+-            typeof window.electron?.setUserAgent !== 'function' ||
+-            this.syncSequence > 0
+-        ) {
+-            return;
+-        }
+-
+-        const sequence = ++this.syncSequence;
+-        void window.electron
+-            .setUserAgent(undefined, undefined, '')
+-            .then(() => {
+-                if (sequence === this.syncSequence) this.slotIsEmpty = true;
+-            })
+-            .catch(() => undefined);
+-    }
+-
+-    /** No header to set for `playback`, none to take away: what `apply()` answers null to. */
+-    needsNothing(playback: ResolvedPortalPlayback): boolean {
+-        if (typeof window.electron?.setUserAgent !== 'function') return true;
+-        return (
+-            this.slotIsEmpty &&
+-            !Object.values(requestHeaders(playback)).some(Boolean)
+-        );
+-    }
+-
+     /**
+      * Clears the scoped override — portal credentials must not outlive the
+      * playback session that needed them. No-ops when another player has taken

@@ -52,8 +52,24 @@ describe('hosted server settings', () => {
         await jest.advanceTimersByTimeAsync(0);
         expect(component.address()).toBe(address);
         expect(component.shareLan()).toBe(false);
+        // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: the server gets ready before
+        // the click, and nothing shows it.
+        fixture.detectChanges();
+        const start = (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-test-id="hosted-server-start"]'
+        );
+        for (const before of ['pointerenter', 'focus', 'pointerdown'])
+            start?.dispatchEvent(new Event(before));
+        expect(control.mock.calls.splice(1)).toEqual([
+            ['prepare'],
+            ['prepare'],
+            ['prepare'],
+        ]);
+        expect(component.busy()).toBe(false);
+        expect(component.status().state).toBe('stopped');
         control.mockResolvedValueOnce({ state: 'running', localUrl });
         component.start();
+        component.prepare();
         // 5-GESTES-F1: the card answers the click, not the server.
         expect(component.busy()).toBe(true);
         expect(component.status().state).toBe('starting');

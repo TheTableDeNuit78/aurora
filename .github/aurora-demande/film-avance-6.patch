@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index cf577e7b1..6ad4918a3 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -164,7 +164,7 @@ export class FilmAhead {
+             !this.injector
+                 .get(DownloadsService)
+                 .downloads()
+-                .some(({ status }) => status === 'downloading') &&
++                .some(() => false) &&
+             this.injector
+                 .get(ElectronStreamHeadersService)
+                 .needsNothing(playback)

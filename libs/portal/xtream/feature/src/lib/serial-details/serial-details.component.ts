@@ -80,15 +80,6 @@ import { ownSeriesSelection } from './serial-own-selection';
 import { createSheetTitleLists } from '../xtream-title-lists';
 import { providerEpisodes } from '@iptvnator/shared/tmdb';
 
-const f4 = globalThis as { __f4e?: number; __f4t?: Record<string, number> };
-function f4Temps<T>(quoi: string, faire: () => T): T {
-    const debut = performance.now();
-    const rendu = faire();
-    const t = (f4.__f4t ??= {});
-    t[quoi] = (t[quoi] ?? 0) + performance.now() - debut;
-    return rendu;
-}
-
 @Component({
     selector: 'app-serial-details',
     templateUrl: './serial-details.component.html',
@@ -231,14 +222,14 @@ export class SerialDetailsComponent implements OnDestroy {
     );
     /** "Up Next" rail entries for the inline player (series only). */
     readonly upNextEpisodes = computed<UpNextRailItem[]>(() =>
-        f4Temps('la colonne À suivre', () => buildUpNextRailItems({
+        buildUpNextRailItems({
             episodesBySeason: this.selectedItem()?.episodes,
             currentEpisodeId: this.playback.inlineEpisodeState()?.episode.id,
             playbackPositions: this.episodePlaybackPositions(),
             // The sheet's name and the provider's, as the player takes them.
             seriesTitle: this.heroPresenter.hero.title(),
             seriesProviderName: this.selectedItem()?.info?.name,
-        }))
+        })
     );
 
     /** The "Similar" rail: catalog matches plus cross-portal matches */

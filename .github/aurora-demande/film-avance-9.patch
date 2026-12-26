@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+index cf577e7b1..9e3d38574 100644
+--- a/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
++++ b/libs/ui/playback/src/lib/web-video-support/film-ahead.ts
+@@ -143,7 +143,7 @@ export class FilmAhead {
+ 
+     /** What played in `video` goes; the film just given to it stays. */
+     clear(video: HTMLVideoElement): void {
+-        if (!this.given.has(video)) clearNativeVideoSources(video);
++        clearNativeVideoSources(video);
+     }
+ 
+     /** `url` in `video`: given with it ({@link take}), it is on its way there. */

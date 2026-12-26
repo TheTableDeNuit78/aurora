@@ -1,0 +1,13 @@
+diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
+index 155ef44e6..622003557 100644
+--- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
++++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.html
+@@ -38,7 +38,7 @@
+     }
+     @if (channel) {
+         <app-slow-playback-notice
+-            [video]="videoPlayer.nativeElement"
++            [video]="ownVideo"
+             [address]="channel.url"
+             [quiet]="reconnecting() || !interactionEnabled()"
+         />

@@ -1,0 +1,220 @@
+import { ElementRef, inject, Injectable, Injector } from '@angular/core';
+import {
+    PlaybackSourceKind,
+    resolvePlaybackUrlSourceKind,
+} from '@iptvnator/playback/util';
+import { DownloadsService, hostedAudioRelayBridge } from '@iptvnator/services';
+import {
+    isLocalFilmUrl,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import { readAudioRelayBridge } from '../html-video-player/html-video-audio-relay-bridge';
+import { relayBeforeLoad } from '../html-video-player/html-video-audio-relay-start';
+import {
+    listsOwnAudioTracks,
+    rememberedFilmAudio,
+} from '../html-video-player/html-video-audio-relay-tracks';
+import { ElectronStreamHeadersService } from '../web-player-view/electron-stream-headers.service';
+import { PlayingStreamsService } from '../web-player-view/playing-streams.service';
+import {
+    clearNativeVideoSources,
+    resolveNativeSourceMimeType,
+    setNativeVideoSource,
+} from './web-video-native-source.util';
+
+/** A click that opened no player: its film is dropped, its place with it. */
+export const FILM_KEPT_MS = 3_000;
+
+/** What a film says while it opens, which its player listens to. */
+const OPENING_EVENTS = [
+    'loadstart',
+    'durationchange',
+    'loadedmetadata',
+    'loadeddata',
+    'canplay',
+    'canplaythrough',
+] as const;
+
+interface FilmAsked {
+    readonly url: string;
+    readonly video: HTMLVideoElement;
+    /** Said before its player was there, in order. */
+    readonly said: string[];
+    /** Nothing more is heard here, nor dropped by itself. */
+    readonly leave: () => void;
+}
+
+/**
+ * 5-EPISODE-LANCE-PAGE-CALCULEE-AVANT-LA-VIDEO-F4: a click on an episode drew
+ * the whole player first, and Chromium asks for a film only once that drawing
+ * ends (35 ms later at least, measured 26 Dec 2026). Its `<video>` is made and
+ * loaded in the click itself, and the player drawn next takes that very
+ * element: one request, never two.
+ *
+ * Only while nothing of this app reads: the player before holds its place of
+ * the account until the next is drawn, a download until it is paused, and the
+ * two would meet. Refused before its player came, the film is asked again as
+ * always: only that answer is said (the rule of `HlsListAhead`).
+ */
+@Injectable({ providedIn: 'root' })
+export class FilmAhead {
+    /** Read at the click alone: a player that takes nothing needs none of it. */
+    private readonly injector = inject(Injector);
+    private asked: FilmAsked | null = null;
+    /** Given to a player in this very task: its film is not asked again. */
+    private readonly given = new WeakSet<HTMLVideoElement>();
+
+    /** A page that will ask: the first film of the session too has no header to wait for. */
+    prepare(): void {
+        this.injector.get(ElectronStreamHeadersService).prepare();
+    }
+
+    /** The film of this click, asked before anything is drawn. */
+    ask(playback: ResolvedPortalPlayback): void {
+        const url = playback.streamUrl;
+        // Clicked twice while its player loads: on its way already.
+        if (this.asked?.url === url) return;
+        this.giveBack();
+        if (!this.canAsk(playback)) return;
+        const video = document.createElement('video');
+        if (mayStartInRelay(playback, video)) return;
+
+        const said: string[] = [];
+        const hear = (event: Event): void => void said.push(event.type);
+        // Refused: it took no place.
+        const fail = (): void => void this.drop();
+        const timer = setTimeout(() => this.giveBack(), FILM_KEPT_MS);
+        for (const event of OPENING_EVENTS) video.addEventListener(event, hear);
+        // In the capture phase: a `<source>` says its failure on itself.
+        video.addEventListener('error', fail, true);
+        this.asked = {
+            url,
+            video,
+            said,
+            leave: () => {
+                clearTimeout(timer);
+                for (const event of OPENING_EVENTS)
+                    video.removeEventListener(event, hear);
+                video.removeEventListener('error', fail, true);
+            },
+        };
+        // Never `autoplay` here: a click that opens no player stays silent.
+        video.preload = 'auto';
+        setNativeVideoSource(video, url, resolveNativeSourceMimeType(url));
+        video.load();
+    }
+
+    /**
+     * The film asked for `url`, put in the place of the player's `own` element
+     * with all it carries; `own` itself: none, the player asks for it. What
+     * Angular binds on `own` stays there: the two are set here.
+     */
+    take(
+        url: string,
+        own: ElementRef<HTMLVideoElement>,
+        sharedControls: boolean
+    ): ElementRef<HTMLVideoElement> {
+        const asked = this.asked;
+        if (asked?.url !== url) {
+            this.giveBack();
+            return own;
+        }
+        this.asked = null;
+        asked.leave();
+        const { video, said } = asked;
+        for (const { name, value } of Array.from(own.nativeElement.attributes))
+            video.setAttribute(name, value);
+        video.controls = !sharedControls;
+        if (sharedControls) video.setAttribute('disableremoteplayback', '');
+        // Its `autoplay` is there now: Chromium goes on loading it whole.
+        video.removeAttribute('preload');
+        own.nativeElement.replaceWith(video);
+        this.given.add(video);
+        const source = video.firstElementChild;
+        // Said again once the player listens, before anything newer: it is
+        // drawn in this same task. Its film gone meanwhile, nothing was said.
+        void Promise.resolve().then(() => {
+            this.given.delete(video);
+            if (source?.parentNode !== video) return;
+            for (const event of said) video.dispatchEvent(new Event(event));
+        });
+        return new ElementRef(video);
+    }
+
+    /** What played in `video` goes; the film just given to it stays. */
+    clear(video: HTMLVideoElement): void {
+        if (!this.given.has(video)) clearNativeVideoSources(video);
+    }
+
+    /** `url` in `video`: given with it ({@link take}), it is on its way there. */
+    load(video: HTMLVideoElement, url: string, mimeType?: string): void {
+        if (this.given.has(video)) return;
+        setNativeVideoSource(video, url, mimeType);
+        video.load();
+    }
+
+    private canAsk(playback: ResolvedPortalPlayback): boolean {
+        const url = playback.streamUrl;
+        return (
+            !playback.isLive &&
+            !playback.localFile &&
+            !isLocalFilmUrl(url) &&
+            resolvePlaybackUrlSourceKind(url) === PlaybackSourceKind.Native &&
+            !this.injector.get(PlayingStreamsService).playingUrls().length &&
+            !this.injector
+                .get(DownloadsService)
+                .downloads()
+                .some(({ status }) => status === 'downloading') &&
+            this.injector
+                .get(ElectronStreamHeadersService)
+                .needsNothing(playback)
+        );
+    }
+
+    /**
+     * No player took it: its provider counts the stream a while more, as one a
+     * player closed, and « Compte plein » must know it for ours.
+     */
+    private giveBack(): void {
+        const url = this.drop();
+        if (url) this.injector.get(PlayingStreamsService).begin(url)();
+    }
+
+    /** Emptied, then loaded empty: Chromium keeps the connection otherwise. */
+    private drop(): string | null {
+        const asked = this.asked;
+        if (!asked) return null;
+        this.asked = null;
+        asked.leave();
+        clearNativeVideoSources(asked.video);
+        asked.video.load();
+        return asked.url;
+    }
+}
+
+/** For a page that asks: ready for the first film of the session. */
+export function injectFilmAhead(): FilmAhead {
+    const ahead = inject(FilmAhead);
+    ahead.prepare();
+    return ahead;
+}
+
+/**
+ * The sound relay may take the film before its file loads (`openBeforeLoad`):
+ * asked here, the file would be read for nothing. On a phone, only its player
+ * knows the sound wanted for it (C423 B).
+ */
+function mayStartInRelay(
+    film: ResolvedPortalPlayback,
+    video: HTMLVideoElement
+): boolean {
+    if (!(readAudioRelayBridge() ?? hostedAudioRelayBridge())) return false;
+    if (!listsOwnAudioTracks(video)) return true;
+    const { streamUrl: url, audioCodec, videoNalLengthSize } = film;
+    return !!relayBeforeLoad(
+        { url, audioCodec, videoNalLengthSize },
+        video,
+        rememberedFilmAudio(url),
+        null
+    );
+}

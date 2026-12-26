@@ -35,6 +35,49 @@ const PROBES = {
 };
 
 /**
+ * The page's own clock: its timers, its frames (one every 16 ms) and its messages come one after the other, in the order of their time, and nothing
+ * else makes the time go by. Nine probes played at once on a busy machine: a change due at 300 ms came at 453, and one of them had stopped watching
+ * before its calm (GitHub, 25 Dec 2026). The 8 s an effect is waited for cost nothing either.
+ */
+function ownClock(window) {
+    let now = 1000;
+    let asked = 0;
+    const due = [];
+    const at = (time, what) => due.push({ time, rank: asked++, what });
+    window.performance.now = () => now;
+    window.setTimeout = (what, ms = 0) => at(now + ms, what);
+    window.requestAnimationFrame = (what) =>
+        at((Math.floor(now / 16) + 1) * 16, () => what(now));
+    window.MessageChannel = class {
+        port1 = {};
+        port2 = {
+            postMessage: (data) =>
+                at(now, () => this.port1.onmessage({ data })),
+        };
+    };
+    return {
+        /** The page works: what was due meanwhile comes late. */
+        works: (ms) => (now += ms),
+        /** Lets the time go by until the page has answered. */
+        async until(answer) {
+            let answered = false;
+            const end = () => (answered = true);
+            answer.then(end, end);
+            for (;;) {
+                // Its promises first, and what its observers heard.
+                await new Promise(setImmediate);
+                if (answered) return answer;
+                due.sort((a, b) => a.time - b.time || a.rank - b.rank);
+                const next = due.shift();
+                assert.ok(next && now < 60_000, 'the page never answers');
+                now = Math.max(now, next.time);
+                next.what();
+            }
+        },
+    };
+}
+
+/**
  * A tab whose click puts, 50 ms later, one card at `top` in a window 681 px high; 250 ms after it, `gone` goes away, `moves` goes from its place into
  * another one and `later` comes; what the probe says of it; `forced`, the places it asked for in the middle of the page's work, each
  * of which makes the page lay itself out once more;
@@ -62,18 +105,11 @@ async function play(
             `${already}</body>`,
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
-    // Node's own: a port left open keeps the run alive after its last test.
-    const channels = [];
+    const clock = ownClock(window);
     try {
         window.innerHeight = 681;
         window.innerWidth = 1264;
         window.__noteSonde = noted;
-        window.MessageChannel = class extends MessageChannel {
-            constructor() {
-                super();
-                channels.push(this);
-            }
-        };
         let watching = false;
         let forced = 0;
         let early = false;
@@ -105,8 +141,7 @@ async function play(
             if (watching) forced++;
             if (dirty) {
                 dirty = false;
-                const laidOut = performance.now() + slow;
-                while (performance.now() < laidOut);
+                clock.works(slow);
             }
             const at = { card: top, below: 5000 }[this.className] ?? 10;
             return {
@@ -127,13 +162,13 @@ async function play(
             return { visibility, display, opacity: opacity || '1' };
         };
         window.document.getElementById('films').onclick = () =>
-            setTimeout(() => {
+            window.setTimeout(() => {
                 const card = window.document.createElement('div');
                 card.className = 'card';
                 if (hidden) card.style.visibility = 'hidden';
                 window.document.body.append(card);
                 card.insertAdjacentHTML('afterend', comes);
-                setTimeout(() => {
+                window.setTimeout(() => {
                     if (gone) window.document.querySelector(gone).remove();
                     if (moves) {
                         const [what, into] = moves.map((part) =>
@@ -156,10 +191,9 @@ async function play(
             contenu: '.card',
             ...gesture,
         });
-        const said = await window.eval(`(${probe})(${asked})`);
+        const said = await clock.until(window.eval(`(${probe})(${asked})`));
         return { ...said, early, forced, came };
     } finally {
-        for (const { port1 } of channels) port1.close();
         window.close();
     }
 }
@@ -965,7 +999,9 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         return path.join(folder, name);
     };
     const { window } = new JSDOM(
-        '<app-epg-guide><div class="epg-guide__viewport"></div></app-epg-guide>',
+        `<style>* { opacity: 1 }</style>
+        <div class="guide-toolbar__scope-menu"><button role="menuitemradio" aria-checked="false"></button></div>
+        <app-epg-guide><div class="epg-guide__corner">One</div><div class="epg-guide__viewport"></div></app-epg-guide>`,
         { runScripts: 'outside-only', pretendToBeVisual: true }
     );
     const channels = [];
@@ -1027,8 +1063,7 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         const asked = [];
         const page = {
             evaluate: (probe, given) => {
-                if (given.connues)
-                    asked.push([given.rang, given.connues.join()]);
+                if (given.rang) asked.push([given.rang, given.connues.join()]);
                 return window.eval(`(${probe})(${JSON.stringify(given)})`);
             },
             mouse: {
@@ -1104,13 +1139,41 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         const rows = (top) => Array.from({ length: 9 }, (_, n) => top + n);
         const never = await roll(700, () => undefined, { delai: 300 });
         assert.match(never.erreur, /attendent toujours/);
-        const full = await roll(720, (top) => fill(rows(top)));
+        const full = await roll(720, (top) => fill(rows(top)), { places: 1 });
         assert.match(full.erreur, /n’attendait/);
         assert.equal(full.contenu, null);
-        const bare = await roll(740, (top) =>
-            window.setTimeout(() => fill(rows(top), 'empty'), 100)
-        );
+        const none = (top) =>
+            window.setTimeout(() => fill(rows(top), 'empty'), 100);
+        const bare = await roll(740, none, { places: 1 });
         assert.match(bare.erreur, /n’a eu d’émissions/);
+        // The first place has nothing to show, the next one, eight rows farther, has: that one is timed.
+        const farther = await roll(
+            760,
+            (top) =>
+                top <= 768
+                    ? none(top)
+                    : window.setTimeout(() => fill(rows(top)), 200),
+            { places: 2 }
+        );
+        assert.equal(farther.erreur, undefined);
+        assert.equal(farther.pleines, 8);
+        assert.ok(farther.contenu >= 150, `${farther.contenu} ms`);
+
+        // « Toutes les chaînes »: the provider answers last, for a row this PC does not know; the time kept beside is that of the known ones.
+        const choose = SUITE[SUITE.indexOf(step) - 1];
+        const corner = window.document.querySelector(choose.montre);
+        let top = 430;
+        window.document.querySelector(choose.sur).onclick = () => {
+            corner.textContent += '.';
+            box.scrollTop = top * 50;
+        };
+        provider = (at) => window.setTimeout(() => fill([at]), 400);
+        const all = await jump(page, choose, known);
+        assert.ok(all.duPC >= 100 && all.duPC < 350, `${all.duPC} ms`);
+        assert.ok(all.complet >= 380, `${all.complet} ms`);
+        // Not one known row on screen: no time at all, never the provider's.
+        top = 800;
+        assert.equal((await jump(page, choose, known)).duPC, null);
 
         // A list that cannot scroll shows its first rows, ready before.
         end = 400;
@@ -1124,7 +1187,7 @@ test('the TV guide scrolled far at once: timed when the rows read on this PC hav
         );
         // Never twice at one place: its rows would be known already, those the
         // wheel went through too.
-        assert.deepEqual(asked.slice(2), [[560 + 5 * 130, read]]);
+        assert.deepEqual(asked.slice(2), [[560 + 7 * 130, read]]);
     } finally {
         for (const { port1 } of channels) port1.close();
         window.close();

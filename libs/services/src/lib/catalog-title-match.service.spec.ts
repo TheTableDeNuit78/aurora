@@ -354,6 +354,12 @@ describe('CatalogTitleMatchService requests', () => {
         ).resolves.toEqual([]);
 
         expect(dbMatchTitles).toHaveBeenCalledTimes(2);
+
+        // Who asks whether the library was read is told it was not.
+        dbMatchTitles.mockRejectedValueOnce(new Error('worker gone'));
+        await expect(service.lookUpTitles(['Dune'])).resolves.toBeNull();
+        dbMatchTitles.mockResolvedValueOnce([]);
+        await expect(service.lookUpTitles(['Dune'])).resolves.toEqual([]);
         warn.mockRestore();
     });
 });
@@ -419,7 +425,9 @@ describe('CatalogTitleMatchService on a phone', () => {
             .mockImplementation(() => undefined);
         setLocalTitleMatcher(jest.fn().mockRejectedValue(new Error('gone')));
 
-        await expect(service().matchTitles(['Dune'])).resolves.toEqual([]);
+        const matching = service();
+        await expect(matching.matchTitles(['Dune'])).resolves.toEqual([]);
+        await expect(matching.lookUpTitles(['Dune'])).resolves.toBeNull();
         expect(warn).toHaveBeenCalledWith(
             'Title matching on this device failed:',
             expect.objectContaining({ message: 'gone' })
