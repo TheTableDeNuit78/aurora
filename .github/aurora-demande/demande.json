@@ -1,69 +1,30 @@
 {
- "source": "3e62f146b16f70dfa215cfc5ba867c8c2e13505e",
+ "source": "febf0a00143985967a339040b608921d648312bd",
  "lots": [
   "commit",
-  "fausses-arreter.cjs",
-  "ecran-arreter.json"
+  "vod-sources-chip.component.spec.ts",
+  "ecran-disponibles.json"
  ],
- "base": "932f2f8fadd2d57e8f8fb48e70dde4193e1c0358",
+ "base": "494bc573dc96eefb32538c43afca5b7a5bbd316f",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/f8-disponibles-coupe.e2e.ts",
+   "sorte": "electron",
    "telephone": false,
-   "captures": "apres",
    "images": [
-    "IDEE-46-chaine-coupee-apres.png",
-    "IDEE-46-chaine-attendue-apres.png",
-    "IDEE-46-chaine-attendue-telephone-apres.png",
-    "DEFAUT-CHAINE-COUPEE-ARRETER-SUR-PAUSE-F8-apres.png"
+    "disponibles-coupe.png"
    ]
   }
  ],
- "fausses": [
-  {
-   "id": "arreter-hauteur",
-   "e2e": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "sorte": "web",
-   "nom": "dans un lecteur bas, « Arrêter » retombe sur la barre",
-   "lieu": {
-    "fichier": "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-    "de": 406,
-    "a": 407
-   }
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts"
+   "libs/ui/components/src/lib/vod-sources/vod-sources-chip.component.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "arreter-sur-pause-1",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts"
-    ],
-    "tombe": "keeps only the round in every mini",
-    "dit": "le rond du mini-lecteur du PC sort de l’image"
-   },
-   {
-    "id": "arreter-sur-pause-2",
-    "specs": [
-     "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts"
-    ],
-    "tombe": "keeps only the round in every mini",
-    "dit": "le rond du mini-lecteur du téléphone sort de l’image"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/web-e2e/src/hls-live-recovery.e2e.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-desktop.spec.ts",
-   "libs/ui/playback/src/lib/live-player-phone/live-player-phone.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/_mini-desktop-box.scss",
-   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-mini.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.scss",
-   "libs/ui/playback/src/lib/web-player-view/web-player-reconnecting.component.ts"
+   "apps/electron-backend-e2e/src/f8-disponibles-coupe.e2e.ts"
   ]
  }
 }

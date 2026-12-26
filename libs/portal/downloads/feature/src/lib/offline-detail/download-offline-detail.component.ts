@@ -4,7 +4,6 @@ import {
     computed,
     effect,
     inject,
-    signal,
     untracked,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,6 +18,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     DownloadsService,
+    FailedUntilBack,
     injectByteSizeText,
     keptImage,
     SettingsStore,
@@ -300,7 +300,7 @@ export class DownloadOfflineDetailComponent {
     readonly positiveFinite = offlinePositiveFinite;
     readonly scrollToCast = scrollToCastCrewRow;
     /** Images that failed to load (no Internet): the next one is tried. */
-    private readonly failedStills = signal<ReadonlySet<string>>(new Set());
+    private readonly failedStills = new FailedUntilBack();
 
     constructor() {
         void this.downloadsService.loadDownloads();
@@ -366,7 +366,7 @@ export class DownloadOfflineDetailComponent {
 
     /** The episode's image, else the series' poster, else none: its number. */
     episodeStill(episode: DownloadOfflineEpisode): string | null {
-        const failed = this.failedStills();
+        const failed = this.failedStills.now();
         const still = episode.episodeMetadata?.stillUrl?.trim();
         return (
             [this.keptOr(still), still, this.posterUrl()].find(
@@ -381,7 +381,7 @@ export class DownloadOfflineDetailComponent {
     }
 
     onStillError(url: string): void {
-        this.failedStills.update((failed) => new Set(failed).add(url));
+        this.failedStills.add(url);
     }
 
     isPending(item: OfflineDetailItem): boolean {

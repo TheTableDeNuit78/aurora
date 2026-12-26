@@ -201,12 +201,15 @@ describe('DashboardHeroTmdbService', () => {
         const automatic = key();
         await service.getExtras(item);
 
+        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
+        expect(key()).not.toBe(automatic);
+        // Its page not read before the click: no answer, the click asks again.
+        await expect(service.getExtrasAhead(item)).resolves.toBeNull();
+        expect(service.answers.has(key())).toBe(false);
         getDetailsForMatch.mockResolvedValue({
             ...tvDetails,
             backdrop_path: '/his.jpg',
         });
-        choose({ mode: 'manual', tmdbId: 76479, title: 'Serial' });
-        expect(key()).not.toBe(automatic);
         const his = await service.getExtras(item);
         expect(his?.backdropUrl).toContain('/his.jpg');
         expect(getDetailsForMatch).toHaveBeenCalledWith('tv', 76479);
@@ -315,10 +318,34 @@ describe('DashboardHeroTmdbService', () => {
         expect([...service.answers]).toEqual([[service.keyFor(boys), extras]]);
     });
 
-    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, TMDB's
-    // answer is « nothing » too.
-    it('leaves « nothing » heard before the click for the click to ask again', async () => {
-        enrichTv.mockResolvedValueOnce(null);
+    // 5-FILMS-5E-VIGNETTE-APRES-LES-AUTRES-F6: forgotten, a title TMDB does
+    // not know held a place of the showcase after the click, until TMDB had
+    // said so again; the thumbnail that took it came after the four others.
+    it('keeps « nothing » heard before the click: TMDB does not know the title', async () => {
+        enrichTv.mockResolvedValue(null);
+        const service = createService();
+        const unknown = { title: 'Vengeance', type: 'series' } as const;
+
+        await expect(service.getExtrasAhead(unknown)).resolves.toBeNull();
+        expect([...service.answers]).toEqual([[service.keyFor(unknown), null]]);
+        await expect(service.getExtras(unknown)).resolves.toBeNull();
+        expect(enrichTv).toHaveBeenCalledTimes(1);
+    });
+
+    // 5-FILMS-VITRINE-PRETE-AVANT-LE-CLIC-F8: with the line down, what comes
+    // back is « nothing » too.
+    it.each<[string, (query: { onUnanswered?: () => void }) => Promise<null>]>([
+        [
+            'TMDB out of reach',
+            async ({ onUnanswered }) => {
+                onUnanswered?.();
+                return null;
+            },
+        ],
+        ['a request that breaks', () => Promise.reject(new Error('broken'))],
+    ])('leaves the click to ask again: %s before it', async (_, ask) => {
+        jest.spyOn(console, 'warn').mockImplementation();
+        enrichTv.mockImplementationOnce(ask);
         const service = createService();
         const boys = { title: 'The Boys', type: 'series' } as const;
 
@@ -331,6 +358,33 @@ describe('DashboardHeroTmdbService', () => {
         expect(extras?.rating).toBe('7.4');
         await expect(service.getExtrasAhead(boys)).resolves.toBe(extras);
         expect(enrichTv).toHaveBeenCalledTimes(2);
+    });
+
+    // DEFAUT-IMAGES-PAS-REVENUES-AVEC-INTERNET-F7: « nothing » heard
+    // during a cut was TMDB's answer until the app was closed.
+    it('asks again, the network back, for a title its absence left with nothing', async () => {
+        const onLine = jest.spyOn(navigator, 'onLine', 'get');
+        const network = (there: boolean) => {
+            onLine.mockReturnValue(there);
+            window.dispatchEvent(new Event(there ? 'online' : 'offline'));
+            TestBed.tick();
+        };
+        enrichTv.mockResolvedValueOnce(null);
+        const service = createService();
+        const boys = { title: 'The Boys', type: 'series' } as const;
+        const key = service.keyFor(boys);
+
+        network(false);
+        await expect(service.getExtras(boys)).resolves.toBeNull();
+        expect(service.keyFor(boys)).toBe(key);
+
+        network(true);
+        expect(service.keyFor(boys)).not.toBe(key);
+        const extras = await service.getExtras(boys);
+        expect(extras?.rating).toBe('7.4');
+        await service.getExtras(boys);
+        expect(enrichTv).toHaveBeenCalledTimes(2);
+        onLine.mockRestore();
     });
 
     describe('stalker items', () => {
@@ -347,6 +401,7 @@ describe('DashboardHeroTmdbService', () => {
                 originalTitle: 'Kholod',
                 tmdbId: 318354,
                 year: 2026,
+                onUnanswered: expect.any(Function),
             });
             expect(extras?.backdropUrl).toContain('/serial.jpg');
         });

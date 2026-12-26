@@ -20,7 +20,7 @@ import {
     pcLibraryTitles,
     pcLibraryUpNext,
 } from '@iptvnator/portal/shared/util';
-import { injectByteSizeText } from '@iptvnator/services';
+import { FailedUntilBack, injectByteSizeText } from '@iptvnator/services';
 import {
     PcLibraryService,
     PcLibraryTmdbService,
@@ -259,7 +259,7 @@ export class PcLibrarySheetComponent {
         (this.season()?.episodes ?? []).map((file) => this.rowOf(file))
     );
     /** Images that failed to load (no Internet): the next one is tried. */
-    private readonly failedStills = signal<ReadonlySet<string>>(new Set());
+    private readonly failedStills = new FailedUntilBack();
 
     constructor() {
         void this.library.load().then(() => this.answered.set(true));
@@ -336,7 +336,7 @@ export class PcLibrarySheetComponent {
 
     /** The episode's image, else the series' poster, else none: its number. */
     stillOf({ stillUrl }: PcLibraryEpisodeRow): string | null {
-        const failed = this.failedStills();
+        const failed = this.failedStills.now();
         return (
             [stillUrl, this.posterUrl()].find(
                 (url): url is string => !!url && !failed.has(url)
@@ -345,7 +345,7 @@ export class PcLibrarySheetComponent {
     }
 
     onStillError(url: string): void {
-        this.failedStills.update((failed) => new Set(failed).add(url));
+        this.failedStills.add(url);
     }
 
     goBack(): void {
