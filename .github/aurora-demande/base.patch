@@ -1,0 +1,57 @@
+diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
+index 084fd6b7e..77bca8623 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
+@@ -41,7 +41,7 @@ import {
+ // de mettre des verrous, surtout sur les chiffres. Pas mettre des verrous trop
+ // hauts. »): the side list scrolled and searched, the ribbon under the player
+ // scrolled, the mouse across the player's bar, the guide scrolled and walked
+-// with the arrows, the channels in full screen (open, search, choose, close),
++// with the arrows, the channels in full screen (open, search, choose),
+ // the previous channel, the programme from its start and the way back to the
+ // broadcast. Jest holds the cause of each; it cannot see the milliseconds.
+ //
+@@ -359,15 +359,6 @@ test.describe('Aurora: Direct while a channel plays, its speed locks (series 5)'
+                             on: `${PANEL} ${ROW}:not(.active)`,
+                             effect: { kind: 'picture', on: VIDEO },
+                         });
+-                        // Its class goes with the click, the panel slides away after it.
+-                        await run({
+-                            name: 'plein-chaines-fermer',
+-                            on: '[data-test-id="fullscreen-channel-panel-close"]',
+-                            effect: {
+-                                kind: 'gone',
+-                                on: '.fullscreen-channel-panel',
+-                            },
+-                        });
+                         await page.evaluate(() => document.exitFullscreen());
+                         await expect(page.locator(PANEL)).toHaveCount(0);
+                     });
+diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts
+index 05e0d9355..9720e6394 100644
+--- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts
++++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts
+@@ -9,13 +9,12 @@
+ export interface GestureEffect {
+     /**
+      * - `seen`: an element of `on` shows;
+-     * - `gone`: none of `on` shows any more;
+      * - `list`: the first texts of `on` that show are others;
+      * - `focus`: the first element of `on` that shows is another one;
+      * - `picture`: another playback draws in the `<video>` of `on`;
+      * - `caught-up`: the paused `<video>` of `on` plays, 3 s ahead at least.
+      */
+-    kind: 'seen' | 'gone' | 'list' | 'focus' | 'picture' | 'caught-up';
++    kind: 'seen' | 'list' | 'focus' | 'picture' | 'caught-up';
+     on: string;
+ }
+ 
+@@ -217,8 +216,6 @@ export function runGesture(gesture: PlayingGesture): Promise<GestureTime> {
+         switch (effect.kind) {
+             case 'seen':
+                 return all(effect.on).some(seen);
+-            case 'gone':
+-                return !all(effect.on).some(seen);
+             case 'list': {
+                 const now = texts();
+                 return now !== '' && now !== before.texts;

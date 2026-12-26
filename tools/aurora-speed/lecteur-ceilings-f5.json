@@ -16,9 +16,9 @@
             "tour": 1,
             "mesure": "contenu",
             "coutMax": 20,
-            "reduitMax": 190,
-            "mesure_du": "exe ce783766bb, 2026-12-25 06:12, la série courte : normal 150 (137–150), sans animations 163 (156–182)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "reduitMax": 127,
+            "mesure_du": "exe 73f97395e, 2026-12-26 00:49 et 08:01, deux séries courtes : normal 111 (94–127), sans animations 107 (93–170)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserré après l’image noire (5-FILM-1ER-IMAGE-NOIRE-F7)"
         },
         {
             "nom": "Lecteur, du clic à l’image (la part de l’app)",
@@ -26,10 +26,10 @@
             "ecran": "film-ouvrir",
             "tour": 2,
             "mesure": "contenu",
-            "coutMax": 20,
-            "reduitMax": 110,
-            "mesure_du": "exe ce783766bb, 2026-12-25 06:12, la série courte : normal 73 (71–83), sans animations 90 (80–111)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
+            "coutMax": 36,
+            "reduitMax": 85,
+            "mesure_du": "exe 73f97395e, 2026-12-26 00:49 et 08:01, deux séries courtes : normal 84 (70–98), sans animations 65 (52–73)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; resserré après l’image noire (5-FILM-1ER-IMAGE-NOIRE-F7) ; écart : jugé sur trois passages, il va de 13 à 31 ms sur trois séries (31, 13, 16) ; leur milieu, 16, plus 20 (la 6, 26 déc. 2026)"
         },
         {
             "nom": "Lecteur, montrer les commandes",

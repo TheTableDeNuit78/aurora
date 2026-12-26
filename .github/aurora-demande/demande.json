@@ -1,43 +1,28 @@
 {
- "source": "fce064bad402817d1f02b3cbc79ca5d4c1663a7f",
+ "source": "7966f5a94665f06e733d92e6e674edd55979a2da",
  "lots": [
   "commit",
-  "tonight-on-favorites.model.spec.ts",
-  "ab.json"
+  "xtream-selected-catalog-refresh.service.spec.ts",
+  "ecran-vert.json"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "c74296f4eb74a250f55ae63238bea0e23a20b22e",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/ab-ordre-films-1.e2e.ts",
+   "e2e": "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
    "sorte": "electron",
-   "telephone": false,
-   "machine": 1,
-   "images": [
-    "ab-panne.png"
-   ]
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-ordre-films-2.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 2,
-   "images": []
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/ab-ordre-films-3.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "images": []
+   "telephone": false
   }
  ],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/web/src/app/search-before-typing/tonight-on-favorites.model.spec.ts"
+   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts"
   ],
   "fausses": [],
-  "formes": []
+  "formes": [
+   "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
+   "apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts"
+  ]
  }
 }
