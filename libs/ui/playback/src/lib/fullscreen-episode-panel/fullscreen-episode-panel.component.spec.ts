@@ -503,46 +503,6 @@ describe('FullscreenEpisodePanelComponent', () => {
         expect(component.selectedSeasonKey()).toBe('2');
     });
 
-    it('5-EPISODES-PLEIN-ECRAN-BATIS-AU-REPOS-F4: builds a few rows per image while closed, all those left once opened, and keeps them', () => {
-        jest.useFakeTimers();
-        try {
-            const season = (key: string): FullscreenEpisodePanelSeason => ({
-                key,
-                loadState: 'loaded',
-                episodes: Array.from({ length: 40 }, (_, index) =>
-                    item(Number(key) * 100 + index, key, index + 1, {
-                        isPlaying: key === '1' && index === 39,
-                    })
-                ),
-            });
-            fixture.componentRef.setInput('seasons', [
-                season('1'),
-                season('2'),
-            ]);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(12);
-            jest.advanceTimersByTime(100);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(24);
-
-            // Opened before the end: all there at once, the playing one too.
-            fixture.componentRef.setInput('open', true);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(40);
-            expect(rows()[39].getAttribute('aria-current')).toBe('true');
-            // So is another season picked there.
-            pills()[1].click();
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(40);
-            // Closed again, nothing is taken away.
-            fixture.componentRef.setInput('open', false);
-            fixture.detectChanges();
-            expect(rows()).toHaveLength(40);
-        } finally {
-            jest.useRealTimers();
-        }
-    });
-
     it('centers the playing row in the list when the panel opens, without touching the page', () => {
         fixture.componentRef.setInput('seasons', seasons(12));
         fixture.componentRef.setInput('open', false);

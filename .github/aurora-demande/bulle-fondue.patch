@@ -1,0 +1,19 @@
+diff --git a/apps/web/src/styles.scss b/apps/web/src/styles.scss
+index f3d9da9b6f..38159e6436 100644
+--- a/apps/web/src/styles.scss
++++ b/apps/web/src/styles.scss
+@@ -393,14 +393,6 @@ body.dark-theme {
+     visibility: hidden;
+ }
+ 
+-// A closed tooltip is out of sight at once too; Material fades it for 75ms
+-// (5-BULLES-FERMENT-D-UN-COUP-F4). Hidden, its animation left as it is: the end
+-// of that one alone has Material take a tooltip away, with no timer behind it,
+-// and at 0s one was seen to stay in the page.
+-.cdk-overlay-pane .mat-mdc-tooltip-hide {
+-    visibility: hidden;
+-}
+-
+ // UI-kit toast for every snack-bar: the floating panel's surface, hairline
+ // and shadow on a 10px panel, 13px text, the action in the accent colour
+ // without a ripple; Aurora's is the old app's (`--app-toast-*`). Toasts sit

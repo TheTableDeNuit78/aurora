@@ -1,12 +1,9 @@
-import { DOCUMENT } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
     afterRenderEffect,
     computed,
-    effect,
-    inject,
     input,
     linkedSignal,
     output,
@@ -17,15 +14,11 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslateModule } from '@ngx-translate/core';
-import { afterTheImage } from '@iptvnator/pipes';
 import { SeasonTabsComponent } from '@iptvnator/ui/components';
 import type {
     FullscreenEpisodePanelItem,
     FullscreenEpisodePanelSeason,
 } from './fullscreen-episode-panel.util';
-
-/** The rows one image builds while the panel is closed. */
-const LOT = 12;
 
 /**
  * Body of the fullscreen side panel during series playback: the season tabs
@@ -42,10 +35,6 @@ const LOT = 12;
  * The selected tab follows the playing episode's season and resets to it
  * whenever playback moves to another season; a tab the user picks holds
  * until then. Opening the panel scrolls the playing row into view.
- *
- * Closed, it builds its rows a few per image, at rest. Opened before the end,
- * it builds all those left at once: nobody scrolls a hidden list, and one
- * still growing under the wheel jumps.
  */
 @Component({
     selector: 'app-fullscreen-episode-panel',
@@ -117,25 +106,6 @@ export class FullscreenEpisodePanelComponent {
     private readonly shownSeasonKey = computed(
         () => this.selectedSeason()?.key ?? null
     );
-    private readonly shownEpisodes = computed(
-        () => this.selectedSeason()?.episodes.length ?? 0
-    );
-    /** How many of its rows are built: a season once whole stays whole. */
-    private readonly built = linkedSignal<
-        { season: string | null; open: boolean },
-        number
-    >({
-        source: () => ({ season: this.shownSeasonKey(), open: this.open() }),
-        computation: ({ season, open }, previous) => {
-            if (open) return Infinity;
-            return previous?.source.season === season ? previous.value : LOT;
-        },
-    });
-    readonly rows = computed(() => {
-        const all = this.selectedSeason()?.episodes ?? [];
-        const built = this.built();
-        return built < all.length ? all.slice(0, built) : all;
-    });
     /**
      * Seasons still loading or not asked for yet: the picker's menu shows no
      * count for them, since their empty list is not a count.
@@ -190,12 +160,6 @@ export class FullscreenEpisodePanelComponent {
     );
 
     constructor() {
-        const view = inject(DOCUMENT).defaultView;
-        effect((onCleanup) => {
-            const built = this.built();
-            if (!view || built >= this.shownEpisodes()) return;
-            onCleanup(afterTheImage(view, () => this.built.set(built + LOT)));
-        });
         // Re-runs when the panel opens, the shown season changes, or playback
         // moves to another episode — never on a mere progress update, which
         // would yank a list the user is scrolling back to the playing row.

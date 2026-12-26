@@ -5,14 +5,7 @@
  * them, which must be what they saw without it.
  */
 import { spawnSync } from 'node:child_process';
-import {
-    existsSync,
-    mkdtempSync,
-    readdirSync,
-    readFileSync,
-    rmSync,
-    writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import {
     createServer,
     get,
@@ -27,8 +20,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import { AudioRelayServer } from './audio-relay.server';
-import { KeptEnds, RELAY_SOURCE_END_BYTES } from './audio-relay-ends';
-import { AudioRelayFilms } from './audio-relay-films';
 import {
     keepsSourceEnds,
     RELAY_SOURCE_PREFIX,
@@ -141,67 +132,6 @@ function read(
             res.once('error', () => end(size < enough));
         }).once('error', fail);
     });
-}
-
-/** An element of a .mkv: its id, where it starts, where its content does, its end. */
-function element(film: Buffer, at: number) {
-    const sizeAt = at + Math.clz32(film[at]) - 23;
-    const sizeBytes = Math.clz32(film[sizeAt]) - 23;
-    const from = sizeAt + sizeBytes;
-    const low = Math.min(sizeBytes, 6);
-    const size = film.readUIntBE(from - low, low) % 2 ** (7 * sizeBytes);
-    return { id: film.toString('hex', at, sizeAt), at, from, to: from + size };
-}
-
-/** So many bytes that say nothing (`Void`), 9 at least. */
-function nothing(bytes: number): Buffer {
-    const none = Buffer.alloc(bytes);
-    none.writeUInt16BE(0xec01);
-    none.writeUIntBE(bytes - 9, 3, 6);
-    return none;
-}
-
-/**
- * ffmpeg's film as mkvmerge writes one: its tags after its table, and the
- * index at its start that says so. All the rest stays where it was.
- */
-function tagsLast(film: Buffer): Buffer {
-    const segment = element(film, element(film, 0).to);
-    const parts = new Map<string, ReturnType<typeof element>>();
-    for (let at = segment.from; at < film.length;) {
-        const part = element(film, at);
-        if (!parts.has(part.id)) parts.set(part.id, part);
-        at = part.to;
-    }
-    const [info, tracks, tags, table] = [
-        '1549a966',
-        '1654ae6b',
-        '1254c367',
-        '1c53bb6b',
-    ].map((id) => {
-        const part = parts.get(id);
-        if (!part) throw new Error(`No ${id} in the film`);
-        return part;
-    });
-    const places = [info, tracks, { ...tags, at: film.length }, table].map(
-        ({ id, at }) => {
-            const place = (at - segment.from).toString(16).padStart(8, '0');
-            return `4dbb8e53ab84${id}53ac84${place}`;
-        }
-    );
-    const index = Buffer.from(`114d9b74c4${places.join('')}`, 'hex');
-    const start = Buffer.from(film.subarray(0, segment.from));
-    const longer = film.length + tags.to - tags.at;
-    start.writeUIntBE(longer - segment.from, segment.from - 6, 6);
-    return Buffer.concat([
-        start,
-        index,
-        nothing(info.at - segment.from - index.length),
-        film.subarray(info.at, tags.at),
-        nothing(tags.to - tags.at),
-        film.subarray(tags.to),
-        film.subarray(tags.at, tags.to),
-    ]);
 }
 
 describe('what a relayed film keeps of its two ends', () => {
@@ -526,101 +456,11 @@ describe('what a relayed film keeps of its two ends', () => {
         );
     });
 
-    // 5-REPRISE-TABLE-AVANT-ETIQUETTES-F4.
-    it('keeps a table read after the tags that follow it, not the end of a film played to it', () => {
-        const total = RELAY_SOURCE_END_BYTES + 1_000_000;
-        const ends = new KeptEnds();
-        ends.is(total);
-        const tail = () => Buffer.concat(ends.toKeep()?.tail ?? []);
-        ends.add(0, Buffer.alloc(10));
-        ends.add(total - 10, Buffer.alloc(10, 2));
-        expect(tail()).toHaveLength(10);
-        // The film, played from its start to its end: nothing more is kept.
-        for (let at = 0; at < total; at += 1_000_000) {
-            const left = Math.min(1_000_000, total - at);
-            ends.add(at, Buffer.alloc(left), 0);
-        }
-        expect(tail()).toHaveLength(10);
-        // Its table, in two pieces, up to the tags.
-        ends.add(total - 100, Buffer.alloc(50, 1));
-        expect(tail()).toHaveLength(10);
-        ends.add(total - 50, Buffer.alloc(45, 1), total - 100);
-        expect(tail().toString('hex')).toBe('01'.repeat(95) + '02'.repeat(5));
-        expect(Buffer.concat(ends.read(total - 100)).equals(tail())).toBe(true);
-    });
-
-    // 5-REPRISE-RELAYEE-PISTES-RELUES-F4.
-    it('keeps the last films read on the disk, never one cut short nor under its address', async () => {
-        const kept = mkdtempSync(join(tmpdir(), 'aurora-relay-films-'));
-        try {
-            const films = new AudioRelayFilms(() => kept, 2);
-            const film = (byte: number) => ({
-                inspection: { verdict: 'relay' as const, durationSeconds: 60 },
-                ends: {
-                    total: 1000,
-                    type: 'video/x-matroska',
-                    head: [Buffer.alloc(3, byte), Buffer.alloc(2, byte)],
-                    tail: [Buffer.alloc(4, byte)],
-                },
-            });
-            // Their dates tell which one was read last.
-            const later = () => new Promise((wait) => setTimeout(wait, 30));
-            for (const id of [1, 2]) {
-                await films.keep(`${filmUrl}?id=${id}`, film(id));
-                await later();
-            }
-            const headOf = async (id: number) => {
-                const found = await films.read(`${filmUrl}?id=${id}`);
-                await later();
-                return found && Buffer.concat(found.ends.head).toString('hex');
-            };
-            expect(await headOf(1)).toBe('0101010101');
-            await films.keep(`${filmUrl}?id=3`, film(3));
-            expect(await headOf(2)).toBeNull();
-            expect(await headOf(1)).toBe('0101010101');
-            expect(await headOf(3)).toBe('0303030303');
-
-            // Played again from 0, its table is not read, or only the tags after
-            // it: the one kept stays, unless the film is another.
-            const tailOnceReplayed = async (total: number, tail: Buffer[]) => {
-                const url = `${filmUrl}?id=3`;
-                const { inspection, ends } = film(3);
-                await films.keep(url, {
-                    inspection,
-                    ends: { ...ends, total, tail },
-                });
-                const found = await films.read(url);
-                return Buffer.concat(found?.ends.tail ?? []).toString('hex');
-            };
-            const tags = Buffer.alloc(1, 3);
-            expect(await tailOnceReplayed(1000, [])).toBe('03030303');
-            expect(await tailOnceReplayed(1000, [tags])).toBe('03030303');
-            expect(await tailOnceReplayed(2000, [tags])).toBe('03');
-
-            const names = readdirSync(kept);
-            expect(names).toHaveLength(2);
-            for (const name of names) {
-                expect(name).toMatch(/^[0-9a-f]{64}$/);
-                const file = join(kept, name);
-                const bytes = readFileSync(file);
-                expect(bytes.includes('film.mkv')).toBe(false);
-                writeFileSync(file, bytes.subarray(0, -1));
-            }
-            expect(await headOf(1)).toBeNull();
-            await films.forget(`${filmUrl}?id=3`);
-            expect(readdirSync(kept)).toHaveLength(1);
-        } finally {
-            rmSync(kept, { recursive: true, force: true });
-        }
-    });
-
     describe('with the bundled ffmpeg', () => {
         let folder = '';
         let film = Buffer.alloc(0);
         /** The same film as an MP4, its table at the end. */
         let mp4 = Buffer.alloc(0);
-        /** The same film as mkvmerge writes it. */
-        let merged = Buffer.alloc(0);
 
         beforeAll(() => {
             expect(FFMPEG).toBeTruthy();
@@ -637,7 +477,6 @@ describe('what a relayed film keeps of its two ends', () => {
             ], { windowsHide: true });
             expect(made.status).toBe(0);
             film = readFileSync(file);
-            merged = tagsLast(film);
             const copy = join(folder, 'film.mp4');
             const copied = spawnSync(
                 FFMPEG as string,
@@ -658,9 +497,7 @@ describe('what a relayed film keeps of its two ends', () => {
 
         /** The listing, then each start: what each asked, and its bytes. */
         async function play(url: string, starts: number[], kept: boolean) {
-            provider.film = film;
-            if (url.endsWith('.mp4')) provider.film = mp4;
-            if (url.endsWith('/merged.mkv')) provider.film = merged;
+            provider.film = url.endsWith('.mp4') ? mp4 : film;
             const relay = new AudioRelayServer({
                 binary: () => FFMPEG,
                 everyAudioTrack: true,
@@ -715,71 +552,6 @@ describe('what a relayed film keeps of its two ends', () => {
                 2,
                 1,
             ]);
-        }, 60000);
-
-        it('5-REPRISE-TABLE-AVANT-ETIQUETTES-F4: asks once for a jump in a film whose tags come after its table, the same bytes out', async () => {
-            const url = filmUrl.replace('film.mkv', 'merged.mkv');
-            const before = await play(url, [40, 20], false);
-            const now = await play(url, [40, 20], true);
-            // ffmpeg does read the tags as it opens the film, before the table.
-            expect(before.asked[0]).toContain(film.length);
-            now.bodies.forEach((body, run) => {
-                expect(body.length).toBe(2e5);
-                expect(body.equals(before.bodies[run])).toBe(true);
-            });
-            expect(now.asked.slice(1).map((from) => from.length)).toEqual([
-                2, 1,
-            ]);
-        }, 60000);
-
-        it('5-REPRISE-RELAYEE-PISTES-RELUES-F4: asks for its place alone when a film closed is resumed, the same bytes out, and answers 502 when it is refused or another film', async () => {
-            const before = await play(filmUrl, [40], false);
-            const films = new AudioRelayFilms(() => join(folder, 'kept'));
-            const relayed = () =>
-                new AudioRelayServer({
-                    binary: () => FFMPEG,
-                    everyAudioTrack: true,
-                    sources: unhurried(),
-                    films,
-                });
-            const source = { url: filmUrl };
-
-            const first = relayed();
-            const listed = await first.inspectDetails(source);
-            const opened = await first.open(source, 1);
-            first.remember(opened?.token ?? '', listed);
-            await read(`${opened?.url}?start=40`, {}, 2e5);
-            first.shutdown();
-
-            /** Another run of the app: nothing of the film in memory. */
-            const resume = async () => {
-                const relay = relayed();
-                provider.asked = [];
-                try {
-                    expect(await relay.recall(source)).toEqual(listed);
-                    const again = await relay.open(source, 1);
-                    const from = `${again?.url}?start=40`;
-                    const { status, body } = await read(from, {}, 2e5);
-                    return { status, body, asked: provider.asked.length };
-                } finally {
-                    relay.shutdown();
-                }
-            };
-            const resumed = await resume();
-            expect(resumed.asked).toBe(1);
-            expect(resumed.body.subarray(0, 2e5).equals(before.bodies[0])).toBe(
-                true
-            );
-
-            provider.instead = (_req, res) => {
-                res.writeHead(403).end('no');
-                return true;
-            };
-            expect((await resume()).status).toBe(502);
-            // The same address, another film: never the head of the first.
-            provider.instead = () => false;
-            provider.film = Buffer.concat([film, Buffer.alloc(9)]);
-            expect((await resume()).status).toBe(502);
         }, 60000);
 
         // ffmpeg, refused a place of a film it holds open, reads on from where

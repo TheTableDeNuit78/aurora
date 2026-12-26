@@ -44,9 +44,6 @@ function fakeRelay(
             durationSeconds: null,
             ...(verdict === 'unknown' ? {} : { subtitles: [FRE] }),
         }),
-        // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: nothing kept of the film.
-        recall: jest.fn().mockResolvedValue(null),
-        remember: jest.fn(),
         open: jest.fn().mockResolvedValue(opened),
         close: jest.fn(),
         forget: jest.fn(),
@@ -191,63 +188,6 @@ describe('openAudioRelay', () => {
             1,
             { subtitleTracks: null }
         );
-    });
-
-    it('5-REPRISE-RELAYEE-PISTES-RELUES-F4: resumes a film from what the PC kept of it, and lists it in every other case', async () => {
-        const kept = {
-            verdict: 'relay',
-            durationSeconds: 2712,
-            subtitles: [FRE],
-        };
-        const film = 'http://10.0.0.2/series/u/p/7.mkv';
-        const open = async (
-            payload: Parameters<typeof openAudioRelay>[0],
-            held: typeof kept | null = kept
-        ) => {
-            const relay = fakeRelay();
-            relay.recall.mockResolvedValue(held);
-            const result = await openAudioRelay(payload, 1, asServer(relay));
-            return { relay, result };
-        };
-
-        const resumed = await open({ url: film, startSeconds: 534 });
-        expect(resumed.result).toEqual({
-            ok: true,
-            token: 'tok',
-            url: 'http://127.0.0.1:5000/audio-relay/tok',
-            fromKept: true,
-            durationSeconds: 2712,
-            subtitleTracks: [FRE],
-        });
-        expect(resumed.relay.inspectDetails).not.toHaveBeenCalled();
-        // Kept again, among the last ones.
-        expect(resumed.relay.remember).toHaveBeenCalledWith('tok', kept);
-
-        const listed = [
-            await open({ url: film }),
-            await open({ url: film, startSeconds: 0 }),
-            await open({ url: film, startSeconds: 'x' as never }),
-            await open({ url: film, startSeconds: 534 }, null),
-        ];
-        for (const { relay, result } of listed) {
-            expect(relay.inspectDetails).toHaveBeenCalledTimes(1);
-            expect(result).not.toHaveProperty('fromKept');
-            expect(relay.remember).toHaveBeenCalledWith(
-                'tok',
-                await relay.inspectDetails.mock.results[0].value
-            );
-        }
-        expect(
-            listed.map(({ relay }) => relay.recall.mock.calls.length)
-        ).toEqual([0, 0, 0, 1]);
-
-        // « Mes fichiers »: its address is another one each time.
-        const own = await open({
-            url: 'http://127.0.0.1:5000/film.mkv',
-            startSeconds: 534,
-        });
-        expect(own.relay.recall).not.toHaveBeenCalled();
-        expect(own.relay.remember).not.toHaveBeenCalled();
     });
 
     it('says unavailable when this build has no ffmpeg', async () => {
@@ -529,9 +469,6 @@ describe('registerAudioRelayEvents', () => {
         expect(deps.filmSubtitles).toBe(true);
         expect(deps.keepConverted).toBe(true);
         expect(deps.endsWhenCut).toBe(true);
-        // 5-REPRISE-RELAYEE-PISTES-RELUES-F4: both, or a resume lists again.
-        expect(deps.sources).toBeDefined();
-        expect(deps.films).toBeDefined();
     });
 
     it("3R-SAUT-BLOQUE-RELAIS-F4: the player's relay asks the source's server, for real", async () => {

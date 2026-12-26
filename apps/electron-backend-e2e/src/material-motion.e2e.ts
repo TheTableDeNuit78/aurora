@@ -29,6 +29,8 @@ interface MotionEvent {
     target: string;
     /** How long the animation or transition has run. */
     seconds: number;
+    /** Whether that element is out of sight as the event fires. */
+    hidden: boolean;
 }
 
 type MotionWindow = Window & { __motionEvents?: MotionEvent[] };
@@ -59,6 +61,9 @@ async function recordMotion(page: Page): Promise<void> {
                                 : '',
                         // A transition's event has it too.
                         seconds: (event as AnimationEvent).elapsedTime,
+                        hidden:
+                            target instanceof Element &&
+                            getComputedStyle(target).visibility === 'hidden',
                     });
                 },
                 true
@@ -161,6 +166,13 @@ test.describe('Material motion without the animations module', () => {
             await page.mouse.move(640, 360);
             await expectMotion(page, 'animationstart', 'mat-mdc-tooltip-hide');
             await expect(tooltip).toHaveCount(0);
+            // Out of sight from the start of that animation, whose end has
+            // Material take the tooltip away (styles.scss).
+            const leavings = (await motionEvents(page)).filter(
+                ({ type, name }) =>
+                    type === 'animationstart' && name === 'mat-mdc-tooltip-hide'
+            );
+            expect(leavings.map(({ hidden }) => hidden)).not.toContain(false);
 
             // Menu: the categories' sort menu.
             await page
@@ -243,9 +255,11 @@ test.describe('Material motion without the animations module', () => {
                 /mat-snack-bar-container-animations-enabled/
             );
             await expectMotion(page, 'animationstart', '_mat-snack-bar-enter');
-            // The confirmation toast lasts 2s, then leaves through its exit
-            // animation; the container is removed when that one ends.
-            await expectMotion(page, 'animationstart', '_mat-snack-bar-exit');
+            // The confirmation toast lasts 2s, then leaves at once
+            // (styles.scss): on a page where nothing moves any more, still at
+            // the end of its exit animation, never on Material's own timer of
+            // 200ms, which tells no end.
+            await expectMotion(page, 'animationend', '_mat-snack-bar-exit');
             await expect(snackBar).toHaveCount(0);
 
             // Reduced motion turns the overlay motion off.
