@@ -1,27 +1,59 @@
 {
- "source": "bf5574bd86fc66d486410337f66ff6ebcc4223c4",
+ "source": "5562de2b6aa997489cea55420bd9ce198d1e1647",
  "lots": [
   "commit",
-  "warm-player-chunk.spec.ts",
-  "vert-stalker.json"
+  "grid-list-poster-fade.spec.ts",
+  "preuve.json"
  ],
- "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
+ "base": "a537c73590db8091261cc11c71ce9a2c9cc6133b",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
-   "sorte": "web",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
    "telephone": false
   }
  ],
- "fausses": [],
+ "fausses": [
+  {
+   "id": "repos",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la liste se repose entre deux crans (doit PASSER)"
+  },
+  {
+   "id": "repos-compte",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la liste se repose entre deux crans, le geste compté quand même",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 611,
+    "a": 612
+   }
+  },
+  {
+   "id": "avant-repos",
+   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+   "sorte": "electron",
+   "telephone": false,
+   "nom": "la liste se repose entre deux crans, l'essai d'avant : un faux rouge du même genre que celui de l'entier",
+   "lieu": {
+    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
+    "de": 611,
+    "a": 612
+   }
+  }
+ ],
  "petits": {
   "verts": [
-   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/web-e2e/src/stalker.e2e.ts"
+   "apps/electron-backend-e2e/src/card-hover.helpers.ts"
   ]
  }
 }

@@ -1,0 +1,60 @@
+diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+--- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
++++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+@@ -182,6 +182,47 @@ export async function motionsUnderTheWheel(
+         for (const notch of notches) {
+             await page.mouse.wheel(0, notch);
+             await page.waitForTimeout(40);
++            // ESSAI : la liste au repos entre deux crans, comme sur une machine lente ; elle repart au milieu des annonces de la carte qui s'allume.
++            if (go === 1 && looks.length === 3) {
++                await list.evaluate(
++                    (element) =>
++                        new Promise<void>((done, fail) => {
++                            const late = setTimeout(
++                                () =>
++                                    fail(
++                                        new Error(
++                                            'ESSAI : no card lit up at rest'
++                                        )
++                                    ),
++                                3_000
++                            );
++                            const hear = (event: Event) => {
++                                const { propertyName } =
++                                    event as TransitionEvent;
++                                if (!/^(transform|opacity)$/.test(propertyName))
++                                    return;
++                                element.removeEventListener(
++                                    'transitionrun',
++                                    hear
++                                );
++                                clearTimeout(late);
++                                element.scrollTop -= 4;
++                                element.dispatchEvent(new Event('scroll'));
++                                done();
++                            };
++                            const watch = new MutationObserver(() => {
++                                if (element.classList.contains('is-scrolling'))
++                                    return;
++                                watch.disconnect();
++                                element.addEventListener('transitionrun', hear);
++                            });
++                            watch.observe(element, {
++                                attributeFilter: ['class'],
++                            });
++                            element.scrollTop += 4;
++                        })
++                );
++            }
+             looks.push(await look());
+         }
+         await atRest(list);
+@@ -189,7 +230,7 @@ export async function motionsUnderTheWheel(
+             starts: seen.starts,
+             onTheWay: seen.onTheWay,
+         }));
+-        if (told.starts === 1 && told.onTheWay) {
++        if (told.onTheWay) {
+             onTheWay = told.onTheWay;
+             break;
+         }
