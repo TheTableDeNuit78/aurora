@@ -215,18 +215,18 @@ export class RelayFilmMemory {
 }
 
 /**
- * A film played from 0 has not read its table: the one kept before stays, as
- * long as the film has the same length.
+ * A film played from 0 has not read its table, or only the tags after it: the
+ * longer end kept before stays, as long as the film has the same length.
  */
 async function withItsTable(
     file: string,
     ends: RelayFilmEnds
 ): Promise<RelayFilmEnds> {
-    if (ends.tail.length > 0) return ends;
     const before = await readFile(file)
         .then(parse)
         .catch(() => null);
-    return before?.ends.total === ends.total
+    return before?.ends.total === ends.total &&
+        bytesOf(before.ends.tail) > bytesOf(ends.tail)
         ? { ...ends, tail: before.ends.tail }
         : ends;
 }

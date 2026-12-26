@@ -250,6 +250,28 @@ describe('openAudioRelay', () => {
         expect(own.relay.remember).not.toHaveBeenCalled();
     });
 
+    it('opens a channel without listing it, which would take a second place of its account', async () => {
+        const relay = fakeRelay();
+
+        await expect(
+            openAudioRelay(
+                { url: 'http://10.0.0.2/live/u/p/7.ts', live: true },
+                1,
+                asServer(relay)
+            )
+        ).resolves.toEqual({
+            ok: true,
+            token: 'tok',
+            url: 'http://127.0.0.1:5000/audio-relay/tok',
+        });
+        expect(relay.inspectDetails).not.toHaveBeenCalled();
+        expect(relay.open).toHaveBeenCalledWith(
+            expect.objectContaining({ url: 'http://10.0.0.2/live/u/p/7.ts' }),
+            1,
+            { live: true }
+        );
+    });
+
     it('says unavailable when this build has no ffmpeg', async () => {
         await expect(
             openAudioRelay(

@@ -93,6 +93,12 @@ export interface AudioRelayOpenPayload extends StreamProbeHeaders {
      */
     rewrapVideo?: boolean;
     /**
+     * DEFAUT-CHAINE-SON-AC3-F7: a channel, read from now on and given back
+     * as MPEG-TS. Opened without being listed: that would take a second
+     * connection of the account. Absent: a film.
+     */
+    live?: boolean;
+    /**
      * 5-REPRISE-RELAYEE-PISTES-RELUES-F4: the second a resume starts at.
      * Relayed before, the film opens from what the PC kept of it, its
      * provider asked for that second alone. Absent: the film is listed first.

@@ -108,6 +108,7 @@ const TOLD = `p=$(basename "$2"); p=\${p%normal}; p=\${p%reduit}; p=\${p%-}; p=\
 mot=mesure
 case " \${STANDIN_RIEN:-} " in *" $p "* | " tout ") mot=rien ;; esac
 [ -z "\${STANDIN_JOUE:-}" ] || [ "$STANDIN_JOUE" = "$p" ] || mot=joue
+mot=\${STANDIN_MOT:-$mot}
 if [ "$1" = 1 ] && [ "\${2%reduit}" = "$2" ] || [ "\${STANDIN_RIEN:-}" != tout ]; then echo "$mot $p" >> "$SPEED_SUITE"; fi
 `;
 
@@ -115,7 +116,8 @@ if [ "$1" = 1 ] && [ "\${2%reduit}" = "$2" ] || [ "\${STANDIN_RIEN:-}" != tout ]
  * Runs the script on stand-ins;`codes` gives the exit code of a part by its name, `ceilings` the ceilings already here. `given`: what the stand-in
  * of pass.sh tells the control of its launches (SPEED_SUITE), like the real one — STANDIN_JOUE: he plays in every part but the one it names (« 1 »
  * names none); STANDIN_RIEN: the parts, « a b », that
- * measure nothing at any pass, or « tout »: none does, and the passes after the first do not start. Without them: measured.
+ * measure nothing at any pass, or « tout »: none does, and the passes after the first do not start; STANDIN_MOT: the word of every launch.
+ * Without them: measured.
  */
 function run(args, codes = {}, ceilings = CEILINGS, given = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'run-speed-locks-'));
@@ -334,6 +336,17 @@ test('nothing measured in two parts in a row, or he plays: the control stops the
     assert.match(left(none)[0], /^rien mesuré dans deux parties de suite/);
     assert.deepEqual(left(none)[1], all.slice(2).sort());
 
+    // the screens off for long, or no Internet: every pass is played twice, then thrown away (window 2's review of 5-MESURE-ECRAN-QUI-CHANGE-PAS-VU-F6)
+    for (const [mot, why] of [
+        ['ecran', 'écran éteint dans deux parties de suite'],
+        ['internet', 'internet coupé dans deux parties de suite'],
+    ]) {
+        const thrown = run([], { passage: 6 }, CEILINGS, { STANDIN_MOT: mot });
+        assert.deepEqual(thrown.ran, none.ran, thrown.out);
+        assert.equal(thrown.code, 4);
+        assert.deepEqual(left(thrown), [why, all.slice(2).sort()]);
+    }
+
     // six launches refused in one part are one part: he may have closed his game since
     const plays = run([], { passage: 5 }, CEILINGS, { STANDIN_JOUE: '1' });
     assert.deepEqual(plays.ran, none.ran, plays.out);
@@ -516,7 +529,7 @@ test("the other suites of window 1's gestures, the pages, Movies' big picture, w
         pages: ['pages-ceilings-f2.json', 'pages'],
         vu: ['vu-ceilings-f4.json', 'fiche-vu'],
         vitrine: ['vitrine-ceilings-f6.json', 'vitrine'],
-        fiches: ['fiches-ceilings-f4.json', 'fiche-cases'],
+        fiches: ['fiches-ceilings-f4.json', 'fiche-fiches'],
         'direct-abord': ['direct-abord-ceilings-f4.json', 'abord'],
         'hors-accueil': ['hors-accueil-ceilings-f4.json', 'hors'],
         'lancement-serveur': ['lancement-serveur-ceilings-f4.json', 'serveur'],
@@ -1130,14 +1143,17 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
         spawnSync(process.execPath, [probe, ...args], {
             encoding: 'utf8',
             windowsHide: true,
-            env: { ...process.env, FICHES_SUITE: 'cases', ...env },
+            env: { ...process.env, FICHES_SUITE: 'fiches', ...env },
         });
+    const gesturesOf = (list) => {
+        assert.equal(list.status, 0, list.stderr);
+        return list.stdout
+            .trim()
+            .split('\n')
+            .map((line) => line.trim().split(/\s+/)[1]);
+    };
     const list = played(['--liste']);
-    assert.equal(list.status, 0, list.stderr);
-    const gestures = list.stdout
-        .trim()
-        .split('\n')
-        .map((line) => line.trim().split(/\s+/)[1]);
+    const gestures = gesturesOf(list);
     const { temoin, verrous, sansPlafond } = JSON.parse(
         fs.readFileSync(path.join(__dirname, 'fiches-ceilings-f4.json'), 'utf8')
     );
@@ -1151,11 +1167,17 @@ test("a sheet's gestures (window 4): every one has its ceiling or the reason it 
     }
     held.add(temoin.ecran);
     assert.deepEqual([...held].sort(), [...gestures].sort());
-    // Last, never in the middle: the ceiling of « acteur-retour » was measured with no title opened from the actor's page before it.
-    assert.deepEqual(gestures.slice(-2), [
-        'acteur-titre',
-        'acteur-titre-retour',
-    ]);
+    // The short suite, replayed by hand: each gesture once, none of its own, and a title opened from the actor's page last, never in the
+    // middle — the ceiling of « acteur-retour » was measured with none before it.
+    const short = gesturesOf(played(['--liste'], { FICHES_SUITE: 'cases' }));
+    assert.deepEqual(
+        short.filter(
+            (screen, i) =>
+                !gestures.includes(screen) || short.indexOf(screen) !== i
+        ),
+        []
+    );
+    assert.deepEqual(short.slice(-2), ['acteur-titre', 'acteur-titre-retour']);
     assert.equal(played(['--liste'], { FICHES_SUITE: 'case' }).status, 2);
     const seen = played(['--liste'], { FICHES_SUITE: 'vu' });
     assert.match(seen.stdout, /accueil-carte-vu/, seen.stderr);

@@ -143,6 +143,14 @@ export async function openAudioRelay(
 ): Promise<AudioRelayOpenResult> {
     const checked = await relaySource(payload);
     if (!checked) return { ok: false, reason: 'invalid-url' };
+    // DEFAUT-CHAINE-SON-AC3-F7: listed first, a channel would take a second
+    // connection of its account; it has no length nor choice to tell.
+    if (payload.live === true) {
+        const live = await relay.open(checked, owner, { live: true });
+        return live
+            ? { ok: true, token: live.token, url: live.url }
+            : { ok: false, reason: 'unavailable' };
+    }
     // C367 C: `true` only — anything else keeps the picture copied.
     const convertVideo = payload.convertVideo === true;
     const source = convertVideo ? { ...checked, convertVideo: true } : checked;

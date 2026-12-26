@@ -66,6 +66,7 @@ import { titleWantedSound } from './html-video-wanted-sound';
 import { HtmlVideoElementSession } from './html-video-element-session';
 import { noPictureNotice } from './html-video-no-picture';
 import { HtmlVideoHls } from './html-video-hls';
+import { liveSoundOf } from './html-video-live-sound';
 import {
     HtmlVideoMpegTs,
     type HtmlVideoMpegTsConfig,
@@ -184,6 +185,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         paused: () => this.getVideoSession().pausedByHand(),
         onHeld: (why) => this.connectionLetGo.emit(why),
         onAnsweredEmpty: () => this.getVideoSession().sayFailure(),
+        liveSound: liveSoundOf(() => this.channel),
     };
     /** hls.js, back after a fatal error (H26-5-1). */
     private readonly hls = new HtmlVideoHls(
