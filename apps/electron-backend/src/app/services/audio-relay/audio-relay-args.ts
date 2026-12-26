@@ -99,6 +99,19 @@ export function entersBetweenKeyframes(url: string): boolean {
 }
 
 /**
+ * A raw MPEG-TS, by its name or by the panel's script that gives a programme
+ * again, unless asked for a list. It has no table: where the provider serves
+ * ranges, ffmpeg reads its last seconds for its length, and gropes for a place.
+ */
+export function isRawTs(url: string): boolean {
+    return (
+        entersBetweenKeyframes(url) ||
+        (/^[^?#]*\/timeshift\.php\?/i.test(url) &&
+            !/[?&]extension=m3u8(?:[&#]|$)/i.test(url))
+    );
+}
+
+/**
  * The certificate of an https source: checked, as ffmpeg does by itself since
  * 9.1 (the 6.1.1 took any), unless `IPTVNATOR_ALLOW_INSECURE_TLS` says
  * otherwise, as for the playlists. Never before an http address: ffmpeg then
@@ -344,7 +357,12 @@ export function buildAudioRelayArgs(
             : source.rewrapVideo === true
               ? 'rewrap'
               : 'copy';
+    // DEFAUT-REPLAY-SON-AC3-F7: a raw `.ts` read straight on, once. ffmpeg would
+    // ask for its last seconds first, which a play from 0 does without: an
+    // account of one place may be refused them, and the film with them.
+    const straightOn = endsWhenCut && start === 0 && isRawTs(source.url);
     return [
+        ...(straightOn ? ['-seekable', '0'] : []),
         ...relayInputArgs(source, start, sounds, video, endsWhenCut, near),
         ...(near
             ? ['-metadata:s:v:0', `handler_name=${RELAY_START_UNKNOWN}`]

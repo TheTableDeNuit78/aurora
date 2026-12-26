@@ -105,6 +105,8 @@ export interface WebVideoTimeline {
      * chosen on the bar, not a step from here (C658 B).
      */
     seek(seconds: number, pointed?: boolean): void;
+    /** The source can start nowhere else: its jumps go (C491 A). */
+    readonly jumpsBlocked?: boolean;
     /** A burst of jumps holds the element empty until its last restart (C1). */
     readonly restarting?: boolean;
     /** While restarting: whether that restart plays. */
@@ -238,7 +240,8 @@ export class WebVideoControlsAdapter implements PlayerController {
         // C491 A: a film its server lets jump nowhere would land each jump on
         // 0. Its timeline stays a timeline (time left, end time); its jumps go.
         const jumpsBlocked =
-            canSeek && timeline === null && canJumpNowhere(video);
+            canSeek &&
+            (timeline ? !!timeline.jumpsBlocked : canJumpNowhere(video));
         const liveHeld =
             isLive && timeline === null ? readLiveHeld(video) : null;
 
