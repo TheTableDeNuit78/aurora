@@ -1,112 +1,34 @@
 {
- "source": "e4df6ebe57a5dae21bec988e826e2197f91315d3",
+ "source": "bc0cbd3a985fecab87f89d68cdedcf35753dee54",
  "lots": [
   "commit",
-  "fausses.cjs"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "5616bdd26d827ee2dfb731e8b505363dbe112050",
+ "base": "fdfc848ec1eb1737da072a4952b0d8311301e1c2",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/f4-mesure-episode.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "mesures-60.png",
+    "trace-60.png",
+    "mesures-60-sans-dev.png",
+    "trace-60-sans-dev.png",
+    "mesures-900.png",
+    "trace-900.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
+   "libs/ui/playback/src/lib/portal-inline-player/portal-inline-player-episode-panel.spec.ts"
   ],
-  "fausses": [
-   {
-    "id": "ouvrir-chaine-1",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts"
-    ],
-    "tombe": "hands the grid the programme the queue found for a tile on screen",
-    "dit": "l'ancien code : Direct n'écoute pas la tuile qu'on va ouvrir"
-   },
-   {
-    "id": "ouvrir-chaine-2",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "asks for the guide of the version that has one, under the tile’s own number",
-    "dit": "le guide de la version sœur oublié"
-   },
-   {
-    "id": "ouvrir-chaine-3",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
-    ],
-    "tombe": "asks for nothing with the guide turned off in the settings",
-    "dit": "le guide éteint, lu quand même"
-   },
-   {
-    "id": "ouvrir-chaine-4",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts"
-    ],
-    "tombe": "keeps IPTVnator's catch-up badge and its click and keys, and tells the page of the tile about to be opened",
-    "dit": "la grille ne dit rien"
-   },
-   {
-    "id": "ouvrir-chaine-5",
-    "specs": [
-     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts"
-    ],
-    "tombe": "keeps IPTVnator's catch-up badge and its click and keys, and tells the page of the tile about to be opened",
-    "dit": "la grille dit toujours la première tuile"
-   },
-   {
-    "id": "ouvrir-chaine-6",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
-    "dit": "une chaîne dite dès que la souris la traverse"
-   },
-   {
-    "id": "ouvrir-chaine-7",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
-    "dit": "le bouton droit compte comme le gauche"
-   },
-   {
-    "id": "ouvrir-chaine-8",
-    "specs": [
-     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
-    ],
-    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
-    "dit": "la place prise sans le haut de la liste"
-   }
-  ],
-  "formes": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-tile-about-to-open.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts",
-   "libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts",
-   "libs/ui/components/src/index.ts",
-   "libs/ui/components/src/lib/sheet-prefetch/about-to-open.ts"
-  ]
+  "fausses": [],
+  "formes": []
  }
 }
