@@ -72,6 +72,11 @@ describe('Electron profile bootstrap (Aurora)', () => {
         const [key, userData] = mockSetPath.mock.calls[0];
         expect(key).toBe('userData');
         expect(userData).toMatch(/[\\/]Roaming[\\/]nouvelle-aurora$/);
+        // DEFAUT-LOCALSTORAGE-FERMETURE-F3: and what the page keeps is written
+        // there at once (xtream-selection-process-exit.e2e.ts kills Aurora).
+        expect(mockAppendSwitch).toHaveBeenCalledWith(
+            'enable-aggressive-domstorage-flushing'
+        );
     });
 
     it('keeps an operator data dir', async () => {

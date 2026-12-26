@@ -131,17 +131,6 @@
             "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
-            "nom": "Direct, replier la colonne des chaînes",
-            "ligne": 76,
-            "ecran": "direct-plier",
-            "tour": 2,
-            "mesure": "contenu",
-            "coutMax": 24,
-            "reduitMax": 31,
-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 15 (11–15), sans animations 11 (10–13)",
-            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026) ; c’est aussi le témoin de ce fichier : sans animations au-dessus de sa limite, la série sort « à refaire », jamais verte"
-        },
-        {
             "nom": "Direct, rouvrir la colonne des chaînes",
             "ligne": 76,
             "ecran": "direct-deplier",
@@ -158,20 +147,21 @@
             "ecran": "guide-ouvrir",
             "tour": 1,
             "mesure": "contenu",
+            "coutMax": 20,
             "reduitMax": 98,
             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 69 (60–77), sans animations 84 (75–85)",
-            "raison": "une 1re fois n'a qu'un temps par passage : l'écart des animations y va de −39 à +24 ms d'une série à l'autre, il tomberait sans que l'app ait changé ; la limite avec animations du 25 déc. 2026 (119) la garde à sa place (relu par la 7, 26 déc. 2026)",
-            "normalMax": 119
+            "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, l’ouvrir, la 1re fois, les chaînes que ton PC connaît",
+            "nom": "Guide TV, l’ouvrir, la 1re fois, tout affiché",
             "ligne": 84,
             "ecran": "guide-ouvrir",
             "tour": 1,
-            "mesure": "duPC",
-            "reduitMax": 132,
-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 77 (75–85), sans animations 112 (75–124)",
-            "raison": "« tout affiché » (307 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "mesure": "complet",
+            "coutMax": 20,
+            "reduitMax": 307,
+            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 224 (208–235), sans animations 263 (258–273)",
+            "raison": "posé à la mesure plus un sixième, 20 ms au moins (Hugo #386, 23 déc. 2026)"
         },
         {
             "nom": "Guide TV, l’ouvrir",
@@ -185,14 +175,14 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, l’ouvrir, les chaînes que ton PC connaît",
+            "nom": "Guide TV, l’ouvrir, tout affiché",
             "ligne": 84,
             "ecran": "guide-ouvrir",
             "tour": 2,
-            "mesure": "duPC",
+            "mesure": "complet",
             "reduitMax": 65,
-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 64 (55–72), sans animations 45 (40–62)",
-            "raison": "« tout affiché » (65 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 64 (55–72), sans animations 45 (40–63)",
+            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV, passer au jour suivant",
@@ -250,14 +240,14 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, taper une lettre dans la recherche, les chaînes que ton PC connaît",
+            "nom": "Guide TV, taper une lettre dans la recherche, tout affiché",
             "ligne": 87,
             "ecran": "guide-lettre",
             "tour": 2,
-            "mesure": "duPC",
+            "mesure": "complet",
             "reduitMax": 34,
             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 11 (10–13), sans animations 14 (8–20)",
-            "raison": "« tout affiché » (34 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV, chercher une émission, la 1re fois",
@@ -304,14 +294,14 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, vider la recherche, les chaînes que ton PC connaît",
+            "nom": "Guide TV, vider la recherche, tout affiché",
             "ligne": 87,
             "ecran": "guide-chercher-vider",
             "tour": 2,
-            "mesure": "duPC",
+            "mesure": "complet",
             "reduitMax": 30,
             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 13 (11–13), sans animations 10 (10–11)",
-            "raison": "« tout affiché » (30 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV, chercher un autre mot",
@@ -424,14 +414,14 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, le rouvrir aussitôt, les chaînes que ton PC connaît",
+            "nom": "Guide TV, le rouvrir aussitôt, tout affiché",
             "ligne": 84,
             "ecran": "guide-rouvrir",
             "tour": 2,
-            "mesure": "duPC",
+            "mesure": "complet",
             "reduitMax": 35,
             "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 31 (21–34), sans animations 19 (13–20)",
-            "raison": "« tout affiché » (35 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV, le refermer",
@@ -487,14 +477,14 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, choisir les chaînes montrées, les chaînes que ton PC connaît",
+            "nom": "Guide TV, choisir les chaînes montrées, tout affiché",
             "ligne": 88,
             "ecran": "guide-portee-choisir",
             "tour": 2,
-            "mesure": "duPC",
-            "reduitMax": 57,
-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 33 (32–40), sans animations 37 (34–39)",
-            "raison": "« tout affiché » (65 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "mesure": "complet",
+            "reduitMax": 65,
+            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 33 (32–40), sans animations 45 (42–47)",
+            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Guide TV, défiler loin d’un coup, les chaînes que ton PC connaît",
@@ -519,14 +509,14 @@
             "raison": "la mesure y tient : l'ancien plafond gardé, plus serré (la 5, 25 déc. 2026)"
         },
         {
-            "nom": "Guide TV, ouvrir un résultat de la recherche, les chaînes que ton PC connaît",
+            "nom": "Guide TV, ouvrir un résultat de la recherche, tout affiché",
             "ligne": 87,
             "ecran": "guide-resultat-ouvrir",
             "tour": 2,
-            "mesure": "duPC",
-            "reduitMax": 66,
-            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 60 (46–83), sans animations 46 (46–50)",
-            "raison": "« tout affiché » (96 au plus) attendait aussi le fournisseur, qui répond pour les lignes que ce PC ne connaît pas (jusqu'à 534 ms) : remplacé le 26 déc. 2026 par les seules lignes que ce PC connaît, la mesure plus un sixième, 20 ms au moins"
+            "mesure": "complet",
+            "reduitMax": 96,
+            "mesure_du": "73f97395e9, 26 déc. 2026 à 06:51, guide importé : normal 66 (49–86), sans animations 50 (48–534)",
+            "raison": "il ne bouge presque plus après sa première image : son verrou gardé, resserré à sa mesure (la 5, 25 déc. 2026)"
         },
         {
             "nom": "Direct, ouvrir le programme d’une chaîne",

@@ -30,6 +30,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';
 import { provideAccountFullHeld } from '../account-full/testing/account-full-check.testing';
+import { provideFilmNotAsked } from './vod-details-route.harness';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
 
 describe('VodDetailsRouteComponent', () => {
@@ -114,6 +115,7 @@ describe('VodDetailsRouteComponent', () => {
             imports: [VodDetailsRouteComponent],
             providers: [
                 provideAccountFullHeld(),
+                provideFilmNotAsked(),
                 provideSheetCountriesNotRead(),
                 {
                     provide: ActivatedRoute,

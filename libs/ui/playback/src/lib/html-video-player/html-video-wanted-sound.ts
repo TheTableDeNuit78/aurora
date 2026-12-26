@@ -1,6 +1,8 @@
+import { inject } from '@angular/core';
 import type { AudioRelayAudioTrack } from '@iptvnator/shared/interfaces';
 import {
     localTitleMemoryStore,
+    PLAYER_TITLE_SOURCE,
     type PlayerTitleSource,
     type TitleMemoryStore,
     titleMemoryKeys,
@@ -9,6 +11,7 @@ import { trackByLabel } from '../player-controls/track-by-label';
 import type { PlayerTrack } from '../player-controls/player-controls.model';
 import {
     findPreferredAudioTrack,
+    PLAYER_PREFERRED_LANGUAGES,
     type PlayerPreferredLanguages,
 } from '../player-controls/preferred-language';
 import {
@@ -89,4 +92,11 @@ export function titleWantedSound(
     const language = preferred?.audio() ?? '';
     if (label === undefined && !language) return null;
     return { ...(label === undefined ? {} : { label }), language };
+}
+
+/** {@link titleWantedSound} of the player that injects it, asked each time. */
+export function injectTitleWantedSound(): () => WantedSound | null {
+    const title = inject(PLAYER_TITLE_SOURCE, { optional: true });
+    const preferred = inject(PLAYER_PREFERRED_LANGUAGES, { optional: true });
+    return () => titleWantedSound(title, preferred);
 }

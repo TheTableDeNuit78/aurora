@@ -43,6 +43,7 @@ import { BehaviorSubject, NEVER, of } from 'rxjs';
 import { VodDetailsRouteComponent } from './vod-details-route.component';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { provideAccountFullHeld } from '../account-full/testing/account-full-check.testing';
+import { provideFilmNotAsked } from './vod-details-route.harness';
 import { provideSheetCountriesNotRead } from '../xtream-sheet-countries.testing';
 
 // The actor's page, loaded with the person asked ahead.
@@ -231,6 +232,7 @@ describe('VodDetailsRouteComponent fallback actions', () => {
             imports: [VodDetailsRouteComponent],
             providers: [
                 provideAccountFullHeld(),
+                provideFilmNotAsked(),
                 provideSheetCountriesNotRead(),
                 {
                     provide: ActivatedRoute,

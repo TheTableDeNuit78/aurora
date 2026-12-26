@@ -595,8 +595,9 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         ).toBeNull();
     });
 
-    it("keeps IPTVnator's catch-up badge and its click and keys", () => {
-        const cards = render(true);
+    it("keeps IPTVnator's catch-up badge and its click and keys, and tells the page of the tile about to be opened", () => {
+        const tileAboutToOpen = jest.fn();
+        const cards = render(true, { tileAboutToOpen });
         expect(
             cards[2].nativeElement.querySelector(
                 '[data-test-id="grid-catchup-badge"]'
@@ -612,6 +613,24 @@ describe('GridListComponent — the old live tiles (auroraTiles)', () => {
         fixture.componentInstance.itemClicked.subscribe((item) =>
             clicked.push(item)
         );
+        // The mouse's button down, before the click it makes.
+        const press = () =>
+            cards[1].nativeElement.firstElementChild.dispatchEvent(
+                Object.assign(
+                    new MouseEvent('pointerdown', { bubbles: true, button: 0 }),
+                    { pointerType: 'mouse' }
+                )
+            );
+        press();
+        expect(tileAboutToOpen.mock.calls).toEqual([
+            [expect.objectContaining({ stream_id: 2 })],
+        ]);
+        expect(clicked).toEqual([]);
+        // Every other grid asks for nothing.
+        render(true, { tileAboutToOpen: null });
+        press();
+        expect(tileAboutToOpen).toHaveBeenCalledTimes(1);
+
         (cards[1].nativeElement as HTMLElement).click();
         cards[2].triggerEventHandler('keydown.enter', {});
         expect(clicked).toEqual([

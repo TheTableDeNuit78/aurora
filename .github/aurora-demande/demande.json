@@ -1,21 +1,32 @@
 {
- "source": "33c627c4867979d0dc36b48e5a11095474f04897",
+ "source": "5f52f15addc6984716bda5c1eab020289e88a587",
  "lots": [
   "commit",
-  "check-speed-locks.test.mjs"
+  "petits.json",
+  "mesure-e2e.json"
  ],
- "base": "23924d530bf9f99072fb50a81a03705130898d56",
+ "base": "f54a4183f325eb30d0f4d95ebc13a9c7e6bfda2d",
  "copie": null,
- "verts": [],
+ "verts": [
+  {
+   "e2e": "apps/web-e2e/src/f5-mesure-film.e2e.ts",
+   "sorte": "web",
+   "telephone": false,
+   "machine": 1,
+   "images": [
+    "mesures-film.png",
+    "trace-film.png",
+    "mesures-film-sans-dev.png",
+    "trace-film-sans-dev.png"
+   ]
+  }
+ ],
  "fausses": [],
  "petits": {
   "verts": [
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "libs/ui/playback/src/lib/web-video-support/film-ahead.spec.ts"
   ],
   "fausses": [],
-  "formes": [
-   "tools/aurora-speed/chaine-ceilings-f5.json",
-   "tools/aurora-speed/direct-guide-ceilings-f5.json"
-  ]
+  "formes": []
  }
 }
