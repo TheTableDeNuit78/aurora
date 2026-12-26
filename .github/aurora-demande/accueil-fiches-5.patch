@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts b/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts
+index 4fa6a30a0..75a4a066f 100644
+--- a/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts
++++ b/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts
+@@ -27,7 +27,7 @@ export function sheetTargetOfOpening({
+     const item = getOpenCollectionDetailItemState(state)?.item;
+     if (item?.sourceType !== 'xtream' || !item.xtreamId) return null;
+     return {
+-        kind: item.contentType === 'series' ? 'series' : 'vod',
++        kind: 'vod',
+         id: item.xtreamId,
+         ...(item.categoryId ? { categoryId: item.categoryId } : {}),
+         playlistId: item.playlistId,

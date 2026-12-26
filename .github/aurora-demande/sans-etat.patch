@@ -1,0 +1,12 @@
+diff --git a/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts b/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts
+--- a/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts
++++ b/libs/portal/shared/util/src/lib/navigation/sheet-opening.ts
+@@ -24,7 +24,7 @@
+ }: SheetOpening): PortalSheetTarget | null {
+     const named = sheetTargetOfLink(link);
+     if (named) return named;
+-    const item = getOpenCollectionDetailItemState(state)?.item;
++    const item = getOpenCollectionDetailItemState(undefined)?.item;
+     if (item?.sourceType !== 'xtream' || !item.xtreamId) return null;
+     return {
+         kind: item.contentType === 'series' ? 'series' : 'vod',

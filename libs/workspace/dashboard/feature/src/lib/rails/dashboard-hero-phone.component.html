@@ -49,6 +49,7 @@
                     (sheetPrefetch)="
                         prefetched.emit({
                             link: detail.link,
+                            state: detail.state,
                             urgent: $event.urgent,
                         })
                     "
@@ -85,6 +86,7 @@
                         (sheetPrefetch)="
                             prefetched.emit({
                                 link: primary.link,
+                                state: primary.state,
                                 urgent: $event.urgent,
                                 plays: playsTitle(primary) && !$event.still,
                             })

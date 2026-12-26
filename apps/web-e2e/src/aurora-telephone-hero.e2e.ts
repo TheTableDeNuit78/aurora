@@ -3,6 +3,7 @@ import type {
     Browser,
     Locator,
     Page,
+    Request,
 } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -341,6 +342,20 @@ test.describe('@telephone le grand titre sur le PC', () => {
     }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await preparer(page, request);
+        // L'Accueil lit lui-même le compte, une fois par chargement, quand ses
+        // rangées sont là (l'avis du fournisseur) : chargé à neuf, cette
+        // lecture passée, seules celles de la souris se comptent plus bas.
+        const compteLu = (demande: Request) => {
+            const adresse = new URL(demande.url());
+            return (
+                adresse.pathname.endsWith('/xtream') &&
+                adresse.searchParams.get('action') === 'get_account_info'
+            );
+        };
+        await page.goto('about:blank');
+        const parLAccueil = page.waitForRequest(compteLu);
+        await page.goto('/workspace/dashboard');
+        await parLAccueil;
         // La diapositive montrée et son image de fond : la scène du PC.
         await expect(
             page
@@ -358,12 +373,7 @@ test.describe('@telephone le grand titre sur le PC', () => {
         // sa fiche, qui lance en arrivant, n'attend plus la réponse.
         const places: string[] = [];
         page.on('request', (demande) => {
-            const adresse = new URL(demande.url());
-            if (
-                adresse.pathname.endsWith('/xtream') &&
-                adresse.searchParams.get('action') === 'get_account_info'
-            )
-                places.push(adresse.href);
+            if (compteLu(demande)) places.push(demande.url());
         });
         const vitrine = page.locator('lib-dashboard-hero');
         const lire = vitrine.getByTestId('dashboard-hero-primary-action');
@@ -373,8 +383,10 @@ test.describe('@telephone le grand titre sur le PC', () => {
 
         // La vitrine tourne toutes les 6 s, même sous une souris laissée là,
         // et la réponse ne vaut que 10 s : le « Lire » du titre suivant arrive
-        // sous la souris, qui n'a pas bougé, et rien ne se redemande.
-        const premier = (await lire.getAttribute('href')) ?? '';
+        // sous la souris, qui n'a pas bougé, et rien ne se redemande. Son nom
+        // le dit : quatre favoris ont tous la même adresse.
+        const titre = vitrine.getByTestId('dashboard-hero-slide').locator('h2');
+        const premier = (await titre.innerText()).trim();
         await page.evaluate(() => {
             const vraie = Date.now.bind(Date);
             Date.now = () => vraie() + 11_000;
@@ -383,7 +395,7 @@ test.describe('@telephone le grand titre sur le PC', () => {
             .locator('[data-test-id="dashboard-hero-dot"]:not([aria-current])')
             .last()
             .evaluate((bouton: HTMLElement) => bouton.click());
-        await expect(lire).not.toHaveAttribute('href', premier);
+        await expect(titre).not.toHaveText(premier);
         await expect(lire).toContainText('Lire');
         await expect
             .poll(() => lire.evaluate((bouton) => bouton.matches(':hover')))

@@ -1,0 +1,12 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.html
+@@ -385,7 +385,7 @@
+                                 prefetchLink(
+                                     primary,
+                                     $event.urgent,
+-                                    playsTitle(primary) && !$event.still
++                                    playsTitle(primary)
+                                 )
+                             "
+                         >

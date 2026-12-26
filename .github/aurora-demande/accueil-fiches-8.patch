@@ -1,0 +1,13 @@
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+index 374f4955d..54b830964 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero.component.ts
+@@ -146,7 +146,7 @@ export class DashboardHeroComponent {
+     prefetchLink(opens: SheetOpening, urgent: boolean, plays?: boolean): void {
+         const target = sheetTargetOfOpening(opens);
+         if (target) this.sheetPrefetch?.prefetch(target, urgent);
+-        if (plays && target?.playlistId) this.askPlace?.(target.playlistId);
++        if (target?.playlistId) this.askPlace?.(target.playlistId);
+     }
+ 
+     /**

@@ -17,7 +17,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     PORTAL_PLACE_AHEAD,
     PORTAL_SHEET_PREFETCH,
-    sheetTargetOfLink,
+    type SheetOpening,
+    sheetTargetOfOpening,
 } from '@iptvnator/portal/shared/util';
 import { PHONE_CALM } from '@iptvnator/services';
 import {
@@ -142,12 +143,8 @@ export class DashboardHeroComponent {
      * pointer rests on it (`urgent` once pressed); for one that `plays`,
      * the places of its account too.
      */
-    prefetchLink(
-        link: readonly string[],
-        urgent: boolean,
-        plays?: boolean
-    ): void {
-        const target = sheetTargetOfLink(link);
+    prefetchLink(opens: SheetOpening, urgent: boolean, plays?: boolean): void {
+        const target = sheetTargetOfOpening(opens);
         if (target) this.sheetPrefetch?.prefetch(target, urgent);
         if (plays && target?.playlistId) this.askPlace?.(target.playlistId);
     }
