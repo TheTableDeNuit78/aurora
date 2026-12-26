@@ -298,8 +298,7 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             const other = key('p1', 'vod', '102');
             const removed = key('p1', 'vod', '103');
             pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00'), ('p1', 103, 'vod', 700, '2026-11-30 21:00:00')");
-            // « Aliens » twice.
-            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102'), (9, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
+            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
             pc.exec('DELETE FROM backup_outbox');
             const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
             // Minutes from now on; the base writes them to the second.
@@ -342,7 +341,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             out.sent = sent();
             // Deleted again, then back alone, as when listening: its places come later.
             restore.applyBackupItems(pc, [gone('account', K.account, minute(3))]);
-            watch(9, 100, date(0));
             out.alone = restore.applyBackupItems(pc, [{ ...account, at: minute(4) }]);
             out.placesAlone = places();
             out.sentAlone = sent();
@@ -373,11 +371,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
             ],
             [
                 'download-place:8',
-                '{"durationSeconds":null,"positionSeconds":900}',
-                '2026-11-30 21:00:00',
-            ],
-            [
-                'download-place:9',
                 '{"durationSeconds":null,"positionSeconds":900}',
                 '2026-11-30 21:00:00',
             ],

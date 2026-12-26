@@ -79,7 +79,7 @@ index 5ea93784f..06d6a5389 100644
  
  /** Backup replacement must never commit deletion without all restored rows. */
 diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
-index 92c89a1be..8ef33ffe9 100644
+index 8b99532ea..8ef33ffe9 100644
 --- a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
 +++ b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
 @@ -116,19 +116,7 @@ interface PlaylistDeleteRun {
@@ -113,19 +113,37 @@ index 92c89a1be..8ef33ffe9 100644
   * account then goes through what Préparer does since R5: the missing rows
   * written back, the favorites relinked when the type completes, the kept
   * history replayed. One JSON document.
-@@ -154,10 +141,8 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+@@ -145,22 +132,17 @@ type PlaylistDeleteScenarios = Record<
+ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+     const moduleUrl = (file: string) =>
+         JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
+-    // By file: a script run with --eval does not see what an index re-exports.
+-    const databaseUrl = (file: string) =>
+-        JSON.stringify(
+-            pathToFileURL(
+-                resolve(process.cwd(), 'libs/shared/database/src/lib', file)
+-            ).href
+-        );
++    const connectionUrl = JSON.stringify(
++        pathToFileURL(
++            resolve(process.cwd(), 'libs/shared/database/src/lib/connection.ts')
++        ).href
++    );
+     const script = `
          const { default: Database } = await import('better-sqlite3');
          const { drizzle } = await import('drizzle-orm/better-sqlite3');
          const schema = await import('@iptvnator/shared/database/schema');
--        const { applyBackupItems, ensureBackupOutbox } = await import('@iptvnator/shared/database');
-         const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
+-        const { __databaseConnectionTestHooks: hooks } = await import(${databaseUrl('connection.ts')});
+-        const { ensureBackupOutbox } = await import(${databaseUrl('backup-outbox.ts')});
+-        const { applyBackupItems } = await import(${databaseUrl('backup-restore-items.ts')});
 -        const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
 -        const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
++        const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
 +        const { deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
          const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
          const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
          // [category, watched film, favorite film]: three categories for the
-@@ -259,32 +244,6 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+@@ -262,32 +244,6 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
              };
              base.sqlite.close();
          }
@@ -158,7 +176,7 @@ index 92c89a1be..8ef33ffe9 100644
          process.stdout.write(JSON.stringify(results));
      `;
      return JSON.parse(
-@@ -1001,21 +960,4 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
+@@ -1004,21 +960,4 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
          expect(run.replayed).toBeNull();
          expect(run.other).toEqual(NEIGHBOUR);
      });
@@ -233,10 +251,10 @@ index 56a0012c5..eb8969e5c 100644
  export * from './lib/playback-cuts-file';
 -export { DOWNLOAD_PLACE_PREFIX } from './lib/download-places';
 diff --git a/libs/shared/database/src/lib/backup-restore-items.spec.ts b/libs/shared/database/src/lib/backup-restore-items.spec.ts
-index ce34bb258..0eeb411db 100644
+index 41f8e787f..0eeb411db 100644
 --- a/libs/shared/database/src/lib/backup-restore-items.spec.ts
 +++ b/libs/shared/database/src/lib/backup-restore-items.spec.ts
-@@ -291,36 +291,10 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+@@ -291,35 +291,10 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
          expect(out['marks']).toEqual([]);
      });
  
@@ -248,8 +266,7 @@ index ce34bb258..0eeb411db 100644
 -            const other = key('p1', 'vod', '102');
 -            const removed = key('p1', 'vod', '103');
 -            pc.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, position_seconds, updated_at) VALUES ('p1', 102, 'vod', 900, '2026-11-30 21:00:00'), ('p1', 103, 'vod', 700, '2026-11-30 21:00:00')");
--            // « Aliens » twice.
--            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102'), (9, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
+-            pc.exec("INSERT INTO downloads (id, playlist_id, xtream_id, content_type, title, url) VALUES (6, 'p1', 103, 'vod', 'Alien 3', 'http://srv.example/103'), (7, 'p1', 101, 'vod', 'Alien', 'http://srv.example/101'), (8, 'p1', 102, 'vod', 'Aliens', 'http://srv.example/102')");
 -            pc.exec('DELETE FROM backup_outbox');
 -            const kept = () => pc.prepare("SELECT key, value, updated_at FROM app_state WHERE key LIKE 'download-place:%' ORDER BY key").raw().all();
 -            // Minutes from now on; the base writes them to the second.
@@ -274,7 +291,7 @@ index ce34bb258..0eeb411db 100644
              const remote = [
                  remoteOf(pc, 'favorite', K.favorite, later - 10, { title: 'Old' }),
                  gone('recent', K.recent, later - 5),
-@@ -333,25 +307,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+@@ -332,24 +307,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
              out.marks = marks(pc);
              out.again = restore.applyBackupItems(pc, remote);
              out.marksAgain = marks(pc);
@@ -287,7 +304,6 @@ index ce34bb258..0eeb411db 100644
 -            out.sent = sent();
 -            // Deleted again, then back alone, as when listening: its places come later.
 -            restore.applyBackupItems(pc, [gone('account', K.account, minute(3))]);
--            watch(9, 100, date(0));
 -            out.alone = restore.applyBackupItems(pc, [{ ...account, at: minute(4) }]);
 -            out.placesAlone = places();
 -            out.sentAlone = sent();
@@ -300,7 +316,7 @@ index ce34bb258..0eeb411db 100644
          `);
          expect(out['result']).toEqual({
              ...NONE,
-@@ -359,50 +314,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
+@@ -357,45 +314,6 @@ describe('applyBackupItems (3R-FIREBASE, the restore at start-up)', () => {
              ignored: 2,
              waiting: 1,
          });
@@ -318,11 +334,6 @@ index ce34bb258..0eeb411db 100644
 -            ],
 -            [
 -                'download-place:8',
--                '{"durationSeconds":null,"positionSeconds":900}',
--                '2026-11-30 21:00:00',
--            ],
--            [
--                'download-place:9',
 -                '{"durationSeconds":null,"positionSeconds":900}',
 -                '2026-11-30 21:00:00',
 -            ],

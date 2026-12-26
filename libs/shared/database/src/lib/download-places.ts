@@ -24,7 +24,11 @@ const KEEP_SQL = `
     ON CONFLICT (key) DO UPDATE
     SET value = excluded.value, updated_at = excluded.updated_at`;
 
-/** One title downloaded twice: the newest of its two places. */
+/**
+ * A title is downloaded once, and the account's positions went with it: none
+ * is in the way. Should an old base hold one, it stays: refused here, the
+ * account itself would not come back.
+ */
 const GIVE_BACK_SQL = `
     INSERT INTO playback_positions (
         playlist_id, content_xtream_id, content_type,
@@ -39,12 +43,7 @@ const GIVE_BACK_SQL = `
     FROM downloads d
     JOIN app_state a ON a.key = '${DOWNLOAD_PLACE_PREFIX}' || d.id
     WHERE d.playlist_id = ?
-    ON CONFLICT (content_xtream_id, playlist_id, content_type) DO UPDATE
-    SET position_seconds = excluded.position_seconds,
-        duration_seconds = COALESCE(excluded.duration_seconds, duration_seconds),
-        updated_at = excluded.updated_at
-    WHERE julianday(excluded.updated_at) >
-        COALESCE(julianday(playback_positions.updated_at), 0)`;
+    ON CONFLICT (content_xtream_id, playlist_id, content_type) DO NOTHING`;
 
 const GIVEN_BACK_SQL = `
     SELECT content_type AS type, content_xtream_id AS xtreamId,

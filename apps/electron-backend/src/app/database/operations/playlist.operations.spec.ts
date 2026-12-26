@@ -145,17 +145,20 @@ type PlaylistDeleteScenarios = Record<
 function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
     const moduleUrl = (file: string) =>
         JSON.stringify(pathToFileURL(resolve(__dirname, file)).href);
-    const connectionUrl = JSON.stringify(
-        pathToFileURL(
-            resolve(process.cwd(), 'libs/shared/database/src/lib/connection.ts')
-        ).href
-    );
+    // By file: a script run with --eval does not see what an index re-exports.
+    const databaseUrl = (file: string) =>
+        JSON.stringify(
+            pathToFileURL(
+                resolve(process.cwd(), 'libs/shared/database/src/lib', file)
+            ).href
+        );
     const script = `
         const { default: Database } = await import('better-sqlite3');
         const { drizzle } = await import('drizzle-orm/better-sqlite3');
         const schema = await import('@iptvnator/shared/database/schema');
-        const { applyBackupItems, ensureBackupOutbox } = await import('@iptvnator/shared/database');
-        const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
+        const { __databaseConnectionTestHooks: hooks } = await import(${databaseUrl('connection.ts')});
+        const { ensureBackupOutbox } = await import(${databaseUrl('backup-outbox.ts')});
+        const { applyBackupItems } = await import(${databaseUrl('backup-restore-items.ts')});
         const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
         const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});

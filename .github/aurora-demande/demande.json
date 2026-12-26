@@ -1,5 +1,5 @@
 {
- "source": "00989cda59b0c19e2a3491d77c60eaf8b543778f",
+ "source": "1042d0303f2443df8013aa5c60fb1642979e7aa5",
  "lots": [
   "commit",
   "date.json"
@@ -74,14 +74,6 @@
    },
    {
     "id": "date-jamais-envoyee",
-    "specs": [
-     "libs/shared/database/src/lib/backup-restore-items.spec.ts"
-    ],
-    "tombe": "an account deleted remotely takes its rows; its older children do not come back; a downloaded title keeps its place, and gives it back with the account",
-    "dit": ""
-   },
-   {
-    "id": "date-deux-fois",
     "specs": [
      "libs/shared/database/src/lib/backup-restore-items.spec.ts"
     ],

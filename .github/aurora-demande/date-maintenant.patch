@@ -1,8 +1,8 @@
 diff --git a/libs/shared/database/src/lib/download-places.ts b/libs/shared/database/src/lib/download-places.ts
-index 0ad13098f9..0bc1b26e4d 100644
+index 9c8ec20326..161cec5ff9 100644
 --- a/libs/shared/database/src/lib/download-places.ts
 +++ b/libs/shared/database/src/lib/download-places.ts
-@@ -99,5 +99,5 @@ export function markPlacesGivenBack(
+@@ -98,5 +98,5 @@ export function markPlacesGivenBack(
      places: ReadonlyMap<string, number>
  ): void {
      const mark = sqliteDb.prepare(MARK_SQL);
