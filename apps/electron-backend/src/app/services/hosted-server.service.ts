@@ -1,6 +1,5 @@
 import {
     ipcMain,
-    utilityProcess,
     type BrowserWindow,
     type IpcMainInvokeEvent,
     type UtilityProcess,
@@ -48,7 +47,12 @@ import { hostedCatalogPush } from './hosted-catalog-push';
 import { hostedRecentPush } from './hosted-recent-push';
 import { createHostedTv } from './hosted-tv-relay';
 import { workerCategoryRelay } from './hosted-categories-relay';
-import { hostedServerDataDir, hostedServerPaths } from './hosted-server-paths';
+import { hostedServerDataDir } from './hosted-server-paths';
+import {
+    dropPreparedServer,
+    hostedServerProcess,
+    prepareServerProcess,
+} from './hosted-server-process';
 import { hostedServerStatus } from './hosted-server-status';
 import { hostedTmdbKey, registerHostedTmdbKey } from './hosted-tmdb-key';
 import { hostedPcFilm, registerHostedPcFilm } from './hosted-pc-film';
@@ -246,24 +250,9 @@ async function start(lanAddress: string): Promise<void> {
     const lanHost = hostedLanAddressFor(lanAddress, privateAddresses());
     let failure: HostedServerStatus['error'] = 'startup';
     try {
-        const { entry, assets } = hostedServerPaths();
         // 3R-TEL-CODE6: 6 digits, the same at every start.
         const code = readHostedAccessCode(hostedServerDataDir());
-        const process = utilityProcess.fork(entry, [], {
-            env: {
-                ...globalThis.process.env,
-                IPTVNATOR_STORAGE: 'server',
-                IPTVNATOR_DATA_DIR: hostedServerDataDir(),
-                // The E2E data root would take precedence over the hosted directory.
-                IPTVNATOR_E2E_DATA_DIR: '',
-                IPTVNATOR_ACCESS_TOKEN: code,
-                IPTVNATOR_HOSTED_ASSETS: assets,
-                IPTVNATOR_HOSTED_LAN: lanHost,
-                PORT: String(PORT),
-            },
-            stdio: 'ignore',
-            serviceName: 'IPTVnator Hosted Server',
-        });
+        const process = hostedServerProcess(code, lanHost);
         child = process;
         // C329 a: the phone's sound relay; closed when the server exits.
         // Idea 137: with what is downloaded here, asked the same way, and
@@ -407,6 +396,7 @@ export function restoreHostedServer(): Promise<HostedServerStatus> {
 }
 
 export function stopHostedServerOnQuit(): void {
+    dropPreparedServer();
     child?.kill();
 }
 
@@ -424,6 +414,15 @@ export function registerHostedServerEvents(
     ipcMain.handle(HOSTED_SERVER_CONTROL, (event, command: unknown) => {
         checkSender(event);
         if (command === 'status') return status();
+        // 5-REGLAGES-DEMARRER-SERVEUR-314MS-F8: « Démarrer » is about to be
+        // clicked.
+        if (command === 'prepare') {
+            if (!child && status().state !== 'unavailable')
+                prepareServerProcess(
+                    readHostedAccessCode(hostedServerDataDir())
+                );
+            return status();
+        }
         // « C’est fait »: not a transition, the server keeps running.
         if (command === 'forget-previous-address') {
             store.set(HOSTED_SERVER_PREVIOUS_LAN_ADDRESS, '');

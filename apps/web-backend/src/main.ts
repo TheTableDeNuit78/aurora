@@ -33,7 +33,25 @@ const parentPort = (process as NodeJS.Process & { parentPort?: HostPort })
     .parentPort;
 const hostedAssets = parentPort && process.env.IPTVNATOR_HOSTED_ASSETS;
 
+/**
+ * Where to listen besides this PC, once the PC says it: this server was
+ * prepared before the click on « Démarrer » (`hosted-server-process.ts`).
+ * Nothing else may be sent before `ready`: it would be lost here.
+ */
+function toldToListen(): Promise<string> {
+    return new Promise((resolve) =>
+        parentPort!.on('message', ({ data }) => {
+            if (data && typeof data === 'object' && 'listen' in data)
+                resolve(String(data.listen));
+        })
+    );
+}
+
 async function start(): Promise<void> {
+    const told =
+        hostedAssets && process.env.IPTVNATOR_HOSTED_PREPARE
+            ? toldToListen()
+            : undefined;
     const attemptTimeout = applyDefaultAutoSelectFamilyAttemptTimeout();
     if (attemptTimeout !== null) {
         console.log(
@@ -118,8 +136,9 @@ async function start(): Promise<void> {
                     }),
                 ]
             );
+            // Prepared, all is ready by now, and nothing listens yet.
+            const lan = told ? await told : process.env.IPTVNATOR_HOSTED_LAN;
             listeners.push(await listenHosted(hostedApp, '127.0.0.1', port));
-            const lan = process.env.IPTVNATOR_HOSTED_LAN;
             if (lan) listeners.push(await listenHosted(hostedApp, lan, port));
             // Every message, not only the first: the relay's answers come
             // on the same channel as `stop`.
