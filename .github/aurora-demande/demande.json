@@ -1,118 +1,112 @@
 {
- "source": "5616bdd26d827ee2dfb731e8b505363dbe112050",
+ "source": "e4df6ebe57a5dae21bec988e826e2197f91315d3",
  "lots": [
   "commit",
-  "fullscreen-channel-panel-state.spec.ts",
-  "epg-guide-row.component.spec.ts",
-  "ecran.json"
+  "fausses.cjs"
  ],
- "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
+ "base": "5616bdd26d827ee2dfb731e8b505363dbe112050",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
- "fausses": [
-  {
-   "id": "avant-64e",
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la case du Guide sur chaque 64e de pixel, l'essai d'avant : 8 au lieu de 9",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-    "de": 853,
-    "a": 858
-   }
-  },
-  {
-   "id": "neuf-64e",
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la case du Guide sur chaque 64e de pixel (doit PASSER)"
-  },
-  {
-   "id": "case-serree",
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'app met les mots à 9,6 px du bord de leur case au lieu de 9",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-    "de": 802,
-    "a": 806
-   }
-  },
-  {
-   "id": "avant-retard",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'app entend le plein écran après la page, l'essai d'avant : le champ invisible",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-    "de": 260,
-    "a": 262
-   }
-  },
-  {
-   "id": "neuf-retard",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'app entend le plein écran après la page (doit PASSER)"
-  },
-  {
-   "id": "touche-muette",
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "l'app n'écoute plus la touche C en plein écran",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-    "de": 264,
-    "a": 266
-   }
-  }
- ],
+ "verts": [],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
-   "libs/ui/playback/src/lib/fullscreen-channel-panel/fullscreen-channel-panel-state.spec.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.card-menu.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.near-rows.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.starting.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.visible-items.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.windowing.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-auto-open-queue.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.phone.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-reclick.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "ouvrir-chaine-1",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts"
+    ],
+    "tombe": "hands the grid the programme the queue found for a tile on screen",
+    "dit": "l'ancien code : Direct n'écoute pas la tuile qu'on va ouvrir"
+   },
+   {
+    "id": "ouvrir-chaine-2",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
+    ],
+    "tombe": "asks for the guide of the version that has one, under the tile’s own number",
+    "dit": "le guide de la version sœur oublié"
+   },
+   {
+    "id": "ouvrir-chaine-3",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts"
+    ],
+    "tombe": "asks for nothing with the guide turned off in the settings",
+    "dit": "le guide éteint, lu quand même"
+   },
+   {
+    "id": "ouvrir-chaine-4",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts"
+    ],
+    "tombe": "keeps IPTVnator's catch-up badge and its click and keys, and tells the page of the tile about to be opened",
+    "dit": "la grille ne dit rien"
+   },
+   {
+    "id": "ouvrir-chaine-5",
+    "specs": [
+     "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts"
+    ],
+    "tombe": "keeps IPTVnator's catch-up badge and its click and keys, and tells the page of the tile about to be opened",
+    "dit": "la grille dit toujours la première tuile"
+   },
+   {
+    "id": "ouvrir-chaine-6",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
+    "dit": "une chaîne dite dès que la souris la traverse"
+   },
+   {
+    "id": "ouvrir-chaine-7",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
+    "dit": "le bouton droit compte comme le gauche"
+   },
+   {
+    "id": "ouvrir-chaine-8",
+    "specs": [
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
+    ],
+    "tombe": "are all read ahead for the row the mouse rests on, or whose button goes down, and for no row it only crosses",
+    "dit": "la place prise sans le haut de la liste"
+   }
+  ],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts"
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.channel-tiles.spec.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list.component.ts",
+   "libs/portal/shared/ui/src/lib/components/grid-list/grid-tile-about-to-open.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-stubs.spec-data.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/row-about-to-open.ts",
+   "libs/ui/components/src/index.ts",
+   "libs/ui/components/src/lib/sheet-prefetch/about-to-open.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-epg-guide-cut.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 531,
-   "fois": 20,
-   "workers": 2,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-twins.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 66,
-   "fois": 20,
-   "workers": 2,
-   "machine": 2
-  }
- ]
+ }
 }

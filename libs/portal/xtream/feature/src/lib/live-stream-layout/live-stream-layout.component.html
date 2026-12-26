@@ -391,6 +391,7 @@
                         [startingIds]="liveStartingIds()"
                         [tilePrograms]="liveTileEpg.programs()"
                         [tilesPassing]="liveTileEpg.onPassing"
+                        [tileAboutToOpen]="liveTileEpg.onAboutToOpen"
                         [seenQuality]="seenQualityText"
                         (visibleItemsChange)="liveTileEpg.onVisible($event)"
                         (itemClicked)="onLiveRootItemClick($event)"

@@ -1,0 +1,13 @@
+diff --git a/libs/portal/shared/ui/src/lib/components/grid-list/grid-tile-about-to-open.ts b/libs/portal/shared/ui/src/lib/components/grid-list/grid-tile-about-to-open.ts
+index f5fabbef4..308eada78 100644
+--- a/libs/portal/shared/ui/src/lib/components/grid-list/grid-tile-about-to-open.ts
++++ b/libs/portal/shared/ui/src/lib/components/grid-list/grid-tile-about-to-open.ts
+@@ -18,7 +18,7 @@ export function onTileAboutToOpen<T>(
+         if (!told) return;
+         onCleanup(
+             listenAboutToOpen(host, 'mat-card', (place) => {
+-                const cell = untracked(view.rendered)[place];
++                const cell = untracked(view.rendered)[place * 0];
+                 if (cell) told(view.itemOf(cell));
+             })
+         );

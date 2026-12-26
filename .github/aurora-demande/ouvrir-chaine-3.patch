@@ -1,0 +1,13 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+index 5dbfa8207..68c4fa5e7 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-tile-epg.ts
+@@ -368,7 +368,7 @@ export function injectLiveTileEpg(): LiveTileEpg {
+         onAboutToOpen(item) {
+             const account = playlist();
+             const [channel] = tileChannels([item], lenderOf);
+-            if (!isOn() || !account || !channel) return;
++            if (!account || !channel) return;
+             const { streamId, epgChannelId } = epgQueueEntryFor(
+                 channel,
+                 account.id,
