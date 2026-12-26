@@ -1,150 +1,27 @@
 {
- "source": "5562de2b6aa997489cea55420bd9ce198d1e1647",
+ "source": "bf5574bd86fc66d486410337f66ff6ebcc4223c4",
  "lots": [
   "commit",
-  "grid-list-poster-fade.spec.ts",
-  "neuf.json"
+  "warm-player-chunk.spec.ts",
+  "vert-stalker.json"
  ],
- "base": "a537c73590db8091261cc11c71ce9a2c9cc6133b",
+ "base": "42bf82368aa022a1ec7ce80a5c7ace489fff95e7",
  "copie": null,
  "verts": [
   {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
+   "e2e": "apps/web-e2e/src/stalker.e2e.ts",
+   "sorte": "web",
    "telephone": false
   }
  ],
- "fausses": [
-  {
-   "id": "sans-still",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "ce qui s’éteint en route bouge encore (5-MOLETTE-SANS-MOUVEMENT-DE-SURVOL-F8)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 611,
-    "a": 612
-   }
-  },
-  {
-   "id": "survol-en-route",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "une carte s’allume en route (5-MOLETTE-AUCUN-SURVOL-EN-ROUTE-F8)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 611,
-    "a": 617
-   }
-  },
-  {
-   "id": "clic-perdu",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "un clic donné en route ne trouve plus sa carte (« pointer-events: none »)",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 612,
-    "a": 616
-   }
-  },
-  {
-   "id": "repos",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la liste se repose entre deux crans (doit PASSER)"
-  },
-  {
-   "id": "clic-tard",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "le clic arrive la liste au repos (doit PASSER)"
-  },
-  {
-   "id": "repos-compte",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la liste se repose entre deux crans, le geste compté quand même",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 611,
-    "a": 612
-   }
-  },
-  {
-   "id": "clic-une-fois",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "le clic arrive la liste au repos, donné une seule fois",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 612,
-    "a": 616
-   }
-  },
-  {
-   "id": "avant-repos",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "la liste se repose entre deux crans, l'essai d'avant : un faux rouge du même genre que celui de l'entier",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-    "de": 611,
-    "a": 612
-   }
-  },
-  {
-   "id": "avant-clic",
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "nom": "le clic arrive la liste au repos, l'essai d'avant : bloqué"
-  }
- ],
+ "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/shared/ui/src/lib/components/grid-list/grid-list-poster-fade.spec.ts"
+   "libs/workspace/shell/feature/src/lib/workspace-shell/warm-player-chunk.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/card-hover.helpers.ts"
+   "apps/web-e2e/src/stalker.e2e.ts"
   ]
- },
- "tours": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 375,
-   "fois": 20,
-   "workers": 2,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 375,
-   "fois": 20,
-   "workers": 2,
-   "machine": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-films-showcase.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "ligne": 375,
-   "fois": 20,
-   "workers": 2,
-   "machine": 3
-  }
- ]
+ }
 }

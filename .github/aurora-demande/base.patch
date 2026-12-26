@@ -1,228 +1,82 @@
-diff --git a/apps/electron-backend-e2e/src/card-hover.helpers.ts b/apps/electron-backend-e2e/src/card-hover.helpers.ts
-index 89d0ea0da..acc293861 100644
---- a/apps/electron-backend-e2e/src/card-hover.helpers.ts
-+++ b/apps/electron-backend-e2e/src/card-hover.helpers.ts
+diff --git a/apps/web-e2e/src/stalker.e2e.ts b/apps/web-e2e/src/stalker.e2e.ts
+index 713332710..c441f0e0e 100644
+--- a/apps/web-e2e/src/stalker.e2e.ts
++++ b/apps/web-e2e/src/stalker.e2e.ts
 @@ -1,4 +1,4 @@
--import { expect, type Locator } from '@playwright/test';
-+import type { Locator } from '@playwright/test';
- import sharp from 'sharp';
- 
- /** The brightest point of a box as it is drawn, 0 to 255: a light text's ink. */
-@@ -96,40 +96,11 @@ export function hoveredCard(
-     }, parts);
- }
+-import { type APIRequestContext, type Page } from '@playwright/test';
++import { type APIRequestContext } from '@playwright/test';
+ import { configureMockProviderBackend } from './provider-target-route';
+ import {
+     closeSeriesMenu,
+@@ -238,14 +238,6 @@ test('@stalker an added portal — its VOD categories, their contents, then its
+     });
+ });
  
 -/**
-- * Until a list wears the mark of a list on its way no longer, and what the
-- * mouse then lit on its cards has come to its end.
+- * The count of the Direct's open category. Within its own page: the app also
+- * draws Films' page once at rest, in a box nobody sees (`grid-rehearsal.ts`),
+- * and that page has a count of its own.
 - */
--async function atRest(list: Locator): Promise<void> {
--    await expect
--        .poll(
--            () =>
--                list.evaluate(
--                    (element) =>
--                        element.classList.contains('is-scrolling') ||
--                        element
--                            .getAnimations({ subtree: true })
--                            .some((motion) => motion instanceof CSSTransition)
--                ),
--            {
--                message: 'the list on its way, or its cards in motion',
--                intervals: [20],
--                timeout: 10_000,
--            }
--        )
--        .toBe(false);
--}
+-const channelCount = (page: Page) =>
+-    page.locator('app-stalker-live-stream-layout .category-subtitle');
 -
- /**
-  * The wheel over a list, the mouse where it was: what it set in motion on the
-  * cards (`parts`) that passed under it, how seen the `veil` of the one under
-  * it was, how far the list went; then, the list at rest, that veil again, and
-  * what the mouse moves on `next`, the next card it is put on.
-- *
-- * On a slow machine the list may rest between two notches: the card under the
-- * mouse then lights up, as it must, and part of that may be told once the next
-- * notch has set the list off again. Or it sets off only later. Such a go tells
-- * nothing, another is made.
-  */
- export async function motionsUnderTheWheel(
-     list: Locator,
-@@ -146,8 +117,6 @@ export async function motionsUnderTheWheel(
-             now: new Set<string>(),
-             /** Kept as the list comes to rest: the card then lights up. */
-             onTheWay: null as string[] | null,
--            /** How many times the list set off: once, unless it rested. */
--            starts: 0,
-         };
-         element.addEventListener('transitionrun', (event) => {
-             const part = event.target as Element;
-@@ -156,13 +125,10 @@ export async function motionsUnderTheWheel(
-                 seen.now.add(`${part.classList[0]} ${propertyName}`);
-             }
-         });
--        const marked = () => element.classList.contains('is-scrolling');
--        let moving = marked();
-         new MutationObserver(() => {
--            if (marked() === moving) return;
--            moving = !moving;
--            if (moving) seen.starts++;
--            else seen.onTheWay = Array.from(seen.now);
-+            if (!element.classList.contains('is-scrolling')) {
-+                seen.onTheWay = [...(seen.onTheWay ?? []), ...seen.now];
+ test('@stalker ITV full channel list loads via get_all_channels, search covers it, and a censored category pages from the portal', async ({
+     page,
+ }) => {
+@@ -340,9 +332,12 @@ test('@stalker ITV full channel list loads via get_all_channels, search covers i
+         // Regression for "search only finds the first 14 loaded items": once the
+         // full list is cached, the whole category (40 channels) is available
+         // without scrolling through 14-item pages.
+-        await expect(channelCount(page)).toHaveText('40 items', {
+-            timeout: 20_000,
+-        });
++        await expect(page.locator('.category-subtitle')).toHaveText(
++            '40 items',
++            {
++                timeout: 20_000,
 +            }
-             seen.now.clear();
-         }).observe(element, { attributeFilter: ['class'] });
-         return seen;
-@@ -177,36 +143,23 @@ export async function motionsUnderTheWheel(
-             };
-         }, veil);
-     const looks = [await look()];
--    let onTheWay: string[];
--    for (let go = 1; ; go++) {
--        for (const notch of notches) {
--            await page.mouse.wheel(0, notch);
--            await page.waitForTimeout(40);
--            looks.push(await look());
--        }
--        await atRest(list);
--        const told = await motions.evaluate((seen) => ({
--            starts: seen.starts,
--            onTheWay: seen.onTheWay,
--        }));
--        if (told.starts === 1 && told.onTheWay) {
--            onTheWay = told.onTheWay;
--            break;
--        }
--        if (go === 10) {
--            throw new Error(
--                `the list never went in one go, ten times (it set off ${told.starts} times the last one)`
--            );
--        }
--        await motions.evaluate((seen) => {
--            seen.onTheWay = null;
--            seen.starts = 0;
++        );
+         await expect.poll(() => allChannelsRequests.length).toBeGreaterThan(0);
+         const firstCategoryNames = await channels
+             .locator('.channel-name')
+@@ -353,9 +348,12 @@ test('@stalker ITV full channel list loads via get_all_channels, search covers i
+         // skeleton. (The reset-on-category-change effect used to clobber the
+         // synchronously served list.)
+         await categories.nth(2).click();
+-        await expect(channelCount(page)).toHaveText('40 items', {
+-            timeout: 20_000,
 -        });
--        looks.splice(0, looks.length, await look());
-+    for (const notch of notches) {
-+        await page.mouse.wheel(0, notch);
-+        await page.waitForTimeout(40);
-+        looks.push(await look());
-     }
-+    await list.evaluate(async (element) => {
-+        while (element.classList.contains('is-scrolling')) {
-+            await new Promise((later) => setTimeout(later, 20));
-+        }
-+    });
-+    const onTheWay = await motions.evaluate(
-+        (seen) => seen.onTheWay ?? Array.from(seen.now)
-+    );
-+    await page.waitForTimeout(300);
-     const { veil: veilAtRest } = await look();
-     await next().hover();
--    await atRest(list);
-+    await page.waitForTimeout(300);
-     const places = looks.map(({ top }) => top);
-     return {
-         went: Math.max(...places) - Math.min(...places),
-@@ -226,77 +179,37 @@ export async function motionsUnderTheWheel(
- /**
-  * A click given while the list is still on its way, kept from the app: did it
-  * reach a card? The list then goes back to its place.
-- *
-- * On a slow machine the click may come once the list is at rest again, or its
-- * two halves on two cards: it is given anew, the other way, ten times at most.
-  */
- export async function clickOnTheWay(list: Locator, notch: number) {
--    const { mouse } = list.page();
-+    const page = list.page();
-     const told = await list.evaluateHandle((element) => {
--        const marked = () => element.classList.contains('is-scrolling');
--        const state = { setOff: false, moving: false, card: false };
--        const kept = new AbortController();
-+        const click = { moving: false, card: false };
-         element.addEventListener(
-             'click',
-             (event) => {
-                 event.preventDefault();
-                 event.stopImmediatePropagation();
--                state.moving = marked();
--                state.card = !!(event.target as Element).closest('mat-card');
-+                click.moving = element.classList.contains('is-scrolling');
-+                click.card = !!(event.target as Element).closest('mat-card');
-             },
--            { capture: true, signal: kept.signal }
-+            { capture: true, once: true }
-         );
--        // Watched from before the wheel: the mark may be gone again when a
--        // question asked after the wheel reaches the page.
--        const watch = new MutationObserver(() => {
--            if (marked()) state.setOff = true;
++        await expect(page.locator('.category-subtitle')).toHaveText(
++            '40 items',
++            {
++                timeout: 20_000,
++            }
++        );
+         await expect(channels.first()).toBeVisible({ timeout: 10_000 });
+         // No further get_all_channels request — it's served from the session cache.
+         const requestsAfterFirstCategory = allChannelsRequests.length;
+@@ -365,9 +363,12 @@ test('@stalker ITV full channel list loads via get_all_channels, search covers i
+ 
+         // Back to the first category for the search assertions below.
+         await categories.nth(1).click();
+-        await expect(channelCount(page)).toHaveText('40 items', {
+-            timeout: 20_000,
 -        });
--        watch.observe(element, { attributeFilter: ['class'] });
--        const top = element.scrollTop;
--        return {
--            state,
--            forget() {
--                Object.assign(state, {
--                    setOff: false,
--                    moving: false,
--                    card: false,
--                });
--            },
--            /** The list has set off, or two seconds went by. */
--            async setOff() {
--                const from = performance.now();
--                while (!state.setOff && !marked()) {
--                    if (performance.now() - from > 2000) return;
--                    await new Promise((later) => setTimeout(later, 4));
--                }
--            },
--            end() {
--                watch.disconnect();
--                kept.abort();
--                element.scrollTop = top;
--            },
--        };
-+        return click;
++        await expect(page.locator('.category-subtitle')).toHaveText(
++            '40 items',
++            {
++                timeout: 20_000,
++            }
++        );
+ 
+         // Counts are identical across categories; wait for the actual category
+         // rows before choosing a search term, or it may come from the previous one.
+@@ -479,7 +480,7 @@ test('@stalker ITV falls back to page crawling on portals without get_all_channe
+ 
+     // The crawl collects all 6 × 40 channels; the selected category then
+     // shows its full 40 items without manual lazy-load scrolling.
+-    await expect(channelCount(page)).toHaveText('40 items', {
++    await expect(page.locator('.category-subtitle')).toHaveText('40 items', {
+         timeout: 30_000,
      });
--    let click = { moving: false, card: false };
--    const again = { atRest: 0, offCard: 0 };
--    for (let go = 0; go < 10 && !(click.moving && click.card); go++) {
--        await told.evaluate((page) => page.forget());
--        await mouse.wheel(0, go % 2 ? -notch : notch);
--        await told.evaluate((page) => page.setOff());
--        await mouse.down();
--        await mouse.up();
--        click = await told.evaluate(({ state: { moving, card } }) => ({
--            moving,
--            card,
--        }));
--        if (!click.moving) again.atRest++;
--        else if (!click.card) again.offCard++;
--    }
--    // A click lost now and then would show here only: a next one is enough.
--    console.log(
--        `[click on the way] ${again.atRest} came at rest, ${again.offCard} on the way but on no card`
--    );
--    await atRest(list);
--    await told.evaluate((page) => page.end());
--    return click;
-+    const place = await list.evaluate((element) => element.scrollTop);
-+    await page.mouse.wheel(0, notch);
-+    await list.evaluate(async (element) => {
-+        while (!element.classList.contains('is-scrolling')) {
-+            await new Promise((later) => requestAnimationFrame(later));
-+        }
-+    });
-+    await page.mouse.down();
-+    await page.mouse.up();
-+    await list.evaluate(async (element, top) => {
-+        while (element.classList.contains('is-scrolling')) {
-+            await new Promise((later) => setTimeout(later, 20));
-+        }
-+        element.scrollTop = top;
-+    }, place);
-+    return told.jsonValue();
- }
+     await expect.poll(() => allChannelsRequests.length).toBeGreaterThan(0);
