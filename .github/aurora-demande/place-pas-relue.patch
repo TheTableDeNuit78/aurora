@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+index 5ea93784f6..57a9a5900d 100644
+--- a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+@@ -217,7 +217,7 @@ export async function getPlaybackPosition(
+ 
+ /** What its downloads kept once the account is gone; none while it is there. */
+ async function placesWithoutAccount(db: AppDatabase, playlistId: string) {
+-    return (await playlistExists(db, playlistId))
++    return (await playlistExists(db, playlistId)) || playlistId
+         ? []
+         : readDownloadPlaces(db, playlistId);
+ }

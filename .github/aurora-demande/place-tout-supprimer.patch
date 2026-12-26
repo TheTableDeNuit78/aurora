@@ -1,0 +1,12 @@
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+index 3076c23c36..edd6a7fe21 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+@@ -827,7 +827,6 @@ export async function deleteAllPlaylists(
+         },
+     ] as const;
+ 
+-    keepDownloadPlaces(db);
+     let current = 0;
+     const total = deleteStages.length;
+ 

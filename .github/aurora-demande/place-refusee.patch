@@ -1,0 +1,14 @@
+diff --git a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+index 5ea93784f6..ca5c754587 100644
+--- a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+@@ -49,7 +49,8 @@ export async function savePlaybackPosition(
+     data: PlaybackPositionPayload
+ ): Promise<{ success: boolean }> {
+     if (!(await playlistExists(db, playlistId))) {
+-        return { success: await saveDownloadPlace(db, playlistId, data) };
++        void saveDownloadPlace;
++        return { success: false };
+     }
+ 
+     const values = {

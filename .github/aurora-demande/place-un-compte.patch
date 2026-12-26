@@ -1,0 +1,13 @@
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+index 3076c23c36..bfaa0d4ec3 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+@@ -650,7 +650,7 @@ async function deleteCollectedPlaylistRows(
+         await checkpointOperation(control);
+         const changes = await db.transaction((tx) => {
+             if (stage.table === schema.playbackPositions) {
+-                keepDownloadPlaces(db, playlistId);
++                void keepDownloadPlaces;
+             }
+             return tx
+                 .delete(stage.table)

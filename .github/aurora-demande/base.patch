@@ -1,28 +1,213 @@
-diff --git a/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json b/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json
-index 1ec1cfdd2..a605ecb6f 100644
---- a/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json
-+++ b/tools/aurora-speed/fiches-rouvertes-ceilings-f2.json
-@@ -1,5 +1,5 @@
- {
--    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. « serie-neuve » : une série jamais ouverte, dont le fournisseur dit le numéro TMDB ; TMDB répond en 2 s, la souris reste 3 s. « serie-lente » : une série survolée 0,3 s puis cliquée à la souris, chez un fournisseur qui met 600 ms à la dire ; trois autres ont été survolées avant elle. « serie-premiere » : la même, la toute première après un lancement (la page relancée) ; l’app sait par le lancement d’avant que ce fournisseur est lent.",
-+    "_lire": "Les plafonds des fiches rouvertes après une lecture faite ici (measure-fiches-rouvertes.cjs ; la fenêtre 2 seule écrit ce fichier) : les ms où la fiche, déjà à l'écran, montre une autre place que la bonne. Le film et les épisodes sont ceux de ce PC. Jugés par run-speed-locks.sh, partie « fiches-rouvertes », sur 3 passages sans animations, le même dossier donné deux fois : aucun coutMax ici. Aucun glob ceilings-*.json ne le prend. En tête, une fiche jamais ouverte chez un fournisseur qui se tait 1,6 s (« contenu », du clic à la fiche entière) : l’app redemande au lieu d’attendre. Un film rouvert de la grille n'a pas de plafond : l'ancien code y montrait déjà la bonne place. Un plafond ne se relève que sur une raison écrite dans « raison », avec son heure. « serie-neuve » : une série jamais ouverte, dont le fournisseur dit le numéro TMDB ; TMDB répond en 2 s, la souris reste 3 s. « serie-lente » : une série survolée 0,3 s puis cliquée à la souris, chez un fournisseur qui met 600 ms à la dire ; trois autres ont été survolées avant elle.",
-     "temoin": {
-         "nom": "Réglages, ouvrir la page générale depuis le sommaire, sans animations, que ces fiches ne touchent pas",
-         "ecran": "reglages-page",
-@@ -290,16 +290,6 @@
-             "reduitMax": 50,
-             "commit": "5-SERIE-SURVOLEE-FICHE-ENTIERE-TARD-F3 (23691f15fe)",
-             "mesure_du": "sans animations, 25 déc. 2026, 11:06 : l'exe 2b80dc327 172, un passage, l'exe 2ad8a667a 30 (28–44), trois passages"
--        },
--        {
--            "nom": "Fiche de la première série survolée après un lancement, le fournisseur lent : ouverte sans attendre 150 ms pour rien",
--            "ligne": 1,
--            "ecran": "serie-premiere",
--            "tour": 1,
--            "mesure": "contenu",
--            "reduitMax": 52,
--            "commit": "5-SERIE-SURVOLEE-TROIS-PREMIERES-ATTENDENT-F3 (d4b84a1871)",
--            "mesure_du": "sans animations, 26 déc. 2026, 02:57 : l'exe 2b80dc327 193, un passage, l'exe 73f97395e 32 (28–34), trois passages"
-         }
-     ]
+diff --git a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+index 5ea93784f..06d6a5389 100644
+--- a/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playback-position.operations.ts
+@@ -1,10 +1,6 @@
+ import { and, desc, eq, sql } from 'drizzle-orm';
+ import * as schema from '@iptvnator/shared/database/schema';
+ import type { AppDatabase } from '../database.types';
+-import {
+-    readDownloadPlaces,
+-    saveDownloadPlace,
+-} from './download-place.operations';
+ 
+ type PlaylistType = 'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
+ 
+@@ -28,15 +24,14 @@ type PlaybackPositionPayload = {
+  * « Imported Playlist » row for it, which brought the deleted account back
+  * and let its catalog import again under it (3B-SUPPR-COMPTE-BLOQUE; the
+  * rows already made: `placeholder-playlists.ts`). The position is dropped
+- * and the caller told: nothing is written — but a downloaded title's, kept
+- * under its download (`download-place.operations.ts`).
++ * and the caller told: nothing is written.
+  */
+ async function playlistExists(
+     db: AppDatabase,
+     playlistId: string
+ ): Promise<boolean> {
+     const existing = await db
+-        .select({ id: schema.playlists.id })
++        .select()
+         .from(schema.playlists)
+         .where(eq(schema.playlists.id, playlistId))
+         .limit(1);
+@@ -49,7 +44,7 @@ export async function savePlaybackPosition(
+     data: PlaybackPositionPayload
+ ): Promise<{ success: boolean }> {
+     if (!(await playlistExists(db, playlistId))) {
+-        return { success: await saveDownloadPlace(db, playlistId, data) };
++        return { success: false };
+     }
+ 
+     const values = {
+@@ -203,23 +198,8 @@ export async function getPlaybackPosition(
+             )
+         )
+         .limit(1);
+-    if (result[0]) return result[0];
+-
+-    const places = await placesWithoutAccount(db, playlistId);
+-    return (
+-        places.find(
+-            (place) =>
+-                place.contentXtreamId === contentXtreamId &&
+-                place.contentType === contentType
+-        ) ?? null
+-    );
+-}
+ 
+-/** What its downloads kept once the account is gone; none while it is there. */
+-async function placesWithoutAccount(db: AppDatabase, playlistId: string) {
+-    return (await playlistExists(db, playlistId))
+-        ? []
+-        : readDownloadPlaces(db, playlistId);
++    return result[0] || null;
  }
+ 
+ export async function getSeriesPlaybackPositions(
+@@ -256,11 +236,10 @@ export async function getAllPlaybackPositions(
+     db: AppDatabase,
+     playlistId: string
+ ) {
+-    const rows = await db
++    return db
+         .select()
+         .from(schema.playbackPositions)
+         .where(eq(schema.playbackPositions.playlistId, playlistId));
+-    return rows.length > 0 ? rows : placesWithoutAccount(db, playlistId);
+ }
+ 
+ /** Backup replacement must never commit deletion without all restored rows. */
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
+index c85a8e749..8ef33ffe9 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts
+@@ -116,17 +116,7 @@ interface PlaylistDeleteRun {
+ type PlaylistDeleteScenarios = Record<
+     'midContent' | 'afterCatalog' | 'afterAccountRow' | 'complete',
+     PlaylistDeleteRun
+-> & {
+-    readonly downloaded: {
+-        /** Of a downloaded film, then of one that is not. */
+-        readonly left: readonly (number | null)[];
+-        readonly watched: readonly boolean[];
+-        readonly places: readonly unknown[];
+-        readonly accounts: readonly string[];
+-        /** Once every account is gone. */
+-        readonly kept: number;
+-    };
+-};
++>;
+ 
+ /**
+  * Runs `deletePlaylist` against Electron's native SQLite with every table
+@@ -134,8 +124,7 @@ type PlaylistDeleteScenarios = Record<
+  * content cascade is what C184 is about), the way the database worker runs
+  * it, with two content rows per transaction so each category is one group.
+  * Four fresh databases: a stop mid-content, a stop after the catalogue, a
+- * stop once the account row is gone, and a complete delete; a fifth has
+- * downloads, watched once their account is gone. A stopped
++ * stop once the account row is gone, and a complete delete. A stopped
+  * account then goes through what Préparer does since R5: the missing rows
+  * written back, the favorites relinked when the type completes, the kept
+  * history replayed. One JSON document.
+@@ -153,8 +142,7 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+         const { drizzle } = await import('drizzle-orm/better-sqlite3');
+         const schema = await import('@iptvnator/shared/database/schema');
+         const { __databaseConnectionTestHooks: hooks } = await import(${connectionUrl});
+-        const { deleteAllPlaylists, deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+-        const { getAllPlaybackPositions, getPlaybackPosition, savePlaybackPosition } = await import(${moduleUrl('playback-position.operations.ts')});
++        const { deletePlaylist } = await import(${moduleUrl('playlist.operations.ts')});
+         const { readHistoryRecovery, replayRecoveredHistory } = await import(${moduleUrl('xtream-history-recovery.ts')});
+         const { reconcileCompletedFavoriteCatalog } = await import(${moduleUrl('favorite-catalog.ts')});
+         // [category, watched film, favorite film]: three categories for the
+@@ -256,25 +244,6 @@ function runPlaylistDeleteScenarios(): PlaylistDeleteScenarios {
+             };
+             base.sqlite.close();
+         }
+-        const { sqlite, db, count } = open();
+-        const download = sqlite.prepare("INSERT INTO downloads (playlist_id, xtream_id, content_type, series_xtream_id, season_number, episode_number, title, url, status) VALUES (?, ?, ?, ?, ?, ?, 'Title', 'http://panel.example/file', 'completed')");
+-        for (const [account, film] of [['p', 101], ['p', 201], ['other', 901]]) download.run(account, film, 'vod', null, null, null);
+-        // An episode of the same number as a film: each has its own place.
+-        download.run('p', 101, 'episode', 7, 1, 3);
+-        sqlite.exec("INSERT INTO playback_positions (playlist_id, content_xtream_id, content_type, series_xtream_id, season_number, episode_number, position_seconds) VALUES ('p', 101, 'episode', 7, 1, 3, 300)");
+-        const watch = async (contentXtreamId) => (await savePlaybackPosition(db, 'p', { contentXtreamId, contentType: 'vod', positionSeconds: 1500, durationSeconds: 7200 })).success;
+-        const placeOf = async (film) => (await getPlaybackPosition(db, 'p', film, 'vod'))?.positionSeconds ?? null;
+-        await deletePlaylist(db, 'p');
+-        const left = [await placeOf(101), await placeOf(301)];
+-        const watched = [await watch(201), await watch(301)];
+-        const places = (await getAllPlaybackPositions(db, 'p'))
+-            .map((row) => [row.contentType, row.contentXtreamId, row.positionSeconds, row.durationSeconds, row.seriesXtreamId, row.seasonNumber, row.episodeNumber])
+-            .sort((a, b) => a[2] - b[2]);
+-        const accounts = sqlite.prepare('SELECT id FROM playlists').all().map((row) => row.id);
+-        await deleteAllPlaylists(db);
+-        const kept = count("SELECT count(*) AS n FROM app_state WHERE key LIKE 'download-place:%'");
+-        results.downloaded = { left, watched, places, accounts, kept };
+-        sqlite.close();
+         process.stdout.write(JSON.stringify(results));
+     `;
+     return JSON.parse(
+@@ -991,20 +960,4 @@ describe('deletePlaylist: the user rows go last (C184)', () => {
+         expect(run.replayed).toBeNull();
+         expect(run.other).toEqual(NEIGHBOUR);
+     });
+-
+-    // DEFAUT-PLACE-FILM-TELECHARGE-SANS-COMPTE-F3: the film stays on the disk
+-    // and played from its start each time once its account was removed.
+-    it('a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back', () => {
+-        expect(scenarios.downloaded).toEqual({
+-            left: [1200, null],
+-            watched: [true, false],
+-            places: [
+-                ['episode', 101, 300, null, 7, 1, 3],
+-                ['vod', 101, 1200, 7200, null, null, null],
+-                ['vod', 201, 1500, 7200, null, null, null],
+-            ],
+-            accounts: ['other'],
+-            kept: 4,
+-        });
+-    });
+ });
+diff --git a/apps/electron-backend/src/app/database/operations/playlist.operations.ts b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+index 3076c23c3..7230f7585 100644
+--- a/apps/electron-backend/src/app/database/operations/playlist.operations.ts
++++ b/apps/electron-backend/src/app/database/operations/playlist.operations.ts
+@@ -32,7 +32,6 @@ import {
+     moveDownloadAddresses,
+     readDownloadAccount,
+ } from './download-account-address';
+-import { keepDownloadPlaces } from './download-place.operations';
+ import {
+     noteHeardFrenchWrite,
+     noteLanguageExceptionsWrite,
+@@ -648,15 +647,13 @@ async function deleteCollectedPlaylistRows(
+             continue;
+         }
+         await checkpointOperation(control);
+-        const changes = await db.transaction((tx) => {
+-            if (stage.table === schema.playbackPositions) {
+-                keepDownloadPlaces(db, playlistId);
+-            }
+-            return tx
+-                .delete(stage.table)
+-                .where(eq(stage.table.playlistId, playlistId))
+-                .run().changes;
+-        });
++        const changes = await db.transaction(
++            (tx) =>
++                tx
++                    .delete(stage.table)
++                    .where(eq(stage.table.playlistId, playlistId))
++                    .run().changes
++        );
+         // The content cascade has already taken the history of the titles
+         // deleted above, and rows added since the count go too: a finished
+         // stage reports its whole share, never past 100 % nor stuck below.
+@@ -827,7 +824,6 @@ export async function deleteAllPlaylists(
+         },
+     ] as const;
+ 
+-    keepDownloadPlaces(db);
+     let current = 0;
+     const total = deleteStages.length;
+ 

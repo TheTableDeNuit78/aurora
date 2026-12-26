@@ -1,22 +1,61 @@
 {
- "source": "bb7a003d771a6df781a471c2840555b48cf6fab4",
+ "source": "487610b2537526caaa647a0eb66c1ab7e3d4711b",
  "lots": [
   "commit",
-  "xtream-kept-sheets.spec.ts",
-  "check-speed-locks.test.mjs"
+  "place.json"
  ],
- "base": "8574e25c275348bdf79aba1ca85f148677b3ae75",
+ "base": "73f97395e9c6ba9cbee86b9d1e244bdef34108ed",
  "copie": null,
  "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/portal/xtream/data-access/src/lib/stores/xtream-kept-sheets.spec.ts",
-   "tools/aurora-speed/check-speed-locks.test.mjs"
+   "apps/electron-backend/src/app/database/operations/playback-position-replacement.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist-delete-performance.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-category-visibility.sqlite.spec.ts",
+   "apps/electron-backend/src/app/database/operations/xtream-history-recovery.sqlite.spec.ts"
   ],
-  "fausses": [],
+  "fausses": [
+   {
+    "id": "place-un-compte",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+    ],
+    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "dit": ""
+   },
+   {
+    "id": "place-tout-supprimer",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+    ],
+    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "dit": ""
+   },
+   {
+    "id": "place-refusee",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+    ],
+    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "dit": ""
+   },
+   {
+    "id": "place-pas-relue",
+    "specs": [
+     "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts"
+    ],
+    "tombe": "a downloaded title keeps its place without its account, and goes on from it; nothing else is kept, no account comes back",
+    "dit": ""
+   }
+  ],
   "formes": [
-   "tools/aurora-speed/fiches-rouvertes-ceilings-f2.json"
+   "apps/electron-backend/src/app/database/operations/download-place.operations.ts",
+   "apps/electron-backend/src/app/database/operations/playback-position.operations.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.spec.ts",
+   "apps/electron-backend/src/app/database/operations/playlist.operations.ts"
   ]
  }
 }
