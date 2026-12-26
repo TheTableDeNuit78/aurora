@@ -1,5 +1,19 @@
-import { ErrorDetails, ErrorTypes } from 'hls.js';
+import {
+    ErrorDetails,
+    ErrorTypes,
+    type FragmentLoaderContext,
+    type HlsConfig,
+} from 'hls.js';
 import { LONG_PAUSE_MS } from '../web-video-support/long-pause';
+import {
+    AAC,
+    DVB_EAC3,
+    EAC3,
+    H264,
+    LATM,
+    piece,
+    type TableStream,
+} from './html-video-list-sound.spec-fixtures';
 import {
     MockHls,
     TEST_CHANNEL,
@@ -720,6 +734,87 @@ describe('HtmlVideoPlayerComponent HLS recovery', () => {
             wait(1);
             expect(issues).toHaveLength(1);
             expect(hls.stopLoad).not.toHaveBeenCalled();
+        });
+    });
+
+    // DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7: hls.js leaves Dolby out.
+    describe('a channel whose first piece names its sound', () => {
+        const bridge = Object.getOwnPropertyDescriptor(window, 'electron');
+
+        afterEach(() => {
+            if (bridge) Object.defineProperty(window, 'electron', bridge);
+            else Reflect.deleteProperty(window, 'electron');
+        });
+
+        function plays(relay = true) {
+            Object.defineProperty(window, 'electron', {
+                configurable: true,
+                value: relay
+                    ? {
+                          setUserAgent: jest.fn().mockResolvedValue(true),
+                          openAudioRelay: jest.fn(),
+                          closeAudioRelay: jest.fn(),
+                      }
+                    : undefined,
+            });
+            const played = playLive();
+            const playTs = jest.fn();
+            played.fixture.componentRef.setInput('playTs', playTs);
+            return { ...played, playTs };
+        }
+
+        /** Its first bytes come to hls.js, by the loader it was given. */
+        function comes(hls: MockHls, sound: TableStream): void {
+            const { fLoader: Pieces } = hls.config as HlsConfig;
+            const load = jest.fn();
+            const inner = function () {
+                return { load };
+            };
+            if (!Pieces) throw new Error('Expected a loader of its pieces');
+            const context = { frag: { type: 'main' } } as FragmentLoaderContext;
+            const onProgress = jest.fn();
+            const callbacks = { onProgress } as never;
+            new Pieces({ loader: inner } as unknown as HlsConfig).load(
+                context,
+                {} as never,
+                callbacks
+            );
+            const { buffer } = piece(H264, sound);
+            load.mock.lastCall?.[2].onProgress({}, context, buffer, null);
+            expect(onProgress).toHaveBeenCalledTimes(1);
+        }
+
+        it.each([
+            ['a European E-AC-3', DVB_EAC3, true, true],
+            ['a European E-AC-3', DVB_EAC3, false, false],
+            // Black by its list: its TS shows its picture at least.
+            ['E-AC-3', EAC3, false, true],
+            // mpegts.js plays it: no relay needed.
+            ['LATM', LATM, false, true],
+            ['AAC', AAC, true, false],
+        ])(
+            '%s asks for its TS (a relay here: %#)',
+            (_, sound, relay, asked) => {
+                const { hls, playTs } = plays(relay);
+                comes(hls, sound);
+                expect(playTs).toHaveBeenCalledTimes(asked ? 1 : 0);
+            }
+        );
+
+        it('never of a channel he left, nor of a film', () => {
+            const { component, fixture, hls, playTs } = plays();
+            component.playChannel({
+                ...TEST_CHANNEL,
+                url: 'https://example.test/live/other.m3u8',
+            });
+            comes(hls, DVB_EAC3);
+            expect(playTs).not.toHaveBeenCalled();
+
+            fixture.componentRef.setInput('isLive', false);
+            fixture.detectChanges();
+            component.playChannel(TEST_CHANNEL);
+            const film = hlsInstances[hlsInstances.length - 1];
+            expect(film.config).not.toHaveProperty('fLoader');
         });
     });
 

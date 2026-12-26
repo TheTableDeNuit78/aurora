@@ -53,15 +53,54 @@ export async function configureLiveFormat(
     await page.waitForURL((url) => !url.href.includes('/workspace/settings'));
 }
 
+/** The sounds no list plays, as broadcasts carry them. */
+const UNHEARD = {
+    /** E-AC-3, named the European way. */
+    dolby: ['-c:a', 'eac3', '-mpegts_flags', 'system_b'],
+    /** AAC wrapped the British way: mpegts.js plays it, hls.js does not. */
+    latm: ['-c:a', 'aac', '-mpegts_flags', 'latm'],
+};
+type UnheardSound = keyof typeof UNHEARD;
+const soundOf = (channel: string): UnheardSound =>
+    channel === '10002' ? 'latm' : 'dolby';
+
+/** Six seconds of a channel of the Dolby portal. */
+const broadcast = (sound: UnheardSound, ...reading: string[]) =>
+    spawn(
+        ffmpegPath ?? 'ffmpeg',
+        [
+            ...['-loglevel', 'error', ...reading, '-i'],
+            join(
+                __dirname,
+                '../../xtream-mock-server/src/fixtures/live.mpegts'
+            ),
+            ...['-c:v', 'copy', ...UNHEARD[sound]],
+            ...['-f', 'mpegts', 'pipe:1'],
+        ],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+
 /**
- * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, its lists refused and each of
- * its channels a broadcast whose sound is E-AC-3, named the European way:
- * Chromium has no decoder for it, and mpegts.js does not tell it.
+ * DEFAUT-CHAINE-SON-AC3-F7: the mock's portal, each of its channels a
+ * broadcast whose sound Chromium has no decoder for, and that neither
+ * mpegts.js nor hls.js tells. The first one's list is refused; the others'
+ * plays (DEFAUT-CHAINE-SON-AC3-PAR-LA-LISTE-F7), the third one's sound LATM.
  */
 export async function startDolbyPortal() {
     const readable = { 'Access-Control-Allow-Origin': '*' };
-    let open = 0;
+    const sixSeconds = async (sound: UnheardSound) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of broadcast(sound).stdout) chunks.push(chunk);
+        return Buffer.concat(chunks);
+    };
+    const piece = {
+        dolby: await sixSeconds('dolby'),
+        latm: await sixSeconds('latm'),
+    };
+    /** How many of its channels are being read: the account has one place. */
+    let reading = 0;
     let most = 0;
+    let pieces = 0;
     const server = createServer(async (request, response) => {
         const asked = new URL(request.url ?? '/', liveFormatMock);
         if (!asked.pathname.startsWith('/live/')) {
@@ -75,30 +114,48 @@ export async function startDolbyPortal() {
                 .end(await answer?.text());
             return;
         }
-        if (!asked.pathname.endsWith('.ts')) {
-            response.writeHead(404, readable).end();
+        const [, channel, format] = /(\d+)\.(\w+)$/.exec(asked.pathname) ?? [];
+        if (format !== 'ts') {
+            if (channel === '10000') response.writeHead(404, readable).end();
+            else
+                response
+                    .writeHead(200, {
+                        ...readable,
+                        'content-type': 'application/vnd.apple.mpegurl',
+                    })
+                    .end(
+                        [
+                            '#EXTM3U',
+                            '#EXT-X-VERSION:3',
+                            '#EXT-X-TARGETDURATION:6',
+                            '#EXT-X-MEDIA-SEQUENCE:0',
+                            ...[0, 1, 2].flatMap((at) => [
+                                '#EXT-X-DISCONTINUITY',
+                                '#EXTINF:6,',
+                                `piece-${at}/${channel}.ts`,
+                            ]),
+                            '',
+                        ].join('\n')
+                    );
             return;
         }
-        most = Math.max(most, ++open);
-        const broadcast = spawn(
-            ffmpegPath ?? 'ffmpeg',
-            [
-                ...['-loglevel', 'error', '-re', '-stream_loop', '-1', '-i'],
-                join(
-                    __dirname,
-                    '../../xtream-mock-server/src/fixtures/live.mpegts'
-                ),
-                ...['-c:v', 'copy', '-c:a', 'eac3'],
-                ...['-mpegts_flags', 'system_b', '-f', 'mpegts', 'pipe:1'],
-            ],
-            { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
-        );
-        response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
-        broadcast.stdout.pipe(response);
+        reading += 1;
+        most = Math.max(most, reading);
         response.once('close', () => {
-            open -= 1;
-            broadcast.kill();
+            reading -= 1;
         });
+        response.writeHead(200, { ...readable, 'content-type': 'video/mp2t' });
+        if (asked.pathname.includes('/piece-')) {
+            pieces += 1;
+            response.end(piece[soundOf(channel)]);
+            return;
+        }
+        const live = broadcast(
+            soundOf(channel),
+            ...['-re', '-stream_loop', '-1']
+        );
+        live.stdout.pipe(response);
+        response.once('close', () => live.kill());
     });
     await new Promise<void>((resolve) =>
         server.listen(0, '127.0.0.1', resolve)
@@ -106,8 +163,10 @@ export async function startDolbyPortal() {
     const { port } = server.address() as AddressInfo;
     return {
         origin: `http://127.0.0.1:${port}`,
-        /** How many of its channels were read at the same time. */
+        /** How many of its channels were read at the same time, at most. */
         mostAtOnce: () => most,
+        /** The pieces of its channels' lists asked so far. */
+        pieces: () => pieces,
         close: () => {
             server.close();
             server.closeAllConnections();
