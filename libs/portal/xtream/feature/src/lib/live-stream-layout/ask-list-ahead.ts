@@ -1,10 +1,4 @@
-import {
-    DestroyRef,
-    ElementRef,
-    inject,
-    NgZone,
-    untracked,
-} from '@angular/core';
+import { DestroyRef, DOCUMENT, inject, NgZone, untracked } from '@angular/core';
 import {
     PlaybackSourceKind,
     resolvePlaybackUrlSourceKind,
@@ -40,13 +34,17 @@ export interface DirectNow {
  * 5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5: a past programme is left
  * the same way, for its own channel too: a click on it is « back to live », as
  * are the ribbon's and the player's own buttons (`data-return-to-live`).
+ *
+ * 5-CHAINE-VERSIONS-DES-L-APPUI-F5: a channel's other versions too, under the
+ * player, in its settings and in their menu, which opens outside the page: the
+ * whole document is heard. And, in the guide, the programme on air.
  */
 export function askListAhead(direct: DirectNow): void {
     const ahead = inject(HlsListAhead);
     const store = inject(XtreamStore);
     const urls = inject(XtreamUrlService);
     const accountFull = inject(AccountFullCheckService);
-    const page = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const page = inject(DOCUMENT);
 
     const urlOf = (id: number): string | null => {
         const playlist = store.currentPlaylist();

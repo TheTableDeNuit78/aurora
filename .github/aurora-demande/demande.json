@@ -1,10 +1,10 @@
 {
- "source": "5acc28ade314083c66de0ef45b8974d4ed4fe205",
+ "source": "8191dbb461b587e7a8c025a8db36ac8a1664e6ae",
  "lots": [
   "commit",
   "fausses.cjs"
  ],
- "base": "816532d910dea546ab086b6cbb4887114c654375",
+ "base": "5acc28ade314083c66de0ef45b8974d4ed4fe205",
  "copie": null,
  "verts": [],
  "fausses": [],
@@ -12,15 +12,29 @@
   "verts": [
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.sidebar-levels.spec.ts",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.captions.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.dash.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.hls-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.mpegts-recovery.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-scrollbar.spec.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-count.pipe.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-dialog.controller.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-kept.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-keyboard.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-layout.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-now-playing.start-over.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-preferences.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-scroll.util.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-search.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-sheet.service.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-toolbar.component.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-view-state.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-viewport.controller.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide.component.spec.ts",
    "libs/ui/playback/src/lib/player-controls/player-controls.component.channel-recall.spec.ts",
    "libs/ui/playback/src/lib/player-controls/player-controls.component.contract.spec.ts",
    "libs/ui/playback/src/lib/player-controls/player-controls.component.dock.spec.ts",
@@ -40,96 +54,86 @@
    "libs/ui/playback/src/lib/player-controls/player-controls.component.surface.spec.ts",
    "libs/ui/playback/src/lib/player-controls/player-controls.component.timeline.spec.ts",
    "libs/ui/playback/src/lib/player-controls/player-controls.component.title-memory.spec.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts"
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.waiting-round.spec.ts"
   ],
   "fausses": [
    {
-    "id": "f5-emission-passee-1",
+    "id": "f5-versions-appui-1",
     "specs": [
      "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
     ],
     "tombe": null,
-    "dit": "une émission passée joue : rien n’est demandé (l’app d’avant)"
+    "dit": "l’écoute s’arrête à la page de Direct : le menu des versions n’est pas entendu (l’app d’avant)"
    },
    {
-    "id": "f5-emission-passee-2",
+    "id": "f5-versions-appui-2",
     "specs": [
      "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
     ],
     "tombe": null,
-    "dit": "les boutons « revenir au direct » ne sont pas reconnus"
+    "dit": "Direct parti, le document est encore écouté"
    },
    {
-    "id": "f5-emission-passee-3",
+    "id": "f5-versions-appui-3",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts"
     ],
     "tombe": null,
-    "dit": "la chaîne de l’émission passée est refusée, comme en direct"
+    "dit": "une version sous le lecteur ne dit plus sa chaîne (l’app d’avant)"
    },
    {
-    "id": "f5-emission-passee-4",
+    "id": "f5-versions-appui-4",
     "specs": [
-     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
     "tombe": null,
-    "dit": "la chaîne qui joue en direct est redemandée"
+    "dit": "une version du menu ne dit plus sa chaîne (l’app d’avant)"
    },
    {
-    "id": "f5-emission-passee-5",
+    "id": "f5-versions-appui-5",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+     "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts"
     ],
     "tombe": null,
-    "dit": "le lecteur ne prend la liste que pendant que hls.js joue (l’app d’avant)"
+    "dit": "une copie du même nom dit sa chaîne, pas celle que le clic lance"
    },
    {
-    "id": "f5-emission-passee-6",
+    "id": "f5-versions-appui-6",
     "specs": [
-     "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts"
+     "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts"
     ],
     "tombe": null,
-    "dit": "le lecteur parti, une liste est encore demandée pour lui"
+    "dit": "« Version », dans le lecteur, ne dit plus sa chaîne (l’app d’avant)"
    },
    {
-    "id": "f5-emission-passee-7",
+    "id": "f5-versions-appui-7",
     "specs": [
-     "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "un lecteur parti emporte celui qui est arrivé avant son départ"
+    "dit": "l’émission en cours du Guide ne dit plus sa chaîne (l’app d’avant)"
    },
    {
-    "id": "f5-emission-passee-8",
+    "id": "f5-versions-appui-8",
     "specs": [
-     "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts"
+     "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts"
     ],
     "tombe": null,
-    "dit": "le bouton « revenir au direct » du lecteur ne se dit plus"
-   },
-   {
-    "id": "f5-emission-passee-9",
-    "specs": [
-     "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts"
-    ],
-    "tombe": null,
-    "dit": "le bouton « revenir au direct » de la frise ne se dit plus"
+    "dit": "une émission passée du Guide dit sa chaîne, alors qu’elle ouvre sa fiche"
    }
   ],
   "formes": [
    "libs/portal/xtream/feature/src/lib/live-stream-layout/ask-list-ahead.ts",
    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.account-full.spec.ts",
-   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.html",
-   "libs/ui/epg/src/lib/epg-timeline/epg-timeline.component.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-hls.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts",
-   "libs/ui/playback/src/lib/html-video-player/html-video-player.component.ts",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.html",
-   "libs/ui/playback/src/lib/player-controls/player-controls.component.start-over.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.spec.ts",
-   "libs/ui/playback/src/lib/web-video-support/hls-list-ahead.ts"
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.live-versions.spec.ts",
+   "libs/portal/xtream/feature/src/lib/live-stream-layout/live-version-menu.component.ts",
+   "libs/portal/xtream/feature/src/lib/portal-channels-list/portal-channels-list-gestures.spec.ts",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html",
+   "libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-controls.component.settings-panel.spec.ts",
+   "libs/ui/playback/src/lib/player-controls/player-settings-panel.component.html",
+   "tools/aurora-speed/measure-chaine.cjs"
   ]
  }
 }

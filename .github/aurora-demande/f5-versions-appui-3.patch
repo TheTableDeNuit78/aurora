@@ -1,0 +1,12 @@
+diff --git a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+index 17ef4d75b..43e6a17b2 100644
+--- a/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
++++ b/libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.html
+@@ -447,7 +447,6 @@
+                     type="button"
+                     class="live-versions__choice"
+                     data-test-id="live-version-choice"
+-                    [attr.data-live-channel]="choice.row.xtream_id"
+                     (click)="playLiveVersion(choice.row)"
+                 >
+                     {{ choice.label }}

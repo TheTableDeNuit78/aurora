@@ -1,0 +1,13 @@
+diff --git a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+index 2f931d165..1197c9925 100644
+--- a/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
++++ b/libs/ui/epg/src/lib/epg-guide/epg-guide-row.component.html
+@@ -92,7 +92,7 @@
+             role="button"
+             data-epg-guide-grid
+             [attr.data-live-channel]="
+-                item.block.when === 'now' ? channel().id : null
++                null
+             "
+             [attr.tabindex]="blockTabIndex(index)"
+             (focus)="focusRequested.emit(index)"

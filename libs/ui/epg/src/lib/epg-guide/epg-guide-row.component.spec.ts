@@ -160,6 +160,9 @@ describe('EpgGuideRowComponent', () => {
             By.css('.epg-guide-row__block')
         );
         expect(card.nativeElement.classList).toContain('is-now');
+        // It starts the channel, as its cell does: `askListAhead` hears it too
+        // (5-CHAINE-VERSIONS-DES-L-APPUI-F5).
+        expect(card.nativeElement.dataset['liveChannel']).toBe(CHANNEL.id);
         card.nativeElement.click();
 
         expect(activated).toHaveBeenCalled();
@@ -173,14 +176,17 @@ describe('EpgGuideRowComponent', () => {
         component.channelActivated.subscribe(activated);
         component.detailsRequested.subscribe(details);
 
-        fixture.debugElement
-            .query(By.css('.epg-guide-row__block'))
-            .nativeElement.click();
+        const card: HTMLElement = fixture.debugElement.query(
+            By.css('.epg-guide-row__block')
+        ).nativeElement;
+        card.click();
 
         expect(details).toHaveBeenCalledWith(
             expect.objectContaining({ kind: 'block' })
         );
         expect(activated).not.toHaveBeenCalled();
+        // No channel starts: none is told as the button goes down.
+        expect(card.closest('[data-live-channel]')).toBeNull();
     });
 
     it('reports a catch-up click as watch only, not as details', () => {
