@@ -477,6 +477,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
 
             // A past programme plays, without hls.js: back to live is asked
             // too (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
+            mpegTsIsSupported.mockReturnValue(true);
             watch({
                 ...TEST_CHANNEL,
                 url: 'https://example.test/timeshift/1.ts',

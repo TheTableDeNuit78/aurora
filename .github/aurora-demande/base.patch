@@ -215,7 +215,7 @@ index 225308f91..e941e55a2 100644
      release(): void {
          this.handover.release();
 diff --git a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
-index bfcef7d4e..4a1728ed5 100644
+index 6415e2edd..4a1728ed5 100644
 --- a/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
 +++ b/libs/ui/playback/src/lib/html-video-player/html-video-player.component.shared-controls.sources.spec.ts
 @@ -446,7 +446,7 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
@@ -227,12 +227,13 @@ index bfcef7d4e..4a1728ed5 100644
              const { HlsListAhead } =
                  await import('../web-video-support/hls-list-ahead');
              const asked: string[] = [];
-@@ -475,15 +475,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
+@@ -475,16 +475,6 @@ describe('HtmlVideoPlayerComponent shared controls sources', () => {
              new pLoader(MockHls.DefaultConfig).load(next);
              expect(asked).toEqual([]);
  
 -            // A past programme plays, without hls.js: back to live is asked
 -            // too (5-CHAINE-APRES-UNE-EMISSION-PASSEE-DES-L-APPUI-F5).
+-            mpegTsIsSupported.mockReturnValue(true);
 -            watch({
 -                ...TEST_CHANNEL,
 -                url: 'https://example.test/timeshift/1.ts',
