@@ -22,6 +22,8 @@ import { guide, logos, TUILE } from './f8-tuiles-remontee.support';
 
 const REGLAGE = '--gpu-rasterization-msaa-sample-count=0';
 const LANCEMENTS = [
+    // The first one after the account is added has its list a row lower.
+    ['d’avance', []],
     ['aujourd’hui', []],
     ['le réglage', [REGLAGE]],
     ['aujourd’hui encore', []],
@@ -248,6 +250,20 @@ export async function jouer(
             if (nom !== 'aujourd’hui encore') continue;
             const photo = (qui: Nom, echelle: number) =>
                 photos.get(`${qui} ${echelle}`) as Buffer;
+            await sharp({
+                create: {
+                    background: '#c0c',
+                    channels: 3,
+                    height: HAUT * 2 + 8,
+                    width: LARGE,
+                },
+            })
+                .composite([
+                    { input: photo('d’avance', 1), left: 0, top: 0 },
+                    { input: photo('aujourd’hui', 1), left: 0, top: HAUT + 8 },
+                ])
+                .png()
+                .toFile(test.info().outputPath('page-avance.png'));
             for (const [echelle, fichier] of ECHELLES) {
                 const avant = photo('aujourd’hui', echelle);
                 const temoin = await comparer(

@@ -1,5 +1,5 @@
 {
- "source": "fcdfbc963f5f640fc8df4868f3a1dcfd845513b5",
+ "source": "b20b751c74011fa16e8e20f4b035d3b2c1efdfb6",
  "lots": [
   "commit",
   "phone-page-scroll.spec.ts",
@@ -36,7 +36,8 @@
    "images": [
     "page-texte.png",
     "page-1.png",
-    "page-15.png"
+    "page-15.png",
+    "page-avance.png"
    ]
   }
  ],

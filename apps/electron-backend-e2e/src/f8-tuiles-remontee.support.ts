@@ -112,7 +112,7 @@ export const logos = (page: Page) =>
             await route.fulfill({
                 body: await sharp(
                     Buffer.from(
-                        `<svg xmlns="http://www.w3.org/2000/svg" width="${large}" height="${haut}"><circle cx="50%" cy="50%" r="40%" fill="hsl(${n % 360},60%,50%)"/><rect x="30%" y="42%" width="40%" height="16%" fill="#fff" fill-opacity=".8"/></svg>`
+                        `<svg xmlns="http://www.w3.org/2000/svg" width="${Number(large) + 212}" height="${Number(haut) + (n % 2 ? 212 : 92)}"><circle cx="50%" cy="50%" r="40%" fill="hsl(${n % 360},60%,50%)"/><rect x="30%" y="42%" width="40%" height="16%" fill="#fff" fill-opacity=".8"/></svg>`
                     )
                 )
                     .png()

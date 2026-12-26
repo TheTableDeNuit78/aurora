@@ -65,27 +65,51 @@ const DESSINS: Readonly<Record<string, Boite>> = {
     'un masque': [
         'height:120px;background:#2a2440;mask-image:linear-gradient(180deg,transparent,#000 40px)',
     ],
-    'un dégradé droit': [
-        'height:120px;background:linear-gradient(90deg,#2a2440,#191922 45%,#0e0e12)',
+    // A provider's logo, larger than its cell (`.channel-tile-logo`): shrunk as
+    // it is drawn. Alone, half seen, then against the cell's round corner.
+    'un logo réduit': [
+        'width:44px;height:44px',
+        ['logo;display:block;width:44px;height:44px'],
     ],
-    'un groupe coupé en haut': [
-        'height:120px;overflow:hidden;border-radius:14px 14px 0 0',
-        ['position:relative;height:120px;opacity:.5', ...DEUX],
+    'un logo réduit, pâle': [
+        'width:44px;height:44px',
+        ['logo;display:block;width:44px;height:44px;opacity:.5'],
     ],
-    // The same corners, the bottom ones out of the frame that cuts the card.
-    'un groupe dont le bas dépasse': [
-        'height:80px;overflow:hidden',
-        [
-            'height:120px;overflow:hidden;border-radius:14px',
-            ['position:relative;height:120px;opacity:.5', ...DEUX],
-        ],
+    'un logo réduit, au coin': [
+        'width:44px;height:44px;border-radius:12px;overflow:hidden',
+        ['logo;display:block;width:34px;height:34px'],
+    ],
+    // A group against a round corner, and short of the other sides: over the
+    // whole frame, the cut goes into the drawing itself, another program.
+    'un groupe au coin': [
+        'position:relative;height:120px;overflow:hidden;border-radius:14px',
+        ['position:absolute;inset:0 30px 30px 0;opacity:.5', ...DEUX],
+    ],
+    // The same, round at the top only: a card the page's foot cuts.
+    'un groupe au coin, carré en bas': [
+        'position:relative;height:120px;overflow:hidden;border-radius:14px 14px 0 0',
+        ['position:absolute;inset:0 30px 30px 0;opacity:.5', ...DEUX],
     ],
 };
 
 /** As `poster-paint-ahead.ts` does it: the worst picture the page had meanwhile. */
 const peindre = (page: Page, quoi: string) =>
     page.evaluate(async (texte) => {
+        const toile = document.createElement('canvas');
+        toile.width = toile.height = 300;
+        const encre = toile.getContext('2d');
+        if (encre) {
+            encre.fillStyle = '#f0902c';
+            encre.arc(150, 150, 120, 0, 7);
+            encre.fill();
+        }
         const faire = ([css, ...dedans]: Boite): HTMLElement => {
+            if (css.startsWith('logo;')) {
+                const logo = document.createElement('img');
+                logo.src = toile.toDataURL('image/png');
+                logo.style.cssText = css.slice('logo;'.length);
+                return logo;
+            }
             const un = document.createElement('div');
             un.style.cssText = css;
             un.append(...dedans.map(faire));
@@ -107,6 +131,8 @@ const peindre = (page: Page, quoi: string) =>
             'position:fixed;top:0;left:0;z-index:2147483647;width:196px;opacity:.001;will-change:opacity;contain:layout paint;pointer-events:none',
         ]);
         boite.append(faire(JSON.parse(texte) as Boite), dessin);
+        for (const logo of Array.from(boite.querySelectorAll('img')))
+            await logo.decode();
         await new Promise((ok) => requestIdleCallback(ok));
         const image = () =>
             new Promise<number>((ok) => requestAnimationFrame(ok));
