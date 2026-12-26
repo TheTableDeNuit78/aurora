@@ -1,3 +1,4 @@
+import { computed, signal } from '@angular/core';
 import {
     CARD_TITLE_LANGUAGE,
     normalizeTitle,
@@ -18,6 +19,8 @@ import {
     type UserDataStorage,
 } from '../user-data-storage';
 
+const TITLE_KEY_PREFIX = 'iptvnator:tmdb-match:v1:title:';
+
 /**
  * C204 d (C312 b; Hugo's words for d, C260 1: « son choix gardé, la carte et
  * la fiche suivent »; the old sheet's « toutes les copies de ce titre et de
@@ -36,7 +39,7 @@ export function tmdbMatchTitleKey(
 ): string | null {
     const name = normalizeTitle(title);
     return name
-        ? 'iptvnator:tmdb-match:v1:title:' +
+        ? TITLE_KEY_PREFIX +
               JSON.stringify([mediaType, name, releaseTagYear(title)])
         : null;
 }
@@ -87,6 +90,69 @@ export function readTmdbTitleChoice(
     }
 }
 
+/** Moves by one at each choice saved, or taken back from a backup. */
+const choicesSaved = signal(0);
+
+/** Every title's choice, read in one go, and the titles already looked up. */
+const titleChoices = computed(() => {
+    choicesSaved();
+    const byKey = new Map<string, TmdbMatchChoice>();
+    try {
+        const storage = createBrowserUserDataStorage();
+        for (const key of storage.keys?.() ?? []) {
+            if (!key.startsWith(TITLE_KEY_PREFIX)) continue;
+            const choice = parseTmdbMatchChoice(storage.getItem(key));
+            if (choice) byKey.set(key, choice);
+        }
+    } catch {
+        /* Unavailable storage leaves automatic matching usable. */
+    }
+    return { byKey, byTitle: new Map<string, TmdbMatchChoice | null>() };
+});
+
+/**
+ * DEFAUT-VITRINE-CHOIX-TMDB-F2: the choice kept for a title, for the home
+ * page (its showcase, « Recommandations pour toi », « Cette semaine dans tes
+ * séries »). Reactive: what reads it follows each choice as it is saved. The
+ * storage is read once, then again at the next choice; as long as he chose
+ * nothing by hand, no title is worked out.
+ */
+export function tmdbTitleChoice(
+    mediaType: TmdbMediaType,
+    title: string
+): TmdbMatchChoice | null {
+    const { byKey, byTitle } = titleChoices();
+    if (byKey.size === 0) return null;
+    const asked = `${mediaType}|${title}`;
+    let choice = byTitle.get(asked);
+    if (choice === undefined) {
+        choice = byKey.get(tmdbMatchTitleKey(mediaType, title) ?? '') ?? null;
+        byTitle.set(asked, choice);
+    }
+    return choice;
+}
+
+/**
+ * DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: the wide image kept in a title's
+ * row, unless his choice turned down the match it comes from. A row keeps the
+ * first one it was given and never another. A film's comes from its sheet
+ * alone, so from the match he then put right. A series' mostly comes from its
+ * provider's list (18,252 of Hugo's 25,790, 26 Dec 2026): « Données du
+ * fournisseur » keeps it. « Choisir dans TMDB » asks for the chosen title's
+ * own image, never the row's. Reactive, as `tmdbTitleChoice`.
+ */
+export function rowWideImage(
+    mediaType: TmdbMediaType,
+    title: string,
+    url: string | null | undefined
+): string | undefined {
+    if (!url) return undefined;
+    const mode = tmdbTitleChoice(mediaType, title)?.mode;
+    const turnedDown =
+        mode === 'manual' || (mode === 'provider' && mediaType === 'movie');
+    return turnedDown ? undefined : url;
+}
+
 /** A choice just saved for a title, as the cards hear it. */
 export interface TmdbTitleChoiceSaved {
     readonly mediaType: TmdbMediaType;
@@ -109,6 +175,7 @@ export function onTmdbTitleChoice(next: TitleChoiceListener): () => void {
 
 /** Told by `TmdbMatchService.save`, once the choice is stored. */
 export function tellTmdbTitleChoice(saved: TmdbTitleChoiceSaved): void {
+    choicesSaved.update((count) => count + 1);
     listener?.(saved);
 }
 

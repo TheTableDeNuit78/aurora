@@ -1,28 +1,44 @@
 {
- "source": "7966f5a94665f06e733d92e6e674edd55979a2da",
+ "source": "8828d09293717212427baef97a5329254bfa0293",
  "lots": [
   "commit",
-  "xtream-selected-catalog-refresh.service.spec.ts",
-  "ecran-vert.json"
+  "tmdb-title-choice.spec.ts",
+  "vod-details-preview.spec.ts",
+  "serial-details-preview.spec.ts",
+  "dashboard-hero-slides.presenter.spec.ts",
+  "dashboard-image-quality.spec.ts",
+  "workspace-dashboard-rail-limits.spec.ts"
  ],
- "base": "c74296f4eb74a250f55ae63238bea0e23a20b22e",
+ "base": "286014c8dc401857439ee825548602398a4c16ab",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
-   "sorte": "electron",
-   "telephone": false
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "libs/services/src/lib/xtream-selected-catalog-refresh.service.spec.ts"
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts"
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts",
-   "apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts"
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts",
+   "libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.ts",
+   "libs/services/src/lib/tmdb/index.ts",
+   "libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts",
+   "libs/services/src/lib/tmdb/tmdb-title-choice.ts",
+   "libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts",
+   "libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/dashboard-wide-cards.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts",
+   "libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts"
   ]
  }
 }

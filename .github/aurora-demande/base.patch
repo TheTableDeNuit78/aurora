@@ -1,57 +1,633 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
-index 084fd6b7e..77bca8623 100644
---- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.e2e.ts
-@@ -41,7 +41,7 @@ import {
- // de mettre des verrous, surtout sur les chiffres. Pas mettre des verrous trop
- // hauts. »): the side list scrolled and searched, the ribbon under the player
- // scrolled, the mouse across the player's bar, the guide scrolled and walked
--// with the arrows, the channels in full screen (open, search, choose, close),
-+// with the arrows, the channels in full screen (open, search, choose),
- // the previous channel, the programme from its start and the way back to the
- // broadcast. Jest holds the cause of each; it cannot see the milliseconds.
- //
-@@ -359,15 +359,6 @@ test.describe('Aurora: Direct while a channel plays, its speed locks (series 5)'
-                             on: `${PANEL} ${ROW}:not(.active)`,
-                             effect: { kind: 'picture', on: VIDEO },
-                         });
--                        // Its class goes with the click, the panel slides away after it.
--                        await run({
--                            name: 'plein-chaines-fermer',
--                            on: '[data-test-id="fullscreen-channel-panel-close"]',
--                            effect: {
--                                kind: 'gone',
--                                on: '.fullscreen-channel-panel',
--                            },
--                        });
-                         await page.evaluate(() => document.exitFullscreen());
-                         await expect(page.locator(PANEL)).toHaveCount(0);
-                     });
-diff --git a/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts b/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts
-index 05e0d9355..9720e6394 100644
---- a/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts
-+++ b/apps/electron-backend-e2e/src/aurora-live-playing-speed.support.ts
-@@ -9,13 +9,12 @@
- export interface GestureEffect {
-     /**
-      * - `seen`: an element of `on` shows;
--     * - `gone`: none of `on` shows any more;
-      * - `list`: the first texts of `on` that show are others;
-      * - `focus`: the first element of `on` that shows is another one;
-      * - `picture`: another playback draws in the `<video>` of `on`;
-      * - `caught-up`: the paused `<video>` of `on` plays, 3 s ahead at least.
-      */
--    kind: 'seen' | 'gone' | 'list' | 'focus' | 'picture' | 'caught-up';
-+    kind: 'seen' | 'list' | 'focus' | 'picture' | 'caught-up';
-     on: string;
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts
+index 8e5c66e2f..c57ef1cb6 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.spec.ts
+@@ -1,8 +1,3 @@
+-import {
+-    tellTmdbTitleChoice,
+-    tmdbMatchTitleKey,
+-    type TmdbMatchChoice,
+-} from '@iptvnator/services';
+ import { seriesCatalogPreview } from './serial-details-preview';
+ 
+ describe('seriesCatalogPreview (C141 a)', () => {
+@@ -76,22 +71,9 @@ describe('seriesCatalogPreview (C141 a)', () => {
+         ['a blank one first', ['', 'http://p/wide.jpg']],
+     ])('shows the backdrop of a list that sends %s', (_, sent) => {
+         const rows = [{ series_id: 9, name: 'Shown', backdrop_path: sent }];
+-        const shown = () => seriesCatalogPreview(rows, 9)?.info.backdrop_path;
+-        expect(shown()).toEqual(['http://p/wide.jpg']);
+-
+-        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: gone once he chose another
+-        // series; « Données du fournisseur » keeps it, it is the provider's.
+-        const choose = (choice: TmdbMatchChoice | null) => {
+-            const key = tmdbMatchTitleKey('tv', 'Shown') as string;
+-            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+-            else localStorage.removeItem(key);
+-            tellTmdbTitleChoice({ mediaType: 'tv', title: 'Shown', choice });
+-        };
+-        choose({ mode: 'manual', tmdbId: 2, title: 'Another' });
+-        expect(shown()).toEqual([]);
+-        choose({ mode: 'provider' });
+-        expect(shown()).toEqual(['http://p/wide.jpg']);
+-        choose(null);
++        expect(seriesCatalogPreview(rows, 9)?.info.backdrop_path).toEqual([
++            'http://p/wide.jpg',
++        ]);
+     });
+ 
+     it('has no head without a row for this id, nor without a name', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
+index 5da507641..47449eb60 100644
+--- a/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
++++ b/libs/portal/xtream/feature/src/lib/serial-details/serial-details-preview.ts
+@@ -2,7 +2,6 @@ import {
+     readProviderPictures,
+     type XtreamSerieItem,
+ } from '@iptvnator/shared/interfaces';
+-import { rowWideImage } from '@iptvnator/services';
+ import type { SheetRowExtras } from '../vod-details/sheet-row-extras';
+ import { yearInTitle } from '../vod-details/vod-details-preview';
+ import type { XtreamSerieDetailsView } from './serial-details-playback.service';
+@@ -37,8 +36,7 @@ function text(value: unknown): string | undefined {
+  *
+  * H26 4-8: under Electron, what the series' own database row answered
+  * (`sheetRowExtras`) fills what its list row lacks — the list's own fields
+- * first, then the row's, then the year in the title. Never the backdrop of a
+- * match he turned down on this very sheet (`rowWideImage`).
++ * first, then the row's, then the year in the title.
+  */
+ export function seriesCatalogPreview(
+     rows: readonly object[],
+@@ -52,13 +50,10 @@ export function seriesCatalogPreview(
+     );
+     const name = text(row?.title) ?? text(row?.name);
+     if (!row || !name) return null;
+-    const backdrop = rowWideImage(
+-        'tv',
+-        name,
++    const backdrop =
+         text(row.backdrop_url) ??
+-            readProviderPictures(row.backdrop_path)[0] ??
+-            text(extras?.backdrop_url)
+-    );
++        readProviderPictures(row.backdrop_path)[0] ??
++        text(extras?.backdrop_url);
+     return {
+         series_id: id,
+         seasons: [],
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts
+index 2867ae830..a5e481a62 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.spec.ts
+@@ -1,4 +1,3 @@
+-import { tellTmdbTitleChoice, tmdbMatchTitleKey } from '@iptvnator/services';
+ import type { VodMoreMenuSection } from '@iptvnator/ui/components';
+ import {
+     greyedMenuSections,
+@@ -30,41 +29,20 @@ describe('vodCatalogPreview', () => {
+     });
+ 
+     it("takes the provider's list item, its own year and backdrop first", () => {
+-        const row = {
++        const info = vodCatalogPreview({
+             name: 'Heat',
+             stream_icon: 'icon.png',
+             rating_imdb: '8.3',
+             rating: '6',
+             release_year: 1995,
+             backdrop_url: 'wide.jpg',
+-        };
+-        const info = vodCatalogPreview(row);
++        });
+ 
+         expect(info?.name).toBe('Heat');
+         expect(info?.movie_image).toBe('icon.png');
+         expect(info?.rating_imdb).toBe('8.3');
+         expect(info?.releasedate).toBe('1995');
+         expect(info?.backdrop_path).toEqual(['wide.jpg']);
+-
+-        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: put right on this sheet,
+-        // the film no longer opens under the first match's backdrop.
+-        const key = tmdbMatchTitleKey('movie', 'Heat') as string;
+-        const choice = { mode: 'manual', tmdbId: 2, title: 'Heat' } as const;
+-        localStorage.setItem(key, JSON.stringify(choice));
+-        tellTmdbTitleChoice({ mediaType: 'movie', title: 'Heat', choice });
+-        const kept = vodCatalogPreview(
+-            { ...row, backdrop_url: undefined },
+-            { backdrop_url: 'wide.jpg' }
+-        );
+-        expect(vodCatalogPreview(row)?.backdrop_path).toEqual([]);
+-        expect(kept?.backdrop_path).toEqual([]);
+-        expect(kept?.movie_image).toBe('icon.png');
+-        localStorage.removeItem(key);
+-        tellTmdbTitleChoice({
+-            mediaType: 'movie',
+-            title: 'Heat',
+-            choice: null,
+-        });
+     });
+ 
+     it('says no rating for an unrated zero, and nothing without a row or a name', () => {
+diff --git a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.ts b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.ts
+index a21e80347..fa64c2fb9 100644
+--- a/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.ts
++++ b/libs/portal/xtream/feature/src/lib/vod-details/vod-details-preview.ts
+@@ -1,5 +1,4 @@
+ import { trailingReleaseYear } from '@iptvnator/portal/shared/util';
+-import { rowWideImage } from '@iptvnator/services';
+ import { readProviderRating } from '@iptvnator/shared/interfaces';
+ import type { XtreamVodInfo } from '@iptvnator/shared/interfaces';
+ import type { VodMoreMenuSection } from '@iptvnator/ui/components';
+@@ -49,8 +48,7 @@ export function yearInTitle(title: string | undefined): string | undefined {
+  *
+  * H26 4-8: under Electron, what the film's own database row answered
+  * (`sheetRowExtras`: the backdrop and year a detail opened before kept)
+- * fills what its list row lacks — the list's own fields first. Never the
+- * backdrop of a match he turned down on this very sheet (`rowWideImage`).
++ * fills what its list row lacks — the list's own fields first.
+  */
+ export function vodCatalogPreview(
+     row: VodCatalogRow | null | undefined,
+@@ -59,11 +57,7 @@ export function vodCatalogPreview(
+     const name = text(row?.title) ?? text(row?.name);
+     if (!row || !name) return null;
+     const poster = text(row.poster_url) ?? text(row.stream_icon) ?? '';
+-    const backdrop = rowWideImage(
+-        'movie',
+-        name,
+-        text(row.backdrop_url) ?? text(extras?.backdrop_url)
+-    );
++    const backdrop = text(row.backdrop_url) ?? text(extras?.backdrop_url);
+     const year = text(row.release_year) ?? text(extras?.release_year);
+     return {
+         kinopoisk_url: '',
+diff --git a/libs/services/src/lib/tmdb/index.ts b/libs/services/src/lib/tmdb/index.ts
+index 9f8c0da16..3783af0cc 100644
+--- a/libs/services/src/lib/tmdb/index.ts
++++ b/libs/services/src/lib/tmdb/index.ts
+@@ -12,7 +12,6 @@ export type {
+ } from './tmdb-match.service';
+ export * from './tmdb-runtime.service';
+ export {
+-    rowWideImage,
+     tellTmdbTitleChoice,
+     tmdbMatchTitleKey,
+     tmdbTitleChoice,
+diff --git a/libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts b/libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts
+index b3af2f5da..c721f8175 100644
+--- a/libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts
++++ b/libs/services/src/lib/tmdb/tmdb-title-choice.spec.ts
+@@ -4,7 +4,6 @@ import {
+     followTitleChoice,
+     onTmdbTitleChoice,
+     readTmdbTitleChoice,
+-    rowWideImage,
+     tellTmdbTitleChoice,
+     titlesFollowingChoice,
+     tmdbMatchTitleKey,
+@@ -138,18 +137,11 @@ describe('tmdbTitleChoice', () => {
+         const seen = computed(() =>
+             tmdbTitleChoice('movie', 'The Odyssey (2026)')
+         );
+-        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: the row's wide image
+-        // comes from the match he turned down.
+-        const wide = 'https://image.tmdb.org/t/p/w1280/first-match.jpg';
+-        const kept = computed(() => rowWideImage('movie', ODYSSEY, wide));
+         save(null);
+         expect(seen()).toBeNull();
+-        expect(kept()).toBe(wide);
+ 
+         save(chosen);
+         expect(seen()).toEqual(chosen);
+-        expect(kept()).toBeUndefined();
+-        expect(rowWideImage('tv', ODYSSEY, wide)).toBe(wide);
+         const listed = jest.spyOn(Storage.prototype, 'key');
+         expect(tmdbTitleChoice('movie', ODYSSEY)).toEqual(chosen);
+         expect(tmdbTitleChoice('tv', ODYSSEY)).toBeNull();
+@@ -158,10 +150,8 @@ describe('tmdbTitleChoice', () => {
+ 
+         save({ mode: 'provider' });
+         expect(seen()).toEqual({ mode: 'provider' });
+-        expect(kept()).toBeUndefined();
+         save(null);
+         expect(seen()).toBeNull();
+-        expect(kept()).toBe(wide);
+     });
+ });
+ 
+diff --git a/libs/services/src/lib/tmdb/tmdb-title-choice.ts b/libs/services/src/lib/tmdb/tmdb-title-choice.ts
+index 6d4e2fa63..4c4a41878 100644
+--- a/libs/services/src/lib/tmdb/tmdb-title-choice.ts
++++ b/libs/services/src/lib/tmdb/tmdb-title-choice.ts
+@@ -132,27 +132,6 @@ export function tmdbTitleChoice(
+     return choice;
  }
  
-@@ -217,8 +216,6 @@ export function runGesture(gesture: PlayingGesture): Promise<GestureTime> {
-         switch (effect.kind) {
-             case 'seen':
-                 return all(effect.on).some(seen);
--            case 'gone':
--                return !all(effect.on).some(seen);
-             case 'list': {
-                 const now = texts();
-                 return now !== '' && now !== before.texts;
+-/**
+- * DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: the wide image kept in a title's
+- * row, unless his choice turned down the match it comes from. A row keeps the
+- * first one it was given and never another. A film's comes from its sheet
+- * alone, so from the match he then put right. A series' mostly comes from its
+- * provider's list (18,252 of Hugo's 25,790, 26 Dec 2026): « Données du
+- * fournisseur » keeps it. « Choisir dans TMDB » asks for the chosen title's
+- * own image, never the row's. Reactive, as `tmdbTitleChoice`.
+- */
+-export function rowWideImage(
+-    mediaType: TmdbMediaType,
+-    title: string,
+-    url: string | null | undefined
+-): string | undefined {
+-    if (!url) return undefined;
+-    const mode = tmdbTitleChoice(mediaType, title)?.mode;
+-    const turnedDown =
+-        mode === 'manual' || (mode === 'provider' && mediaType === 'movie');
+-    return turnedDown ? undefined : url;
+-}
+-
+ /** A choice just saved for a title, as the cards hear it. */
+ export interface TmdbTitleChoiceSaved {
+     readonly mediaType: TmdbMediaType;
+diff --git a/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts b/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts
+index a62bdf140..03e61fce4 100644
+--- a/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts
++++ b/libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts
+@@ -1,5 +1,4 @@
+ import {
+-    rowWideImage,
+     tmdbTitleChoice,
+     type TmdbDetails,
+     type TmdbEnrichmentService,
+@@ -177,17 +176,6 @@ export function buildDashboardTmdbAttempts(
+     return automatic;
+ }
+ 
+-/** The wide image of an activity row, never one he turned down on the sheet. */
+-export function dashboardRowWideImage(
+-    item: DashboardTmdbLookupItem & Pick<PortalActivityItem, 'backdrop_url'>
+-): string | undefined {
+-    if (!item.backdrop_url) return undefined;
+-    const [primary] = automaticDashboardTmdbAttempts(item);
+-    return primary
+-        ? rowWideImage(primary.mediaType, primary.title, item.backdrop_url)
+-        : item.backdrop_url;
+-}
+-
+ /**
+  * Identity of the lookup for an item — memo keys, and the staleness guard
+  * callers compare against while a request is in flight.
+diff --git a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+index e02e49013..60ca5e050 100644
+--- a/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
++++ b/libs/workspace/dashboard/feature/src/lib/catalog-hero/catalog-hero-ahead.ts
+@@ -11,8 +11,11 @@ import { PicturesKept } from '@iptvnator/ui/components';
+ import { DashboardDataService } from '@iptvnator/workspace/dashboard/data-access';
+ import { DASHBOARD_HERO_SCREEN_PIXELS } from '../rails/dashboard-hero-image-decoder';
+ import { DashboardHeroShownTitles } from '../rails/dashboard-hero-sources';
+-import { DashboardHeroTmdbService } from '../rails/dashboard-hero-tmdb.service';
+-import { dashboardHeroWideImages } from '../rails/dashboard-hero-wide-images';
++import {
++    DashboardHeroTmdbService,
++    type DashboardHeroTmdbExtras,
++} from '../rails/dashboard-hero-tmdb.service';
++import { dashboardHeroBackdropUrl } from '../rails/dashboard-image-quality';
+ import { CatalogHeroKept } from './catalog-hero-kept';
+ import {
+     CATALOG_HERO_READ,
+@@ -68,11 +71,9 @@ export class CatalogHeroAhead {
+         let places = 0;
+         for (const { item } of sources) {
+             if (places === CATALOG_HERO_TITLES || !resting()) return;
+-            // The one the showcase shows, in its order.
+-            const [url] = dashboardHeroWideImages(
++            const url = this.wideImage(
+                 item,
+-                await this.tmdb.getExtrasAhead(item),
+-                this.screenPixels
++                await this.tmdb.getExtrasAhead(item)
+             );
+             // No wide image: its place goes to the next, as on the page.
+             if (!url) continue;
+@@ -109,6 +110,20 @@ export class CatalogHeroAhead {
+         return titles;
+     }
+ 
++    /** The one the showcase shows, in its order (`artworkFor`). */
++    private wideImage(
++        item: Pick<PortalAddedItem, 'backdrop_url'>,
++        extras: DashboardHeroTmdbExtras | null
++    ): string | undefined {
++        return [
++            extras?.textlessBackdropUrl,
++            item.backdrop_url,
++            extras?.backdropUrl,
++        ]
++            .map((url) => dashboardHeroBackdropUrl(url, this.screenPixels))
++            .find((url) => !!url);
++    }
++
+     /** Loaded, not decoded: a decode here would take from the page shown. */
+     private load(screen: string, url: string): Promise<void> {
+         const pictures = this.pictures.of(screen);
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts
+index 6030ad432..7aca87193 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.spec.ts
+@@ -8,11 +8,6 @@ import {
+     HIDDEN_TITLES_STORAGE_KEY,
+     XtreamHiddenTitlesService,
+ } from '@iptvnator/portal/xtream/data-access';
+-import {
+-    tellTmdbTitleChoice,
+-    tmdbMatchTitleKey,
+-    type TmdbMatchChoice,
+-} from '@iptvnator/services';
+ import type { DashboardHeroTmdbExtras } from './dashboard-hero-tmdb.service';
+ import {
+     dashboardHeroActionsFor,
+@@ -649,21 +644,6 @@ describe('DashboardHeroSlidesPresenter', () => {
+         expect(beta(presenter).backdropUrl).toBe(
+             'https://provider/titled-wide.jpg'
+         );
+-
+-        // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: a title he put right on
+-        // its sheet, with no such image: TMDB's, never the row's, which is
+-        // the first match's.
+-        const choose = (choice: TmdbMatchChoice | null) => {
+-            const key = tmdbMatchTitleKey('movie', series.title) as string;
+-            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+-            else localStorage.removeItem(key);
+-            const { title } = series;
+-            tellTmdbTitleChoice({ mediaType: 'movie', title, choice });
+-        };
+-        choose({ mode: 'manual', tmdbId: 2, title: 'Another' });
+-        expect(beta(presenter).backdropUrl).toBe('https://tmdb/titled.jpg');
+-        choose(null);
+-
+         presenter.markImageFailed('https://provider/titled-wide.jpg');
+         expect(beta(presenter).backdropUrl).toBe('https://tmdb/titled.jpg');
+         presenter.markImageFailed('https://tmdb/titled.jpg');
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts
+index cd9c83ea6..4fccf73d0 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-wide-images.ts
+@@ -1,23 +1,23 @@
+-import { dashboardRowWideImage } from '@iptvnator/workspace/dashboard/data-access';
++import type { PortalActivityItem } from '@iptvnator/shared/interfaces';
+ import type { DashboardHeroTmdbExtras } from './dashboard-hero-tmdb.service';
+ import { dashboardHeroBackdropUrl } from './dashboard-image-quality';
+ 
+-type Item = Parameters<typeof dashboardRowWideImage>[0];
++type Item = Pick<PortalActivityItem, 'backdrop_url'>;
+ type Extras = Pick<
+     DashboardHeroTmdbExtras,
+     'backdropUrl' | 'textlessBackdropUrl'
+ >;
+ 
+ /**
+- * The wide images that may carry text, in Hugo's order: the provider's (the
+- * row's), then TMDB's, each at the size the screen needs to keep it sharp.
++ * The wide images that may carry text, in Hugo's order: the provider's, then
++ * TMDB's, each at the size the screen needs to keep it sharp.
+  */
+ export function dashboardHeroWideCandidates(
+     item: Item,
+     extras: Extras | null,
+     screenPixels: number
+ ): string[] {
+-    return [dashboardRowWideImage(item), extras?.backdropUrl]
++    return [item.backdrop_url, extras?.backdropUrl]
+         .map((url) => dashboardHeroBackdropUrl(url, screenPixels))
+         .filter((url): url is string => !!url);
+ }
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts
+index bf854896a..ef296e1fd 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/dashboard-image-quality.spec.ts
+@@ -1,8 +1,3 @@
+-import { computed, signal } from '@angular/core';
+-import { TestBed } from '@angular/core/testing';
+-import { tellTmdbTitleChoice, tmdbMatchTitleKey } from '@iptvnator/services';
+-import type { GlobalRecentItem } from '@iptvnator/workspace/dashboard/data-access';
+-import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
+ import {
+     HERO_VIGNETTE_CSS_WIDTH,
+     dashboardHeroBackdropUrl,
+@@ -10,7 +5,6 @@ import {
+     dashboardPosterUrl,
+     dashboardWideCardImages,
+ } from './dashboard-image-quality';
+-import { injectDashboardWideCards } from './dashboard-wide-cards';
+ 
+ const tmdb = (size: string, file = '/3zVHaUphvyc3O5dDEkzJe9Faf3P.jpg') =>
+     `https://image.tmdb.org/t/p/${size}${file}`;
+@@ -58,9 +52,9 @@ describe('dashboardPosterUrl', () => {
+     // C403 C: the TMDB address is read whole — from its start to its end,
+     // over http as over https.
+     it('reads a TMDB address in http:// too', () => {
+-        expect(
+-            dashboardPosterUrl(tmdb('w154').replace('https:', 'http:'))
+-        ).toBe(tmdb('w500').replace('https:', 'http:'));
++        expect(dashboardPosterUrl(tmdb('w154').replace('https:', 'http:'))).toBe(
++            tmdb('w500').replace('https:', 'http:')
++        );
+     });
+ 
+     it('keeps a TMDB address behind a relay, or with a path piece too many, as it is', () => {
+@@ -106,63 +100,6 @@ describe('dashboardWideCardImages', () => {
+         expect(images.imageUrl).toBe(same);
+         expect(images.fallbackImageUrl).toBeUndefined();
+     });
+-
+-    // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7
+-    it('asks TMDB for a film chosen on its sheet alone, its poster shown meanwhile', async () => {
+-        const film = (title: string) =>
+-            ({
+-                title,
+-                type: 'movie',
+-                source: 'xtream',
+-                poster_url: `https://p/${title}.jpg`,
+-                backdrop_url: `https://p/${title}-wide.jpg`,
+-            }) as GlobalRecentItem;
+-        const heat = film('Heat');
+-        const answers = new Map<string, { backdropUrl: string }>();
+-        const enabled = signal(true);
+-        const getExtras = jest.fn(async ({ title }: GlobalRecentItem) => {
+-            answers.set(title, { backdropUrl: 'https://tmdb/chosen.jpg' });
+-        });
+-        const useValue = {
+-            answers,
+-            getExtras,
+-            isEnabled: enabled,
+-            keyFor: ({ title }: GlobalRecentItem) => title,
+-        };
+-        TestBed.configureTestingModule({
+-            providers: [{ provide: DashboardHeroTmdbService, useValue }],
+-        });
+-        const imagesOf = TestBed.runInInjectionContext(() =>
+-            injectDashboardWideCards(() => [film('Alien'), heat])
+-        );
+-        TestBed.tick();
+-        expect(imagesOf(heat).imageUrl).toBe('https://p/Heat-wide.jpg');
+-        expect(getExtras).not.toHaveBeenCalled();
+-
+-        const shown = computed(() => imagesOf(heat));
+-        const key = tmdbMatchTitleKey('movie', 'Heat') as string;
+-        const choice = { mode: 'manual', tmdbId: 2, title: 'Heat' } as const;
+-        localStorage.setItem(key, JSON.stringify(choice));
+-        tellTmdbTitleChoice({ mediaType: 'movie', title: 'Heat', choice });
+-        expect(shown()).toEqual({ imageUrl: 'https://p/Heat.jpg' });
+-        TestBed.tick();
+-        await Promise.resolve();
+-        expect(getExtras.mock.calls).toEqual([[heat]]);
+-        expect(shown()).toEqual({
+-            imageUrl: 'https://tmdb/chosen.jpg',
+-            fallbackImageUrl: 'https://p/Heat.jpg',
+-        });
+-
+-        // TMDB turned off in the settings: nothing of it stays.
+-        enabled.set(false);
+-        expect(shown()).toEqual({ imageUrl: 'https://p/Heat.jpg' });
+-        localStorage.removeItem(key);
+-        tellTmdbTitleChoice({
+-            mediaType: 'movie',
+-            title: 'Heat',
+-            choice: null,
+-        });
+-    });
+ });
+ 
+ // Hugo, 17 Nov 2026 at 22:12: « en bonne qualité et bien cadrée » — on his
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts
+index dea7e88a6..61b6ac3d6 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rail-limits.spec.ts
+@@ -4,13 +4,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
+ import { Router } from '@angular/router';
+ import { TranslateService } from '@ngx-translate/core';
+ import { Subject } from 'rxjs';
+-import {
+-    RuntimeCapabilitiesService,
+-    SettingsStore,
+-    tellTmdbTitleChoice,
+-    tmdbMatchTitleKey,
+-    type TmdbMatchChoice,
+-} from '@iptvnator/services';
++import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+ import { DialogService } from '@iptvnator/ui/components';
+ import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+ import {
+@@ -21,7 +15,6 @@ import {
+     type DashboardFavoriteItem,
+     type GlobalRecentItem,
+ } from '@iptvnator/workspace/dashboard/data-access';
+-import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
+ import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
+ import {
+     CONTINUE_WATCHING_RAIL_LIMIT,
+@@ -56,17 +49,14 @@ describe('dashboard rail lengths', () => {
+             xtream_id: n,
+             type,
+             title: `Title ${n}`,
+-            poster_url: `https://p/poster-${n}.jpg`,
+-            backdrop_url: `https://p/wide-${n}.jpg`,
+             viewed_at: '2026-01-01',
+         }) as unknown as GlobalRecentItem;
+     const many = <T>(make: (n: number) => T) =>
+         Array.from({ length: MANY }, (_, i) => make(i + 1));
+ 
+-    function rails(tmdb = {}): WorkspaceDashboardRailsComponent {
++    function rails(): WorkspaceDashboardRailsComponent {
+         TestBed.configureTestingModule({
+             providers: [
+-                { provide: DashboardHeroTmdbService, useValue: tmdb },
+                 ...[
+                     MatSnackBar,
+                     Router,
+@@ -134,35 +124,4 @@ describe('dashboard rail lengths', () => {
+         expect(component.recentLiveCards()).toHaveLength(24);
+         expect(component.continueWatchingCards()).toHaveLength(20);
+     });
+-
+-    // DEFAUT-VITRINE-IMAGE-DE-L-ANCIEN-FILM-F7: a row keeps the wide image of
+-    // the first match, the one he then put right on the sheet.
+-    it('wears in « Reprendre » the wide image of the film chosen on the sheet', () => {
+-        const chosen = { backdropUrl: 'https://tmdb/chosen.jpg' };
+-        const component = rails({
+-            answers: new Map([['Title 1', chosen]]),
+-            isEnabled: () => true,
+-            keyFor: ({ title }: { title: string }) => title,
+-        });
+-        const images = () =>
+-            component
+-                .continueWatchingCards()
+-                .slice(0, 2)
+-                .map((card) => card.imageUrl);
+-        const choose = (choice: TmdbMatchChoice | null) => {
+-            const key = tmdbMatchTitleKey('movie', 'Title 1') as string;
+-            if (choice) localStorage.setItem(key, JSON.stringify(choice));
+-            else localStorage.removeItem(key);
+-            const title = 'Title 1';
+-            tellTmdbTitleChoice({ mediaType: 'movie', title, choice });
+-        };
+-        const second = 'https://p/wide-2.jpg';
+-        expect(images()).toEqual(['https://p/wide-1.jpg', second]);
+-        choose({ mode: 'manual', tmdbId: 2, title: 'Chosen' });
+-        expect(images()).toEqual(['https://tmdb/chosen.jpg', second]);
+-        choose({ mode: 'provider' });
+-        expect(images()).toEqual(['https://p/poster-1.jpg', second]);
+-        choose(null);
+-        expect(images()).toEqual(['https://p/wide-1.jpg', second]);
+-    });
+ });
+diff --git a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+index 6ef834589..a5b5bad9a 100644
+--- a/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
++++ b/libs/workspace/dashboard/feature/src/lib/rails/workspace-dashboard-rails.component.ts
+@@ -49,8 +49,10 @@ import {
+     dashboardXtreamFavoriteTarget,
+     GlobalRecentItem,
+ } from '@iptvnator/workspace/dashboard/data-access';
+-import { dashboardPosterUrl } from './dashboard-image-quality';
+-import { injectDashboardWideCards } from './dashboard-wide-cards';
++import {
++    dashboardPosterUrl,
++    dashboardWideCardImages,
++} from './dashboard-image-quality';
+ import { injectCatalogReadAhead } from './dashboard-catalog-ahead';
+ import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
+ import { injectDashboardRailsBelow } from './dashboard-rails-below';
+@@ -192,24 +194,18 @@ export class WorkspaceDashboardRailsComponent {
+     /** The height kept for the rows under the window, until the first image. */
+     protected readonly roomBelow = injectDashboardRailsBelow();
+ 
+-    private readonly continueWatchingShown = computed(() =>
+-        this.data
++    readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
++        this.languageTick();
++        return this.data
+             .continueWatchingItems()
+             .filter(isContinueWatchingRecentItem)
+             .slice(0, CONTINUE_WATCHING_RAIL_LIMIT)
+-    );
+-    private readonly wideCardImages = injectDashboardWideCards(
+-        this.continueWatchingShown
+-    );
+-
+-    readonly continueWatchingBaseCards = computed<DashboardRailCard[]>(() => {
+-        this.languageTick();
+-        return this.continueWatchingShown().map((item) => ({
+-            ...this.toRecentCard(item),
+-            // A 16:9 card: the wide image, framed for it, when the
+-            // title has one (Hugo, 17 Nov 2026 at 20:30: « bien cadre »).
+-            ...this.wideCardImages(item),
+-        }));
++            .map((item) => ({
++                ...this.toRecentCard(item),
++                // A 16:9 card: the wide image, framed for it, when the
++                // title has one (Hugo, 17 Nov 2026 at 20:30: « bien cadre »).
++                ...dashboardWideCardImages(item),
++            }));
+     });
+ 
+     readonly continueWatchingCards = computed<DashboardRailCard[]>(() =>

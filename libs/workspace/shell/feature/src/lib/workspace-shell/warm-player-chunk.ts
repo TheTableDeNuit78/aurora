@@ -71,13 +71,49 @@ export function warmPlayerPicture(
 ): void {
     const black = () =>
         Object.assign(doc.createElement('video'), { muted: true });
-    const afterIntro = (run: () => void) => {
+    warmMedia(
+        black,
+        BLACK_PICTURE,
+        'loadeddata',
+        router,
+        afterIntro(intro, schedule)
+    );
+}
+
+/**
+ * 5-MOLETTE-FILMS-1RE-DESCENTE-CARTE-F8: the drawing programs that the first
+ * wheel down Films asked the graphics card for, 35 ms each, asked for at rest
+ * (`poster-paint-ahead.ts`, read from the disk then: nothing at startup).
+ */
+export function warmPosterPaint(
+    router: Pick<Router, 'events' | 'navigated'>,
+    doc: Document,
+    intro: Promise<unknown> | null,
+    schedule: (run: () => void) => void = afterSettling,
+    load: () => Promise<{
+        paintPostersAhead: (doc: Document) => Promise<void>;
+    }> = () => import('./poster-paint-ahead')
+): void {
+    // The PC only: a phone's browser paints its own way.
+    if (!window.electron) return;
+    warmPlayerChunk(
+        router,
+        async () => (await load()).paintPostersAhead(doc),
+        afterIntro(intro, schedule)
+    );
+}
+
+/** The card draws each image of the startup intro: its end, then that rest. */
+function afterIntro(
+    intro: Promise<unknown> | null,
+    schedule: (run: () => void) => void
+): (run: () => void) => void {
+    return (run) => {
         const rest = () => schedule(run);
         // An intro that failed never holds it.
         if (intro) void intro.then(rest, rest);
         else rest();
     };
-    warmMedia(black, BLACK_PICTURE, 'loadeddata', router, afterIntro);
 }
 
 /** The PC only: on a phone, the browser plays by itself. */

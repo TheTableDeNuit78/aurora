@@ -5,7 +5,8 @@
 //   - « contenu » : la 1re image où l'effet attendu est là (la liste a changé, le menu est ouvert) ;
 //   - « apresImage » : cette image est peinte ;
 //   - « place » (fiche-quitter) : la carte quittée est revenue à la hauteur qu'elle avait, à 2 px près, ET y reste jusqu'au calme ;
-//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après.
+//   - « complet » : le dernier changement visible, affiches arrivées comprises, une fois 1 s sans rien de neuf ; null si ça bouge encore 8 s après ;
+//   - « derniers » : les derniers changements, nommés, l'origine d'une image avec eux.
 // L'effet attendu déjà là AVANT le geste : une erreur, jamais un temps.
 // PAS ICI : « Actualiser la source » (ligne 40) — il relit tout chez le fournisseur ; les images de la vitrine venues du réseau (43) ont la leur ; déjà sur le PC, elles sont ici. Une lettre tapée (38, 63) : ici
 // une seule, pour son plafond ; toute une frappe, de vraies touches, la liste vide et le gel compris : measure-frappe.cjs.
@@ -645,9 +646,59 @@ function gesteDansLaListe({
         const attente = egal ? 2000 : 8000;
         let dernier = 0;
         const bouges = [];
+        const vus = [];
+        /**
+         * Ce qui a bougé en dernier à l'œil, nommé une fois le geste fini (rien de plus pendant), comme dans measure-gestes.cjs. Une image dit aussi
+         * qui la sert, quand elle est demandée et reçue : une fiche finie tard, c'est l'app, ou internet (5-LISTES-FICHE-DERNIERE-IMAGE-F3).
+         * Jamais son adresse : celle d'un fournisseur peut porter le compte.
+         */
+        const derniers = () => {
+            const nom = (n) =>
+                n.nodeType === 1
+                    ? [n.localName, ...n.classList].join('.')
+                    : n.nodeName;
+            const venue = (i) => {
+                const adresse = i.currentSrc || i.src;
+                if (!adresse) return '';
+                const { protocol, hostname, href } = new URL(
+                    adresse,
+                    location.href
+                );
+                const serveur = !protocol.startsWith('http')
+                    ? protocol
+                    : /(^|\.)tmdb\.org$/.test(hostname)
+                      ? 'tmdb'
+                      : 'autre serveur';
+                // Moins de 0 : demandée avant le geste. Aucune : jamais demandée, l'image était en mémoire.
+                const [p] = performance.getEntriesByName(href).slice(-1);
+                return p
+                    ? ` [${serveur}, demandée à ${Math.round(p.startTime - t0)}, reçue à ${Math.round(p.responseEnd - t0)}]`
+                    : ` [${serveur}, en mémoire]`;
+            };
+            const lignes = new Map();
+            for (const [quand, signe, noeuds, ou] of vus) {
+                const ligne =
+                    [
+                        `${Math.round(quand)} ms :`,
+                        signe,
+                        ...[...noeuds].map(nom),
+                        'dans',
+                        nom(ou),
+                    ]
+                        .join(' ')
+                        .slice(0, 200) +
+                    (signe === 'image' ? venue(noeuds[0]) : '');
+                lignes.set(ligne, (lignes.get(ligne) ?? 0) + 1);
+            }
+            return [...lignes]
+                .slice(-12)
+                .map(([ligne, fois]) =>
+                    fois > 1 ? `${ligne} (${fois} fois)` : ligne
+                );
+        };
         let t0 = 0;
         const ms = () => performance.now() - t0;
-        const noter = (n) => {
+        const noter = (n, ...quoi) => {
             const e = n.nodeType === 1 ? n : n.parentElement;
             // Dans un message déjà ouvert, 150 ms après : son texte déplacé pour les lecteurs d'écran (snack-bar.mjs:456-480), rien ne bouge à l'œil.
             if (
@@ -658,31 +709,35 @@ function gesteDansLaListe({
                 return;
             // Sa place se demande à l'image d'après (« tour ») : ici, la page se remettait en place à chaque élément, au milieu de son travail.
             // Avant « contenu », rien à juger : « complet » prend le plus tardif des deux.
-            if (e && r.contenu !== null) bouges.push([e, ms()]);
+            if (e && r.contenu !== null) bouges.push([e, ms(), quoi]);
         };
         const guet = new MutationObserver((liste) => {
             for (const m of liste) {
-                if (m.type !== 'childList') noter(m.target);
+                if (m.type !== 'childList')
+                    noter(m.target, m.attributeName ?? 'texte', [], m.target);
                 for (const n of m.addedNodes)
                     if (n.nodeType === 1 || (n.nodeType === 3 && n.data.trim()))
-                        noter(n);
+                        noter(n, '+', [n], m.target);
                 const cale = [...m.removedNodes].some((n) =>
                     n.classList?.contains('grid-list__spacer')
                 );
                 if (cale) r.cale = Math.round(ms());
                 else if (m.removedNodes.length && !m.addedNodes.length)
-                    noter(m.target);
+                    noter(m.target, '−', m.removedNodes, m.target);
             }
         });
-        const image = (e) => e.target?.tagName === 'IMG' && noter(e.target);
+        const image = ({ target: i }) =>
+            i?.tagName === 'IMG' &&
+            noter(i, 'image', [i], i.parentElement ?? i);
         if (retrouve) r.place = null;
         const tour = () => {
             const t = ms();
-            for (const [e, quand] of bouges.splice(0))
+            for (const [e, quand, quoi] of bouges.splice(0))
                 if (vis(e)) {
                     // Son arrivée, plus la mise en page qu'il demande, faite ici.
                     dernier = quand + ms() - t;
                     r.changements++;
+                    vus.push([quand, ...quoi]);
                 }
             if (retrouve) {
                 const c = carte(retrouve, quittee.cle);
@@ -712,6 +767,7 @@ function gesteDansLaListe({
                 guet.disconnect();
                 document.removeEventListener('load', image, true);
                 if (calme) r.complet = Math.round(Math.max(dernier, r.contenu));
+                r.derniers = derniers();
                 // Aucune carte entière à l'écran : l'app remontre la carte coupée, son « écart » ne juge rien
                 if (quittee?.coupee) r.coupee = true;
                 if (images) r.images = images.map((sel) => neuves(sel).length);
@@ -761,6 +817,8 @@ function gesteDansLaListe({
             if (prend) prend.focus({ preventScroll: true });
             else document.activeElement?.blur?.();
         }
+        // Chrome n'en garde que 250 : après vingt gestes, une image n'y était plus (« derniers »)
+        performance.setResourceTimingBufferSize(5000);
         t0 = performance.now();
         if (par === 'choisir' || par === 'ecrire') {
             element.value = valeur;

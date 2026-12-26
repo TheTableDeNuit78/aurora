@@ -43,6 +43,11 @@ export type EpgItemDialogData = EpgProgram & {
      * guide can play again from its start; only the guide sets it.
      */
     startOver?: boolean;
+    /**
+     * The button goes down on what replays it, in the guide's sheet
+     * (`EpgGuideCatchUp.ahead`); only the guide sets it.
+     */
+    ahead?: (event: PointerEvent) => void;
 };
 
 @Component({
