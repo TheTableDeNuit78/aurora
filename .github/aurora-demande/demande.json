@@ -1,102 +1,20 @@
 {
- "source": "dbb8527e3f75e180ee13b445dce42ccf34b13804",
+ "source": "87940bf109008a48b9c2f8a5c1b8fa8c18827548",
  "lots": [
   "commit",
-  "fausses.cjs",
-  "serveur-prepare.json"
+  "check-speed-locks.test.mjs"
  ],
- "base": "dc92a80d20af8544c9fff8d2c2a2fdbdda3caac8",
+ "base": "f302efb747a752b9ec7f245f91e9deb41ca31a30",
  "copie": null,
- "verts": [
-  {
-   "e2e": "apps/electron-backend-e2e/src/hosted-server.e2e.ts",
-   "sorte": "electron",
-   "telephone": true
-  }
- ],
+ "verts": [],
  "fausses": [],
  "petits": {
   "verts": [
-   "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
-   "apps/web-backend/src/main.hosted.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
+   "tools/aurora-speed/check-speed-locks.test.mjs"
   ],
-  "fausses": [
-   {
-    "id": "serveur-survol-1",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
-    ],
-    "tombe": "is the one the click starts",
-    "dit": "le clic charge un deuxième serveur"
-   },
-   {
-    "id": "serveur-survol-2",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
-    ],
-    "tombe": "is the one the click starts",
-    "dit": "celui du clic arrêté 30 s après, comme si personne ne l’avait demandé"
-   },
-   {
-    "id": "serveur-survol-3",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
-    ],
-    "tombe": "is the one the click starts",
-    "dit": "préparé encore, le serveur déjà en marche"
-   },
-   {
-    "id": "serveur-survol-4",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
-    ],
-    "tombe": "goes when no click comes, or with the app",
-    "dit": "jamais demandé, il reste"
-   },
-   {
-    "id": "serveur-survol-5",
-    "specs": [
-     "apps/electron-backend/src/app/services/hosted-server-process.spec.ts"
-    ],
-    "tombe": "goes when no click comes, or with the app",
-    "dit": "Aurora quittée, il reste"
-   },
-   {
-    "id": "serveur-survol-6",
-    "specs": [
-     "apps/web-backend/src/main.hosted.spec.ts"
-    ],
-    "tombe": "prepared, once told where to listen",
-    "dit": "il écoute avant le clic"
-   },
-   {
-    "id": "serveur-survol-7",
-    "specs": [
-     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
-    ],
-    "tombe": "starts without exposing the server to the LAN",
-    "dit": "le survol ne prépare rien"
-   },
-   {
-    "id": "serveur-survol-8",
-    "specs": [
-     "apps/web/src/app/settings/settings-hosted-server.component.spec.ts"
-    ],
-    "tombe": "starts without exposing the server to the LAN",
-    "dit": "préparé encore, le démarrage déjà demandé"
-   }
-  ],
+  "fausses": [],
   "formes": [
-   "apps/electron-backend/src/app/services/hosted-server-process.spec.ts",
-   "apps/electron-backend/src/app/services/hosted-server-process.ts",
-   "apps/electron-backend/src/app/services/hosted-server.service.ts",
-   "apps/web-backend/src/main.hosted.spec.ts",
-   "apps/web-backend/src/main.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.html",
-   "apps/web/src/app/settings/settings-hosted-server.component.spec.ts",
-   "apps/web/src/app/settings/settings-hosted-server.component.ts",
-   "libs/shared/interfaces/src/lib/hosted-server.interface.ts"
+   "tools/aurora-speed/direct-guide-ceilings-f5.json"
   ]
  }
 }

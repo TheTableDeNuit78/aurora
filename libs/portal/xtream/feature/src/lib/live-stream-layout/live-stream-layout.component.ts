@@ -1,8 +1,9 @@
 import {
     activateXtreamArchiveAction,
-    getProgramTimestampSeconds,
     supportsXtreamArchive,
     xtreamArchiveDays,
+    type XtreamReplayAhead,
+    xtreamReplayStart,
 } from './xtream-live-archive-actions';
 import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
 import { NgTemplateOutlet } from '@angular/common';
@@ -62,6 +63,7 @@ import {
     persistLiveEpgPanelState,
     persistPortalChannelSortMode,
     injectListSearchTerm,
+    ReplayTries,
     restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
@@ -85,6 +87,7 @@ import {
     EpgArchiveCopyService,
     EpgListViewComponent,
     EpgProgramActivationEvent,
+    type EpgProgramPress,
     EpgTimelineComponent,
     getTodayEpgDateKey,
 } from '@iptvnator/ui/epg';
@@ -585,6 +588,8 @@ export class LiveStreamLayoutComponent
     private readonly tuneRequests = inject(XtreamTuneRequests);
     private readonly channelRecall = inject(XtreamLiveChannelRecall);
     private readonly startOver = inject(XtreamLiveStartOver);
+    /** What the buttons of a past programme tell as they go down. */
+    private readonly replayAhead: XtreamReplayAhead;
     private readonly accountFull = inject(AccountFullCheckService);
     private readonly streamFailover = inject(XtreamStreamFailoverService);
     private readonly inlinePlayer =
@@ -638,6 +643,14 @@ export class LiveStreamLayoutComponent
     } | null = null;
     /** 3R-WARN-DES-ECHEC: the last playback whose picture came. */
     private livePictureFor: ResolvedPortalPlayback | null = null;
+    /** DEFAUT-REVOIR-DEUX-FLUX-UNE-PLACE-F1: the programme replayed. */
+    private readonly replayTries = new ReplayTries({
+        playing: () => this.activePlayback()?.streamUrl,
+        player: () => this.inlinePlayerElement()?.nativeElement,
+        waits: () => this.nothingStartsAlone(),
+        play: (streamUrl) =>
+            this.panelPlayback.update((now) => now && { ...now, streamUrl }),
+    });
     /**
      * The row whose stream plays under the channel's tile — a twin (idea 3),
      * a version (C236 a) —; null while the channel's own stream plays.
@@ -754,10 +767,11 @@ export class LiveStreamLayoutComponent
             startable: signal(true),
             channels: true,
         });
-        // The next channel's list, as the button goes down on it.
-        askListAhead({
-            playing: () =>
-                this.activePlayback()?.isLive ? this.activeLiveItemId() : null,
+        // The next channel's list, as the button goes down on it; and a past
+        // programme's stream, from its own buttons.
+        this.replayAhead = askListAhead({
+            playback: this.activePlayback,
+            channel: this.activeLiveItemId,
             failed: (id) => this.liveStarts.failed(id),
         });
         // S2-3a (Hugo, 28 Nov 2026 at 20:32: « quand je suis dans le
@@ -795,6 +809,7 @@ export class LiveStreamLayoutComponent
             nowMs: () => this.currentTimeMs(),
             offsetMinutes: () => this.epgOffsetMinutes(),
             play: (program, channel) => void this.playCatchup(program, channel),
+            ahead: this.replayAhead,
             backToLive: () => this.returnToLivePlayback(),
         });
         // Back from Films by the mini: the store's selection is Direct's
@@ -831,6 +846,7 @@ export class LiveStreamLayoutComponent
             playArchive: (program, item, channels) => {
                 void this.playCatchup(program, item, channels);
             },
+            replayAhead: this.replayAhead,
         });
         effect(() =>
             this.guideSource.setPlayback(
@@ -1267,6 +1283,7 @@ export class LiveStreamLayoutComponent
         this.dropLiveStarting();
         this.livePictureFor = playback;
         this.tuneRequests.confirmInline();
+        this.replayTries.pictured(playback.streamUrl);
         // Its picture came: it works here (C236 a) — a catch-up programme
         // says nothing of the channel itself.
         const item = this.playingLiveRow();
@@ -1469,6 +1486,9 @@ export class LiveStreamLayoutComponent
      */
     onInlinePlaybackFailed(code: PlaybackDiagnosticCode): void {
         const playback = this.activePlayback();
+        // A programme replayed: the next form of its address took its place.
+        if (playback && this.replayTries.failed(playback.streamUrl, code))
+            return;
         const item = this.activeGuideItem();
         const account = this.xtreamStore.currentPlaylist();
         if (
@@ -1589,12 +1609,12 @@ export class LiveStreamLayoutComponent
      * (DEFAUT-VERSION-PART-COMPTE-PLEIN). The player waits for that place.
      */
     private nothingTakesOver(): boolean {
+        return !!this.panelCatchupProgram() || this.nothingStartsAlone();
+    }
+
+    private nothingStartsAlone(): boolean {
         const player = this.inlinePlayer();
-        return (
-            !!this.panelCatchupProgram() ||
-            !!player?.pausedByAurora() ||
-            !!player?.accountFull()
-        );
+        return !!player?.pausedByAurora() || !!player?.accountFull();
     }
 
     /**
@@ -1766,6 +1786,12 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
+    /** The button goes down on a card of the ribbon that its click replays. */
+    onProgramPressed({ event, program }: EpgProgramPress): void {
+        const item = this.selectedLiveItem();
+        if (item?.xtream_id) this.replayAhead(event, program, item);
+    }
+
     /** Direct's one sort (C64 A): the toolbar's list and the list's menu. */
     setLiveChannelSortMode(mode: PortalChannelSortMode): void {
         this.liveChannelSortMode.set(mode);
@@ -1909,6 +1935,7 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnDestroy(): void {
+        this.replayTries.stop();
         this.tuneRequests.invalidate();
         this.dropLiveStarting();
     }
@@ -2018,16 +2045,13 @@ export class LiveStreamLayoutComponent
             return;
         }
 
-        const startTimestamp = getProgramTimestampSeconds(
-            program.start,
-            program.startTimestamp
+        const start = xtreamReplayStart(
+            this.xtreamUrlService,
+            playlist,
+            program,
+            item
         );
-        const stopTimestamp = getProgramTimestampSeconds(
-            program.stop,
-            program.stopTimestamp
-        );
-
-        if (!startTimestamp || !stopTimestamp) {
+        if (!start) {
             return;
         }
 
@@ -2037,26 +2061,14 @@ export class LiveStreamLayoutComponent
             displayedChannels ?? this.channelNavigation.displayedChannels(),
             displayedChannels ? 'replace' : 'on-channel-change'
         );
-        const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
-            playlist.id,
-            {
-                allowedOutputFormats: playlist.allowedOutputFormats,
-                serverUrl: playlist.serverUrl,
-                username: playlist.username,
-                password: playlist.password,
-                userAgent: playlist.userAgent?.trim() || undefined,
-            },
-            item.xtream_id,
-            startTimestamp,
-            stopTimestamp,
-            playlist.serverTimezone
-        );
+        // Nothing is asked of the provider here: the channel still plays.
+        const replay = await start;
         if (!this.tuneRequests.isCurrent(request)) {
             return;
         }
 
         const playback: ResolvedPortalPlayback = {
-            streamUrl: catchupUrl,
+            streamUrl: replay.url,
             title: this.getCatchupPlaybackTitle(item, program),
             thumbnail: item.poster_url ?? item.stream_icon ?? null,
             isLive: false,
@@ -2070,6 +2082,7 @@ export class LiveStreamLayoutComponent
         this.activeGuideItem.set(item);
         this.panelCatchupProgram.set(program);
         this.panelPlayback.set(playback);
+        this.replayTries.begin(replay);
     }
 
     private selectGuideLiveItem(item: XtreamLiveChannelItem): void {

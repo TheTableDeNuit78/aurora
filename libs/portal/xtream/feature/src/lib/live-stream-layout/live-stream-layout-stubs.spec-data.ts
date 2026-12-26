@@ -12,6 +12,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     EpgProgramActivationEvent,
+    EpgProgramPress,
     EpgTimelineSummary,
 } from '@iptvnator/ui/epg';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
@@ -141,6 +142,8 @@ export class StubEpgTimelineComponent {
     readonly summary = input<EpgTimelineSummary | null>(null);
     readonly summaryLabelKey = input('');
     readonly offsetMinutes = input(0);
+    /** The ribbon's alone: the list has none. */
+    readonly programPressed = output<EpgProgramPress>();
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly guideAvailable = input(false);
     readonly openGuide = output<void>();

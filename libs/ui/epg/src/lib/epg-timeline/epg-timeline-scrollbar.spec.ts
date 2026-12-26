@@ -66,8 +66,8 @@ describe('The programme ribbon: its scrollbar', () => {
         );
         expect(declarations(`${RIBBON}::-webkit-scrollbar-thumb`)).toBe(
             'min-width: 56px; min-height: 56px; border: 3px solid transparent; ' +
-                'border-radius: 8px; background: none; ' +
-                'box-shadow: inset 0 0 0 8px var(--app-scroll-thumb, #75757f);'
+                'border-radius: 8px; background-color: var(--app-scroll-thumb, #75757f); ' +
+                'background-clip: content-box;'
         );
     });
 });

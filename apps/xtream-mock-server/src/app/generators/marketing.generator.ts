@@ -923,13 +923,19 @@ function buildMarketingSeriesItem(
     };
 }
 
+/**
+ * Half-hour programmes, kept from the account's first request. The one on air
+ * starts on the last quarter of an hour, not on the last half-hour: it has 15
+ * minutes left at least, so no photo of a run (`aurora-captures.e2e.ts`) finds
+ * the next one on air because a half-hour struck on the way.
+ */
 function buildMarketingEpgListings(
     stream: RawLiveStream,
     titles: readonly string[]
 ): RawEpgListing[] {
     const now = Math.floor(Date.now() / 1000);
     const slotSeconds = 30 * 60;
-    const roundedNow = now - (now % slotSeconds);
+    const roundedNow = now - (now % (slotSeconds / 2));
     const channelId = stream.epg_channel_id;
 
     return Array.from({ length: 8 }, (_, index) => {

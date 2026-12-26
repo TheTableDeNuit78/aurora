@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import mpegts from 'mpegts.js';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { secondsPlayed } from '../web-video-support/hls-fatal-recovery';
@@ -6,6 +7,7 @@ import { LongPause } from '../web-video-support/long-pause';
 import { PausedCut } from '../web-video-support/paused-cut';
 import type { AskPlaceBeforeRestart } from '../web-video-support/place-before-restart';
 import { SilentStream } from '../web-video-support/silent-stream';
+import { TsAhead } from '../web-video-support/ts-ahead';
 import { emitMpegTsPlaybackError } from './html-video-player-diagnostics';
 
 export interface HtmlVideoMpegTsConfig {
@@ -57,11 +59,14 @@ const EMPTY_ANSWER_SAID_MS = 50;
  * The HTML5 player's mpegts.js engine for a raw `.ts` stream. mpegts.js
  * reconnects only a file of known size: a live channel that played and that
  * the provider then cuts or closes starts again on a new engine (H26-5-1b,
- * {@link MpegTsLiveRecovery}); one that never played shows the panel.
+ * {@link MpegTsLiveRecovery}); one that never played shows the panel. Built
+ * in the player's injection context.
  */
 export class HtmlVideoMpegTs {
     /** The engine playing now; null between channels. */
     player: mpegts.Player | null = null;
+    /** What the button's press asked for already. */
+    private readonly ahead = inject(TsAhead);
     private recovery: MpegTsLiveRecovery | null = null;
     private longPause: LongPause | null = null;
     private silence: SilentStream | null = null;
@@ -181,7 +186,7 @@ export class HtmlVideoMpegTs {
             if (this.endedEmpty) this.sayIfSilent();
             this.recovery?.handleEnd(() => fail(CLOSED_FOR_GOOD));
         });
-        engine.load();
+        this.ahead.load(url, engine);
         this.config.play();
     }
 
@@ -245,5 +250,6 @@ export class HtmlVideoMpegTs {
         player.unload();
         player.detachMediaElement();
         player.destroy();
+        this.ahead.closes(player);
     }
 }
