@@ -1,26 +1,23 @@
-diff --git a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
-index 8792a3cb8..a9f6e66ee 100644
---- a/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
-+++ b/apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts
-@@ -18,7 +18,6 @@ import {
-     waitForXtreamWorkspaceReady,
-     workspaceRoot,
- } from './electron-test-fixtures';
--import { noonTimezone } from './epg-guide.helpers';
- import {
-     expectRendererReloadedOnRoute,
-     reloadFromRenderer,
-@@ -69,12 +68,7 @@ test.describe('Aurora records nothing: no door to recordings is left (C125)', ()
-     }) => {
-         test.setTimeout(240_000);
-         await resetMockServers(request, ['xtream']);
--        // The guide shows one day: a programme still to come that starts in its
--        // last minutes shows a few pixels, under the guide's right margin,
--        // where the click below lands.
--        const app = await launchElectronApp(dataDir, {
--            env: { TZ: noonTimezone() },
--        });
-+        const app = await launchElectronApp(dataDir);
-         const page = app.mainWindow;
-         try {
-             await page.setViewportSize({ width: 1600, height: 1000 });
+diff --git a/apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts b/apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts
+index c44d74d3d..dfc8301bd 100644
+--- a/apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts
++++ b/apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts
+@@ -146,18 +146,6 @@ test('dashboard series, then movie details keep the detail skeleton through coll
+ 
+             // Opening the collection itself still uses its own loader: the
+             // history's grey rows under « Tout » (T16), a list or a grid else.
+-            // On the way back above, when a frame comes before the router
+-            // moves, the page being left reads this account's rows and keeps
+-            // them for its next visit (`CollectionLastVisitService`), which
+-            // opens on them, no grey row. Once that page is gone, for it
+-            // would read them again, the history is told as changed: they are
+-            // outdated, and the next visit reads first.
+-            await expect(
+-                page.locator('app-unified-collection-page')
+-            ).toHaveCount(0);
+-            await page.evaluate(() => {
+-                window.dispatchEvent(new Event('iptvnator-history-changed'));
+-            });
+             const hold = await holdIpcChannel(app, playlistRecentChannel);
+             await openGlobalRecent(page);
+             await hold.waitUntilHeld();

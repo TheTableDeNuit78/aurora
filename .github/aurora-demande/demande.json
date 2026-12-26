@@ -1,21 +1,15 @@
 {
- "source": "4689a53f762ff249236159f78cefef98118eb255",
+ "source": "dc70cabceec2776a2ba954172a2e84c73bf6273a",
  "lots": [
   "commit",
   "jest.json",
   "ecran.json"
  ],
- "base": "06880ec286b0c1f04d400399c29e298720b1acd8",
+ "base": "c845f6537eeae30a464e56ef94f0ee2d2a8f42b2",
  "copie": null,
  "verts": [
   {
    "e2e": "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 1
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
    "sorte": "electron",
    "telephone": false,
    "machine": 1
@@ -49,20 +43,6 @@
     "de": 164,
     "a": 169
    }
-  },
-  {
-   "id": "guide-a-23h58",
-   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "patch": "guide-a-23h58.patch",
-   "nom": "IL EST 23 H, LE PROGRAMME À VENIR COMMENCE À 23:58 : la cause du rouge, remise",
-   "lieu": {
-    "fichier": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
-    "de": 164,
-    "a": 166
-   }
   }
  ],
  "petits": {
@@ -71,7 +51,7 @@
   ],
   "fausses": [],
   "formes": [
-   "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts"
+   "apps/electron-backend-e2e/src/dashboard-detail-loading.e2e.ts"
   ]
  },
  "tours": [
@@ -90,24 +70,6 @@
    "telephone": false,
    "machine": 2,
    "ligne": 24,
-   "fois": 10,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 3,
-   "ligne": 66,
-   "fois": 10,
-   "workers": 2
-  },
-  {
-   "e2e": "apps/electron-backend-e2e/src/aurora-sans-enregistrements.e2e.ts",
-   "sorte": "electron",
-   "telephone": false,
-   "machine": 4,
-   "ligne": 66,
    "fois": 10,
    "workers": 2
   }
